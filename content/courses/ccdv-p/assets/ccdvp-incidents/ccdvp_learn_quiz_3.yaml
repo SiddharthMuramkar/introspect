@@ -16,51 +16,51 @@ source_refs:
     ref_value: "anthropic-research/april-23-postmortem"
     scope_constraint: standard
 tutor_notes: >-
-  Invented times. Nothing was released that day, so no test before a release could have helped. The
-  timeline has two long gaps: nearly three hours until somebody noticed, and 45 minutes until
-  somebody found the switch. Let the Learner add up the minutes.
+  Invented times. The wrong list came from outside, on a normal day without a release, so no test
+  before a release could have helped. The timeline has two long gaps: two and a half hours until the
+  team knew, and 45 minutes until somebody found the switch. Let the Learner add up the minutes.
 prompt_markdown: >-
-  A theater's assistant sold seats for a cancelled show. It gets the list of shows from another
-  company, and that list was wrong. The theater had released nothing that day. Which two fixes
-  close the gaps in this timeline?
+  A theater's assistant sold seats for a cancelled show. Every day at 14:00, it gets the list of shows
+  from another company, and that day, the list was wrong. In the draft of the postmortem, this is the
+  only cause. Which two contributing causes does the timeline show, too? (All times are invented.)
 code_language: text
 code_snippet: |
   14:00  The list of shows comes in with a mistake
-  14:10  Refunds for one show go up fivefold
+  14:30  Five times as many refunds as usual
   17:00  A customer calls, and the team starts
   17:05  The team finds the cause
   17:50  Somebody finds out how to switch to
          yesterday's list, and the sales are right
 options:
   - option_id: opt_c6x4m9jw
-    label: "By 10 June, Ana sets an alert on the refunds for each show"
+    label: "No alert watches the refunds for each show"
   - option_id: opt_z8b5r2tk
-    label: "By 10 June, Cem turns the failed chats into tests for each release"
+    label: "No test runs the failed chats before a release"
   - option_id: opt_v2g7n3qy
-    label: "By 10 June, Ben writes the steps for the switch into the runbook"
+    label: "No runbook says how to switch to the old list"
   - option_id: opt_d5s9h6pf
-    label: "By 10 June, Dora writes a checklist for prompt changes"
+    label: "No second person reads each new prompt"
 server_only:
   correct_option_ids:
     - opt_c6x4m9jw
     - opt_v2g7n3qy
   per_option_rationales:
     opt_c6x4m9jw: >-
-      Refunds were the first number that moved. An alert at 14:10 would have saved almost three
-      hours.
+      Refunds were the first number that moved, and the team didn't hear of it. An alert at 14:30 would
+      have saved two and a half hours.
     opt_z8b5r2tk: >-
-      It's good to save these chats. But there was no release that day, and the prompt was fine.
-      Wrong data came from outside, so a test before a release wouldn't have seen it.
+      It's good to save these chats. But the timeline shows no release. Wrong data came in from outside,
+      and a test before a release wouldn't have seen it.
     opt_v2g7n3qy: >-
       The team knew the cause at 17:05 and then needed 45 minutes to find the switch. With the steps
-      in the runbook, it takes a few minutes.
+      in a runbook, it takes a few minutes.
     opt_d5s9h6pf: >-
-      Nobody had changed the prompt. The checklist would have been empty, and the wrong list would
-      have come in anyway.
+      Nobody changed the prompt that day. A second reader would have had nothing to read, and the wrong
+      list would have come in anyway.
   explanation_summary: >-
-    Read the timeline and look for the long gaps. Here, nobody noticed for three hours, and then
-    nobody knew how to switch. An alert closes the first gap, and a runbook closes the second one.
-    Each fix has an owner and a date.
+    Read the timeline and look for the long gaps. Here, the team knew nothing for hours, and then nobody
+    knew how to switch. Both belong in the postmortem as contributing causes. An alert closes the first
+    gap, and a runbook closes the second one. Each fix gets an owner and a date.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#why-detection-was-difficult"

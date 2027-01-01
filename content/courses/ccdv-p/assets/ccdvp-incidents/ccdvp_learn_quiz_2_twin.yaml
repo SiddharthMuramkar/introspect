@@ -1,7 +1,7 @@
 asset_id: ccdvp_learn_quiz_2_twin
 lesson_id: ccdvp-learn-from-the-incident
 widget_kind: concept_check
-title: "Twin 2: Green Once"
+title: "Twin 2: The Deposit Again"
 check_id: chk_ccdvp_learn_quiz_2_twin
 check_kind: single_choice
 covers_beat_id: beat_2_prove_the_test
@@ -16,41 +16,42 @@ source_refs:
     ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
     scope_constraint: standard
 tutor_notes: >-
-  The deciding fact has changed. Here, the test has already failed on the prompt from the incident,
-  so it can find the mistake. But it ran only once after the repair, and the mistake comes and goes.
+  The deciding fact has changed. Here, the test was red on the prompt from the incident, so it can find
+  the mistake. It was also red once on the repaired prompt, and the deposit was really missing. So the
+  mistake is rarer, but it's still there.
 prompt_markdown: >-
-  A camera rental shop's assistant forgot the deposit in about one offer out of four. The team
-  repaired the prompt and wrote a new test. On the prompt from the incident, the test was red in 6
-  of 20 runs. On the repaired prompt, the team ran it once, and it was green. What should the team
-  do next?
+  Each offer of a camera rental shop must name the deposit. Its assistant forgot it in about one offer
+  out of three. The team repaired the prompt and wrote a new test. On the prompt from the incident, the
+  test was red in 7 of 20 runs. On the repaired prompt, it was red in 1 of 20 runs, and in that offer,
+  the deposit was really missing. What should the team do next? (All numbers are invented.)
 options:
   - option_id: opt_u3k9x5rt
-    label: "Run it twenty more times on the repaired prompt, and count"
-  - option_id: opt_f7h2w4nb
-    label: "Let Claude read the test, and ask it what the test checks"
+    label: "Repair the prompt again, and run the test on it twenty times"
   - option_id: opt_m9q6d8cz
-    label: "Release the repaired prompt, and watch the HTTP errors for a week"
+    label: "Release the repaired prompt, and run the test again next month"
   - option_id: opt_p2y5s7vg
-    label: "Run it on the prompt from the incident, and look for a red result"
+    label: "Repair the test, and run it on each of the two prompts again"
+  - option_id: opt_f7h2w4nb
+    label: "Save more offers as cases, and run each of them five times"
 server_only:
   correct_option_ids:
     - opt_u3k9x5rt
   per_option_rationales:
     opt_u3k9x5rt: >-
-      Even on the broken prompt, the test was green in 14 of 20 runs. So one green run can be luck.
-      With more runs, the team sees if the mistake is really gone.
-    opt_f7h2w4nb: >-
-      The team knows that already. The test found the missing deposit in 6 of 20 runs on the old
-      prompt.
+      The mistake is rarer now, but it isn't gone. With a single run, the team would probably have seen
+      green. So it repairs the prompt again and needs many runs again.
     opt_m9q6d8cz: >-
-      An offer without the deposit isn't an HTTP error. Customers would find the mistake before the
-      team does.
+      Then about one customer in twenty gets an offer without the deposit. The test has found that before
+      the release, so the team should use what it knows.
     opt_p2y5s7vg: >-
-      The team did that, and the test was red six times. It can find the mistake. What's open is if
-      the repair works.
+      The test works. It was red on the prompt from the incident, and on the repaired prompt, it was red
+      for an offer that was really wrong.
+    opt_f7h2w4nb: >-
+      More cases are useful later. But the team already has a run that shows the mistake. More red runs
+      don't repair the prompt.
   explanation_summary: >-
-    First show that the test can fail. Then show that the repair holds. If a mistake comes and goes,
-    one green run isn't enough for the second part.
+    First show that the test can fail. Then show that the repair holds. If a mistake comes and goes, you
+    need several runs, and one real failure among them means that the repair isn't finished.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"

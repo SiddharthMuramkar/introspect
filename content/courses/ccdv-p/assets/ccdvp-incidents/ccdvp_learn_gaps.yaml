@@ -2,7 +2,7 @@ asset_id: ccdvp_learn_gaps
 lesson_id: ccdvp-learn-from-the-incident
 widget_kind: scenario_walkthrough
 title: "Two incidents at the ferry company"
-subtitle: "The first one took four hours to notice, the second one 40 minutes to end. All numbers are invented."
+subtitle: "For four hours, the team didn't know about the first one. The second one took 40 minutes to end. All numbers are invented."
 task_statement_ids:
   - ccdvp-incident-response-and-learning-loops
 source_refs:
@@ -16,16 +16,16 @@ tutor_notes: >
   Decision 1 is about the signal and its limit. HTTP errors stay flat, because a wrong answer comes back
   with status 200. Corrections by hand moved after five minutes. On a normal day there are 3 in 100, so an
   alert on each one comes all day long, and people stop reading it. Decision 2 is about the time after the
-  alert: 5 minutes to understand, 20 to find the command, 15 to check the result. Let the Learner add up
+  alert: 2 minutes to understand, 23 to find the command, 15 to check the result. Let the Learner add up
   the minutes first. Don't name the number or the minutes that decide. Afterwards, ask which number would
   move first in their own app.
 stages:
   - stage_id: stage_alert
     beat_id: beat_3_close_the_gaps
-    title: "Nobody notices for four hours"
-    context_note: "At 14:05, the new line went live. From 14:10 on, staff corrected 12 of 100 island bookings by hand. On a normal day, they correct 3 of 100 on each route. At 18:10, a passenger called. All requests had ended with status 200."
+    title: "Four hours until the team knows"
+    context_note: "At 9:05, the new line went live. From 9:10 on, staff corrected 12 of 100 island bookings by hand, and nobody told the team. On a normal day, they correct 3 of 100 on each ferry route. At 13:10, a passenger called. All requests had ended with status 200."
     prompt_markdown: >
-      Next time, the team wants to know within minutes. Which alert does it add?
+      Next time, the team wants to know within minutes. Which alert closes this gap?
     choices:
       - choice_id: alert_http
         label: "More than 5 HTTP errors on one route within ten minutes"
@@ -38,8 +38,8 @@ stages:
       - choice_id: alert_share
         label: "More than 6 of 100 bookings corrected by hand on one route"
         consequence_markdown: >
-          In the next case, the alert comes after a few minutes. It also names the last release, so the
-          team knows where to look first.
+          In the next case, the alert comes after a few minutes. It names the route, so the team knows
+          where to look first.
         tradeoff_note: "Take a number that moves when customers are hurt, and a limit above its normal level."
         risk_level: low
         next_stage_id: stage_runbook
@@ -55,7 +55,7 @@ stages:
   - stage_id: stage_runbook
     beat_id: beat_3_close_the_gaps
     title: "Forty minutes at night"
-    context_note: "In the second incident, the alert came at 3:00. Lena was on duty. At 3:05, she knew that the last release was bad. At 3:25, she found the command for the rollback. At 3:40, she was sure that the bookings were right again."
+    context_note: "In the second incident, the alert came at 3:00. Lena was on duty. At 3:02, she knew that the last release was bad. At 3:25, she found the command for the rollback. At 3:40, she was sure that the bookings were right again."
     prompt_markdown: >
       Next time, it should take five minutes. What does the team write at the top of the runbook?
     choices:

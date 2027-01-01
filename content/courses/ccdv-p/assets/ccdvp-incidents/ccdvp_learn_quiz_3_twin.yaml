@@ -1,7 +1,7 @@
 asset_id: ccdvp_learn_quiz_3_twin
 lesson_id: ccdvp-learn-from-the-incident
 widget_kind: concept_check
-title: "Twin 3: The Same Line Again"
+title: "Twin 3: Another Wrong List"
 check_id: chk_ccdvp_learn_quiz_3_twin
 check_kind: single_choice
 covers_beat_id: beat_3_close_the_gaps
@@ -10,57 +10,57 @@ task_statement_ids:
   - ccdvp-incident-response-and-learning-loops
 source_refs:
   - ref_type: doc_slug
-    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
-    scope_constraint: standard
-  - ref_type: doc_slug
     ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
 tutor_notes: >-
-  The deciding facts have changed. Here, a release caused the mistake, and it's the same line as in
-  March. The alert and the runbook worked in six minutes. Two people had read the line, so one more
-  check by a person adds little.
+  The deciding fact has changed. Here, an alert comes, and Tom finds the cause in five minutes. So just
+  one of the two long gaps is left: the 50 minutes until he finds the switch.
 prompt_markdown: >-
-  A theater's assistant sold seats for a cancelled show. A new line in the prompt was the cause, and
-  the same line had already done this in March. Before the release, two people had gone through a
-  checklist and found nothing wrong. Which fix closes the gap
-  that is still open?
+  A theater's assistant sold seats for a cancelled show. Every day at 14:00, it gets the list of shows
+  from another company, and that day, the list was wrong. Tom was on duty. Which contributing cause does
+  the timeline show, too? (All times are invented.)
 code_language: text
 code_snippet: |
-  14:00  The release with the new line goes live
-  14:03  The alert on refunds comes
-  14:06  Rollback, with the steps in the runbook
+  14:00  The list of shows comes in with a mistake
+  14:30  An alert says: many refunds for one show
+  14:35  Tom finds the cause
+  15:25  Tom finds out how to switch to yesterday's
+         list, and the sales are right
 options:
-  - option_id: opt_j4t8k2xn
-    label: "By 10 June, Ben writes the steps for the rollback into the runbook"
-  - option_id: opt_w7c3f9mr
-    label: "By 10 June, Dora writes a longer checklist for prompt changes"
   - option_id: opt_g5y2v8qd
-    label: "By 10 June, Ana sets an alert on the refunds for each show"
+    label: "No alert watches the refunds for each show"
   - option_id: opt_q9n6b4hz
-    label: "By 10 June, Cem turns the failed chats into tests for each release"
+    label: "No test runs the failed chats before a release"
+  - option_id: opt_j4t8k2xn
+    label: "No runbook says how to switch to the old list"
+  - option_id: opt_w7c3f9mr
+    label: "No number tells the team which show is wrong"
 server_only:
   correct_option_ids:
-    - opt_q9n6b4hz
+    - opt_j4t8k2xn
   per_option_rationales:
-    opt_j4t8k2xn: >-
-      They're already there. Three minutes after the alert, the old prompt was back.
-    opt_w7c3f9mr: >-
-      Two people used a checklist and didn't see it. A longer one still depends on a person who
-      notices the line.
     opt_g5y2v8qd: >-
-      This alert came after three minutes. It works, but it only comes when customers have already
-      bought wrong tickets.
+      There is one, and it came at 14:30. Five minutes later, Tom knew the cause.
     opt_q9n6b4hz: >-
-      With the chats from March as tests, this line would have failed before the release. No
-      customer would have seen it.
+      The timeline shows no release. Wrong data came in from outside, and a test before a release
+      wouldn't have seen it.
+    opt_j4t8k2xn: >-
+      Tom knew the cause at 14:35 and then looked for the switch for 50 minutes. With the steps in a
+      runbook, it takes a few minutes, even if somebody else is on duty.
+    opt_w7c3f9mr: >-
+      The alert names one show, so the refunds are counted for each show. That's why Tom needed just five
+      minutes to find the cause.
   explanation_summary: >-
-    The alert and the runbook did their job in six minutes. The open gap is before the release: the
-    team knew this mistake from March, but no test knew it. So save the failed chats and run them
-    for each release.
+    Look at where the time went. The alert came, and the cause was clear after five minutes. The longest
+    gap is between the cause and the switch. So the steps belong in the runbook, and the fix gets an
+    owner and a date.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals"
+      ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#why-detection-was-difficult"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#what-were-changing"
       scope_constraint: standard

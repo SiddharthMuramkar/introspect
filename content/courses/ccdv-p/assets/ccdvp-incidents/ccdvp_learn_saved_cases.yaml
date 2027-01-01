@@ -14,19 +14,20 @@ source_refs:
 tutor_notes: >-
   The company and the numbers are invented. There are two mistakes: the old one sent island
   passengers to the wrong harbor, and the repair turns away mainland passengers who mention an
-  island. All four sets hold the 12 messages. Two sets have safe cases, but questions about parking
-  are far away from the new rule, so the rule can't break them. Ask the Learner which of the cases
+  island. All four sets hold the 12 messages. Two sets have safe cases. But the rule looks for an
+  island in the message, so it can't break a mainland trip that doesn't mention one. Ask the Learner which of the cases
   the new rule would change. Don't say that the safe cases must be close to the rule before they
   answer.
 prompt_markdown: >-
-  After the rollback, the company adds a rule to the prompt: "If a passenger mentions an island,
-  don't book. Send them to the desk in the East Harbor." All 12 messages from the incident pass now.
+  After the rollback, the company wants to be sure and adds a rule to the prompt: "If a passenger
+  mentions an island, don't book. Send them to the desk in the East Harbor." All 12 messages from the
+  incident pass.
   The next day, a man writes, "I live on Fern Island. I need a ticket from Port Hale to Seaton."
   Both towns are on the mainland, and the assistant doesn't book. Which set of cases finds both
-  mistakes, the old one and this new one, before passengers do?
+  mistakes, the old one and this new one, before passengers do? (All numbers are invented.)
 options:
   - option_id: opt_m4t7x2wb
-    label: "The 12 messages, 15 other island trips, and 15 questions about parking and food"
+    label: "The 12 messages, 15 other island trips, and 15 mainland trips that don't mention an island"
   - option_id: opt_c8k3n6ze
     label: "The 12 messages and 30 other island trips, asked in many different ways"
   - option_id: opt_v5h9d2qr
@@ -38,8 +39,9 @@ server_only:
     - opt_v5h9d2qr
   per_option_rationales:
     opt_m4t7x2wb: >-
-      These safe cases are too far away. The new rule doesn't touch questions about parking, so they
-      pass, and the man still gets no ticket. Choose safe cases that the repair could break.
+      These safe cases are too far away. The new rule looks for an island in the message, and there is
+      none. So they pass, and the man still gets no ticket. Choose safe cases that the repair could
+      break.
     opt_c8k3n6ze: >-
       They find the old mistake in many wordings. But each passenger here wants to go to an island. So
       nobody sees that the rule turns mainland passengers away.

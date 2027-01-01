@@ -21,7 +21,7 @@ tutor_notes: >
   gets all four days right.
 lab:
   form: guess_and_run
-  goal: "Make all four days end well. The days are invented."
+  goal: "Make all four days end well. That means: a test stops the bad release. In October, no test can, so the team must notice it the same day. The days are invented."
   controls:
     - type: options
       id: saved
@@ -29,15 +29,15 @@ lab:
       one_row: true
       start: example
       options:
-        - { id: example, label: "The failed chat, as an example in the prompt" }
-        - { id: one_test, label: "The failed chat, as a test that runs once" }
-        - { id: many_tests, label: "This chat, others like it and safe ones, each run five times" }
+        - { id: example, label: "The failed chat, as an example in the system prompt" }
+        - { id: one_test, label: "The failed chat, as a test with one run per release" }
+        - { id: many_tests, label: "The chat, similar ones and safe cases, five runs each" }
     - type: options
       id: proof
       label: "How the team checks the island test"
       start: repaired
       options:
-        - { id: repaired, label: "Run it on the repaired prompt" }
+        - { id: repaired, label: "Run it on the repaired prompt, just before the release" }
         - { id: broken_too, label: "Run it on the broken prompt, then on the repaired one" }
     - type: options
       id: watch
@@ -45,9 +45,9 @@ lab:
       one_row: true
       start: average
       options:
-        - { id: errors, label: "The number of HTTP errors" }
-        - { id: average, label: "The average quality of all chats" }
-        - { id: sliced, label: "Quality and cost for each route and release" }
+        - { id: errors, label: "The number of HTTP errors on each route" }
+        - { id: average, label: "The average quality of all chats together" }
+        - { id: sliced, label: "The quality for each route and release" }
   guess:
     label: "How many of the four days will end well?"
     options:
@@ -112,10 +112,10 @@ lab:
   results:
     - when: { saved: example, watch: [errors, average] }
       line: "None of the four days ends well."
-      why: "An example in the prompt can help with one question. But it isn't a test, so it never stops a release. And the number that the team watches looks fine while one route is in trouble."
+      why: "An example can make Claude's answers better. But it isn't a test. So there is no island test to check, and nothing stops a release. And the number that the team watches looks fine while one route is in trouble."
     - when: { saved: example, watch: sliced }
       line: "One of the four days ends well."
-      why: "The team notices trouble on a route, but only after the release. An example in the prompt can help with one question. It isn't a test, so it never stops a release."
+      why: "The team notices trouble on a route, but only after the release. An example can make Claude's answers better. But it isn't a test. So there is no island test to check, and nothing stops a release."
     - when: { saved: one_test, proof: repaired, watch: [errors, average] }
       line: "None of the four days ends well."
       why: "The team has a test now, and it's always green. Nobody has ever seen it fail, so nobody knows what it really checks. And the number that the team watches looks fine while one route is in trouble."

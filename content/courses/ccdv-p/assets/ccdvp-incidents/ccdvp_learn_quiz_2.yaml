@@ -15,40 +15,41 @@ source_refs:
     ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
     scope_constraint: standard
 tutor_notes: >-
-  Invented numbers. The new test has only ever been green. It has never met the prompt with the
-  mistake, so nobody knows if it can turn red.
+  Invented numbers. The prompt from the incident forgets the deposit every time, and the test is green
+  there. So the test can't find the mistake, and its green runs on the repaired prompt say nothing.
 prompt_markdown: >-
-  A camera rental shop's assistant forgot to mention the deposit in its offers. The team repaired
-  the prompt and wrote a new test. On the repaired prompt, the test is green in 20 of 20 runs. What
-  should the team do before it relies on this test?
+  A camera rental shop's assistant forgot the deposit in every offer. The team repaired the prompt and
+  wrote a new test. It ran the test twenty times on the prompt from the incident and twenty times on
+  the repaired prompt. All 40 runs were green. What should the team do next? (All numbers are
+  invented.)
 options:
   - option_id: opt_n6f2j9wq
-    label: "Release the repaired prompt, and watch the HTTP errors for a week"
+    label: "Repair the prompt again, and run the test on it twenty more times"
   - option_id: opt_y4p8t3kc
-    label: "Run it on the prompt from the incident, and look for a red result"
+    label: "Repair the test, and run it on each of the two prompts again"
   - option_id: opt_r5z7b2mx
-    label: "Run it twenty more times on the repaired prompt, and count"
+    label: "Save more offers as cases, and run each of them five times"
   - option_id: opt_a8v3g6hd
-    label: "Let Claude read the test, and ask it what the test checks"
+    label: "Let two developers read the new prompt, and then release it"
 server_only:
   correct_option_ids:
     - opt_y4p8t3kc
   per_option_rationales:
     opt_n6f2j9wq: >-
-      An offer without the deposit comes back with status 200. So a week without HTTP errors says
-      nothing about the deposit, and nothing about the test.
+      Maybe the prompt is fine already. Nobody knows, because this test is green with the mistake, too.
+      Twenty more green runs wouldn't tell the team anything.
     opt_y4p8t3kc: >-
-      This prompt has the mistake. If the test is green here, too, it checks the wrong thing. If
-      it's red, the team knows that the test can find the mistake.
+      The prompt from the incident forgets the deposit every time, so a good test is red there. This one
+      is green, so it checks the wrong thing. After the repair, the two prompts should give two colors.
     opt_r5z7b2mx: >-
-      If the test checks the wrong thing, it's green in 40 of 40 runs. More runs on a good prompt
-      don't show if the test can find a bad one.
+      More cases and more runs help when a test can find the mistake. This one can't, so all the new
+      runs would be green, too.
     opt_a8v3g6hd: >-
-      Claude may find a mistake in the test. But its opinion is no proof. The old prompt is still
-      there, and a run on it shows what the test really does.
+      Two people can miss the same mistake. And the team still wouldn't have a test that finds it after
+      the next change.
   explanation_summary: >-
-    A test that has never failed could be a test that can't fail. Run it on the broken version
-    first. It should fail there and pass after the repair.
+    A test that is green on the broken version can't find the mistake. So repair the test first. It
+    should be red on the broken prompt and green on the repaired one.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#what-were-changing"
