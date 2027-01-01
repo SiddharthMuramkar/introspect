@@ -21,14 +21,14 @@ tutor_notes: >
   anything that matters.
 prompt_markdown: >-
   A cave park moves its website to a new PHP version. `claude -p` works on a copy of the code for one
-  whole night, in a container that is thrown away afterwards. The container holds no keys and can't
-  reach the live systems. Nobody can say in advance which commands the move will need, and a refused
-  command would cost the whole night. Which setup fits?
+  whole night, in a container that is thrown away afterwards. The container holds no keys for the
+  live systems and can't reach them. Nobody can say in advance which commands the move will need, and
+  the team wants to see a finished move in the morning. Which setup fits?
 options:
   - option_id: opt_w6n3c8t5
-    label: "`dontAsk`, with allow rules for the edits and the build command"
+    label: "`dontAsk`, with allow rules for the edits and each `composer` command"
   - option_id: opt_k2r7h4b9
-    label: "`bypassPermissions`, because the container already limits the damage"
+    label: "`bypassPermissions`, so that Claude can run each command that it needs"
   - option_id: opt_d8v5m2x6
     label: "`acceptEdits`, with a line in CLAUDE.md that allows each command"
   - option_id: opt_p4j9q7f3
@@ -38,20 +38,20 @@ server_only:
     - opt_k2r7h4b9
   per_option_rationales:
     opt_w6n3c8t5: >
-      This list is too short for this job. `dontAsk` refuses the first command that you didn't think
-      of, and the night is lost.
+      This list is too short for this job. `dontAsk` refuses each other command that the move needs,
+      so the move isn't finished in the morning.
     opt_k2r7h4b9: >
-      No command is refused for want of a yes. A wrong one can damage the container and its copy of
-      the code, and you throw both away.
+      Almost no command is refused. A wrong one can damage only the container and its copy of the
+      code, and you throw both away.
     opt_d8v5m2x6: >
-      CLAUDE.md is advice for Claude. It can't say yes to a command, so with `-p`, the commands are
-      refused.
+      CLAUDE.md is advice for Claude. It can't say yes to a command, so with `-p`, a command such as
+      `composer update` is refused.
     opt_p4j9q7f3: >
       With `-p`, nobody gets the question. In `default`, a call that needs a yes is refused.
   explanation_summary: >
-    There is no person and no list, but there is a wall: the container has no keys and no way to the
-    live systems. That is the place for `bypassPermissions`. On a server with keys, it would be the
-    wrong choice.
+    There is no person and no list, but there is a wall: the container has no keys for the live
+    systems and no way to them. That is the place for `bypassPermissions`. On a server with keys, it
+    would be the wrong choice.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "claude-code/permission-modes#skip-all-checks-with-bypasspermissions-mode"

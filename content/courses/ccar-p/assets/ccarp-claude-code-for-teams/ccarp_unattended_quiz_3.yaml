@@ -18,16 +18,16 @@ tutor_notes: >
   One word in the command changed. Ask for each guard: does a run with --bare load it? Permission
   rules are what it still reads from the settings files.
 prompt_markdown: >-
-  A jigsaw shop sorts its order files each night with `claude -p`. Four guards should keep Claude from
-  deleting an order file. Yesterday, a colleague changed the command to `claude --bare -p`, because it
-  starts faster. Which guard still works?
+  A jigsaw shop updates its product texts each night with `claude -p`. Four guards should keep Claude
+  from changing a file in the folder `prices/`. Yesterday, a colleague changed the command to
+  `claude --bare -p`, because it starts faster. Which guard still works?
 options:
   - option_id: opt_s4h8m3k6
     label: "The `PreToolUse` hook in the project's `.claude/settings.json`"
   - option_id: opt_f7x2c9t5
-    label: "The deny rule `Bash(rm *)` in the project's `.claude/settings.json`"
+    label: "The deny rule `Edit(/prices/**)` in the project's `.claude/settings.json`"
   - option_id: opt_w3p6v8r2
-    label: "The line about order files in the project's `CLAUDE.md`"
+    label: "The line about the price files in the project's `CLAUDE.md`"
   - option_id: opt_k9d5j4n7
     label: "The hook in the plugin that the whole team has installed for this project"
 server_only:
@@ -37,8 +37,8 @@ server_only:
     opt_s4h8m3k6: >
       `--bare` skips hooks. The hook is in the file, but this run doesn't start it.
     opt_f7x2c9t5: >
-      With `--bare`, Claude Code still reads the settings files for their permission rules. So an `rm`
-      command is refused.
+      With `--bare`, Claude Code still reads the settings files for their permission rules. So an edit
+      in `prices/` is refused.
     opt_w3p6v8r2: >
       `--bare` skips CLAUDE.md. And even when Claude reads this line, it is only advice.
     opt_k9d5j4n7: >

@@ -31,9 +31,9 @@ stages:
     beat_id: beat_4_guards_that_load
     title: "Decision 1: The hook that didn't run"
     prompt_markdown: >
-      A toy museum sorts its photos each night with `claude --bare -p`. A `PreToolUse` hook in the
-      project should stop each `rm`. This morning, 40 photos are gone, and the hook's log is empty.
-      What do you change?
+      A toy museum sorts its photos each night with `claude --bare -p --permission-mode acceptEdits`.
+      A `PreToolUse` hook in the project should stop each `rm`. This morning, 40 photos are gone, and
+      the hook's log is empty. What do you change?
     choices:
       - choice_id: pass_hook
         label: "Give the same hook to the command with `--settings`"
@@ -46,9 +46,10 @@ stages:
       - choice_id: deny_rule
         label: "Add the deny rule `Bash(rm *)` to the project's settings"
         consequence_markdown: >
-          At night, Claude wants to run `rm` on an old photo, and the call is refused. With `--bare`,
-          Claude Code skips hooks, but it still reads the permission rules.
-        tradeoff_note: "A rule looks only at the command. If you need a check with code, leave `--bare` out, so that the hook runs."
+          At night, Claude wants to run `rm` on an old photo, and the call is refused. `--bare` skips
+          hooks, skills, subagents, MCP servers and CLAUDE.md, but Claude Code still reads the
+          permission rules.
+        tradeoff_note: "The rule doesn't match other spellings, such as `/bin/rm`. If you need a check with code, leave `--bare` out, so that the hook runs."
         risk_level: low
         next_stage_id: committed_mode
       - choice_id: prompt_line
@@ -98,9 +99,9 @@ stages:
     title: "Decision 3: The guard that came too late"
     prompt_markdown: >
       The photo job now starts on a new machine each night, without `--bare`. The plugin
-      `photo-guard` brings the hook. The museum's managed settings name its marketplace and turn it
-      on. But on some nights, Claude's first command runs before the hook is there. What do you
-      change?
+      `photo-guard` brings the hook. The museum's managed settings name the plugin's marketplace and
+      turn the plugin on, so Claude Code installs it by itself. But on some nights, Claude's first
+      command runs before the hook is there. What do you change?
     choices:
       - choice_id: ask_to_wait
         label: "Tell Claude in the prompt to wait until the plugin is there"

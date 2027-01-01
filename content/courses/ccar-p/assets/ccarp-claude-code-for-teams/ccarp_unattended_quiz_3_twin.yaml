@@ -21,9 +21,9 @@ tutor_notes: >
   happens in the background.
 prompt_markdown: >-
   A jigsaw shop sorts its order files each night with `claude -p`, without `--bare`. Each night, the
-  job starts on a new machine with a fresh copy of the repository. The shop's managed settings turn on
-  a plugin, and Claude Code installs it when the job starts. Four guards should keep Claude from
-  deleting an order file. Which one can be missing when Claude makes its first call?
+  job starts on a new machine, with a fresh copy of the repository and with the shop's managed
+  settings. Four guards should keep Claude from deleting an order file. Which one can be missing when
+  Claude makes its first call?
 options:
   - option_id: opt_c5r9t2w8
     label: "The `PreToolUse` hook that is in the project's `.claude/settings.json`"
@@ -32,7 +32,7 @@ options:
   - option_id: opt_h2v7f4q9
     label: "The line about order files in the project's `CLAUDE.md`"
   - option_id: opt_p6n4d9j3
-    label: "The hook in the plugin that the team chose for this project"
+    label: "The hook in the plugin that the shop's managed settings turn on"
 server_only:
   correct_option_ids:
     - opt_p6n4d9j3

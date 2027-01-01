@@ -55,15 +55,15 @@ server_only:
       `--allowedTools` says yes in advance. It takes no tool away. And here the mode says yes to
       `Edit` and `Bash` before this list is read.
     opt_v2n6h8q4: >
-      In `default`, the test command would be refused here. But `bypassPermissions` says yes to shell
-      commands too, without a question.
+      That is how `acceptEdits` works here: it refuses the test command, because nobody can say yes.
+      But `bypassPermissions` says yes to shell commands too, without a question.
     opt_f9j5p3d8: >
       No rule speaks about calls 1 to 3, so the mode decides, and it says yes. Call 4 meets the deny
       rule first, and the mode is never asked.
   explanation_summary: >
     Deny rules come before the mode, and allow rules come after it. So in `bypassPermissions`, a deny
     rule still holds, but `--allowedTools` limits nothing. This run could even change
-    `.claude/settings.json`. Use this mode only on an isolated machine.
+    `.claude/settings.json`. Use this mode only on a machine where you have nothing to lose.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "agent-sdk/permissions#how-permissions-are-evaluated"

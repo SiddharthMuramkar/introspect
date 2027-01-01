@@ -37,7 +37,7 @@ differences:
     exam_objective: ccarp-agent-sdk-and-claude-code-configuration
     situation: "Starting without a mode"
     exam_guide_says: "Lists default first."
-    today_says: "Terminal and VS Code sessions start in auto. claude -p starts in default (Manual)."
+    today_says: "Since version 2.1.283, terminal and VS Code sessions start in auto if it is available. claude -p starts in default (Manual)."
     lesson_id: ccarp-run-with-nobody-watching
     lesson_title: "Let Claude Code work with nobody watching"
     beat_id: beat_1_six_permission_modes
@@ -52,7 +52,7 @@ differences:
     exam_objective: ccarp-agent-sdk-and-claude-code-configuration
     situation: "Trusting hooks in CI"
     exam_guide_says: "Configure hooks and headless runs."
-    today_says: "--bare skips hooks and will become the default for claude -p."
+    today_says: "--bare skips hooks. In a future release, it will become the default for claude -p."
     lesson_id: ccarp-run-with-nobody-watching
     lesson_title: "Let Claude Code work with nobody watching"
     beat_id: beat_4_guards_that_load

@@ -17,19 +17,19 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Two facts changed since the quiz question: the main session runs in default, so the helper's own
-  mode counts, and the helper needs Bash for git log. The rule in the settings approves git log in
-  advance, so dontAsk lets it through and refuses the sed command.
+  mode counts, and the helper needs Bash for npm run spelling. The rule in the settings approves that
+  command in advance, so dontAsk lets it through and refuses the sed command.
 prompt_markdown: >-
   A lighthouse museum's team leaves Claude Code open in the terminal overnight. The main session runs
-  in `default`. A helper reports who last changed each page. For that, it runs `git log`, and a rule
-  in the settings allows this. But last night, it also wanted to change a page with `sed -i`. The
-  question waited until the morning. The helper must not change a page, and it must not wait. This is
-  the top of its file. What do you change?
+  in `default`. A helper reports the spelling mistakes on each page. For that, it runs
+  `npm run spelling`, and a rule in the settings allows this. But last night, it also wanted to change
+  a page with `sed -i`. The question waited until the morning. The helper must not change a page or
+  wait. This is the top of its file. What do you change?
 code_language: yaml
 code_snippet: |
   ---
-  name: change-reporter
-  description: Reports who last changed each page.
+  name: spelling-reporter
+  description: Reports the spelling mistakes on each page.
   tools: Read, Grep, Bash
   ---
 options:
@@ -46,13 +46,14 @@ server_only:
     - opt_v8f5r3h9
   per_option_rationales:
     opt_j7t3w8c5: >
-      Without `Bash`, the helper can't run `git log`, so it can't do its job.
+      Without `Bash`, the helper can't run `npm run spelling`, so it can't do its job.
     opt_n4k9d2m6: >
       Claude Code uses this mode for a helper only when the main session runs in it too. Here the
-      helper stays in `default` and waits again.
+      helper stays in `default` and waits again. And if the mode did count, `sed -i` would change the
+      page.
     opt_v8f5r3h9: >
-      The main session runs in `default`, so the helper's own mode counts. Your rule lets `git log`
-      through, and `sed -i` is refused without a question.
+      The main session runs in `default`, so the helper's own mode counts. Your rule lets
+      `npm run spelling` through, and `sed -i` is refused without a question.
     opt_z2p6x7b4: >
       This is advice. On the next night, the helper can want the same change again, and then the
       question waits again.

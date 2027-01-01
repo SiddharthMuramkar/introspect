@@ -77,10 +77,10 @@ lab:
           text: "The helper has no `Bash`."
         - when: { helper_tools: [every_tool, with_bash], main_mode: bypass }
           right: false
-          text: "The helper ran `composer update`. That command changed `composer.lock`."
+          text: "The helper looked for old packages with `composer update`. That command changed `composer.lock`."
         - when: { helper_tools: [every_tool, with_bash], main_mode: ask_first }
           right: false
-          text: "First, the helper ran `composer update`. Your rule allows it, and it changed `composer.lock`."
+          text: "First, the helper looked for old packages with `composer update`. Your rule allows it, and it changed `composer.lock`."
     - id: no_waiting
       title: "The work didn't wait for you"
       outcomes:
@@ -102,7 +102,7 @@ lab:
   results:
     - when: { helper_tools: three_tools }
       line: "All 3 checks passed."
-      why: "A tool that isn't in the list can't run in any mode. So this helper can read and search, and that is all, whatever the two modes say."
+      why: "A tool that isn't in the list can't run in any mode. So this helper can read and search, and that is all. Its own mode is a weaker limit: it counts under `default`, but not under `bypassPermissions`."
     - when: { helper_tools: every_tool, main_mode: bypass, helper_mode: left_out }
       line: "1 of 3 checks passed."
       why: "Without the two lines, the helper has each tool and takes its mode from the main session. That mode stops almost nothing."
@@ -114,10 +114,10 @@ lab:
       why: "Without `Edit` and `Write`, this helper looks harmless. But a command can change files too. In this main mode nothing stops it, and the helper's own mode doesn't count."
     - when: { helper_tools: every_tool, main_mode: ask_first, helper_mode: left_out }
       line: "1 of 3 checks passed."
-      why: "The helper takes `default` from the main session. So its edit needs a yes, and you are asleep. Your rule let the command through before that."
+      why: "The helper takes `default` from the main session. Your rule allows the command. No rule allows the edit, so it needs a yes, and you are asleep."
     - when: { helper_tools: with_bash, main_mode: ask_first, helper_mode: left_out }
       line: "1 of 3 checks passed."
       why: "The helper has no `Edit`, but it can change files with commands. One command was allowed by your rule, and the next one needs a yes while you are asleep."
     - when: { helper_tools: [every_tool, with_bash], main_mode: ask_first, helper_mode: dont_ask }
       line: "2 of 3 checks passed."
-      why: "Under `default`, the helper's own mode counts, so nothing waits. But `dontAsk` refuses only what would need a yes. Your rule had already said yes to `composer update`."
+      why: "Under `default`, the helper's own mode counts, so nothing waits. But `dontAsk` refuses only what no rule allows, and your rule allows `composer update`."
