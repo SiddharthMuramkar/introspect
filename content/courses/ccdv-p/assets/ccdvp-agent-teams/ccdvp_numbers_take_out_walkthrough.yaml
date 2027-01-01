@@ -1,0 +1,99 @@
+asset_id: ccdvp_numbers_take_out_walkthrough
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Three helpers at the returns desk"
+subtitle: "The shoe shop has moved its agent to a new model. Does it still need all three helpers? All numbers are invented."
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/harness-design-long-running-apps"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/unhobbling-agent-harnesses"
+    scope_constraint: standard
+tutor_notes: >
+  Two decisions, and all numbers are invented. 1: the logs decide, not the name of the helper. The
+  router saves money on easy returns. The planner brings shop rules that no model can know. The
+  reviewer sent back more good work than bad work, so it is the first one to try without. 2: the
+  average went up, but one kind of job broke. Keep the simpler design, bring the reviewer back only
+  for gift-card refunds, test again, and then start with a small share of the live returns while the
+  old design still runs. In the harness article, the planner stayed and the evaluator became useful
+  only for the hardest parts, so never say that one kind of helper is always useless. Let the Learner
+  choose before you explain any of this.
+stages:
+  - stage_id: stage_which_helper
+    beat_id: beat_3_take_out_parts
+    title: "Decision 1: Which helper goes first?"
+    context_note: "The shop tests its desk with 200 old returns on the new model. No money goes out in a test."
+    prompt_markdown: >
+      The **router** sent 130 simple returns to the fixed steps, and each one was right there. In 45 of
+      the other 70, the plan of the **planner** named a shop rule that the agent can't find anywhere
+      else. The **reviewer** sent 9 of these 70 back to be changed, and six of the nine had been right.
+      You want to run the same test without one helper. Which one do you take out first?
+    choices:
+      - choice_id: without_planner
+        label: "The planner, because a better model can plan its own steps"
+        consequence_markdown: >
+          The agent's plans are fine. But nobody tells it that sale shoes can only be exchanged, so it
+          would pay the money back for them. A new model knows more about the world. It doesn't know your
+          shop.
+        tradeoff_note: "First put the shop's rules in the agent's prompt. After that, a test without the planner makes sense."
+        risk_level: high
+        next_stage_id: stage_what_the_test_says
+      - choice_id: without_reviewer
+        label: "The reviewer, because a better model can check its own work"
+        consequence_markdown: >
+          Most returns work as before, and nobody sends good ones back any more. A finished return costs
+          a third less. That's a good first result, but it's only the average.
+        tradeoff_note: "With the new model, this helper sent back more good work than bad work."
+        risk_level: low
+        next_stage_id: stage_what_the_test_says
+      - choice_id: without_router
+        label: "The router, because a better model can handle every return"
+        consequence_markdown: >
+          Now the agent gets all 200 returns. The 130 simple ones still work, but each of them costs three
+          times as much. This helper isn't there because a model was weak. It keeps easy work away from
+          the expensive part.
+        tradeoff_note: "A helper can be worth its place because of the price."
+        risk_level: medium
+        next_stage_id: stage_what_the_test_says
+
+  - stage_id: stage_what_the_test_says
+    beat_id: beat_3_take_out_parts
+    title: "Decision 2: A better average, and one job that fails"
+    context_note: "A second test looks closer. Each design gets the same 40 returns, five times each. With the reviewer, 184 of 200 runs work. Without it, 189 work, and a finished return costs a third less."
+    prompt_markdown: >
+      Suppose the shop takes out the reviewer. The average is better now. But some customers paid with a
+      gift card, so their money has to go back to that card. With the reviewer, all five runs of such a
+      refund worked. Without it, two of five fail. What do you do?
+    choices:
+      - choice_id: simpler_for_all
+        label: "Use the simpler design for every return, because more runs work and each one costs less"
+        consequence_markdown: >
+          All looks good for a week. Then a customer writes that her money went to an old bank card. The
+          shop finds 30 more refunds like hers. The average never showed it, because few people pay with
+          a gift card.
+        tradeoff_note: "An average can go up while one kind of job breaks."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: reviewer_for_all
+        label: "Bring the reviewer back for every return, because a job that used to work now fails"
+        consequence_markdown: >
+          Gift cards work again. But each return pays for the reviewer again, and it sends good ones back,
+          as before. The test showed you where this helper is useful, and you didn't use that.
+        tradeoff_note: "It's safe, but you pay on every return for a problem with a few."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: reviewer_for_some
+        label: "Keep the simpler design, let the reviewer read only gift-card refunds, and test again"
+        consequence_markdown: >
+          In the next test, all five gift-card runs work, and the other returns stay good and cheap. Now
+          the change goes live, but slowly. One in 20 returns goes to the new design. The old one still
+          runs and handles the rest. If something new fails, the shop can go back at once.
+        tradeoff_note: "A helper isn't all or nothing. Keep it where the test says that it helps."
+        risk_level: low
+        next_stage_id: null

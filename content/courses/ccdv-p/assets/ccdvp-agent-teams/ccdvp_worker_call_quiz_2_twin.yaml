@@ -1,0 +1,81 @@
+asset_id: ccdvp_worker_call_quiz_2_twin
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: concept_check
+title: "Twin 2: The next storm"
+check_id: chk_ccdvp_worker_call_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_block_self_approval
+twin_of_asset_id: ccdvp_worker_call_quiz_2
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Follow the call through the options. Which mode does planner run in, if it has none of its own?
+  Is the tool on allowedTools? Then the call reaches canUseTool. Ask who gives the answer there.
+prompt_markdown: >-
+  At a ferry company, the harbor office has to say yes before a sailing is canceled. In a storm,
+  the worker `planner` called `mcp__ferry__cancel`, and the sailing was canceled. The harbor office
+  heard about it on the radio. These are the options of the supervisor's session. Why did nobody
+  ask the harbor office?
+code_language: typescript
+code_snippet: |
+  const options = {
+    permissionMode: "default",
+    allowedTools: ["mcp__ferry__weather"],
+    canUseTool: async (tool, input) =>
+      (await askStormAgent(tool, input))
+        ? { behavior: "allow", updatedInput: input }
+        : { behavior: "deny", message: "Not needed" },
+    agents: {
+      planner: { description: "Plans sailings", prompt: plannerPrompt }
+    }
+  };
+options:
+  - option_id: opt_h6t2b8w9
+    label: "`planner` ran in `bypassPermissions`, because it has no mode of its own"
+  - option_id: opt_v4x7g5k3
+    label: "`allowedTools` approved the tool in advance, so nothing had to ask"
+  - option_id: opt_j9n3m6z8
+    label: "`canUseTool` doesn't get the calls of a worker, so it never ran"
+  - option_id: opt_p2c8r4f7
+    label: "`canUseTool` asked another agent, and that agent's yes was enough"
+server_only:
+  correct_option_ids:
+    - opt_p2c8r4f7
+  per_option_rationales:
+    opt_h6t2b8w9: >
+      Without a mode of its own, a worker runs in the mode of the session. Here, that's `default`,
+      so the call wasn't approved by a mode.
+    opt_v4x7g5k3: >
+      Only `mcp__ferry__weather` is on that list. The tool that canceled the sailing isn't.
+    opt_j9n3m6z8: >
+      It gets the calls of workers, too, if nothing has approved them before. Here, nothing had.
+    opt_p2c8r4f7: >
+      The call stopped, as it should. But `askStormAgent` is an agent, and `canUseTool` turned its
+      yes into `allow`. The harbor office never saw the request.
+  explanation_summary: >
+    A call that waits is only half of an approval. The other half is who may let it go on. An
+    agent's yes, from a supervisor or from a second model, isn't the yes of a person. Let
+    `canUseTool` or the code behind the tool ask the harbor office, and take the answer from there.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#put-an-approval-on-the-action-itself"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#allow-and-deny-rules"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#permission-modes"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#tools-permissions-and-results-of-background-subagents"
+      scope_constraint: standard

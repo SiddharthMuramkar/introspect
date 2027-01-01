@@ -1,0 +1,57 @@
+asset_id: ccdvp_team_shape_quiz_1_twin
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: concept_check
+title: "Twin 1: Forty tools for eight plays"
+check_id: chk_ccdvp_team_shape_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_does_a_team_pay
+twin_of_asset_id: ccdvp_team_shape_quiz_1
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding facts have changed: no play needs another one, and one agent has too many tools. So
+  now a team pays, and the cut is by job, because each job has its own tools. In the lab of this
+  Lesson, all agents had the same tools, so a cut by job title was no help there. Ask how many tools
+  each agent would have in each setup.
+prompt_markdown: >-
+  A theatre shows eight short plays this season. For each play, it needs a poster, a short film and
+  a page in its ticket shop. No play has to do with another one, and all eight fit easily into one
+  context window. There are 12 tools for drawing, 15 for film and 13 for the shop. In a test, one
+  agent with all 40 tools often picked the wrong one. The season starts in two months. Which setup
+  is the best?
+options:
+  - option_id: opt_n3c8w5y7
+    label: "One agent that reads all the plays and then does the three jobs one by one"
+  - option_id: opt_r6t2k9g4
+    label: "Several agents that start together, each with one job for all the plays"
+  - option_id: opt_h4b7z3m9
+    label: "Several agents that start together, each with its own share of the plays"
+  - option_id: opt_v8p5x2d6
+    label: "One agent that reads the plays, and a second one that works from its notes"
+server_only:
+  correct_option_ids:
+    - opt_r6t2k9g4
+  per_option_rationales:
+    opt_n3c8w5y7: >
+      That's the setup from the test: one agent with all 40 tools, and it often picks the wrong one.
+    opt_r6t2k9g4: >
+      Each agent gets just the tools for its own job, so it has far fewer to choose from. All three
+      read the plays, but these are short.
+    opt_h4b7z3m9: >
+      Each of these agents does all three jobs, so each one needs all 40 tools. The mistake from the
+      test stays, and now several agents make it. This pays when there are too many plays for one
+      agent.
+    opt_v8p5x2d6: >
+      The second agent still does all three jobs with all 40 tools. Notes save it some reading, but
+      the reading wasn't the problem.
+  explanation_summary: >
+    Divide the work where the problem is. Here it's the number of tools, so each agent gets one job
+    and the tools for it. With too much to read or too little time, you'd divide the plays.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+      scope_constraint: standard

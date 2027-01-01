@@ -1,0 +1,129 @@
+asset_id: ccdvp_worker_call_packet_walkthrough
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: scenario_walkthrough
+title: "One minute with the finance manager"
+subtitle: "Decide what Ines sees, what the worker hears, and what she is never asked."
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions about one checkpoint. 1: six fields let Ines decide in a minute. The log is
+  complete but hides what matters, and a lone OK button leaves out the no and the smaller amount.
+  The form shows the amount of the held call, but the worker wrote that amount. So the code takes
+  the facts, such as the used hotel night, from the company's own records. In the Agent SDK, an edit
+  is `allow` with a changed input. 2: a no is a decision with a reason. In the Agent SDK it is
+  `deny` with a message, in Managed Agents the result `deny` with a `deny_message`, and in your own
+  loop a `tool_result` with `is_error: true` and the reason. The error flag isn't the mistake here,
+  but a text that sounds like a technical fault: it makes the worker try again. How the answer
+  travels: a tool on `allowedTools` doesn't reach `canUseTool` by itself. A check in the tool's own
+  code gives her answer back as the tool's result, and a `PreToolUse` hook that returns `ask` sends
+  the call to `canUseTool`. The six fields are our advice, not a rule from the docs. 3: calls that
+  change nothing, or that can be undone, go on without her, and code limits and records them. The
+  names and numbers are invented. Let the learner choose before you explain a result.
+stages:
+  - stage_id: what_she_sees
+    beat_id: beat_3_review_packet
+    title: "Decision 1: What does Ines get?"
+    prompt_markdown: >
+      The payout worker wants to pay $1,250 for a canceled trip. Your code holds the call. What does
+      it send to Ines?
+    choices:
+      - choice_id: full_log
+        label: "The complete log of all agents, so that nothing is hidden from her"
+        consequence_markdown: >
+          It has 40 pages. On page 31, it says that the customer used the first hotel night. Ines
+          reads two pages, looks at the amount and approves $1,250. That's $350 too much.
+        tradeoff_note: "When everything is there, nothing stands out."
+        risk_level: high
+        next_stage_id: after_a_no
+      - choice_id: six_fields
+        label: "A form with six short fields. In the last one, she can approve, reject or edit"
+        consequence_markdown: >
+          She reads: request R-4071. Rule: above $500. Amount: $1,250. Done: ticket checked, nothing
+          paid. Recommended: $900, because your booking system shows one used hotel night. She clicks
+          Edit, and $900 goes out.
+        tradeoff_note: "ID, rule, amount, what is done, a recommendation and her choices. The ID ties her answer to this one call. Your code takes the facts from your own records, not from the worker."
+        risk_level: low
+        next_stage_id: after_a_no
+      - choice_id: ok_button
+        label: "A short message with the amount and an OK button, so that she can answer on her phone"
+        consequence_markdown: >
+          She clicks OK after five seconds. She didn't see which rule stopped the call, and there was
+          no button for a smaller amount. $1,250 goes out. That's $350 too much.
+        tradeoff_note: "One button isn't a decision. She also needs a no, a change, and a reason to choose."
+        risk_level: high
+        next_stage_id: after_a_no
+
+  - stage_id: after_a_no
+    beat_id: beat_3_review_packet
+    title: "Decision 2: Ines says no"
+    prompt_markdown: >
+      The next request is $780 for a missed flight. Ines rejects it and writes, "This fare is
+      non-refundable. We can offer travel credit." What does the payout worker get?
+    choices:
+      - choice_id: clear_no
+        label: "A result for its call: rejected by a person, with her reason and what she allows instead"
+        consequence_markdown: >
+          The worker tells the customer that this fare can't be paid back, and offers travel credit.
+          It doesn't call `issue_refund` for this ticket again.
+        tradeoff_note: "Say that a person decided, and why. In the Agent SDK, that's `deny` with a message. In your own loop, it's a `tool_result` with `is_error: true` and her reason."
+        risk_level: low
+        next_stage_id: what_goes_on
+      - choice_id: looks_broken
+        label: "An error for its call: \"The refund didn't work. Please try again later\""
+        consequence_markdown: >
+          The worker thinks that the payment service has a problem. It tries again and again, and
+          before lunch, Ines gets the same request four more times.
+        tradeoff_note: "The error flag isn't the mistake, but the text. It hides that a person said no, and why."
+        risk_level: high
+        next_stage_id: what_goes_on
+      - choice_id: only_supervisor
+        label: "Nothing for its call. The supervisor reads about it in the evening report"
+        consequence_markdown: >
+          The worker waits for an answer to its call, and the customer waits for the worker. In the
+          evening, the supervisor knows more than the worker that asked.
+        tradeoff_note: "The answer belongs to the call that waits."
+        risk_level: medium
+        next_stage_id: what_goes_on
+
+  - stage_id: what_goes_on
+    beat_id: beat_3_review_packet
+    title: "Decision 3: And all the other calls?"
+    prompt_markdown: >
+      Each day, the team also makes about 300 other calls. It reads fares and bookings, and it writes
+      draft notes. A colleague can change a draft before anybody uses it. Which of these calls should
+      wait for Ines?
+    choices:
+      - choice_id: pause_all
+        label: "All of them in the first month, until she trusts the team"
+        consequence_markdown: >
+          She gets 300 questions a day and soon clicks yes without reading. On Thursday, a refund of
+          $2,400 to the wrong customer gets the same quick yes.
+        tradeoff_note: "Too many questions make each yes worth less."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: pause_drafts
+        label: "Only the draft notes, because Claude writes them. Reading goes on without her"
+        consequence_markdown: >
+          She reads 80 drafts a day, and a colleague changes most of them later anyway. The refunds
+          on her screen wait until the evening.
+        tradeoff_note: "A draft can be changed. Keep her time for steps that can't be undone."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: pause_none
+        label: "None of them. Your code records each call and saves notes only as drafts"
+        consequence_markdown: >
+          The team works without a break, and Ines gets about five requests a day. When a customer
+          complains, the record shows which fare the worker had read.
+        tradeoff_note: "A step that changes nothing, or that can be undone, may go on if code limits it and records it."
+        risk_level: low
+        next_stage_id: null

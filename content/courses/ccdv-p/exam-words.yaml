@@ -534,6 +534,122 @@ entries:
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  - id: ccdvp-word-agent-harness
+    word: "agent harness"
+    plain_sentence: "The program around Claude that runs the loop and the tools."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_4_sdk_or_framework
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+
+  - id: ccdvp-word-approval-flow
+    word: "approval flow"
+    plain_sentence: "How a risky tool call is held, shown to a person with its real values, and resumed or rejected."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_2_block_self_approval
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/user-input
+
+  - id: ccdvp-word-checkpoint
+    word: "checkpoint"
+    plain_sentence: "The point where work pauses for a person and records what they need to decide."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_3_review_packet
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvp-word-context-isolation
+    word: "context isolation"
+    plain_sentence: "A worker sees only what it was given."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_3_worker_boundary
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/subagents
+
+  - id: ccdvp-word-cost-per-finished-task
+    word: "cost per finished task"
+    plain_sentence: "All tries paid, divided by the jobs that worked."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_1_cost_per_finished_task
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  - id: ccdvp-word-delegation-boundary
+    word: "delegation boundary"
+    plain_sentence: "What a worker may do and what it hands back."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_3_worker_boundary
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system
+
+  - id: ccdvp-word-framework
+    word: "framework"
+    plain_sentence: "A library that builds the agent for you, and may hide the prompt."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_4_sdk_or_framework
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvp-word-human-in-the-loop
+    word: "human-in-the-loop"
+    plain_sentence: "Stopping for a person to say yes before an agent takes a high-stakes step."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_1_approval_on_action
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  - id: ccdvp-word-inter-agent-communication
+    word: "inter-agent communication"
+    plain_sentence: "How one agent's findings reach another."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_4_findings_travel
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-teams
+
+  - id: ccdvp-word-irreversible
+    word: "irreversible"
+    plain_sentence: "An action that cannot be undone once it runs."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_1_approval_on_action
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  - id: ccdvp-word-orchestration-pattern
+    word: "orchestration pattern"
+    plain_sentence: "The way the agents are put together."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_2_pick_the_shape
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/multi-agent-coordination-patterns
+
+  - id: ccdvp-word-supervisor-and-worker
+    word: "supervisor and worker"
+    plain_sentence: "One agent holds the plan and hands out jobs."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_2_pick_the_shape
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/multi-agent-coordination-patterns
+
+  - id: ccdvp-word-workflow-versus-agentic-pattern
+    word: "workflow versus agentic pattern"
+    plain_sentence: "Your code sets the path, or Claude does."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_2_numbers_to_direction
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-effective-agents
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)

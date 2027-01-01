@@ -43,6 +43,14 @@ lessons:
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  # Position 1: ccdvp-choose-a-team-shape
+  - lessons/ccdvp-agent-teams/ccdvp-choose-a-team-shape.yaml
+  # Position 2: topic-5-2-lesson-2, in shared-lessons.yaml
+  # Position 3: ccarp-check-a-team-of-agents, in shared-lessons.yaml
+  # Position 4: ccdvp-hold-a-workers-call
+  - lessons/ccdvp-agent-teams/ccdvp-hold-a-workers-call.yaml
+  # Position 5: ccdvp-let-the-numbers-decide
+  - lessons/ccdvp-agent-teams/ccdvp-let-the-numbers-decide.yaml
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
@@ -199,6 +207,39 @@ widget_assets:
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  # ccdvp-choose-a-team-shape
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_split_check.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_facts_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_worker_bug.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_findings_walkthrough.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_1.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_1_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_2.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_2_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3_twin.yaml
+  # ccdvp-hold-a-workers-call
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_place.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_packet_walkthrough.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_wait_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_1.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_1_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_2.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_2_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_3.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_3_twin.yaml
+  # ccdvp-let-the-numbers-decide
+  - assets/ccdvp-agent-teams/ccdvp_numbers_cost_check.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_direction_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_take_out_walkthrough.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_harness_check.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_1.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_1_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_2.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_2_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_3.yaml
+  - assets/ccdvp-agent-teams/ccdvp_numbers_quiz_3_twin.yaml
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)

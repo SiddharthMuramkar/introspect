@@ -70,6 +70,50 @@ shared_lessons:
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  - lesson_id: topic-5-2-lesson-2
+    topic_id: ccdvp-agent-teams
+    display_order: 2
+    skills:
+      - ccdvp-multi-agent-orchestration
+      - ccdvp-complex-failure-diagnosis
+      - ccdvp-durable-execution-and-state-management
+      - ccdvp-incident-response-and-learning-loops
+      - ccdvp-parallel-agent-orchestration-for-engineering-work
+    sentences:
+      - step: beat_2_empty_vs_error
+        home_says: "Temporary errors such as **HTTP 503** (service unavailable) and **HTTP 429** (too many requests, a rate limit) can clear shortly, so mark them `isRetryable: true`."
+        this_exam_says: "Temporary errors such as **HTTP 503** (service unavailable), **HTTP 529** (Claude API overloaded), and **HTTP 429** (too many requests, a rate limit or ramp limit) usually clear shortly, so mark them `isRetryable: true`. A 429 because a budget is used up is different: waiting a few seconds does not help."
+      - step: beat_3_preserving_partial_successes
+        home_says: "The exam guide says subagents keep the window from filling up. Today most models hold 1M tokens, and subagents cost extra."
+        this_exam_says: "Subagents keep long search results out of the main window. But most models hold 1M tokens today, and subagents cost extra."
+      - step: beat_3_preserving_partial_successes
+        home_says: "Because the Messages API keeps nothing by itself (the Agent SDK saves sessions, by default only on that computer), durable runs write findings to files with a **manifest** — a file your program writes and loads: who has finished and where the findings are."
+        this_exam_says: "Because the Messages API keeps no conversation history between requests (the Agent SDK saves sessions, by default only on that computer), durable runs write findings to files with a **manifest** — a file your program writes and loads: who has finished and where the findings are."
+      - step: beat_3_preserving_partial_successes
+        field: target_concept
+        home_says: "Note the current-docs update: while the exam guide says subagents keep the window from filling up, today most models hold 1M tokens and subagents cost extra."
+        this_exam_says: "Subagents keep long search results out of the main window, but most models hold 1M tokens today and subagents cost extra."
+      - fact: one_failed_subagent_does_not_cancel_the_rest
+        this_exam_says: "After capped retries on a temporary error, keep finished peers' results and name what is missing; because the Messages API keeps no conversation history between requests (and the Agent SDK saves sessions only on that computer by default), write findings to files with a manifest and summarize them in the next group's brief."
+  # Waits for #257. Compare each `home_says` with the merged Lesson before you remove the marker.
+  #check-a-team-of-agents# - lesson_id: ccarp-check-a-team-of-agents
+  #check-a-team-of-agents#   topic_id: ccdvp-agent-teams
+  #check-a-team-of-agents#   display_order: 3
+  #check-a-team-of-agents#   skills:
+  #check-a-team-of-agents#     - ccdvp-multi-agent-orchestration
+  #check-a-team-of-agents#   sentences:
+  #check-a-team-of-agents#     - step: beat_1_read_the_plan
+  #check-a-team-of-agents#       home_says: "The **orchestrator** hands out the work and puts the results together. If Claude does that, you also know it as the *coordinator*."
+  #check-a-team-of-agents#       this_exam_says: "The supervisor hands out the work and puts the results together. The plan below says *orchestrator*, and you also know the name *coordinator*."
+  #check-a-team-of-agents#     - step: beat_1_read_the_plan
+  #check-a-team-of-agents#       home_says: "The line where one job ends and the next one begins is the **task boundary**."
+  #check-a-team-of-agents#       this_exam_says: "It has to be clear where one job ends and the next begins."
+  #check-a-team-of-agents#     - step: beat_3_what_the_record_tells
+  #check-a-team-of-agents#       home_says: "Being able to see afterwards what each part did is called **observability**."
+  #check-a-team-of-agents#       this_exam_says: "Being able to see afterwards what each part did is called observability. You already know traces and spans from Topic 1. Here, several agents share one run."
+  #check-a-team-of-agents#     - step: beat_4_replace_silent_worker
+  #check-a-team-of-agents#       home_says: "Going on after a failure without losing or repeating work is called **error recovery**."
+  #check-a-team-of-agents#       this_exam_says: "Now the team has to go on without losing or repeating work."
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)

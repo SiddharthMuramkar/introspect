@@ -1,0 +1,76 @@
+asset_id: ccdvp_team_shape_worker_bug
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: concept_check
+title: "54 workers for six pages"
+check_id: chk_ccdvp_team_shape_worker_bug
+check_kind: spot_the_bug
+covers_beat_id: beat_3_worker_boundary
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The worker has the `Agent` tool and an instruction to start copies of itself. Each copy has the same
+  two things, so the work splits again. It ended at 54 only because the Agent SDK allows three layers by
+  default, and a worker in the last layer doesn't get the `Agent` tool. A contract of six pages needs no
+  helper, so both the tool and the sentence go. Before the Learner answers, don't name the tool or the
+  sentence. Ask what the second worker reads when it starts.
+prompt_markdown: >-
+  A museum's app gives each loan contract to the worker above. The first contract has six pages and 12
+  clauses. The log shows 1 worker, then 12 more, then 41 more. Another 59 contracts are waiting, all of
+  them about as long. What should the team change first?
+code_language: typescript
+code_snippet: |
+  agents: {
+    "contract-reader": {
+      description: "Reads a loan contract and lists its conditions.",
+      prompt: `Read the contract or clause that you get.
+        For each part of it, start another contract-reader.
+        Return a table: part, condition, page.`,
+      tools: ["Read", "Grep", "Agent"],
+    },
+  },
+options:
+  - option_id: opt_m5x2r8c7
+    label: "Keep the definition, and lower the limit for the whole app from three layers to two"
+  - option_id: opt_t9k4w6h3
+    label: "Delete the `tools` line, so that the worker has no tools except those in its brief"
+  - option_id: opt_b7q3n5v8
+    label: "Delete `Agent` from `tools`, and the sentence about other readers from `prompt`"
+  - option_id: opt_y2f8j4d6
+    label: "Keep the `tools` line, and add `disallowedTools` with `Write`, `Edit` and `Bash`"
+server_only:
+  correct_option_ids:
+    - opt_b7q3n5v8
+  per_option_rationales:
+    opt_m5x2r8c7: >
+      That leaves 13 workers for six pages, which is 12 too many. And the limit counts for every worker in
+      the app, also for one whose job really needs a third layer.
+    opt_t9k4w6h3: >
+      Without this line, the worker gets every tool that a worker can have. `Agent` is one of them, and
+      `Write` and `Bash` would come with it. A brief gives a worker facts, not tools.
+    opt_b7q3n5v8: >
+      One worker can read six pages by itself. Without `Agent` it can't start anyone, whatever a prompt
+      says. Before, every copy had the same tool and the same instruction, so each one split its part
+      again. Only the default limit of three layers ended that.
+    opt_y2f8j4d6: >
+      The worker never had these three tools, because they aren't in its `tools` list. So this changes
+      nothing. It can still start others.
+  explanation_summary: >
+    The default limit is there for emergencies. So draw the boundary for each worker: does its job
+    split into parts that don't need each other, and is it too much for one window? A contract of 900
+    pages may be like that. Then a second layer pays. Give these helpers a definition of their own,
+    without `Agent`, and set a limit for the layers (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`) and for the
+    money (`maxBudgetUsd`).
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard
