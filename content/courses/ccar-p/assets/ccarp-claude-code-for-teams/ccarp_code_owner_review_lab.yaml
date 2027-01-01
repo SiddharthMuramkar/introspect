@@ -116,16 +116,16 @@ lab:
       line: "0 of 4 wait for a colleague."
       why: "Two settings are strict, and it makes no difference. As long as Claude's yes counts, no person has to look."
     - when: { whose_yes: any_person, after_push: stays, agent_skips: may_skip }
-      line: "1 of 4 waits for a colleague."
+      line: "1 of 4 waits for a person."
       why: "Claude's yes doesn't count. But the author's yes does, an old yes covers new code, and the agent goes around the rule."
     - when: { whose_yes: any_person, after_push: stays, agent_skips: no_skip }
-      line: "2 of 4 wait for a colleague."
+      line: "2 of 4 wait for a person."
       why: "Claude and the agent are stopped. But Ana can say yes to her own change, and Ben's yes covers code that he never saw."
     - when: { whose_yes: any_person, after_push: new_yes, agent_skips: may_skip }
-      line: "1 of 4 waits for a colleague."
+      line: "1 of 4 waits for a person."
       why: "Ana can give each yes herself, also the new one after a push. And the agent goes around the rule."
     - when: { whose_yes: any_person, after_push: new_yes, agent_skips: no_skip }
-      line: "2 of 4 wait for a colleague."
+      line: "2 of 4 wait for a person."
       why: "It looks strict, but Ana can give each yes herself. One person who wrote the code is enough for two of the four."
     - when: { whose_yes: not_author, after_push: stays, agent_skips: may_skip }
       line: "2 of 4 wait for a colleague."

@@ -95,8 +95,10 @@ describe('ccarp-keep-code-owned Step 3 lab (12 combinations)', () => {
       expect(rightRows(run.rows), name).toEqual(expected);
 
       const waiting = Object.values(expected).filter(Boolean).length;
+      // When the author's own yes counts, a pull request waits for a person, not for a colleague.
+      const waitsFor = whose_yes === 'any_person' ? 'person' : 'colleague';
       expect(run.line, name).toBe(
-        `${waiting} of 4 ${waiting === 1 ? 'waits' : 'wait'} for a colleague.`
+        `${waiting} of 4 ${waiting === 1 ? 'waits' : 'wait'} for a ${waitsFor}.`
       );
       expect(run.goalReached, name).toBe(waiting === 4);
       if (run.goalReached) goals.push(settings);

@@ -125,7 +125,7 @@ lab:
   results:
     - when: { payment_readers: pay_colleague, data_readers: data_colleague, checks_first: no_checks }
       line: "0 of 4 went right."
-      why: "Each change gets a yes, so it looks safe. But nobody has read 40 of the 60, and about 8 of those are payment changes."
+      why: "Each change gets a yes, so it looks safe. But no colleague has read 40 of the 60, and about 8 of those are payment changes."
     - when: { payment_readers: pay_colleague, data_readers: data_colleague, checks_first: with_checks }
       line: "1 of 4 went right."
       why: "The tests catch most broken data. But 60 changes ask for a yes, and there is time to read 20."
