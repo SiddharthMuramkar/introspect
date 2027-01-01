@@ -17,6 +17,7 @@ import {
   listProductionExamContracts,
 } from '@/lib/content/exam-contracts';
 import { listProductionExams } from '@/lib/content/exam-registry';
+import { loadContentRelease } from '@/lib/content/loader';
 import { runWidgetAssetQaDryRun } from '@/lib/content/qa/rpc-dry-run';
 import { validateContentRelease } from '@/lib/content/qa/validator';
 import type { WidgetAssetDocument } from '@/lib/content/schemas';
@@ -31,8 +32,6 @@ import {
 
 const REPO_ROOT = process.cwd();
 const AUTHOR_GUIDE_PATH = path.join(REPO_ROOT, AUTHOR_GUIDE_REL_PATH);
-const CCDV_F_EXAMPLE_START = '<!-- BEGIN:CCDV_F_STANDALONE_EXAMPLE -->';
-const CCDV_F_EXAMPLE_END = '<!-- END:CCDV_F_STANDALONE_EXAMPLE -->';
 const PREFIXED_EXAM_ID_RE = /\b(?:ccdvf|ccarp|ccdvp|demof)[-_]/i;
 
 const tempDirsToClean: string[] = [];
@@ -81,22 +80,30 @@ function runTsxInNormalShell(scriptRelPath: string, args: string[]) {
   });
 }
 
-function extractCcdvFStandaloneExampleFiles(guideMarkdown: string): Map<string, string> {
-  const startIdx = guideMarkdown.indexOf(CCDV_F_EXAMPLE_START);
-  const endIdx = guideMarkdown.indexOf(CCDV_F_EXAMPLE_END);
+function extractStandaloneExampleFiles(
+  guideMarkdown: string,
+  examCode: 'ccdv-f' | 'ccdv-p'
+): Map<string, string> {
+  const marker = `${examCode.toUpperCase().replace('-', '_')}_STANDALONE_EXAMPLE -->`;
+  const start = `<!-- BEGIN:${marker}`;
+  const startIdx = guideMarkdown.indexOf(start);
+  const endIdx = guideMarkdown.indexOf(`<!-- END:${marker}`);
   if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
     throw new Error(
-      `Could not find standalone ccdv-f example markers in ${AUTHOR_GUIDE_REL_PATH}`
+      `Could not find standalone ${examCode} example markers in ${AUTHOR_GUIDE_REL_PATH}`
     );
   }
-  const section = guideMarkdown.slice(startIdx + CCDV_F_EXAMPLE_START.length, endIdx);
-  const fileBlockRe = /<!--\s*ccdv-f-example:file=([^\s]+)\s*-->\s*```yaml\r?\n([\s\S]*?)```/g;
+  const section = guideMarkdown.slice(startIdx + start.length, endIdx);
+  const fileBlockRe = new RegExp(
+    `<!--\\s*${examCode}-example:file=([^\\s]+)\\s*-->\\s*\`\`\`yaml\\r?\\n([\\s\\S]*?)\`\`\``,
+    'g'
+  );
   const files = new Map<string, string>();
   for (const match of section.matchAll(fileBlockRe)) {
     const relPath = match[1];
     const yamlContent = match[2];
     if (files.has(relPath)) {
-      throw new Error(`Duplicate standalone ccdv-f example file "${relPath}"`);
+      throw new Error(`Duplicate standalone ${examCode} example file "${relPath}"`);
     }
     files.set(relPath, yamlContent);
   }
@@ -765,6 +772,7 @@ describe('Author guide generated contract reference freshness (#204)', () => {
       ccarf,
       getExamContract('ccdv-f', '1.1'),
       getExamContract('ccar-p', '1.1'),
+      getExamContract('ccdv-p', '1.0'),
     ]);
     expect(generated).toContain(ccarf.blueprintLabel);
     expect(generated).toContain(ccarf.courseSummary);
@@ -863,9 +871,7 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
   it('validates the example Lesson against the real Developer Foundations syllabus by following Option D (#232)', async () => {
     const topicFolder = '$1/ccdvf-requests/';
     const files: Record<string, string> = {};
-    for (const [rel, text] of extractCcdvFStandaloneExampleFiles(
-      fs.readFileSync(AUTHOR_GUIDE_PATH, 'utf8')
-    )) {
+    for (const [rel, text] of extractStandaloneExampleFiles(fs.readFileSync(AUTHOR_GUIDE_PATH, 'utf8'), 'ccdv-f')) {
       files[rel.replace(/^(lessons|assets)\//, topicFolder)] = text
         .replace(/\b(lessons|assets)\//g, topicFolder)
         .replaceAll('ccdvf-topic-streaming', 'ccdvf-requests')
@@ -887,7 +893,7 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
 
   it('extracts a complete, copy-clean standalone ccdv-f example with prefixed IDs, learner_label, topic_study_order, and empty out_of_scope_rules', () => {
     const guideMarkdown = fs.readFileSync(AUTHOR_GUIDE_PATH, 'utf8');
-    const files = extractCcdvFStandaloneExampleFiles(guideMarkdown);
+    const files = extractStandaloneExampleFiles(guideMarkdown, 'ccdv-f');
 
     expect([...files.keys()].sort()).toEqual([
       'assets/ccdvf_stream_events_lab.yaml',
@@ -1016,7 +1022,7 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
 
   it('validates the extracted standalone ccdv-f example via validateContentRelease and content-cli in a normal shell', async () => {
     const guideMarkdown = fs.readFileSync(AUTHOR_GUIDE_PATH, 'utf8');
-    const files = extractCcdvFStandaloneExampleFiles(guideMarkdown);
+    const files = extractStandaloneExampleFiles(guideMarkdown, 'ccdv-f');
     const dir = await createTempReleaseDir('introspect-ccdvf-guide-', files);
 
     const report = await validateContentRelease({
@@ -1036,6 +1042,52 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
     const parsedCli = JSON.parse(cliRun.stdout) as { ok: boolean; blockers: unknown[] };
     expect(parsedCli.ok).toBe(true);
     expect(parsedCli.blockers).toEqual([]);
+  });
+
+  it('validates the standalone ccdv-p example with questions that have several right answers (#275)', async () => {
+    const files = extractStandaloneExampleFiles(
+      fs.readFileSync(AUTHOR_GUIDE_PATH, 'utf8'),
+      'ccdv-p'
+    );
+    const dir = await createTempReleaseDir('introspect-ccdvp-guide-', files);
+    const report = await validateContentRelease({ publicDir: dir, exam: 'ccdv-p' });
+    expect(report.blockers).toEqual([]);
+    expect(report.ok).toBe(true);
+    const loaded = await loadContentRelease({ dir, requireApprovals: false });
+    expect(loaded.topicTests.flatMap((form) => form.items.map((item) => item.pick_count))).toEqual([
+      2, 3,
+    ]);
+
+    const cliRun = runTsxInNormalShell('scripts/content-cli.ts', [
+      'validate',
+      '--exam',
+      'ccdv-p',
+      '--dir',
+      dir,
+    ]);
+    expect(cliRun.status).toBe(0);
+    expect(JSON.parse(cliRun.stdout)).toMatchObject({ ok: true, blockers: [] });
+
+    // The same questions are refused by an exam without them.
+    const architect = new Map(
+      [...files].map(([name, text]) => [
+        name.replaceAll('ccdvp', 'ccarp'),
+        text
+          .replaceAll('ccdvp', 'ccarp')
+          .replaceAll('ccdv-p-v1.0', 'ccar-p-v1.1')
+          .replaceAll('exam_code: ccdv-p', 'exam_code: ccar-p')
+          .replaceAll('exam_guide_version: "1.0"', 'exam_guide_version: "1.1"'),
+      ])
+    );
+    const refused = await validateContentRelease({
+      publicDir: await createTempReleaseDir('introspect-ccarp-guide-', architect),
+      exam: 'ccar-p',
+    });
+    expect(
+      refused.blockers
+        .filter((b) => b.code === 'MULTIPLE_RESPONSE_NOT_ALLOWED_BY_CONTRACT')
+        .map((b) => /^Item "([^"]+)"/.exec(b.message)?.[1])
+    ).toEqual(['ccarp-q-example-01', 'ccarp-q-example-02']);
   });
 
   it('validates public-only subsets for ccar-p, ccdv-p, and ccar-f in a normal shell while unregistered contracts still throw and demo-f is rejected outside tests', async () => {
@@ -1062,7 +1114,7 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
     expect(parsedCcarp.ok).toBe(true);
     expect(parsedCcarp.blockers).toEqual([]);
 
-    // 2. ccdv-p (8th domain ccdvp-d8) without a registered contract
+    // 2. ccdv-p (8th domain ccdvp-d8), a made-up subset of the registered exam
     const ccdvpDir = await createTempReleaseDir(
       'introspect-ccdvp-subset-',
       buildMinimalCcdvPSubsetFiles()
@@ -1104,7 +1156,7 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
     // 4. Direct contract lookups still throw on unregistered production pairs
     expect(() => getExamContract('ccdv-f', '1.0')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccar-p', '1.0')).toThrow(UnknownExamContractError);
-    expect(() => getExamContract('ccdv-p', '1.0')).toThrow(UnknownExamContractError);
+    expect(() => getExamContract('ccdv-p', '1.1')).toThrow(UnknownExamContractError);
 
     // 5. Test-only demo-f fixture is rejected in a normal shell (NODE_ENV unset)
     const demoCli = runTsxInNormalShell('scripts/content-cli.ts', [
@@ -1118,7 +1170,7 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
 
   it('still blocks syllabus.out_of_scope_rules keywords on non-ccar-f exams (ccdv-f and ccar-p)', async () => {
     const guideMarkdown = fs.readFileSync(AUTHOR_GUIDE_PATH, 'utf8');
-    const ccdvFiles = extractCcdvFStandaloneExampleFiles(guideMarkdown);
+    const ccdvFiles = extractStandaloneExampleFiles(guideMarkdown, 'ccdv-f');
 
     // 1. ccdv-f with a syllabus out_of_scope_rules match
     const customRuleYaml = `out_of_scope_rules:
@@ -1181,7 +1233,7 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
 
   it('still blocks site-wide authored_content_forbidden on non-ccar-f exams across source_refs and URLs in text', async () => {
     const guideMarkdown = fs.readFileSync(AUTHOR_GUIDE_PATH, 'utf8');
-    const ccdvFiles = extractCcdvFStandaloneExampleFiles(guideMarkdown);
+    const ccdvFiles = extractStandaloneExampleFiles(guideMarkdown, 'ccdv-f');
 
     // 1. source_refs hitting authored_content_forbidden on ccdv-f
     const ccdvBadRef = new Map(ccdvFiles);
