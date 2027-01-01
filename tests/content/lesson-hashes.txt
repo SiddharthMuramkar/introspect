@@ -7,7 +7,7 @@ a4b687f763420153f80c18f31395e6582bc858097101091995242a98e710dda2  content/course
 7f9d45d63c15da609a5c522cf8faa5cf611c39fba6b165d12016c5a36c7ac00c  content/courses/ccdv-f/lessons/ccdvf-documents-and-long-chats/ccdvf-answer-from-documents.yaml
 8818f8757b4d8615cc80ff7f8f1316f8fc198d52bac30a7270ca65b34a17fe29  content/courses/ccdv-f/lessons/ccdvf-documents-and-long-chats/ccdvf-clean-up-a-long-chat.yaml
 277d71a981fceacdeef3d362ddfd3f5772c10e42b987a092925dafcef29b2554  content/courses/ccdv-f/lessons/ccdvf-model-and-cost/ccdvf-choose-a-model.yaml
-2e5e77e64ae62365fbae52e3e3b5879d4d77b7c30c8d0336a53392773f8a0026  content/courses/ccdv-f/lessons/ccdvf-model-and-cost/ccdvf-effort-and-limits.yaml
+98b358d607196f954b0d1334ccdca822ac0537ad2d8027a170c0a06fd75d88e8  content/courses/ccdv-f/lessons/ccdvf-model-and-cost/ccdvf-effort-and-limits.yaml
 65b5f1382c27de35f7170d38b3c5a744f97f67c4822c145ce883c83089cf13b2  content/courses/ccdv-f/lessons/ccdvf-model-and-cost/ccdvf-find-the-cost.yaml
 113ed8d712a153749d1fd8e41d7d49f93a92d235cbbfb2f3f5c8b3e5fc7176a0  content/courses/ccdv-f/lessons/ccdvf-production/ccdvf-pin-versions.yaml
 1828742925171d57274b88186f633933f9dd1576ebac1ca4116ecdd9730efbf4  content/courses/ccdv-f/lessons/ccdvf-production/ccdvf-place-cache-marks.yaml

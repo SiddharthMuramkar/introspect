@@ -139,7 +139,7 @@ lab:
         - { id: second_search_lean, name: "Claude's second request", code: &second_search '{"type":"tool_use","name":"find_bookings","input":{"name":"Meyer","date":"Fri"}}', tokens: 100 }
         - { id: second_reply_lean, name: "Your tool's reply: 1 row", code: &second_reply '{"type":"tool_result","content":"Fri, Jana Meyer, city bike, B-7314"}', tokens: 100 }
       code: *open_right_booking
-      why: "The smallest reply. Each field had a use, and the last line told Claude how to find the missing rows."
+      why: "The right booking, with the smallest reply that works. The last line said how to find missing rows."
     - id: hint_with_codes
       when: { readable_name: true, booking_id: true, internal_codes: true, full_history: false, long_list: cut_with_hint }
       adds_parts:
