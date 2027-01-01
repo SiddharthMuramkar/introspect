@@ -129,6 +129,26 @@ shared_lessons:
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # 3.4.2: how an AI review runs in CI, severity levels, and review rules from the main branch
+  - lesson_id: topic-3-4-lesson-2
+    topic_id: ccdvp-coding-fleets
+    display_order: 2
+    skills:
+      - ccdvp-verification-and-ai-code-review-operations
+    sentences:
+      # This guide names neither CLAUDE.md nor REVIEW.md.
+      - step: beat_1_review_md_purpose
+        home_says: 'The exam guide puts review rules for a CI job in `CLAUDE.md`. Today `claude -p` loads that file,'
+        this_exam_says: 'Review rules for a CI job can also stand in `CLAUDE.md`: `claude -p` loads that file,'
+      # Here a reviewer blocks merges only after it has been checked in shadow mode.
+      - step: beat_2_severity_and_scope_boundaries
+        home_says: 'The last line of its Details text holds counts like `{"nit":1,"normal":2,"pre_existing":0}` (`normal` means Important), so CI fails when `normal` is above zero.'
+        this_exam_says: 'The last line of its Details text holds counts like `{"nit":1,"normal":2,"pre_existing":0}` (`normal` means Important), so once the reviewer is verified against human reviews in shadow mode, CI can fail when `normal` is above zero.'
+      - fact: where_ci_review_rules_go
+        this_exam_says: 'Review rules for a CI job can stand in CLAUDE.md, because claude -p loads CLAUDE.md unless --bare is set and reads REVIEW.md only if the prompt names it or runs /code-review, while Anthropic''s managed Code Review reads REVIEW.md from the default or base branch, never from the PR''s unmerged edits.'
+      # Same content as at home, in one sentence, because each checked fact is one sentence.
+      - fact: missing_count_line_and_list_output
+        this_exam_says: 'If Code Review''s line of counts is missing, there is no verdict, not zero; in a claude -p review job, plain text puts findings into one comment and gives CI no count to stop the merge, while a structured list with file, line, severity, and message lets CI comment on each line and gate the merge.'
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)

@@ -60,6 +60,8 @@ a5b9e4134d87ea727736e57b034fcfdacd76ba3865365845fe411019c560a70e  content/course
 c03a71fe12c599dae9b5f568aae3c975238f0aa1a5647873f5fe6727e7d08b3e  content/courses/ccdv-p/lessons/ccdvp-agent-teams/ccdvp-choose-a-team-shape.yaml
 e345e567847234e0a2e4319f6aa454459f60d6130e2f4871d16d426dfe272345  content/courses/ccdv-p/lessons/ccdvp-agent-teams/ccdvp-hold-a-workers-call.yaml
 4ddd63efa8c96473387b04f95f2132abf751823977d352a6cb53ba0a84a94a30  content/courses/ccdv-p/lessons/ccdvp-agent-teams/ccdvp-let-the-numbers-decide.yaml
+ed3437b11f1c359ce68f5069c3d47aa4546bd4608c821c0c30a2756e34f44dea  content/courses/ccdv-p/lessons/ccdvp-coding-fleets/ccdvp-let-a-reviewer-earn-the-gate.yaml
+e02c8892fb401cfba1f8bfaaa066a710a467ca9c89694a91490a964ff5a2c55a  content/courses/ccdv-p/lessons/ccdvp-coding-fleets/ccdvp-split-work-across-agents.yaml
 9f1962664d3ef80be48723927c068c294978916bc34aeca8212fba4f681b0baf  content/courses/ccdv-p/lessons/ccdvp-cost-and-speed/ccdvp-forecast-the-bill.yaml
 5b462315bff68c4c759c6e57d925f18bbfc9ecffad14a01d419852397957bc2d  content/courses/ccdv-p/lessons/ccdvp-cost-and-speed/ccdvp-make-it-faster.yaml
 8e9a4dbf367566054be282c85b2b87fdbd7cd99f4e9188c3e30f6538a39cbfd9  content/courses/ccdv-p/lessons/ccdvp-cost-and-speed/ccdvp-share-limits-fairly.yaml

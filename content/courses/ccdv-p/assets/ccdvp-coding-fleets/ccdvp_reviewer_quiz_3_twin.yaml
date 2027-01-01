@@ -1,0 +1,54 @@
+asset_id: ccdvp_reviewer_quiz_3_twin
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+widget_kind: concept_check
+title: "Twin 3: The ice rink's payment page"
+check_id: chk_ccdvp_reviewer_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_block_where_good
+twin_of_asset_id: ccdvp_reviewer_quiz_3
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-pull-requests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-github-rules"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding facts: the verdict is there, and GitHub has recorded the approval of a person who
+  didn't work on the change. So both rules are met, and the gate is open. In Quiz 3, the verdict was
+  missing, so somebody had to open the gate by hand.
+prompt_markdown: >-
+  An ice rink has two rules. Each change needs a verdict of "fine" from the AI reviewer. A payment
+  change also needs the approval of one person who didn't work on it. Tonight the payment page broke, and a coding
+  agent wrote a repair. Its tests pass, and the reviewer said "fine". Ana from the security team
+  didn't work on it. She has read the same version and approved it in GitHub. What now?
+options:
+  - option_id: opt_p4t8c6kw
+    label: "Keep the repair waiting until the reviewer has looked at it once more"
+  - option_id: opt_z3m9v7hd
+    label: "Let one more person read the repair, because it changes the payment page"
+  - option_id: opt_j8q5x2rn
+    label: "Merge the repair at once, because Ana has approved it in GitHub"
+  - option_id: opt_b6f3g9ys
+    label: "Open the gate by hand, and note the reason for this emergency"
+server_only:
+  correct_option_ids:
+    - opt_j8q5x2rn
+  per_option_rationales:
+    opt_p4t8c6kw: "The reviewer has looked at it and said \"fine\". Another look at the same version adds nothing that the rules ask for."
+    opt_z3m9v7hd: "The rule asks for one person who didn't work on the change. Ana is this person."
+    opt_j8q5x2rn: "Her approval was the last thing that the rules ask for, because the verdict is there already. And it's no sentence in a description: GitHub has recorded it."
+    opt_b6f3g9ys: "The gate is open already, because both rules are met. Opening it by hand is for a change that lacks something."
+  explanation_summary: >-
+    Compare the rules with what is there. The reviewer said "fine", and a person who didn't work on
+    the change has approved it in GitHub. So the gate is open. More checks only cost time while the
+    page is broken.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/approvals-github-rules#ask-for-a-person-who-isnt-an-author"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/code-review-pull-requests#read-the-result-from-a-script"
+      scope_constraint: standard

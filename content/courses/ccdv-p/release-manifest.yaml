@@ -88,6 +88,10 @@ lessons:
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # ccdvp-split-work-across-agents
+  - lessons/ccdvp-coding-fleets/ccdvp-split-work-across-agents.yaml
+  # ccdvp-let-a-reviewer-earn-the-gate
+  - lessons/ccdvp-coding-fleets/ccdvp-let-a-reviewer-earn-the-gate.yaml
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
@@ -398,6 +402,28 @@ widget_assets:
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # ccdvp-split-work-across-agents
+  - assets/ccdvp-coding-fleets/ccdvp_split_pieces_stand_alone.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_own_folder.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_settle_a_clash.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_one_run_or_all.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3_twin.yaml
+  # ccdvp-let-a-reviewer-earn-the-gate
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_checking_is_slow.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_watch_first.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_count_misses.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_block_where_good.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_1.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_2.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_3.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_1_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_2_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_3_twin.yaml
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)

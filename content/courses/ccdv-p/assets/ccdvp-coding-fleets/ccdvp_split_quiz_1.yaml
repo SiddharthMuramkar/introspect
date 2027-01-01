@@ -1,0 +1,54 @@
+asset_id: ccdvp_split_quiz_1
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: concept_check
+title: "Question 1: Fifty controllers at a zoo"
+check_id: chk_ccdvp_split_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_pieces_stand_alone
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/agent-teams"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is the mobile app: it can't read both formats, and every test uses it. So old
+  and new code can't run side by side. Ask what one agent could test when its five controllers are
+  done. 50 times ten minutes is a little over eight hours.
+prompt_markdown: >-
+  A zoo's Laravel app has 50 controllers. Each one should check its input with a new base class.
+  This class is in `main`, and no controller uses it yet. It reports errors in a new format. The
+  zoo's mobile app can read the old format or the new one, but not both. The only tests run this
+  app against all 50 controllers. One controller takes an agent ten minutes, and you have three
+  days. What do you do?
+options:
+  - option_id: opt_w5b9j3ke
+    label: "Give five controllers to each agent, and start 10 agents now"
+  - option_id: opt_c8x2n7vf
+    label: "Change one controller first, and then start 10 agents"
+  - option_id: opt_r3g6y4qm
+    label: "Give all 50 controllers to one agent, in one branch"
+  - option_id: opt_k7z5d2ht
+    label: "Start a team of 10 agents that write to each other"
+server_only:
+  correct_option_ids:
+    - opt_r3g6y4qm
+  per_option_rationales:
+    opt_w5b9j3ke: "No agent can test its piece alone. Its five controllers use the new format, the other 45 use the old one, and the mobile app can't read both."
+    opt_c8x2n7vf: "One controller with the new format is enough to make the tests fail, because the other 49 use the old one. After that, 10 agents have the same problem."
+    opt_r3g6y4qm: "The mobile app needs the same format from all 50, so they change in one step. That is one piece of work. One agent needs a little over eight hours, and you have three days."
+    opt_k7z5d2ht: "Messages don't help here. Each branch has a mix of both formats, and the mobile app can't read a mix."
+  explanation_summary: >-
+    First ask if old and new code can run side by side. Here they can't, because the mobile app
+    reads one format. So no piece can be tested alone, and the whole change is one job for one
+    agent.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/agent-teams#when-to-use-agent-teams"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#context-centric-decomposition"
+      scope_constraint: standard

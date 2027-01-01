@@ -457,6 +457,51 @@ differences:
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # Step 2 of ccdvp-split-work-across-agents
+  - id: ccdvp-diff-agent-team-folders
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
+    situation: "Agents that work as a team"
+    exam_guide_says: "Parallel agents work on isolated worktrees."
+    today_says: "Claude Code's agent teams don't give each teammate a worktree. Give each one its own files."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_2_own_folder
+    step_number: 2
+    doc_title: "Run agents in parallel"
+    doc_url: https://code.claude.com/docs/en/agents#choose-an-approach
+    doc_slug: claude-code/agents
+    checked_date: "2027-01-01"
+  # Step 2 of ccdvp-split-work-across-agents
+  - id: ccdvp-diff-worktree-start
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
+    situation: "What a new worktree holds"
+    exam_guide_says: "Parallel agents work on isolated worktrees."
+    today_says: "It starts from the default branch on the remote, without your unpushed commits or your .env file."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_2_own_folder
+    step_number: 2
+    doc_title: "Run parallel sessions with worktrees"
+    doc_url: https://code.claude.com/docs/en/worktrees#choose-the-base-branch
+    doc_slug: claude-code/worktrees
+    checked_date: "2027-01-01"
+  # Step 3 of ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-diff-calibrate-on-outcomes
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-verification-and-ai-code-review-operations
+    situation: "Checking an AI reviewer"
+    exam_guide_says: "Calibrate it against human review."
+    today_says: "Still right, but people miss bugs too. Anthropic built its test from past incidents and reverts."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_3_count_misses
+    step_number: 3
+    doc_title: "Our PRs doubled every 45 days"
+    doc_url: https://claude.dev/blog/our-prs-doubled-every-45-days/
+    doc_slug: claude-dev/our-prs-doubled-every-45-days
+    checked_date: "2027-01-01"
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)

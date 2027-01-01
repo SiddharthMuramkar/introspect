@@ -1165,6 +1165,96 @@ entries:
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # calibration against human review: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-calibration-against-human-review
+    word: "calibration against human review"
+    plain_sentence: "Comparing its verdicts with real bugs, kind by kind."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_3_count_misses
+    step_number: 3
+    doc_url: https://claude.dev/blog/our-prs-doubled-every-45-days/
+  # fleet telemetry: ccdvp-split-work-across-agents
+  - id: ccdvp-word-fleet-telemetry
+    word: "fleet telemetry"
+    plain_sentence: "The numbers of all agents side by side."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_4_one_run_or_all
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/monitoring-usage
+  # human oversight design: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-human-oversight-design
+    word: "human oversight design"
+    plain_sentence: "Which changes a person must read, and who can stop the reviewer."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_4_block_where_good
+    step_number: 4
+    doc_url: https://claude.com/resources/articles/how-anthropic-secures-its-ai-native-software-development-lifecycle#governance
+  # isolated worktree: ccdvp-split-work-across-agents
+  - id: ccdvp-word-isolated-worktree
+    word: "isolated worktree"
+    plain_sentence: "A folder and a branch of its own for each agent."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_2_own_folder
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/worktrees
+  # merge and conflict strategy: ccdvp-split-work-across-agents
+  - id: ccdvp-word-merge-and-conflict-strategy
+    word: "merge and conflict strategy"
+    plain_sentence: "The order of merges, and how a clash is settled."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_3_settle_a_clash
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-c-compiler#running-claude-in-parallel
+  # merge gating: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-merge-gating
+    word: "merge gating"
+    plain_sentence: "A change can't be merged until the check has passed."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_4_block_where_good
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/approvals-setup#enforce-your-policy-and-require-claude-approvals
+  # parallel fan-out: ccdvp-split-work-across-agents
+  - id: ccdvp-word-parallel-fan-out
+    word: "parallel fan-out"
+    plain_sentence: "Many agents start on pieces of one job."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_1_pieces_stand_alone
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/workflows#audit-many-files-for-the-same-issue
+  # shadow mode: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-shadow-mode
+    word: "shadow mode"
+    plain_sentence: "The reviewer gives verdicts, and nothing depends on them."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_2_watch_first
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#step-3-fix-the-bottleneck-you-picked
+  # task decomposition: ccdvp-split-work-across-agents
+  - id: ccdvp-word-task-decomposition
+    word: "task decomposition"
+    plain_sentence: "Cutting a job into pieces that stand alone."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_1_pieces_stand_alone
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/building-multi-agent-systems-when-and-how-to-use-them#context-centric-decomposition
+  # verification bottleneck: ccdvp-let-a-reviewer-earn-the-gate
+  - id: ccdvp-word-verification-bottleneck
+    word: "verification bottleneck"
+    plain_sentence: "Changes come faster than people can check them."
+    lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+    lesson_title: "Let an AI reviewer earn the right to block"
+    beat_id: beat_1_checking_is_slow
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/code-review#managing-the-review-bottleneck
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
