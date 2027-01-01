@@ -1,7 +1,7 @@
 asset_id: ccarp_parts_quiz_2
 lesson_id: ccarp-who-does-each-part
 widget_kind: concept_check
-title: "Quiz 2: The nurse's morning list"
+title: "Quiz 2: Four jobs in a nursing service"
 check_id: chk_ccarp_parts_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_2_two_questions
@@ -15,43 +15,47 @@ source_refs:
     ref_value: "platform/claude-prompting-best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Two options name the same split with different reasons, so the Learner has to judge the reason. The
-  tempting option says that the list can be corrected at noon. Ask what happened to the patient before
-  noon.
+  The Learner asks both questions about four jobs. Two big decisions tempt, the medicine and the end
+  of the care, but there a person looks in time already. The sentence "can correct it at noon" makes
+  the right job look harmless. Ask what happened to the patient before noon. Don't name the job first.
 prompt_markdown: >-
-  A nursing service visits sick people at home. Each morning, somebody decides who gets the first
-  visits. The office can correct the list at noon. Some patients need an injection before breakfast.
-  Claude made a list for each of the last 100 days, and 97 of them had no mistake. Which plan has a
-  good reason?
+  A nursing service visits sick people at home, and Claude could help with four jobs. If a letter
+  names a wrong price, a second letter corrects it before anybody pays. When Claude orders medicine, a
+  pharmacist compares the order with the doctor's paper before she sends it. When Claude suggests that
+  a patient's care can end, his doctor decides. The office can correct the order of the morning visits
+  at noon, but some patients need an injection before breakfast. In a test, Claude was right 97 times
+  out of 100 in each job. Which job still needs a person's yes?
 options:
   - option_id: opt_n6w3p8t2
-    label: "Claude decides alone, because the office can correct a wrong list at noon"
+    label: "Tell the families about the new prices"
   - option_id: opt_v2j7k4d9
-    label: "Claude decides alone, because 97 of its last 100 lists had no mistake"
+    label: "Order the patients' medicine for a week"
   - option_id: opt_x8r5b3q6
-    label: "Claude prepares the list, and a nurse decides, because a person should check what Claude writes"
+    label: "Suggest when a patient's care can end"
   - option_id: opt_h4z9m2s7
-    label: "Claude prepares the list, and a nurse decides, because some patients need an early injection"
+    label: "Sort the patients' visits for the morning"
 server_only:
   correct_option_ids:
     - opt_h4z9m2s7
   per_option_rationales:
     opt_n6w3p8t2: >
-      The list can be corrected at noon. But a patient who needed an injection before breakfast has
-      waited for hours by then. Being able to correct a mistake doesn't make it harmless.
+      A wrong price annoys a family, and a second letter corrects it before anybody pays. So a mistake
+      is small and easy to undo. Claude can do this alone.
     opt_v2j7k4d9: >
-      97 good lists are a good sign. They also mean three bad lists in 100 days, and the number doesn't
-      say what happened to the patients on those three mornings.
+      A wrong medicine can do great harm. But the pharmacist compares each order with the doctor's
+      paper, and she does it before anything is sent. So a person who knows the subject looks in time
+      already.
     opt_x8r5b3q6: >
-      The plan is fine, but this reason isn't. It would fit each text that Claude writes, also one where a
-      mistake hurts nobody. A good reason says what a mistake does here.
+      This is the biggest decision on the list. But Claude only suggests, and the doctor decides. So
+      the person's yes is there already.
     opt_h4z9m2s7: >
-      This reason looks at the harm of a mistake. The office can correct the list at noon, but a patient
-      who needs an injection before breakfast suffers until then. So a nurse decides before the first
-      visit.
+      The office can correct the order at noon. But a patient who needed an injection before breakfast
+      has waited for hours by then. Being able to correct a mistake doesn't make it harmless. So a
+      nurse has to say yes before the first visit.
   explanation_summary: >
-    Ask both questions: can it be undone, and how bad is it? A good plan needs a reason that talks about
-    the mistake itself. How often Claude was right doesn't tell you what one mistake does.
+    Ask both questions about each job: can a mistake be undone, and how bad is it until then? Then
+    look if a person checks it in time already. How often Claude was right doesn't tell you what one
+    mistake does.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-legal/aup#high-risk-ai-recommendations"

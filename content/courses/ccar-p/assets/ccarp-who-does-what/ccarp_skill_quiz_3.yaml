@@ -1,7 +1,7 @@
 asset_id: ccarp_skill_quiz_3
 lesson_id: ccarp-one-skill-many-teams
 widget_kind: concept_check
-title: "Quiz 3: Free rebookings on a train"
+title: "Quiz 3: Four rules for a train"
 check_id: chk_ccarp_skill_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_rule_without_code
@@ -21,38 +21,42 @@ source_refs:
     ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Ask what each change does with the first rebooking, and then with a second free one. Does it ask
-  Claude again, or does something stop the call? Don't name the answer first.
+  Ask the same two questions about each rule: does something stop a wrong call already, and could code
+  check it at all? The line `allowed-tools` only lets the tool run without a question. Don't name the
+  answer first.
 prompt_markdown: >-
-  A train company has a chat, built with the Agent SDK. Its Skill says: "The first rebooking is
-  free. Each further one costs 25 euros." The tool `rebook` is listed in `allowed-tools`. Last
-  month, 30 passengers got a second rebooking for free. Which change makes sure that this can't
-  happen again, while the first rebooking still works at once?
+  A train company has a chat, built with the Agent SDK. Its Skill has the four rules below. The tool
+  `rebook` is listed in `allowed-tools`. Its code looks at the clock and refuses a call after the
+  train has left. It also saves each rebooking. A group discount waits in another program until the
+  manager clicks yes. For a free seat in first class, passengers tell their reason in the chat. Which
+  rule needs code behind it and has none yet?
 options:
   - option_id: opt_t8f5j3nb
-    label: "Add a deny rule for `rebook`, so that no passenger gets a second rebooking for free"
+    label: "No rebooking for a passenger after the train has left"
   - option_id: opt_w4y7c9ka
-    label: "Take `rebook` out of `allowed-tools`, so that it can't run before somebody on the staff says yes"
+    label: "No free seat in first class without a good reason"
   - option_id: opt_h6q2v8ze
-    label: "Let a second call to Claude check each answer before the passenger can read it"
+    label: "No discount for a group without the manager's yes"
   - option_id: opt_m9s5g4xp
-    label: "Let the code of `rebook` count the rebookings, and refuse a second one without payment"
+    label: "No second rebooking for a passenger without payment"
 server_only:
   correct_option_ids:
     - opt_m9s5g4xp
   per_option_rationales:
     opt_t8f5j3nb: >
-      A deny rule holds each time, but it closes the whole tool. So the first rebooking doesn't work
-      either, and that one should be free and quick.
+      This rule has its code already. The tool looks at the clock and refuses the call, whatever
+      Claude wants.
     opt_w4y7c9ka: >
-      A tool that isn't in this line can still be used. It just follows the normal permission
-      settings. At best, a person gets a question before each rebooking, also before the first one.
+      This rule is only text, and that's right here. Passengers tell their story in their own words,
+      and code can't judge if a story is good enough. Clear examples in the Skill help Claude with
+      that.
     opt_h6q2v8ze: >
-      The answer comes after the call, so the passenger is rebooked already. And the second check is
-      Claude again: it can miss the same rule.
+      Here a person decides, and the other program waits for the click. If Claude forgets the rule,
+      the group still doesn't get the discount.
     opt_m9s5g4xp: >
-      The tool knows how often this passenger has rebooked, and it checks that on each call. Claude
-      can be wrong or too kind, and the rule still holds.
+      Code can count, so it can hold this limit each time. Now the rule is only text, and Claude can
+      miss it. `allowed-tools` lets `rebook` run without a question, and it counts nothing. A deny
+      rule for the tool would also stop the first rebooking. So the code of `rebook` has to count.
   explanation_summary: >
     The number of free rebookings is a limit, not a matter of judgment. So it belongs in the code of
     the tool. The text of a Skill and its `allowed-tools` line don't stop a call.

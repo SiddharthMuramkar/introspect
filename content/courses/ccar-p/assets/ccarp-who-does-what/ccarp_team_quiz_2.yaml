@@ -15,42 +15,44 @@ source_refs:
     ref_value: "anthropic-articles/multi-agent-coordination-patterns"
     scope_constraint: standard
 tutor_notes: >
-  Go through the limits that the service already has, and ask if each one held last night. All of
-  them did. What none of them counts is the run as a whole.
+  Go through the log with each limit in the options, and ask if the run would have reached it. Three
+  of them never stop this run. What grew too big is the number of workers in the whole run. Don't say
+  that first.
 prompt_markdown: >-
-  A website helps people to find their ancestors. Its orchestrator sends workers to search old
-  church books. At most 6 workers run at the same time, each one gets 3 minutes, and workers can't
-  start helpers. Last night, one question cost $90. The log shows 400 workers, one small group after
-  the other. No group had more than 6 workers, and each worker was done within a minute. Which limit
-  was missing?
+  A website helps people to find their ancestors. Its orchestrator sends workers to search old church
+  books. At most 6 workers run at the same time, each one gets 3 minutes, and workers can't start
+  helpers. Last night, one question cost $90 and took 50 minutes. The log shows 400 workers, one small
+  group after the other. Each worker was done within a minute and cost less than 30 cents. Which limit
+  would have saved most of the money?
 options:
   - option_id: opt_t3g7w5k9
-    label: "A shorter time for each of the workers"
+    label: "At most 3 workers at the same time"
   - option_id: opt_b8m4z6d2
-    label: "An amount of money that ends the whole run"
+    label: "At most 40 workers for each question"
   - option_id: opt_n5r9c3v7
-    label: "A smaller number of workers at the same time"
+    label: "At most 50 cents for each worker"
   - option_id: opt_x2h6q8j4
-    label: "A rule against workers that start other workers"
+    label: "At most 1 hour for each question"
 server_only:
   correct_option_ids:
     - opt_b8m4z6d2
   per_option_rationales:
     opt_t3g7w5k9: >
-      Each worker was done within a minute, so a limit of 2 minutes would not have stopped any of
-      them.
-    opt_b8m4z6d2: >
-      Each worker was quick, and each group was small. Only the sum was too big, and no limit looked
-      at the sum.
-    opt_n5r9c3v7: >
       With 3 workers at a time, the same 400 workers run in smaller groups. It takes longer, and it
       costs the same.
+    opt_b8m4z6d2: >
+      The run would have ended after worker 40, for about $9. Each worker was quick and cheap, and
+      each group was small. Only the number of workers in the whole run was too big.
+    opt_n5r9c3v7: >
+      Each worker cost less than 30 cents, so this limit would not have stopped any of them. 400 cheap
+      workers are still expensive.
     opt_x2h6q8j4: >
-      This rule is already there. The orchestrator itself started all 400 workers.
+      The run was over after 50 minutes, so it would never have reached this limit. A lot of money can
+      be gone before the hour is over.
   explanation_summary: >
     A limit on how many workers run at once doesn't say how many run in total. So a run also needs a
-    limit for the whole: a budget, for example. In the Claude Agent SDK, there is no spend limit
-    until you set one.
+    limit for the whole: a number of workers or a budget, for example. In the Claude Agent SDK, there
+    is no spend limit until you set one.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"
