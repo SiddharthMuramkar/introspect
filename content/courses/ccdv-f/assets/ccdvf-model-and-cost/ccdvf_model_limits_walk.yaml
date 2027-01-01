@@ -55,10 +55,11 @@ stages:
       - choice_id: fast_mode
         label: "Keep Fable for its good answers, and turn on fast mode to make it quicker"
         consequence_markdown: >
-          Fast mode writes up to 2.5 times faster, but the first word still comes after 1.9
-          seconds. The other 3 seconds shrink to 1.2 at best, so the reply ends after 3.1 seconds.
-          Fable's token price also doubles. **Still on the list: Haiku.**
-        tradeoff_note: "Fast mode helps with long replies. It doesn't shorten the wait for the first word."
+          Fast mode writes up to 2.5 times faster. But Fable gave these answers without thinking
+          first, so the first word still comes after 1.9 seconds. The other 3 seconds shrink to
+          1.2 at best, so the reply ends after 3.1 seconds. Fable's token price
+          also doubles. **Still on the list: Haiku.**
+        tradeoff_note: "Fast mode helps with long replies. It doesn't make Claude start sooner."
         risk_level: medium
         next_stage_id: stage_no_storage
 
