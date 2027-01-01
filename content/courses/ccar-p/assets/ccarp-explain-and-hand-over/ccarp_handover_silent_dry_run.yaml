@@ -1,0 +1,62 @@
+asset_id: ccarp_handover_silent_dry_run
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: concept_check
+title: "Quick Check: The Last Afternoon"
+check_id: chk_ccarp_handover_silent_dry_run
+check_kind: single_choice
+covers_beat_id: beat_4_silent_dry_run
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-p-v1.1"
+    scope_constraint: standard
+tutor_notes: >
+  Ask of each plan: who acts, and who would notice a missing line? The tempting plan is the live
+  rollback by a builder. It looks like a drill, but it tests the builder. A promise to help is
+  kind, but help hides the gaps of the pack. Don't say
+  which plan is right before the learner answers.
+prompt_markdown: >-
+  On Monday, the operations team of the ferry company takes over the lost-property assistant. The
+  builders have one afternoon left with the team. Which plan shows best if the handover pack is
+  enough?
+options:
+  - option_id: opt_c6v2j8mt
+    label: "The builders go through 30 slides with the team, and answer each question on the way."
+  - option_id: opt_w3n7d5yh
+    label: "A builder stops the app and rolls it back, step by step, while the team watches and takes notes."
+  - option_id: opt_k8q4x9rb
+    label: "The builders give the team their phone numbers, and promise to answer at any time until summer."
+  - option_id: opt_t2f6g3zp
+    label: "The team handles a made-up incident with the pack alone, while the builders watch in silence."
+server_only:
+  correct_option_ids:
+    - opt_t2f6g3zp
+  per_option_rationales:
+    opt_c6v2j8mt: >
+      People ask about the gaps that they notice. Most gaps show up when somebody has to act, and
+      nobody acts on a slide.
+    opt_w3n7d5yh: >
+      This shows that a builder can do it. The builder opens the right page without thinking, so
+      nobody notices that the page isn't in the runbook.
+    opt_k8q4x9rb: >
+      Now the app depends on people who have left the project. Each gap stays in the pack, and the
+      team finds them one by one, on real nights.
+    opt_t2f6g3zp: >
+      Each time the team is stuck, the pack has a gap. The builders write it down and close it
+      before Monday. This is a **silent dry run**: a rehearsal on a copy of the app, in which the
+      builders don't help.
+  explanation_summary: >
+    You have proof when the new team has done the work without help: it finds the sign, stops the
+    app, rolls back, and checks that good replies are back. If a builder has to help, that moment is
+    a gap. Close it in the pack, and try that part again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-p-v1.1"
+      scope_constraint: standard

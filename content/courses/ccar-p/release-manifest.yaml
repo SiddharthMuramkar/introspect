@@ -44,7 +44,7 @@ lessons:
   # ccarp-write-a-decision-record
   - lessons/ccarp-explain-and-hand-over/ccarp-write-a-decision-record.yaml
   # ccarp-hand-over-a-live-app
-  #hand-over-a-live-app# - lessons/ccarp-explain-and-hand-over/ccarp-hand-over-a-live-app.yaml
+  - lessons/ccarp-explain-and-hand-over/ccarp-hand-over-a-live-app.yaml
   # END Topic 11: ccarp-explain-and-hand-over
 
 widget_assets:
@@ -103,16 +103,16 @@ widget_assets:
   - assets/ccarp-explain-and-hand-over/ccarp_record_quiz_2_twin.yaml
   - assets/ccarp-explain-and-hand-over/ccarp_record_quiz_3_twin.yaml
   # ccarp-hand-over-a-live-app
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_assumption_and_trigger.yaml
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_dependency_and_owner.yaml
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_one_action_card.yaml
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_silent_dry_run.yaml
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_1.yaml
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_2.yaml
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_3.yaml
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_1_twin.yaml
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_2_twin.yaml
-  #hand-over-a-live-app# - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_3_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_assumption_and_trigger.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_dependency_and_owner.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_one_action_card.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_silent_dry_run.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_1.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_2.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_3.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_1_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_2_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_3_twin.yaml
   # END Topic 11: ccarp-explain-and-hand-over
 
 topic_tests: []

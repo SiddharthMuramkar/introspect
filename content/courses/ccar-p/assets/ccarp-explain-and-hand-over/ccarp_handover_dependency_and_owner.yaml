@@ -1,0 +1,135 @@
+asset_id: ccarp_handover_dependency_and_owner
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: scenario_walkthrough
+title: "Walkthrough: What the Ferry App Needs from Outside"
+subtitle: "Make three decisions before the operations team takes over on Monday."
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/skills-guide"
+    scope_constraint: standard
+tutor_notes: >
+  All names and amounts are made up. Decision 1: a personal key acts as its owner, so a safe place
+  doesn't help when she leaves. Decision 2: both lines sound complete, but neither names a person,
+  a number or a version, and a person alone isn't enough. When a company reaches a spending limit that it has set itself, requests
+  come back with HTTP 400. At the monthly cap of its usage tier, they come back with HTTP 429, and
+  trying again doesn't help. Decision 3: a correct link gives nobody a job. The story of the name
+  Wally is a gap too, but it stops nobody. Don't say which choice is best before the learner
+  chooses.
+stages:
+  - stage_id: stage_key
+    beat_id: beat_2_dependency_and_owner
+    title: "Decision 1: The API Key"
+    prompt_markdown: >
+      On Monday, the operations team takes over the lost-property assistant. The app calls Claude
+      with an API key that Mira, one of the builders, made for herself. In two weeks, Mira leaves
+      the company. What do you do with the key?
+    context_note: "It's a personal key: it's linked to Mira's own account. It has no end date."
+    choices:
+      - choice_id: store_key
+        label: "Keep the key, and put it into the password store of the operations team"
+        consequence_markdown: >
+          The team can find the key. But a **personal key** acts as its owner, here Mira, wherever
+          you store it. **When Mira leaves and her account is removed, the key stops, and every request fails.**
+        tradeoff_note: "A safe place protects the key. It doesn't change whose key it is."
+        risk_level: high
+        next_stage_id: stage_limit_and_skill
+      - choice_id: keep_account
+        label: "Keep the key, and leave Mira's account open after her last day"
+        consequence_markdown: >
+          The app keeps running. But an account of somebody who has left stays open, with all its
+          rights. **One day, somebody cleans up old accounts, and the app stops without a warning.**
+        tradeoff_note: "You save some work this week. In return, nobody looks after the account."
+        risk_level: medium
+        next_stage_id: stage_limit_and_skill
+      - choice_id: service_key
+        label: "Replace the key with one of a service account, which is an account for a program"
+        consequence_markdown: >
+          The key of a **service account** isn't tied to a person, so it keeps working when Mira
+          leaves. The handover names Sofia from operations as the owner, and the day on
+          which the key ends. **Anthropic's email before that day goes to the person who created the
+          key, so Sofia sets her own reminder.**
+        tradeoff_note: "An admin has to create the key. Nobody can change its end date later, so a later date needs a new key."
+        risk_level: low
+        next_stage_id: stage_limit_and_skill
+
+  - stage_id: stage_limit_and_skill
+    beat_id: beat_2_dependency_and_owner
+    title: "Decision 2: The Limit and the Skill"
+    prompt_markdown: >
+      Two more lines of the handover: "We have set a monthly spending limit for the Claude API."
+      And: "The app always loads the newest version of our Skill about lost things." What do you
+      change?
+    context_note: "The limit is $2,000 a month. Last month, the app used $1,700. Three other teams can change the Skill."
+    choices:
+      - choice_id: owner_and_version
+        label: "Name an owner and a warning at $1,800 for the limit, and the tested version of the Skill"
+        consequence_markdown: >
+          At $1,800, Sofia from operations gets a warning and has time to raise the limit. Without it, **the app
+          reaches the limit one day, and then every request fails** until somebody raises it or a
+          new month starts. The line also says what guests see then: a contact form. The Skill stays on the version that passed the tests.
+        tradeoff_note: "A better version of the Skill has to wait until somebody tests it and changes the line."
+        risk_level: low
+        next_stage_id: stage_model
+      - choice_id: more_room
+        label: "Raise the limit to $4,000, and keep loading the newest version of the Skill"
+        consequence_markdown: >
+          The app has more room, but nobody watches the number, so the next limit is a surprise too.
+          **And when another team changes the Skill tonight, guests get the new rules at once, tested
+          or not.**
+        tradeoff_note: "A higher limit gives you time. It also lets a mistake in the code cost more."
+        risk_level: medium
+        next_stage_id: stage_model
+      - choice_id: owner_only
+        label: "Make Sofia from operations the owner of both lines, and explain to her how they work"
+        consequence_markdown: >
+          Sofia knows that she looks after both. But nobody told her that the limit is so close.
+          **Late one month, every request fails, and no warning came first.** And three other teams
+          can still change the Skill at any time.
+        tradeoff_note: "An owner is a good start. Sofia also needs the number to watch and the version that was tested."
+        risk_level: high
+        next_stage_id: stage_model
+
+  - stage_id: stage_model
+    beat_id: beat_2_dependency_and_owner
+    title: "Decision 3: The Model"
+    prompt_markdown: >
+      The last line says: "Model: Claude Sonnet". The model that the app uses retires in May. What
+      does the operations team need?
+    context_note: "The handover also doesn't say why the assistant is called Wally."
+    choices:
+      - choice_id: newest_model
+        label: "The newest model from this weekend on, so that no last day is near"
+        consequence_markdown: >
+          On Monday, the team takes over a model that nobody has tested with this app. **If more
+          replies are wrong, nobody can say if that is normal.** And one day, this model retires too.
+        tradeoff_note: "The last day is further away. In return, your test results no longer count."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: exact_plan
+        label: "The exact model ID, its last day, and the name of the person who plans the move"
+        consequence_markdown: >
+          Sofia from operations plans the move for March. She also gets the command that runs the saved
+          test cases on the next model. **When May comes, the app has moved.** And the name Wally? Nobody needs that
+          story to run the app, so this gap can stay open.
+        tradeoff_note: "Somebody has to keep these lines up to date after each move."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: link_dates
+        label: "A link to Anthropic's page with the retirement dates, and the story of the name Wally"
+        consequence_markdown: >
+          Two gaps look closed. But nobody needs the story to run the app, and a link gives nobody a
+          job. **In May, the team opens the page for the first time, because every request fails.**
+        tradeoff_note: "Anthropic also emails customers who still use the model. But no line says who reads that email."
+        risk_level: high
+        next_stage_id: null
