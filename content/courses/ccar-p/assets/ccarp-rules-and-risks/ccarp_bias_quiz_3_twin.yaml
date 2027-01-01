@@ -19,10 +19,11 @@ tutor_notes: >-
   The deciding fact: the app helps to decide who gets a home. Then good numbers aren't enough, and
   the review by a person, which was too much in the quiz, is required.
 prompt_markdown: >-
-  A housing company has 40 flats to rent and gets 300 applications. Claude puts them in order, and
-  the best ones should get the flats. After a repair, the app works equally well for families from
-  abroad and for local families. The team checked each group on its own, with enough cases, and the
-  order is useful. What do Anthropic's rules ask for before the company gives out flats in this way?
+  A housing company will soon have 40 flats to rent. It expects 300 applications, each on the
+  company's own form. Claude will put them in order, and the best ones should get the flats. After a
+  repair, the app works equally well for families from abroad and for local families. The team
+  checked each group on its own, with enough old cases, and the order is useful. What do Anthropic's
+  rules ask for before the company gives out flats in this way?
 options:
   - option_id: opt_d8w3k6ty
     label: "A qualified person who decides on each complaint, and a letter with the reasons"
@@ -37,7 +38,7 @@ server_only:
     - opt_t6f2x9gn
   per_option_rationales:
     opt_d8w3k6ty: "This person comes too late, and only for families who complain. Somebody must review the order before it counts. And each applicant must be told that AI was used."
-    opt_h5j9c2vp: "An outside look at the test can help. But it says nothing about the 300 families in this order, and a public report doesn't tell each of them that AI was used."
+    opt_h5j9c2vp: "An outside look at the test can help. But nobody would review the order of the 300 new applications, and a public report doesn't tell each family that AI was used."
     opt_r4z7b8qm: "It's good to keep measuring. But equal numbers don't replace a person who reviews the order before it counts. And nobody tells the applicants about the AI."
     opt_t6f2x9gn: "Who gets a home is a high-risk decision. A qualified person must review the recommendation and be able to change it. And the applicants must be told that AI was used. A clear line in the form that they fill in does that."
   explanation_summary: >-
