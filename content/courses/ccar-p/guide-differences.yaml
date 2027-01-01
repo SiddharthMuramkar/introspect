@@ -25,20 +25,20 @@ differences:
     doc_slug: platform/develop-tests
     checked_date: "2027-01-01"
 
-  #check-the-judge# - id: ccarp-diff-judge-drift
-  #check-the-judge#   domain_id: ccarp-d4
-  #check-the-judge#   exam_objective: ccarp-llm-as-judge-design-and-bias
-  #check-the-judge#   situation: "A judge's marks that move"
-  #check-the-judge#   exam_guide_says: "Judge drift is a bias to correct."
-  #check-the-judge#   today_says: "A full model ID never moves to another model. So look for a changed model, alias or rubric."
-  #check-the-judge#   lesson_id: ccarp-check-the-judge
-  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
-  #check-the-judge#   beat_id: beat_4_who_moved
-  #check-the-judge#   step_number: 4
-  #check-the-judge#   doc_title: "Model IDs and versioning"
-  #check-the-judge#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
-  #check-the-judge#   doc_slug: platform/model-ids-and-versions
-  #check-the-judge#   checked_date: "2027-01-01"
+  - id: ccarp-diff-judge-drift
+    domain_id: ccarp-d4
+    exam_objective: ccarp-llm-as-judge-design-and-bias
+    situation: "A judge's marks that move"
+    exam_guide_says: "Judge drift is a bias to correct."
+    today_says: "A full model ID never moves to another model. So look for a changed model, alias or rubric first. Server updates can cause minor differences too."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_4_who_moved
+    step_number: 4
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
 
   #compare-two-versions# - id: ccarp-diff-trials-per-case
   #compare-two-versions#   domain_id: ccarp-d4
