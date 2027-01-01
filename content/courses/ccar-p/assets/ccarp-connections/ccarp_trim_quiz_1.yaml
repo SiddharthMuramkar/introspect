@@ -19,9 +19,9 @@ tutor_notes: >
   each change. Taking some tools away and naming the tools it gets aren't the same.
 prompt_markdown: >-
   An art gallery's web team uses a subagent in Claude Code. It should read the pages of the
-  website and report spelling mistakes. Its file sets `name`, `description` and `model`, with the
-  instructions below. Yesterday it wrote its corrections over the original pages. Which change
-  makes sure that it can't change or delete a page?
+  website and report spelling mistakes. Above its instructions, the file sets `name`,
+  `description` and `model`. Yesterday it wrote its corrections over the original pages. Which
+  change makes sure that it can't change or delete a page?
 options:
   - option_id: opt_v3k7r9d2
     label: "Add `disallowedTools`, a line that takes away `Edit`, `Write` and `NotebookEdit`"

@@ -60,7 +60,7 @@ options:
   - option_id: opt_h2t7n4v8
     label: "In `mcp_servers`: another key for `bookings`, one that can only read bookings"
   - option_id: opt_j9b5d3q6
-    label: "In the toolset of `bookings`: `defer_loading: true`, so that the tool loads when needed"
+    label: "In `tools`: tool search, and `defer_loading: true` for the tool that runs the queries"
 server_only:
   correct_option_ids:
     - opt_h2t7n4v8

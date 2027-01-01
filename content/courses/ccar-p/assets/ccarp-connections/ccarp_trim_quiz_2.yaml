@@ -30,7 +30,7 @@ options:
   - option_id: opt_d7v4b9m3
     label: "Write into the system prompt that refunds need a yes from the manager"
   - option_id: opt_n3j8c5f2
-    label: "Set `defer_loading: true` for `refund_all`, so that no chat starts with it"
+    label: "Add tool search and `defer_loading: true`, so that no chat starts with `refund_all`"
 server_only:
   correct_option_ids:
     - opt_x2h6t8q4
