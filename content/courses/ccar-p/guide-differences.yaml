@@ -62,20 +62,20 @@ differences:
   #cut-what-costs-most#   checked_date: "2027-01-01"
 
   # ccarp-keep-a-long-run-sharp
-  #keep-a-long-run-sharp# - id: ccarp-diff-compaction-first
-  #keep-a-long-run-sharp#   domain_id: ccarp-d2
-  #keep-a-long-run-sharp#   exam_objective: ccarp-reasoning-effort-and-context-lifecycle
-  #keep-a-long-run-sharp#   situation: "Shortening a long chat"
-  #keep-a-long-run-sharp#   exam_guide_says: "Context editing, memory tool, compaction."
-  #keep-a-long-run-sharp#   today_says: "Server-side compaction comes first for most long chats. Context editing (beta) gives finer control."
-  #keep-a-long-run-sharp#   lesson_id: ccarp-keep-a-long-run-sharp
-  #keep-a-long-run-sharp#   lesson_title: "Keep a long run fast and on track"
-  #keep-a-long-run-sharp#   beat_id: beat_2_what_fills_the_chat
-  #keep-a-long-run-sharp#   step_number: 2
-  #keep-a-long-run-sharp#   doc_title: "Context editing"
-  #keep-a-long-run-sharp#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
-  #keep-a-long-run-sharp#   doc_slug: platform/context-editing
-  #keep-a-long-run-sharp#   checked_date: "2027-01-01"
+  - id: ccarp-diff-compaction-first
+    domain_id: ccarp-d2
+    exam_objective: ccarp-reasoning-effort-and-context-lifecycle
+    situation: "Shortening a long chat"
+    exam_guide_says: "Context editing, memory tool, compaction."
+    today_says: "Server-side compaction comes first for most long chats. Context editing (beta) gives finer control."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_title: "Context editing"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+    doc_slug: platform/context-editing
+    checked_date: "2027-01-01"
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)

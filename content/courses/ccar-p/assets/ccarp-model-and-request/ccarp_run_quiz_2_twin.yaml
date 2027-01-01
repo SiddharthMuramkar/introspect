@@ -1,0 +1,45 @@
+asset_id: ccarp_run_quiz_2_twin
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Twin 2: A cache that stopped helping"
+check_id: chk_ccarp_run_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_cost_of_clearing
+twin_of_asset_id: ccarp_run_quiz_2
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+tutor_notes: >-
+  The wind park question asked for the fix. This one asks for the cause. Let the learner
+  compare the time between two requests with the cache lifetime, and then ask what the app
+  changes in the chat before each request.
+prompt_markdown: >-
+  An agent tests the web pages of a city library, one page every 30 seconds. The cache
+  lifetime is 5 minutes. From page 40 on, the app clears one old tool result before each
+  request. Since then, `cache_read_input_tokens` has gone from 120,000 down to 6,000, and
+  `cache_creation_input_tokens` has gone up to 110,000. Why?
+options:
+  - option_id: opt_q4t2y7x7
+    label: "Each clearing changes an early part of the chat, so the text after it is written again"
+  - option_id: opt_z7f4f5t8
+    label: "The saved start was too old, because the cache lifetime had already ended before the next request came"
+  - option_id: opt_g6n4p2m5
+    label: "The chat became too long for the cache, so the API saves a smaller part of it"
+  - option_id: opt_k5k4w3b4
+    label: "The cleared results are still sent, and now they are billed as new text"
+server_only:
+  correct_option_ids:
+    - opt_q4t2y7x7
+  per_option_rationales:
+    opt_q4t2y7x7: "The cached text fits only up to the cleared result. All that follows counts as new, and this happens before each request."
+    opt_z7f4f5t8: "There are 30 seconds between two requests, and each use starts the 5 minutes again. The saved start was still there."
+    opt_g6n4p2m5: "The app caches 110,000 tokens with each request, so length isn't the problem. It writes them and then can't read them."
+    opt_k5k4w3b4: "Cleared results aren't sent to Claude. The tokens that are written again are the ones that stand after them."
+  explanation_summary: "A cache read needs the same text from the start. Clearing one old result before each request changes that text each time, so most of the chat is written again. Clear rarely, and many results at once."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/context-editing"
+      scope_constraint: standard

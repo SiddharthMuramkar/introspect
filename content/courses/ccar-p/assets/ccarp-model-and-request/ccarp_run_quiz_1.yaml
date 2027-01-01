@@ -1,0 +1,49 @@
+asset_id: ccarp_run_quiz_1
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Quiz 1: Easy questions after a hard plan"
+check_id: chk_ccarp_run_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_effort_per_job
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort-per-message"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask two things: how much thought does an easy question need, and what happens to the 180,000
+  cached tokens with each answer? If the learner picks the change at the top, ask which part
+  of the request that level counts for.
+prompt_markdown: >-
+  A port planned new ship routes with Claude Opus 5.6 all morning, in one chat with `effort:
+  "high"`. 180,000 tokens of that chat are cached. Now the office asks 30 easy questions about
+  the plan, in the same chat, and wants quick answers. What should the app do?
+options:
+  - option_id: opt_k9z5k5z6
+    label: "Add a message that sets `low`, and leave `output_config` at `high`"
+  - option_id: opt_r7y6w4h8
+    label: "Set `output_config` to `low` from the first question on"
+  - option_id: opt_j7c6y7f2
+    label: "Stay at `high`, because the level has to be the same for a whole chat"
+  - option_id: opt_m9v6q8b4
+    label: "Ask for short answers in the prompt and keep `high`, because effort doesn't change how long Claude takes"
+server_only:
+  correct_option_ids:
+    - opt_k9z5k5z6
+  per_option_rationales:
+    opt_k9z5k5z6: "The message stands after the cached text, so the cached start still fits. The level counts for all 30 questions, until another message changes it."
+    opt_r7y6w4h8: "The level is right, but the place isn't. A new level at the top counts for the whole request, so Claude may have to read the long chat again."
+    opt_j7c6y7f2: "It doesn't. The level can change during a chat, and at `high` the easy questions take more time and tokens than they need."
+    opt_m9v6q8b4: "Effort does change the time: more thinking takes longer. A short answer can still come after a lot of thinking."
+  explanation_summary: "In a long cached chat, lower the effort with a message at the end. Everything before it stays the same, so the cached start still fits. A new level at the top of the request can make all or part of the cache useless."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/effort-per-message"
+      scope_constraint: standard

@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -23,7 +23,7 @@ lessons: []
   # Position 5: ccarp-cut-what-costs-most
   #cut-what-costs-most# - lessons/ccarp-model-and-request/ccarp-cut-what-costs-most.yaml
   # Position 6: ccarp-keep-a-long-run-sharp
-  #keep-a-long-run-sharp# - lessons/ccarp-model-and-request/ccarp-keep-a-long-run-sharp.yaml
+  - lessons/ccarp-model-and-request/ccarp-keep-a-long-run-sharp.yaml
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -82,16 +82,16 @@ widget_assets: []
   #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_quiz_2_twin.yaml
   #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_quiz_3_twin.yaml
   # ccarp-keep-a-long-run-sharp
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_effort_check.yaml
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_chat_walk.yaml
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_clearing_check.yaml
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_notes_check.yaml
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_quiz_1.yaml
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_quiz_2.yaml
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_quiz_3.yaml
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_quiz_1_twin.yaml
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_quiz_2_twin.yaml
-  #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_quiz_3_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_run_effort_check.yaml
+  - assets/ccarp-model-and-request/ccarp_run_chat_walk.yaml
+  - assets/ccarp-model-and-request/ccarp_run_clearing_check.yaml
+  - assets/ccarp-model-and-request/ccarp_run_notes_check.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_1.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_2.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_3.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_1_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_2_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_3_twin.yaml
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)

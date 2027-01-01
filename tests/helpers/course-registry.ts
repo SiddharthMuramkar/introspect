@@ -159,7 +159,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 5
   //#cut-what-costs-most# 'ccarp-cut-what-costs-most',
   // Position 6
-  //#keep-a-long-run-sharp# 'ccarp-keep-a-long-run-sharp',
+  'ccarp-keep-a-long-run-sharp',
   // END Topic 4: ccarp-model-and-request
 
   // BEGIN Topic 5: ccarp-connections (#261)

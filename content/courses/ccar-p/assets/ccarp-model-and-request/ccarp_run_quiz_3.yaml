@@ -1,0 +1,48 @@
+asset_id: ccarp_run_quiz_3
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Quiz 3: Going on next Monday"
+check_id: chk_ccarp_run_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_notes_outlive_chat
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask which chat needs the facts: today's or the one on Monday. Then ask for each option where
+  its result stands afterwards, and if the new chat can read it.
+prompt_markdown: >-
+  A teacher and Claude build next year's timetable for a school. After four hours she stops,
+  and today's chat is far from full. On Monday she begins a new chat. Claude should then know
+  which classes are done and which wishes it couldn't meet. What should the app do?
+options:
+  - option_id: opt_j2p8c5n7
+    label: "Have today's chat summarized before she closes it"
+  - option_id: opt_x6q4s7g9
+    label: "Give Claude the memory tool, and store the files that it writes"
+  - option_id: opt_m9x6j3p4
+    label: "Clear the tool results, so that Claude has more free room on Monday"
+  - option_id: opt_t4n4n6f2
+    label: "Set the effort to `max` on Monday, so that Claude can work out what it did last week"
+server_only:
+  correct_option_ids:
+    - opt_x6q4s7g9
+  per_option_rationales:
+    opt_j2p8c5n7: "The summary takes the place of messages in today's chat. Monday's chat is a new one and doesn't contain it. Today's chat also had enough room."
+    opt_x6q4s7g9: "Claude writes down what is done and what is open, and your app keeps the files. On Monday, Claude reads them before it starts."
+    opt_m9x6j3p4: "A new chat is empty anyway. Clearing takes text away, and it carries nothing over to Monday."
+    opt_t4n4n6f2: "More thought can't bring back facts that aren't in the chat. Claude would have to guess."
+  explanation_summary: "Facts that a later chat needs must stand outside the chat. With the memory tool, Claude writes them into files that your app stores, and it reads them when the next chat starts."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/memory-tool"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard

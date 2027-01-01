@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -44,24 +44,24 @@ entries: []
   #cut-what-costs-most#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
   # compaction
-  #keep-a-long-run-sharp# - id: ccarp-word-compaction
-  #keep-a-long-run-sharp#   word: "compaction"
-  #keep-a-long-run-sharp#   plain_sentence: "Summarizing the messages sent to a compaction call (in the Messages API, all passed messages unless your app holds recent turns out)."
-  #keep-a-long-run-sharp#   lesson_id: ccarp-keep-a-long-run-sharp
-  #keep-a-long-run-sharp#   lesson_title: "Keep a long run fast and on track"
-  #keep-a-long-run-sharp#   beat_id: beat_2_what_fills_the_chat
-  #keep-a-long-run-sharp#   step_number: 2
-  #keep-a-long-run-sharp#   doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand
+  - id: ccarp-word-compaction
+    word: "compaction"
+    plain_sentence: "Summarizing the messages sent to a compaction call (in the Messages API, all passed messages unless your app holds recent turns out)."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand
 
   # context editing
-  #keep-a-long-run-sharp# - id: ccarp-word-context-editing
-  #keep-a-long-run-sharp#   word: "context editing"
-  #keep-a-long-run-sharp#   plain_sentence: "Removing old tool results from the chat before Claude reads it again."
-  #keep-a-long-run-sharp#   lesson_id: ccarp-keep-a-long-run-sharp
-  #keep-a-long-run-sharp#   lesson_title: "Keep a long run fast and on track"
-  #keep-a-long-run-sharp#   beat_id: beat_2_what_fills_the_chat
-  #keep-a-long-run-sharp#   step_number: 2
-  #keep-a-long-run-sharp#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+  - id: ccarp-word-context-editing
+    word: "context editing"
+    plain_sentence: "Removing old tool results from the chat before Claude reads it again."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
 
   # few-shot
   #fix-what-fails# - id: ccarp-word-few-shot
@@ -74,14 +74,14 @@ entries: []
   #fix-what-fails#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
   # memory tool
-  #keep-a-long-run-sharp# - id: ccarp-word-memory-tool
-  #keep-a-long-run-sharp#   word: "memory tool"
-  #keep-a-long-run-sharp#   plain_sentence: "A client-run tool with which Claude keeps notes in files that your app stores and scopes."
-  #keep-a-long-run-sharp#   lesson_id: ccarp-keep-a-long-run-sharp
-  #keep-a-long-run-sharp#   lesson_title: "Keep a long run fast and on track"
-  #keep-a-long-run-sharp#   beat_id: beat_2_what_fills_the_chat
-  #keep-a-long-run-sharp#   step_number: 2
-  #keep-a-long-run-sharp#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+  - id: ccarp-word-memory-tool
+    word: "memory tool"
+    plain_sentence: "A client-run tool with which Claude keeps notes in files that your app stores and scopes."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
 
   # native thinking
   #fix-what-fails# - id: ccarp-word-native-thinking
