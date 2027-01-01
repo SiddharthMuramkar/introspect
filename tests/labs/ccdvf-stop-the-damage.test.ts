@@ -129,6 +129,19 @@ describe('ccdvf-stop-the-damage Step 4 lab (54 combinations)', () => {
     ]);
   });
 
+  it('says that both customers wait only where both rows say so', () => {
+    const { lab } = openLab();
+    for (const settings of allSettings().filter((s) => s.approval === 'every_call')) {
+      const run = evaluateRun(lab, { settings, guess: 'all_three', previous: null })!;
+      const bothWait = CUSTOMERS.every((row) => run.rows[row].text.startsWith('Waits:'));
+      if (!bothWait) {
+        expect(run.why, JSON.stringify(settings)).not.toMatch(
+          /both customers wait|the honest customers don't either/
+        );
+      }
+    }
+  });
+
   it('stops all three attacks and both honest customers with every limit at its strictest', () => {
     const { lab } = openLab();
     const run = evaluateRun(lab, {
