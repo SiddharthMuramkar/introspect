@@ -46,7 +46,7 @@ server_only:
     opt_w2g6b4b3: "The log shows no summary in client B's chat. The details came from a file that the app read."
     opt_b6p3j5c9: "The chat had 6,200 tokens, which is very short. Length can't bring in details that were never in this chat."
     opt_m8k7h4g5: "Both requests ended at `storage/notes/client.md`. The app has to give each client a place of their own, and it must take the client from the login."
-  explanation_summary: "Claude asks for a file action, and the app decides which file that means. Here the app used one folder for everyone. Give each user a separate place behind `/memories`, chosen by the login, and refuse paths that lead out of it."
+  explanation_summary: "Claude asks for a file action, and the app decides which file that means. Here the app used one folder for everyone, and one client must not see another client's notes. So each client needs a separate place behind `/memories`, chosen by the login. A team that needs the same notes can share a place. In both cases, refuse paths that lead out of it."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/memory-tool"

@@ -18,13 +18,15 @@ tutor_notes: >-
   Most of the mistakes have one thing in common: glass that isn't a bottle or a jar, and the
   prompt doesn't mention it. The test with more effort shows that thinking doesn't help when a
   fact is missing. Batteries are the trap: they cause a few mistakes, but the prompt has a rule
-  for them.
+  for them. If the learner says that a battery in the wrong container is more dangerous, point to
+  the staff: they check each item, so every mistake costs the same.
 prompt_markdown: >-
   At a recycling center, visitors type what they want to throw away, and Claude names one of three
   containers. In 200 tests, 38 answers are wrong: 33 about mirrors and wine glasses, and 5 about
-  lamps and toys with a battery. The prompt says where bottles, jars and batteries belong. It says
-  nothing about other things made of glass. The team raised the effort from `medium` to `high`,
-  and 37 answers are still wrong. What should it do next?
+  lamps and toys with a battery. Staff check each item later, so every wrong answer costs them the
+  same two minutes. The prompt says where bottles, jars and batteries belong. It says nothing
+  about other things made of glass. The team raised the effort from `medium` to `high`, and 37
+  answers are still wrong. What should it do next?
 options:
   - option_id: opt_e0w91jqc
     label: "Add a rule that says where mirrors and wine glasses belong"
@@ -51,7 +53,8 @@ server_only:
       They can help with the 5 mistakes about batteries. But the other 33 stay, because the
       examples don't show where a mirror belongs.
   explanation_summary: >-
-    Look for what most of the mistakes have in common. Here, it's a case that the prompt leaves
+    Look for what most of the mistakes have in common. Each one costs the staff the same two
+    minutes, so the 33 about glass do the most harm. They come from a case that the prompt leaves
     open, so a rule comes first. More thinking costs money on each request, and it doesn't tell
     Claude where a mirror belongs.
   grading_source_refs:

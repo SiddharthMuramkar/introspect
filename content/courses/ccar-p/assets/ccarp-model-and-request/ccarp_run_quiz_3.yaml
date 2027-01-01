@@ -18,10 +18,11 @@ tutor_notes: >-
   it opens a folder.
 prompt_markdown: >-
   Teachers at a school plan their lessons with Claude, each with a login and always in new chats.
-  Most classes have several teachers, and most teachers have several classes. Today Claude learns
-  in a chat which pupils of class 7b need help with fractions. On Monday, another teacher of 7b
-  opens a new chat, and Claude should know this. Teachers who don't teach 7b must not see it. The
-  app gives Claude the memory tool. What should `/memories` stand for?
+  Before each chat, they pick one of the classes that they teach. Most classes have several
+  teachers. Today Claude learns in a chat which pupils of class 7b need help with fractions. On
+  Monday, another teacher of 7b opens a new chat about 7b, and Claude should know this. Teachers
+  who don't teach 7b must not see it. The app gives Claude the memory tool. What should
+  `/memories` stand for?
 options:
   - option_id: opt_j2p8c5n7
     label: "A folder for each chat"
