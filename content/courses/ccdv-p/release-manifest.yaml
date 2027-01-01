@@ -38,7 +38,7 @@ lessons:
   # ccdvp-attack-your-own-agent
   - lessons/ccdvp-security/ccdvp-attack-your-own-agent.yaml
   # ccdvp-give-agents-an-identity
-  #give-agents-an-identity# - lessons/ccdvp-security/ccdvp-give-agents-an-identity.yaml
+  - lessons/ccdvp-security/ccdvp-give-agents-an-identity.yaml
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
@@ -97,16 +97,16 @@ widget_assets:
   - assets/ccdvp-security/ccdvp_attack_quiz_2_twin.yaml
   - assets/ccdvp-security/ccdvp_attack_quiz_3_twin.yaml
   # ccdvp-give-agents-an-identity
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_who_it_acts_as.yaml
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_short_lived_pass.yaml
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_keys_out_of_reach.yaml
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_useful_record.yaml
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_quiz_1.yaml
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_quiz_2.yaml
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_quiz_3.yaml
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_quiz_1_twin.yaml
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_quiz_2_twin.yaml
-  #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_quiz_3_twin.yaml
+  - assets/ccdvp-security/ccdvp_identity_who_it_acts_as.yaml
+  - assets/ccdvp-security/ccdvp_identity_short_lived_pass.yaml
+  - assets/ccdvp-security/ccdvp_identity_keys_out_of_reach.yaml
+  - assets/ccdvp-security/ccdvp_identity_useful_record.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_1.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_2.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_3.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_1_twin.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_2_twin.yaml
+  - assets/ccdvp-security/ccdvp_identity_quiz_3_twin.yaml
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)

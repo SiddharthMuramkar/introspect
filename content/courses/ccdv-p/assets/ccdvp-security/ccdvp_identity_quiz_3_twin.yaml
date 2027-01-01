@@ -1,0 +1,60 @@
+asset_id: ccdvp_identity_quiz_3_twin
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Twin 3: The zoo's bank details"
+check_id: chk_ccdvp_identity_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_keys_out_of_reach
+twin_of_asset_id: ccdvp_identity_quiz_3
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  The flipped fact: nobody has read the key. The agent used it through the proxy for something that
+  the job doesn't need. So the change that answered no wish in the quiz is right here. Ask what the
+  key may do.
+prompt_markdown: >-
+  At night, when nobody is there, a zoo's agent orders parcels from a delivery company. A proxy adds
+  the company's fixed key to each request, so the agent never sees the key. Yesterday, a planted
+  text made the agent send one more request through the proxy. It changed the zoo's bank details at
+  the company. Next time, such a request must fail, and the orders must still go out at night. What
+  should the zoo do?
+options:
+  - option_id: opt_a7n3c9k5
+    label: "Let a keeper approve each request before it goes out"
+  - option_id: opt_e2t8w4h6
+    label: "Let the delivery company limit the key to orders"
+  - option_id: opt_z9q5m7r3
+    label: "Let the zoo change the key each month and stop the old one"
+  - option_id: opt_u4y6b2v8
+    label: "Let the proxy write each request into a log"
+server_only:
+  correct_option_ids:
+    - opt_e2t8w4h6
+  per_option_rationales:
+    opt_a7n3c9k5: >
+      Nobody is there at night, so the orders would wait until the morning.
+    opt_e2t8w4h6: >
+      Now the company's system refuses a change to the bank details, whoever sends it. A proxy hides
+      the key. But through the proxy, the agent can still do all that the key may do.
+    opt_z9q5m7r3: >
+      Nobody has stolen the key. The new one would have the same rights, and the same request would
+      work again.
+    opt_u4y6b2v8: >
+      The zoo would find the bad request in the morning. But a log doesn't stop it.
+  explanation_summary: >
+    A hidden key is as strong as before. Whoever controls the agent can do what the key may do. So
+    limit the key to what the job needs.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/secure-deployment#the-proxy-pattern"
+      scope_constraint: standard

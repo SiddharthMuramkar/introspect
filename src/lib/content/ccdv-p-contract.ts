@@ -741,6 +741,10 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: ['ccdvp-identity-secrets-and-audit-at-scale'],
       },
       {
+        docSlug: 'platform/usage-cost-analytics-api',
+        taskStatements: ['ccdvp-identity-secrets-and-audit-at-scale'],
+      },
+      {
         docSlug: 'claude-docs/connectors-building-authentication',
         taskStatements: ['ccdvp-identity-secrets-and-audit-at-scale'],
         page: {
