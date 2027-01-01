@@ -104,7 +104,7 @@ lab:
     - when: { agreement: zero_retention, route: inline, app_log: ids_only }
       line: "No copy is left."
       why: "A normal request is covered by the agreement, and your log holds only IDs. A batch is half the price, but it can't work without storage."
-      note: "Check the model as well: with this agreement, you can use Claude Opus 5.6 only if your organization qualifies. If not, the API refuses the request."
+      note: "Check the model as well: Claude Opus 5.6 needs 30-day retention, unless your organization qualifies. With neither, the API refuses the request."
     - when: { agreement: zero_retention, route: inline, app_log: full_text }
       line: "One copy is left: in your own app."
       why: "The agreement binds Anthropic. It says nothing about what you save yourself."

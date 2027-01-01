@@ -49,8 +49,8 @@ server_only:
     opt_h2v6n8q4: >
       Three parts, three controls, three proofs. **Where:** each reply reports the place in
       `usage.inference_geo`. **How long:** Anthropic's published policy says that it deletes API text
-      within 30 days. Only a message flagged as misuse can stay longer, whichever set you choose.
-      **Who:** the log has a line for each letter that was opened.
+      within 30 days. A message can stay longer if it is flagged as misuse or if the law requires it,
+      whichever set you choose. **Who:** the log has a line for each letter that was opened.
     opt_y5b9g3z7: >
       All three parts are covered, but a smaller set does that too. Zero data retention goes further
       than the 30 days in the contract, and it costs the museum batches and uploaded files. And

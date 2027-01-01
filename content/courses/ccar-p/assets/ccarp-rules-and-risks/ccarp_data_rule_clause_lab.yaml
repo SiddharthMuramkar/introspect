@@ -161,8 +161,8 @@ lab:
     - when: { clause_where: true, clause_keep: true, clause_names: true, clause_who: true, marketplace: true }
       line: "Clauses met: 4 of 4."
       why: "Four questions, four controls, four proofs. And the marketplace? Take away that tick and run it once more: no row changes."
-      note: "Running Claude inside your own cloud is another matter: on Amazon Bedrock, AWS handles the data, and the endpoint that you call sets the region."
+      note: "On Amazon Bedrock, it's another matter: AWS runs the service and handles the data, and the endpoint that you call sets the region."
     - when: { clause_where: true, clause_keep: true, clause_names: true, clause_who: true, marketplace: false }
       line: "Clauses met: 4 of 4."
       why: "Four questions, four controls, four proofs. How you pay for Claude answers none of them."
-      note: "Running Claude inside your own cloud is another matter: on Amazon Bedrock, AWS handles the data, and the endpoint that you call sets the region."
+      note: "On Amazon Bedrock, it's another matter: AWS runs the service and handles the data, and the endpoint that you call sets the region."
