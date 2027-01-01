@@ -226,7 +226,7 @@ lab:
       why: "The answers don't get worse, but this isn't enough. The biggest part is the 20 seconds of writing, and the ticks can't shorten it."
     - when: { model: same, effort: low, parallel: true, stream: true }
       line: "All 4 limits hold."
-      why: "Each change has its own job. Low effort cuts the writing by half, the lookups share one wait, and the lawyer reads the first words while Claude writes the rest. One more answer of 100 is wrong, and that is above the floor."
+      why: "Each change has its own job. Low effort cuts the writing by half, the lookups share one wait, and the lawyer reads the first words while Claude writes the rest. One more answer of 100 is wrong, but 96 right answers are above the floor of 95."
       note: "This is one firm's test. Your own score can fall further at low effort, so test it with your own cases."
     - when: { model: same, effort: low, parallel: true, stream: false }
       line: "3 of 4 limits hold."
