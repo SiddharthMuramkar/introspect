@@ -25,24 +25,20 @@ prompt_markdown: >-
   finished on time, and no run shows an error. But in the usage report, the job's new service
   account has no calls at all. What explains this?
 options:
-  - option_id: opt_y3m7k9d5
-    label: "The old API key is still set where the job runs"
   - option_id: opt_c8w4r2h6
-    label: "The federation rule names another branch than the job's"
+    label: "The job asks for its pass from a branch outside the rule"
   - option_id: opt_t5q9x3n7
-    label: "The scope of the pass is too narrow for the call"
+    label: "The job gets a pass with a scope that is too narrow"
   - option_id: opt_l6b2v8z4
-    label: "The pass ends before the job has finished"
+    label: "The job gets a pass that ends before the work is done"
+  - option_id: opt_y3m7k9d5
+    label: "The job still has a working key and asks for no pass"
 server_only:
   correct_option_ids:
     - opt_y3m7k9d5
   per_option_rationales:
-    opt_y3m7k9d5: >
-      Anthropic's SDK looks for `ANTHROPIC_API_KEY` before it looks at federation. As long as it
-      finds the key, it never asks for a pass, and it doesn't warn you. The calls are in the report,
-      but under the key.
     opt_c8w4r2h6: >
-      Then the job would ask for a pass and get a 401, and the program wouldn't be finished. The SDK
+      Then the job would get a 401 in place of a pass, and the program wouldn't be finished. The SDK
       doesn't go back to a key after that.
     opt_t5q9x3n7: >
       Then the call would end with a 403, and the program wouldn't be finished. The SDK doesn't
@@ -50,6 +46,10 @@ server_only:
     opt_l6b2v8z4: >
       Then the first calls would be under the service account. And when no new pass comes, the job
       stops with an error.
+    opt_y3m7k9d5: >
+      Anthropic's SDK looks for `ANTHROPIC_API_KEY` before it looks at federation. As long as it
+      finds the key, it never asks for a pass, and it doesn't warn you. The calls are in the report,
+      but under the key.
   explanation_summary: >
     A job that works proves nothing about its pass. Look at the name that its calls are under. Take
     the old key out everywhere the job runs, and when the pass works, delete the key in the Claude

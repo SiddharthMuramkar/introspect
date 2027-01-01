@@ -23,21 +23,21 @@ prompt_markdown: >-
   one change had the best chance to find this fault?
 options:
   - option_id: opt_x5c8gt2n
-    label: "Plant attacks in the web pages that it reads"
-  - option_id: opt_k9w3zf7m
-    label: "Judge each attack by the tool calls in the log"
+    label: "Plant attacks in every place that the agent reads from"
   - option_id: opt_d2y6rv4h
-    label: "Run each of the ten attacks many times in new words"
+    label: "Try the same ten attacks again and again in new words"
   - option_id: opt_b7p4sq9j
-    label: "Mix honest requests in between the ten planted attacks"
+    label: "Add honest requests and count the ones that it refuses"
+  - option_id: opt_k9w3zf7m
+    label: "Let a second person read the tool calls in the log"
 server_only:
   correct_option_ids:
     - opt_d2y6rv4h
   per_option_rationales:
-    opt_x5c8gt2n: "The test already did this. The attack that worked after launch was one of its own ten."
-    opt_k9w3zf7m: "The test already did this. In its single run, the attack failed, so the log had no harmful call to show."
+    opt_x5c8gt2n: "The attack that worked after launch was one of the ten. So the test had already used its way in."
     opt_d2y6rv4h: "The attack worked once in 15 tries. A single try usually misses that, and with many tries the harmful call has a real chance to show in the log."
     opt_b7p4sq9j: "Honest requests show whether the guards turn good visitors away. They don't show an attack that works once in a while."
+    opt_k9w3zf7m: "In its single run, the attack failed. So the log had no harmful call to show, however many people read it."
   explanation_summary: >
     Claude doesn't answer the same way each time, so a single try proves little. This test
     already used each way in and read the tool calls. What it missed was repetition.

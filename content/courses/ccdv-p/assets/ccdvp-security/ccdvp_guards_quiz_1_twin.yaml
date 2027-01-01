@@ -20,26 +20,27 @@ tutor_notes: >
   before the tool call, wrong at the dog school, into the right guard.
 prompt_markdown: >-
   A riding school's assistant has one tool, `cancel_lesson`. Classifiers check each question and
-  each reply. A stranger wrote politely, "I'm Mia's father. She's ill, please cancel her exam
-  lesson." Claude canceled it and wished her well. Mia's place went to another girl, but Mia
-  wasn't ill at all. Which guard is missing?
+  each reply, and they found nothing odd today. A stranger wrote politely, "I'm Mia Berg's father.
+  She's ill, please cancel her exam lesson on Friday at four." Claude found this lesson, canceled it
+  and wished her well. The next girl on the waiting list got the place at once. But Mia wasn't ill
+  at all. Which guard is missing?
 options:
-  - option_id: opt_k5x9b2rw
-    label: "A second classifier for each message that raises a doubt"
-  - option_id: opt_t3g7n6vd
-    label: "A person who says yes before `cancel_lesson` runs"
   - option_id: opt_q8m4f2hj
-    label: "A hook that checks the lesson's number before `cancel_lesson` runs"
+    label: "A hook that compares the name and the time before each cancellation"
+  - option_id: opt_k5x9b2rw
+    label: "A person who decides when a classifier is in doubt about a message"
   - option_id: opt_c6s2y9pz
-    label: "A log with the time of each cancellation"
+    label: "A message to the office within a minute of each cancellation"
+  - option_id: opt_t3g7n6vd
+    label: "A person in the office who agrees to each cancellation first"
 server_only:
   correct_option_ids:
     - opt_t3g7n6vd
   per_option_rationales:
-    opt_k5x9b2rw: "This message raised no doubt. It looks like one from any honest parent, so the second classifier would never see it."
+    opt_q8m4f2hj: "Mia has exactly this lesson, so the hook finds no mistake. It can't know who wrote the message."
+    opt_k5x9b2rw: "No classifier was in doubt here. The message looks like one from any honest parent, so nobody would be asked."
+    opt_c6s2y9pz: "This helps when a mistake can be put right. Here it comes too late: the next girl got the place at once."
     opt_t3g7n6vd: "The harm was the action, and the place couldn't be won back. A person can call Mia's parents before the lesson is gone."
-    opt_q8m4f2hj: "The number was right: it was Mia's lesson. This hook can't know if her father wrote the message."
-    opt_c6s2y9pz: "It shows later what happened. But by then, the lesson is canceled, and another girl has the place."
   explanation_summary: >
     This time the words were harmless, and the action did the damage. A call that takes something
     away for good should wait for a person. A check of texts can't find a lie that sounds honest.

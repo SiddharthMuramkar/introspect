@@ -23,36 +23,36 @@ tutor_notes: >
   knows what this member may read: the report store, if it sees the member's token.
 prompt_markdown: >-
   A mountain rescue service has four groups. Its agent answers questions from signed-in members
-  about past missions. Members may read only the reports of their own group. The agent opens reports
-  with a service account that can read all four groups, and a line in the prompt names the member's
-  group. Yesterday, a member was shown a report of another group. Who should the agent act as when
-  it opens a report?
+  about past missions. Each member also has an account at the report store, and may read only the
+  reports of their own group. The agent opens reports with a service account that can read all four
+  groups, and a line in the prompt names the member's group. Yesterday, a member was shown a report
+  of another group. Which account should the agent use when it opens a report?
 options:
-  - option_id: opt_f5k9w3t7
-    label: "As a service account that no other program uses"
   - option_id: opt_x2m6r8c4
-    label: "As the member who asks, with a token for that member"
+    label: "The account that the member has at the report store"
+  - option_id: opt_f5k9w3t7
+    label: "An account of its own that can only read reports"
   - option_id: opt_q7v3h9n5
-    label: "As the person who runs the agent, with a personal key"
+    label: "The account of the person who runs the agent"
   - option_id: opt_d4b8z2p6
-    label: "As the same service account, with a new token each day"
+    label: "The same account as now, with a new token each time"
 server_only:
   correct_option_ids:
     - opt_x2m6r8c4
   per_option_rationales:
-    opt_f5k9w3t7: >
-      This gives the agent a clear name in the log. But the account must still read all four groups,
-      so the next mix-up shows the wrong report again. It would be right for a job that runs without
-      a user.
     opt_x2m6r8c4: >
-      The report store gives out such a token when the member signs in to it. Now the store sees who
-      is asking, and it refuses the reports of the other groups. That holds even when Claude mixes
-      up the groups.
+      The member signs in to the report store, and the store gives the agent a token for that
+      member. Now the store sees who is asking, and it refuses the reports of the other groups. That
+      holds even when Claude mixes up the groups.
+    opt_f5k9w3t7: >
+      This gives the agent a clear name in the log, and it can't change a report. But the account
+      must still read all four groups, so the next mix-up shows the wrong report again. It would be
+      right for a job that runs without a user.
     opt_q7v3h9n5: >
       One person runs the agent, but many members ask. Each of them would see what this one person
       may see.
     opt_d4b8z2p6: >
-      A new token each day limits how long a copy works, not what it can open. The account still
+      A new token each time limits how long a copy works, not what it can open. The account still
       reads all four groups.
   explanation_summary: >
     Ask for whom the agent works. If it answers one signed-in user, it acts with a token for that
