@@ -25,24 +25,24 @@ prompt_markdown: >-
   "Is the answer fair?" What should the team do next?
 options:
   - option_id: opt_r3c7j5wd
-    label: "Ask the judge three times about each reply, and take the majority"
+    label: "Let the experts first agree on one standard for good replies"
   - option_id: opt_y9x2g6kb
-    label: "Say in the rubric what counts in the replies where the marks differ"
+    label: "Explain one of the questions in the judge's rubric in more detail"
   - option_id: opt_h4n8t3qv
-    label: "Let both experts mark other replies with the judge's marks hidden from them"
+    label: "Let the experts mark more replies before they see the judge's marks"
   - option_id: opt_z5f6m9ps
-    label: "Let a different model mark these replies too, and compare the two judges' marks"
+    label: "Give the same replies and the same rubric to a different model"
 server_only:
   correct_option_ids:
     - opt_y9x2g6kb
   per_option_rationales:
-    opt_r3c7j5wd: "Three votes on an unclear question give you the judge's most common guess. The guess gets steadier, but not better."
-    opt_y9x2g6kb: "People agree about deposits, so there is a clear standard. The judge can't see it in the word \"fair\". Write down what counts and what doesn't, and then compare on other labels."
-    opt_h4n8t3qv: "The experts did this already: they marked alone, before the judge. And they agree with each other, so more labels would show the same gap."
+    opt_r3c7j5wd: "That comes first when people often disagree. But these two marked alone and still agree on 96 of 100 replies. So they already have one standard."
+    opt_y9x2g6kb: "People agree about deposits, so there is a clear standard. The judge can't see it in the word \"fair\". Write down what counts as fair and what doesn't, and then compare on other labels."
+    opt_h4n8t3qv: "The experts did this already: they marked alone, before the judge. And they agree with each other, so more labels would most likely show the same gap."
     opt_z5f6m9ps: "The second model would read the same unclear question. It would guess too, perhaps in another way."
   explanation_summary: >-
     Two facts decide. The labels are blind, and the experts agree with each other. So the
-    standard is clear, and only the judge misses it. Then look at the rubric first, and replace
+    standard is clear, and only the judge misses it. Then look at the rubric first, and explain
     the unclear word with narrow yes-or-no rules.
   grading_source_refs:
     - ref_type: doc_slug
