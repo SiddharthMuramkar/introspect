@@ -21,9 +21,9 @@ tutor_notes: >
   both kinds "agentic systems", while the exam guide sets a workflow against an agent. A "dynamic
   workflow" in Claude Code is a script that Claude writes first, and then the script picks the steps.
 prompt_markdown: >-
-  A garden center tests two programs, Fern and Moss. One is a workflow and the other one is an agent.
-  Both got the same question on Monday and on Tuesday: "Where are my roses?" The log shows each tool
-  and its result. Which one is the agent, and how can you tell?
+  A garden center tests two programs, Fern and Moss. One is a workflow without any `if` in its code,
+  and the other one is an agent. Both got the same question on Monday and on Tuesday: "Where are my
+  roses?" The log shows each tool and its result. Which one is the agent, and how can you tell?
 code_language: text
 code_snippet: |
   FERN
