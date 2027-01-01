@@ -19,15 +19,15 @@ source_refs:
     ref_value: "agent-sdk/user-input"
     scope_constraint: standard
 tutor_notes: >
-  The zoo fixed the two holes of the first plan, but one line is different now: what happens after
-  two days without an answer. Go through the plan line by line again and ask who finds out that
-  the request is still open.
+  Go through the days one by one. A long wait has four risks: others stand still, a restart wipes
+  out the request, the values change, and nobody answers. Ask which of them this plan has already
+  handled, and then who could have decided between Tuesday and Friday.
 prompt_markdown: >-
-  The zoo also moves a seal, with a new plan. The request and its session ID are saved in the
-  database. Papers and food go on while the director thinks about the price. Right before
-  `book_truck` runs, your code checks if the price is still the one that she saw. If not, she's
-  asked again. If she hasn't answered after two days, nothing is booked, and the request stays
-  where it is. Which change does this plan still need?
+  A zoo moves a seal. One worker books the truck when the director says yes to the price. On Monday,
+  she gets the request, and other workers prepare the papers. At night, all servers restart. On
+  Tuesday, the request is still there, and she says yes to $700. But the truck costs $900 now, so
+  the app asks her again. She's already on a plane. On Friday, the crew comes, and there's no
+  truck. Which change does this plan still need?
 options:
   - option_id: opt_u5k2x8g4
     label: "Let the other workers go on while this call waits"
@@ -42,19 +42,19 @@ server_only:
     - opt_i2p9j5t3
   per_option_rationales:
     opt_u5k2x8g4: >
-      They already go on. Papers and food don't wait for the truck.
+      They already go on. On Monday, they prepared the papers while the truck waited for a yes.
     opt_z8r6f3w7: >
-      The plan already does that, right before the booking, and it asks her again if the price is
-      different.
+      The plan already does that. On Tuesday, the app saw the new price, booked nothing and asked
+      her again.
     opt_i2p9j5t3: >
-      Nothing is booked without a yes, and that's right. But nobody finds out that the request is
-      open, and the seal waits. A second person can decide.
+      Nothing is booked without a yes, and that's right. But from Tuesday on, only the director had
+      the request, and she didn't answer. A second person could have decided in time.
     opt_o7c4n6b2: >
-      It's already there, with the session ID, so a restart doesn't wipe it out.
+      That's already done. All servers restarted at night, and on Tuesday, the request was still there.
   explanation_summary: >
-    The plan is safe: it books nothing on an old yes, and nothing without an answer. But a request
-    that nobody sees is never decided. Say in the plan who gets it when the first person doesn't
-    answer.
+    The plan is safe: it books nothing at a price that nobody approved, and nothing without a yes.
+    But a request that nobody sees is never decided. Say in the plan who gets it when the first
+    person doesn't answer.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/managed-agents-async-tools-safety#approvals-hold-one-call"

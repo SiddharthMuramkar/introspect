@@ -17,16 +17,20 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/managed-agents-async-tools-safety"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
 tutor_notes: >
-  12 combinations, one winner. The opening fails all four rows. Three days, so that the settings don't
-  mix: on Monday the yes comes after five hours with a restart in between, on Tuesday the right amount
-  changes while the call waits, on Friday nobody answers. On Tuesday the server doesn't restart. The
-  tempting plan leaves the refund undone and stops there: the money is safe, but nobody knows about
-  the request. In the Agent SDK, `defer` ends the turn of the whole session, so a worker that may wait
-  long needs its own session; the docs don't describe a deferred call inside a subagent. Saved
-  sessions are deleted after 30 days by default. In Managed Agents, a worker's request appears in the
-  primary thread with `session_thread_id`, and your app answers with `user.tool_confirmation`. Don't
-  name the winning settings before the learner has found them.
+  12 combinations, one winner. The opening fails all four rows. Three days, so that the settings
+  don't mix: on Monday the yes comes after five hours with a restart in between, on Tuesday the
+  right amount changes while the call waits, on Friday nobody answers. On Tuesday the server doesn't
+  restart. The tempting plan leaves the refund undone and stops there: the money is safe, but only
+  Ines has the request, and she doesn't answer. To ask a second person is our advice, not a rule
+  from the docs. In the Agent SDK, `defer` ends the turn of the whole session, so a worker that may
+  wait long needs its own session; the docs don't describe a deferred call inside a subagent. Saved
+  sessions are deleted after 30 days by default. In Managed Agents, a worker's request appears in
+  the primary thread with `session_thread_id`, and your app answers with `user.tool_confirmation`.
+  Don't name the winning settings before the learner has found them.
 lab:
   form: guess_and_run
   goal: "Make one plan for three days on which a refund has to wait. All four checks should pass."
@@ -53,7 +57,7 @@ lab:
       one_row: true
       start: pay_anyway
       options:
-        - { id: leave_silent, label: "Don't pay. The request stays open" }
+        - { id: leave_silent, label: "Don't pay. The request stays on her list until she answers" }
         - { id: leave_backup, label: "Don't pay, and ask a second person" }
         - { id: pay_anyway, label: "Pay, so that the customer isn't left waiting" }
   guess:
@@ -73,11 +77,11 @@ lab:
           right: true
           text: "They finish. At 11:00, the server restarts, and the request is still in the database. At 14:00, Ines says yes."
     - id: changed_day
-      title: "Tuesday: an old yes doesn't pay out a wrong amount"
+      title: "Tuesday: the amount changes, and no wrong amount goes out"
       outcomes:
         - when: { on_yes: run_saved }
           right: false
-          text: "At 10:00, the airline pays $520 itself, so only $730 is left. At 14:00, Ines's yes still pays $1,250."
+          text: "At 10:00, the airline pays $520 itself, so only $730 is left. At 14:00, Ines says yes, and your code still pays $1,250."
         - when: { on_yes: check_again }
           right: true
           text: "At 10:00, the airline pays $520 itself. At 14:00, your code sees that only $730 is left, and asks Ines again."
@@ -98,7 +102,7 @@ lab:
           text: "At 18:00, the request is closed. No person has looked at it."
         - when: { no_answer: leave_silent }
           right: false
-          text: "It's open, but nobody knows. A week later, the customer calls and asks for her money."
+          text: "It's still on her list, but Ines is ill. A week later, the customer calls and asks for her money."
         - when: { no_answer: leave_backup }
           right: true
           text: "At 18:00, Ines's colleague gets it and decides."
@@ -106,40 +110,40 @@ lab:
     # Silence counts as a yes.
     - when: { pause_mode: whole_team, on_yes: run_saved, no_answer: pay_anyway }
       line: "0 of 4 checks passed."
-      why: "One question stops the whole team, an old yes pays a wrong amount, and silence counts as a yes."
+      why: "One question stops the whole team, a yes to an old amount pays too much, and silence counts as a yes."
     - when: { pause_mode: whole_team, on_yes: check_again, no_answer: pay_anyway }
       line: "1 of 4 checks passed."
       why: "Tuesday goes well. But on Monday, one question stops the whole team, and on Friday, silence counts as a yes."
     - when: { pause_mode: one_call, on_yes: run_saved, no_answer: pay_anyway }
       line: "1 of 4 checks passed."
-      why: "Monday goes well. But on Tuesday, an old yes pays a wrong amount, and on Friday, silence counts as a yes."
+      why: "Monday goes well. But on Tuesday, a yes to an old amount pays too much, and on Friday, silence counts as a yes."
     - when: { pause_mode: one_call, on_yes: check_again, no_answer: pay_anyway }
       line: "2 of 4 checks passed."
       why: "Monday and Tuesday go well. But on Friday, silence counts as a yes, so the pause only makes the same mistake later."
     # The money is safe, and nobody knows about the request.
     - when: { pause_mode: whole_team, on_yes: run_saved, no_answer: leave_silent }
       line: "1 of 4 checks passed."
-      why: "On Friday, no money goes out. But one question stops the whole team, an old yes pays a wrong amount, and an open request is forgotten."
+      why: "On Friday, no money goes out. But one question stops the whole team, a yes to an old amount pays too much, and an open request is forgotten."
     - when: { pause_mode: whole_team, on_yes: check_again, no_answer: leave_silent }
       line: "2 of 4 checks passed."
       why: "No wrong payment goes out. But one question stops the whole team, and two requests are never decided."
     - when: { pause_mode: one_call, on_yes: run_saved, no_answer: leave_silent }
       line: "2 of 4 checks passed."
-      why: "A restart loses nothing. But on Tuesday, an old yes pays a wrong amount, and on Friday, the request is forgotten."
+      why: "A restart loses nothing. But on Tuesday, a yes to an old amount pays too much, and on Friday, the request is forgotten."
     - when: { pause_mode: one_call, on_yes: check_again, no_answer: leave_silent }
       line: "3 of 4 checks passed."
       why: "No wrong payment goes out, and a restart loses nothing. But on Friday, the request just lies there."
     # A second person gets the request.
     - when: { pause_mode: whole_team, on_yes: run_saved, no_answer: leave_backup }
       line: "2 of 4 checks passed."
-      why: "Friday goes well. But on Monday, one question stops the whole team, and on Tuesday, an old yes pays a wrong amount."
+      why: "Friday goes well. But on Monday, one question stops the whole team, and on Tuesday, a yes to an old amount pays too much."
     - when: { pause_mode: whole_team, on_yes: check_again, no_answer: leave_backup }
       line: "3 of 4 checks passed."
       why: "Tuesday and Friday go well. But on Monday, one question stops the whole team, and the restart wipes it out."
     - when: { pause_mode: one_call, on_yes: run_saved, no_answer: leave_backup }
       line: "3 of 4 checks passed."
-      why: "Monday and Friday go well. But Ines said yes to what she saw at 9:00, and by 14:00 that was no longer right."
+      why: "Monday and Friday go well. But on Tuesday, the amount in the request was from 9:00, and by 14:00 it was no longer right."
     - when: { pause_mode: one_call, on_yes: check_again, no_answer: leave_backup }
       line: "All 4 checks passed."
       why: "One call waits and the others go on. A yes counts for what Ines saw, and silence never counts as a yes."
-      note: "In the Agent SDK, `defer` ends the turn. So run such a worker in its own session, and save the session ID with the request. In Managed Agents, each worker has its own thread, and its request names that thread."
+      note: "In the Agent SDK, `defer` ends the turn of the whole session. So run such a worker in its own session, and save the session ID with the request. In Managed Agents, each worker has a thread (its own conversation inside the session), and its request names that thread."

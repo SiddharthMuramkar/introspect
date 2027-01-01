@@ -87,7 +87,10 @@ lab:
         - when: { holder: instructions }
           right: false
           text: "It was on the list all the time. The next big refund is paid, too."
-        - when: { holder: ask_prompt }
+        - when: { holder: ask_prompt, mode: whole_session }
+          right: false
+          text: "Small refunds had to ask, too, so a colleague has put it back on the list. The next big refund is paid without a prompt."
+        - when: { holder: ask_prompt, mode: [inherits, worker_only] }
           right: false
           text: "A colleague has put it back on the list. No prompt appears, and the next big refund is paid."
         - when: { holder: code_check }
@@ -123,9 +126,12 @@ lab:
         - when: { mode: worker_only }
           right: false
           text: "The script runs without a question. The mode of the session counts, not the worker's."
-        - when: { mode: whole_session }
+        - when: { mode: whole_session, approver: person }
           right: true
           text: "The script needs a yes of its own before it runs."
+        - when: { mode: whole_session, approver: agent }
+          right: true
+          text: "It waits for a yes of its own. But with your setting, an agent can give that, too."
   results:
     - when: { holder: instructions, mode: [inherits, worker_only] }
       line: "0 of 4 checks passed."

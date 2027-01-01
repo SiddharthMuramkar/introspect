@@ -73,3 +73,6 @@ server_only:
     - ref_type: section_key
       ref_value: "agent-sdk/permissions#allow-and-deny-rules"
       scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#tools-permissions-and-results-of-background-subagents"
+      scope_constraint: standard

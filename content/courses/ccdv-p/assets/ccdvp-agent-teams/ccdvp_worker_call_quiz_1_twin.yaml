@@ -17,16 +17,17 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Here the place of the check is clear, and the trigger is the question. Test each rule against
-  the six orders: would it have held them? The stated confidence was high each time.
+  the six orders: which of them would it have held? Each wrong rule would have held some. The
+  stated confidence looks like a good trigger until the sixth order.
 prompt_markdown: >-
-  A bike shop's agents order spare parts, and nobody can cancel an order. Last month, six orders
-  were wrong. Each one cost less than $90, and the supervisor had planned each one. Each worker
-  wrote that it was at least 95% sure. And each time, the first two tries had failed, and then the
-  worker guessed another part number. The owner wants to see such orders before they go out. Which
-  rule should the code behind `order_part` follow?
+  A bike shop's agents order spare parts, and nobody can cancel an order. Last month, six wrong
+  parts came, for $15 to $90 each. The supervisor had planned four of the orders. Five workers wrote
+  that they were about 80% sure, the sixth 99%. And each time, the search had answered "no such part"
+  twice, and then the worker took a similar number. The owner wants to see all such orders first.
+  Which rule should the code behind `order_part` follow?
 options:
   - option_id: opt_x3m7t9f4
-    label: "Hold an order when it costs more than $200"
+    label: "Hold an order when it costs more than $50"
   - option_id: opt_d8k5w2p6
     label: "Hold an order when two tries for it have failed"
   - option_id: opt_q4r9h6z3
@@ -38,17 +39,17 @@ server_only:
     - opt_d8k5w2p6
   per_option_rationales:
     opt_x3m7t9f4: >
-      A limit in dollars is a good kind of rule, because code can check it. But all six orders
-      cost less than $90, so this one would have held none of them.
+      A limit in dollars is a good kind of rule, because code can check it. But wrong parts for $15
+      are wrong parts, too, and this rule would have let them go out.
     opt_d8k5w2p6: >
-      Each of the six orders came after two failed tries. Code can count tries, so this rule
+      Before each of the six orders, the search had failed twice. Code can count tries, so this rule
       would have held all six, however sure the worker was.
     opt_q4r9h6z3: >
-      Each worker was at least 95% sure, and wrong. What Claude says about its own certainty
-      isn't a fact that your code can check.
+      It would have held five of them. The sixth worker was 99% sure, and wrong. What Claude says
+      about its own certainty isn't a fact that your code can check.
     opt_n7j2c5v8: >
-      The supervisor had planned all six. The plan was right, and the part number in the call
-      was wrong.
+      The supervisor had planned four of the six, so this rule would have let them go out. The plan
+      was right, and the part number in the call was wrong.
   explanation_summary: >
     Write the trigger with facts that code can check: an amount, a company policy, or the number
     of failed tries. Then test it with real mistakes. The stated confidence of a worker isn't a

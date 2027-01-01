@@ -16,13 +16,19 @@ source_refs:
     ref_value: "platform/managed-agents-secure-deployment"
     scope_constraint: standard
 tutor_notes: >
-  Three decisions about one checkpoint. 1: six fields let Ines decide in a minute. The log is complete
-  but hides what matters, and a lone OK button leaves out the no and the smaller amount. The values
-  come from the held call, not from the worker's text. In the Agent SDK, an edit is `allow` with a
-  changed input. 2: a no is a decision with a reason. In the Agent SDK it is `deny` with a message, in
-  Managed Agents the result `deny` with a `deny_message`. An error text makes the worker try again.
-  3: calls that change nothing, or that can be undone, go on without her, and code limits and records
-  them. The names and numbers are invented. Let the learner choose before you explain a result.
+  Three decisions about one checkpoint. 1: six fields let Ines decide in a minute. The log is
+  complete but hides what matters, and a lone OK button leaves out the no and the smaller amount.
+  The form shows the amount of the held call, but the worker wrote that amount. So the code takes
+  the facts, such as the used hotel night, from the company's own records. In the Agent SDK, an edit
+  is `allow` with a changed input. 2: a no is a decision with a reason. In the Agent SDK it is
+  `deny` with a message, in Managed Agents the result `deny` with a `deny_message`, and in your own
+  loop a `tool_result` with `is_error: true` and the reason. The error flag isn't the mistake here,
+  but a text that sounds like a technical fault: it makes the worker try again. How the answer
+  travels: a tool on `allowedTools` doesn't reach `canUseTool` by itself. A check in the tool's own
+  code gives her answer back as the tool's result, and a `PreToolUse` hook that returns `ask` sends
+  the call to `canUseTool`. The six fields are our advice, not a rule from the docs. 3: calls that
+  change nothing, or that can be undone, go on without her, and code limits and records them. The
+  names and numbers are invented. Let the learner choose before you explain a result.
 stages:
   - stage_id: what_she_sees
     beat_id: beat_3_review_packet
@@ -43,9 +49,9 @@ stages:
         label: "A form with six short fields. In the last one, she can approve, reject or edit"
         consequence_markdown: >
           She reads: request R-4071. Rule: above $500. Amount: $1,250. Done: ticket checked, nothing
-          paid. Recommended: $900, because one hotel night was used. She clicks Edit, and $900 goes
-          out.
-        tradeoff_note: "ID, rule, amount, what is done, a recommendation and her choices. The ID ties her answer to this one call, and the amount comes from the call itself."
+          paid. Recommended: $900, because your booking system shows one used hotel night. She clicks
+          Edit, and $900 goes out.
+        tradeoff_note: "ID, rule, amount, what is done, a recommendation and her choices. The ID ties her answer to this one call. Your code takes the facts from your own records, not from the worker."
         risk_level: low
         next_stage_id: after_a_no
       - choice_id: ok_button
@@ -69,7 +75,7 @@ stages:
         consequence_markdown: >
           The worker tells the customer that this fare can't be paid back, and offers travel credit.
           It doesn't call `issue_refund` for this ticket again.
-        tradeoff_note: "A no is a decision, not a fault. In the Agent SDK, it's `deny` with a message."
+        tradeoff_note: "Say that a person decided, and why. In the Agent SDK, that's `deny` with a message. In your own loop, it's a `tool_result` with `is_error: true` and her reason."
         risk_level: low
         next_stage_id: what_goes_on
       - choice_id: looks_broken
@@ -77,7 +83,7 @@ stages:
         consequence_markdown: >
           The worker thinks that the payment service has a problem. It tries again and again, and
           before lunch, Ines gets the same request four more times.
-        tradeoff_note: "An error invites another try. Say that a person decided, and why."
+        tradeoff_note: "The error flag isn't the mistake, but the text. It hides that a person said no, and why."
         risk_level: high
         next_stage_id: what_goes_on
       - choice_id: only_supervisor

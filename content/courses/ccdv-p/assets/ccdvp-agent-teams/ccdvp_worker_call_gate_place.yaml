@@ -25,28 +25,28 @@ tutor_notes: >
   holds each call, and an app that runs the tool itself must wait for the yes too. Don't name the
   right design before the learner has answered.
 prompt_markdown: >-
-  Any of the four workers can call `issue_refund`. This morning, the supervisor planned a refund of
-  $320 for a canceled trip. At noon, a worker finds a second hotel bill. It is quite sure about it
-  and wants to pay $1,250 now. Which design holds this call until a person has said yes?
+  Any of the four workers can call `issue_refund`. This morning, the supervisor planned the refunds
+  for the day. At noon, a worker finds a second hotel bill for one of the trips, and now it wants
+  to pay $1,250. Which design is sure to hold this call for a person?
 options:
   - option_id: opt_r7k2m9w4
-    label: "A person reads the supervisor's plan before the workers start, and approves each refund in it"
+    label: "A person reads the supervisor's plan with all its amounts, and approves it before the workers start"
   - option_id: opt_c5t8x3n6
-    label: "Each worker has a tool `ask_human`, and its prompt says to call it before a refund when it has doubts"
+    label: "Each worker has a tool `ask_human` that waits for a person's answer, and its prompt says to use it when it isn't sure"
   - option_id: opt_z9f4b6q2
-    label: "The code that runs `issue_refund` stops a call above $500 until a person has said yes to it"
+    label: "The code behind `issue_refund` compares each amount with the $500 rule, and larger ones wait for a person"
   - option_id: opt_h3v7j5p8
-    label: "`issue_refund` is on `allowedTools`, and the supervisor's prompt says to check each amount first"
+    label: "`issue_refund` is on `allowedTools`, and the supervisor's prompt says that a person must see each amount above $500 first"
 server_only:
   correct_option_ids:
     - opt_z9f4b6q2
   per_option_rationales:
     opt_r7k2m9w4: >
-      The person approved $320 this morning. At noon, the worker calls `issue_refund` with $1,250,
-      and nobody asks again. The plan was fine, but the call is a different one.
+      The second bill came at noon, so it wasn't in the plan that the person approved. Now the
+      worker calls `issue_refund` with $1,250, and nobody asks again.
     opt_c5t8x3n6: >
-      The worker has no doubts, so it doesn't ask. Claude can be sure and wrong. And a question
-      doesn't lock `issue_refund`: another worker could call it in the meantime.
+      Perhaps it asks, perhaps not. Claude can be sure and wrong, and then it simply pays. And a
+      question doesn't lock `issue_refund`: another worker could call it in the meantime.
     opt_z9f4b6q2: >
       The call stops here, whichever worker makes it and whatever the plan said. The code compares
       an amount with the rule. It doesn't matter how sure the worker is.

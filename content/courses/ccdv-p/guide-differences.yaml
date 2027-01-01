@@ -50,7 +50,7 @@ differences:
     domain_id: ccdvp-d1
     exam_objective: ccdvp-multi-agent-orchestration
     situation: "Giving one worker a stricter mode"
-    exam_guide_says: "Approval flows hold risky calls."
+    exam_guide_says: "Evaluate human-in-the-loop and approval flows."
     today_says: "In a bypassPermissions, acceptEdits or auto session, Claude Code ignores the worker's own mode."
     lesson_id: ccdvp-hold-a-workers-call
     lesson_title: "Hold a worker's risky call for a person"

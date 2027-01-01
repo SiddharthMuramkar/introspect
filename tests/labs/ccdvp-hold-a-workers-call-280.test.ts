@@ -185,7 +185,7 @@ describe('ccdvp-hold-a-workers-call Step 4 lab (12 combinations)', () => {
         !rows.restart_day
       );
       expect(why.includes('silence counts as a yes'), name).toBe(!rows.silent_day);
-      expect(/an old yes pays a wrong amount|no longer right/.test(why), name).toBe(
+      expect(/a yes to an old amount pays too much|no longer right/.test(why), name).toBe(
         !rows.changed_day
       );
       expect(/forgotten|never decided|just lies there/.test(why), name).toBe(
