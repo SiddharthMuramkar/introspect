@@ -5,14 +5,17 @@ title: "A bus company's ticket server"
 tutor_notes: >
   The story and all amounts are invented. Each row depends on one setting. Row 1: an app that sends
   no date gets an error, which everybody sees. The other app gets 1250 cents and shows 1,250 euros,
-  and no error says so. That one is the surprise, so don't name it before the first run. Row 2 is DNS
-  rebinding: the page's own domain name suddenly points at the colleague's computer, so her browser
-  sends its calls there. The MCP spec requires the `Origin` check for Streamable HTTP. The check of
-  `Host` is in the authorization tutorial. Row 3: with the MCP connector of the Messages API, the app
-  gets and refreshes the token for each user. The server also checks that a token was issued for it,
-  and it must not pass the token on to another system. Row 4: the connector needs a public address.
-  An outbound tunnel is another way to a private server. Ask which of the four rows nobody would
-  have reported.
+  and no error says so. That one is the surprise, so don't name it before the first run. An extra
+  optional field doesn't break old calls, but it changes the tool list, and an open chat whose list
+  isn't pinned can then get a 400 error. Row 2 is DNS rebinding: the site's own domain name suddenly
+  points at the colleague's computer, so her browser sends the site's calls there. The test copy has
+  no sign-in. The MCP spec requires the `Origin` check for Streamable HTTP, and a wrong one gets a
+  403. The check of `Host` is in the authorization tutorial. Row 3: with the MCP connector of the
+  Messages API, the app gets and refreshes the token for each user. The server also checks that a
+  token was issued for it, and it must not pass the token on to another system. Row 4: the connector
+  normally needs a public address. An MCP tunnel, which starts inside the private network, also
+  works with it. In the Messages API this is a research preview, and a company has to ask for
+  access. Ask which of the four rows nobody would have reported.
 task_statement_ids:
   - ccdvp-production-mcp-and-change-management
 source_refs:
@@ -92,10 +95,10 @@ lab:
       outcomes:
         - when: { headers: open }
           right: false
-          text: "She only opened the site. The test copy has no sign-in, so the site reads it through her browser."
+          text: "She only opened the site. Then the site's name suddenly led to her laptop, and it could read the test copy."
         - when: { headers: listed }
           right: true
-          text: "The site's name isn't on your list, so the server answers 403."
+          text: "The site's name isn't on your list, so the server refuses the call."
     - id: one_hour
       title: "Your app uses the MCP connector, one hour after a sign-in"
       outcomes:
@@ -104,30 +107,30 @@ lab:
           text: "Error 401: the token is too old. Claude gets new ones in claude.ai and Claude Code, not here."
         - when: { token: app }
           right: true
-          text: "Your app sends a new token, made for this user and this server."
+          text: "Your app sends a new token, made for this user. In claude.ai and Claude Code, Claude does that."
     - id: booking_system
       title: "No stranger can reach the booking system"
       outcomes:
         - when: { booking: private }
           right: true
-          text: "Your app calls it inside your network, with its own MCP client."
+          text: "Your app calls it inside your network, with its own MCP client. A tunnel that starts inside the network can work too."
         - when: { booking: public }
           right: false
           text: "The MCP connector can reach it now. So can everybody else."
   results:
     - when: { tool: replace }
       line: "A wrong price, and no error says so."
-      why: "A missing field gives an error. A new meaning doesn't. Only an extra, optional field is safe in the old tool."
+      why: "A missing field gives an error. A new meaning doesn't. An extra field that is optional breaks no old call."
     - when: { tool: beside, token: claude }
       line: "Your own app stops after one hour."
       why: "401 means a bad or old token: get a new one. 403 means that a right is missing. Then a new token alone doesn't help."
     - when: { tool: beside, token: app, headers: open }
       line: "A website came in through a browser."
-      why: "A browser can reach computers that the internet can't. This trick is called DNS rebinding."
+      why: "The name was the site's own, so her browser saw nothing strange. This trick is called DNS rebinding."
     - when: { tool: beside, token: app, headers: listed, booking: public }
       line: "One door is open that nobody needs."
-      why: "The MCP connector needs a public address. Your own MCP client doesn't, if it runs in the same network."
+      why: "The MCP connector normally needs a public address. Your own MCP client doesn't, if it runs in the same network."
     - when: { tool: beside, token: app, headers: listed, booking: private }
       line: "All four rows are right."
-      why: "Old apps keep their tool, strange websites get a 403, your app gets its own tokens, and the booking system stays private."
+      why: "Old apps keep their tool, strange websites are refused, your app gets its own tokens, and the booking system stays private."
       note: "Never put a token or a key in a web address. Addresses end up in logs."

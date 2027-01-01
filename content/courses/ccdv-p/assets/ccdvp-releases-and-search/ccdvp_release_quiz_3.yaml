@@ -1,7 +1,7 @@
 asset_id: ccdvp_release_quiz_3
 lesson_id: ccdvp-release-and-roll-back
 widget_kind: concept_check
-title: "Quiz 3: Cheap offers from a recording studio"
+title: "Quiz 3: Old prices at a recording studio"
 check_id: chk_ccdvp_release_quiz_3
 check_kind: multi_select
 pick_count: 2
@@ -13,42 +13,43 @@ source_refs:
     ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/preserved-thinking-prefix-checks"
+    ref_value: "platform/managed-agents-agent-setup"
     scope_constraint: standard
 tutor_notes: >
-  Going back repaired the next offers. Two things are left: the 60 emails and the 15 open chats.
-  The option that lets the chats finish is tempting, because it is right when the chats began on a
-  good version.
+  The bookings are the easy one. The notes are the surprise: release 30 is right, but it reads what
+  release 31 wrote. The option about the chats is tempting, because it was right in the last Step.
+  Here, no such chat is open any more.
 prompt_markdown: >
-  A recording studio's app writes offers by email and answers questions in a chat. A new release
-  used prices from last year. In two days, it sent 60 offers that are too cheap, and 15 customers
-  are still in a chat that began on it. An hour ago, the team went back to the release before, and
-  new offers have the right prices. Which two jobs are left?
+  A recording studio's app books rooms in a chat. After each chat, it writes a short note about the
+  customer, and the next chat with this customer reads that note first. On Monday, release 31 came
+  with last year's prices. On Wednesday, the team went back to release 30. By then, release 31 had
+  booked 60 rooms, and 15 customers had a new note. All chats that began on it are over. Which two
+  jobs are left?
 options:
   - option_id: opt_y8f3q5
-    label: "Find the 60 offers by their release number, and write to these customers about the price."
+    label: "Find the bookings that release 31 made, and tell these customers the right price."
   - option_id: opt_e4w9m7
-    label: "Let the 15 chats end on the release that they began with, and read each answer afterwards."
+    label: "Find the chats that began on release 31, and start them again on release 30."
   - option_id: opt_p6k2r8
-    label: "Go back one more release, and test with the 60 offers that its prices are right as well."
+    label: "Find the saved cases about prices, and test release 30 with them once more."
   - option_id: opt_u3c7t4
-    label: "Start the 15 chats again on the release before, and take along only prices that were checked."
+    label: "Find the notes that release 31 wrote, and correct the prices in them."
 server_only:
   correct_option_ids:
     - opt_y8f3q5
     - opt_u3c7t4
   per_option_rationales:
-    opt_y8f3q5: "Going back changes only the next offers. The 60 emails are out, and these customers plan with a price that is too low."
-    opt_e4w9m7: "That release still has last year's prices. Each new answer can promise one more wrong price, and the customer reads it before you do."
-    opt_p6k2r8: "The new offers are right already. An even older release can't change the 60 emails, and it brings back old mistakes."
-    opt_u3c7t4: "The open chats hold the wrong prices, and any version reads them there. A new chat with checked prices doesn't have them."
+    opt_y8f3q5: "Going back changes only the next bookings. These 60 customers still plan with last year's price."
+    opt_e4w9m7: "That's the way while such chats are open. All of these are over, so there's nothing to start again."
+    opt_p6k2r8: "Release 30 has the same prompt, model and tools as before Monday. So its old test result still counts."
+    opt_u3c7t4: "The next chat with these customers reads the note first. Then release 30 repeats a price that release 31 wrote down."
   explanation_summary: >
-    Going back changes only what comes next. So look for what the bad release left behind: messages
-    that are out, and chats that hold its words. Correct the first, and start the second again.
+    Going back changes only what comes next. So look for what the bad release left behind: here,
+    bookings with a wrong price, and notes that later chats read.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "platform/preserved-thinking-prefix-checks#what-must-stay-the-same-and-why"
+      ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback#overview"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/preserved-thinking-prefix-checks#if-your-code-changes-the-system-prompt-tools-or-history"
+      ref_value: "platform/managed-agents-agent-setup#overview"
       scope_constraint: standard

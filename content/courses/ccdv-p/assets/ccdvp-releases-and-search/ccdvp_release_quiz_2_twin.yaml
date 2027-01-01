@@ -16,34 +16,35 @@ source_refs:
     ref_value: "platform/managed-agents-sessions"
     scope_constraint: standard
 tutor_notes: >
-  Flipped fact: here nobody must see an answer before experts have checked it, and the question is
-  if the answers are right. So the run in the background, the tempting wrong answer of the parent,
-  is right.
+  Flipped fact: here the question is if the answers are right, and one wrong answer can hurt
+  somebody. So the run in the background, the tempting wrong answer of the parent, is right. The
+  saved cases are two years old, so they say little about today's roofs.
 prompt_markdown: >
-  A roofing company's chat tells its workers which rope and belt a roof needs. A new prompt is
-  ready, and it passed the saved cases. But a wrong answer can hurt somebody. So experts have to
-  check 500 of its answers to today's real questions before any worker sees one. What should the
-  team do first?
+  A roofing company's chat tells its workers which rope and belt a roof needs. A new prompt passed
+  all saved cases, but these are two years old, and the company builds other roofs today. One wrong
+  rope can cost a life. The team wants to know if the new prompt is right for today's roofs. What
+  should it do first?
 options:
   - option_id: opt_x3h6p9
-    label: "Give the new prompt to 1 in 10 workers, and show the experts these answers each evening."
+    label: "Give it to 1 in 10 workers for a week, and let experts grade both groups' answers."
   - option_id: opt_j9v4c5
-    label: "Give the new prompt to workers with long experience, and ask them to report each wrong answer."
+    label: "Give it to the most careful workers for a week, and count what they report."
   - option_id: opt_g5t8k2
-    label: "Let the new prompt answer in the background, and show the experts its answers each evening."
+    label: "Let it answer in the background for a week, and let experts grade its answers."
   - option_id: opt_n7b2d6
-    label: "Run the saved cases with the new prompt again, and show the experts these answers each evening."
+    label: "Run the saved cases for each kind of roof, and let experts grade both prompts."
 server_only:
   correct_option_ids:
     - opt_g5t8k2
   per_option_rationales:
-    opt_x3h6p9: "These workers read the answers hours before the experts do. One wrong belt is enough to hurt somebody."
-    opt_j9v4c5: "Experience helps, but these workers see answers that no expert has checked. That's what the company wants to avoid."
-    opt_g5t8k2: "The workers go on reading the old version's answers. The experts get real questions from today, and a mistake hurts nobody."
-    opt_n7b2d6: "The prompt has passed these cases already. They aren't today's questions, so they can't show what is new on the roofs."
+    opt_x3h6p9: "These workers read the answers before an expert has graded them. One wrong rope is enough to hurt somebody."
+    opt_j9v4c5: "Careful people notice more, but they also climb with these answers. Nobody has checked them before."
+    opt_g5t8k2: "The workers go on reading the old prompt's answers. The experts get real questions about today's roofs, and a mistake hurts nobody."
+    opt_n7b2d6: "The prompt has passed these cases already, and they are about older roofs. They can't show how it does on today's."
   explanation_summary: >
-    The deciding fact is who must not see the answers. A run in the background gives real questions
-    without any reader. Once the 500 answers are fine, a small share of workers comes next.
+    The deciding fact is what one wrong answer can do. A run in the background gives real questions
+    from today, and no worker reads the answers. When they are right, a small share of workers comes
+    next.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/managed-agents-sessions#creating-a-session"

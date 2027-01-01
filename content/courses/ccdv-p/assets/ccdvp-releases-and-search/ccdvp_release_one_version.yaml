@@ -20,17 +20,18 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The story is invented. On Saturday, prompt 14 runs with the newer model and with tool version 7.
-  Nobody has ever tested this combination. Before the learner answers, ask only: "What exactly is
-  live on Saturday?" Don't say that one shared number is the way out. The wrong option about the
-  newest model: a model ID from Claude 4.6 on never moves by itself, so the app's own code would
-  have to ask for the newest one, and then a new model goes live without a test.
+  Nobody has ever tested this combination. The cause is the tool: for dental bills, neither prompt
+  says where `animal_id` comes from, so Claude guesses it. Before the learner answers, ask only:
+  "What exactly is live on Saturday?" Don't say that one shared number is the way out. The wrong
+  option about the newest model: a model ID from Claude 4.6 on never moves by itself, so the app's
+  own code would have to ask for the newest one, and then a new model goes live without a test.
 prompt_markdown: >-
   A pet insurance company has a chat that explains what it pays. On Friday, its answers about dental
   bills are wrong, so the team takes the old prompt back. On Saturday, they are still wrong. Which
   two rules make sure that going back works next time?
 code_language: text
 code_snippet: |
-  March   What changed                  Before               After
+  Day     What changed                  Before               After
   Mon     prompt                        14                   15
   Wed     model ID                      claude-sonnet-5-5    claude-sonnet-5-6
   Thu     tool get_claim                6                    7 (animal_id is required)
@@ -52,7 +53,7 @@ server_only:
     opt_t4k8w2: "The team did this on Friday. Prompt 14 now runs with a model and a tool that it was never tested with."
     opt_g7m3q9: "Then one number brings back all three, just as they were tested. Nobody has to remember what else changed that week."
     opt_z2v6d5: "Then a new model goes live on a day when nobody tests it. A model ID from Claude 4.6 on never moves by itself, so this would be your own code's work."
-    opt_n9c5h4: "A prompt that was right with one model can be wrong with the next. Three test runs in March would have shown which change broke the dental bills."
+    opt_n9c5h4: "A test on Thursday would have shown the cause. It was the tool: for dental bills, neither prompt says where `animal_id` comes from, so Claude guessed it."
   explanation_summary: >
     A test result belongs to one combination, so give the number to the combination and not to its
     parts. In your own app, that can be one file in Git with the prompt, the model ID and the tools.

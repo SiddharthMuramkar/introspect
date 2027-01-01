@@ -18,10 +18,12 @@ source_refs:
 tutor_notes: >
   The story and all numbers are invented. Decision 1: a rollback changes the next answers, not the
   letters that are out. Decision 2 is the trap: in the last Step, open chats stayed on the version
-  that they began with. That was right because the old version was good. These chats began on the bad
-  one. Changing their system prompt can end with a 400 error, and the history keeps the wrong
-  sentence in every case. Decision 3: requests to a retired model fail, and an old prompt with a new
-  model is a combination that nobody has tested. Don't name a choice before the learner picks.
+  that they began with. That was right because the old version was good. These chats began on the
+  bad one. Here the model changes too. The older model can't read the newer one's thinking blocks,
+  so the API leaves them out, and no error comes. In the last Step only the prompt changed, and that
+  gave the 400 error. The history keeps the wrong sentence in every case. Decision 3: requests to a
+  retired model fail, and an old prompt with a new model is a combination that nobody has tested.
+  Don't name a choice before the learner picks.
 stages:
   - stage_id: stage_letters
     beat_id: beat_4_what_stays_changed
@@ -68,11 +70,11 @@ stages:
     context_note: "In one of them, Claude wrote: \"We pay for the whole operation.\" The company pays 80%."
     choices:
       - choice_id: swap_back
-        label: "Give them the old prompt from the next message on, and keep each chat as it is"
+        label: "Give them the old version from the next message on, and keep each chat as it is"
         consequence_markdown: >
-          Some chats end with error 400, because the system prompt changed under Claude's thinking
-          blocks. And where it works, the sentence about the whole operation is still in the chat.
-          **Tomorrow the old version reads it too, and builds on it.**
+          No error comes this time. The model changes too, and the API leaves out thinking that the
+          older model can't read. But the sentence about the whole operation is still in the chat.
+          **Tomorrow the old version reads it, and builds on it.**
         tradeoff_note: "The customer doesn't notice a change. The wrong sentence stays as well."
         risk_level: medium
         next_stage_id: stage_nine_days

@@ -62,7 +62,7 @@ lab:
       label: 2 or fewer
   rows:
   - id: cats_seen
-    title: 'Week 1: you see that answers about cats got worse'
+    title: 'Week 1: you see it if one kind of claim gets worse'
     outcomes:
     - when:
         stop: no_rule
@@ -77,7 +77,7 @@ lab:
       right: true
       text: 'The first evening shows it: cats fell from 90% to 60%.'
   - id: few_harmed
-    title: At most 20 customers get a wrong cat answer from it
+    title: At most 20 cat owners get a wrong answer from the new prompt
     outcomes:
     - when:
         stop: each_kind
@@ -121,7 +121,7 @@ lab:
     - when:
         open_chats: switch
       right: false
-      text: Error 400. Claude's earlier thinking belongs to the old prompt.
+      text: Error 400. The app sends Claude's earlier thinking along, and it belongs to the old prompt.
     - when:
         open_chats: stay
         old: keep
@@ -133,7 +133,7 @@ lab:
       right: false
       text: It should end on the old prompt. But that one is already switched off.
   - id: way_back
-    title: 'Week 3: new prices make all answers worse. You go back fast'
+    title: 'Week 3: new prices confuse the new prompt. You go back fast'
     outcomes:
     - when:
         stop: no_rule
@@ -145,16 +145,16 @@ lab:
         - each_kind
         old: 'off'
       right: false
-      text: Your rule says stop. But it takes 3 hours to set up the old version again.
+      text: All claims get worse, and your rule says stop. But the old version takes 3 hours to set up again.
     - when:
         stop:
         - average
         - each_kind
         old: keep
       right: true
-      text: Your rule says stop. One minute later, the old version answers again.
+      text: All claims get worse, and your rule says stop. One minute later, the old version answers again.
   - id: give_up
-    title: 'Day one: you can tell if more customers give up halfway'
+    title: You can tell if more customers give up halfway
     outcomes:
     - when:
         who: everyone
@@ -215,7 +215,7 @@ lab:
       old: keep
     line: All 5 checks passed.
     why: A few customers, a rule for each kind of claim, open chats left alone, and an old version that still runs.
-    note: 'Many teams do both: first the background, then a few customers. Each one shows something that the other can''t.'
+    note: 'You also saw that 35% give up. Your rule didn''t ask about that, so add one for it. And you can do both: first the background, then a few customers.'
 task_statement_ids:
 - ccdvp-production-mcp-and-change-management
 source_refs:
