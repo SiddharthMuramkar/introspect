@@ -25,13 +25,13 @@ prompt_markdown: >-
   check?
 options:
   - option_id: opt_p7x3n8d5
-    label: "Send the answers on opening hours without him, and give him time for the refusals"
+    label: "Send the answers on opening hours without his approval"
   - option_id: opt_f2m9k6w4
-    label: "Ask a second person in the office to approve the 300 letters after Mr. Haas"
+    label: "Have a second person in the office approve the letters, too"
   - option_id: opt_y5r4c7b8
-    label: "Let Claude mark the refusals that it isn't sure about, and give him time for those"
+    label: "Let Claude pick out the refusals that need his approval"
   - option_id: opt_l8v2t5q3
-    label: "Save each refusal with his name and the time, so that the office can find any mistakes"
+    label: "Save each refusal with his name and the time of his approval"
 server_only:
   correct_option_ids:
     - opt_p7x3n8d5
@@ -44,8 +44,8 @@ server_only:
       The second person gets the same pile of 300 letters and has as little time. Two quick signatures
       aren't one real check.
     opt_y5r4c7b8: >
-      Claude can be sure and wrong. A wrong refusal that it is sure about would go out, and nobody would
-      have read it.
+      Claude picks out the ones that it isn't sure about. But it can be sure and wrong. Then a wrong
+      refusal goes out, and nobody has read it.
     opt_l8v2t5q3: >
       That helps the office find a mistake later. But by then, the family has the letter. A saved letter
       doesn't check anything before it goes out.

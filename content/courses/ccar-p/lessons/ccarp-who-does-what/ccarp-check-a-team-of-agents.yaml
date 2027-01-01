@@ -84,7 +84,7 @@ teaching_beats:
     learner:
       title: "Read the plan before you build it"
       explain: |
-        The **orchestrator** hands out the work and puts the results together. It's another word for *coordinator*. The workers are subagents.
+        The **orchestrator** hands out the work and puts the results together. If Claude does that, you also know it as the *coordinator*. The workers are subagents.
 
         Such a team can fail even if each worker is good. Then the weak spot is in the plan. So read the plan first, and look at three places:
 

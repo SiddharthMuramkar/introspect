@@ -29,7 +29,7 @@ options:
   - option_id: opt_v2j7k4d9
     label: "Claude decides alone, because 97 of its last 100 lists had no mistake"
   - option_id: opt_x8r5b3q6
-    label: "Claude prepares the list, and a nurse decides, because Claude sounds less sure today than usual"
+    label: "Claude prepares the list, and a nurse decides, because a person should check what Claude writes"
   - option_id: opt_h4z9m2s7
     label: "Claude prepares the list, and a nurse decides, because some patients need an early injection"
 server_only:
@@ -43,16 +43,15 @@ server_only:
       97 good lists are a good sign. They also mean three bad lists in 100 days, and the number doesn't
       say what happened to the patients on those three mornings.
     opt_x8r5b3q6: >
-      The plan is fine, but this reason isn't. Tomorrow Claude may sound sure, and a late visit will hurt
-      a patient just as much.
+      The plan is fine, but this reason isn't. It would fit each text that Claude writes, also one where a
+      mistake hurts nobody. A good reason says what a mistake does here.
     opt_h4z9m2s7: >
       This reason looks at the harm of a mistake. The office can correct the list at noon, but a patient
       who needs an injection before breakfast suffers until then. So a nurse decides before the first
       visit.
   explanation_summary: >
     Ask both questions: can it be undone, and how bad is it? A good plan needs a reason that talks about
-    the mistake itself. How sure Claude sounds and how often it was right don't tell you what one mistake
-    does.
+    the mistake itself. How often Claude was right doesn't tell you what one mistake does.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-legal/aup#high-risk-ai-recommendations"

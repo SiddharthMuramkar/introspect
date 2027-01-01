@@ -1,7 +1,7 @@
 asset_id: ccarp_skill_quiz_3
 lesson_id: ccarp-one-skill-many-teams
 widget_kind: concept_check
-title: "Quiz 3: Free rebookings on a ferry"
+title: "Quiz 3: Free rebookings on a train"
 check_id: chk_ccarp_skill_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_rule_without_code
@@ -15,19 +15,22 @@ source_refs:
     ref_value: "claude-code/skills"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
     scope_constraint: standard
 tutor_notes: >
-  Ask what each change does when Claude wants to give a second free rebooking. Does it ask Claude
-  again, or does something stop the call? Don't name the answer first.
+  Ask what each change does with the first rebooking, and then with a second free one. Does it ask
+  Claude again, or does something stop the call? Don't name the answer first.
 prompt_markdown: >-
-  A ferry company has a chat, built with the Agent SDK. Its Skill says: "The first rebooking is
+  A train company has a chat, built with the Agent SDK. Its Skill says: "The first rebooking is
   free. Each further one costs 25 euros." The tool `rebook` is listed in `allowed-tools`. Last
   month, 30 passengers got a second rebooking for free. Which change makes sure that this can't
   happen again, while the first rebooking still works at once?
 options:
   - option_id: opt_t8f5j3nb
-    label: "Add two examples to the Skill, so that Claude sees when a rebooking costs money and when it's free"
+    label: "Add a deny rule for `rebook`, so that no passenger gets a second rebooking for free"
   - option_id: opt_w4y7c9ka
     label: "Take `rebook` out of `allowed-tools`, so that it can't run before somebody on the staff says yes"
   - option_id: opt_h6q2v8ze
@@ -39,8 +42,8 @@ server_only:
     - opt_m9s5g4xp
   per_option_rationales:
     opt_t8f5j3nb: >
-      Examples make the mistake rarer. But Claude still decides in each chat, and nothing stops the
-      call when it's wrong.
+      A deny rule holds each time, but it closes the whole tool. So the first rebooking doesn't work
+      either, and that one should be free and quick.
     opt_w4y7c9ka: >
       A tool that isn't in this line can still be used. It just follows the normal permission
       settings. At best, a person gets a question before each rebooking, also before the first one.
@@ -59,6 +62,9 @@ server_only:
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/skills"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/permissions"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"

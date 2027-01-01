@@ -22,8 +22,8 @@ source_refs:
     ref_value: "platform/agent-skills-best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Compare this with the ferry. Which part of the problem is a limit, and does it hold already? Which
-  part needs judgment? Don't name the answer first.
+  Compare this with the train company. Which part of the problem is a limit, and does it hold
+  already? Which part needs judgment? Don't name the answer first.
 prompt_markdown: >-
   A library has a chat with a Skill. The Skill says: "Cancel a late fee if the reader has a good
   reason." The tool `cancel_fee` refuses any sum above 10 euros, and that works. But below 10 euros,
@@ -31,11 +31,11 @@ prompt_markdown: >-
   change helps most?
 options:
   - option_id: opt_r3k9d6vy
-    label: "Let the tool search the message for words such as hospital, and cancel the fee if it finds one"
+    label: "Put the rule about good reasons into the code of `cancel_fee`, so that it holds each time"
   - option_id: opt_z7g4p8fn
     label: "Describe in the Skill what a good reason is, with an example of a yes and an example of a no"
   - option_id: opt_b5w2x9qt
-    label: "Move the sentence about good reasons to the top of the Skill in capital letters, so that Claude can't miss it"
+    label: "Lower the limit in `cancel_fee` to 5 euros, so that a wrong yes costs the library less"
   - option_id: opt_j8c6m3hs
     label: "Take `cancel_fee` out of `allowed-tools`, so that a librarian can look at each yes before it counts"
 server_only:
@@ -43,14 +43,14 @@ server_only:
     - opt_z7g4p8fn
   per_option_rationales:
     opt_r3k9d6vy: >
-      A search for words can't judge a story. "My dog is in hospital with my library card" would
-      pass, and "I broke my leg" would not.
+      Code can compare numbers and words, but it can't judge a story. If it looks for "hospital", then
+      "My dog is in hospital with my library card" passes, and "I broke my leg" doesn't.
     opt_z7g4p8fn: >
       The limit holds already. What goes wrong is judgment, and that is Claude's part. Clear
       criteria and examples in the text show it where the line is.
     opt_b5w2x9qt: >
-      Claude doesn't miss the sentence. It doesn't know what the library calls a good reason, and
-      capital letters don't tell it.
+      That makes a wrong yes cheaper. But readers who were in hospital still hear no, and readers who
+      forgot still hear yes.
     opt_j8c6m3hs: >
       At best, a librarian now sees each wrong yes. But when Claude says no, it doesn't call the
       tool, so nobody sees the readers who were in hospital.

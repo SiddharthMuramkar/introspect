@@ -126,7 +126,7 @@ teaching_beats:
       - ccarp_skill_hotel_lab
     pinned_source_refs:
       - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#building-agents-when-to-fold-subagents-into-your-main-agent-loop"
-      - "claude-code/features-overview#compare-similar-features"
+      - "claude-code/skills#claude-stops-following-a-skill"
       - "claude-code/skills#pre-approve-tools-for-a-skill"
       - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#how-to-fold-subagents-into-the-main-agent-loop"
       - "agent-sdk/permissions#allow-and-deny-rules"
@@ -207,7 +207,7 @@ teaching_beats:
     asset_ids:
       - ccarp_skill_weak_line
     pinned_source_refs:
-      - "claude-code/features-overview#compare-similar-features"
+      - "claude-code/skills#claude-stops-following-a-skill"
       - "claude-code/skills#pre-approve-tools-for-a-skill"
       - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#how-to-fold-subagents-into-the-main-agent-loop"
       - "agent-sdk/permissions#allow-and-deny-rules"
@@ -254,11 +254,11 @@ checked_facts:
     wrong_belief: "A limit in the text of a Skill, or a tool in its `allowed-tools` line, stops Claude from going further."
     fact: "A rule in the text of a Skill is a request that Claude can miss, and `allowed-tools` only lets the listed tools run without a question, so a limit that must hold every time belongs in the code of the tool, in a hook that blocks the call or, for a whole tool or a fixed value, in a deny rule."
     sources:
-      - "claude-code/features-overview#compare-similar-features"
+      - "claude-code/skills#claude-stops-following-a-skill"
       - "claude-code/skills#pre-approve-tools-for-a-skill"
       - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#how-to-fold-subagents-into-the-main-agent-loop"
       - "agent-sdk/permissions#allow-and-deny-rules"
-    official_url: "https://code.claude.com/docs/en/features-overview#compare-similar-features"
+    official_url: "https://code.claude.com/docs/en/skills#claude-stops-following-a-skill"
     steps:
       - beat_2_shared_steps_once
       - beat_4_rule_without_code
