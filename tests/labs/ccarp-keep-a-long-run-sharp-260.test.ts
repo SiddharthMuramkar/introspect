@@ -105,20 +105,43 @@ describe('Lesson "Keep a long run fast and on track" (#260)', () => {
     expect(right.label).toContain('add the 420 euros to each new message');
   });
 
-  it('the tempting wrong answers of quiz 1 and quiz 3 are right in their twins', () => {
+  it('a fact in the question turns the answer around between a quiz question and its twin', () => {
     const quiz1 = readQuestion('ccarp_run_quiz_1');
-    expect(quiz1.rightId).toBe(quiz1.label(/^Add a message with `high` .* one with `low` after it$/));
-    quiz1.label(/at the top of the request/);
+    expect(quiz1.rightId).toBe(quiz1.label(/^Add a message with `high` .* change nothing after it$/));
+    quiz1.label(/^Set `high` at the top .* change nothing after it$/);
     const twin1 = readQuestion('ccarp_run_quiz_1_twin');
-    expect(twin1.rightId).toBe(twin1.label(/^Set `low` at the top of the requests that the helpers send$/));
-    twin1.label(/^Add a message/);
+    expect(twin1.rightId).toBe(twin1.label(/^Long chat: no change\. Helpers: `high` at the top/));
+    twin1.label(/^Long chat: a message with `high`\. Helpers: `high`/);
+
+    const quiz2 = readQuestion('ccarp_run_quiz_2');
+    expect(quiz2.rightId).toBe(quiz2.label(/every five files$/));
+    expect(quiz2.rightId).not.toBe(quiz2.label(/^Clear ten old results/));
+    const twin2 = readQuestion('ccarp_run_quiz_2_twin');
+    expect(twin2.rightId).toBe(twin2.label(/^Clear ten old results/));
 
     const quiz3 = readQuestion('ccarp_run_quiz_3');
-    expect(quiz3.rightId).toBe(quiz3.label(/folder that belongs to her login/));
-    quiz3.label(/shared folder/);
+    expect(quiz3.rightId).toBe(quiz3.label(/^A folder for each class$/));
+    expect(quiz3.rightId).not.toBe(quiz3.label(/^One folder for all users of the app$/));
     const twin3 = readQuestion('ccarp_run_quiz_3_twin');
-    expect(twin3.rightId).toBe(twin3.label(/one folder that all logins of this team share/));
-    twin3.label(/\/memories\/\.\.\//);
+    expect(twin3.rightId).toBe(twin3.label(/^One folder for all users of the app$/));
+  });
+
+  it('only the right plan of quiz 2 and its twin clears in batches and keeps the chat under 200,000 tokens', () => {
+    const words: Record<string, number> = { one: 1, five: 5, ten: 10 };
+    const plans = [
+      { assetId: 'ccarp_run_quiz_2', perResult: 20_000, staying: 3 },
+      { assetId: 'ccarp_run_quiz_2_twin', perResult: 10_000, staying: 6 },
+    ];
+    for (const { assetId, perResult, staying } of plans) {
+      const { asset, rightId } = readQuestion(assetId);
+      const fitting = asset.options.filter(({ label }) => {
+        const size = /^Clear (\w+) old result/.exec(label)?.[1];
+        if (!size) return false;
+        const batch = words[size] ?? Number(size);
+        return batch > 1 && (staying + batch) * perResult + 30_000 < 200_000;
+      });
+      expect(fitting.map((o) => o.option_id), assetId).toEqual([rightId]);
+    }
   });
 
   it('the log in Step 4 shows one storage path for both clients', () => {

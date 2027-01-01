@@ -231,7 +231,7 @@ teaching_beats:
       the login and not from the path that Claude sends.
     exam_traps:
       - "Believing that Claude or the API stores the notes and keeps users apart"
-      - "Giving all users one shared folder behind /memories"
+      - "Giving all users one shared folder behind /memories, although they must not see each other's notes"
       - "Passing Claude's path to the file system without checking it"
     check_goal: >
       Learner reads a log in which one client's details turned up in another client's chat, and
@@ -285,7 +285,7 @@ checked_facts:
       - beat_3_cost_of_clearing
   - id: memory_lives_in_your_app
     wrong_belief: "Claude stores its memory on Anthropic's side and keeps the notes of different users apart."
-    fact: "With the memory tool, Claude only asks for file actions under `/memories`, and your app runs them on storage that you control, so your code has to connect that path to one user's own place and refuse every path that leads out of it."
+    fact: "With the memory tool, Claude only asks for file actions under `/memories`, and your app runs them on storage that you control, so your code decides whose notes that path opens, for example one user's, and has to refuse every path that leads out of that place."
     sources:
       - "platform/memory-tool#how-it-works"
       - "platform/memory-tool#path-traversal-protection"
