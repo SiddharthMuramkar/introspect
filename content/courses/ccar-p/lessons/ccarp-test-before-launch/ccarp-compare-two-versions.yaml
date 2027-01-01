@@ -167,7 +167,7 @@ teaching_beats:
         - How many trials for each ticket?
         - The same tickets for both versions, or different ones?
 
-        These three set the price: *tickets × trials × 2 versions*. They also decide how small a lead the test can show. If B is better by less than that, the test can easily miss it.
+        The first two set the price: *tickets × trials × 2 versions*. All three decide how small a lead the test can show. If B is better by less than that, the test can easily miss it.
 
         If B is really 6 points better than A, the company wants to see it. It can pay for 1,200 replies.
       try_it: "Pick your guess and click **Run**. Look at the smallest lead that the test can show. Then change one setting at a time, until all rows are right."
