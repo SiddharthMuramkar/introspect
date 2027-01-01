@@ -36,8 +36,9 @@ stages:
     title: "Decision 1: A new version on Tuesday"
     prompt_markdown: >
       On Monday night, a run stops at page 30. It uses Opus 5.6, and your own code keeps its
-      conversation, with Claude's thinking in it. On Tuesday you release a new system prompt and a
-      changed tool. On Tuesday night, the run should go on. What does your code send?
+      conversation. Claude's thinking is in there, too: the notes that it makes before an answer. On
+      Tuesday you release a new system prompt and a changed tool. On Tuesday night, the run should go
+      on. What does your code send?
     choices:
       - choice_id: choice_all_new_bundle
         label: "The whole conversation, with Tuesday's prompt and tool"
@@ -86,7 +87,7 @@ stages:
         consequence_markdown: >
           The supplier has the order, so it isn't sent twice. But Claude finds last week's prices in
           the conversation and puts them on the next five pages.
-        tradeoff_note: "Old facts in a conversation look just as true as new ones."
+        tradeoff_note: "Old facts in a conversation look just as true as new ones. If just a few are old, name them, and Claude can get them again. Here, all the prices are old."
         risk_level: medium
         next_stage_id: stage_3_two_runs
       - choice_id: choice_fresh_ask
@@ -102,8 +103,8 @@ stages:
     beat_id: beat_3_what_changed
     title: "Decision 3: Two runs on one night"
     prompt_markdown: >
-      The job starts each night at 10 p.m. Tonight, last night's run is still working. It has just
-      reached page 38 of 40. What should tonight's run do?
+      The job starts each night at 10 p.m. and goes through the same 40 pages. Tonight, last night's
+      run is still working. It has just reached page 38 of 40. What should tonight's run do?
     choices:
       - choice_id: choice_share_work
         label: "Help with the last pages, so that both runs are done sooner"
@@ -116,14 +117,16 @@ stages:
       - choice_id: choice_kill_old
         label: "Stop the other run, and do all 40 pages from the start"
         consequence_markdown: >
-          Page 38 stays half changed, and 37 finished pages are done a second time.
+          37 finished pages are done a second time. If this run also needs more than a day, tomorrow's
+          run stops it in the same way, and pages 39 and 40 are never done.
         tradeoff_note: "Stop a run if it does harm, not because it is late."
         risk_level: medium
         next_stage_id: null
       - choice_id: choice_log_and_end
         label: "Write a line in the log and end"
         consequence_markdown: >
-          Last night's run finishes its work alone. The line in the log tells you that two runs met.
+          Last night's run finishes its work alone, and the next run starts tomorrow. The line in the
+          log tells you that two runs met.
           Scheduled tasks in the Claude Code desktop app skip a run in the same way while the last one
           is in progress.
         tradeoff_note: "If last night's run had stopped at its turn limit, nobody would be working. Then tonight's run could go on from the list of finished pages."

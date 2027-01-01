@@ -53,6 +53,9 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "platform/model-deprecations"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
 
 out_of_scope_guardrails: []
 
@@ -75,8 +78,8 @@ teaching_beats:
       session store, changed files go to a remote git repo or a volume, and a progress file gets one
       entry after each piece that has passed its checks. The next run starts with this file and a quick
       test. A commit inside a container is lost with its disk, and SessionStore copies the conversation
-      only. This kind of checkpoint is saved progress, not the pause for a person from the Lesson about
-      approvals. Don't name the settings that solve the lab.
+      only. This kind of checkpoint is saved progress, not the pause where an agent waits for a
+      person. Don't name the settings that solve the lab.
     exam_traps:
       - "Writing progress once at the end, so that a crash leaves no list at all"
       - "Marking a piece as finished before its checks have passed"
@@ -96,9 +99,9 @@ teaching_beats:
       explain: |
         A garden shop's agent changes 40 product pages each night and checks each one. It runs in a container. The server can restart this container at any time, and the new one begins with a fresh disk.
 
-        **Durable execution** means: the work goes on after the process has died. That needs **checkpointing**: saving progress so that a restart can go on from there. (A *checkpoint* in the Lesson about approvals is something else. There, the agent waits for a person.)
+        **Durable execution** means: the work goes on after the process has died. That needs **checkpointing**: saving progress so that a restart can go on from there. (The *checkpoint* where an agent waits for a person is something else.)
 
-        This agent has three things to save: the conversation, the changed pages and a list of the finished pages. The next run remembers nothing of the night. So for each thing, decide where it goes and when.
+        This agent has three things to save: the conversation, the changed pages and a list of the finished pages. The next run remembers nothing of the night. So for each thing, decide where it goes. And decide when a page goes on the list.
       try_it: "Pick the page where you think the next run starts, and click **Run**. Then change the settings until all four rows are green."
       opener: "The container restarts in the middle of page 24. What does the next run need to know?"
       starters:
@@ -138,7 +141,7 @@ teaching_beats:
         - **Memory** holds facts that one run writes down for later runs.
 
         When a note is lost, you often get no error. The next run just does something wrong. So look at what it does, and ask: which note would have told it?
-      try_it: "Read what the new run does after the restart. Pick the note that it didn't get, and click **Check answer**."
+      try_it: "Read what the new run does after the restart. Pick the note that would have prevented its mistake, and click **Check answer**."
       opener: "Look at the three things that the new run does. Which of them goes wrong?"
       starters:
         - "Who writes to memory, and when?"
@@ -176,11 +179,11 @@ teaching_beats:
         - Is there an action without an answer?
         - Is another run working right now?
 
-        Two words help with the third question. An *idempotency key* is an ID that your code sends with an action. If the same ID comes twice, the other system acts just once. And an MCP tool can carry the label `idempotentHint: true`. With it, the server says: a second call with the same input changes nothing more.
+        Two words help with the third question. An *idempotency key* is an ID that your code sends with an action. If the other system supports such keys, it acts just once, even if the same ID comes twice. And an MCP tool can carry the label `idempotentHint: true`. With it, the server says: a second call with the same input changes nothing more.
       try_it: "Read the first decision. Pick what you would do, and see what happens. Then try the other choices, too."
       opener: "Read the first decision. What is different on Tuesday night from Monday night?"
       starters:
-        - "What is a good idempotency key?"
+        - "When can a second call do harm?"
         - "How does a run notice another run?"
         - "When is a fresh session the safer way?"
 
@@ -188,8 +191,8 @@ teaching_beats:
     title: "Moving a running agent to a new model"
     target_concept: >
       If a run ends before its model is retired, let it finish. Otherwise, code that keeps the
-      conversation itself can send all of it to the new model, which reads it once without a cache and
-      may not be able to use the old model's thinking. A Managed Agents session can't change its model:
+      conversation itself can send all of it to the new model, which reads it once without the old cache
+      and may not be able to use the old model's thinking. A Managed Agents session can't change its model:
       update the agent and start a new session from the saved progress. A lower price of the new model
       changes none of this. Don't name the best answer for the current facts.
     exam_traps:
@@ -218,7 +221,7 @@ teaching_beats:
       opener: "Read the case about the old letters. What will happen to this model soon?"
       starters:
         - "Where do I find the date for my model?"
-        - "What does a new model do with an old cache?"
+        - "Does Anthropic move my agent for me?"
         - "How do I test the new model before the move?"
 
 checked_facts:

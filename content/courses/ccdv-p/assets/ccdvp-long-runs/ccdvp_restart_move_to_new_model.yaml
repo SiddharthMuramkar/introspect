@@ -11,14 +11,18 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/model-deprecations"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
 tutor_notes: >
-  The two questions of the Step give one best answer for each of the 8 combinations: does the run end
-  before its model is retired (A), if not, does the archive's own code keep the conversation (B),
-  otherwise C. The price never changes the answer. The dates are made up for this exercise. Do NOT
-  name the deciding sentence of the current task or the fact to switch in the current round. For B,
-  the new model reads the whole conversation once without the cached price, because a cache belongs to
-  one model. Whether it can use the old model's thinking depends on the two models: if it can't, the
-  API leaves that thinking out without an error. For C, first give the agent the new model, then start
+  The two questions of the Step give one best answer for each of the 8 combinations: does the run
+  end before its model is retired (A), if not, does the archive's own code keep the conversation
+  (B), otherwise C. The price never changes the answer. The dates are made up for this exercise. Do
+  NOT name the deciding sentence of the current task or the fact to switch in the current round.
+  For B, the new model reads the whole conversation once without the low cache price, because a
+  cache belongs to one model. Writing it to a new cache even costs more than the full input price.
+  Whether it can use the old model's thinking depends on the two models: if it can't, the API
+  leaves that thinking out without an error. For C, first give the agent the new model, then start
   a new session.
 lab:
   form: change_a_fact
@@ -53,19 +57,19 @@ lab:
   results:
     - when: { run_end: start }
       best: let_it_finish
-      why: "The run ends before its model is retired. A move in the middle would only bring work and risk."
+      why: "The run ends before its model is retired. A move in the middle would bring extra work and risk."
     - when: { run_end: other, chat_keeper: start }
       best: send_it_all
-      why: "The model is gone before the run ends. The archive's code has the whole conversation, so its next request can name the new model. The new model reads everything once at full price, and it may have to work without the old model's thinking."
+      why: "The model is gone before the run ends. The archive's code has the whole conversation, so its next request can name the new model. The new model reads everything once without the low cache price. Not every model can read another one's thinking, so that may be left out."
     - when: { run_end: other, chat_keeper: other }
       best: new_session
-      why: "The model is gone before the run ends, and a Managed Agents session can't change its model. A new session goes on from the saved progress."
+      why: "The model is gone before the run ends, and a Managed Agents session can't change its model. So the agent gets the new model first, and then a new session goes on from the saved progress."
   rounds:
     - type: switch
       task: "Change one fact so that B becomes the best answer."
       target: send_it_all
       replies:
-        run_end: "Now the model is gone before the run ends, so B becomes the best answer. The code names the new model in its next request. That model has no cache of this conversation, so it reads everything once at full price. It may also have to work without the old model's thinking."
+        run_end: "Now the model is gone before the run ends, so B becomes the best answer. The code names the new model in its next request. That model has no cache of this conversation, so it reads everything once without the low cache price. And it may not be able to read the old model's thinking."
         chat_keeper: "Now Anthropic keeps the conversation. But the run ends in February, so nothing has to move, and A stays the best answer."
         new_price: "A lower price is nice, but the run ends in February. A move so late brings work and risk, so A stays the best answer."
     - type: trick
@@ -77,6 +81,6 @@ lab:
       target: new_session
       replies:
         run_end: "Now the run ends in February, before its model is retired. Nothing has to move, so A becomes the best answer."
-        chat_keeper: "A Managed Agents session can't change its model. After 1 March, each new turn in it would fail, so C becomes the best answer. The new session starts from the saved progress."
+        chat_keeper: "A Managed Agents session can't change its model. After 1 March, each new turn in it would fail, so C becomes the best answer. The agent gets the new model, and a new session starts from the saved progress."
         new_price: "The price doesn't change who keeps the conversation, so B stays the best answer."
   free_task: "Now switch any fact you like, and ask the two questions in order."

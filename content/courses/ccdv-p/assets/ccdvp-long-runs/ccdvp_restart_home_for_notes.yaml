@@ -21,8 +21,8 @@ tutor_notes: >
   Before the learner answers, ask for each note what the new run would do wrong without it. Don't say
   which one is missing. The tone is a rule from the owner for every text, so it is needed at the start
   of each run. Progress says what is done, memory holds what the agent found out by itself, and the
-  conversation explains one night. If asked: the system prompt is as good a home for the rule as
-  CLAUDE.md, as long as each new run gets it from outside the container.
+  conversation explains one night. If asked: the system prompt can hold the rule, too, as long as each
+  new run gets it from outside the container.
 prompt_markdown: >-
   The garden shop's container restarts again. The next run opens a fresh session and does this:
 
@@ -35,7 +35,7 @@ prompt_markdown: >-
 
 
   The owner is angry. Before the first night, she wrote down how each text in her shop should sound.
-  Which note did the new run not get, and where does this note belong?
+  Which missing note explains this text, and where does this note belong?
 options:
   - option_id: opt_t6w2r9k4
     label: "The conversation of the last night. It belongs in a session store."

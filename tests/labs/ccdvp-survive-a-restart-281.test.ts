@@ -142,6 +142,12 @@ describe('ccdvp_restart_save_each_piece: 2 x 3 x 2 x 2 = 24 combinations', () =>
       if (/conversation is gone|without the old conversation/.test(run.line)) {
         expect(expected.rows.chat_safe, label).toBe(false);
       }
+      // No list was written yet, so no text may say that the list was lost or what it says.
+      if (settings.list_time === 'at_the_end') {
+        expect(`${run.line} ${run.why} ${run.rows.right_page.text}`, label).not.toMatch(
+          /the list (was|were|says|ends|calls)|and the list\b/i
+        );
+      }
       expect(run.line.includes('list was wrong'), label).toBe(
         settings.list_time === 'before_checks' && expected.startsAt === 24
       );

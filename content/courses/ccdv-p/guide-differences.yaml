@@ -24,7 +24,7 @@ differences:
     exam_objective: ccdvp-durable-execution-and-state-management
     situation: "Moving a running agent to a new model"
     exam_guide_says: "A long run must survive a model version change."
-    today_says: "A Managed Agents session can't change its model. Start a new session from the saved progress."
+    today_says: "A Managed Agents session can't change its model. Update the agent, then start a new session from the saved progress."
     lesson_id: ccdvp-survive-a-restart
     lesson_title: "Let an agent go on after a restart"
     beat_id: beat_4_move_to_new_model

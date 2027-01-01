@@ -18,17 +18,18 @@ source_refs:
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
-  A garden shop's agent, 40 pages, one restart: page 23 is finished, page 24 is changed but not
-  checked, and it has a mistake. The page numbers are made up for this exercise. It opens almost
-  right: pages and conversation are safe, but there is no list yet and the new run reads only the old
-  conversation, so it skips page 24. Of the 24 settings, one turns all four rows green. Let the
+  A garden shop's agent, 40 pages, one restart: page 23 is finished. Page 24 is changed and has a
+  mistake, and the agent has written "Page 24 is done.", but its checks haven't run. The page numbers
+  are made up for this exercise. Each change is committed or pushed at once, and the quick test looks
+  at the last page on the list. It opens almost right: pages and conversation are safe, but there is
+  no list yet and the new run trusts the last message of the old conversation, so it skips page 24. Of the 24 settings, one turns all four rows green. Let the
   Learner run the opening first, then ask which row names what is missing. Don't name the setting to
   change. With a list written before the checks, the quick test finds the mistake, but the list was
   wrong. If asked: a volume (a disk that outlives its container) keeps files as well as a remote repo
   does, and a local commit is on the same disk as the files.
 lab:
   form: guess_and_run
-  goal: "The container restarts when page 24 is changed but not checked yet. Make the next run start at page 24, with nothing lost and a list that is right."
+  goal: 'The agent writes "Page 24 is done." Before it checks this page, the container restarts. Make the next run start at page 24, with nothing lost and a list that is right.'
   controls:
     - type: options
       id: chat
@@ -47,7 +48,7 @@ lab:
         - { id: after_checks, label: "After its checks" }
     - type: options
       id: files_place
-      label: "Where do the changed pages and the list go?"
+      label: "Where does each change to a page or the list go?"
       start: remote_repo
       options:
         - { id: local_commit, label: "Git commit in the container" }
@@ -74,7 +75,7 @@ lab:
           text: "It was on the lost disk, and with it the reasons for each change."
         - when: { chat: outside_store }
           right: true
-          text: "The store has a copy, up to the change of page 24."
+          text: 'The store has a copy, up to "Page 24 is done."'
     - id: list_right
       title: "The list of finished pages is right"
       outcomes:
@@ -98,13 +99,13 @@ lab:
           text: "The commits were on the same disk as the pages. The new container has the old pages."
         - when: { files_place: remote_repo }
           right: true
-          text: "The remote repo isn't in the container. The new container gets all 23 pages from there."
+          text: "Each page was pushed right after its change. The new container gets all 23 pages from the repo."
     - id: right_page
       title: "The next run starts at page 24"
       outcomes:
         - when: { first_read: old_chat, chat: outside_store }
           right: false
-          text: "The old conversation ends with the change of page 24, so the run starts at page 25."
+          text: 'The last message says "Page 24 is done." So the run starts at page 25.'
         - when: { first_read: old_chat, chat: container_disk }
           right: false
           text: "There is no old conversation to read. The run starts at page 1."
@@ -116,10 +117,10 @@ lab:
           text: "There is no list in the repo. The run starts at page 1 and does 23 pages twice."
         - when: { first_read: list_and_test, files_place: remote_repo, list_time: before_checks }
           right: true
-          text: "The list says that page 25 is next. But the test finds the mistake, so the run starts at page 24."
+          text: "The list ends with page 24, but the quick test finds a mistake on it. The run starts at page 24."
         - when: { first_read: list_and_test, files_place: remote_repo, list_time: after_checks }
           right: true
-          text: "The list ends with page 23, and the test finds no problem. Page 24 is next."
+          text: "The list ends with page 23, and the quick test finds no mistake on it. Page 24 is next."
   results:
     - when: { chat: outside_store, list_time: after_checks, files_place: remote_repo, first_read: list_and_test }
       line: "It starts at page 24."
@@ -139,10 +140,10 @@ lab:
       why: "The 23 pages are safe in the repo, but no list says that they are finished."
     - when: { chat: outside_store, list_time: [at_the_end, before_checks], files_place: remote_repo, first_read: old_chat }
       line: "It starts at page 25, and nobody checks page 24."
-      why: "The old conversation ends with the change of page 24. Nothing in it says that the checks are missing."
+      why: 'The next run trusts the last message of the old conversation: "Page 24 is done." It doesn''t look for the missing checks.'
     - when: { chat: outside_store, list_time: after_checks, files_place: remote_repo, first_read: old_chat }
       line: "It starts at page 25, although the list is right."
-      why: "The list ends with page 23, but the next run didn't look at it. It trusted the last lines of the old conversation."
+      why: "The list ends with page 23, but the next run didn't look at it. It trusted the last message of the old conversation."
     - when: { chat: container_disk, files_place: remote_repo, first_read: old_chat }
       line: "It starts at page 1."
       why: "The next run looked for the old conversation, and that was on the lost disk. It doesn't know about the 23 pages in the repo."
@@ -154,4 +155,4 @@ lab:
       why: "A commit in the container is no second copy. It's on the same disk as the pages."
     - when: { chat: container_disk, files_place: local_commit, first_read: old_chat }
       line: "It starts at page 1, and the whole night is lost."
-      why: "The conversation, the pages and the list were all in the container."
+      why: "Nothing that the next run needs was saved outside the container."
