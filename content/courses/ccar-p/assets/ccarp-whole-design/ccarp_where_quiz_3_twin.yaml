@@ -18,12 +18,12 @@ source_refs:
 tutor_notes: >
   The deciding fact has changed: the containers are running already, and the time goes into writing.
   The report is used only when it's complete, and only one model is good enough. Fast mode is there
-  for some models and surfaces only, so the story says that this one has it.
+  for some models and surfaces only. Claude Opus 5.5 has it on the Claude API.
 prompt_markdown: >-
-  A travel shop makes a travel plan as a PDF. Its containers are always running, and Claude's first
-  word comes within 1 second. But Claude needs 90 seconds to write the whole plan, and the PDF needs
-  all of it. In the shop's test, only this model was good enough, and the Claude API offers fast
-  mode for it. The shop wants the PDF sooner. What helps?
+  A travel shop uses the Claude API to make a travel plan as a PDF. Its containers are always running,
+  and Claude's first word comes within 1 second. But Claude needs 90 seconds to write the whole plan,
+  and the PDF needs all of it. In the shop's test, only Claude Opus 5.5 was good enough. The shop
+  wants the PDF sooner. What helps?
 options:
   - option_id: opt_w9n3g7c5
     label: "A smaller model, which is quicker to begin its answer"
@@ -46,8 +46,8 @@ server_only:
       The shop has them already, and the first word comes within 1 second. The time goes into
       writing.
     opt_m7z4p3t8: >
-      The same model writes the plan faster, and the PDF is ready sooner. The shop pays a higher
-      price for it.
+      Claude Opus 5.5 has fast mode on the Claude API. The same model writes the plan faster, and the
+      PDF is ready sooner. The shop pays a higher price for it.
   explanation_summary: >
     Here, the time goes into writing, and the shop can't change the model. Fast mode gives up money
     for speed, and only some surfaces and models have it.

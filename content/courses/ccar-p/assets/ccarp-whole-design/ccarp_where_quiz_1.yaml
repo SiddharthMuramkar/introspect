@@ -23,7 +23,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Ask what the contract is about: a company, a country or a time. Then ask which option really ties
-  Claude's work to the US, and what the bank would lose with the others. The region of a workspace
+  Claude's work to the US, and what the bank would lose with the others. The AWS region
   on Claude Platform on AWS doesn't decide where Claude works.
 prompt_markdown: >-
   A bank uses the Claude API. Its team uploads its Skills through the API and wants to keep doing
@@ -33,11 +33,11 @@ options:
   - option_id: opt_m4x9c2w7
     label: "Claude API, with zero data retention"
   - option_id: opt_r8k3v6h2
-    label: "Amazon Bedrock, with an endpoint in the US"
+    label: "Amazon Bedrock, with a regional endpoint in the US"
   - option_id: opt_j5t7n4b9
     label: "Claude API, with `inference_geo` set to `us`"
   - option_id: opt_f2p6z8q3
-    label: "Claude Platform on AWS, with a workspace in the US"
+    label: "Claude Platform on AWS, with an AWS region in the US"
 server_only:
   correct_option_ids:
     - opt_j5t7n4b9
@@ -46,17 +46,17 @@ server_only:
       The agreement is about how long prompts and replies are kept. With the default setting, Claude
       could still work on them in another country.
     opt_r8k3v6h2: >
-      The endpoint keeps the work in the US. But Bedrock doesn't offer Skills through the API, and
+      The regional endpoint keeps the work in the US. But Bedrock doesn't offer Skills through the API, and
       the contract doesn't ask the bank to give them up.
     opt_j5t7n4b9: >
       The setting keeps Claude's work on each request in the US, and the Skills stay as they are.
       The bank pays 1.1 times as much for each token.
     opt_f2p6z8q3: >
-      The region of the workspace decides which address you call, not where Claude works. Without
+      The AWS region decides which address you call, not where Claude works. Without
       `inference_geo`, the work can happen in any available region.
   explanation_summary: >
-    The rule names a country, not a company, so one setting is enough. A move to another surface
-    would meet the rule, too, but it would cost the bank a feature for nothing.
+    The rule names a country, not a company, so one setting is enough. Amazon Bedrock can
+    meet the rule, too, but there the bank would lose its Skills through the API for nothing.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/data-residency"

@@ -101,6 +101,8 @@ describe('ccarp_where_rule_lab: 2 × 2 × 2 × 2 = 16 combinations', () => {
 
       // The reason names the US whenever the contract does, on each surface
       if (facts.us_only === 'other') expect(why, label).toMatch(/\bUS\b/);
+      // Google's US endpoint meets the US rule, too, so the reason says why the Claude API wins
+      if (best === 'claude_us') expect(why, label).toMatch(/Google/);
       // The agreement doesn't cover Skills that are uploaded through Anthropic's API
       const uncovered =
         facts.provider_only === 'start' &&

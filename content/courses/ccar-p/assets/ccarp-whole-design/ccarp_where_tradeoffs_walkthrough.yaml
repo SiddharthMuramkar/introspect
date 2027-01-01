@@ -27,8 +27,9 @@ tutor_notes: >
   Foundry, for some models only. 3: Managed Agents hosted by Anthropic stores its sessions and isn't
   eligible for zero data retention or HIPAA. Its setting `always_ask` stops for a person's yes before a
   tool runs, but that is about actions, not storage. A Messages API loop can meet both, with eligible
-  features only. If asked: self-hosted Managed Agents, on request, can use zero data retention but not
-  HIPAA. Managed Agents also runs on Amazon Bedrock in beta, operated by AWS, and AWS's own rules apply
+  features only. HIPAA use doesn't need zero data retention, too; this group has both agreements. If
+  asked: self-hosted Managed Agents, on request, can use zero data retention but not HIPAA.
+  Managed Agents also runs on Amazon Bedrock in beta, operated by AWS, and AWS's own rules apply
   there. 4: a plan names its losses. The seconds are made up for this story. Let the Learner choose
   before you explain any of this.
 stages:
@@ -38,8 +39,8 @@ stages:
     prompt_markdown: >
       A hospital group in the US plans a chat for its nurses. By contract, only AWS may process these
       chats, so Claude runs on Amazon Bedrock. The Agent SDK runs the loop, and the plan starts a new
-      container for each chat. In a test, that took 4 seconds. But the group has promised the nurses the
-      first words in under 1 second. What do you change?
+      container for each chat. In a test, that took 4 seconds, and Claude's first words came half a
+      second later. But the group has promised the nurses the first words in under 1 second. What do you change?
     choices:
       - choice_id: smaller_model
         label: "Use a smaller model, which starts to answer sooner"
@@ -72,8 +73,8 @@ stages:
     title: "Decision 2: What about fast mode?"
     prompt_markdown: >
       Long answers in the chat take a while to write. A manager has read about *fast mode*: the same model
-      writes faster, at a higher price. She says, "Money is no problem. Turn it on." The contract hasn't
-      changed, so the chat has to stay on Amazon Bedrock. What do you tell her?
+      writes faster, at a higher price. She says, "Money is no problem. Turn it on for the nurses."
+      What do you tell her?
     choices:
       - choice_id: turn_it_on
         label: "\"We turn it on for the chat and add the higher price to the plan.\""
@@ -93,10 +94,11 @@ stages:
         risk_level: high
         next_stage_id: stage_health_data
       - choice_id: look_elsewhere
-        label: "\"Bedrock doesn't have it. We can test shorter answers or a smaller model.\""
+        label: "\"We check first what Bedrock offers. Until then, we promise the nurses nothing.\""
         consequence_markdown: >
-          The manager isn't happy, but she hears it before anybody makes a promise. The team tests
-          shorter answers with ten nurses. They like them better, and the chat is quicker.
+          Amazon Bedrock doesn't offer fast mode. The manager isn't happy, but she hears it before anybody
+          makes a promise. The team tests shorter answers with ten nurses. They like them better, and the
+          chat is quicker.
         tradeoff_note: "You give up a feature for the contract. Say so early, and look for speed in your own design."
         risk_level: low
         next_stage_id: stage_health_data
@@ -106,15 +108,15 @@ stages:
     title: "Decision 3: Which runtime for the patients' letters?"
     prompt_markdown: >
       The second assistant sorts letters from patients. Another contract covers it, and that one allows the
-      Claude API. But the letters hold health data, so HIPAA applies, and the group has signed a zero data retention
-      agreement. A colleague says, "Let's use Managed Agents, hosted by Anthropic. Then we run no servers,
+      Claude API. The letters hold health data, so the group has two agreements with Anthropic: one for
+      HIPAA and one for zero data retention. A colleague says, "Let's use Managed Agents, hosted by Anthropic. Then we run no servers,
       and it can ask a person before each tool call." What do you decide?
     choices:
       - choice_id: own_loop
         label: "Write the loop yourself with the Messages API, and ask a person in your own code"
         consequence_markdown: >
-          With the right agreements, the Messages API can be used for HIPAA data and with zero data
-          retention, as long as each feature in the request is covered, too. The letters stay in the
+          Both agreements cover the Messages API, as long as they also cover each feature in the request.
+          The letters stay in the
           group's own database, and its code waits for a person's yes.
         tradeoff_note: "You give up comfort: your team runs the servers, the loop and the approval."
         risk_level: low
@@ -123,8 +125,8 @@ stages:
         label: "Use Managed Agents, and let it ask a person before each tool call"
         consequence_markdown: >
           A person now says yes to each action. But the letters are in the session, and Anthropic stores
-          the session. Managed Agents hosted by Anthropic isn't covered for HIPAA data or by zero data
-          retention, so the group must not send the letters there.
+          the session. Neither agreement covers Managed Agents hosted by Anthropic, so the group must not
+          send the letters there.
         tradeoff_note: "An approval controls what the agent does. It doesn't control where data is stored."
         risk_level: high
         next_stage_id: stage_honest_plan
@@ -132,8 +134,8 @@ stages:
         label: "Use Managed Agents, and delete each session when its letter is sorted"
         consequence_markdown: >
           Until the program deletes a session, the letter is stored at Anthropic. And one failed delete
-          leaves it there. The service isn't covered for HIPAA data or by zero data retention, and
-          cleaning up later doesn't change that.
+          leaves it there. Neither agreement covers Managed Agents hosted by Anthropic, and cleaning up
+          later doesn't change that.
         tradeoff_note: "Deleting soon is not the same as not storing."
         risk_level: high
         next_stage_id: stage_honest_plan
@@ -149,18 +151,18 @@ stages:
       - choice_id: same_model
         label: "\"It meets the contract, and Claude is as good there as on any other surface.\""
         consequence_markdown: >
-          The directors expect everything that they have read about Claude. Two months later, they ask for
-          fast mode and for cheaper reports through the Message Batches API. Both are missing, and the plan
-          never said so.
+          The directors expect everything that they have read about Claude. Two months later, they ask why
+          there is no fast mode, and why the containers cost money at night. The plan never said a word
+          about either.
         tradeoff_note: "The same model is good news. It says nothing about the features around it."
         risk_level: medium
         next_stage_id: null
-      - choice_id: list_later
-        label: "\"It meets the contract. We will list the drawbacks after the first month.\""
+      - choice_id: one_drawback
+        label: "\"It meets the contract. The only drawback is the price of the waiting containers.\""
         consequence_markdown: >
-          The directors say yes without knowing what they give up. After a month, the chat is in use, the
-          list is long, and a change costs much more than it would have cost on paper.
-        tradeoff_note: "A loss belongs in the plan as long as people can still choose."
+          The directors check the price and say yes. A month later, one of them promises the nurses faster
+          answers. Only then does she learn that Amazon Bedrock has no fast mode.
+        tradeoff_note: "A plan that names one loss sounds complete. Check each decision for what it took away."
         risk_level: medium
         next_stage_id: null
       - choice_id: name_losses

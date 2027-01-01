@@ -25,11 +25,13 @@ tutor_notes: >
   right, and the one that fails is the contract. Don't name the setting that fixes a row. If asked:
   Message Batches also runs on Claude Platform on AWS and on Google Cloud (Anthropic managed), and
   Foundry offers Skills through the API when it's hosted on Anthropic. Most batches end within an hour,
-  a batch expires after 24 hours, and no finish time is promised. Bedrock has batch jobs of its own for
-  some models, with another API and other files than Anthropic's.
+  a batch expires after 24 hours, and no finish time is promised. These reports can wait a day, so that
+  is fine. With a fixed time in the morning, it wouldn't be. Bedrock has batch jobs of its own for
+  some models, with another API and other files than Anthropic's. Managed Agents on Bedrock reads
+  Skills from folders, for example in Amazon S3, but there is no Skills API there, either.
 lab:
   form: guess_and_run
-  goal: "Meet the contract, and keep the nightly reports and the Skills."
+  goal: "Meet the contract, and keep the Skills and the nightly reports, which can wait a day."
   controls:
     - type: options
       id: surface
@@ -77,11 +79,11 @@ lab:
           right: false
           text: "Anthropic runs Claude here, on Azure's computers. The contract doesn't allow that."
     - id: reports_ready
-      title: "The reports are ready by morning"
+      title: "The nightly reports get written"
       outcomes:
         - when: { nightly: message_batches, surface: claude_api }
           right: true
-          text: "The batch has the whole night. Most batches end within an hour, but Anthropic promises no time."
+          text: "Most batches end within an hour. One can take up to 24 hours, and these reports can wait that long."
         - when: { nightly: message_batches, surface: bedrock }
           right: false
           text: "Bedrock doesn't have Anthropic's Message Batches API, so the first request fails."
@@ -148,7 +150,7 @@ lab:
       why: "Bedrock meets the contract but lacks two features. Two parts that the team runs in AWS do their work, and that is the price of the rule."
     - when: { aws_only: true, reports_ready: true, skills_load: false }
       line: "3 of 4 rows are right."
-      why: "The contract is met, and the reports are ready. But Bedrock has no place for uploaded Skills."
+      why: "The contract is met, and the reports work. But Bedrock has no place for uploaded Skills."
     - when: { aws_only: true, reports_ready: false, skills_load: true }
       line: "3 of 4 rows are right."
       why: "The contract is met, and the Skills load. But the reports wait for an API that Bedrock doesn't have."

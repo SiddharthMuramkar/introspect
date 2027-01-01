@@ -31,9 +31,9 @@ prompt_markdown: >-
   use?
 options:
   - option_id: opt_y3h8d5k6
-    label: "Amazon Bedrock, with an endpoint in the US"
+    label: "Amazon Bedrock, with a regional endpoint in the US"
   - option_id: opt_b7w2s9m4
-    label: "Claude Platform on AWS, with a workspace in the US"
+    label: "Claude Platform on AWS, with an AWS region in the US"
   - option_id: opt_v6q4g3x8
     label: "Claude API, with zero data retention"
   - option_id: opt_n9c5r7t2
@@ -43,11 +43,11 @@ server_only:
     - opt_y3h8d5k6
   per_option_rationales:
     opt_y3h8d5k6: >
-      AWS runs Claude in Bedrock, and the endpoint keeps the work in the US. The Agent SDK reads the
+      AWS runs Claude in Bedrock, and the regional endpoint keeps the work in the US. The Agent SDK reads the
       Skills from the bank's server, so nothing is lost there.
     opt_b7w2s9m4: >
       The bank would pay through AWS, but Anthropic runs Claude here and processes the data. The
-      region of the workspace doesn't decide where Claude works, either.
+      AWS region doesn't decide where Claude works, either.
     opt_v6q4g3x8: >
       The agreement is about how long prompts and replies are kept. Anthropic would still be the
       company that processes them.

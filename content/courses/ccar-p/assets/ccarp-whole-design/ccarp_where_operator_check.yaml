@@ -51,7 +51,7 @@ server_only:
     opt_t6w2k9r4: >
       You sign in and pay through AWS, and the name says AWS. But Anthropic runs Claude here, so
       Anthropic is the data processor. The AWS region that you choose doesn't decide where Claude
-      works, either: the setting `inference_geo` does, with `us` or `global`.
+      works, either. A setting in the request does: `inference_geo`, which the next Step explains.
     opt_h3n8c5v7: >
       You pay through Microsoft, but Anthropic runs Claude here, on Azure's computers or on its own. So
       Anthropic is the data processor. The type of your deployment sets the place: US Data Zone
@@ -62,8 +62,8 @@ server_only:
       regions or one region.
     opt_d5z7j3p8: >
       AWS runs Claude here, in its own cloud, so AWS is the data processor and no other company is
-      needed. To keep the work in one place, you call the address of one region, or use an *inference
-      profile*, which names a group of regions.
+      needed. To keep the work in one place, you call a *regional endpoint*, the address for one region,
+      or use an *inference profile*, which names a group of regions.
   explanation_summary: >
     The company that runs Claude processes the data. The bill and the name of the surface don't tell
     you which company that is, so look it up for each surface before you sign.

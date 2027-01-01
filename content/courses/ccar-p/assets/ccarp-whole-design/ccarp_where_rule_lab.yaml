@@ -27,8 +27,11 @@ tutor_notes: >
   only Google, then C; else the US rule, then B; else A. Zero data retention never decides. If asked:
   Skills uploaded through the API aren't covered by zero data retention, so a firm with that agreement
   loads them from its own files. That doesn't change the surface. Some models, such as Claude Opus 5.6,
-  need 30 days of storage unless Anthropic has approved the firm. On Google Cloud (Google managed),
-  Google's own rules for stored data apply, and newer models have no endpoint for one single region.
+  need 30 days of storage unless Anthropic has approved the firm. The docs now call this agreement
+  Legacy ZDR. On Google Cloud (Google managed), Google's own rules for stored data apply, newer models
+  have no endpoint for one single region, and the US endpoint costs 10 percent more than the global
+  one. Claude Opus 5.6 needs data sharing there, which lets Anthropic see prompts and replies, unless
+  the project is approved for zero data retention. So with "only Google", the firm takes another model.
 lab:
   form: change_a_fact
   first_task: "A is the best answer now. Click the sentence that makes the US setting unnecessary."
@@ -81,16 +84,16 @@ lab:
       why: "No rule names a company or a country. The agreement doesn't cover Skills that are uploaded through the API, so the firm reads them from its own files. The surface is the same."
     - when: { provider_only: start, us_only: other, zdr_signed: start, api_skills: start }
       best: claude_us
-      why: "Claude must work in the US, and any company may run it. With `inference_geo` set to `us`, each token costs 1.1 times as much, and the rule is met."
+      why: "Claude must work in the US, and any company may run it. The US setting does that for 1.1 times the price. Google's US endpoint would, too, but it also costs more, and that version has fewer features."
     - when: { provider_only: start, us_only: other, zdr_signed: start, api_skills: other }
       best: claude_us
-      why: "Claude must work in the US, and any company may run it. With the US setting, the Claude API meets the rule and can load the Skills."
+      why: "Claude must work in the US, and any company may run it. With the US setting, the Claude API meets the rule and can load the Skills. Google's US endpoint meets it, too, but can't load Skills through the API."
     - when: { provider_only: start, us_only: other, zdr_signed: other, api_skills: start }
       best: claude_us
-      why: "The agreement is about how long claims are kept. Only the US setting keeps Claude's work in the US."
+      why: "The agreement is about how long claims are kept, so the US rule needs the US setting. Google's US endpoint would do, too, but that version has fewer features."
     - when: { provider_only: start, us_only: other, zdr_signed: other, api_skills: other }
       best: claude_us
-      why: "Only the US setting keeps Claude's work in the US. The agreement doesn't cover Skills that are uploaded through the API, so the firm reads them from its own files. The surface is the same."
+      why: "The US setting keeps Claude's work in the US. The agreement doesn't cover Skills that are uploaded through the API, so the firm reads them from its own files. No rule asks for Google, whose version has fewer features."
     - when: { provider_only: other, us_only: start, api_skills: start }
       best: google_surface
       why: "Anthropic runs Claude in A and B, and the contract allows only Google. C meets it, and without Skills, D would only add a server to look after."
@@ -108,14 +111,14 @@ lab:
       task: "Change one fact so that B becomes the best answer."
       target: claude_us
       replies:
-        us_only: "Now Claude must work in the US. With `inference_geo` set to `us`, it does, and each token costs 1.1 times as much. B is best."
+        us_only: "Now Claude must work in the US. With `inference_geo` set to `us`, it does, for 1.1 times the price. Google's US endpoint would do, too, but it also costs more, and that version has fewer features. B is best."
         provider_only: "Now only Google may process the claims, and Anthropic runs Claude in A and B. That makes C best, not B."
         zdr_signed: "The agreement says how long claims are kept. It names no country, so A stays best."
         api_skills: "The Claude API can load Skills with both settings. Nothing calls for the US, so A stays best."
     - type: trick
       task: "The firm also signs a zero data retention agreement with Anthropic. Which answer is best now?"
       switches: zdr_signed
-      reply: "The agreement says how long claims are kept, not in which country Claude works on them. The US rule needs the US setting, so B stays best."
+      reply: "The agreement says how long claims are kept, not in which country Claude works on them. The US rule is the same as before, so B stays best."
     - type: switch
       task: "Change one fact so that C becomes the best answer."
       target: google_surface
