@@ -15,6 +15,9 @@ source_refs:
     ref_value: "platform/refusals-and-fallback"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-fallback-models"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "claude-code/model-config"
     scope_constraint: standard
 tutor_notes: >
@@ -22,9 +25,12 @@ tutor_notes: >
   a refusal. To the app, it isn't an error, so code that waits for errors never starts. Each other
   option is right for another case: a 529 in the app, a 429, or an overload in Claude Code. If the
   Learner says that the app's code could look for `refusal` itself: that works too, but the option
-  starts after errors.
+  starts after errors. The question names the model, because the setting doesn't help with each one.
+  Claude Haiku 5.5 has no permitted fallback model, so a list gives a 400. On Claude Opus 5.6 and
+  Claude Sonnet 5.6, the setting never retries a refusal of the categories `general_harms` and
+  `reasoning_extraction`.
 prompt_markdown: >-
-  A language school has a homework app that uses one Claude model through Claude's API. On Monday,
+  A language school has a homework app that uses just Claude Opus 5.5, through Claude's API. On Monday,
   the students read a text about viruses. Some of their harmless questions came back with status 200,
   but with the `stop_reason` `refusal` and no answer. Other Claude models answered the same questions.
   What gives the students an answer next time?
@@ -43,7 +49,8 @@ server_only:
   per_option_rationales:
     opt_c8x3w6tj: >
       A safety check declined these questions. With this setting, the API runs a declined request
-      again on the second model, and the app gets that answer.
+      again on the second model, and the app gets that answer. The setting is in beta, so each request
+      also needs a beta header.
     opt_m5q9r2zh: >
       That helps during an overload or a server error. But a refusal comes back with status 200. To the
       app, that's no error, so this code never starts.
@@ -59,6 +66,9 @@ server_only:
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/server-side-fallback#what-server-side-fallback-does"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/server-side-fallback#basic-usage"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/refusals-and-fallback#what-refusals-and-fallback-do"
