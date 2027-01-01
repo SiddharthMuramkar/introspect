@@ -16,10 +16,12 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   Two facts decide: almost every question needs a guide, and the questions come fast enough to keep
-  the cache filled. Ask what a short list would save here, and what it would add.
+  the cache filled. Sonnet 5.6 reads from the cache at a twentieth of the input price, so 15 guides
+  from the cache cost less than one guide at the full price. Ask what a short list would save here,
+  and what it would add.
 prompt_markdown: >-
-  A maker of coffee machines lets customers ask Claude about its 15 repair guides. All 15 fit easily
-  in one request, and they rarely change. A question comes every few seconds, and 9 in 10 questions
+  A maker of coffee machines lets customers ask Claude Sonnet 5.6 about its 15 repair guides. All 15
+  fit easily in one request, and they rarely change. A question comes every few seconds, and 9 in 10 questions
   need one of the guides. Customers want a fast answer, and the bill should stay small. What fits
   best?
 options:
@@ -36,20 +38,21 @@ server_only:
     - opt_d6x3t8b5
   per_option_rationales:
     opt_w2k7r4m9: >-
-      With this, 9 in 10 customers wait for a second round. And each opened guide is read at the full
-      price, so the bill grows, too.
+      With this, 9 in 10 customers wait for a second round. And with Sonnet 5.6, one guide at the full
+      price costs more than all 15 from the cache.
     opt_d6x3t8b5: >-
       One request is enough for each question. The guides stay in the cache, because questions come
       all the time, and reading from the cache costs little.
     opt_p9h4v2q7: >-
-      An index is for a set that is too big to send. Here, it's one more system to keep up to date,
+      A small set that rarely changes needs no index. Here, it's one more system to keep up to date,
       and a repair step that the search misses is missing in the answer.
     opt_j5n8c3z6: >-
       The requests get smaller. But a customer with a question about one of the other guides gets no
       answer.
   explanation_summary: >-
-    Ask how many questions need the full text. If most of them do, and the set fits and stays in the
-    cache, send it up front. A short list only pays when most questions don't go past it.
+    Ask how many questions need the full text, and how big the set is. Here, most questions need it,
+    and the set is small enough to come from the cache each time, so send it up front. A short list
+    pays when few questions go past it, or when the set is much bigger.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/prompt-caching-overview"

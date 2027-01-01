@@ -50,8 +50,8 @@ server_only:
       those visitors can wait.
   explanation_summary: >-
     Only a few questions need the full text here, so send the short list and load a guide on demand.
-    This is progressive discovery. If most questions needed a guide, sending all of them from the
-    cache would be cheaper and faster.
+    This is progressive discovery. If most questions needed a guide, sending all 15 from the cache
+    would save most visitors a second round.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/client-best-practices"

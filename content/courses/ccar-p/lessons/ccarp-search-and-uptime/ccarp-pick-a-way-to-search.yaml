@@ -53,6 +53,9 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "platform/search-results"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
 
 out_of_scope_guardrails: []
 
@@ -85,8 +88,9 @@ teaching_beats:
       - "Sending more chunks when the right one isn't among the results at all"
       - "Building an index for a small set that fits in one request"
     check_goal: >
-      Learner reads two kinds of misses and picks one index design that fits both. Don't say when
-      the note has to be added, or that both searches are needed, before the learner answers.
+      Learner reads two kinds of misses and one thing that works, and picks the index design that
+      repairs both and keeps the rest. Don't say when the note has to be added, or that both searches
+      are needed, before the learner answers.
     asset_ids:
       - ccarp_search_index_design
     pinned_source_refs:
@@ -99,10 +103,10 @@ teaching_beats:
 
         - **RAG pipeline:** your code searches an index first and passes the best passages to Claude. The docs call these passages *chunks*.
         - **BM25:** a search for exact words. A meaning search is different: it finds text that says the same in other words.
-        - **Contextual retrieval:** each chunk gets a short note that says where it comes from and what it is about.
+        - **Contextual retrieval:** each chunk gets a short *source note* that says where it comes from and what it is about.
 
         Why a note? In the full document, "It costs $40 a year" is clear. In a chunk of its own, nobody knows what "it" is.
-      try_it: "Read the two misses that the test found. Pick the index design that fits both, and click **Check answer**."
+      try_it: "Read what the test found. Pick the index design that repairs both misses and keeps what works, and click **Check answer**."
       opener: "Look at the two misses of the building office. What went wrong in each one, and is it the same problem?"
       starters:
         - "How does a meaning search work?"
@@ -114,13 +118,14 @@ teaching_beats:
     target_concept: >
       With an index, a wider first search plus reranking helps when the right chunk is found but
       ranked too low. Agentic search helps when one answer leads to the next lookup. A hybrid does a
-      first search for every question and adds a search tool for the ones that need more. If the set
-      fits in one request, compare progressive discovery (a short list first, details on demand;
+      first search for every question and adds a search tool for the ones that need more. If a small
+      set fits in one request, compare progressive discovery (a short list first, details on demand;
       Anthropic's pages also say progressive disclosure or just in time) with loading everything up
-      front from the cache. The share of questions that need a document, how often questions come,
-      whether a task needs the whole set, and the time limit decide. Each lookup adds a round. The
-      same choice exists for tool definitions. Official pages give different thresholds, so teach
-      the reasons, not one number.
+      front from the cache. The size of the set, the share of questions that need a document, how
+      often questions come, whether a task needs the whole set, and the time limit decide. In the
+      last Lesson, traffic changed only the bill, because a short list wasn't an option there. Each
+      lookup adds a round. The same choice exists for tool definitions. Official pages give different
+      thresholds, so teach the reasons, not one number.
     exam_traps:
       - "Believing that a short list first is always cheaper, whatever share of questions needs the full text"
       - "Counting on the cache when the time between two questions is longer than the cache lasts"
@@ -141,10 +146,10 @@ teaching_beats:
         - **Reranking:** the search fetches many more chunks than you need. A second model compares each one with the question, and your code sends the best.
         - **Agentic search:** Claude gets a search tool, reads what comes back and decides what to look up next. Each lookup is one more round.
 
-        If the whole set fits in one request, you need no index. Then there are two other ways:
+        A small set that fits easily in one request needs no index. Then there are two other ways:
 
         - **Up front:** send everything with each question, and read it from the cache.
-        - **Progressive discovery:** send a short list first. Claude opens the full text when it needs it. Tool search does this with tools.
+        - **Progressive discovery:** send a short list first. Claude opens the full text when it needs it. Tool search uses the same idea for tools.
       try_it: "Make the four decisions below. Each time, look for the fact that decides, pick an option and click **Choose**."
       opener: "Start with the building office. What do its two test results tell you about the search?"
       starters:
@@ -182,16 +187,16 @@ teaching_beats:
     learner:
       title: "Find the place where the page got lost"
       explain: |
-        A garden center's assistant answers from the shop's plant guides, and some answers are wrong. Don't change anything yet. First find out where the right chunk got lost. It has to get through four places:
+        A garden center's assistant answers from its plant guides, and customers complain. First find out where the right chunk got lost. It has to get through four places:
 
         1. **In the index:** does the chunk say what it is about?
         2. **Found:** is it anywhere in the search results?
         3. **Ranked:** is it among the 20 chunks that your code sends?
-        4. **Used:** does Claude answer from it?
+        4. **Used:** does Claude answer from it? If not, change the prompt and not the search.
 
-        Start at the first place. If a chunk fails there, a change at a later place can't help it.
+        Start at the first place. If a chunk fails there, a change at a later place can't help it. And some questions need a second lookup anyway.
 
-        Then change one thing and ask the same questions again. Otherwise, you don't know which change helped.
+        Then change one thing and ask the same questions again, so that you know what helped.
       try_it: "Guess how many of the four customers get a right answer, and click **Run**. Then change one setting at a time, until all six rows are right."
       opener: "Run the garden center's search as it is. Which of the four answers would worry you most, and why?"
       starters:
@@ -206,7 +211,8 @@ teaching_beats:
       for each part. If the reranker fails, the search still has its own order, so the app sends
       those chunks and records that it runs with less than usual (degraded mode). Anthropic's RAG
       cookbook does the same: when reranking fails, it returns the first results without reranking.
-      The answer still comes from the supplied documents. General knowledge isn't a fallback, and a
+      The answer still comes from the supplied documents. If no other part can do the job for a
+      question, the app says so for that question. General knowledge isn't a fallback, and a
       whole archive of 4,000 pages doesn't fit in a request. The exam guide says "fallback
       configuration"; no official page defines one for retrieval.
     exam_traps:

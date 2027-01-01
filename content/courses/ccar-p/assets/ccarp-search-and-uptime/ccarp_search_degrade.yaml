@@ -22,8 +22,7 @@ tutor_notes: >
 prompt_markdown: >-
   A tram museum's app answers visitors from the museum's archive. The search fetches chunks, a
   reranker sorts them, and the app sends the best 20 to Claude. At 2 p.m., the reranker goes down
-  for ten minutes. The search still works and returns chunks in its own order. What should the app
-  do in these ten minutes?
+  for ten minutes. The search still works. What should the app do in these ten minutes?
 options:
   - option_id: opt_r5t9b3x7
     label: "Send the search's first 20 chunks to Claude, and log that the reranker is down"
@@ -51,8 +50,9 @@ server_only:
   explanation_summary: >-
     When one part is down, go on with what the other parts deliver, and mark it in the log. The app
     then runs in *degraded mode*: it works, but not as well as usual. The answers must still come
-    from your own documents. Sending the whole archive isn't a way out either, because an archive
-    that needs a search doesn't fit in one request.
+    from your own documents. If the other parts can't do the job for a question, the app says that it
+    can't look this up right now. Sending the whole archive isn't a way out either, because it's too
+    big to send with each question.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/cookbook-retrieval-augmented-generation-guide"

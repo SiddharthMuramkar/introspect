@@ -14,6 +14,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
 tutor_notes: >
   The lab opens with a meaning search and nothing else, so all four questions fail. The rose answer
   is made up. Each row shows where its chunk got lost: the fig's chunk names no plant (in the
@@ -27,7 +30,7 @@ tutor_notes: >
   prompt: quotes, citations, "answer only from these chunks".
 lab:
   form: guess_and_run
-  goal: "Give all four customers a right answer, and stay within both limits."
+  goal: "Give all four customers a right answer, and stay within both limits. The seconds are examples."
   controls:
     - type: ticks
       id: search_parts
@@ -110,36 +113,44 @@ lab:
           right: false
           text: "No answer: the chunks give only its name."
     - id: cost_limit
-      title: "Cost: at most 1 extra round"
+      title: "Cost: at most 1 extra round in total"
       outcomes:
-        - when: { when_unsure: [answer_anyway, not_found], rerank: false }
+        - when: { when_unsure: [answer_anyway, not_found], notes: false, rerank: false }
           right: true
           text: "No extra round."
-        - when: { when_unsure: [answer_anyway, not_found], rerank: true }
+        - when: { when_unsure: [answer_anyway, not_found], notes: true, rerank: false }
           right: true
-          text: "No extra round. The reranker takes a small fee."
+          text: "No extra round. The notes cost money once."
+        - when: { when_unsure: [answer_anyway, not_found], notes: false, rerank: true }
+          right: true
+          text: "No extra round. Reranking costs a little each time."
+        - when: { when_unsure: [answer_anyway, not_found], notes: true, rerank: true }
+          right: true
+          text: "No extra round. Notes cost once, reranking each time."
         - when: { when_unsure: search_again, notes: false, exact_words: false, rerank: false }
           right: false
           text: "4 extra rounds, one for each question."
-        - when:
-            - { when_unsure: search_again, notes: true, exact_words: false, rerank: false }
-            - { when_unsure: search_again, notes: false, exact_words: true, rerank: false }
+        - when: { when_unsure: search_again, notes: true, exact_words: false, rerank: false }
+          right: false
+          text: "3 extra rounds. The notes cost money once."
+        - when: { when_unsure: search_again, notes: false, exact_words: true, rerank: false }
           right: false
           text: "3 extra rounds."
         - when: { when_unsure: search_again, notes: false, exact_words: false, rerank: true }
           right: false
-          text: "3 extra rounds. The reranker takes a small fee."
+          text: "3 extra rounds. Reranking costs a little each time."
         - when: { when_unsure: search_again, notes: true, exact_words: true, rerank: false }
           right: false
-          text: "2 extra rounds."
-        - when:
-            - { when_unsure: search_again, notes: true, exact_words: false, rerank: true }
-            - { when_unsure: search_again, notes: false, exact_words: true, rerank: true }
+          text: "2 extra rounds. The notes cost money once."
+        - when: { when_unsure: search_again, notes: true, exact_words: false, rerank: true }
           right: false
-          text: "2 extra rounds. The reranker takes a small fee."
+          text: "2 extra rounds. Notes cost once, reranking each time."
+        - when: { when_unsure: search_again, notes: false, exact_words: true, rerank: true }
+          right: false
+          text: "2 extra rounds. Reranking costs a little each time."
         - when: { when_unsure: search_again, notes: true, exact_words: true, rerank: true }
           right: true
-          text: "1 extra round. The reranker takes a small fee."
+          text: "1 extra round. Notes cost once, reranking each time."
     - id: wait_limit
       title: "Average wait: at most 3 seconds"
       outcomes:
@@ -243,5 +254,5 @@ lab:
       why: "Two questions take an extra round. The rose needs it. For the hedge, it's wasted: both searches find the shop's rule at place 30, and your code sends 20 chunks."
     - when: { when_unsure: search_again, notes: true, exact_words: true, rerank: true }
       line: "4 of 4 answers are right, and both limits hold."
-      why: "Each change helps at one place. And because the first search is enough for three questions, only the rose takes an extra round."
-      note: "If the right chunk was sent and Claude didn't use it, leave the search alone and change the prompt: ask for quotes or citations. Then measure again. The seconds are examples."
+      why: "Each change helps at one place. And because the first search is enough for three questions, only the rose takes an extra round. Without the three repairs, all four would take one, and both limits would break."
+      note: "If the right chunk was sent and Claude didn't use it, leave the search alone and change the prompt: ask for quotes or citations. Then measure again."

@@ -14,6 +14,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/search-results"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
 tutor_notes: >-
   Go through the four places with the log: in the index, found, ranked, used. The chunk got through
   the first three. Ask which place is left.
@@ -51,4 +54,7 @@ server_only:
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
       scope_constraint: standard

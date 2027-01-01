@@ -17,9 +17,9 @@ tutor_notes: >-
   results, and how many chunks the code sends.
 prompt_markdown: >-
   A soap maker's assistant answers from 900 product pages. A customer asks, "What helps when my skin
-  gets dry in winter?" The assistant says that it found nothing. You read the log. The right chunk
-  says which soap it is about. The search found it at place 45, and your code sends the first 20.
-  What do you change first?
+  gets dry in winter?" The assistant says that it found nothing. You read the log. The right chunk is
+  "Oat soap keeps rough hands soft on cold days". The search found it at place 45, and your code
+  sends the first 20. What do you change first?
 options:
   - option_id: opt_h4p9c6t3
     label: "Add a search for exact words (BM25), so that names and codes are found, too"
@@ -34,15 +34,16 @@ server_only:
     - opt_r3j7d4x9
   per_option_rationales:
     opt_h4p9c6t3: >-
-      The question has no name and no code in it. And the search did find the chunk, only too far
-      down.
+      The question has no name and no code in it, and the chunk uses none of its words. And the search
+      did find the chunk, only too far down.
     opt_v8k2z5m7: >-
       Claude never got the chunk, so there is nothing to quote. "Found nothing" was an honest answer.
     opt_r3j7d4x9: >-
       Place 45 is among the 150. The reranker compares each chunk with the question, so the right one
       can move up into the 20 that you send.
     opt_c5w6q8n2: >-
-      A note helps a chunk that doesn't say what it is about. This one does, and the search found it.
+      A note helps a chunk that doesn't say what it is about. This one names the oat soap, and the
+      search found it.
   explanation_summary: >-
     Follow the chunk through the four places: it was in the index and it was found, but it was ranked
     too low to be sent. Fetching more and reranking repairs exactly that. It adds a small wait and a
