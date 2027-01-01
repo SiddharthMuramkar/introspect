@@ -21,7 +21,8 @@ prompt_markdown: >-
   A theater's agent team prepares a new play. At 14:10, the network fails. Worker 1 is done, and its
   report about the costumes is saved. Worker 2 was reading reviews of the play on the web. Worker 3
   was ordering 300 posters at a print shop. It had saved an ID for the order and sent it, but it got
-  no answer. Now the network is back. What should the program do?
+  no answer. The shop prints every order that comes in, and it can find an order by its ID. Now the
+  network is back. What should the program do?
 options:
   - option_id: opt_v7p4m2x9
     label: "Start workers 2 and 3 again, and keep the report of worker 1"
@@ -30,14 +31,14 @@ options:
   - option_id: opt_s2f9h6c4
     label: "Start all three workers again, so that no part is missing"
   - option_id: opt_n8b3t7r5
-    label: "Start worker 2 again, and find out what worker 3 has done"
+    label: "Start worker 2 again, and find out what worker 3 did"
 server_only:
   correct_option_ids:
     - opt_n8b3t7r5
   per_option_rationales:
     opt_v7p4m2x9: >
-      The report is safe, but the print shop may have the first order already. Then the theater gets
-      600 posters.
+      The report is safe, but the print shop may have the first order already. It prints every order
+      that comes in, so the theater may get 600 posters.
     opt_y5w8d3k6: >
       It's the other way round. Worker 2 only read web pages, so there is nothing to find out.
       Worker 3 may order twice.

@@ -40,13 +40,12 @@ server_only:
       Worker 3 is done after 2 of its 10 minutes. It doesn't run out of time. It runs out of
       recipes.
     opt_r4x7h9c5: >
-      The brief is already clear, and the few lists that exist are right. No brief can replace
-      recipes that aren't there yet.
+      The brief already has a good example. And no brief can replace recipes that aren't there yet.
     opt_m6v2t8b4: >
       The lists are made from the translated recipes. At the start, there are none, so worker 3 has
       to wait for them.
     opt_z3q9j5f7: >
-      Each line already has its page number. And a source doesn't fill an empty list.
+      The brief already asks for page numbers. And a source doesn't fill an empty list.
   explanation_summary: >
     Two parts can only run side by side if neither one needs the other. Here, one part needs the
     result of another, so the order belongs in the plan. Workers 1 and 2 can still run at the same

@@ -32,7 +32,7 @@ lab:
       text: "The room worker and the meal worker both change the same hotel booking."
       other: "The room worker changes the hotel booking, and the meal worker only reads it."
       decides: true
-      reply: "Both workers open the booking, and both save it. The second one overwrites the first one, and the rooms are gone. Each worker has its own context window, but there is only one booking."
+      reply: "Both workers open the booking, and both save it. The second one overwrites the first one, and the rooms are gone. Each worker has its own context window, but there is only one booking. So the task boundary is in the wrong place."
     - id: no_limits
       text: "Nothing limits how many workers start, or how many rounds they run."
       other: "At most 6 workers start, and each one stops after 15 rounds."
@@ -82,7 +82,7 @@ lab:
       why: "The run ends, and the bookings are safe. Then a worker writes, \"The castle is open on Monday.\" It found that in an old blog, but it doesn't say so, and the mistake goes straight into the plan."
     - when: { same_booking: other, no_limits: other, free_text: other }
       best: keep_plan
-      why: "Each booking has one owner, each run ends, and each result comes with its source and its warnings. More changes would only add cost."
+      why: "Each booking has one owner, each run ends, and each result comes with its source and its warnings, not as a pile of web pages. More changes would only add cost."
   rounds:
     - type: switch
       task: "Change one fact so that B becomes the best answer."
@@ -93,7 +93,7 @@ lab:
         free_text: "Now the orchestrator can check the reports. But two workers still change one booking. A stays the best answer."
         weather_worker: "One more worker doesn't protect the hotel booking. A stays the best answer."
     - type: trick
-      task: "The firm adds a weather worker. It only reads, and it needs nothing from the others. Which answer is best now?"
+      task: "The firm adds a weather worker. Read its sentence in the plan. Which answer is best now?"
       switches: weather_worker
       reply: "The new worker has its own job and changes nothing. If it needed the travel dates from another worker, it would have to wait for them. But it needs nothing, so the split is fine. The run still has no end, and B stays the best answer."
     - type: switch
@@ -110,6 +110,6 @@ lab:
       replies:
         same_booking: "Now two workers change one booking again. A becomes the best answer."
         no_limits: "Now nothing ends the run again. B becomes the best answer."
-        free_text: "Now each result comes with its source, its warnings and its open questions. The orchestrator can check a result before it goes into the plan. D is the best answer."
+        free_text: "Now each result comes with its source, its warnings and its open questions. If two reports disagree, the orchestrator can check both sources instead of just picking one. D is the best answer."
         weather_worker: "Without the weather worker, the other reports still have no sources. C stays the best answer."
   free_task: "Now switch any fact you like."

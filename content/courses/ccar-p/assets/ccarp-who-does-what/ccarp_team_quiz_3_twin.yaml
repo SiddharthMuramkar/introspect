@@ -21,7 +21,7 @@ tutor_notes: >
 prompt_markdown: >-
   A town's agent team prepares a street festival. At 14:10, the network fails. Worker 1 was reading
   last year's complaints. Worker 2 was reading the prices of three tent companies on their websites,
-  for a table. It can't order anything, because it has no tool for that. Worker 3 is done, and its
+  for a table. The town hasn't picked a company yet. Worker 3 is done, and its
   report about the parking places is saved. Now the network is back. What should the program do?
 options:
   - option_id: opt_e6r3k9w2

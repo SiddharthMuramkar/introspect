@@ -26,12 +26,12 @@ stages:
     title: "Decision 1: What happens to the finished reports?"
     prompt_markdown: >
       A travel firm plans a trip to Lyon for a family. Workers 1, 3 and 5 are done: trains, museums and
-      restaurants. Worker 2 reads hotel prices on websites, and it hasn't answered for ten minutes. The
-      family waits on the phone. The bill so far is $2, and no room is on hold. What should the program
-      do with the three finished reports?
+      restaurants. Worker 4 has to hold a room later, so it hasn't started. Worker 2 reads hotel prices
+      on websites, and it hasn't answered for ten minutes. The family waits on the phone. The bill so
+      far is $2, and no room is on hold. What should the program do with the three finished reports?
     choices:
       - choice_id: start_all_again
-        label: "Delete them and start the whole team again, so that all the reports are equally new"
+        label: "Start the whole team again, so that all the parts fit together"
         consequence_markdown: >
           The same trains, museums and restaurants come back, and you pay for them twice. Any of the
           workers can go silent this time, too. **Bill: $4. Rooms on hold: 0.** The family hangs up.
@@ -39,7 +39,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_price_reader
       - choice_id: plan_without_hotels
-        label: "Write the plan from these three reports, because most of the work is done"
+        label: "Write the plan from them now, because the family is waiting"
         consequence_markdown: >
           The plan looks finished. Only at the end of the call, the mother asks, "And where do we sleep?"
           Nobody had noticed the gap, because the plan didn't mention it. **Bill: $2. Rooms on hold: 0.**
@@ -47,7 +47,7 @@ stages:
         risk_level: high
         next_stage_id: stage_price_reader
       - choice_id: keep_reports
-        label: "Save them, and deal with worker 2 alone"
+        label: "Save them and deal with worker 2 alone, because these parts are done"
         consequence_markdown: >
           Trains, museums and restaurants stay as they are. Only the hotel prices are missing, and the
           program knows that. **Bill: $2. Rooms on hold: 0.**
@@ -76,11 +76,11 @@ stages:
           The new worker reads the five pages from the start. For the hotels, nothing has changed: reading
           a page twice is like reading it once. Two minutes later, the prices are there.
           **Bill: $2.40. Rooms on hold: 0.**
-        tradeoff_note: "Worker 2 left nothing behind outside the team, so there was nothing to check first."
+        tradeoff_note: "Worker 2 left nothing behind outside the team, so there was nothing to check first. If the new worker fails in the same way, the cause is probably not temporary. Then find it before a third try."
         risk_level: low
         next_stage_id: stage_room_hold
       - choice_id: wait_longer
-        label: "Give worker 2 another ten minutes, because it may be nearly done"
+        label: "Give worker 2 another ten minutes"
         consequence_markdown: >
           Ten minutes later, there is still no answer. One silent worker now holds up three finished
           reports and a family. **Bill: $2. Rooms on hold: 0.**
@@ -99,8 +99,9 @@ stages:
       - choice_id: fresh_holder
         label: "Start a new worker with the same brief, as with worker 2"
         consequence_markdown: >
-          The first request had reached the hotel, and only the answer was lost. The new worker puts a
-          second room on hold. **Bill: $2.80. Rooms on hold: 2.** The hotel wants money for both.
+          The first request had reached the hotel, and only the answer was lost. The new worker saves
+          an ID of its own, so its request counts as a new one. **Bill: $2.60. Rooms on hold: 2.** The
+          hotel wants money for both.
         tradeoff_note: "The same move that helped with worker 2 does harm here, because worker 4 changes something outside."
         risk_level: high
         next_stage_id: null
@@ -116,7 +117,7 @@ stages:
         label: "Take the silence as a no, and hold a room in the hotel next door"
         consequence_markdown: >
           The first request had reached Hotel Bellevue. Now the family has a room in two hotels, and
-          nobody knows about the first one. **Bill: $2.80. Rooms on hold: 2.**
+          nobody knows about the first one. **Bill: $2.60. Rooms on hold: 2.**
         tradeoff_note: "Silence isn't a no. It only means that you don't know."
         risk_level: high
         next_stage_id: null

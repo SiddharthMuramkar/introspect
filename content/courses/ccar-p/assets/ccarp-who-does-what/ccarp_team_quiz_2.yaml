@@ -43,8 +43,8 @@ server_only:
       Each worker was quick, and each group was small. Only the sum was too big, and no limit looked
       at the sum.
     opt_n5r9c3v7: >
-      With 3 workers at a time, the same 400 workers run one after the other. It takes longer, and
-      it costs the same.
+      With 3 workers at a time, the same 400 workers run in smaller groups. It takes longer, and it
+      costs the same.
     opt_x2h6q8j4: >
       This rule is already there. The orchestrator itself started all 400 workers.
   explanation_summary: >

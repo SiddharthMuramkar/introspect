@@ -14,17 +14,22 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-multiagent-orchestration"
+    scope_constraint: standard
 tutor_notes: >
   One of the 24 settings makes all four runs end well: up to 3 layers, and all three ticks. Don't name
-  it before the Learner has found it. Forbidding helpers looks safest, but then the normal run fails,
-  because one worker has too much to read. In the wild run, a limit on layers says how deep the team
+  it before the Learner has found it. Forbidding helpers looks safest, but then the normal run fails:
+  nobody knows how many hotels there are before the worker has searched, so the orchestrator can't
+  split the job. If the split is clear from the start, only the orchestrator should start workers. In
+  the wild run, a limit on layers says how deep the team
   goes, and the limit of 10 says how wide. A budget ends a run, but without a result. If asked about
   products: Claude Code and the Agent SDK allow three layers below the main agent by default, Managed
   Agents one. The SDK also limits how many subagents run at once, and `maxBudgetUsd` has no default.
   The 2 minutes and the 3 rounds are limits that the firm writes in its own code.
 lab:
   form: guess_and_run
-  goal: "Each of the four runs must end in time, for less than $5, and with a result that somebody can use."
+  goal: "Each of the four runs must end within 4 minutes, for less than $5, and with a result that somebody can use."
   controls:
     - type: options
       id: nesting
@@ -50,7 +55,7 @@ lab:
       - { id: one_none, label: "One or none" }
   rows:
     - id: normal_run
-      title: "Normal run: one worker has to compare 30 hotels"
+      title: "Normal run: one worker looks for hotels and finds 30"
       outcomes:
         - when: { nesting: [no_end, three_layers] }
           right: true
@@ -93,7 +98,7 @@ lab:
           text: "Layer 3 can't pass it on, so it does the job. Never more than 10 workers run at once."
         - when: { nesting: three_layers, max_workers: false }
           right: false
-          text: "It ends at layer 3. But 25 helpers call the API at once, and it refuses most of the calls."
+          text: "It ends at layer 3. But 25 helpers call at once, more than the firm's API limit allows. Most calls fail."
         - when: { nesting: no_end, max_workers: true, time_money: false }
           right: false
           text: "Never more than 10 run at once, but each one passes the job on. Nobody does it."
@@ -123,7 +128,7 @@ lab:
       why: "The team can't go deeper than three layers. But it can still wait forever, repeat forever, and start 25 helpers at once."
     - when: { nesting: three_layers, max_workers: false, slow_run: true, strict_run: false }
       line: "2 of 4 runs end well."
-      why: "No run lasts forever. But the checker uses up the money, and the wild run starts more helpers at once than the API allows."
+      why: "No run lasts forever. But the checker uses up the money, and the wild run starts more helpers at once than the firm's API limit allows."
     - when: { nesting: three_layers, max_workers: false, slow_run: false, strict_run: true }
       line: "2 of 4 runs end well."
       why: "The layers and the rounds have an end. But one silent website holds up everybody, and the wild run starts 25 helpers at once."
@@ -156,4 +161,4 @@ lab:
       why: "The team can't grow, and the checker has to stop. But the big job takes 8 minutes, and one silent website holds up everybody."
     - when: { nesting: no_helpers, slow_run: true, strict_run: true }
       line: "3 of 4 runs end well."
-      why: "This is safe, but too tight. The worker with the 30 hotels can't share its job, so the most common run of all fails."
+      why: "This is safe, but too tight. Before the search, nobody knows how many hotels there are, so the orchestrator can't split the job. And the worker can't share it, so the most common run of all fails."

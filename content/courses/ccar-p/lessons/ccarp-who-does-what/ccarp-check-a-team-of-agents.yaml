@@ -33,6 +33,9 @@ core_source_refs:
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/managed-agents-multiagent-orchestration"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "agent-sdk/observability"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -81,7 +84,7 @@ teaching_beats:
     learner:
       title: "Read the plan before you build it"
       explain: |
-        The **orchestrator** hands out the work and puts the results together. When Claude does this, you know it as the *coordinator*. Its workers are subagents.
+        The **orchestrator** hands out the work and puts the results together. It's another word for *coordinator*. The workers are subagents.
 
         Such a team can fail even if each worker is good. Then the weak spot is in the plan. So read the plan first, and look at three places:
 
@@ -102,8 +105,8 @@ teaching_beats:
     target_concept: >
       Each way to grow or wait needs its own limit: how deep workers may start workers, how many run
       at once, how many rounds a writer and a checker get and what happens after the last one, how
-      long one worker may take, and what the whole run may cost. Nesting with an end can be useful, so
-      forbidding it is not always right.
+      long one worker may take, and what the whole run may cost. Nesting with an end can be useful when
+      the size of a job shows only during the work, so forbidding it is not always right.
     exam_traps:
       - "Forbidding every nested worker, although a big job needs to be shared out"
       - "Expecting a limit on depth to limit how many workers run at once"
@@ -125,7 +128,7 @@ teaching_beats:
         So a plan also says where the team has to stop: how many workers, how many layers, how many rounds, how much time and how much money. A limit has a price, too. If it's too tight, it stops work that you need.
 
         Below, the same limits apply to four very different runs.
-      try_it: "Choose your settings, guess how many runs end well, and click **Run**. Then change the settings until all four do."
+      try_it: "Guess how many runs end well with these settings, and click **Run**. Then change one setting at a time until all four do."
       opener: "Pick one of the four runs. What would have to happen so that it ends by itself?"
       starters:
         - "What happens to a worker that runs out of time?"
@@ -148,6 +151,7 @@ teaching_beats:
     asset_ids:
       - ccarp_team_record
     pinned_source_refs:
+      - "agent-sdk/subagents#resume-a-subagent-from-your-code"
       - "agent-sdk/observability#enable-telemetry-export"
       - "agent-sdk/observability#read-agent-traces"
     learner:
@@ -157,7 +161,7 @@ teaching_beats:
 
         Many designs have to promise this. A company may ask, for example: "Can you explain each wrong answer to our customers within an hour?"
 
-        In a hub-and-spoke team, every job and every report goes through the orchestrator. So its log looks like the right place to start. It shows who got which job, when each worker started and ended, and what came back.
+        In a hub-and-spoke team, every job and every report goes through the orchestrator. So its log looks like the right place to start.
 
         Is that enough for the promise? Try it with one real complaint.
       try_it: "Read the log line by line. Pick the question that it can't answer, and click Check answer."
@@ -170,9 +174,10 @@ teaching_beats:
   - beat_id: beat_4_replace_silent_worker
     title: "Error recovery in a multi-agent run"
     target_concept: >
-      After a failure, keep finished work and repeat only what failed. A worker that only reads can be
-      sent again. A worker that changes something outside may have finished already, so look that up
-      first, or send the same request again with its saved ID.
+      After a failure, keep finished work and repeat only what failed. A second try helps only if the
+      cause was temporary. A worker that only reads can be sent again. A worker that changes something
+      outside may have finished already, so look that up first, or send the same request again with its
+      saved ID.
     exam_traps:
       - "Starting the whole team again because one worker failed"
       - "Treating a worker that writes like a worker that only reads"
@@ -190,7 +195,7 @@ teaching_beats:
       explain: |
         In the middle of a run, one worker stops answering. Going on after a failure without losing or repeating work is called **error recovery**.
 
-        From outside, you can't see why the worker is silent. Maybe it never started its last action. Or maybe it finished it, and only the answer got lost.
+        From outside, you can't see why the worker is silent, or how far it got.
 
         So ask one question about each worker: has it changed anything outside the team, in a system that other people use?
 
@@ -223,8 +228,9 @@ checked_facts:
       - beat_2_limit_the_team
   - id: telemetry_is_off_until_you_enable_it
     wrong_belief: "The Claude Agent SDK sends a full record of every subagent to your monitoring system from the start."
-    fact: "The Claude Agent SDK exports no telemetry until you set `CLAUDE_CODE_ENABLE_TELEMETRY=1` and choose an exporter, and with its beta traces switched on too, the model requests and tool calls of a subagent appear under the tool call that started it."
+    fact: "The Claude Agent SDK saves the transcript of each subagent in a separate file, but it exports no telemetry until you set `CLAUDE_CODE_ENABLE_TELEMETRY=1` and choose an exporter, and with its beta traces switched on too, the model requests and tool calls of a subagent appear under the tool call that started it."
     sources:
+      - "agent-sdk/subagents#resume-a-subagent-from-your-code"
       - "agent-sdk/observability#enable-telemetry-export"
       - "agent-sdk/observability#read-agent-traces"
     official_url: "https://code.claude.com/docs/en/agent-sdk/observability#read-agent-traces"

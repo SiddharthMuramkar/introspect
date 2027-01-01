@@ -12,12 +12,16 @@ source_refs:
     ref_value: "agent-sdk/observability"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-research/multi-agent-research-system"
     scope_constraint: standard
 tutor_notes: >
   Before the Learner answers, go through the questions one by one and ask which log line answers it.
-  Don't say that "no results" can mean two things. Afterwards, if asked about products: in the Agent
-  SDK, telemetry (records about a run) is off until you enable it and choose where it goes. With
+  Don't say that "no results" can mean two things. Afterwards, if asked about products: the Agent SDK
+  saves each subagent's transcript in a separate file. Telemetry (records about a run that go to a
+  monitoring system) is off until you enable it and choose where it goes. With
   traces on, which are in beta, a subagent's model requests and tool calls appear under the tool call
   that started it. Prompts and tool content stay out of these records until you opt in.
 prompt_markdown: >-
@@ -59,9 +63,12 @@ server_only:
     The orchestrator sees each worker from outside: the job, the start, the end and the report. So
     record what happens inside, too: each worker's brief, its tool calls with their results, and how it
     ended. Put the same run ID on each line, also on the lines of the workers. Then you can follow one
-    complaint from the plan to the call that failed. In the Claude Agent SDK, such records are off until
-    you switch them on.
+    complaint from the plan to the call that failed. The Claude Agent SDK saves the conversation of each
+    subagent in a separate file. But it sends nothing to a monitoring system until you switch that on.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/observability"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
       scope_constraint: standard

@@ -39,7 +39,7 @@ differences:
     exam_objective: ccarp-orchestrator-and-subagent-decomposition
     situation: "Letting subagents start subagents"
     exam_guide_says: "An orchestrator uses subagents."
-    today_says: "Claude Code allows three layers by default. Managed Agents allow one."
+    today_says: "In Claude Code, subagents can start subagents, by default up to three layers deep."
     lesson_id: ccarp-check-a-team-of-agents
     lesson_title: "Find the weak spot in a team of agents"
     beat_id: beat_2_limit_the_team
