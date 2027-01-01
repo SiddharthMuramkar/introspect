@@ -53,8 +53,8 @@ server_only:
       This catches 17 of the 20 wrong answers and holds back only 9 of 180 right ones. Three wrong
       ones still get through, so people should keep checking a sample.
     opt_b5k9h2qz: >-
-      This misses 13 of the 20 wrong answers. They all have a citation, but the passage doesn't
-      say what Claude made of it.
+      This misses 13 of the 20 wrong answers. All their claims have a citation, and the answers
+      are wrong anyway.
   explanation_summary: >-
     A check has to do two things: hold back the wrong answers and let the right ones pass.
     Count both on answers that people have checked. A check that holds back almost everything

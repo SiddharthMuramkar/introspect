@@ -80,6 +80,7 @@ teaching_beats:
       - "platform/citations#overview"
       - "platform/citations#get-structured-data-with-citations"
       - "platform/search-results#how-it-works"
+      - "platform/search-results#citation-fields"
     learner:
       title: "Send the source along with the passage"
       explain: |
@@ -148,10 +149,10 @@ teaching_beats:
     title: "Confidence signals that code can check"
     target_concept: >
       A percentage that Claude gives itself is only text. Other signs can be checked in code: a claim
-      without a passage, answers that differ from run to run, and a score with a line that was tested
+      without a citation, answers that differ from run to run, and a score with a line that was tested
       on checked answers. A search score says how similar a passage is, not that it is true. Each sign
-      misses some mistakes: runs that agree can agree on a mistake, and a claim can have a passage that
-      doesn't fit. So combine them, test each one, and keep checking a sample.
+      misses some mistakes: runs that agree can agree on a mistake, and a citation can lead to a passage
+      that doesn't fit. So combine them, test each one, and keep checking a sample.
     exam_traps:
       - "Holding back answers by a percentage that Claude gives itself, without a test"
       - "Taking a strict line for a safe one, although nobody has tested it"
@@ -166,6 +167,7 @@ teaching_beats:
       - "platform/citations#overview"
       - "platform/citations#get-structured-data-with-citations"
       - "platform/search-results#how-it-works"
+      - "platform/search-results#citation-fields"
     learner:
       title: "Pick a sign that you can check"
       explain: |
@@ -173,14 +175,14 @@ teaching_beats:
 
         - a percentage that Claude gives itself, which is only text
         - the **search score**: how similar a passage is to the question, not if it's true
-        - a claim with no passage behind it
+        - a claim without a citation
         - an answer that changes when you ask again
 
-        The exam calls such a sign a **confidence signal**. A score also needs a line: an answer below it is held back. You can choose the line yourself or take it from a test with checked answers. All numbers below are invented.
+        The exam calls a sign that code can check a **confidence signal**. A score also needs a line: an answer below it is held back. You can choose the line yourself or take it from a test with checked answers. All numbers below are invented.
       try_it: "Make a guess, click **Run**, and read why each answer was shown or held back. Then change the settings until all five are handled well."
       opener: "Look at one of the wrong answers. What could your code see that tells it apart from a right one?"
       starters:
-        - "Why can't I just ask Claude how sure it is?"
+        - "Can I just ask Claude how sure it is?"
         - "How do I find a good line for a score?"
         - "What does it cost to ask three times?"
 
@@ -189,9 +191,10 @@ teaching_beats:
     target_concept: >
       Score the search and the answer apart. Recall is the share of the needed passages that the search
       found. Retrieval precision is the share of the found passages that were needed. Groundedness is
-      the share of the claims that have a passage behind them. Low recall: repair the search first,
-      because Claude can't use what it never gets. Low groundedness: repair the prompt or the answer
-      step. If all three are high and answers are wrong anyway, the documents may be out of date.
+      the share of the claims that a passage really supports, and a citation alone doesn't show that. Low
+      recall: repair the search first, because Claude can't use what it never gets. Low groundedness:
+      repair the prompt or the answer step. If all three are high and answers are wrong anyway, the
+      documents may be out of date.
     exam_traps:
       - "Changing the prompt when the needed passages never reached Claude"
       - "Mixing up recall (what is missing) and precision (what is too much)"
@@ -213,7 +216,7 @@ teaching_beats:
 
         - **Recall:** how many of the needed passages did the search find?
         - **Retrieval precision:** how many of the found passages were needed?
-        - **Groundedness:** how many claims in the answer have a passage behind them?
+        - **Groundedness:** how many claims in the answer does a passage really support?
 
         The first two look only at the search. The third one looks at what Claude did with the passages.
       try_it: "Read the town's three scores below. For each one, say in your own words what it counts. Then pick the first repair and click **Check answer**."
@@ -231,6 +234,7 @@ checked_facts:
       - "platform/citations#overview"
       - "platform/citations#get-structured-data-with-citations"
       - "platform/search-results#how-it-works"
+      - "platform/search-results#citation-fields"
     official_url: "https://platform.claude.com/docs/en/build-with-claude/citations"
     steps:
       - beat_1_source_with_passage

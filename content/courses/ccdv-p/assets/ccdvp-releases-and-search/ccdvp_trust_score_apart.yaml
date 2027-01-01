@@ -27,8 +27,8 @@ tutor_notes: >
   of 10, or 30%. If all three scores are high and answers are wrong anyway, look at the age of the
   documents.
 prompt_markdown: >-
-  The town has run its 100 test questions. Too many answers are wrong or leave something out. These are
-  the three scores. What should the town repair first?
+  The town has run its 100 test questions, and too many answers are wrong. These are the three scores.
+  What should the town repair first?
 code_language: text
 code_snippet: |
   Recall                61%
@@ -36,7 +36,7 @@ code_snippet: |
   Groundedness          98%
 options:
   - option_id: opt_t5n2k8xr
-    label: "The search, so that it finds more of the needed passages"
+    label: "The search, so that it misses fewer passages with the answer"
   - option_id: opt_m8c6q3vb
     label: "The search, so that it brings fewer passages that nobody needs"
   - option_id: opt_w4j9f7hd
@@ -57,12 +57,13 @@ server_only:
       98 of 100 claims already have a passage behind them. So the prompt does its job, and a stricter one
       brings back no missing rule.
     opt_b2z7p4gy: >
-      None of the three scores shows the age of a rule. Look there when all three are high and answers are
-      wrong anyway.
+      None of the three scores shows the age of a rule. And here, one score already shows a clear gap in
+      the search.
   explanation_summary: >
     Here is one question by hand. It needs 4 passages. The search finds 10, and 3 of them are needed ones.
     Recall is 3 of 4, or 75%. Precision is 3 of 10, or 30%. So recall shows what is missing, and precision
-    shows what is too much. Groundedness shows if Claude stays with what it got.
+    shows what is too much. Groundedness shows if Claude stays with what it got. If all three are high and
+    answers are wrong anyway, the documents themselves may be out of date.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/cookbook-retrieval-augmented-generation-guide"

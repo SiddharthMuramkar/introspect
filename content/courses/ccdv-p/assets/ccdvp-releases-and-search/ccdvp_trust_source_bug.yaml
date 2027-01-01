@@ -22,8 +22,8 @@ tutor_notes: >
   without any citation, so code has to look for that, too.
 prompt_markdown: >-
   A visitor asks, "How high may my garage be, and what does the permit cost?" Your code sends the two
-  search results below, and the reply cites both of them. Later, a clerk wants to open the page behind
-  each claim. For one claim, he can't find it. Which line is the reason?
+  search results below, and the reply cites both of them. Later, a clerk wants to look up the page
+  behind each claim. For one claim, he can't find it. Which line is the reason?
 code_language: php
 code_snippet: |
   $results = [
@@ -63,9 +63,9 @@ server_only:
       Two short blocks help him. A citation covers whole blocks, so it can now point to the height
       alone, without the sentence about the roof.
   explanation_summary: >
-    The API doesn't check what you write into `source`. It only gives it back. So write down what leads
-    to one page. Each citation points to a passage that you really sent. But a claim can also come
-    without a citation, and the API doesn't warn you. So let your code look for such claims.
+    Any text works as `source`, and each citation gives it back. So write down what leads to one page.
+    Each citation points to a passage that you really sent. But a claim can also come without a citation,
+    and the API doesn't warn you. So let your code look for such claims.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/search-results"

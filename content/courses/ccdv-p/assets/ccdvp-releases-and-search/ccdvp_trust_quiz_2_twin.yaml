@@ -51,11 +51,10 @@ server_only:
       This catches 18 of the 20 wrong answers and holds back only 7 of 180 right ones. The
       percentage is only text, but this test shows that it works for this chat.
     opt_v9p5k7mt: >-
-      This misses 8 wrong answers and holds back 80 right ones. Many good answers come from
-      a passage that uses other words than the guest.
+      This misses 8 wrong answers and holds back 80 right ones. So in this chat, a low search
+      score says little about an answer.
     opt_j4g8x3fs: >-
-      This misses 11 of the 20 wrong answers, and each question costs about three times as
-      much.
+      This misses 11 of the 20 wrong answers, and each question can cost three times as much.
   explanation_summary: >-
     Don't choose a sign by its name. Choose it by a test on checked answers of your own app. In
     another app, Claude's own percentage may tell you nothing. Here, it separates right from wrong

@@ -14,11 +14,11 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   1: give the half that the rules answer, and name the other half as open. 2: an empty list after a
-  timeout looks like "we looked, and there is nothing". The text has to say that the search failed. In
-  a tool result, the flag `is_error: true` can say the same. 3: ten weak matches about the next town
-  are a gap, not half an answer. Claude could cite them, and the citations would be real. The true
-  rules in this story: 5 meters to the street, and no wood for a garage. Keep them for after the
-  choices. Let the learner choose before you explain.
+  timeout looks like "we looked, and there is nothing". The text has to say that the search failed.
+  3: ten weak matches about the next town are a gap, not half an answer. Claude could cite them, and
+  the citations would be real. True in this story: at most 40 square meters, which the town's rules
+  say, and 5 meters to the street and no wood, which only the permit office tells him. Keep this for
+  after the choices. Let the learner choose before you explain.
 stages:
   - stage_id: stage_half_an_answer
     beat_id: beat_2_say_what_is_missing
@@ -65,14 +65,15 @@ stages:
     beat_id: beat_2_say_what_is_missing
     title: "Decision 2: No Reply After Ten Seconds"
     prompt_markdown: >
-      Another day, Ben asks only about the distance. Your code sends the search, tries it a second time,
-      and gets a timeout both times. Now it has to give something back to Claude. What does it send?
+      Another day, Ben asks how big his garage may be. Your code sends the search, tries it a second
+      time, and gets a timeout both times. Now it has to give something back to Claude. What does it
+      send?
     choices:
       - choice_id: empty_list
         label: "An empty list of results, so that the chat can go on"
         consequence_markdown: >
-          Claude sees a search without a match. Ben reads, "Our rules say nothing about the distance." He
-          builds right next to the street.
+          Claude sees a search without a match. Ben reads, "Our rules say nothing about the size." He
+          orders a garage for four cars, and that is far too big.
         tradeoff_note: "An empty list says: we looked, and there is nothing. But nobody looked."
         risk_level: high
         next_stage_id: stage_next_town
@@ -87,8 +88,8 @@ stages:
       - choice_id: last_passage
         label: "The passage about the height, which is saved from his last question"
         consequence_markdown: >
-          Ben reads, "I only have a rule about the height. It doesn't name a distance." He takes this for a
-          no, and builds where he likes.
+          Ben reads, "I only have a rule about the height. It doesn't name a size." He thinks that any size
+          is fine, and orders the biggest garage in the shop.
         tradeoff_note: "The passage is real. But it hides that the search failed."
         risk_level: high
         next_stage_id: stage_next_town
@@ -96,7 +97,8 @@ stages:
         label: "A text which says that the search timed out and read no rules"
         consequence_markdown: >
           Ben reads, "I can't look into the rules right now. Please try again in a few minutes." He drinks a
-          coffee and asks again. Now the search works, and he reads, "5 meters," with the source.
+          coffee and asks again. Now the search works, and he reads, "At most 40 square meters," with the
+          source.
         tradeoff_note: "Claude can only pass on what your code tells it."
         risk_level: low
         next_stage_id: stage_next_town
@@ -106,8 +108,9 @@ stages:
     title: "Decision 3: Ten Weak Matches"
     prompt_markdown: >
       Ben asks, "May I build my garage out of wood?" The index also holds the rules of the next town. The
-      search finds ten passages, all with low scores. They are about wooden garages, and all ten come from
-      the next town. What does your code send to Claude?
+      search gives each passage a score for how well it matches the question. It finds ten, all with low
+      scores. They are about wooden garages, and all ten come from the next town. What does your code send
+      to Claude?
     choices:
       - choice_id: all_ten
         label: "All ten passages, so that Claude can look for the best one"

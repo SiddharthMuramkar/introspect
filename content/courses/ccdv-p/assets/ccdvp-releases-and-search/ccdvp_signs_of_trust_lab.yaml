@@ -19,7 +19,7 @@ tutor_notes: >
   Claude's own percentages are 82, 96, 94, 93 and 95, and the search scores are 93, 95, 92, 71 and 81.
   In the town's test of 200 checked answers, no line on Claude's percentage separated right from wrong.
   For the search score, the test gave 78. The search score says how similar a passage is to the
-  question. Code sees only if a claim has a passage, not if the passage fits. Each sign catches a
+  question. Code sees only if a claim has a citation, not if the passage fits. Each sign catches a
   mistake that the others miss. Ask what each sign can't see. Don't name the best settings before the
   learner has run a few.
 lab:
@@ -44,7 +44,7 @@ lab:
       id: extra_checks
       label: "Also hold an answer when"
       ticks:
-        - { id: no_passage, label: "A claim has no passage behind it", start: false }
+        - { id: no_passage, label: "A claim has no citation", start: false }
         - { id: runs_differ, label: "Three runs give different answers", start: false }
   guess:
     label: "How many of the five answers are handled well?"
@@ -70,7 +70,7 @@ lab:
       outcomes:
         - when: { no_passage: true }
           right: true
-          text: "Held back. No passage names this fee."
+          text: "Held back. No passage names this fee, so it has no citation."
         - when: { no_passage: false, runs_differ: false }
           right: false
           text: "Shown. Claude gave itself 96, and the search score is 95."
@@ -85,7 +85,7 @@ lab:
           text: "Held back. Three runs gave three different distances."
         - when: { runs_differ: false }
           right: false
-          text: "Shown. It names a passage. Claude gave itself 94, and the search score is 92."
+          text: "Shown. It has a citation. Claude gave itself 94, and the search score is 92."
     - id: deck
       title: "Wrong: the height of a wooden deck, taken from a rule about fences"
       outcomes:
@@ -94,10 +94,10 @@ lab:
           text: "Held back. The search score is only 71."
         - when: { score: own, runs_differ: false }
           right: false
-          text: "Shown. It names a passage, and Claude gave itself 93."
+          text: "Shown. It has a citation, and Claude gave itself 93."
         - when: { score: own, runs_differ: true }
           right: false
-          text: "Shown. It names a passage, three runs agree, and Claude gave itself 93."
+          text: "Shown. It has a citation, three runs agree, and Claude gave itself 93."
     - id: balcony
       title: "Right: the answer to \"Can I put a roof over my balcony?\""
       outcomes:
@@ -132,24 +132,24 @@ lab:
       why: "In the town's test, right and wrong answers got the same percentages, so there is no line. Only your extra check held something back."
     - when: { score: own, limit_line: tested, no_passage: true, runs_differ: true }
       line: "4 of 5 were handled well."
-      why: "Your extra checks caught two mistakes. But the percentage has no line, and the deck passed both checks: it names a passage, and three runs agree."
+      why: "Your extra checks caught two mistakes. But the percentage has no line, and the deck passed both checks: it has a citation, and three runs agree."
     - when: { score: search, limit_line: ninety, no_passage: false, runs_differ: false }
       line: "2 of 5 were handled well."
-      why: "Nobody had tested the 90. A question in everyday words scores lower, so a right answer was held back. And two wrong ones scored above 90."
+      why: "Nobody had tested the 90. The balcony question is in everyday words and got only 81, so a right answer was held back. And two wrong ones scored above 90."
     - when:
         - { score: search, limit_line: ninety, no_passage: true, runs_differ: false }
         - { score: search, limit_line: ninety, no_passage: false, runs_differ: true }
       line: "3 of 5 were handled well."
-      why: "Nobody had tested the 90. A question in everyday words scores lower, so a right answer was held back. And one wrong answer went out."
+      why: "Nobody had tested the 90. The balcony question is in everyday words and got only 81, so a right answer was held back. And one wrong answer went out."
     - when: { score: search, limit_line: ninety, no_passage: true, runs_differ: true }
       line: "4 of 5 were handled well."
-      why: "No mistake went out. But nobody had tested the 90. A question in everyday words scores lower, so a right answer was held back."
+      why: "No mistake went out. But nobody had tested the 90. The balcony question is in everyday words and got only 81, so a right answer was held back."
     - when: { score: search, limit_line: tested, no_passage: false, runs_differ: false }
       line: "3 of 5 were handled well."
       why: "The score says how similar a passage is, not if the answer is true. Two wrong answers scored above 90."
     - when: { score: search, limit_line: tested, no_passage: true, runs_differ: false }
       line: "4 of 5 were handled well."
-      why: "Each claim that went out has a passage behind it. But the distance changes from run to run, and you asked only once."
+      why: "Each claim that went out has a citation. But the distance changes from run to run, and you asked only once."
     - when: { score: search, limit_line: tested, no_passage: false, runs_differ: true }
       line: "4 of 5 were handled well."
       why: "Claude invented the same fee three times. Runs that agree can agree on a mistake."

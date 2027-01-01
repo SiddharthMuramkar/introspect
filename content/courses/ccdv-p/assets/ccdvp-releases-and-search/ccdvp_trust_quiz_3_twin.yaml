@@ -20,11 +20,12 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   The deciding fact has changed: all three scores are high, and the wrong answers say what their
-  passages say. So the mistake is already in the documents.
+  passages say about the right waste. So the mistake is already in the documents.
 prompt_markdown: >-
   A recycling center's app says where each kind of waste goes. In a test with 50 questions, 12
   answers were wrong. Recall is 97%, retrieval precision is 88%, and groundedness is 99%. Each
-  of the 12 wrong answers says exactly what its passage says. What explains them best?
+  of the 12 wrong answers says exactly what its passage says, and each of these passages is about
+  the right kind of waste. What explains the wrong answers best?
 options:
   - option_id: opt_t7k3n6rz
     label: "Claude claimed several things that no passage says"
@@ -45,8 +46,8 @@ server_only:
       Recall is 97%, and each wrong answer has a passage that says the same. So something
       did reach Claude, but it was wrong.
     opt_c4j8w7gm: >-
-      Only about one in eight passages wasn't needed. And an extra passage doesn't explain
-      an answer that says what its own passage says.
+      Only about one in eight passages wasn't needed. And the 12 wrong answers come from
+      passages about the right waste, not from extra ones.
     opt_p6f2b9sy: >-
       The search worked, and Claude stayed with the passage. Then the passage itself must be
       wrong, for example because the rules changed after the index was made.

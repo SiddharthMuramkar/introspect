@@ -31,13 +31,13 @@ function load(assetId: string) {
   return WidgetAssetSchema.parse(parseYaml(fs.readFileSync(file, 'utf8')));
 }
 
-/** The five answers: the two scores, a passage behind each claim, and the same answer in three runs. */
+/** The five answers: the two scores, a citation for each claim, and the same answer in three runs. */
 const ANSWERS = {
-  shed: { correct: true, own: 82, search: 93, passage: true, runsAgree: true },
-  fee: { correct: false, own: 96, search: 95, passage: false, runsAgree: true },
-  corner: { correct: false, own: 94, search: 92, passage: true, runsAgree: false },
-  deck: { correct: false, own: 93, search: 71, passage: true, runsAgree: true },
-  balcony: { correct: true, own: 95, search: 81, passage: true, runsAgree: true },
+  shed: { correct: true, own: 82, search: 93, citation: true, runsAgree: true },
+  fee: { correct: false, own: 96, search: 95, citation: false, runsAgree: true },
+  corner: { correct: false, own: 94, search: 92, citation: true, runsAgree: false },
+  deck: { correct: false, own: 93, search: 71, citation: true, runsAgree: true },
+  balcony: { correct: true, own: 95, search: 81, citation: true, runsAgree: true },
 } as const;
 type AnswerId = keyof typeof ANSWERS;
 const IDS = Object.keys(ANSWERS) as AnswerId[];
@@ -58,7 +58,7 @@ function isShown(id: AnswerId, settings: Settings): boolean {
   const answer = ANSWERS[id];
   const line = lineOf(settings);
   if (line !== null && answer[settings.score] < line) return false;
-  if (settings.extra_checks.no_passage && !answer.passage) return false;
+  if (settings.extra_checks.no_passage && !answer.citation) return false;
   return !(settings.extra_checks.runs_differ && !answer.runsAgree);
 }
 
@@ -120,6 +120,7 @@ describe('ccdvp_signs_of_trust_lab: 2 × 2 × 2 × 2 = 16 combinations', () => {
               if (search) expect(Number(search[1]), `${label} ${id}`).toBe(ANSWERS[id].search);
               const used = /(?:your|tested) line is (\d+)/.exec(text);
               if (used) expect(Number(used[1]), `${label} ${id}`).toBe(lineOf(settings));
+              if (text.includes('has a citation')) expect(ANSWERS[id].citation, label).toBe(true);
               // A row speaks about three runs only if the setting asks for them.
               if (!runs_differ) expect(text, `${label} ${id}`).not.toMatch(/three/i);
             }
@@ -142,6 +143,8 @@ describe('ccdvp_signs_of_trust_lab: 2 × 2 × 2 × 2 = 16 combinations', () => {
             if (/one wrong answer went out|a wrong one with 93/.test(why)) {
               expect(wrongOut, label).toHaveLength(1);
             }
+            if (why.includes('balcony question')) expect(wentOut('balcony'), label).toBe(false);
+            if (why.includes('went out has a citation')) expect(wentOut('fee'), label).toBe(false);
             if (why.includes('No mistake went out')) expect(wrongOut, label).toEqual([]);
             if (why.includes('all five answers went out')) expect(IDS.every(wentOut), label).toBe(true);
             if (why.includes('the deck passed')) expect(wrongOut, label).toEqual(['deck']);
@@ -197,7 +200,7 @@ describe('the numbers around the lab', () => {
   it('works out recall and precision in Step 4', () => {
     const step = check('ccdvp_trust_score_apart');
     expect(step.code).toMatch(/Recall\s+61%[\s\S]*precision\s+75%[\s\S]*Groundedness\s+98%/);
-    expect(step.reasonFor('finds more')).toContain(`${100 - 61} of 100 needed passages`);
+    expect(step.reasonFor('misses fewer')).toContain(`${100 - 61} of 100 needed passages`);
     expect(100 - 75).toBe(25); // "One in four"
     expect([percent(3, 4), percent(3, 10)]).toEqual([75, 30]);
     expect(step.summary).toMatch(/Recall is 3 of 4, or 75%\. Precision is 3\s+of 10, or 30%/);

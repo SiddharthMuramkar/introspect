@@ -47,8 +47,8 @@ server_only:
       37 of 100 claims have no passage behind them, although the search found nearly all
       that was needed. So look at the prompt: does it keep Claude to the passages?
     opt_g9b5y2fw: >-
-      Recall is 96%, so only 4 of 100 needed passages were missed. That is too few for 15
-      wrong answers out of 50.
+      Recall is 96%, so only 4 of 100 needed passages were missed. Another score is much
+      lower, and it explains the wrong answers better.
   explanation_summary: >-
     Recall and precision are about the search, and here both are fine. Groundedness is about
     what Claude did with the passages. It's low, so Claude added things of its own. Repair the
