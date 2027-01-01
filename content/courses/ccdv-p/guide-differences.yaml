@@ -7,6 +7,50 @@ differences: []
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  #write-the-release-rule# - id: ccdvp-diff-tool-order
+  #write-the-release-rule#   domain_id: ccdvp-d5
+  #write-the-release-rule#   exam_objective: ccdvp-evaluation-system-design
+  #write-the-release-rule#   situation: "Checking what an agent did"
+  #write-the-release-rule#   exam_guide_says: "Test agents with behavioral checks."
+  #write-the-release-rule#   today_says: "Check what the agent produced. A test of one fixed tool order fails runs that are right."
+  #write-the-release-rule#   lesson_id: ccdvp-write-the-release-rule
+  #write-the-release-rule#   lesson_title: "Write the rule before you see the scores"
+  #write-the-release-rule#   beat_id: beat_2_isolate_and_forbid
+  #write-the-release-rule#   step_number: 2
+  #write-the-release-rule#   doc_title: "Demystifying evals for AI agents"
+  #write-the-release-rule#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  #write-the-release-rule#   doc_slug: anthropic-research/demystifying-evals-for-ai-agents
+  #write-the-release-rule#   checked_date: "2027-01-01"
+
+  #write-the-release-rule# - id: ccdvp-diff-suite-at-100
+  #write-the-release-rule#   domain_id: ccdvp-d5
+  #write-the-release-rule#   exam_objective: ccdvp-evaluation-system-design
+  #write-the-release-rule#   situation: "A suite that always passes"
+  #write-the-release-rule#   exam_guide_says: "Keep the suite valid against saturation."
+  #write-the-release-rule#   today_says: "At 100%, it still finds what broke, but it can't show if you got better."
+  #write-the-release-rule#   lesson_id: ccdvp-write-the-release-rule
+  #write-the-release-rule#   lesson_title: "Write the rule before you see the scores"
+  #write-the-release-rule#   beat_id: beat_4_score_stopped_helping
+  #write-the-release-rule#   step_number: 4
+  #write-the-release-rule#   doc_title: "Demystifying evals for AI agents"
+  #write-the-release-rule#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  #write-the-release-rule#   doc_slug: anthropic-research/demystifying-evals-for-ai-agents
+  #write-the-release-rule#   checked_date: "2027-01-01"
+
+  #measure-live-quality# - id: ccdvp-diff-a-b-test-time
+  #measure-live-quality#   domain_id: ccdvp-d5
+  #measure-live-quality#   exam_objective: ccdvp-online-quality-measurement
+  #measure-live-quality#   situation: "Comparing two versions on live traffic"
+  #measure-live-quality#   exam_guide_says: "A/B testing is one way to measure live quality."
+  #measure-live-quality#   today_says: "An A/B test can take weeks and needs enough traffic. It says little about the reason."
+  #measure-live-quality#   lesson_id: ccdvp-measure-live-quality
+  #measure-live-quality#   lesson_title: "Measure if live answers really got better"
+  #measure-live-quality#   beat_id: beat_3_split_by_chance
+  #measure-live-quality#   step_number: 3
+  #measure-live-quality#   doc_title: "Demystifying evals for AI agents"
+  #measure-live-quality#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  #measure-live-quality#   doc_slug: anthropic-research/demystifying-evals-for-ai-agents
+  #measure-live-quality#   checked_date: "2027-01-01"
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)

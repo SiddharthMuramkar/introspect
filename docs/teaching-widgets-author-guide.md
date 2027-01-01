@@ -421,7 +421,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccdvp-monitoring`: *(none yet)*
 
-- `ccdvp-evaluation`: *(none yet)*
+- `ccdvp-evaluation`: `platform/develop-tests`, `anthropic-research/demystifying-evals-for-ai-agents`, `anthropic-research/statistical-approach-to-model-evals`, `anthropic-research/multi-agent-research-system`, `claude-code/plugin-evals`, `platform/choosing-a-model`, `anthropic-research/april-23-postmortem`, `platform/cookbook-misc-building-evals`, `anthropic-research/eval-awareness-browsecomp`, `platform/reduce-hallucinations`, `anthropic-research/building-effective-agents`, `platform/model-ids-and-versions`, `anthropic-research/building-strong-safety-evaluations`, `platform/managed-agents-define-outcomes`, `anthropic-alignment/bloom-auto-evals`, `anthropic-research/a-postmortem-of-three-recent-issues`, `platform/optimizing-for-cost-and-intelligence`, `platform/managed-agents-secure-deployment-monitoring`, `platform/customer-support-chat`, `platform/legal-summarization`, `platform/cache-diagnostics`
 
 - `ccdvp-reliability`: *(none yet)*
 

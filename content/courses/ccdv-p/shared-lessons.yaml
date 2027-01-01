@@ -3,12 +3,50 @@
 # `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
 schema_version: 1
 exam: ccdv-p
-shared_lessons: []
+shared_lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  - lesson_id: topic-5-3-lesson-1
+    topic_id: ccdvp-evaluation
+    display_order: 2
+    skills:
+      - ccdvp-evaluation-system-design
+      - ccdvp-llm-as-judge-engineering
+      - ccdvp-online-quality-measurement
+      - ccdvp-runtime-guardrail-systems
+    sentences:
+      - step: beat_1_uncalibrated_confidence_trap
+        home_says: "Matching scores to real accuracy is **calibration**."
+        this_exam_says: "Matching scores to real accuracy is one kind of **calibration**."
+      - step: beat_3_stratified_human_sampling
+        home_says: "That routine slice tracks ongoing error rates and catches new kinds of mistakes, even when the model sounds sure."
+        this_exam_says: "That routine slice tracks ongoing error rates inside the routine group and catches new kinds of mistakes, even when the model sounds sure; combine group rates by their true traffic shares for an overall rate."
+      - step: beat_4_targeted_audit_queues
+        home_says: "Turn your calibrated cutoffs into **targeted audit queues** that send the right work to humans while verified high-confidence fields run straight through."
+        this_exam_says: "Turn your calibrated cutoffs into **targeted audit queues** that send the right work to humans while verified high-confidence fields run straight through, except on high-stakes paths where policy always requires a person."
+      - step: beat_4_targeted_audit_queues
+        home_says: "If a county redesigns its property deed form, or your team edits a prompt or switches models, old cutoffs stop matching real accuracy. Keep stratified audits of high-confidence outputs running, and recalibrate review thresholds on fresh human-checked examples whenever accuracy shifts."
+        this_exam_says: "If a county redesigns its property deed form, a provider serving update shifts outputs under the same model ID, or your team edits a prompt or switches models, old cutoffs stop matching real accuracy. Keep stratified audits of high-confidence outputs running, and recalibrate review thresholds on fresh human-checked examples before a planned prompt or model change, and whenever accuracy shifts."
+
+  # Its Home Lesson comes with Architect Professional (#259). Activate this entry when that Lesson is here.
+  #check-the-judge# - lesson_id: ccarp-check-the-judge
+  #check-the-judge#   topic_id: ccdvp-evaluation
+  #check-the-judge#   display_order: 3
+  #check-the-judge#   skills:
+  #check-the-judge#     - ccdvp-llm-as-judge-engineering
+  #check-the-judge#   sentences:
+  #check-the-judge#     - step: beat_1_blind_human_labels
+  #check-the-judge#       home_says: "Before you trust its marks, compare them with marks from people, called **human labels**."
+  #check-the-judge#       this_exam_says: "Before you trust its marks, compare them with marks from people, called **human labels**. That's **calibration** too."
+  #check-the-judge#     - step: beat_1_blind_human_labels
+  #check-the-judge#       home_says: "A number that takes luck away is called **chance-corrected agreement**. One such number is *Cohen's kappa*."
+  #check-the-judge#       this_exam_says: "How well two markers agree is **inter-rater reliability**. *Cohen's kappa* measures it with luck taken away, called **chance-corrected agreement**."
+  #check-the-judge#     - step: beat_2_three_unfair_habits
+  #check-the-judge#       home_says: "- **Position bias**: the judge prefers an answer because of its place, often the first one."
+  #check-the-judge#       this_exam_says: "- **Position bias**, also called **position effect**: the judge prefers an answer because of its place, often the first one."
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
