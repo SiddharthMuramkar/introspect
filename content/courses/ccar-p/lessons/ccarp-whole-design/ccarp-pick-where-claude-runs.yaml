@@ -1,0 +1,274 @@
+lesson_id: ccarp-pick-where-claude-runs
+topic_id: ccarp-whole-design
+title: "Choose where Claude runs when a rule decides"
+learner_title: "Choose where Claude runs when a rule decides"
+slug: ccarp-pick-where-claude-runs
+display_order: 2
+is_lab: false
+learning_goal: >
+  Let a rule that you can't break pick the surface where Claude runs, then say which feature,
+  model, speed or money your team gives up for it.
+summary: >
+  Claude runs on several surfaces, and a different company runs each of them. A rule about the
+  company, the country or the storage of data removes surfaces first. Then you check what the
+  remaining surface and your agent runtime don't offer, and write that into the plan.
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+  - ccarp-architectural-controls-for-compliance-obligations
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-models-on-google-cloud-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-models-on-google-cloud-google-managed"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-microsoft-foundry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_where_operator_check
+  - ccarp_where_rule_lab
+  - ccarp_where_features_lab
+  - ccarp_where_tradeoffs_walkthrough
+
+quiz_asset_ids:
+  - ccarp_where_quiz_1
+  - ccarp_where_quiz_2
+  - ccarp_where_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_who_runs_each_surface
+    title: "Ask who runs each of the four surfaces"
+    target_concept: >
+      Anthropic runs the Claude API, Claude Platform on AWS, Claude Models on Google Cloud (Anthropic
+      managed) and Microsoft Foundry. AWS runs Amazon Bedrock, and Google runs Claude Models on Google
+      Cloud (Google managed). The company that runs Claude processes the data, and the company that
+      sends the bill can be another one. Each surface has its own way to keep work in one region.
+    exam_traps:
+      - "Taking the company that sends the bill for the company that processes the data"
+      - "Taking Claude Platform on AWS for another name of Amazon Bedrock"
+      - "Expecting Microsoft to process the data because the contract is with Azure"
+    check_goal: >
+      Learner reads a contract that allows one data processor and finds the one surface which that
+      company runs itself, although another option carries the same company's name.
+    asset_ids:
+      - ccarp_where_operator_check
+    pinned_source_refs:
+      - "platform/claude-platform-on-aws#claude-platform-on-aws-versus-amazon-bedrock"
+      - "platform/api-and-data-retention#frequently-asked-questions"
+      - "platform/claude-in-microsoft-foundry#hosting-options"
+    learner:
+      title: "Ask who runs each surface"
+      explain: |
+        Up to now, your app sent each request to Anthropic's own service, the **Claude API**. A service through which you reach Claude is a **deployment surface**. Cloud companies have such surfaces, too:
+
+        - **Amazon Bedrock**, in AWS
+        - **Google Cloud**, in two versions: one managed by Google (in the exam: Google Vertex AI), one by Anthropic
+        - **Microsoft Foundry**, in Azure
+
+        Some contracts have a **data residency** rule. It says where data may be handled and stored. Another rule can name the company. The company that handles data for you is the **data processor**.
+
+        For Claude, that is the company that runs the model. So ask two questions about each surface: who sends the bill, and who runs Claude there?
+      try_it: "Read the contract. Pick the surface that meets it, and click Check answer."
+      opener: "Take one surface at a time. Who sends the bill there, and who runs Claude?"
+      starters:
+        - "What does a data processor do, in simple words?"
+        - "Why does Google Cloud have two versions?"
+        - "Who processes my data on the Claude API?"
+
+  - beat_id: beat_2_residency_rule_first
+    title: "Let the hard residency rule pick the surface"
+    target_concept: >
+      A rule that can't be broken removes surfaces before features and price are compared. A rule about
+      the company picks the surface. A rule about the country picks the `inference_geo` setting on the
+      Claude API, or the endpoint on a cloud surface. Zero data retention is about how long data is
+      kept, so it moves nothing. When a rule leaves several surfaces open, features and price decide.
+    exam_traps:
+      - "Expecting a zero data retention agreement to keep the work in one country"
+      - "Expecting the US setting of the Claude API to make a cloud company the data processor"
+      - "Dropping Skills because the cloud surface can't load them through the API"
+    check_goal: >
+      Learner switches single facts so that the US setting, the cloud surface, and the cloud surface
+      with the Agent SDK become best, and sees that zero data retention changes nothing.
+    asset_ids:
+      - ccarp_where_rule_lab
+    pinned_source_refs:
+      - "platform/claude-platform-on-aws#claude-platform-on-aws-versus-amazon-bedrock"
+      - "platform/api-and-data-retention#frequently-asked-questions"
+      - "platform/claude-in-microsoft-foundry#hosting-options"
+      - "platform/data-residency#inference-geo"
+      - "platform/data-residency#pricing"
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+    learner:
+      title: "Let the strict rule choose first"
+      explain: |
+        A rule that you can't break comes before features and price. Ask what it is about: **who** may process the data, **where**, or **how long** it may be kept.
+
+        If it leaves several surfaces open, compare their features. Google's version, for example, can't load Skills that you upload through the API.
+
+        Two names to know:
+
+        - **`inference_geo`** is a setting in a request to the Claude API, also on Claude Platform on AWS. It says where *inference*, the model's work, happens: in any available region (`global`, the default) or only in the US (`us`).
+        - **Zero data retention** is an agreement that prompts and replies aren't kept once the reply is sent, except for legal or misuse reasons.
+      try_it: "Click the sentence that decides. Then do each task, one fact at a time."
+      opener: "Read the firm's five sentences first. Which of them could rule out a surface?"
+      starters:
+        - "What is inference, in simple words?"
+        - "How do I set `inference_geo` in a request?"
+        - "What can still be kept under zero data retention?"
+
+  - beat_id: beat_3_missing_features
+    title: "Check which features are missing on each surface"
+    target_concept: >
+      The surface that the rule allows can lack a model or a feature. Amazon Bedrock and Google Cloud
+      (Google managed) have no Message Batches API, no Files API, no code execution, no Skills through
+      the API and no MCP connector. Microsoft Foundry has no Message Batches API, and has Files, Skills
+      and code execution only when hosted on Anthropic. A part of your own can often replace the
+      feature, and then your team runs that part.
+    exam_traps:
+      - "Expecting each Claude feature on each surface because the model is the same"
+      - "Going back to a forbidden surface because it has the missing feature"
+      - "Taking the batch jobs of a cloud for Anthropic's Message Batches API"
+    check_goal: >
+      Learner starts with a plan whose features all work but which breaks the contract, and ends with a
+      plan that meets the contract and replaces the two features that the surface lacks.
+    asset_ids:
+      - ccarp_where_features_lab
+    pinned_source_refs:
+      - "platform/claude-in-amazon-bedrock#features-not-supported"
+      - "platform/claude-models-on-google-cloud-google-managed#features-not-supported"
+      - "platform/claude-in-microsoft-foundry#claude-features-not-supported-for-claude-in-microsoft-foundry"
+      - "platform/claude-in-microsoft-foundry#additional-features-not-supported-when-hosted-on-azure"
+      - "platform/api-and-data-retention#managed-agents-features"
+    learner:
+      title: "Check what the surface doesn't have"
+      explain: |
+        A surface can meet your rule and still lack a model or a feature that your plan needs. Its page in the docs lists both. Read that page before you promise anything.
+
+        Look for features that run on the provider's side, not in your code:
+
+        - the **Message Batches API**, for big jobs that can wait
+        - **Skills** that you upload through the API
+        - the **Files API**, which keeps files for later requests
+        - the **MCP connector**, which lets the API call an MCP server
+        - **code execution**, which runs Claude's code in a sandbox
+
+        Below, an insurer has its systems in AWS, and its small team knows no other cloud. By contract, only AWS may process its data.
+      try_it: "Pick your guess and click **Run**. Then change the plan until all four rows are right."
+      opener: "Pick your guess and click **Run** with the first plan. Which row did you not expect, and which setting explains it?"
+      starters:
+        - "Where do I find the list for a surface?"
+        - "What does the MCP connector do for me?"
+        - "Why do the surfaces have different features?"
+
+  - beat_id: beat_4_what_you_give_up
+    title: "State what the surface and runtime give up"
+    target_concept: >
+      Each choice of a surface or an agent runtime costs something: the US setting costs 1.1 times as
+      much and needs Claude 4.6 or later, a new container makes the user wait, Amazon Bedrock has no fast
+      mode, Google Cloud (Google managed) and Microsoft Foundry have no Managed Agents, and Managed
+      Agents hosted by Anthropic isn't covered by zero data retention or for HIPAA data. A good plan names these losses before the team decides.
+    exam_traps:
+      - "Expecting fast mode on a surface because the model is the same there"
+      - "Expecting an approval before each tool call to make up for stored health data"
+      - "Writing a plan that names no loss"
+    check_goal: >
+      Learner makes four decisions for a hospital group and finds the loss behind each: a slow start, a
+      missing fast mode, a runtime that the agreement doesn't cover, and a plan that hides all of this.
+    asset_ids:
+      - ccarp_where_tradeoffs_walkthrough
+    pinned_source_refs:
+      - "platform/data-residency#inference-geo"
+      - "platform/data-residency#pricing"
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+      - "platform/claude-in-amazon-bedrock#features-not-supported"
+      - "platform/claude-models-on-google-cloud-google-managed#features-not-supported"
+      - "platform/claude-in-microsoft-foundry#claude-features-not-supported-for-claude-in-microsoft-foundry"
+      - "platform/claude-in-microsoft-foundry#additional-features-not-supported-when-hosted-on-azure"
+      - "platform/api-and-data-retention#managed-agents-features"
+    learner:
+      title: "Say what the choice costs you"
+      explain: |
+        Each choice takes something away: a feature, a model, speed or money. For example, `inference_geo: "us"` costs more, needs Claude 4.6 or later, and can't move your requests to another country when the US is busy.
+
+        The **agent runtime**, or *harness*, is the program that runs the agent's loop, such as the Agent SDK or Managed Agents. Your surface can rule one out: Google's version and Foundry have no Managed Agents. And if each agent starts in a new **container**, a closed-off box like in Docker, users wait for the box: the **cold start**.
+
+        **HIPAA** is the US law that protects health data. On the Claude API, you need a HIPAA agreement with Anthropic, and it covers only some features.
+      try_it: "Help a hospital group finish its plan. Make each decision, and read what it leads to."
+      opener: "Before each decision, ask what the plan promises. Which part of the design could break that promise?"
+      starters:
+        - "What happens during a cold start?"
+        - "Is the Agent SDK an agent runtime?"
+        - "How do I find out which features HIPAA use allows?"
+
+checked_facts:
+  - id: who_processes_the_data
+    wrong_belief: "When AWS, Google or Microsoft sends the bill for Claude, that company also processes the data that Claude reads."
+    fact: "Anthropic processes the data that Claude reads on the Claude API, Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed) and Microsoft Foundry, while AWS does so on Amazon Bedrock and Google on Claude Models on Google Cloud (Google managed), no matter which company sends the bill."
+    sources:
+      - "platform/claude-platform-on-aws#claude-platform-on-aws-versus-amazon-bedrock"
+      - "platform/api-and-data-retention#frequently-asked-questions"
+      - "platform/claude-in-microsoft-foundry#hosting-options"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws#claude-platform-on-aws-vs-amazon-bedrock"
+    steps:
+      - beat_1_who_runs_each_surface
+      - beat_2_residency_rule_first
+  - id: where_is_not_how_long
+    wrong_belief: "A zero data retention agreement with Anthropic also keeps Claude's work in the US."
+    fact: "On the Claude API, `inference_geo` decides where Claude works on a request (`global` by default, or `us` for 1.1 times the price, on Claude 4.6 and later models), while a zero data retention agreement decides only how long prompts and replies are kept."
+    sources:
+      - "platform/data-residency#inference-geo"
+      - "platform/data-residency#pricing"
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/data-residency#inference-geo"
+    steps:
+      - beat_2_residency_rule_first
+      - beat_4_what_you_give_up
+  - id: what_a_surface_lacks
+    wrong_belief: "The model is the same on each surface, so Message Batches, Skills through the API and Managed Agents are available wherever you use Claude."
+    fact: "Amazon Bedrock and Claude Models on Google Cloud (Google managed) have no Message Batches API, Files API, code execution, Skills through the API or MCP connector, Microsoft Foundry has no Message Batches API and offers Files, Skills and code execution only when hosted on Anthropic, Google's version and Foundry have no Managed Agents, and zero data retention and HIPAA coverage leave out Managed Agents when Anthropic hosts it."
+    sources:
+      - "platform/claude-in-amazon-bedrock#features-not-supported"
+      - "platform/claude-models-on-google-cloud-google-managed#features-not-supported"
+      - "platform/claude-in-microsoft-foundry#claude-features-not-supported-for-claude-in-microsoft-foundry"
+      - "platform/claude-in-microsoft-foundry#additional-features-not-supported-when-hosted-on-azure"
+      - "platform/api-and-data-retention#managed-agents-features"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#features-not-supported"
+    steps:
+      - beat_3_missing_features
+      - beat_4_what_you_give_up

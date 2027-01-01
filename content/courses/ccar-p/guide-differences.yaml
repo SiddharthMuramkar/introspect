@@ -305,6 +305,50 @@ differences:
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  - id: ccarp-diff-google-cloud-surface
+    domain_id: ccarp-d1
+    exam_objective: ccarp-deployment-surface-and-agent-runtime-selection
+    situation: "Using Claude on Google Cloud"
+    exam_guide_says: "The surface is called Google Vertex AI."
+    today_says: "It is now Claude Models on Google Cloud (Google managed). Anthropic also runs the Claude API there itself."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_1_who_runs_each_surface
+    step_number: 1
+    doc_title: "Claude Models on Google Cloud"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/overview
+    doc_slug: platform/claude-models-on-google-cloud-overview
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-aws-surface
+    domain_id: ccarp-d1
+    exam_objective: ccarp-deployment-surface-and-agent-runtime-selection
+    situation: "Using Claude on AWS"
+    exam_guide_says: "The surface is Amazon Bedrock."
+    today_says: "There is also Claude Platform on AWS. Anthropic runs it, and you pay through AWS Marketplace."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_1_who_runs_each_surface
+    step_number: 1
+    doc_title: "Claude Platform on AWS"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
+    doc_slug: platform/claude-platform-on-aws
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-managed-agents-beta
+    domain_id: ccarp-d1
+    exam_objective: ccarp-deployment-surface-and-agent-runtime-selection
+    situation: "Choosing Claude Managed Agents"
+    exam_guide_says: "It is one of the agent runtimes."
+    today_says: "It is still in beta."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_4_what_you_give_up
+    step_number: 4
+    doc_title: "Claude Managed Agents overview"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+    doc_slug: platform/managed-agents-overview
+    checked_date: "2027-01-01"
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)

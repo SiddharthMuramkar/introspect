@@ -1,0 +1,70 @@
+asset_id: ccarp_where_quiz_2
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: concept_check
+title: "Quiz 2: Five Thousand Letters Each Night"
+check_id: chk_ccarp_where_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_missing_features
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-models-on-google-cloud-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-models-on-google-cloud-google-managed"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  Three questions: who may process the letters, which cloud can the team look after, and does that
+  surface have the API that the developer wants? An option must pass all three. The lower price is a
+  wish, and the other two are limits.
+prompt_markdown: >-
+  A law firm wants Claude to summarize 5,000 letters each night. Its client allows AWS and Google to
+  process them, but not Anthropic. The firm's systems are in Google Cloud, and its small team can't
+  look after a second cloud. A developer wants to use Anthropic's Message Batches API, because
+  batches are cheaper. Which plan works?
+options:
+  - option_id: opt_k2z6m8v5
+    label: "Google Cloud (Anthropic managed), with the Message Batches API"
+  - option_id: opt_x7d3q5j9
+    label: "Google Cloud (Google managed), with a queue of normal requests"
+  - option_id: opt_w4n9h6c3
+    label: "Amazon Bedrock, with the Message Batches API"
+  - option_id: opt_p8g2t4r7
+    label: "Amazon Bedrock, with a queue of normal requests"
+server_only:
+  correct_option_ids:
+    - opt_x7d3q5j9
+  per_option_rationales:
+    opt_k2z6m8v5: >
+      It's in the cloud that the team knows, and it has the API with the lower price. But Anthropic runs
+      Claude here and processes the letters, and the client doesn't allow that.
+    opt_x7d3q5j9: >
+      Google runs Claude here, and the client allows that. This surface doesn't have the Message
+      Batches API, so a queue sends the letters through the night. The firm has to look after the
+      queue, and it gives up Anthropic's lower price for batches.
+    opt_w4n9h6c3: >
+      AWS would process the letters, and the client allows that. But Bedrock doesn't have this API, so
+      the job fails with its first request. AWS would also be a second cloud for the team.
+    opt_p8g2t4r7: >
+      The client allows this, and the letters would be ready in the morning. But AWS is a second cloud
+      with its own access, limits and bills, and the small team can't look after that.
+  explanation_summary: >
+    The client's rule and the small team leave one surface. It lacks the API, so a part that the firm
+    runs itself has to do the work.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-models-on-google-cloud-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-models-on-google-cloud-google-managed"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-in-amazon-bedrock"
+      scope_constraint: standard

@@ -1,0 +1,68 @@
+asset_id: ccarp_pays_quiz_2
+lesson_id: ccarp-pay-for-what-helps
+widget_kind: concept_check
+title: "Quiz 2: Lost suitcases at the airport"
+check_id: chk_ccarp_pays_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_ceiling_or_wish
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+tutor_notes: >
+  The contract is a ceiling for each answer, so the slowest case decides. The agent is usually fast
+  enough, and that's the trap.
+prompt_markdown: >-
+  At an airport desk, Claude tells staff where a lost suitcase could be. The contract with the airlines
+  says that each answer must come within 10 seconds, and that Claude may cost $2,000 a month at most. The
+  airlines have one goal: as many right answers as possible. The table shows a test with real cases.
+  Which design do you take?
+code_language: markdown
+code_snippet: |
+  | Design          | Usual wait | Slowest wait | Right | Cost a month |
+  | --------------- | ---------- | ------------ | ----- | ------------ |
+  | One call        | 2 s        | 4 s          | 82%   | $200         |
+  | Two calls       | 5 s        | 9 s          | 91%   | $400         |
+  | One agent       | 8 s        | 31 s         | 97%   | $1,500       |
+  | Team of agents  | 25 s       | 80 s         | 98%   | $4,000       |
+options:
+  - option_id: opt_w2d7r4xn
+    label: "One call"
+  - option_id: opt_q9k5b3tc
+    label: "Two calls"
+  - option_id: opt_j6v8m2hy
+    label: "One agent"
+  - option_id: opt_s4f3z7pg
+    label: "Team of agents"
+server_only:
+  correct_option_ids:
+    - opt_q9k5b3tc
+  per_option_rationales:
+    opt_w2d7r4xn: >
+      It keeps both ceilings, and it's the cheapest. But nobody asked for the lowest cost. Two calls keep
+      both ceilings, too, and they give more right answers.
+    opt_q9k5b3tc: >
+      Its slowest answer takes 9 seconds, and $400 is far below $2,000. Of the two designs that keep both
+      ceilings, it has more right answers.
+    opt_j6v8m2hy: >
+      8 seconds looks good, but that's the usual wait. The contract speaks of each answer, and the slowest
+      one took 31 seconds. So the agent is out, even with 97%.
+    opt_s4f3z7pg: >
+      It has the most right answers, and it breaks both ceilings: 80 seconds and $4,000.
+  explanation_summary: >
+    The contract promises 10 seconds for each answer, so check the slowest one. One call and two calls
+    are left, and only then does the goal decide between them. The agent's better score doesn't count,
+    because a ceiling isn't weighed
+    against anything.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard

@@ -1,0 +1,65 @@
+asset_id: ccarp_pays_goal_check
+lesson_id: ccarp-pay-for-what-helps
+widget_kind: concept_check
+title: "Quick check: An elevator company's plan"
+check_id: chk_ccarp_pays_goal_check
+check_kind: single_choice
+covers_beat_id: beat_1_wish_to_number
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+tutor_notes: >
+  The tempting line is the test score, because it has a start, a target and a date. Ask what changes
+  in the office if only that line comes true. Don't name the right line before the Learner answers. A
+  test score is still needed: it decides if the drafts are good enough to go live.
+prompt_markdown: >-
+  An elevator company writes an offer for each repair. Staff read the customer's message, look up the
+  parts and write the text. The director says: "The office should work more efficiently." So Claude
+  will write a first draft. Your plan for June has four lines, and all four come true. Which line
+  tells the director that the office works more efficiently?
+options:
+  - option_id: opt_r4k8w2mz
+    label: "The assistant reads photos, looks up spare parts and writes in 12 languages"
+  - option_id: opt_j7c3t9xb
+    label: "Claude gets 95% of the drafts in our test right, up from 88% in January"
+  - option_id: opt_v2n6h5qd
+    label: "Staff need 9 minutes of work for one offer, down from 14 minutes in January"
+  - option_id: opt_y9f4p7sg
+    label: "Customers get better offers in less time, and staff have more time for them"
+server_only:
+  correct_option_ids:
+    - opt_v2n6h5qd
+  per_option_rationales:
+    opt_r4k8w2mz: >
+      This is a list of features. All three can work well while staff still need 14 minutes for each
+      offer. And nobody asked for 12 languages.
+    opt_j7c3t9xb: >
+      This is a test score, even with a start and a target. It tells you if Claude's drafts are good
+      enough to use. But if staff still look up each part themselves, the office saves nothing, and
+      the score is 95% anyway.
+    opt_v2n6h5qd: >
+      It counts something the company pays for, staff time, for each offer. It has a start and a
+      target. So in June, you measure again, and nobody has to argue about the result.
+    opt_y9f4p7sg: >
+      This is a promise without a number. How much better, and how much less time? In June, one half of
+      the meeting says that it came true, and the other half says that it didn't.
+  explanation_summary: >
+    "More efficient" turned into minutes of staff time for each offer, from 14 to 9 by June. The test
+    score still has a job: it says if the drafts are good enough to go live. It doesn't say what the
+    company gets from them.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard

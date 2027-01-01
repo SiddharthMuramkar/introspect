@@ -63,6 +63,12 @@ lessons:
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  # Position 2: ccarp-pick-where-claude-runs
+  - lessons/ccarp-whole-design/ccarp-pick-where-claude-runs.yaml
+  # Position 3: ccarp-find-what-breaks-first
+  - lessons/ccarp-whole-design/ccarp-find-what-breaks-first.yaml
+  # Position 4: ccarp-pay-for-what-helps
+  - lessons/ccarp-whole-design/ccarp-pay-for-what-helps.yaml
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
@@ -285,6 +291,39 @@ widget_assets:
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  # ccarp-pick-where-claude-runs
+  - assets/ccarp-whole-design/ccarp_where_operator_check.yaml
+  - assets/ccarp-whole-design/ccarp_where_rule_lab.yaml
+  - assets/ccarp-whole-design/ccarp_where_features_lab.yaml
+  - assets/ccarp-whole-design/ccarp_where_tradeoffs_walkthrough.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_1.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_2.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_3.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_1_twin.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_2_twin.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_3_twin.yaml
+  # ccarp-find-what-breaks-first
+  - assets/ccarp-whole-design/ccarp_breaks_promises_walkthrough.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_sale_lab.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_trust_walkthrough.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_swap_check.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_1.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_2.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_3.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_1_twin.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_2_twin.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_3_twin.yaml
+  # ccarp-pay-for-what-helps
+  - assets/ccarp-whole-design/ccarp_pays_goal_check.yaml
+  - assets/ccarp-whole-design/ccarp_pays_ceiling_walkthrough.yaml
+  - assets/ccarp-whole-design/ccarp_pays_design_lab.yaml
+  - assets/ccarp-whole-design/ccarp_pays_feature_check.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_1.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_2.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_3.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_1_twin.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_2_twin.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_3_twin.yaml
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)

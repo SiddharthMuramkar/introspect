@@ -1,0 +1,174 @@
+asset_id: ccarp_where_features_lab
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: what_if_lab
+title: "An insurer's plan: one contract, two features"
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-models-on-google-cloud-google-managed"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-microsoft-foundry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+tutor_notes: >
+  Let the learner run the first plan before you say anything about it. Three of its four rows are
+  right, and the one that fails is the contract. Don't name the setting that fixes a row. If asked:
+  Message Batches also runs on Claude Platform on AWS and on Google Cloud (Anthropic managed), and
+  Foundry offers Skills through the API when it's hosted on Anthropic. Most batches end within an hour,
+  a batch expires after 24 hours, and no finish time is promised. These reports can wait a day, so that
+  is fine. With a fixed time in the morning, it wouldn't be. Bedrock has batch jobs of its own for
+  some models, with another API and other files than Anthropic's. Managed Agents on Bedrock reads
+  Skills from folders, for example in Amazon S3, but there is no Skills API there, either.
+lab:
+  form: guess_and_run
+  goal: "Meet the contract, and keep the Skills and the nightly reports, which can wait a day."
+  controls:
+    - type: options
+      id: surface
+      label: "Surface"
+      start: claude_api
+      options:
+        - { id: claude_api, label: "Claude API" }
+        - { id: bedrock, label: "Amazon Bedrock" }
+        - { id: google_cloud, label: "Google Cloud (Google managed)" }
+        - { id: foundry, label: "Microsoft Foundry (hosted on Azure)" }
+    - type: options
+      id: nightly
+      label: "Nightly reports"
+      start: message_batches
+      options:
+        - { id: message_batches, label: "Anthropic's Message Batches API" }
+        - { id: aws_queue, label: "A queue or batch job in AWS" }
+    - type: options
+      id: skills
+      label: "Skills"
+      start: skills_api
+      options:
+        - { id: skills_api, label: "Uploaded through the API" }
+        - { id: local_files, label: "Local files, read by the Agent SDK" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_four, label: "All 4 rows are right" }
+      - { id: three, label: "3 of 4 rows are right" }
+      - { id: two_or_fewer, label: "2 rows or fewer are right" }
+  rows:
+    - id: aws_only
+      title: "Only AWS processes the data"
+      outcomes:
+        - when: { surface: claude_api }
+          right: false
+          text: "Anthropic runs Claude here, so Anthropic processes the data. The contract doesn't allow that."
+        - when: { surface: bedrock }
+          right: true
+          text: "AWS runs Claude here, so AWS processes the data."
+        - when: { surface: google_cloud }
+          right: false
+          text: "Google runs Claude here, so Google processes the data. The contract doesn't allow that."
+        - when: { surface: foundry }
+          right: false
+          text: "Anthropic runs Claude here, on Azure's computers. The contract doesn't allow that."
+    - id: reports_ready
+      title: "The nightly reports get written"
+      outcomes:
+        - when: { nightly: message_batches, surface: claude_api }
+          right: true
+          text: "Most batches end within an hour. One can take up to 24 hours, and these reports can wait that long."
+        - when: { nightly: message_batches, surface: bedrock }
+          right: false
+          text: "Bedrock doesn't have Anthropic's Message Batches API, so the first request fails."
+        - when: { nightly: message_batches, surface: google_cloud }
+          right: false
+          text: "Google's version doesn't have Anthropic's Message Batches API, so the first request fails."
+        - when: { nightly: message_batches, surface: foundry }
+          right: false
+          text: "Foundry doesn't have Anthropic's Message Batches API, so the first request fails."
+        - when: { nightly: aws_queue, surface: claude_api }
+          right: true
+          text: "A queue in AWS sends the requests to the Claude API during the night, at the normal price."
+        - when: { nightly: aws_queue, surface: bedrock }
+          right: true
+          text: "A queue in AWS sends the requests to Bedrock during the night. For some models, Bedrock also has batch jobs of its own."
+        - when: { nightly: aws_queue, surface: google_cloud }
+          right: true
+          text: "A queue in AWS sends the requests to Google Cloud during the night."
+        - when: { nightly: aws_queue, surface: foundry }
+          right: true
+          text: "A queue in AWS sends the requests to Azure during the night."
+    - id: skills_load
+      title: "The Skills load"
+      outcomes:
+        - when: { skills: skills_api, surface: claude_api }
+          right: true
+          text: "The team uploads each Skill once. The Claude API loads it when a request names it."
+        - when: { skills: skills_api, surface: bedrock }
+          right: false
+          text: "Bedrock doesn't offer Skills through the API, so there is no place to upload them."
+        - when: { skills: skills_api, surface: google_cloud }
+          right: false
+          text: "Google's version doesn't offer Skills through the API, so there is no place to upload them."
+        - when: { skills: skills_api, surface: foundry }
+          right: false
+          text: "Foundry offers Skills through the API only when it's hosted on Anthropic, not on Azure."
+        - when: { skills: local_files }
+          right: true
+          text: "The Agent SDK runs on the team's server and reads the Skills from files there. It works with each of the four surfaces."
+    - id: team_work
+      title: "The small team can look after it"
+      outcomes:
+        - when: { surface: [claude_api, bedrock], nightly: message_batches, skills: skills_api }
+          right: true
+          text: "The team has no extra part to run."
+        - when: { surface: [claude_api, bedrock], nightly: aws_queue, skills: skills_api }
+          right: true
+          text: "The team runs one extra part, the queue. It's in AWS, which the team knows."
+        - when: { surface: [claude_api, bedrock], nightly: message_batches, skills: local_files }
+          right: true
+          text: "The team runs one extra part, a server for the Agent SDK. It's in AWS, which the team knows."
+        - when: { surface: [claude_api, bedrock], nightly: aws_queue, skills: local_files }
+          right: true
+          text: "The team runs two extra parts, a queue and a server for the Agent SDK. Both are in AWS, which the team knows."
+        - when: { surface: google_cloud }
+          right: false
+          text: "The team knows only AWS. Here, it also has to look after access, limits and bills in Google Cloud."
+        - when: { surface: foundry }
+          right: false
+          text: "The team knows only AWS. Here, it also has to look after access, limits and bills in Azure."
+  results:
+    - when: { aws_only: true, reports_ready: true, skills_load: true }
+      line: "4 of 4 rows are right."
+      why: "Bedrock meets the contract but lacks two features. Two parts that the team runs in AWS do their work, and that is the price of the rule."
+    - when: { aws_only: true, reports_ready: true, skills_load: false }
+      line: "3 of 4 rows are right."
+      why: "The contract is met, and the reports work. But Bedrock has no place for uploaded Skills."
+    - when: { aws_only: true, reports_ready: false, skills_load: true }
+      line: "3 of 4 rows are right."
+      why: "The contract is met, and the Skills load. But the reports wait for an API that Bedrock doesn't have."
+    - when: { aws_only: true, reports_ready: false, skills_load: false }
+      line: "2 of 4 rows are right."
+      why: "The contract is met. But the plan uses two features of the Claude API that Bedrock doesn't have."
+    - when: { aws_only: false, team_work: true }
+      line: "3 of 4 rows are right."
+      why: "All the features work, but Anthropic processes the data. No feature can make up for a broken contract."
+    - when: { aws_only: false, team_work: false, reports_ready: true, skills_load: true }
+      line: "2 of 4 rows are right."
+      why: "The reports and the Skills work. But the contract doesn't allow this surface, and the team doesn't know its cloud."
+    - when: { aws_only: false, team_work: false, reports_ready: true, skills_load: false }
+      line: "1 of 4 rows is right."
+      why: "Only the reports work. The contract doesn't allow this surface, and it has no place for uploaded Skills."
+    - when: { aws_only: false, team_work: false, reports_ready: false, skills_load: true }
+      line: "1 of 4 rows is right."
+      why: "Only the Skills work. The contract doesn't allow this surface, and it has no Message Batches API."
+    - when: { aws_only: false, team_work: false, reports_ready: false, skills_load: false }
+      line: "None of the 4 rows is right."
+      why: "The contract doesn't allow this surface, both features are missing, and the team doesn't know its cloud."

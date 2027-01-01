@@ -1,0 +1,62 @@
+asset_id: ccarp_breaks_swap_check
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: concept_check
+title: "A new model on Monday, the old one on Tuesday"
+check_id: chk_ccarp_breaks_swap_check
+check_kind: single_choice
+covers_beat_id: beat_4_change_one_part
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - ref_type: section_key
+    ref_value: "anthropic-research/managed-agents#decouple-the-brain-from-the-hands"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Have the learner play both days for each design: what changes on Monday, and what is in the way on
+  Tuesday. The design with its own data format per version is the one that learners miss, because Monday
+  goes well. Don't mention the saved trips before the learner has answered.
+prompt_markdown: >-
+  A travel desk's app uses Claude for five steps, from reading the email to checking the offer. On
+  Monday, the team wants to start a new version of one step, the writing, with another model. If the
+  offers get worse, it wants to go back to the old version on Tuesday and finish the trips that are
+  still open. In which design do
+  both days work?
+options:
+  - option_id: opt_k7r2m9w4
+    label: "All steps share one prompt and one call, and one settings file names the model"
+  - option_id: opt_b5x8n3t6
+    label: "Each step has its own prompt, and all steps share one model, named in twelve files"
+  - option_id: opt_v4q9h2z7
+    label: "Each step has its own model setting, and each version saves open trips in its own format"
+  - option_id: opt_d8c3j6p5
+    label: "Each step has its own model setting, and all versions save open trips in one format"
+server_only:
+  correct_option_ids:
+    - opt_d8c3j6p5
+  per_option_rationales:
+    opt_k7r2m9w4: >
+      The settings file makes the change quick, but one call does all five steps. So the new model also
+      reads the emails and checks the offers. If something gets worse, you can't tell which step it was.
+    opt_b5x8n3t6: >
+      The prompts are apart, but the model isn't. The writing can't get a new model alone: all five
+      steps change together. And if somebody misses one of the twelve files, two models are mixed.
+    opt_v4q9h2z7: >
+      Monday goes well. On Tuesday, the old version can't read the trips that were saved on Monday.
+      A way back has to work for the saved data too.
+    opt_d8c3j6p5: >
+      One setting changes on Monday and changes back on Tuesday, and each version can read the open
+      trips. Save the model's name with each offer too. Then you can see which version wrote which offer.
+  explanation_summary: >
+    To change one part, you need its own prompt, its own setting in one place and a data format that the
+    other versions can read. Play the way back in your head before you start, because that is the day
+    when you need it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/managed-agents#decouple-the-brain-from-the-hands"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/multi-agent-research-system#production-reliability-and-engineering-challenges"
+      scope_constraint: standard

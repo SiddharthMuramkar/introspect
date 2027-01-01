@@ -694,6 +694,113 @@ entries:
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  - id: ccarp-word-agent-runtime
+    word: "agent runtime"
+    plain_sentence: "The program that runs the agent's loop."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_4_what_you_give_up
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/overview
+
+  - id: ccarp-word-data-residency
+    word: "data residency"
+    plain_sentence: "The rule about where data is handled and stored."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_1_who_runs_each_surface
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
+
+  - id: ccarp-word-deployment-surface
+    word: "deployment surface"
+    plain_sentence: "The service through which you reach Claude."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_1_who_runs_each_surface
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
+
+  - id: ccarp-word-feedback
+    word: "feedback"
+    plain_sentence: "The way back from mistakes in use to a better version."
+    lesson_id: ccarp-find-what-breaks-first
+    lesson_title: "Find the part that gives way first"
+    beat_id: beat_1_follow_to_the_end
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccarp-word-maintainability
+    word: "maintainability"
+    plain_sentence: "One part can be changed without breaking the others."
+    lesson_id: ccarp-find-what-breaks-first
+    lesson_title: "Find the part that gives way first"
+    beat_id: beat_4_change_one_part
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/managed-agents
+
+  - id: ccarp-word-scalability
+    word: "scalability"
+    plain_sentence: "The design still works when much more traffic comes."
+    lesson_id: ccarp-find-what-breaks-first
+    lesson_title: "Find the part that gives way first"
+    beat_id: beat_2_first_to_overflow
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+
+  - id: ccarp-word-sla-ceiling
+    word: "SLA ceiling"
+    plain_sentence: "The longest wait that the agreement allows."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_2_ceiling_or_wish
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  - id: ccarp-word-solution-cost
+    word: "solution cost"
+    plain_sentence: "What each finished case costs, staff time included."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_2_ceiling_or_wish
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  - id: ccarp-word-trade-off
+    word: "trade-off"
+    plain_sentence: "What you give up for what you gain."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_3_design_moves_number
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccarp-word-trust-condition
+    word: "trust condition"
+    plain_sentence: "What the design takes on trust about a caller, a text or a store."
+    lesson_id: ccarp-find-what-breaks-first
+    lesson_title: "Find the part that gives way first"
+    beat_id: beat_3_trusts_too_much
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  - id: ccarp-word-value-pillar
+    word: "value pillar"
+    plain_sentence: "A goal the business has named, such as less staff time or lower cost."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_1_wish_to_number
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents
+
+  - id: ccarp-word-zero-data-retention
+    word: "zero data retention"
+    plain_sentence: "An agreement that prompts and replies aren't kept once the reply is sent, except for legal or misuse reasons."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_2_residency_rule_first
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
