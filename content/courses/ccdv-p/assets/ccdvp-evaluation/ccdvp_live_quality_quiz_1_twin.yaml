@@ -4,7 +4,7 @@ widget_kind: concept_check
 title: "Twin 1: One Afternoon in a Seed Shop"
 check_id: chk_ccdvp_live_quality_quiz_1_twin
 check_kind: single_choice
-covers_beat_id: beat_1_pick_the_method
+covers_beat_id: beat_2_grade_a_sample
 twin_of_asset_id: ccdvp_live_quality_quiz_1
 task_statement_ids:
   - ccdvp-online-quality-measurement
@@ -30,7 +30,7 @@ options:
   - option_id: opt_q2h6s5bt
     label: "Read the 90 answers that got a thumbs-down last week"
   - option_id: opt_j9w4f7rm
-    label: "Run an A/B test against the old version until the evening"
+    label: "Read 45 answers with a thumbs-down and 45 that were picked by chance"
 server_only:
   correct_option_ids:
     - opt_q2h6s5bt
@@ -38,7 +38,7 @@ server_only:
     opt_n4c8y2wf: "About 93 of 100 answers are right. So the team would find only about 6 wrong ones."
     opt_d7p3k9xv: "The live version passed these cases before the release. So they mostly show what works already."
     opt_q2h6s5bt: "Customers who click have mostly seen a real problem. So there are far more wrong answers here than in a random sample."
-    opt_j9w4f7rm: "A few hours are too short, and the test only compares two versions. It doesn't show you which answers are wrong."
+    opt_j9w4f7rm: "Only about 3 of the 45 random answers are wrong, so they take half of the time and find little. They would show the share, but the team knows it already."
   explanation_summary: >-
     One fact decides: the team doesn't need a share, because it has one. It needs wrong answers.
     Clicks on thumbs-down lead to them quickly. They just can't tell you how good all the answers

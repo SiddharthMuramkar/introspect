@@ -1,7 +1,7 @@
 asset_id: ccdvp_live_quality_quiz_3
 lesson_id: ccdvp-measure-live-quality
 widget_kind: concept_check
-title: "Quiz 3: Guests at the Theater Door"
+title: "Quiz 3: A Truck at the Wrong House"
 check_id: chk_ccdvp_live_quality_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_4_measure_by_job
@@ -12,41 +12,41 @@ source_refs:
     ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "anthropic-research/multi-agent-research-system"
+    ref_value: "platform/develop-tests"
     scope_constraint: standard
 tutor_notes: >-
-  The assistant changes orders, so the result is in the ticket system. The chats look fine, so a
-  judge that reads the chats can't see the fault. Let the Learner ask where the wrong date would
-  show.
+  The app reads facts from a text, so each field has one right value. An average, or one grade for the
+  whole order, hides which field goes wrong. Let the Learner ask what the team would repair after
+  reading each number. Field by field is good practice, not a rule from an official page.
 prompt_markdown: >-
-  A theater's assistant moves tickets to another evening. It reads the new date from the guest's
-  message and changes the order in the ticket system. In the chats, everything looks fine. But on
-  some evenings, guests stand at the door with a ticket for the wrong date. Which number shows best
-  how well the assistant does this job?
+  A moving company's app reads customers' emails and fills in an order form with five fields: name,
+  old address, new address, floor and date. In a check of 200 orders, 97% of all fields were right.
+  Still, every week, a truck goes to the wrong house or comes on the wrong day. Which number helps
+  the team most to decide what to repair?
 options:
   - option_id: opt_m8t4c6vx
-    label: "How often guests get to the end of the chat without a colleague"
+    label: "How often each single field is right"
   - option_id: opt_w3p7z2kh
-    label: "How often the date in the order is the date that the guest wanted"
+    label: "How often all five fields of an order are right"
   - option_id: opt_k6n9b5fd
-    label: "How often a judge finds the answers in the chat clear, correct and polite"
+    label: "How often an order has no empty field and no wrong format"
   - option_id: opt_x2s5g8rj
-    label: "How often guests click thumbs-up or say thanks"
+    label: "How often customers confirm the order without a change"
 server_only:
   correct_option_ids:
-    - opt_w3p7z2kh
+    - opt_m8t4c6vx
   per_option_rationales:
-    opt_m8t4c6vx: "A chat can end without help and leave a wrong date in the order. The guest notices it at the door."
-    opt_w3p7z2kh: "This looks at the order, not at the chat. It finds the wrong tickets before a guest stands at the door."
-    opt_k6n9b5fd: "The judge reads the chat, and there everything looks fine. It doesn't see the order in the ticket system."
-    opt_x2s5g8rj: "Guests say thanks for the message. At that moment, they don't know yet that the order has the wrong date."
+    opt_m8t4c6vx: "It shows the weak field. With 97% on average, the name can always be right, and the new address still wrong in 1 of 10 orders."
+    opt_w3p7z2kh: "This shows how many orders have a mistake. But is it an address, the floor or the date? The team still doesn't know where to start."
+    opt_k6n9b5fd: "A wrong address can have the right format, and the field isn't empty. So this number counts it as fine."
+    opt_x2s5g8rj: "Many customers confirm without reading. Then the wrong address stays in the order, and this number still looks good."
   explanation_summary: >-
-    The assistant's job is a changed order. So look at the order in the ticket system, and check the
-    field that matters. Chats, thanks and clicks only show how the talk went.
+    This app reads facts from a text, so each field has one right value. Compare field by field with
+    the email. One average, or one grade for the whole order, hides which field goes wrong.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "anthropic-research/multi-agent-research-system"
+      ref_value: "platform/develop-tests"
       scope_constraint: standard

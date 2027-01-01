@@ -42,7 +42,7 @@ differences:
     exam_objective: ccdvp-online-quality-measurement
     situation: "Comparing two versions on live traffic"
     exam_guide_says: "A/B testing is one way to measure live quality."
-    today_says: "An A/B test can take weeks and needs enough traffic. It says little about the reason."
+    today_says: "An A/B test can take weeks and needs enough traffic. To find the reason, you also have to read the chats."
     lesson_id: ccdvp-measure-live-quality
     lesson_title: "Measure if live answers really got better"
     beat_id: beat_3_split_by_chance

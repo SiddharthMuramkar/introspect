@@ -12,18 +12,21 @@ source_refs:
     ref_value: "anthropic-research/statistical-approach-to-model-evals"
     scope_constraint: standard
 tutor_notes: >
-  The opening looks like a clear win: 66% against 55% with 1,400 customers each. But the week with the
-  old prompt had a day on which the bank's app was broken, so the two weeks can't be compared. Only
-  the split by customer, two weeks and solved cases with limits keep all four rows right. Guide the
-  Learner to the first row and ask what else was different. Before they find it, don't name the
-  winning settings. By message: most cases get help from both prompts, so the gap belongs to neither.
-  All numbers are examples. With 100 customers each, 66% against 60% is less than 1 standard error,
-  and with 1,400 each it's more than 3. If asked how long a real test takes: Anthropic's article says
-  days or weeks, and it needs enough traffic. The article also says that an A/B test tells little
-  about the reason, so read some chats as well.
+  The test covers only chats about blocked cards, about 200 customers a day, not all 40,000 chats a
+  week. The opening looks like a clear win: 66% against 55% with 1,400 customers each. But the week
+  with the old prompt had a day on which the bank's app was broken, so the two weeks can't be
+  compared. Only the split by customer, two weeks and solved cases with limits keep all four rows
+  right. Guide the Learner to the first row and ask what else was different. Before they find it,
+  don't name the winning settings. By message: most cases get help from both prompts, so the gap
+  belongs to neither. All numbers are examples. With 100 customers each, 66% against 60% is less
+  than 1 standard error, and with 1,400 each it's more than 3. If asked how long a real test takes:
+  Anthropic's article says days or weeks, and it needs enough traffic. The article also says that an
+  A/B test tells little about the reason, so read some chats as well. The split by customer, a
+  number named before the start and limits for cost and complaints are normal test practice, not
+  rules from that article.
 lab:
   form: guess_and_run
-  goal: "Find a test after which the bank can say: the new prompt is better. (All numbers are examples.)"
+  goal: "Find a test that the bank can trust: all four rows are right. (All numbers are examples.)"
   controls:
     - type: options
       id: who
@@ -31,8 +34,8 @@ lab:
       start: in_turn
       options:
         - { id: in_turn, label: "Everybody: first the old one, then the new one" }
-        - { id: message, label: "Each message gets one of the two by chance" }
         - { id: customer, label: "Each customer gets one of the two by chance" }
+        - { id: message, label: "Each message gets one of the two by chance" }
     - type: options
       id: days
       label: "How long does the test run?"
@@ -60,7 +63,7 @@ lab:
       outcomes:
         - when: { who: in_turn, days: one_day }
           right: false
-          text: "No. In the morning, people ask other things than in the afternoon."
+          text: "No. In the morning, other customers write than in the afternoon."
         - when: { who: in_turn, days: two_weeks }
           right: false
           text: "No. In the first week, the bank's app was broken for a day."
@@ -71,35 +74,35 @@ lab:
           right: true
           text: "Yes. Both prompts run on the same days, each with its own customers."
     - id: luck
-      title: "Could the gap be luck?"
+      title: "Is the gap too big to be luck?"
       outcomes:
         - when: { who: message }
           right: false
           text: "You can't tell. Most cases belong to both prompts."
         - when: { who: [in_turn, customer], days: one_day, decides: thumbs }
           right: false
-          text: "Yes. It's 3 clicks against 2, from 100 customers each."
+          text: "No. It's 3 clicks against 2, from 100 customers each."
         - when: { who: [in_turn, customer], days: one_day, decides: [solved, solved_limits] }
           right: false
-          text: "Yes. It's 66 solved cases against 60, from 100 customers each."
+          text: "No. It's 66 solved cases against 60, from 100 customers each."
         - when: { who: [in_turn, customer], days: two_weeks, decides: thumbs }
           right: false
-          text: "Yes. It's 38 clicks against 35, from 1,400 customers each."
+          text: "No. It's 38 clicks against 35, from 1,400 customers each."
         - when: { who: in_turn, days: two_weeks, decides: [solved, solved_limits] }
           right: true
-          text: "Hardly. It's 924 solved cases against 770, from 1,400 customers each."
+          text: "Yes, most likely. It's 924 solved cases against 770, from 1,400 customers each."
         - when: { who: customer, days: two_weeks, decides: [solved, solved_limits] }
           right: true
-          text: "Hardly. It's 924 solved cases against 840, from 1,400 customers each."
+          text: "Yes, most likely. It's 924 solved cases against 840, from 1,400 customers each."
     - id: price
-      title: "Would you notice higher costs or more complaints?"
+      title: "Does the test look at costs and complaints?"
       outcomes:
         - when: { decides: [thumbs, solved] }
           right: false
           text: "No. The number that decides doesn't show them."
         - when: { decides: solved_limits }
           right: true
-          text: "Yes. Both have a limit, and both stayed below it."
+          text: "Yes. Both have a limit that the bank set before the start."
     - id: verdict
       title: "What can the bank say?"
       outcomes:
@@ -124,7 +127,7 @@ lab:
   results:
     - when: { who: in_turn, days: one_day }
       line: "The bank can't tell yet."
-      why: "The old prompt ran in the morning, and the new one in the afternoon. So a gap can come from the questions, not from the prompt. And 100 customers for each prompt are few."
+      why: "The old prompt ran in the morning, and the new one in the afternoon. So a gap can come from the customers, not from the prompt. And 100 customers for each prompt are few."
     - when: { who: in_turn, days: two_weeks, decides: thumbs }
       line: "The bank can't tell yet."
       why: "The two weeks were different: in the first one, the bank's app was broken for a day. And only about 3 of 100 customers click thumbs-up. Nobody knows what the others think."
@@ -133,10 +136,10 @@ lab:
       why: "It's 66% against 55%. But in the week with the old prompt, the bank's app was broken for a day, and many cases couldn't be solved with any prompt. So how much of the gap comes from the new prompt?"
     - when: { who: message }
       line: "The bank can't tell yet."
-      why: "Most customers send several messages for one case, so both prompts work on it. If the case gets solved, which prompt did it? More time doesn't change that."
+      why: "Most customers send several messages for one case, so both prompts work on it. If the case gets solved, which prompt did it? More time doesn't help. This split only works if each message is a case of its own."
     - when: { who: customer, days: one_day, decides: thumbs }
       line: "The bank can't tell yet."
-      why: "The comparison is fair. But in one day, only 5 of 200 customers click thumbs-up. One more click could turn the result."
+      why: "The comparison is fair. But in one day, only 5 of 200 customers click thumbs-up. One more click for the old prompt, and it's 3 against 3."
     - when: { who: customer, days: one_day, decides: [solved, solved_limits] }
       line: "The bank can't tell yet."
       why: "The comparison is fair. But with 100 customers for each prompt, a gap of 6 cases often comes from luck. You could see it even if both groups had the same prompt."
@@ -148,5 +151,5 @@ lab:
       why: "The gap is real: 66% against 60%. But maybe the new prompt writes answers that cost twice as much, or it makes more people angry. This test doesn't look at that."
     - when: { who: customer, days: two_weeks, decides: solved_limits }
       line: "The new prompt is better, and the bank can show it."
-      why: "Both prompts ran on the same days, each customer had one of them, and with 2,800 customers, 66% against 60% is hardly luck. Costs and complaints stayed below their limits."
+      why: "Both prompts ran on the same days, each customer had one of them, and with 2,800 customers, 66% against 60% is hardly luck. After one day, the same gap could have been luck. Costs and complaints stayed below their limits."
       note: "The test doesn't say why the new prompt is better. To find out, read some of the chats."

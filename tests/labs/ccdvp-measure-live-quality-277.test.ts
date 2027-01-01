@@ -105,7 +105,7 @@ describe('ccdvp_live_quality_split_lab: 3 × 2 × 3 = 18 combinations', () => {
           if (who === 'message') {
             expect(rows.luck.text, label).toMatch(/^You can't tell\./);
           } else {
-            expect(rows.luck.text, label).toMatch(clear ? /^Hardly\./ : /^Yes\./);
+            expect(rows.luck.text, label).toMatch(clear ? /^Yes, most likely\./ : /^No\./);
             expect(rows.luck.text, label).toContain(
               `It's ${b} ${decides === 'thumbs' ? 'clicks' : 'solved cases'} against ${a}, ` +
                 `from ${each.toLocaleString('en-US')} customers each.`
@@ -156,9 +156,9 @@ describe('the numbers around the lab', () => {
     return `${choice.label} ${choice.consequence_markdown} ${choice.tradeoff_note}`.replace(/\s+/g, ' ');
   };
 
-  it('adds up the 400 places in both decisions of Step 2', () => {
+  it('adds up the 400 chats in both decisions of Step 2', () => {
     const [places, rate] = walkthrough('ccdvp_live_quality_sample_walk');
-    // More flagged chats than places: nothing is left for chance
+    // More flagged chats than the team can grade: nothing is left for chance
     expect(1100).toBeGreaterThan(400);
     expect(textOf(places, 'flagged_first')).toContain('300 of them got a bad answer');
     // The same rates in both samples: 92% good at random, 3 of 4 bad among the flagged chats
@@ -172,7 +172,10 @@ describe('the numbers around the lab', () => {
     const payments = 9000 * 0.95;
     const cancellations = 1000 * 0.6;
     expect([payments, cancellations, payments + cancellations]).toEqual([8550, 600, 9150]);
-    expect(textOf(rate, 'weighted')).toContain(`${(100 * 9150) / 10000}%, because 9,150`);
+    expect(textOf(rate, 'weighted')).toContain(`${(100 * 9150) / 10000}%, because payments`);
+    expect(textOf(rate, 'weighted')).toContain('9,150 of 10,000');
+    expect(textOf(rate, 'weighted')).toContain('nine times as often');
+    expect(9000 / 1000).toBe(9);
     expect(textOf(rate, 'plain_count')).toContain(`${(100 * (95 + 60)) / 200}%, because 155`);
     expect(textOf(rate, 'plain_count')).toContain('five times too much');
     expect(100 / 200 / (1000 / 10000)).toBe(5);
@@ -180,13 +183,29 @@ describe('the numbers around the lab', () => {
   });
 
   it('keeps the shares in Steps 1 and 4 and in the quiz true', () => {
+    const quizText = (assetId: string) => {
+      const asset = load(assetId);
+      if (asset.widget_kind !== 'concept_check') throw new Error('not a question');
+      return JSON.stringify(asset);
+    };
     // Step 1: 40 questions a week, half of them for each version, four weeks
     expect((40 * 4) / 2).toBe(80);
+    // Step 3: 200 customers a day for two weeks
+    expect(DAYS.one_day * 14).toBe(DAYS.two_weeks);
     // Step 4: 17 of 20 clicks, and 20 of 1,000 customers
     expect([(100 * 17) / 20, (100 * 20) / 1000]).toEqual([85, 2]);
     // Quiz 1: the boss counts each answer without a thumbs-down as right
     expect((100 * (30000 - 150)) / 30000).toBe(99.5);
+    // ... and in the mix of 150 flagged and 250 random answers, more than a third is flagged
+    expect(quizText('ccdvp_live_quality_quiz_1')).toContain('more than a third of this mix');
+    expect(150 / (150 + 250)).toBeGreaterThan(1 / 3);
+    // Quiz 3: 97% of five fields leaves 15 points, enough for one field that is wrong in 1 of 10
+    expect(quizText('ccdvp_live_quality_quiz_3')).toContain('wrong in 1 of 10 orders');
+    expect(5 * (100 - 97)).toBeGreaterThanOrEqual(10);
     // Twin 1: wrong answers in a random 90 when 93% are right
     expect(Math.round(90 * 0.07)).toBe(6);
+    // ... and in the 45 random ones of the mixed option
+    expect(quizText('ccdvp_live_quality_quiz_1_twin')).toContain('about 3 of the 45');
+    expect(Math.round(45 * 0.07)).toBe(3);
   });
 });

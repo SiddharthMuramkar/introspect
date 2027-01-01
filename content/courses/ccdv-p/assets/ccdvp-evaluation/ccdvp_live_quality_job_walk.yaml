@@ -40,17 +40,17 @@ stages:
       - choice_id: thumbs_share
         label: "How many of the clicks are thumbs-up, and how many are thumbs-down"
         consequence_markdown: >
-          Of 1,000 customers, 20 click, and 17 of them click thumbs-up. So the report says 85%. But 980
-          customers didn't click, and the report says nothing about them.
+          Of 1,000 customers, 20 click, and 17 of them click thumbs-up. So the report says 85%. But
+          980 customers didn't click, and the report says nothing about them.
         tradeoff_note: "Clicks show you where to look. They don't show what most customers think."
         risk_level: medium
         next_stage_id: stage_booking_app
       - choice_id: rubric_and_behavior
         label: "Grades for a sample of plans, and how often customers change a plan or give up"
         consequence_markdown: >
-          A judge grades 100 plans with a **rubric**, a list of fixed questions, such as "Is the distance
-          realistic?" And 30% of the customers change most of their plan. Both numbers point to one
-          fault: the trips are too long.
+          A judge grades 100 plans with a **rubric**, a list of fixed questions. 35 plans get a no for
+          "Is the distance realistic?" And 30% of the customers make the trip shorter or ask for a new
+          plan. Both numbers point to one fault: the trips are too long.
         tradeoff_note: "No single right answer? Then let a judge ask fixed questions, and watch what people do next."
         risk_level: low
         next_stage_id: stage_booking_app
@@ -66,11 +66,20 @@ stages:
       - choice_id: polite_messages
         label: "How many chats end with a clear, friendly message that the booking is changed"
         consequence_markdown: >
-          98% of the chats end like this, also the one of a family that stood in front of a closed shop.
-          The app had written the wrong day into the booking. The message shows what the app said, not
-          what it did.
+          98% of the chats end like this, also the one of a family that stood in front of a closed
+          shop. The app had written the wrong day into the booking. The message shows what the app
+          said, not what it did.
         tradeoff_note: "For an app that does things, a friendly message proves nothing."
         risk_level: high
+        next_stage_id: stage_one_thumb
+      - choice_id: booking_state
+        label: "How many bookings have the right dates in the database, and how many the staff repair"
+        consequence_markdown: >
+          Each week, somebody compares 100 messages with the dates in the database. 94 bookings are
+          right, and the staff had to repair 5. The first day is nearly always right, so most
+          mistakes are in the last day. Now the company knows what to repair.
+        tradeoff_note: "Look at the result in your own system, field by field, and at the work that people still have."
+        risk_level: low
         next_stage_id: stage_one_thumb
       - choice_id: no_phone_call
         label: "How many chats end without a phone call to the staff on the same day"
@@ -80,15 +89,6 @@ stages:
         tradeoff_note: "No call can mean that all is well. It can also mean that nobody has noticed yet."
         risk_level: medium
         next_stage_id: stage_one_thumb
-      - choice_id: booking_state
-        label: "How many bookings have the right dates in the database, and how many the staff repair"
-        consequence_markdown: >
-          94% of the bookings are right, and the staff repair 5%. The company also checks each date on
-          its own. The first day is nearly always right, but the last day is often wrong. Now it knows
-          what to repair.
-        tradeoff_note: "Look at the result in your own system, field by field, and at the work that people still have."
-        risk_level: low
-        next_stage_id: stage_one_thumb
 
   - stage_id: stage_one_thumb
     beat_id: beat_4_measure_by_job
@@ -97,12 +97,22 @@ stages:
       A mother clicks thumbs-down. The first app sent her and two small children on a trip of 90
       kilometers. What should happen with this click?
     choices:
+      - choice_id: whole_loop
+        label: "The team opens the saved run, looks for similar runs and turns this chat into a test case"
+        consequence_markdown: >
+          The run ID of the chat leads to the saved run, with its prompt version and model. 40 other
+          runs have the same fault, all since the last release. The team repairs the prompt, and the
+          test case passes. After the release, it looks at live plans again: far fewer families
+          change theirs.
+        tradeoff_note: "Complaint, repair, saved case, and a new look at live traffic: now the loop is closed."
+        risk_level: low
+        next_stage_id: null
       - choice_id: quick_fix
         label: "Somebody adds \"Short trips for children\" to the prompt and closes the complaint"
         consequence_markdown: >
-          Her next plan is fine. But nobody knows how many other families got such a plan, or if the new
-          line makes other plans worse. Two months later, somebody shortens the prompt, and the long
-          trips are back.
+          Her next plan is fine. But nobody knows how many other families got such a plan, or if the
+          new line makes other plans worse. Two months later, somebody shortens the prompt, and the
+          long trips are back.
         tradeoff_note: "A repair without a saved case can get lost again, and nobody notices."
         risk_level: medium
         next_stage_id: null
@@ -113,13 +123,4 @@ stages:
           with a plan like this just close the app and don't come back.
         tradeoff_note: "Few complaints don't mean few problems. Read each one."
         risk_level: high
-        next_stage_id: null
-      - choice_id: whole_loop
-        label: "The team opens the saved run, looks for similar runs and turns this chat into a test case"
-        consequence_markdown: >
-          The run shows the prompt version and the model. 40 other runs have the same fault, all since the
-          last release. The team repairs the prompt, and the test case passes. After the release, it looks
-          at live plans again: far fewer families change theirs.
-        tradeoff_note: "Complaint, repair, saved case, and a new look at live traffic: now the loop is closed."
-        risk_level: low
         next_stage_id: null

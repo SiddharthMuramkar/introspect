@@ -77,7 +77,7 @@ entries:
     lesson_title: "Measure if live answers really got better"
     beat_id: beat_1_pick_the_method
     step_number: 1
-    doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   #write-the-release-rule# - id: ccdvp-word-regression-suite
   #write-the-release-rule#   word: "regression suite"

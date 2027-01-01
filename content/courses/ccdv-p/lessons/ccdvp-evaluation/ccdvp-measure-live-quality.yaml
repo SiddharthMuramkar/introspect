@@ -55,8 +55,8 @@ teaching_beats:
     target_concept: >
       Saved cases show if a version may be released, a graded sample shows how good live answers are,
       a split test shows if a change helped, and user feedback shows where to look. None of them shows
-      everything. In a live test, real people get the answers first, so few users and a harmful
-      mistake speak for saved cases before the release.
+      everything. In these three live ways, real people get the answers first, so few users and a
+      harmful mistake speak for saved cases before the release.
     exam_traps:
       - "Running a split test with a few dozen users, where a wrong answer does harm"
       - "Reading few complaints as proof that the answers are good"
@@ -76,7 +76,7 @@ teaching_beats:
       explain: |
         Your saved cases passed, so the new version went live. Are its answers good now? The cases can't tell you. Real customers ask things that nobody thought of.
 
-        Measuring quality on live traffic is called **online evaluation**. There are three common ways:
+        Measuring quality on live traffic is called **online evaluation**. Three common ways are:
 
         - **A graded sample.** People or a judge grade some of the live answers: good or bad. This shows how good the answers are.
         - **A split test.** Two versions run side by side, and you compare them. This shows if a change helped.
@@ -102,7 +102,7 @@ teaching_beats:
       - "Averaging two kinds of chats that have different sizes in live traffic"
       - "Reporting the overall rate without the weak kind that it hides"
     check_goal: >
-      Learner decides how to spend 400 places and then works out one rate for two kinds of chats.
+      Learner decides which 400 chats to grade and then works out one rate for two kinds of chats.
       Don't say which part comes first, and don't name the right rate, before they decide.
     asset_ids:
       - ccdvp_live_quality_sample_walk
@@ -137,12 +137,12 @@ teaching_beats:
       that decides is named before the start, with limits for cost and complaints. The verdict is
       better, worse, or can't tell yet.
     exam_traps:
-      - "Comparing this week with last week, although the questions were different"
+      - "Comparing this week with last week, although something else was different too"
       - "Changing the version from message to message, so that no case belongs to one version"
       - "Calling a gap of a few points a win after one day"
     check_goal: >
-      Learner finds the test after which the bank can say that the new prompt is better. Don't name
-      the winning settings, or say what was wrong with the first week, before they have run it.
+      Learner finds a test that the bank can trust. Don't name the winning settings,
+      or say what was wrong with the first week, before they have run it.
     asset_ids:
       - ccdvp_live_quality_split_lab
     pinned_source_refs:
@@ -151,13 +151,13 @@ teaching_beats:
     learner:
       title: "Find out if a change helped"
       explain: |
-        The bank has written a new prompt for its chat. Today, 60% of the cases get solved. Does the new prompt solve more?
+        The bank has written a new prompt for chats about blocked cards. About 200 customers a day have this problem. Today, 60% of these cases get solved: the card works again. Does the new prompt solve more?
 
-        The split test from Step 1 can show it. Its usual name is **A/B test**. A is the old version, B is the new one, and chance decides who gets which. Nothing else changes. So if B does better, the new prompt is the likely reason.
+        A split test can show it. It's usually called an **A/B test**. A is the old version, B is the new one, and chance decides who gets which. With many customers, both groups are nearly alike. So if B does better, the new prompt is the likely reason.
 
-        Before you start, name the number that will decide. If you choose it afterwards, you can always find one that looks good.
+        Before you start, name the number that decides. Afterwards, you can always find one that looks good.
 
-        At the end, there are three honest answers, not two: B is better, B is worse, or you can't tell yet.
+        There are three honest answers: B is better, B is worse, or you can't tell yet.
       try_it: "Pick your guess and click **Run**. Read what the bank can say. Then change one setting at a time, until all rows are right."
       opener: "Imagine that more cases get solved with the new prompt. What else, besides the prompt, could be the reason?"
       starters:
@@ -184,19 +184,19 @@ teaching_beats:
     pinned_source_refs:
       - "anthropic-research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation"
       - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "anthropic-research/multi-agent-research-system#effective-evaluation-of-agents"
     learner:
       title: "Measure what the app is for"
       explain: |
-        An app can be polite and useless. So first ask what its job is. Then pick live numbers that show if this job got done. Each kind of job has its own trap:
+        An app can run without an error and still be useless. So ask what its job is, and pick live numbers that show if it got done. Each kind of job has its own trap:
 
         - **It reads facts from a text**, such as a name and a date. One wrong field can spoil the result.
-        - **It does something**, such as changing a booking. Its message and the real result can differ.
+        - **It does something**, such as changing a booking. That takes several steps, and each one can fail.
         - **It writes an open answer**, such as travel tips. Two very different answers can both be good.
+        - **It answers from your documents.** A later Topic covers this.
 
-        Customers also tell you when something is wrong. The way from a complaint back to a better app is called a **feedback loop**.
-
-        A bike rental company has two apps.
-      try_it: "Make the three decisions below. Each time, ask what this choice would miss. Pick one, click **Choose** and read what happens."
+        The way from a customer's complaint back to a better app is called a **feedback loop**.
+      try_it: "Make three decisions for a bike rental company. Each time, ask what this choice would miss. Pick one, click **Choose** and read what happens."
       opener: "What would make a customer of this company happy a week later, and where could you see it?"
       starters:
         - "Which numbers fit a coding assistant?"
@@ -227,10 +227,11 @@ checked_facts:
       - beat_3_split_by_chance
   - id: check_result_and_save_case
     wrong_belief: "If the app says that the job is done and the chat sounds friendly, the app did its job."
-    fact: "An agent can say that a job is done although nothing was saved, so check the result in your own system, and turn failures that users report into test cases."
+    fact: "An agent can say that a job is done although nothing was saved, so check the result in your own system, grade free text against a rubric, and turn failures that users report into test cases."
     sources:
       - "anthropic-research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation"
       - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "anthropic-research/multi-agent-research-system#effective-evaluation-of-agents"
     official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
     steps:
       - beat_4_measure_by_job

@@ -24,13 +24,13 @@ prompt_markdown: >-
   anybody asks for a colleague. Which number shows best how good the suggestions are?
 options:
   - option_id: opt_g5v2h9wq
-    label: "How often the cheese is the one that an expert named first"
+    label: "How often the cheese is the one that three experts agreed on"
   - option_id: opt_b7k4r6zn
     label: "How often customers get to the end of the chat without a colleague"
   - option_id: opt_t9c3m8pf
     label: "How often customers click thumbs-up at the end of the chat, and how often thumbs-down"
   - option_id: opt_d2y6x4js
-    label: "How often a judge says yes to fixed questions about the suggestion"
+    label: "How often a judge finds that the cheese fits the meal"
 server_only:
   correct_option_ids:
     - opt_d2y6x4js
@@ -38,10 +38,11 @@ server_only:
     opt_g5v2h9wq: "Two good answers can name different cheeses. So this number fails many good suggestions."
     opt_b7k4r6zn: "Hardly anybody asks for a colleague. So this number is high for good and for bad suggestions."
     opt_t9c3m8pf: "1 in 100 customers clicks. This number says nothing about what the other 99 think."
-    opt_d2y6x4js: "The judge can ask: does it fit the meal, the allergies and the budget? Different cheeses can all get a yes. Compare the judge with people's grades first."
+    opt_d2y6x4js: "The judge asks fixed questions, for example about the meal, the allergies and the budget. Different cheeses can all get a yes. Compare the judge with people's grades first."
   explanation_summary: >-
-    One fact decides: the answer is open, and nothing is saved that you could check. So let a judge
-    ask fixed questions. For an app that changes an order, the judge wouldn't see the result.
+    One fact decides: the answer is open, so there's no single right value that you could compare
+    with. So let a judge ask fixed questions. In an order form, each field has one right value.
+    There, compare field by field.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents"

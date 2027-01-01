@@ -4,7 +4,7 @@ widget_kind: concept_check
 title: "Quiz 1: A Ferry Company and Its 99.5%"
 check_id: chk_ccdvp_live_quality_quiz_1
 check_kind: single_choice
-covers_beat_id: beat_1_pick_the_method
+covers_beat_id: beat_2_grade_a_sample
 task_statement_ids:
   - ccdvp-online-quality-measurement
 source_refs:
@@ -16,15 +16,16 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   150 thumbs-down in 30,000 answers say that few people clicked, not that 99.5% of the answers are
-  right. Only a random sample of last week's answers shows the real share. Let the Learner ask of
-  each option: which answers does it look at?
+  right. Only a random sample of last week's answers shows the real share. A mix of flagged and
+  random answers has far too many wrong ones. Let the Learner ask of each option: which answers does
+  it look at?
 prompt_markdown: >-
   A ferry company's chat gives 30,000 answers a week. Last week, 150 of them got a thumbs-down. "So
   99.5% of our answers are right," says the boss. The team wants to know the real share of right
   answers last week. What should it do?
 options:
   - option_id: opt_r5k2w8hd
-    label: "Grade the 150 answers that got a thumbs-down last week"
+    label: "Grade 400 answers from last week: all 150 with a thumbs-down, and 250 picked by chance"
   - option_id: opt_b9x4m7qc
     label: "Grade 400 answers from last week that were picked by chance"
   - option_id: opt_t3j6v2np
@@ -35,13 +36,14 @@ server_only:
   correct_option_ids:
     - opt_b9x4m7qc
   per_option_rationales:
-    opt_r5k2w8hd: "Most customers never click, also when the answer is wrong. So these 150 answers can't tell you anything about the other 29,850."
+    opt_r5k2w8hd: "Answers with a thumbs-down are wrong far more often than others. They are more than a third of this mix, but only 0.5% of all answers. So the share looks too low."
     opt_b9x4m7qc: "Each answer had the same chance to be picked. So the share of right answers among these 400 is close to the share among all 30,000."
     opt_t3j6v2np: "This shows that the version still handles the cases that you know. Last week's customers asked other things, too."
     opt_g8z5c4ks: "This shows if the live version is better than the old one. Both could still be wrong more often than the boss thinks."
   explanation_summary: >-
     Few clicks don't mean few mistakes: most customers say nothing. To learn how good all the
-    answers are, grade a random sample of them. The thumbs-down show where to look first.
+    answers are, grade a random sample, and don't mix it with others. The thumbs-down show where to
+    look first.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
