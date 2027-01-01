@@ -1,0 +1,55 @@
+asset_id: ccdvp_split_quiz_2
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: concept_check
+title: "Question 2: Two agents stop after a minute"
+check_id: chk_ccdvp_split_quiz_2
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_2_own_folder
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/worktrees"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Exact set: both right answers and no other. Each message names one thing that the new folder
+  doesn't have. Ask where a new worktree starts, and what a fresh checkout leaves out. The agent
+  that writes the second message already has the .env file.
+prompt_markdown: >-
+  Four agents build a ticket shop for a ski lift. Claude Code makes a new worktree for each one.
+  After a minute, two agents stop. One writes: "The folder `vendor/` is missing, so no test runs."
+  The other one writes: "I have the `.env` file, but there is no class `SkiPass`." You committed
+  this class an hour ago, and you haven't pushed it. You delete the worktrees and start again.
+  Which two things do you do first?
+options:
+  - option_id: opt_z3c7p9gk
+    label: "Set `worktree.baseRef` to `\"head\"` in the settings"
+  - option_id: opt_j6y2w8sb
+    label: "List the `.env` file in `.worktreeinclude`"
+  - option_id: opt_v9h4x5mt
+    label: "Tell each agent to run `composer install` at the start"
+  - option_id: opt_f5r8d3nq
+    label: "Run `git fetch` in your folder before they start"
+server_only:
+  correct_option_ids:
+    - opt_z3c7p9gk
+    - opt_v9h4x5mt
+  per_option_rationales:
+    opt_z3c7p9gk: "Right: the worktrees then start from your own last commit, and the class `SkiPass` is in it."
+    opt_j6y2w8sb: "The agents have the `.env` file already. It isn't what is missing."
+    opt_v9h4x5mt: "Right: git ignores `vendor/`, so a new worktree doesn't have it. The command installs the packages."
+    opt_f5r8d3nq: "This brings what is on the server. Your commit isn't there, because you haven't pushed it."
+  explanation_summary: >-
+    A new worktree is a fresh checkout of the default branch on the server. It has no installed
+    packages and no commit that you haven't pushed. Each of the two messages needs its own repair.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/worktrees#choose-the-base-branch"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/best-practices#run-sessions-in-parallel"
+      scope_constraint: standard

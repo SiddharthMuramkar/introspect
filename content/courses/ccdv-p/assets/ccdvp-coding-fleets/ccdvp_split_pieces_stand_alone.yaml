@@ -1,0 +1,104 @@
+asset_id: ccdvp_split_pieces_stand_alone
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: what_if_lab
+title: "A new date helper for a library"
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+tutor_notes: >
+  The three questions of the Step give one best answer for each of the 16 combinations. If old and
+  new helper can't run side by side, one agent makes the whole change (A). Otherwise, if the helper
+  isn't in main, merge it first (B). Otherwise, if the agents need each other's findings, use a team
+  that talks (D). Otherwise hand out the screens (C). The number of screens never decides. Do NOT
+  name the deciding sentence of the current task or the fact to switch in the current round. In
+  Claude Code, teammates of an agent team write to each other directly. Agent teams are experimental
+  and off by default, and they give teammates no worktrees, so each teammate needs its own files.
+lab:
+  form: change_a_fact
+  first_task: "What do you do first? Click the sentence that decides."
+  sentences:
+    - id: the_app
+      text: "In a library's Laravel app, each screen has its own files and its own test."
+      reply: "That makes good pieces for many agents. But it doesn't say what has to come first."
+    - id: screens
+      text: "60 screens must change to a new date helper, a class that formats dates."
+      other: "90 screens must change to a new date helper, a class that formats dates."
+      reply: "That says how much work there is. It doesn't say in which order."
+    - id: helper
+      text: "The new helper isn't in `main` yet."
+      other: "The new helper is in `main`."
+      decides: true
+      reply: "Yes. Each new branch would start without the helper, and each agent would write its own. So merge it first: B is best."
+    - id: side_by_side
+      text: "The old and the new helper can run side by side while the screens change."
+      other: "The app can run only one of the two helpers, so all screens must change in one step."
+      reply: "Good to know: the screens can change one by one. But another sentence says that something is missing."
+    - id: findings
+      text: "No agent needs to know what another one finds out."
+      other: "Many screens hide odd date rules, and what one agent finds out changes the work of the others."
+      reply: "So the agents don't have to talk. But another sentence says that something is missing."
+  answers:
+    - id: one_agent
+      text: "One agent makes the whole change"
+      fits: "The app can run only one of the two helpers."
+    - id: helper_first
+      text: "Merge the helper first, then hand out the screens"
+      fits: "Both helpers can run side by side, but the new one isn't in `main`."
+    - id: hand_out
+      text: "Hand out the screens now"
+      fits: "The helper is in `main`, and no agent needs another one's findings."
+    - id: talking_team
+      text: "Hand out the screens to a team whose agents write to each other"
+      fits: "The helper is in `main`, and the agents need each other's findings."
+  results:
+    - when: { side_by_side: other }
+      best: one_agent
+      why: "A half-changed app doesn't run, so no agent could test its screens alone. That makes it one piece of work. One agent changes all screens and tests them together."
+    - when: { side_by_side: start, helper: start, findings: start }
+      best: helper_first
+      why: "Each branch starts from `main`, and the helper isn't there. Ten agents would write ten helpers. Merge it once, and all of them use the same one."
+    - when: { side_by_side: start, helper: start, findings: other }
+      best: helper_first
+      why: "The helper isn't in `main`, so it comes first. After that, give the screens to a team whose agents can tell each other what they find."
+    - when: { side_by_side: start, helper: other, findings: start }
+      best: hand_out
+      why: "The shared part is in `main`. Each screen has its own files and its own test, and no agent waits for another one. All of them can start."
+    - when: { side_by_side: start, helper: other, findings: other }
+      best: talking_team
+      why: "The shared part is in `main`, but one agent's discovery changes the work of the others. So they need a way to tell each other. In Claude Code this is an agent team. It is experimental and off by default."
+  rounds:
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: hand_out
+      replies:
+        screens: "90 screens need the helper just as much as 60. B stays best."
+        helper: "Now every branch starts with the same helper, and no screen waits for another one. C is best."
+        side_by_side: "Now all screens must change in one step. That is one piece of work for one agent, so A is best."
+        findings: "Now the agents have to talk, but the helper isn't in `main`. It comes first, so B stays best."
+    - type: trick
+      task: "Now there are 90 screens, not 60. Which answer is best now?"
+      switches: screens
+      reply: "More screens are more pieces, but each piece stands alone as before. C stays best."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: talking_team
+      replies:
+        screens: "The number of screens doesn't change who needs what. C stays best."
+        helper: "Now the helper isn't in `main`, so it comes first. B is best."
+        side_by_side: "Now all screens must change in one step. That is one piece of work for one agent, so A is best."
+        findings: "Now one agent's discovery changes the work of the others. They must be able to tell each other, so D is best."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: one_agent
+      replies:
+        screens: "The number of screens doesn't change who needs what. D stays best."
+        helper: "Now the helper isn't in `main`, so it comes first. B is best."
+        side_by_side: "Now a half-changed app doesn't run, so no agent can test its screens alone. One agent makes the whole change: A is best."
+        findings: "Now no agent needs news from another one, so they don't have to talk. C is best."
+  free_task: "Now switch any fact you like, and ask the three questions in order."

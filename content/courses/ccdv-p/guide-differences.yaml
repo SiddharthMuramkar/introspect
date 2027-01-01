@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -32,35 +32,35 @@ differences: []
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
   # Step 2 of ccdvp-split-work-across-agents
-  #split-work-across-agents# - id: ccdvp-diff-agent-team-folders
-  #split-work-across-agents#   domain_id: ccdvp-d8
-  #split-work-across-agents#   exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
-  #split-work-across-agents#   situation: "Agents that work as a team"
-  #split-work-across-agents#   exam_guide_says: "Parallel agents work on isolated worktrees."
-  #split-work-across-agents#   today_says: "Claude Code's agent teams don't give each teammate a worktree. Give each one its own files."
-  #split-work-across-agents#   lesson_id: ccdvp-split-work-across-agents
-  #split-work-across-agents#   lesson_title: "Split one big change over several agents"
-  #split-work-across-agents#   beat_id: beat_2_own_folder
-  #split-work-across-agents#   step_number: 2
-  #split-work-across-agents#   doc_title: "Run agents in parallel"
-  #split-work-across-agents#   doc_url: https://code.claude.com/docs/en/agents#choose-an-approach
-  #split-work-across-agents#   doc_slug: claude-code/agents
-  #split-work-across-agents#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-agent-team-folders
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
+    situation: "Agents that work as a team"
+    exam_guide_says: "Parallel agents work on isolated worktrees."
+    today_says: "Claude Code's agent teams don't give each teammate a worktree. Give each one its own files."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_2_own_folder
+    step_number: 2
+    doc_title: "Run agents in parallel"
+    doc_url: https://code.claude.com/docs/en/agents#choose-an-approach
+    doc_slug: claude-code/agents
+    checked_date: "2027-01-01"
   # Step 2 of ccdvp-split-work-across-agents
-  #split-work-across-agents# - id: ccdvp-diff-worktree-start
-  #split-work-across-agents#   domain_id: ccdvp-d8
-  #split-work-across-agents#   exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
-  #split-work-across-agents#   situation: "What a new worktree holds"
-  #split-work-across-agents#   exam_guide_says: "Parallel agents work on isolated worktrees."
-  #split-work-across-agents#   today_says: "It starts from the default branch on the remote, without your unpushed commits or your .env file."
-  #split-work-across-agents#   lesson_id: ccdvp-split-work-across-agents
-  #split-work-across-agents#   lesson_title: "Split one big change over several agents"
-  #split-work-across-agents#   beat_id: beat_2_own_folder
-  #split-work-across-agents#   step_number: 2
-  #split-work-across-agents#   doc_title: "Run parallel sessions with worktrees"
-  #split-work-across-agents#   doc_url: https://code.claude.com/docs/en/worktrees#choose-the-base-branch
-  #split-work-across-agents#   doc_slug: claude-code/worktrees
-  #split-work-across-agents#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-worktree-start
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
+    situation: "What a new worktree holds"
+    exam_guide_says: "Parallel agents work on isolated worktrees."
+    today_says: "It starts from the default branch on the remote, without your unpushed commits or your .env file."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_2_own_folder
+    step_number: 2
+    doc_title: "Run parallel sessions with worktrees"
+    doc_url: https://code.claude.com/docs/en/worktrees#choose-the-base-branch
+    doc_slug: claude-code/worktrees
+    checked_date: "2027-01-01"
   # Step 3 of ccdvp-let-a-reviewer-earn-the-gate
   #let-a-reviewer-earn-the-gate# - id: ccdvp-diff-calibrate-on-outcomes
   #let-a-reviewer-earn-the-gate#   domain_id: ccdvp-d8

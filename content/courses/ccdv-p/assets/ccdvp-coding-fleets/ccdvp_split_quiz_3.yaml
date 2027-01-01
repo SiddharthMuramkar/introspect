@@ -1,0 +1,54 @@
+asset_id: ccdvp_split_quiz_3
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: concept_check
+title: "Question 3: 14 agents stop before noon"
+check_id: chk_ccdvp_split_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_one_run_or_all
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-projects"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+tutor_notes: >
+  Many agents stopped in the same way, so look for what they share. It is one file,
+  config/menu.php. Two other answers settle today's conflicts, but the question asks what removes
+  the cause before 40 more pages.
+prompt_markdown: >-
+  20 agents build pages for a travel guide, one page each. Each agent works in its own worktree.
+  By noon, 6 pages are merged, and 14 agents have stopped. All 14 report a conflict after they
+  brought in the new `main`. Each page needs a line in the file `config/menu.php`, and each agent
+  adds its own. You settle one conflict, and the next branch has one too. Tomorrow, 40 more pages
+  follow. Which change removes the cause?
+options:
+  - option_id: opt_u5w8c4kd
+    label: "Repair the shared setup once and try one agent, then start the rest"
+  - option_id: opt_a9p3z7vn
+    label: "Let one agent write the menu file, and give the pages to the others"
+  - option_id: opt_e6t2y5gs
+    label: "Let each agent settle its own conflict, and then run its tests again"
+  - option_id: opt_l3h7m9bq
+    label: "Run five agents at the same time, and start the next five later"
+server_only:
+  correct_option_ids:
+    - opt_a9p3z7vn
+  per_option_rationales:
+    opt_u5w8c4kd: "The setup has no gap: the agents start, write their pages and stop at the merge. What they share is a file that all of them change."
+    opt_a9p3z7vn: "Each page then has its own files, and one agent changes the menu. The same file doesn't clash 40 times tomorrow."
+    opt_e6t2y5gs: "That helps today's 14 branches. But tomorrow's 40 agents add lines at the same place, and the conflicts come back."
+    opt_l3h7m9bq: "Fewer branches wait, but even five agents add their lines at the same place in one file."
+  explanation_summary: >-
+    When many agents stop in the same way, look for the one thing that they share. Here it is a
+    file that each of them changes. The same file clashes again and again, so the work was cut in
+    the wrong place.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/claude-projects#threads-guessed-or-stalled-instead-of-asking"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-articles/multi-agent-coordination-patterns#where-it-struggles-2"
+      scope_constraint: standard

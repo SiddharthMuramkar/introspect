@@ -266,7 +266,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 10: ccdvp-coding-fleets (#289)
   // Position 1
-  //#split-work-across-agents# 'ccdvp-split-work-across-agents',
+  'ccdvp-split-work-across-agents',
   // Position 3
   //#let-a-reviewer-earn-the-gate# 'ccdvp-let-a-reviewer-earn-the-gate',
   // END Topic 10: ccdvp-coding-fleets

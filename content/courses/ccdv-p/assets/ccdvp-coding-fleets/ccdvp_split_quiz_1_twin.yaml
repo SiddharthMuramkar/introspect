@@ -1,0 +1,54 @@
+asset_id: ccdvp_split_quiz_1_twin
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: concept_check
+title: "Question 1, again: Fifty controllers at a harbor"
+check_id: chk_ccdvp_split_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_pieces_stand_alone
+twin_of_asset_id: ccdvp_split_quiz_1
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+tutor_notes: >
+  One fact is different from the first question: this mobile app can read both formats, so old and
+  new code run side by side. Go through the three questions of the Step. Then compare the hours
+  with the deadline.
+prompt_markdown: >-
+  A harbor's Laravel app has 50 controllers that should check their input with a new base class.
+  This class is in `main`, and three other controllers use it without problems. It reports errors
+  in a new format. The harbor's mobile app can read both formats. No agent needs to know what
+  another one finds out. One controller takes an agent an hour, and all 50 must be done tomorrow.
+  What do you do?
+options:
+  - option_id: opt_p6s2h8nc
+    label: "Change one controller first, and then start 10 agents"
+  - option_id: opt_y4f9t3wx
+    label: "Start a team of 10 agents that write to each other"
+  - option_id: opt_b8m5q7zr
+    label: "Give all 50 controllers to one agent, in one branch"
+  - option_id: opt_g2v7k6je
+    label: "Give five controllers to each agent, and start 10 agents now"
+server_only:
+  correct_option_ids:
+    - opt_g2v7k6je
+  per_option_rationales:
+    opt_p6s2h8nc: "Such a trial is a good idea with a new class. But here it is done: three other controllers use the class without problems."
+    opt_y4f9t3wx: "No agent needs another one's findings, so there is nothing to write about. The messages only cost time and tokens."
+    opt_b8m5q7zr: "That is safe, but it takes 50 hours. The controllers must be done tomorrow, and nothing forces them into one step."
+    opt_g2v7k6je: "The mobile app reads both formats, so each agent can finish and test its five controllers alone. 10 agents need about five hours."
+  explanation_summary: >-
+    Old and new code can run side by side, the shared class is in `main`, and no agent needs
+    another one's findings. So each piece stands alone, and all agents can start at the same time.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/agents#choose-an-approach"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#context-centric-decomposition"
+      scope_constraint: standard

@@ -1,0 +1,101 @@
+asset_id: ccdvp_split_one_run_or_all
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: what_if_lab
+title: "18 of 24 agents stopped"
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-projects"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >
+  The three questions of the Step give one best answer for each of the 16 combinations. One agent
+  stopped: repair that run (D). Otherwise, all stopped work in one file: cut the work again (C).
+  Otherwise, a 429: run fewer at the same time (A). Otherwise a setting is missing for all of them:
+  repair the shared setup once (B). The kind of computer never decides. Do NOT name the deciding
+  sentence of the current task or the fact to switch in the current round. The counts are invented.
+  Claude Code retries a failed request by itself and reports claude_code.api_error, with the status
+  code, only after it gives up.
+lab:
+  form: change_a_fact
+  first_task: "What do you do before you start the agents again? Click the sentence that decides."
+  sentences:
+    - id: computers
+      text: "24 agents move a theater's website to a new design. They run on macOS laptops."
+      other: "24 agents move a theater's website to a new design. They run in Linux containers."
+      reply: "That says where they run. It doesn't say what stopped them."
+    - id: stopped
+      text: "18 of them stopped in the same way."
+      other: "Only 1 of them stopped."
+      reply: "That is important: it isn't just one bad run. But it doesn't say yet what to change."
+    - id: one_file
+      text: "Each agent works in files of its own."
+      other: "The stopped work is all in one file, `routes/web.php`."
+      reply: "So the work was cut well. But the agents share something else. Another sentence shows it."
+    - id: error
+      text: "The last line of the log is a 429 from the Claude API: the limit per minute is full."
+      other: "The last line of the log says that the setting `THEME_KEY` is missing."
+      decides: true
+      reply: "Yes. All agents share one limit per minute, and together they fill it. Run fewer at the same time: A is best."
+  answers:
+    - id: fewer
+      text: "Run fewer agents at the same time"
+      fits: "Many agents stopped, each in its own files, and the log shows a 429."
+    - id: repair_setup
+      text: "Repair the shared setup once"
+      fits: "Many agents stopped, each in its own files, and the same setting is missing."
+    - id: cut_again
+      text: "Cut the work again"
+      fits: "Many agents stopped, and all of them work in one file."
+    - id: repair_run
+      text: "Repair one run"
+      fits: "Only one agent stopped."
+  results:
+    - when: { stopped: other }
+      best: repair_run
+      why: "The other 23 agents had the same setup and the same limit, and they are done. So look at this one run. And 23 finished branches wait for somebody who reads them. That jam needs no repair of agents."
+    - when: { stopped: start, one_file: other }
+      best: cut_again
+      why: "18 branches change one file, so they clash at the merge, whatever stopped the agents today. Give this file to one agent, and cut the rest into pieces with their own files."
+    - when: { stopped: start, one_file: start, error: start }
+      best: fewer
+      why: "Each agent is fine by itself, but all of them share one limit per minute. With fewer at the same time, they stay under it."
+    - when: { stopped: start, one_file: start, error: other }
+      best: repair_setup
+      why: "All agents start with the same setup, and it has a gap. Repair it once, try one agent, then start the rest. 18 separate repairs don't help the next agent that starts."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: repair_setup
+      replies:
+        computers: "Another computer doesn't change how much you may send per minute. A stays best."
+        stopped: "Now only 1 agent stopped. The others had the same limit, so look at this one run: D is best."
+        one_file: "Now the stopped work is all in one file. Fewer at a time would get past the 429, but then the branches clash. C is best."
+        error: "Now the same setting is missing for all 18. Repair the setup once: B is best."
+    - type: trick
+      task: "The agents now run in Linux containers, not on macOS laptops. Which answer is best now?"
+      switches: computers
+      reply: "The computers are different, but the same setting is missing for all 18. B stays best."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: cut_again
+      replies:
+        computers: "On laptops or in containers, the same setting is missing for all 18. B stays best."
+        stopped: "Now only 1 agent stopped. The others had the same setup, so look at this one run: D is best."
+        one_file: "Now the stopped work is all in one file. With a repaired setup the agents start, but then their branches clash. So cut the work first: C is best."
+        error: "Now a 429 stopped them. Together they send too much per minute, so A is best."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: repair_run
+      replies:
+        computers: "On laptops or in containers, all 18 work in one file. C stays best."
+        stopped: "Now only 1 agent stopped, so repair one run: D is best. The other 23 are finished, and their branches wait for somebody who reads them. That jam needs no repair of agents."
+        one_file: "Now each agent works in files of its own, and the same setting is missing for all 18. B is best."
+        error: "Now the log shows a 429, but all 18 work in one file. Their branches would clash, so C stays best."
+  free_task: "Now switch any fact you like, and ask the three questions in order."

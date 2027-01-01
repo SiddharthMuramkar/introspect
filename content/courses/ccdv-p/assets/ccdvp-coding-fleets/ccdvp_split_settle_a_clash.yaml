@@ -1,0 +1,55 @@
+asset_id: ccdvp_split_settle_a_clash
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: concept_check
+title: "Quick check: A discount and a tax"
+check_id: chk_ccdvp_split_settle_a_clash
+check_kind: single_choice
+covers_beat_id: beat_3_settle_a_clash
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-c-compiler"
+    scope_constraint: standard
+tutor_notes: >
+  The discount is in main, and the learner brings main into the tax branch. So --ours is the tax
+  version and --theirs is the version of main. Ask what an order with a discount and a tax should
+  cost, and which test would notice a wrong amount. If the same method clashes again later, the
+  next cut should give all price rules to one agent.
+prompt_markdown: >-
+  Two agents work on the prices of a bike shop, each in its own worktree. One gives regular
+  customers a discount. The other adds a tax for each region. Both change the method `total()`.
+  The discount is in `main` already. You bring `main` into the tax branch, and git reports a
+  conflict in `total()`. Each branch has tests for its own rule, and no test uses both rules. What
+  do you do?
+options:
+  - option_id: opt_n4v8c2xk
+    label: "Keep the tax version with `--ours`, and run the tests of both branches"
+  - option_id: opt_h7q3z9wd
+    label: "Keep the lines of both sides, and run the tests of both branches"
+  - option_id: opt_t2m6r5yb
+    label: "Write one `total()` for both rules, and test an order with both"
+  - option_id: opt_d9k4f8ps
+    label: "Undo the merge, and merge the tax branch before the discount"
+server_only:
+  correct_option_ids:
+    - opt_t2m6r5yb
+  per_option_rationales:
+    opt_n4v8c2xk: "You are in the tax branch, so `--ours` is the tax version. The discount is gone, and its tests fail. With `--theirs`, you would lose the tax instead."
+    opt_h7q3z9wd: "Both rules are in the code. But does the tax count on the full price or on the lower one? Each test knows one rule, so all of them can pass while an order with both is wrong."
+    opt_t2m6r5yb: "Both rules stay, and the new test says what an order with both must cost. If `total()` clashes again next week, change the cut: one agent gets all price rules."
+    opt_d9k4f8ps: "The order is different, but the clash is the same. Both branches change the same lines, so git stops at the second merge."
+  explanation_summary: >-
+    A conflict is settled when both changes do what they were meant to do, and a test shows it.
+    Taking one side drops the other agent's work. Keeping all lines isn't enough, because no test
+    uses both rules together.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-articles/multi-agent-coordination-patterns#where-it-struggles-2"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/building-c-compiler#running-claude-in-parallel"
+      scope_constraint: standard

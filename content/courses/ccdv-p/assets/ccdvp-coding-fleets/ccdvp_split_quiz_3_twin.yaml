@@ -1,0 +1,51 @@
+asset_id: ccdvp_split_quiz_3_twin
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: concept_check
+title: "Question 3, again: 14 agents stop before lunch"
+check_id: chk_ccdvp_split_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_one_run_or_all
+twin_of_asset_id: ccdvp_split_quiz_3
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-projects"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+tutor_notes: >
+  One fact is different from the first question: no file is shared, and the same setting is
+  missing for all 14. Ask how many repairs each answer needs, and what happens to the next agent
+  that starts.
+prompt_markdown: >-
+  20 agents build pages for a city map, one page each. Each agent works in its own worktree and in
+  files of its own. By noon, 6 pages are merged, and 14 agents have stopped. All 14 report that
+  the setting `MAP_KEY` is missing. A colleague took it out of the settings that all agents start
+  with. Tomorrow, 40 more pages follow. What do you do?
+options:
+  - option_id: opt_d4x9f2wj
+    label: "Let each agent add the missing key in its own folder, and then go on"
+  - option_id: opt_o7b5k8ty
+    label: "Run five agents at the same time, and start the next five later"
+  - option_id: opt_i2r6n4hv
+    label: "Repair the shared setup once and try one agent, then start the rest"
+  - option_id: opt_w8q3s5zc
+    label: "Let one agent write the files of all pages that share something"
+server_only:
+  correct_option_ids:
+    - opt_i2r6n4hv
+  per_option_rationales:
+    opt_d4x9f2wj: "That is 14 repairs for one gap. And tomorrow's 40 agents start without the key too."
+    opt_o7b5k8ty: "The number of agents isn't the problem. Each of the five would miss the same key."
+    opt_i2r6n4hv: "All 14 have the same gap, so one repair is enough. One agent shows that it works, and then the others can start."
+    opt_w8q3s5zc: "The pages share no file, so the work was cut well. The agents stopped because of a setting."
+  explanation_summary: >-
+    The same stop in many runs usually has one shared cause. Here it is a gap in the setup, not
+    the cut of the work and not the number of agents. Repair it once, try one agent, then start
+    the rest.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/claude-projects#threads-guessed-or-stalled-instead-of-asking"
+      scope_constraint: standard

@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -41,14 +41,14 @@ entries: []
   #let-a-reviewer-earn-the-gate#   step_number: 3
   #let-a-reviewer-earn-the-gate#   doc_url: https://claude.dev/blog/our-prs-doubled-every-45-days/
   # fleet telemetry: ccdvp-split-work-across-agents
-  #split-work-across-agents# - id: ccdvp-word-fleet-telemetry
-  #split-work-across-agents#   word: "fleet telemetry"
-  #split-work-across-agents#   plain_sentence: "The numbers of all agents side by side."
-  #split-work-across-agents#   lesson_id: ccdvp-split-work-across-agents
-  #split-work-across-agents#   lesson_title: "Split one big change over several agents"
-  #split-work-across-agents#   beat_id: beat_4_one_run_or_all
-  #split-work-across-agents#   step_number: 4
-  #split-work-across-agents#   doc_url: https://code.claude.com/docs/en/monitoring-usage
+  - id: ccdvp-word-fleet-telemetry
+    word: "fleet telemetry"
+    plain_sentence: "The numbers of all agents side by side."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_4_one_run_or_all
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/monitoring-usage
   # human oversight design: ccdvp-let-a-reviewer-earn-the-gate
   #let-a-reviewer-earn-the-gate# - id: ccdvp-word-human-oversight-design
   #let-a-reviewer-earn-the-gate#   word: "human oversight design"
@@ -59,23 +59,23 @@ entries: []
   #let-a-reviewer-earn-the-gate#   step_number: 4
   #let-a-reviewer-earn-the-gate#   doc_url: https://claude.com/resources/articles/how-anthropic-secures-its-ai-native-software-development-lifecycle#governance
   # isolated worktree: ccdvp-split-work-across-agents
-  #split-work-across-agents# - id: ccdvp-word-isolated-worktree
-  #split-work-across-agents#   word: "isolated worktree"
-  #split-work-across-agents#   plain_sentence: "A folder and a branch of its own for each agent."
-  #split-work-across-agents#   lesson_id: ccdvp-split-work-across-agents
-  #split-work-across-agents#   lesson_title: "Split one big change over several agents"
-  #split-work-across-agents#   beat_id: beat_2_own_folder
-  #split-work-across-agents#   step_number: 2
-  #split-work-across-agents#   doc_url: https://code.claude.com/docs/en/worktrees
+  - id: ccdvp-word-isolated-worktree
+    word: "isolated worktree"
+    plain_sentence: "A folder and a branch of its own for each agent."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_2_own_folder
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/worktrees
   # merge and conflict strategy: ccdvp-split-work-across-agents
-  #split-work-across-agents# - id: ccdvp-word-merge-and-conflict-strategy
-  #split-work-across-agents#   word: "merge and conflict strategy"
-  #split-work-across-agents#   plain_sentence: "The order of merges, and how a clash is settled."
-  #split-work-across-agents#   lesson_id: ccdvp-split-work-across-agents
-  #split-work-across-agents#   lesson_title: "Split one big change over several agents"
-  #split-work-across-agents#   beat_id: beat_3_settle_a_clash
-  #split-work-across-agents#   step_number: 3
-  #split-work-across-agents#   doc_url: https://www.anthropic.com/research/building-c-compiler#running-claude-in-parallel
+  - id: ccdvp-word-merge-and-conflict-strategy
+    word: "merge and conflict strategy"
+    plain_sentence: "The order of merges, and how a clash is settled."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_3_settle_a_clash
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-c-compiler#running-claude-in-parallel
   # merge gating: ccdvp-let-a-reviewer-earn-the-gate
   #let-a-reviewer-earn-the-gate# - id: ccdvp-word-merge-gating
   #let-a-reviewer-earn-the-gate#   word: "merge gating"
@@ -86,14 +86,14 @@ entries: []
   #let-a-reviewer-earn-the-gate#   step_number: 4
   #let-a-reviewer-earn-the-gate#   doc_url: https://code.claude.com/docs/en/approvals-setup#enforce-your-policy-and-require-claude-approvals
   # parallel fan-out: ccdvp-split-work-across-agents
-  #split-work-across-agents# - id: ccdvp-word-parallel-fan-out
-  #split-work-across-agents#   word: "parallel fan-out"
-  #split-work-across-agents#   plain_sentence: "Many agents start on pieces of one job."
-  #split-work-across-agents#   lesson_id: ccdvp-split-work-across-agents
-  #split-work-across-agents#   lesson_title: "Split one big change over several agents"
-  #split-work-across-agents#   beat_id: beat_1_pieces_stand_alone
-  #split-work-across-agents#   step_number: 1
-  #split-work-across-agents#   doc_url: https://code.claude.com/docs/en/agents#choose-an-approach
+  - id: ccdvp-word-parallel-fan-out
+    word: "parallel fan-out"
+    plain_sentence: "Many agents start on pieces of one job."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_1_pieces_stand_alone
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agents#choose-an-approach
   # shadow mode: ccdvp-let-a-reviewer-earn-the-gate
   #let-a-reviewer-earn-the-gate# - id: ccdvp-word-shadow-mode
   #let-a-reviewer-earn-the-gate#   word: "shadow mode"
@@ -104,14 +104,14 @@ entries: []
   #let-a-reviewer-earn-the-gate#   step_number: 2
   #let-a-reviewer-earn-the-gate#   doc_url: https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#step-3-fix-the-bottleneck-you-picked
   # task decomposition: ccdvp-split-work-across-agents
-  #split-work-across-agents# - id: ccdvp-word-task-decomposition
-  #split-work-across-agents#   word: "task decomposition"
-  #split-work-across-agents#   plain_sentence: "Cutting a job into pieces that stand alone."
-  #split-work-across-agents#   lesson_id: ccdvp-split-work-across-agents
-  #split-work-across-agents#   lesson_title: "Split one big change over several agents"
-  #split-work-across-agents#   beat_id: beat_1_pieces_stand_alone
-  #split-work-across-agents#   step_number: 1
-  #split-work-across-agents#   doc_url: https://claude.com/resources/articles/building-multi-agent-systems-when-and-how-to-use-them#context-centric-decomposition
+  - id: ccdvp-word-task-decomposition
+    word: "task decomposition"
+    plain_sentence: "Cutting a job into pieces that stand alone."
+    lesson_id: ccdvp-split-work-across-agents
+    lesson_title: "Split one big change over several agents"
+    beat_id: beat_1_pieces_stand_alone
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/building-multi-agent-systems-when-and-how-to-use-them#context-centric-decomposition
   # verification bottleneck: ccdvp-let-a-reviewer-earn-the-gate
   #let-a-reviewer-earn-the-gate# - id: ccdvp-word-verification-bottleneck
   #let-a-reviewer-earn-the-gate#   word: "verification bottleneck"
