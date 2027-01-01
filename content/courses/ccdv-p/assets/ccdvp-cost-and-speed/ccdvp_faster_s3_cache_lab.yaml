@@ -16,7 +16,7 @@ tutor_notes: >
   comes from the cache. The questions need no tools and no long thinking. One setting wins: the mark
   after the manual, one hour, and the request at 7:50. With five minutes, the request at 7:50 is
   useless at 8:00, because the saved start is gone at 7:55. Without that request, all ten passengers
-  at 8:00 miss, because a saved start can be read only after the first answer has started. Don't name
+  at 8:00 miss, because a saved start can be read only after the first reply has started. Don't name
   the winning place, don't mention the 20 minutes before 8:22, and don't explain the ten requests
   before the Learner has run it. If asked afterwards: a warm-up every four minutes would also keep a
   five-minute cache alive, but each one is billed. A request with max_tokens 0 is refused with stream
@@ -68,7 +68,7 @@ lab:
           text: "2 seconds for each of them. The start saved at 7:50 ends with another time and another question."
         - when: { mark_place: after_manual, warm_up: false }
           right: false
-          text: "2 seconds for each of them. All ten start before the first answer does, so none finds a saved manual."
+          text: "2 seconds for each of them. All ten start before the first reply does, so none finds a saved manual."
         - when: { mark_place: after_manual, warm_up: true, lifetime: five_minutes }
           right: false
           text: "2 seconds for each of them. The manual saved at 7:50 was gone at 7:55."
@@ -127,4 +127,4 @@ lab:
     - when: { mark_place: after_manual, lifetime: one_hour, warm_up: true }
       line: "3 of 3 right."
       why: "The manual is saved before anybody asks, and each use starts the hour again. An hour costs more to save than five minutes, and both are equally fast."
-      note: "Measure your own app first. In one test by Anthropic with a start of 146,000 tokens, the first token came after 1.7 seconds without the cache and after 0.5 seconds with it."
+      note: "Measure your own app first. In one test by Anthropic with a start of 146,000 tokens, pre-warming cut the wait for the first answer from 1.0 to 0.8 seconds. A longer start saves more."

@@ -66,11 +66,11 @@ teaching_beats:
     target_concept: >
       A person in a chat feels the time to first token. A program that needs the complete answer
       feels the total latency, which the docs also call time to last token. The average and the p50
-      hide the slow runs, so read the p95 too, and then the spans of one slow run: reading,
-      thinking, tools, writing. Streaming shows text sooner but doesn't make Claude finish sooner.
-      The first token can be a thinking token that nobody sees, so thinking and tool calls can
-      leave the screen empty although the chart looks good. A status line fills that silence. A low
-      max_tokens cuts text off; it doesn't make Claude think less.
+      hide the slow runs, so read the p95 too (the docs use the p90 in the same way), and then the
+      spans of one slow run: reading, thinking, tools, writing. Streaming shows text sooner but
+      doesn't make Claude finish sooner. The first token can be a thinking token that nobody sees,
+      so thinking and tool calls can leave the screen empty although the chart looks good. A status
+      line fills that silence. A low max_tokens cuts text off; it doesn't make Claude think less.
     exam_traps:
       - "Improving the p50 and expecting the slow runs to get faster"
       - "Streaming an answer that a program can use only when it is complete"
@@ -85,7 +85,7 @@ teaching_beats:
     pinned_source_refs:
       - "platform/cookbook-latency-optimization#measuring-latency"
       - "platform/cookbook-latency-optimization#ui-during-thinking-state"
-      - "platform/reduce-latency#3-stream-responses"
+      - "platform/cookbook-latency-optimization#streaming"
     learner:
       title: "Find the slow part first"
       explain: |
@@ -132,7 +132,7 @@ teaching_beats:
         For one answer, Claude often needs several facts, such as a flight, a ticket and a price. Two things have to fit:
 
         - Claude asks for all the tools in one reply. Today's models mostly do this by themselves.
-        - Your code runs these tools at the same time. Claude only asks. How the tools run is your decision.
+        - Your code runs these tools at the same time. Claude only asks. How the tools run is your decision. All results go back in one message.
 
         This is **parallel tool execution**. You wait as long as the slowest tool takes, not for the sum of all.
 
@@ -151,7 +151,7 @@ teaching_beats:
       request, so the first token comes sooner. The order is tools, system prompt, messages. The
       mark belongs after the last part that stays the same and before the time and the question. The
       saved start lives five minutes or one hour, counted from the start of the last request that
-      used it. Both are equally fast. It can be read only after the first answer has started, so
+      used it. Both are equally fast. It can be read only after the first reply has started, so
       requests sent at the same moment all miss. A request with max_tokens 0 (pre-warming) saves
       the start before anybody asks. It is refused with stream true, a fixed thinking budget,
       structured outputs or a forced tool, and inside a batch.
@@ -169,19 +169,20 @@ teaching_beats:
       - "platform/prompt-caching-overview#how-prompt-caching-works"
       - "platform/prompt-caching-overview#prompts-below-the-minimum"
       - "platform/prompt-caching-overview#what-invalidates-the-cache"
-      - "platform/effort#change-effort-mid-conversation"
+      - "platform/effort#top-level-effort-on-the-next-request"
+      - "platform/cookbook-latency-optimization#per-turn-effort"
     learner:
       title: "Save the start before you need it"
       explain: |
-        You know the cache mark: Claude saves everything before it. That saves money, and time too. Claude doesn't read the saved start again, so the first words come sooner. The exam calls this mark a **cache checkpoint**.
+        You know the cache mark (`cache_control`): Claude saves everything before it. That saves money, and time too. Claude doesn't read the saved start again, so the first words come sooner. The exam calls this mark a **cache checkpoint**.
 
         A request finds the saved start only if three things are true:
 
         - **It's the same.** Claude reads tools, system prompt and messages, in this order. Everything up to the mark has to match.
         - **It's still there.** It lives for five minutes or one hour. Each use starts this time again.
-        - **It's ready.** That's only when the first answer has started.
+        - **It's ready.** That's only when the first reply has started.
 
-        With `max_tokens: 0`, Claude reads and saves, but writes no answer. This is **pre-warming**.
+        With `max_tokens: 0`, Claude reads and saves, and its reply is empty. This is **pre-warming**.
       try_it: "Make a guess and click **Run**. Read all three rows. Then change the settings until everybody gets the first words within a second."
       opener: "Look at the three times in the rows. What happened in the minutes before each of them?"
       starters:
@@ -212,15 +213,16 @@ teaching_beats:
       - "platform/prompt-caching-overview#how-prompt-caching-works"
       - "platform/prompt-caching-overview#prompts-below-the-minimum"
       - "platform/prompt-caching-overview#what-invalidates-the-cache"
-      - "platform/effort#change-effort-mid-conversation"
+      - "platform/effort#top-level-effort-on-the-next-request"
+      - "platform/cookbook-latency-optimization#per-turn-effort"
     learner:
       title: "Pick the one change that fits"
       explain: |
-        You now have four changes: run lookups side by side, save the start, stream, and lower the effort. Each one shortens a different part of the wait. So measure, change the part that costs the most, and measure again.
+        You have four changes: run lookups side by side, save the start, stream, and lower the effort. Each shortens a different part of the wait. So measure, change the part that costs the most, and measure again.
 
         The first three don't touch what Claude writes. Lower effort does: Claude thinks less. Use it only where your tests still pass. This is **effort-level tuning**.
 
-        Be careful in a long chat. A new effort level for the whole request can make Claude read saved text again. Some models also accept a level inside `messages`, for the turns that follow. This **per-message effort** is in beta, and it keeps the cache.
+        Be careful in a long chat. A new effort level for the whole request can make Claude read saved text again. Some models also accept a level inside `messages`: a message with `role: "system"` sets it for the turns that follow. This **per-message effort** is in beta, and it keeps the cache.
       try_it: "Click the sentence that decides. Then change one fact at a time and watch which answer fits best."
       opener: "You have time for just one change today. What would you compare before you choose it?"
       starters:
@@ -235,7 +237,7 @@ checked_facts:
     sources:
       - "platform/cookbook-latency-optimization#measuring-latency"
       - "platform/cookbook-latency-optimization#ui-during-thinking-state"
-      - "platform/reduce-latency#3-stream-responses"
+      - "platform/cookbook-latency-optimization#streaming"
     official_url: "https://platform.claude.com/cookbook/latency-optimization-latency-optimization#measuring-latency"
     steps:
       - beat_1_read_the_waits
@@ -250,12 +252,13 @@ checked_facts:
       - beat_2_side_by_side
   - id: saved_start_needs_time_and_the_same_settings
     wrong_belief: "As soon as a request has a cache mark, all later requests read the saved start, whatever their time, tools or effort level."
-    fact: "A saved start can be read only after the first answer has started and for five minutes or one hour after the last request that used it began, a changed tool list loses all of it, and a new top-level effort level can lose some or all of it, while an effort level set inside `messages` keeps it."
+    fact: "A saved start can be read only after the first reply has started and for five minutes or one hour after the last request that used it began, a changed tool list loses all of it, and a new top-level effort level can lose some or all of it, while an effort level set inside `messages` keeps it."
     sources:
       - "platform/prompt-caching-overview#how-prompt-caching-works"
       - "platform/prompt-caching-overview#prompts-below-the-minimum"
       - "platform/prompt-caching-overview#what-invalidates-the-cache"
-      - "platform/effort#change-effort-mid-conversation"
+      - "platform/effort#top-level-effort-on-the-next-request"
+      - "platform/cookbook-latency-optimization#per-turn-effort"
     official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#how-prompt-caching-works"
     steps:
       - beat_3_place_cache_marks

@@ -18,12 +18,14 @@ source_refs:
 tutor_notes: >
   Three decisions about the same app. First, a change can make the p50 look much better and leave
   the slow runs as they are: 3 seconds become 2, 19 become 18. Tools and writing are 15 of the 19
-  seconds. Second, the chart says 1 second to the first token, because the first token is a thinking
-  token, and the page shows no thinking. On Claude Opus 5.6 and Sonnet 5.6, a summary of the
-  thinking comes only after the thinking has ended. On some other models it comes while Claude
-  thinks. Third, a program that needs the complete answer gains nothing from streaming. Lower effort
-  makes the thinking shorter, and a low max_tokens cuts the text off. Ask for the sum of the seconds
-  before each choice, and don't name the longest part or the fix first.
+  seconds. The docs use the p90, and some teams the p99, in the same way as the p95 here. Second,
+  the chart says 1 second to the first token, because the first token is a thinking token, and the
+  page shows no thinking. On Claude Opus 5.6 and Sonnet 5.6, a summary of the thinking comes only
+  after the thinking has ended. On some other models it comes while Claude thinks. For the thinking
+  part, the API also has thinking titles (beta), a ready-made status line. Third, a program that
+  needs the complete answer gains nothing from streaming. Lower effort makes the thinking shorter,
+  and a low max_tokens cuts the text off. Ask for the sum of the seconds before each choice, and
+  don't name the longest part or the fix first.
 stages:
   - stage_id: stage_slow_runs
     beat_id: beat_1_read_the_waits
@@ -69,7 +71,7 @@ stages:
       The chat streams its answers. In a slow run, Claude reads for 1 second, thinks for 3 and waits
       6 seconds for the tools. Only then does it write. The chart says: time to first token, 1
       second. But passengers look at an empty page for 10 seconds. What do you change?
-    context_note: "The app uses Claude Opus 5.6. It shows the text of the answer and nothing else."
+    context_note: "The app uses Claude Opus 5.6. It shows the text of the answer and nothing else. The chart counts hidden thinking too."
     choices:
       - choice_id: empty_lower_limit
         label: "Lower `max_tokens`, so that Claude has less room to think"
@@ -94,7 +96,7 @@ stages:
           The passenger reads "Thinking about your question…" and then "Checking free seats…". The run
           takes as long as before, but nobody wonders if the app is broken. The chart was no help: the
           first token belonged to the thinking, and your page doesn't show that.
-        tradeoff_note: "In the Agent SDK, also turn on partial messages. Without them, you get each block of text only when it's complete."
+        tradeoff_note: "The wait feels shorter, but it isn't. If you build with the Agent SDK, turn on partial messages too: they bring the text in pieces."
         risk_level: low
         next_stage_id: stage_complete_plan
 
@@ -105,7 +107,7 @@ stages:
       At the airport, a program turns Claude's answer into a travel plan and prints it. Reading takes
       1 second, thinking 9 and writing 8. That's 18 seconds, and the plan has to be ready within 14.
       What do you try?
-    context_note: "The program can't print half a plan. It needs the complete answer."
+    context_note: "The program needs the complete answer before it can print anything."
     choices:
       - choice_id: plan_effort
         label: "Test a lower effort level on 50 of these plans"
@@ -128,8 +130,8 @@ stages:
       - choice_id: plan_lower_limit
         label: "Set `max_tokens` so that the answer ends after 14 seconds"
         consequence_markdown: >
-          The plan is ready in time, but it stops in the middle of a sentence. The passenger gets the
-          flight and not the gate.
+          The answer ends in time, but in the middle of a sentence. The flight is there and the gate is
+          missing, so the program has no complete plan to print.
         tradeoff_note: "If you want a shorter text, ask for it in the prompt. Keep the limit well above it."
         risk_level: high
         next_stage_id: null

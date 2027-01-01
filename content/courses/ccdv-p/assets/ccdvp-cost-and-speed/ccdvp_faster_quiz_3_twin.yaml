@@ -16,31 +16,33 @@ source_refs:
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact: this model doesn't support per-message effort. So the level inside messages
-  brings an error, and one level for the whole chat becomes right. The stem says that a medium level
-  passes the tests for all questions, so nothing is lost.
+  The deciding fact: this model doesn't support per-message effort. So one level for the whole chat
+  becomes right, and the tests say which one: low is too weak for the hard questions, and medium is
+  good enough for all. With high and a low max_tokens, Claude still thinks long about easy
+  questions, and the limit cuts answers off.
 prompt_markdown: >-
-  A law firm's chat explains old contracts. A chat can have 90,000 tokens, and Claude reads the
-  earlier messages from the cache. Your code sends `high` for the whole request with hard questions
-  and `low` with easy ones. After each switch, Claude reads the 90,000 tokens again, and that takes
-  longer than the shorter thinking saves. In your tests, `medium` was good enough for all questions.
-  The model doesn't support per-message effort. What do you change?
+  A law firm's chat explains old contracts. Claude reads the earlier messages, up to 90,000 tokens,
+  from the cache. Your code sends `high` for the whole request with hard questions and `low` with
+  easy ones. After a switch, Claude often reads everything again, which takes longer than the
+  shorter thinking saves. In your tests, `low` was too weak for hard questions, whatever the prompt
+  said. `medium` was good enough for all. The model doesn't support per-message effort. What do you
+  change?
 options:
   - option_id: opt_g4n8k3xw
-    label: "Set the level in a system message next to each question"
+    label: 'Set the level for each question in a message with `role: "system"`'
   - option_id: opt_y9t5b7dm
-    label: "Keep the saved messages for one hour instead of five minutes"
+    label: "Send `low` every time, and ask for careful thinking in hard questions"
   - option_id: opt_r2v6j9hc
-    label: "Send the easy questions without the tools that they don't need"
+    label: "Send `high` every time, and keep easy answers short with `max_tokens`"
   - option_id: opt_q5z3w8sf
-    label: "Send `medium` with every request from the first question to the last"
+    label: "Send `medium` every time, for easy questions and also for hard ones"
 server_only:
   correct_option_ids:
     - opt_q5z3w8sf
   per_option_rationales:
-    opt_g4n8k3xw: "On a model with per-message effort, this would be the better way. Here, the API answers with a 400 error."
-    opt_y9t5b7dm: "The saved messages are still there. They just don't match a request with another effort level."
-    opt_r2v6j9hc: "The list of tools comes first in every request. If it changes, nothing that Claude saved matches."
+    opt_g4n8k3xw: "On a model with per-message effort, this would be the better way. But this model doesn't support it."
+    opt_y9t5b7dm: "This keeps the cache. But your tests show that `low` is too weak for the hard questions, whatever the prompt says."
+    opt_r2v6j9hc: "This keeps the cache. But Claude still thinks long about easy questions, and `max_tokens` doesn't ask for a short answer. It cuts the answer off."
     opt_q5z3w8sf: "Without a switch, the saved messages match each time, so Claude doesn't read them again. Your tests show that the answers are good enough."
   explanation_summary: >-
     One fact decides: the model doesn't support a level inside `messages`. Then choose one level at
@@ -50,7 +52,7 @@ server_only:
       ref_value: "platform/effort#top-level-effort-on-the-next-request"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/effort#change-effort-mid-conversation"
+      ref_value: "platform/cookbook-latency-optimization#per-turn-effort"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/prompt-caching-overview#what-invalidates-the-cache"

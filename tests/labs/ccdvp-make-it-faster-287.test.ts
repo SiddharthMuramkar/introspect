@@ -339,12 +339,16 @@ describe('the seconds in the texts add up', () => {
     expect(text('ccdvp_faster_quiz_1')).toContain('= 8 seconds');
   });
 
-  it('Twin 1: a program waits, so lower effort wins and streaming saves nothing', () => {
-    const total = 1 + 5 + 2 + 6;
-    const saved = { cache: 1, effort: 5 - 2, stream: 0 };
-    expect(Math.max(...Object.values(saved))).toBe(saved.effort);
+  it('Twin 1: a program waits and reading is the longest part, so the cache wins', () => {
+    const [reading, thinking, lookups, writing] = [3 * 3, 4, 2, 6];
+    const total = reading + thinking + lookups + writing;
+    // Even if only the second and third reply find the price list in the cache.
+    const saved = { cache: (reading * 2) / 3, effort: thinking - 1, shorter: writing / 2, stream: 0 };
+    const ranked = Object.values(saved).sort((a, b) => b - a);
+    expect(ranked[0]).toBe(saved.cache);
+    expect(ranked[0]).toBeGreaterThan(ranked[1]);
     const twin = text('ccdvp_faster_quiz_1_twin');
-    expect(twin).toContain(`complete after ${total} seconds`);
-    expect(twin).toContain(`= ${total - saved.effort}`);
+    expect(twin).toContain(`= ${total} seconds`);
+    expect(twin).toContain(`${reading} of the ${total} seconds`);
   });
 });

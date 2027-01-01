@@ -81,7 +81,7 @@ differences:
     beat_id: beat_4_one_change_that_fits
     step_number: 4
     doc_title: "Effort"
-    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort#change-effort-mid-conversation
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort#changing-effort-mid-conversation
     doc_slug: platform/effort
     checked_date: "2027-01-01"
   # END Topic 8: ccdvp-cost-and-speed

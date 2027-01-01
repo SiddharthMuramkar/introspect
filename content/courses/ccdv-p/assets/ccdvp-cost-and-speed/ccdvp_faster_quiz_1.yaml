@@ -22,8 +22,8 @@ tutor_notes: >
   saves before the first words.
 prompt_markdown: >-
   Readers ask a library's chat, and each answer appears when it's complete. In a slow run, Claude
-  reads for 1 second and thinks for 4. Then your code runs three lookups one after another, which
-  takes 9 seconds, and Claude writes for 6. No lookup needs the result of another. In a test, a
+  reads for 1 second and thinks for 4. Then your code runs three lookups one after another, 3 seconds
+  each, and Claude writes for 6. No lookup needs the result of another. In a test, a
   lower effort level cut the thinking to 1 second, and the answers stayed just as good. You can make
   two changes. Which two bring the first words to the reader soonest?
 options:
@@ -53,7 +53,7 @@ server_only:
       ref_value: "platform/cookbook-latency-optimization#measuring-latency"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/reduce-latency#3-stream-responses"
+      ref_value: "platform/cookbook-latency-optimization#streaming"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/parallel-tool-use#execution-semantics"

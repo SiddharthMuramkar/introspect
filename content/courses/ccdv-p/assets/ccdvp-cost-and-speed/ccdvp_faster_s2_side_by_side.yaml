@@ -20,13 +20,14 @@ tutor_notes: >
   reply, run one after another: 3 x 1.5 + 12 + 2 = 18.5. The same lookups run at the same time:
   3 x 1.5 + 3 + 2 = 9.5. Claude already does its part here. The results already go back in one
   message, and that is right. Let the Learner add up the seconds first, and don't point at a line.
-  In a stream, a lookup that changes nothing can start as soon as its own input is complete. The
-  refund waits.
+  Developer Foundations says to run a tool only after the stream has ended. A lookup that changes
+  nothing is the exception: it can start as soon as its own input is complete, because you can run
+  it again if the stream breaks. The refund waits.
 prompt_markdown: >-
   A flight was canceled, and the passenger wants the money back. Claude's first reply asks for four
-  lookups: flight, ticket, fare rules and payment. Its second reply asks for the refund. Each reply
-  takes 1.5 seconds, each lookup 3 and the refund 2 (invented times). The passenger waits 18.5
-  seconds. Which line do you change first?
+  lookups: flight, ticket, fare rules and payment. Its second reply asks for the refund, and its
+  third is the answer. Each reply takes 1.5 seconds, each lookup 3 and the refund 2 (invented times).
+  The passenger waits 18.5 seconds. Which line do you change first?
 code_language: php
 code_snippet: |
   $reply = askClaude($messages);          // asks for four lookups
@@ -41,16 +42,16 @@ code_snippet: |
   $messages[] = $reply->message;
   $refund = runTool($reply->toolCalls[0]);
   $messages[] = ['role' => 'user', 'content' => [$refund]];
-  $answer = askClaude($messages);
+  $answer = askClaude($messages);         // writes the answer
 options:
   - option_id: opt_w7c2n9fk
-    label: "Line 7: Claude gets the four results together, and not each one as soon as it's there"
+    label: "Line 7: all four results go back to Claude in one message"
   - option_id: opt_b4t8q3zx
-    label: "Line 9: Claude is asked a second time, although the first request could bring everything"
+    label: "Line 9: Claude is asked again, now with the four results"
   - option_id: opt_m6h5r2vd
-    label: "Line 5: each lookup starts only when the lookup before it has finished its work"
+    label: "Line 5: a lookup runs, and its result goes into the list"
   - option_id: opt_y3k9p7sj
-    label: "Line 11: the refund starts only when Claude has seen the lookup results"
+    label: "Line 11: the refund runs after Claude's second reply"
 server_only:
   correct_option_ids:
     - opt_m6h5r2vd
@@ -61,8 +62,9 @@ server_only:
     opt_y3k9p7sj: "The refund moves money and depends on all four lookups. It has to wait, or the airline pays before it knows the fare rules."
   explanation_summary: >
     Claude did its part and asked for four lookups in one reply. The `foreach` loop then ran them one
-    by one. When you stream, you save a bit more: a lookup that changes nothing can start as soon as
-    its own input is complete, before the reply ends. The refund still waits.
+    by one. In a stream, you normally run a tool only after the reply has ended. A lookup that changes
+    nothing can start sooner, as soon as its own input is complete: if the stream breaks, you just run
+    it again. The refund always waits.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/parallel-tool-use#execution-semantics"

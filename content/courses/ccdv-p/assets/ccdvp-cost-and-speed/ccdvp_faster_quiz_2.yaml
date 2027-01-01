@@ -13,8 +13,9 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The deciding fact: nothing was sent since 6 p.m., so no lifetime reaches the next morning. And the
-  40 requests start together, so none can read what another one saves. One hour is the tempting wrong
-  answer. Ask what is in the cache at 9 a.m.
+  40 requests start together, so none can read what another one saves. Two wrong answers are
+  tempting: one hour, and one letter first. The second saves money but no time, because 39 letters then
+  wait for the first. Ask what is in the cache at 9 a.m.
 prompt_markdown: >-
   A tax office answers letters with Claude. Each request has a book of rules with 120,000 tokens,
   then a cache mark, then the letter. Saved text lives for five minutes. The last letter of a day
@@ -22,23 +23,23 @@ prompt_markdown: >-
   reads the book 40 times, and all 40 answers start late. Which change makes all 40 start sooner?
 options:
   - option_id: opt_j3w8t5mq
-    label: "Keep the saved book for one hour instead of just five minutes"
+    label: "Keep the saved book for one hour instead of five minutes"
   - option_id: opt_c9r4k7xb
-    label: "Send the 40 requests with `stream: true` at 9:00"
+    label: "Send one letter first, and the other 39 when its answer starts"
   - option_id: opt_v6n2h8ds
-    label: "Move the cache mark behind the letter in each request"
+    label: "Put the cache mark at the end of each request, after the letter"
   - option_id: opt_p5y7g3fk
-    label: "Send the book and the mark with `max_tokens: 0` at 8:58"
+    label: "Send the book without a letter at 8:58, and ask for no answer"
 server_only:
   correct_option_ids:
     - opt_p5y7g3fk
   per_option_rationales:
     opt_j3w8t5mq: "The last use was 15 hours ago. Neither five minutes nor one hour is long enough for a night."
-    opt_c9r4k7xb: "Streaming shows the words as soon as Claude writes them. But Claude writes the first word only after it has read the book."
+    opt_c9r4k7xb: "The first letter still waits until Claude has read the book, and the other 39 wait for the first. That saves money, but no answer starts sooner than today."
     opt_v6n2h8ds: "Each letter is different, so each request would save a start that no other request has."
-    opt_p5y7g3fk: "At 8:58, Claude reads and saves the book but writes no answer. Two minutes later, the saved book is ready and still there, so all 40 requests use it."
+    opt_p5y7g3fk: "With `max_tokens: 0`, Claude reads and saves the book and writes no answer. Two minutes later, the saved book is ready and still there, so all 40 requests use it."
   explanation_summary: >-
-    A saved start can be read only after the first answer has started. 40 requests in the same second
+    A saved start can be read only after the first reply has started. 40 requests in the same second
     are all too early for that. So save the book shortly before they come. The request at 8:58 is
     billed, mostly for saving the book once.
   grading_source_refs:

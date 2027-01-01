@@ -13,47 +13,48 @@ source_refs:
     ref_value: "platform/cookbook-latency-optimization"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/reduce-latency"
+    ref_value: "platform/prompt-caching-overview"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact is who waits: a printer that needs the complete note, not a person who reads
-  along. So streaming saves nothing, and lower effort becomes right. It saves 3 seconds, and the
-  cache less than 1. A low max_tokens cuts the note off. Ask what the printer can do with the first
-  half of a note.
+  Two facts decide. A printer needs the complete note, so streaming saves nothing. And the longest
+  part is the reading: 3 x 3 = 9 of 21 seconds. Another note comes every minute, so the saved price
+  list stays alive. Lower effort is the tempting wrong answer, because the test went well, but it
+  saves just 3 seconds. Half a note saves 3 at most. Let the Learner add up the seconds of each part
+  first.
 prompt_markdown: >-
-  At a freight company, a program prints a delivery note from each answer, when it's complete. In a
-  slow run, Claude reads for 1 second and thinks for 5. Then your code
-  runs four lookups at the same time, which takes 2 seconds, and Claude writes for 6. In a test, a
-  lower effort level cut the thinking to 2 seconds, and the notes stayed just as good. With which
-  change is a good note printed soonest?
+  At a freight company, a program prints a delivery note from each complete answer, one every
+  minute. In a slow run, Claude replies three times and reads the same 200,000-token price list each
+  time, 3 seconds per reply. It thinks for 4 seconds, two lookups run side by side in 2, and it
+  writes for 6. In a test, lower effort cut the thinking to 1 second, and the notes stayed just as
+  good. With which change is a note printed soonest?
 options:
   - option_id: opt_h4t9b2wc
     label: "Stream the note to the program while Claude writes"
   - option_id: opt_d2k6v5yp
-    label: "Save the start of the request with a cache mark"
+    label: "Save the price list with a cache mark right after it"
   - option_id: opt_q7m3x8rd
     label: "Use the lower effort level from your test for the notes"
   - option_id: opt_n9f4j7gz
-    label: "Limit the answer to 3 seconds of writing with `max_tokens`"
+    label: "Ask for a note that is only half as long"
 server_only:
   correct_option_ids:
-    - opt_q7m3x8rd
+    - opt_d2k6v5yp
   per_option_rationales:
     opt_h4t9b2wc: "The program gets the first words sooner, but it can't print them. It waits for the last word, and that comes as late as before."
-    opt_d2k6v5yp: "Reading takes 1 second in all. Even with a full cache, you save less than that."
-    opt_q7m3x8rd: "Claude thinks for 2 seconds instead of 5, so the note is complete 3 seconds sooner. Your test shows that the notes stay good."
-    opt_n9f4j7gz: "The note would stop in the middle. `max_tokens` cuts the text off, and the driver needs all of it."
+    opt_d2k6v5yp: "Claude reads the same list three times, which takes 9 seconds. From the cache, only a small part of these seconds is left. Another note comes every minute, so the saved list stays alive."
+    opt_q7m3x8rd: "This saves 3 seconds, and the test shows that it's safe. But the reading takes 9 seconds, and most of them can go."
+    opt_n9f4j7gz: "Half the text saves about 3 seconds of writing. The reading costs three times as much, and the note can stay as it is."
   explanation_summary: >-
-    Today, the note is complete after 14 seconds. With lower effort, it's complete after 1 + 2 + 2 +
-    6 = 11. One fact decides: a program waits here, and it needs the complete answer. So look at the
-    total latency, not at the time to first token.
+    Today, the note is complete after 9 + 4 + 2 + 6 = 21 seconds. A program waits here, and it needs
+    the complete answer. So look at the total latency and change the longest part: 9 of the 21
+    seconds are reading. Lower effort is a good second step.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/cookbook-latency-optimization#measuring-latency"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/cookbook-latency-optimization#effort"
+      ref_value: "platform/cookbook-latency-optimization#prompt-caching"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/reduce-latency#2-optimize-prompt-and-output-length"
+      ref_value: "platform/prompt-caching-overview#how-prompt-caching-works"
       scope_constraint: standard
