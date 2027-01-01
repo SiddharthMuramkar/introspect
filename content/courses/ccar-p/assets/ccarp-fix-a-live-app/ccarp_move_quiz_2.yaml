@@ -13,21 +13,23 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The average hides one group that fell from 95% to 70%. Each case ran five times, so luck doesn't
-  explain it. In the twin, the weak group is equally weak on both models.
+  explain it. To move only some of the chats is tempting, but this app can't split them. In the
+  twin, the weak group is equally weak on both models.
 prompt_markdown: >-
   A phone company tests a new model for its support chat. It ran 600 saved cases five times on
   each model. The old model got 84% right, and the new one 88%. In 40 of the cases, somebody's
   phone was stolen. There, the old model got 95% right, and the new one 70%. The old model stops
-  in six months. Which next step is best for the customers?
+  in six months. The app sends all chats to one model and can't split them. Which next step is best
+  for the customers?
 options:
   - option_id: opt_r6d3w8hy
     label: "Move now, and repair the stolen phone cases while the new model is live"
   - option_id: opt_k4z9b5tp
-    label: "Add more stolen phone cases to the test, and compare the averages again"
+    label: "Move all other chats now, and keep the stolen phone cases on the old model"
   - option_id: opt_v7n2g6cx
-    label: "Run all 600 cases once more, because a single result can be luck"
+    label: "Move a few customers now, and watch the stolen phone cases before the rest"
   - option_id: opt_m3q8f4js
-    label: "Keep the old model live until the stolen phone cases are repaired"
+    label: "Move nobody yet, and repair the stolen phone cases before the move"
 server_only:
   correct_option_ids:
     - opt_m3q8f4js
@@ -36,11 +38,11 @@ server_only:
       Until the repair works, more people with a stolen phone would get a wrong answer than today.
       The old model runs for six more months, so nothing forces this.
     opt_k4z9b5tp: >
-      These 40 cases ran five times on each model, and the fall from 95% to 70% is clear. A new
-      average repairs nothing, and it can hide this group again.
+      This would give each customer the better model, but the app can't split its chats. It's a good
+      plan for an app that sorts its cases first and then picks a model for each.
     opt_v7n2g6cx: >
-      Each case already ran five times on each model. 95% and 70% are too far apart for luck, so
-      one more run won't change the decision.
+      The app can't split its chats, so it can't start with a few customers. And the test already
+      shows what goes wrong: people with a stolen phone get worse answers.
     opt_m3q8f4js: >
       This group got much worse, and a wrong answer is expensive here: a thief can use the phone.
       There are six months to repair the group and run all cases again.

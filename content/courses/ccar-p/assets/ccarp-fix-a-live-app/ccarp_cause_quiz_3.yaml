@@ -19,30 +19,31 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The input is clean, and every effort level gives the same 11 of 20. So only the next stronger model
-  is left to test, with the same cases and no other change. Two changes at the same time can't show
-  which one helped. Ask the learner what they already tested and what is still open.
+  is left to test, with the same cases and no other change. It's good practice to read the traces and
+  to repeat a run, but the team has done both. Ask the learner what they already tested and what is
+  still open.
 prompt_markdown: >-
   A game shop's app explains the rules of a hard board game with Claude Haiku 5.5. In 9 of 20 test
-  cases, the answer is wrong. You read the traces: the prompt is clear, and the right rules reached
-  Claude each time. You ran the 20 cases at every effort level from `low` to `max`, and the same 9
-  cases failed each time. What do you do next?
+  cases, the answer is wrong. You read these 9 traces: the prompt is clear, and the right rules
+  reached Claude each time. You ran the 20 cases at every effort level from `low` to `max`, and the
+  same 9 cases failed each time. What do you do next?
 options:
   - option_id: opt_b5w1n8ty
     label: "Run the same cases on the same model with more effort"
   - option_id: opt_x7q4d2kf
-    label: "Run the same cases on Claude Sonnet 5.6 with a new system prompt"
+    label: "Read the traces of the failed cases and look for a missing rule"
   - option_id: opt_r3v9h6cj
-    label: "Run the same cases on Claude Sonnet 5.6 with the same prompt"
+    label: "Run the same cases on Claude Sonnet 5.6, the next stronger model"
   - option_id: opt_z8m2g5sp
-    label: "Run the same cases on the same model with more rules in each request"
+    label: "Run the failed cases five more times and count how often they pass"
 server_only:
   correct_option_ids:
     - opt_r3v9h6cj
   per_option_rationales:
     opt_b5w1n8ty: "You already ran the cases at every level up to `max`, and the same 9 failed. There is no more effort to try on this model."
-    opt_x7q4d2kf: "If more cases pass, you don't know if the model or the new prompt helped. Change one thing at a time."
-    opt_r3v9h6cj: "Input and effort are checked, so the model is the one thing that is left. If the 9 cases pass now, you have proof of a model mismatch."
-    opt_z8m2g5sp: "The right rules reached Claude each time. More rules are more to read, and they don't make this task easier."
+    opt_x7q4d2kf: "You already read these traces. The prompt is clear, and the right rules reached Claude each time, so no rule is missing."
+    opt_r3v9h6cj: "Input and effort are checked, so the model is the one thing that is left. Keep the prompt as it is. If the 9 cases pass now, you have proof of a model mismatch."
+    opt_z8m2g5sp: "More runs show if a result was luck. But the same 9 cases failed at every effort level, so luck doesn't explain it."
   explanation_summary: >
     The input is clean, and effort doesn't help. Now test the next stronger model with the same cases
     and the same prompt. If the cases pass, the task was too hard for Claude Haiku 5.5. If they pass at
