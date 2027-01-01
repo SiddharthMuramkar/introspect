@@ -15,33 +15,38 @@ source_refs:
     ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
     scope_constraint: standard
 tutor_notes: >
-  The team wants to know what customers do, so customers must see the new prompt. The run in the
-  background is the tempting wrong answer. Giving it to everybody is weaker, because nobody is left
-  to compare with and all customers are in the trial.
+  The team wants to know what customers do, so customers must see the new prompt. The most tempting
+  wrong answer is 1 in 20 customers with a stop rule. That was a good way in the lab, but the rule
+  there looks at the answers, and here the answers are right. With 40 customers a day, 1 in 20 is
+  also just two people. The run in the background shows no customer who leaves. Giving it to
+  everybody is weaker, because nobody is left to compare with.
 prompt_markdown: >
-  A nail studio's chat helps customers book a time. A new prompt asks two more questions before it
-  shows the free times. In the saved cases, all its answers are right. The team has one worry
-  left: do more customers leave the chat before they book? What should the team do first?
+  A nail studio's chat helps about 40 customers a day to book a time. A new prompt asks two more
+  questions before it shows the free times. In the saved cases, all its answers are right, for every
+  service. The team has one worry left: do more customers leave the chat before they book? What
+  should the team do first?
 options:
   - option_id: opt_k4n7b3
     label: "Let it answer in the background for a week, and grade its answers each evening."
   - option_id: opt_r8d5w6
-    label: "Give it to all customers for a week, and keep the old prompt ready to go back."
+    label: "Give it to all customers next week, and keep the old prompt running for a quick way back."
   - option_id: opt_c2g9x4
-    label: "Run the saved cases for each kind of booking, and compare both prompts each time."
+    label: "Give it to 1 in 20 customers first, and stop it if the answers about any one service get worse."
   - option_id: opt_s6m3z8
-    label: "Give it to 1 in 10 customers for a week, and count the bookings in both groups."
+    label: "Give it to every second customer for two weeks, and count how many of them book a time."
 server_only:
   correct_option_ids:
     - opt_s6m3z8
   per_option_rationales:
     opt_k4n7b3: "This shows if the answers are right. But no customer sees the two questions, so nobody can leave because of them."
-    opt_r8d5w6: "If bookings fall, it can be the prompt or a holiday, and nobody is left to compare with. And every customer is in the trial."
-    opt_c2g9x4: "Saved cases don't get tired of questions. They can show a wrong answer, but not a customer who leaves."
-    opt_s6m3z8: "Both groups write on the same days, and only the prompt differs. If more people leave, just a few customers were in the trial."
+    opt_r8d5w6: "The way back is good to have. But if fewer people book, it can be the prompt or a holiday, and nobody is left to compare with."
+    opt_c2g9x4: "That's the way when the answers could be wrong. Here they are right, and this rule doesn't see who leaves. 1 in 20 is also just two customers a day."
+    opt_s6m3z8: "Each prompt gets about 20 customers a day, on the same days. So if fewer people book with the new one, a holiday can't be the reason."
   explanation_summary: >
-    Only real customers show what customers do. So start with a small share, and compare it with the
-    rest on the same days. A run in the background shows only if the answers are right.
+    Only real customers show what customers do. So let some of them have the new prompt, and compare
+    them with the rest on the same days. A very small share is right when some answers could still
+    be wrong. Here the answers are right, and the studio needs enough customers in each group to see
+    a difference.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understanding-of-agents"
