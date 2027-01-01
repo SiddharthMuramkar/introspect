@@ -923,6 +923,131 @@ entries:
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
+  - id: ccarp-word-attack-surface
+    word: "attack surface"
+    plain_sentence: "All places where an outsider can reach Claude or its tools."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_1_unwritten_risk
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude
+
+  - id: ccarp-word-audit-log
+    word: "audit log"
+    plain_sentence: "A record of who did what, and when."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_1_follow_one_person
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/compliance-integration-patterns
+
+  - id: ccarp-word-data-bias
+    word: "data bias"
+    plain_sentence: "A group is missing, rare or wrongly marked in the data."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_3_source_of_the_gap
+    step_number: 3
+    doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf#page=40
+
+  - id: ccarp-word-disparate-results
+    word: "disparate results"
+    plain_sentence: "One group gets worse results than another."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_1_shares_not_numbers
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/multilingual-support
+
+  - id: ccarp-word-evaluation-design-bias
+    word: "evaluation-design bias"
+    plain_sentence: "The test itself makes the gap or hides it."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_3_source_of_the_gap
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/evaluating-ai-systems
+
+  - id: ccarp-word-evidence
+    word: "evidence"
+    plain_sentence: "Something that a person from outside can read and check."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_4_smallest_full_set
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
+
+  - id: ccarp-word-exposure
+    word: "exposure"
+    plain_sentence: "How likely a harm is and how far it goes."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_4_order_by_exposure
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude
+
+  - id: ccarp-word-failure-mode
+    word: "failure mode"
+    plain_sentence: "A way in which a part can fail."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_1_unwritten_risk
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/ciso-guide-to-agentic-ai
+
+  - id: ccarp-word-pii-redaction
+    word: "PII redaction"
+    plain_sentence: "Code swaps personal data, such as a name, for a placeholder."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_1_follow_one_person
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/code-execution-with-mcp
+
+  - id: ccarp-word-prompt-framing-bias
+    word: "prompt-framing bias"
+    plain_sentence: "The wording of the prompt works against a group."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_3_source_of_the_gap
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/political-even-handedness
+
+  - id: ccarp-word-quota-exhaustion
+    word: "quota exhaustion"
+    plain_sentence: "A shared limit is used up."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_2_share_one_limit
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+
+  - id: ccarp-word-retention
+    word: "retention"
+    plain_sentence: "How long data is kept after a reply."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_3_every_kept_copy
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+
+  - id: ccarp-word-supply-chain-risk
+    word: "supply-chain risk"
+    plain_sentence: "Something you borrowed is harmful, changes or disappears."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_3_check_third_parties
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security
+
+  - id: ccarp-word-tenant-isolation
+    word: "tenant isolation"
+    plain_sentence: "Each customer company can reach only its own data."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_1_follow_one_person
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)

@@ -1,0 +1,61 @@
+asset_id: ccarp_data_rule_quiz_3_twin
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: concept_check
+title: "Twin 3: The radio station's batch"
+check_id: chk_ccarp_data_rule_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_every_kept_copy
+twin_of_asset_id: ccarp_data_rule_quiz_3
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  Here the contract allows 30 days, and a batch is stored for 29 at most. That turns keeping the batch
+  as it is, wrong in the song question, into the right answer. Ask for the number in the contract first.
+prompt_markdown: >-
+  A radio station checks the texts of 700 ads each night in one Message Batch, at half the normal
+  price. It has standard retention, no special agreement. The contract with its advertisers says
+  that Anthropic can store a text for up to 30 days. A colleague says that the batch breaks this
+  contract. The station wants to pay as little as it can and still keep the contract. What should it
+  do?
+options:
+  - option_id: opt_w5k9d3h8
+    label: "Keep the batch, and sign a zero data retention agreement"
+  - option_id: opt_g3t6n7z2
+    label: "Upload each ad as a file, and send only its ID in the request"
+  - option_id: opt_r8b4y5c9
+    label: "Send each ad in a normal request, with the full text inside"
+  - option_id: opt_m6x2v9f7
+    label: "Keep the batch as it is, because it fits into this contract"
+server_only:
+  correct_option_ids:
+    - opt_m6x2v9f7
+  per_option_rationales:
+    opt_w5k9d3h8: >
+      The contract allows 30 days, not zero. Nobody has asked for that agreement, and it wouldn't
+      cover the batch.
+    opt_g3t6n7z2: >
+      An uploaded file is stored until you delete it, or until an end date that you set yourself.
+      Nobody does either here, so a text could stay for longer than 30 days.
+    opt_r8b4y5c9: >
+      This keeps the contract too, because standard retention is 30 days. But the station would pay
+      twice as much, and the batch wasn't a problem.
+    opt_m6x2v9f7: >
+      Anthropic stores a batch for up to 29 days, and the contract allows 30. So the station keeps
+      the half price, and the contract is met.
+  explanation_summary: >
+    Compare two numbers: the days that the contract allows, and the days that the feature stores. A
+    batch is out when the contract says zero. It fits when the contract says 30 days.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/api-and-data-retention#platform-features"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#data-handling"
+      scope_constraint: standard

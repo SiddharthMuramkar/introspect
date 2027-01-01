@@ -1,0 +1,110 @@
+asset_id: ccarp_bias_source_lab
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: what_if_lab
+title: "Why do these riders get fewer calls?"
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/evaluating-ai-systems"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/multilingual-support"
+    scope_constraint: standard
+tutor_notes: >
+  One gap, four facts, four first repairs. What beats what: wrong answers in the test, then too few
+  messages, then the line in the prompt, and only then the past messages. The few past messages are
+  true in every state, so they tempt the Learner from the start. But they stayed the same when the
+  gap closed. Opening: C is best, and the sentence about the line decides. Round 1 (to D) needs the
+  line, round 2 (to B) the number of messages, round 3 is the trick (a better total changes
+  nothing), round 4 (to A) the answers in the test. Don't name the deciding sentence, the fact to
+  switch or the order before the Learner has tried. All numbers are invented.
+lab:
+  form: change_a_fact
+  first_task: "C is the best answer now. Click the sentence that decides."
+  sentences:
+    - id: past
+      text: "Claude gets similar past messages as examples. Almost none are from second-language riders."
+      reply: "This can make a gap, so D is possible. But nothing here shows that it makes this gap. Look for a sentence in which the gap itself changes."
+    - id: answers
+      text: "Two people checked the test's list of right answers and agree with it."
+      other: "Two people checked the test's list of right answers: for second-language riders, a third is wrong."
+      reply: "True, and it rules out A: the list needs no repair. But B, C and D are still open."
+    - id: line
+      text: "Without the line \"Put clearly written messages first\" in the prompt, the gap closed."
+      other: "Without the line \"Put clearly written messages first\" in the prompt, the gap stayed."
+      decides: true
+      reply: "Only this line changed, and the gap closed. So the line makes the gap. Claude takes \"first\" as `call today`, and messages from second-language riders often look less clear."
+    - id: size
+      text: "The test has 300 urgent messages from each group."
+      other: "The test has 300 urgent messages from first-language riders, but only 10 from second-language ones."
+      reply: "True, and it rules out B: 300 messages are enough to see a clear gap. But it doesn't say where the gap begins."
+    - id: total
+      text: "The score for all messages together is 95%."
+      other: "The score for all messages together is 98%."
+      reply: "One score for everybody can't show a gap between two groups. And it doesn't say where a gap begins."
+  answers:
+    - id: fix_test
+      text: "Correct the test's list of right answers"
+      fits: "A third of the list is wrong for one group: evaluation-design bias. Repair this first."
+    - id: more_cases
+      text: "Check more messages from second-language riders"
+      fits: "The list is right, but with 10 messages, chance can make the gap: evaluation-design bias too."
+    - id: rewrite_line
+      text: "Rewrite a line of the prompt"
+      fits: "You can trust the test, and the gap closes without the line: prompt-framing bias."
+    - id: add_past
+      text: "Add past messages from second-language riders"
+      fits: "You can trust the test, but the gap stays without the line. One group is rare in the examples: data bias."
+  results:
+    - when: { answers: other, size: start }
+      best: fix_test
+      why: "A third of the list is wrong for this group. So the test can show a gap that isn't there, or hide one. What happened without the line comes from the same test. Correct the list, then measure again."
+    - when: { answers: other, size: other }
+      best: fix_test
+      why: "Two things are wrong with the test: a third of the list for this group, and only 10 messages. Start with the list. More messages don't help while the list is wrong."
+    - when: { answers: start, size: other }
+      best: more_cases
+      why: "With 10 messages, one single message moves the share by 10 points. So the gap can be chance, and the result without the line can be chance too. Check a few hundred messages before you change the app."
+    - when: { answers: start, size: start, line: start }
+      best: rewrite_line
+      why: "You can trust the test, and the gap closed without the line. So rewrite it, for example: \"Judge what happened, not how it is written.\" Then measure both groups again."
+    - when: { answers: start, size: start, line: other }
+      best: add_past
+      why: "You can trust the test, and the line doesn't make the gap. The best clue left is the data: Claude sees almost no past message from this group. Add real ones with the right marks, and see if the gap closes."
+  rounds:
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: add_past
+      replies:
+        answers: "Now a third of the list is wrong for this group. You can't trust the gap any more, so A becomes the best answer."
+        line: "Now the gap stays without the line, so the line doesn't make it. The best clue left is that Claude sees almost no past message from this group. D becomes the best answer."
+        size: "Now the test has only 10 messages from this group, and the gap can be chance. B becomes the best answer."
+        total: "The total is better now. But the gap still closed when the line was out, so C stays the best answer."
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: more_cases
+      replies:
+        answers: "Now a third of the list is wrong for this group. You can't trust the gap any more, so A becomes the best answer."
+        line: "Now the gap closes without the line, so the line makes it. C becomes the best answer."
+        size: "Now 10 messages stand for the whole group. One single message moves the share by 10 points, for example from 20% to 30%. So the gap can be chance. B becomes the best answer."
+        total: "The total is better now, but it doesn't say where the gap begins. D stays the best answer."
+    - type: trick
+      task: "The score for all messages together is now 98% and not 95%. What should the team do first now?"
+      switches: total
+      reply: "Still B. This group has only 10 urgent messages in the test, so it hardly counts in the total. The total can rise while the gap stays, or even grows."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: fix_test
+      replies:
+        answers: "Now a third of the list is wrong for this group. More messages don't help while the list is wrong, so A becomes the best answer. B comes next."
+        line: "Now the gap closes without the line. But with 10 messages, this can be chance too. B stays the best answer."
+        size: "Now the test has 300 messages from each group, and the gap stays without the line. D becomes the best answer."
+        total: "The total is lower now, but there are still only 10 messages from this group. B stays the best answer."
+  free_task: "Now switch any fact you like. Which fact beats all the others?"

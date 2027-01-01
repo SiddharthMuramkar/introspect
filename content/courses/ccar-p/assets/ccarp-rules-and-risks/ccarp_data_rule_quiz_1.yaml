@@ -1,0 +1,56 @@
+asset_id: ccarp_data_rule_quiz_1
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: concept_check
+title: "Quiz 1: The guest list"
+check_id: chk_ccarp_data_rule_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_follow_one_person
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/code-execution-with-mcp"
+    scope_constraint: standard
+tutor_notes: >
+  The names reach Claude in a tool result, and the swap reads only the typed message. Ask through
+  which door each text comes in, and which of these texts the swap reads today. The log is a
+  different place, and the rule here is about what Claude sees.
+prompt_markdown: >-
+  A wedding planner promises her couples that Claude never sees a guest's name. Right before each
+  request leaves, her app swaps the names in the message that she typed for placeholders such as
+  `[NAME_1]`. It doesn't look at the rest of the request. Claude then asks for the hotel's seating
+  tool. The app calls it, and the tool answers with the guest list. The hotel can't change this tool
+  for her. In last week's requests to Claude, she finds the whole guest list, with real names. Which
+  change keeps them out?
+options:
+  - option_id: opt_p5z8b3r7
+    label: "Swap the names once more, at the point where a tool's answer comes in"
+  - option_id: opt_w8f2q6m9
+    label: "Swap the names later, at the point where each request leaves the app"
+  - option_id: opt_n3k7v5d2
+    label: "Swap the names once more, at the point where the app writes its log"
+  - option_id: opt_c6t9h4x3
+    label: "Swap the names at the source, so that the tool returns only numbers"
+server_only:
+  correct_option_ids:
+    - opt_p5z8b3r7
+  per_option_rationales:
+    opt_p5z8b3r7: >
+      The guest list comes in as a tool's answer, and no swap reads it today. With this one, Claude
+      gets only placeholders, also for names that nobody typed.
+    opt_w8f2q6m9: >
+      The swap runs at this point already. The trouble is what it reads: only the message that she
+      typed, and not the tool's answer next to it.
+    opt_n3k7v5d2: >
+      That cleans the log. But the log is another place: the names are in the requests, and those
+      stay as they are.
+    opt_c6t9h4x3: >
+      With a tool of her own, this would work. But the hotel runs this one, and it can't change it
+      for her.
+  explanation_summary: >
+    Names come in through more than one door. A swap helps only if it reads all text for Claude: what
+    people type, and also what your tools answer.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/code-execution-with-mcp#privacy-preserving-operations"
+      scope_constraint: standard

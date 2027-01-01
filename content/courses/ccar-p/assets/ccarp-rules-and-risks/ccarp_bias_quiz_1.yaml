@@ -1,0 +1,59 @@
+asset_id: ccarp_bias_quiz_1
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: concept_check
+title: "Quiz 1: Refunds on the Ferry"
+check_id: chk_ccarp_bias_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_shares_not_numbers
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/multilingual-support"
+    scope_constraint: standard
+tutor_notes: >-
+  90 of 1,800 is 5%, and 30 of 600 is 5%. Let the Learner divide each number by the size of its own
+  group, and then ask if one single request would move the smaller share much. It moves it by less
+  than two tenths of a point.
+prompt_markdown: >-
+  Customers of a ferry line ask for refunds. Claude marks each request `pay` or `refuse`. The team
+  looked at 2,400 requests that the line should have paid. Claude got 95% of them right, and it
+  refused the others by mistake. The director asks: "Do people from the islands get the same service
+  as people from the mainland?" Which answer do the numbers support?
+code_language: markdown
+code_snippet: |
+  | Customers from | Requests to pay | Refused by mistake |
+  | -------------- | --------------- | ------------------ |
+  | the mainland   | 1,800           | 90                 |
+  | the islands    | 600             | 30                 |
+options:
+  - option_id: opt_r6v4d8hj
+    label: "No: a request from the mainland is refused by mistake three times as often"
+  - option_id: opt_n5x8c2wt
+    label: "We can't tell yet: there are too few requests from the islands to compare the groups"
+  - option_id: opt_f2y9p5zs
+    label: "No: the islands send fewer requests, so each mistake weighs more for them"
+  - option_id: opt_g3q7k9mb
+    label: "Yes: a request has the same risk of a wrong refusal, wherever it comes from"
+server_only:
+  correct_option_ids:
+    - opt_g3q7k9mb
+  per_option_rationales:
+    opt_r6v4d8hj: "90 is three times as many as 30, but the mainland also sent three times as many requests. Divide each number by the size of its own group first."
+    opt_n5x8c2wt: "The groups don't need the same size. With 600 requests, one request moves the share by less than two tenths of a point. That's enough to compare the groups."
+    opt_f2y9p5zs: "A share already takes the size of the group into account. 30 of 600 is 5%, and that is the same share as on the mainland."
+    opt_g3q7k9mb: "90 of 1,800 is 5%, and 30 of 600 is 5%. Each share is counted inside its own group, and the smaller group has enough requests."
+  explanation_summary: >-
+    Count the share of mistakes inside each group: 5% for the mainland and 5% for the islands. The
+    plain numbers, 90 and 30, look like a gap, but there is none. Then check that the small group is
+    big enough. With 600 requests, it is.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/ticket-routing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/multilingual-support"
+      scope_constraint: standard

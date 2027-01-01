@@ -1,0 +1,62 @@
+asset_id: ccarp_risks_quiz_1_twin
+lesson_id: ccarp-rank-the-risks
+widget_kind: concept_check
+title: "Twin 1: Practice plans at a music school"
+check_id: chk_ccarp_risks_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_share_one_limit
+twin_of_asset_id: ccarp_risks_quiz_1
+task_statement_ids:
+  - ccarp-assess-and-rank-risks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+tutor_notes: >
+  In the quiz, the monthly cap was used up. Here the 429 comes with a waiting time, only during one
+  hour, and most of the month's money is left. So the big job uses up the requests per minute, and a
+  workspace with a lower rate limit for the job helps.
+prompt_markdown: >-
+  A music school has two apps in one organization: a chat for parents, and a job that writes
+  practice plans each day from 9 to 10. Both use the same model. In that hour, many chat requests
+  get a 429. The message names the limit of requests per minute, and the header is
+  `retry-after: 20`. The school has used 30 percent of its monthly spend cap. A parent waits ten
+  seconds at most. What keeps the chat working from 9 to 10?
+options:
+  - option_id: opt_n6b4h9sk
+    label: "Ask Anthropic for a higher monthly spend cap for the organization"
+  - option_id: opt_z2v7c8fq
+    label: "Move the plans job to a workspace of its own and give it a lower rate limit"
+  - option_id: opt_m5x3t6jr
+    label: "Move the chat to a workspace of its own and give it a higher rate limit"
+  - option_id: opt_w9g4d7pa
+    label: "Let a refused chat request wait as long as the header says, and try again"
+server_only:
+  correct_option_ids:
+    - opt_z2v7c8fq
+  per_option_rationales:
+    opt_n6b4h9sk: >
+      70 percent of the cap is left, so the money isn't the problem. A higher spend cap would be
+      right if both apps had stopped for the rest of the month.
+    opt_z2v7c8fq: >
+      The job takes the requests per minute that both apps share. With a lower limit for the job's
+      workspace, the rest stays free for the chat. The job then takes longer than an hour.
+    opt_m5x3t6jr: >
+      A workspace can't get more than the organization has. And the plans job could still use up the
+      limit that both apps share.
+    opt_w9g4d7pa: >
+      That's right for a job that has time. But a parent is gone after ten seconds, and the header
+      says 20. The plans job also keeps filling the limit.
+  explanation_summary: >
+    Find out which limit ran out. Here the message names it: the requests per minute. Give the big
+    job a workspace with a lower limit, so that it can't take the chat's share.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#setting-lower-limits-for-workspaces"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/workspaces#setting-workspace-limits"
+      scope_constraint: standard
