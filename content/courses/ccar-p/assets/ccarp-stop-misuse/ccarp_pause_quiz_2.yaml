@@ -17,10 +17,10 @@ tutor_notes: >
   whether the move can be undone.
 prompt_markdown: >-
   Sellers at a city market write in when they want another place. An agent moves their stalls on a
-  plan, which is printed on Friday. Sellers report a wrong move the same day, and until Friday it
-  does no harm if it is put right. Last month that took hours, because nobody knew where the stall
-  had stood. So now a clerk says yes to each of 80 moves a week, and sellers wait for days. Which
-  setup should the city use?
+  plan, which is printed on Friday. Sellers report a wrong move the same day. Until Friday, nobody
+  else gets the old place, so a wrong move does no harm if it is put right. Last month that took
+  hours, because nobody knew where the stall had stood. So now a clerk says yes to each of 80 moves
+  a week, and sellers wait for days. Which setup should the city use?
 options:
   - option_id: opt_w6m4c9g3
     label: "Ask a clerk about long moves, and let the short ones run"
