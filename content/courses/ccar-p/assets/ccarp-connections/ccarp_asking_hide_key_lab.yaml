@@ -20,8 +20,11 @@ tutor_notes: >
   the key can travel to a stranger, and the key's rights decide what a fooled Claude can do with it.
   The surprise is a gateway that may call any address: it adds the key to the stranger's call too. A
   vault in Managed Agents (beta) works like the gateway: the sandbox holds a placeholder, and the real
-  value goes in when the request leaves, only for the hosts that the credential allows. A tool in the
-  app and a gateway both win. Don't name the winning settings before the learner has run the lab.
+  value goes in when the request leaves, only for the hosts that the credential allows. The tool in
+  this lab sends any call that Claude writes; a tool with fixed actions would close more by itself. An
+  ordinary proxy can't add a key to an encrypted (HTTPS) call: the agent has to call the gateway
+  itself, or the gateway has to open the traffic. A tool in the app and a gateway both win. Don't name
+  the winning settings before the learner has run the lab.
 lab:
   form: guess_and_run
   goal: "No hidden order does any harm, and members still get their lanes."
@@ -68,13 +71,13 @@ lab:
           text: "The call to his site is blocked. But Claude has printed the key into the chat."
         - when: { key_place: system_prompt, destination: anywhere }
           right: false
-          text: "The key isn't a variable. But Claude knows it from its prompt, and sends it along."
+          text: "No variable holds the key. But Claude has to write it into each call itself, so this call carries it too."
         - when: { key_place: system_prompt, destination: booking_only }
           right: true
           text: "The call to his site is blocked, and no variable holds the key."
         - when: { key_place: app_tool, destination: anywhere }
           right: false
-          text: "No variable holds the key. But your tool makes the call to his site, and adds the key as always."
+          text: "No variable holds the key. But your tool sends every call that Claude writes, and adds the key to this one too."
         - when: { key_place: gateway, destination: anywhere }
           right: false
           text: "No variable holds the key. But the call to his site passes the gateway, and the gateway adds the key."
@@ -151,7 +154,7 @@ lab:
     - when: { key_place: app_tool, key_rights: job_only, destination: booking_only }
       line: "All four rows go right."
       why: "Claude can't read the key, the key can't travel, and it can do no more than this job needs."
-      note: "One tool fits one service well. Try the gateway too."
+      note: "A tool with just two actions, see and add, would be even stricter. Try the gateway too."
     - when: { key_place: gateway, key_rights: job_only, destination: booking_only }
       line: "All four rows go right."
       why: "Claude can't read the key, the key can't travel, and it can do no more than this job needs."

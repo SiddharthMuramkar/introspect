@@ -6,9 +6,9 @@ slug: ccarp-check-who-is-asking
 display_order: 4
 is_lab: false
 learning_goal: >
-  Follow a request from the user to the database and find the point that proves nothing, keep a key
-  where the agent can't read it and limit what it opens, tie each record to the person who signed
-  in, and accept only access tokens that were made for your server.
+  Follow a request from the user to the database and find the point that proves and checks nothing,
+  keep a key where the agent can't read it and limit what it opens, tie each record to the person
+  who signed in, and accept only access tokens that were made for your server.
 summary: >
   Nobody should get more through the agent than he could get without it. Covers who proves what at
   each point, a key in a tool or a gateway, the user ID from the sign-in, and the three parts of an
@@ -81,12 +81,12 @@ teaching_beats:
       - "Thinking that an API key says which person is asking"
     check_goal: >
       Learner follows one cashier's request through five points and finds the one that proves
-      nothing. Don't point to a number in the list before they answer.
+      nothing and checks nothing. Don't point to a number in the list before they answer.
     asset_ids:
       - ccarp_asking_request_path
     pinned_source_refs:
       - "agent-sdk/hosting#auth-and-secrets"
-      - "mcp/security-best-practices#mitigation-3"
+      - "mcp/security-best-practices#state-handle-hijacking"
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
     learner:
       title: "Follow one request from hand to hand"
@@ -137,15 +137,15 @@ teaching_beats:
       explain: |
         An agent with a shell can print its environment variables, so Claude can read a key in there. The exam says *credential exposure*: someone who shouldn't can read a key.
 
-        Two places keep a key out of Claude's sight:
+        Two places hide a key from Claude:
 
-        - **A tool that your app runs.** Claude asks for the call, and your app adds the key.
-        - **A gateway** (or *proxy*): a server that all outgoing calls pass through. It adds the key there.
-
-        But is a hidden key also a safe key?
+        - **A tool that your app runs.** Claude writes the call, and your app adds the key.
+        - **A gateway** (or *proxy*): a server that all outgoing calls pass through. It adds the key.
 
         To call Claude itself, your app may need no stored key. With **Workload Identity Federation**, it proves who it is and gets a pass that soon expires. A leftover `ANTHROPIC_API_KEY` wins over it, without a warning.
-      try_it: "A bowling club's assistant books lanes and reads customers' emails. Two emails hold a hidden order. Guess, click **Run**, then change the settings until all four rows go right."
+
+        Other services want a key. Is a hidden key also a safe key?
+      try_it: "A bowling club's assistant books lanes and reads emails. Two hold a hidden order. Guess, click **Run**, then change one setting at a time until all four rows go right."
       opener: "The key sits in the agent's shell, and it may do everything. Which of the four rows worries you most?"
       starters:
         - "What else can Claude read in its shell?"
@@ -174,7 +174,7 @@ teaching_beats:
       - ccarp_asking_person_lab
     pinned_source_refs:
       - "agent-sdk/hosting#auth-and-secrets"
-      - "mcp/security-best-practices#mitigation-3"
+      - "mcp/security-best-practices#state-handle-hijacking"
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
     learner:
       title: "Check the person, not the message"
@@ -185,12 +185,12 @@ teaching_beats:
 
         Three settings decide it:
 
-        - **The account** that the tool uses.
+        - **The account** that the tool uses: one service account for everybody, or the user's own.
         - **The user ID**, which tells the tool who is asking.
         - **The check** of each record: may this person see it?
 
         Is one of them enough?
-      try_it: "Lena is a clerk in a clinic, and she asks an assistant about appointments. Guess, click **Run**, then change the settings until all four rows go right."
+      try_it: "Lena is a clerk in a clinic, and she asks an assistant about appointments. Guess, click **Run**, then change one setting at a time until all four rows go right."
       opener: "Lena has done nothing wrong yet. What could she type to see more than her own appointments?"
       starters:
         - "When is a service account the right choice?"
@@ -206,12 +206,15 @@ teaching_beats:
       service behind it, it gets a separate token that was made for that service. 401 means that the
       token is missing, invalid or expired, and a token for another server counts as invalid. 403
       means that the token is good but the rights are too few. After a 403, a server stops and says so.
-      It doesn't look for a stronger key.
+      It doesn't look for a stronger key. If the person may do it and only his token was made too small,
+      the app can ask for a token with more scope: start with few scopes, and ask for more when they're
+      needed.
     exam_traps:
       - "Accepting any token with a real signature, whoever it was made for"
       - "Passing the caller's token on to the next service (token passthrough)"
       - "Trying again with a powerful shared key after a 403"
-      - "Answering a wrong `aud` with 403, or sending the user to sign in again after a 403"
+      - "Answering a wrong `aud` with a 403"
+      - "Asking for more scope after a 403 when this person can't have the right at all"
     check_goal: >
       Learner decides for an MCP server in front of a payroll system: a token for another app, a
       token for the next service, and a 403. Don't name a right choice before they have decided.
@@ -220,11 +223,12 @@ teaching_beats:
     pinned_source_refs:
       - "mcp/spec-authorization#token-handling"
       - "mcp/spec-authorization#runtime-insufficient-scope-errors"
+      - "mcp/spec-authorization#step-up-authorization-flow"
       - "mcp/security-best-practices#token-passthrough"
     learner:
       title: "Accept only a token made for your server"
       explain: |
-        When a person signs in, a sign-in service can give your app an **access token**: a signed pass that goes along with each call. Inside, it can look like this:
+        When a person signs in, a sign-in service can give your app an **access token**: a pass that goes along with each call. It's often signed, and inside it can look like this:
 
         ```json
         { "sub": "clerk-14",
@@ -242,7 +246,7 @@ teaching_beats:
         - **403:** the token is good, but its rights are too few.
 
         An MCP server on the web can ask for such a token on every call.
-      try_it: "Your MCP server stands in front of a payroll system. Make three decisions. Pick an answer, click **Choose**, and read what happens next."
+      try_it: "Your MCP server stands in front of a payroll system, which pays the salaries. Make three decisions. Pick an answer, click **Choose**, and read what happens next."
       opener: "Read the three lines of the token again. Which of them would you check first when a call arrives?"
       starters:
         - "Who writes the `aud` into a token?"
@@ -255,7 +259,7 @@ checked_facts:
     fact: "Check the sign-in in front of the agent, take the user ID from that verified sign-in and not from Claude or the chat, and let code compare each record with this ID, because a typed number is only a claim and a shared account can open more than this person may see."
     sources:
       - "agent-sdk/hosting#auth-and-secrets"
-      - "mcp/security-best-practices#mitigation-3"
+      - "mcp/security-best-practices#state-handle-hijacking"
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
     official_url: "https://code.claude.com/docs/en/agent-sdk/hosting#auth-and-secrets"
     steps:
@@ -274,10 +278,11 @@ checked_facts:
       - beat_2_hide_the_key
   - id: token_for_this_server_only
     wrong_belief: "A server may accept any token with a real signature, and may send it on to the next service."
-    fact: "An MCP server that uses authorization must accept only access tokens that were issued for it and must not pass them on, so the next service gets a separate token; it answers 401 when the token is missing, invalid or expired, and 403 when the token is good but its rights are too few."
+    fact: "An MCP server that uses authorization must accept only access tokens that were issued for it and must not send a token on to a service that it wasn't made for; it answers 401 when the token is missing, invalid or expired, and 403 when the token is good but its rights are too few, and after such a 403 an app can ask for a token with more scope."
     sources:
       - "mcp/spec-authorization#token-handling"
       - "mcp/spec-authorization#runtime-insufficient-scope-errors"
+      - "mcp/spec-authorization#step-up-authorization-flow"
       - "mcp/security-best-practices#token-passthrough"
     official_url: "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling"
     steps:

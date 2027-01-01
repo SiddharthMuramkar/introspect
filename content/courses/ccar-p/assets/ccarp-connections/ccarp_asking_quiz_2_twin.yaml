@@ -26,13 +26,13 @@ prompt_markdown: >-
   read a stranger's invoice. What should the team change?
 options:
   - option_id: opt_xq58mx9f
-    label: "The tool's code should compare the invoice with the owner's number before it shows anything"
+    label: "Let the tool's code compare each invoice with the owner's number"
   - option_id: opt_ed4vd5xk
-    label: "The tool should get the owner's number from the sign-in, whatever he types into the chat"
+    label: "Let the tool take the owner's number from the sign-in, and from nowhere else"
   - option_id: opt_yg4pv8bb
-    label: "Claude should read the invoice number back and ask the owner if it's really his"
+    label: "Give the tool an account that can only read invoices"
   - option_id: opt_zp64b4ks
-    label: "The marina should use long invoice numbers that are hard to guess and hard to mistype"
+    label: "Use long invoice numbers that nobody can guess"
 server_only:
   correct_option_ids:
     - opt_xq58mx9f
@@ -44,8 +44,8 @@ server_only:
       It does this already, and the number is right. But the tool only writes it into a log. Nothing
       compares it with the invoice.
     opt_yg4pv8bb: >-
-      This catches some typing mistakes. But an owner who wants to see a stranger's invoice simply says
-      yes.
+      Nobody changed an invoice here. The stranger's invoice came out because somebody read it, and
+      such an account can read them all.
     opt_zp64b4ks: >-
       This makes a mistake rarer. But a number isn't a right: whoever gets a stranger's long number can
       still open the invoice.

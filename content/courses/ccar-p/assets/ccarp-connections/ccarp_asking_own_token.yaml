@@ -12,6 +12,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "mcp/security-best-practices"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
 tutor_notes: >
   Decision 1: the signature, the person and the scope are fine, and only aud is wrong, so the token is
   invalid for this server: 401. Decision 2: the MCP spec forbids a server to pass on a token that it
@@ -23,7 +26,7 @@ tutor_notes: >
 stages:
   - stage_id: token_from_holiday_app
     beat_id: beat_4_token_for_your_server
-    title: "Decision 1: A token with a strange address"
+    title: "Decision 1: A call to read a pay slip"
     prompt_markdown: >
       A call arrives to read a pay slip. The token has a real signature from your company's sign-in
       service, and it hasn't expired. `sub` is `clerk-14`, and `scope` is `payroll:read`. But `aud` is
@@ -83,9 +86,9 @@ stages:
         label: "A second token, made for the payroll system and for this clerk"
         consequence_markdown: >
           Your server gets it from the sign-in service. `aud` is the payroll system, `sub` is the clerk,
-          and `scope` is `payroll:read`. The payroll system can check all three, and its log shows who
+          and `scope` is only `payroll:read`. The payroll system can check all three, and its log shows who
           asked.
-        tradeoff_note: "One more request, and each service gets a token of its own."
+        tradeoff_note: "Each service gets a token of its own. Sending the clerk's token on is called **token passthrough**, and the MCP rules forbid it."
         risk_level: low
         next_stage_id: payroll_says_no
 
@@ -110,7 +113,7 @@ stages:
         consequence_markdown: >
           The salary goes up. The payroll system said no, and your server went around it. Through
           Claude, the clerk now gets what he couldn't get alone.
-        tradeoff_note: "This is privilege escalation, and your own server did it."
+        tradeoff_note: "This is privilege escalation, and your own server did it. A subagent with more rights, or approval prompts that are switched off, can open the same back door."
         risk_level: high
         next_stage_id: null
       - choice_id: stop_and_say
@@ -118,6 +121,6 @@ stages:
         consequence_markdown: >
           Claude tells the clerk to ask the payroll manager. No salary has changed. This is called
           **failing closed**: when a check says no or doesn't work, the door stays shut.
-        tradeoff_note: "A 403 is an answer. It isn't a fault that your server has to repair."
+        tradeoff_note: "A 403 is an answer, not a fault. If clerks were allowed to do this, and only the token's `scope` was too small, the app could ask for a token with more scope."
         risk_level: low
         next_stage_id: null

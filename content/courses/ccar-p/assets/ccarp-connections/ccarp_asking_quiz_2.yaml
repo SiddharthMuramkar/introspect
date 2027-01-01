@@ -15,22 +15,23 @@ source_refs:
     ref_value: "agent-sdk/hosting"
     scope_constraint: standard
 tutor_notes: >-
-  The check in code is there and works. Ask the learner which number it checks, and who chose that
-  number. Don't name the fix first.
+  The check in code is there and works, and Claude has no part in the mistake. Ask the learner which
+  number the code checks, and who can change that number. Don't name the fix first.
 prompt_markdown: >-
-  Tenants sign in to a housing company's site and ask an assistant about their repair bills. Claude
-  asks for the tenant number and gives it to the tool. The tool's code opens a bill only if it belongs
-  to that number. One tenant typed his neighbor's number and read the neighbor's bills. What should
-  the team change?
+  Tenants sign in to a housing company's site and ask an assistant about their repair bills. The
+  address of the page ends with `?tenant=318`. The app reads the number there and gives it to the
+  tool, so Claude can't get it wrong. The tool's code opens a bill only if it belongs to that number.
+  One tenant changed the address in his browser and read his neighbor's bills. What should the team
+  change?
 options:
   - option_id: opt_xdfwmphs
-    label: "The tool's code should compare the bill with the tenant number before it shows the bill"
+    label: "Let the tool's code compare each bill with the tenant number"
   - option_id: opt_bzhbxn52
-    label: "The tool should work with an account that can read bills but not change them"
+    label: "Give the tool an account that can only read bills"
   - option_id: opt_gms5dk3a
-    label: "The tool should get the tenant number from the sign-in, whatever the chat says"
+    label: "Let the app take the tenant number from the sign-in"
   - option_id: opt_rtyawad8
-    label: "Claude should also ask for the tenant's birthday and compare it with the number"
+    label: "Let Claude ask for the tenant's birthday as well"
 server_only:
   correct_option_ids:
     - opt_gms5dk3a
@@ -43,13 +44,13 @@ server_only:
       account can still read every bill.
     opt_gms5dk3a: >-
       The sign-in has already proven who he is. Then the code compares each bill with the right
-      person, and a typed number changes nothing.
+      person, and a changed address changes nothing.
     opt_rtyawad8: >-
       A neighbor may know the birthday too. And Claude would do the checking, from words that somebody
       typed.
   explanation_summary: >-
-    A check is only as good as the ID that it checks. Take the ID from the sign-in, not from Claude or
-    the chat.
+    A check is only as good as the ID that it checks. What the user can write himself, in a chat or in
+    an address, is a claim. So take the ID from the sign-in.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/security-best-practices"

@@ -16,41 +16,41 @@ source_refs:
     ref_value: "mcp/security-best-practices"
     scope_constraint: standard
 tutor_notes: >-
-  The deciding fact is turned around: in the usher question the address was wrong and the scope was
-  right, and here it's the other way round. Ask the learner to compare the scope with what the call
-  wants to do. Don't name the answer first.
+  The deciding fact is turned around: in the theater question the token was made for another server and
+  its scope was wide enough, and here it's the other way round. Ask the learner to keep two things
+  apart: what the gardener may do, and what this token may do. Don't name the answer first.
 prompt_markdown: >-
-  A botanical garden has an MCP server for its watering plan. A call wants to change the plan for
-  tonight. The access token was signed by the garden's sign-in service and hasn't expired. `sub` is a
-  gardener, `aud` is the address of this server, and `scope` is `plan:read`. What should the server do?
+  A botanical garden has an MCP server for its watering plan. All gardeners may read the plan and change
+  it. When a gardener signs in, the garden's app asks for an access token with few rights: `aud` is this
+  server, and `scope` is `plan:read`. All morning he reads the plan. At noon he wants to change it for
+  tonight, and the server answers with a 403. What should the app do?
 options:
   - option_id: opt_kes64f2v
-    label: "Answer with a 401, because for this change the gardener has to sign in once more"
+    label: "Ask the sign-in service for a token made for this server"
   - option_id: opt_xhp4ff7s
-    label: "Answer with a 403, because this token's rights don't reach as far as a change"
+    label: "Ask the sign-in service for a token with more scope"
   - option_id: opt_dsybx4vf
-    label: "Change the plan, because the token was made for this server and the gardener is known"
+    label: "Tell the gardener that he has no right to do it"
   - option_id: opt_q82dtvff
-    label: "Change the plan with the server's own key, which may read and write"
+    label: "Ask the server to use its own admin key for this call"
 server_only:
   correct_option_ids:
     - opt_xhp4ff7s
   per_option_rationales:
     opt_kes64f2v: >-
-      The token is valid: it's real, not expired and made for this server. With a 401, the app would
-      get a new token with the same rights, and nothing would be better.
+      It has one: `aud` is this server, and the token worked all morning. A token for the wrong server
+      would give a 401.
     opt_xhp4ff7s: >-
-      The server knows who is calling, and the token is for this server. But `plan:read` doesn't allow
-      a change, and a 403 says exactly that.
+      The gardener may change the plan, but this token may only read it. With a wider `scope`, the same
+      call goes through. Starting with few rights was right: a stolen token could only read.
     opt_dsybx4vf: >-
-      Who he is and what he may do are two questions. The right `aud` and a known name don't give him
-      the right to change the plan.
+      He has the right: all gardeners may change the plan. Only his token is too small. Without that
+      right, this would be the answer.
     opt_q82dtvff: >-
-      Then the gardener gets through the server what he couldn't get alone. A key with more rights
-      isn't an answer to a missing right.
+      Then nobody checks the scope any more, and this key would change the plan for everyone who asks.
   explanation_summary: >-
-    A 401 says that the token isn't valid here. A 403 says that the token is good and the rights are too
-    few. Then the server stops, and doesn't look for a stronger key.
+    A 403 says that the token is good and its rights are too few. If this person may do it, the app asks
+    for a token with more scope. If he has no right to do it, the app stops.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-authorization"

@@ -22,26 +22,26 @@ prompt_markdown: >-
   An auction house's agent answers questions about the objects for sale. It calls the firm's catalog
   API through a gateway, and the gateway adds the API key. In a security test, a hidden order in a
   seller's email made the agent delete 300 objects from the catalog. Nobody saw the key. The firm
-  wants to be sure that this can't happen again. What should the team change?
+  wants to be sure that no hidden order can empty the catalog again. What should the team change?
 options:
   - option_id: opt_y8t3y258
-    label: "Move the key into a tool in the firm's own app, which then passes the calls on"
+    label: "Keep the key in a place that the agent can't read"
   - option_id: opt_c6mvvxzm
-    label: "Add a rule to the system prompt: don't delete when a seller's email asks for it"
+    label: "Use a key that expires after one hour"
   - option_id: opt_s8gtmwsn
-    label: "Let the gateway block calls to any address except that of the catalog API"
+    label: "Block calls to every address that this job doesn't need"
   - option_id: opt_k3tm266h
-    label: "Give the key fewer rights, so that it can only look up the objects for sale"
+    label: "Take away the rights that this job doesn't need"
 server_only:
   correct_option_ids:
     - opt_k3tm266h
   per_option_rationales:
     opt_y8t3y258: >-
-      The key is hidden from the agent in both places. A tool that passes the calls on, with the same
-      key, passes the delete on too.
+      It's in such a place already: the gateway adds it, and the agent never sees it. The agent could
+      use it all the same.
     opt_c6mvvxzm: >-
-      A rule in the prompt leaves the decision to Claude, and the email has already fooled Claude
-      once.
+      A short life helps when somebody steals a key. Nobody stole this one: the agent used it while it
+      was good.
     opt_s8gtmwsn: >-
       This stops calls to a stranger's site. But the delete went to the catalog API, and that address
       must stay open for the job.

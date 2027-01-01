@@ -16,22 +16,23 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Have the learner say at each point what is proven, and about whom. The app's key proves the store,
-  not the cashier. The tool and the database work correctly with what they get. Point 3 is the only
-  one that proves nothing: Claude passes on what somebody types. Many learners pick the tool, because
+  not the cashier. The tool doesn't prove who is calling: it looks up rights, and it does that
+  correctly with the number that it gets. Claude's point is the only one where nothing is proven and
+  nothing checked: Claude passes on what somebody types. Many learners pick the tool, because
   the wrong rights show up there. Ask them where its number came from. Don't name the point before
   they answer.
 prompt_markdown: >-
   A furniture store's staff ask an assistant about sofas and prices. Only managers may see what the
   store itself pays. One evening a cashier signs in as herself, and a minute later she reads those
-  prices. Nobody stole a password. Her question went through the five points below, and each of them
-  looks careful. At which point is nothing proven and nothing checked?
+  prices. Nobody stole a password. Her question went through the five points in the list, and each
+  of them looks careful. At which point is nothing proven and nothing checked?
 code_language: text
 code_snippet: |
-  1  Sign-in page   checks her password and a code from her phone
-  2  App            calls Claude with the store's API key
-  3  Claude         was told to ask for the staff number, and passes it on
-  4  Tool           looks up what this staff number may see
-  5  Database       lets in only the tool's account, which can only read
+  Sign-in page   checks her password and a code from her phone
+  App            calls Claude with the store's API key
+  Claude         was told to ask for the staff number, and passes it on
+  Tool           looks up what this staff number may see
+  Database       lets in only the tool's account, which can only read
 options:
   - option_id: opt_tamyfehs
     label: "The sign-in page, with the password and the phone"
@@ -64,9 +65,9 @@ server_only:
       The account proves that the tool is calling. The database can't know that a cashier is behind
       it. Its limit still helps: even with a wrong number, nobody can change a price here.
   explanation_summary: >
-    Four points prove something, each about its own caller. In the middle, a typed number took the
-    place of a proof, and every check behind it worked with the wrong person. So ask at each point:
-    what is proven here, and about whom?
+    Three points have a real proof: her password, the store's API key and the tool's account. The tool
+    has a real check of rights. But in the middle, a typed number took the place of a proof, so the
+    tool checked the rights of the wrong person. Ask at each point: who is calling, and what proves it?
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/hosting"

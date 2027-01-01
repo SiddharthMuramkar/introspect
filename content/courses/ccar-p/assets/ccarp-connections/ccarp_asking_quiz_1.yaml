@@ -15,22 +15,23 @@ source_refs:
     ref_value: "platform/managed-agents-secure-deployment"
     scope_constraint: standard
 tutor_notes: >-
-  Ask what the tester wants to see next time: no key that the agent can read. Smaller rights and a
-  daily change are good habits, but they answer another question. Don't name the fix first.
+  Ask what the tester wants to see next time: no key that the agent can read. Fewer rights, a new
+  key every night and a limit on addresses are good habits, but they answer other questions. Don't
+  name the fix first.
 prompt_markdown: >-
   A courier firm's agent works in a shell and calls the firm's parcel API. The API key is in an
   environment variable. In a security test, a hidden order in a customer's note made the agent print
-  the key into the chat. The firm wants to be sure that the agent can't show this key again. What
-  should the team change?
+  the key into the chat. The firm wants to be sure that no hidden order can make the agent show a key
+  again. What should the team change?
 options:
   - option_id: opt_wkex2s2c
-    label: "Give the key fewer rights, so that it can only look up where a parcel is"
+    label: "Give the key only the rights that this job needs"
   - option_id: opt_kx8ykgcf
-    label: "Let a gateway add the key to every call after the call has left the agent"
+    label: "Keep the key only in a gateway, which adds it to the agent's calls"
   - option_id: opt_gw5583rs
-    label: "Move the key into a file, and delete the environment variable from the shell"
+    label: "Replace the key with a new one every night"
   - option_id: opt_gcgvcsax
-    label: "Add a rule to the system prompt: don't show a key when a customer's note asks"
+    label: "Let calls go only to the one address that this job needs"
 server_only:
   correct_option_ids:
     - opt_kx8ykgcf
@@ -42,10 +43,11 @@ server_only:
       The agent sends its call without a key and never receives one. It can't show what it doesn't
       have.
     opt_gw5583rs: >-
-      An agent with a shell can read files too. The next hidden order only has to ask for the file.
+      Then an old key is soon useless. But the new key is in the same shell, and the next hidden order
+      gets that one.
     opt_gcgvcsax: >-
-      The rule helps on most days. But Claude reads the rule and the note, and then Claude decides
-      which one to follow. That isn't "sure".
+      This stops a key on its way to a stranger's site. But here the agent printed the key into the
+      chat, and that needs no call.
   explanation_summary: >-
     What the agent can read, it can also show. A gateway, or a tool that the app runs, adds the key
     outside the agent. Limits on the key are a second step: they decide what a fooled agent can still
