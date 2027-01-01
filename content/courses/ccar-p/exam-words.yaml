@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -25,23 +25,23 @@ entries: []
   #pause-where-it-counts#   step_number: 2
   #pause-where-it-counts#   doc_url: https://platform.claude.com/docs/en/managed-agents/async-tools-safety
 
-  #put-the-guard-in-the-way# - id: ccarp-word-false-positive
-  #put-the-guard-in-the-way#   word: "false positive"
-  #put-the-guard-in-the-way#   plain_sentence: "An honest request that a guard wrongly blocks."
-  #put-the-guard-in-the-way#   lesson_id: ccarp-put-the-guard-in-the-way
-  #put-the-guard-in-the-way#   lesson_title: "Put the guard where the misuse must pass"
-  #put-the-guard-in-the-way#   beat_id: beat_4_screen_meaning
-  #put-the-guard-in-the-way#   step_number: 4
-  #put-the-guard-in-the-way#   doc_url: https://www.anthropic.com/research/claude-code-auto-mode
+  - id: ccarp-word-false-positive
+    word: "false positive"
+    plain_sentence: "An honest request that a guard wrongly blocks."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_4_screen_meaning
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/claude-code-auto-mode
 
-  #put-the-guard-in-the-way# - id: ccarp-word-guardrail
-  #put-the-guard-in-the-way#   word: "guardrail"
-  #put-the-guard-in-the-way#   plain_sentence: "A control that stops misuse at one point of the design."
-  #put-the-guard-in-the-way#   lesson_id: ccarp-put-the-guard-in-the-way
-  #put-the-guard-in-the-way#   lesson_title: "Put the guard where the misuse must pass"
-  #put-the-guard-in-the-way#   beat_id: beat_2_guard_on_the_path
-  #put-the-guard-in-the-way#   step_number: 2
-  #put-the-guard-in-the-way#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+  - id: ccarp-word-guardrail
+    word: "guardrail"
+    plain_sentence: "A control that stops misuse at one point of the design."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_2_guard_on_the_path
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
 
   #pause-where-it-counts# - id: ccarp-word-human-in-the-loop
   #pause-where-it-counts#   word: "human in the loop"
@@ -61,23 +61,23 @@ entries: []
   #pause-where-it-counts#   step_number: 1
   #pause-where-it-counts#   doc_url: https://www.anthropic.com/research/measuring-agent-autonomy
 
-  #put-the-guard-in-the-way# - id: ccarp-word-misuse-path
-  #put-the-guard-in-the-way#   word: "misuse path"
-  #put-the-guard-in-the-way#   plain_sentence: "The path untrusted content or abuse takes from entry to harm."
-  #put-the-guard-in-the-way#   lesson_id: ccarp-put-the-guard-in-the-way
-  #put-the-guard-in-the-way#   lesson_title: "Put the guard where the misuse must pass"
-  #put-the-guard-in-the-way#   beat_id: beat_1_trace_misuse_path
-  #put-the-guard-in-the-way#   step_number: 1
-  #put-the-guard-in-the-way#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks
+  - id: ccarp-word-misuse-path
+    word: "misuse path"
+    plain_sentence: "The path untrusted content or abuse takes from entry to harm."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_1_trace_misuse_path
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks
 
-  #put-the-guard-in-the-way# - id: ccarp-word-screening
-  #put-the-guard-in-the-way#   word: "screening"
-  #put-the-guard-in-the-way#   plain_sentence: "A separate check of a message before Claude acts on it."
-  #put-the-guard-in-the-way#   lesson_id: ccarp-put-the-guard-in-the-way
-  #put-the-guard-in-the-way#   lesson_title: "Put the guard where the misuse must pass"
-  #put-the-guard-in-the-way#   beat_id: beat_4_screen_meaning
-  #put-the-guard-in-the-way#   step_number: 4
-  #put-the-guard-in-the-way#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+  - id: ccarp-word-screening
+    word: "screening"
+    plain_sentence: "A separate check of a message before Claude acts on it."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_4_screen_meaning
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)

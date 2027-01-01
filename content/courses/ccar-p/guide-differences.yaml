@@ -22,20 +22,20 @@ differences:
     doc_slug: platform/managed-agents-secure-deployment-risks
     checked_date: "2027-01-01"
 
-  #put-the-guard-in-the-way# - id: ccarp-diff-built-in-safeguards
-  #put-the-guard-in-the-way#   domain_id: ccarp-d5
-  #put-the-guard-in-the-way#   exam_objective: ccarp-guardrail-placement
-  #put-the-guard-in-the-way#   situation: "Placing your guardrails"
-  #put-the-guard-in-the-way#   exam_guide_says: "You select the control that closes the misuse path."
-  #put-the-guard-in-the-way#   today_says: "Anthropic also runs its own real-time safeguards on API inputs and outputs by default."
-  #put-the-guard-in-the-way#   lesson_id: ccarp-put-the-guard-in-the-way
-  #put-the-guard-in-the-way#   lesson_title: "Put the guard where the misuse must pass"
-  #put-the-guard-in-the-way#   beat_id: beat_4_screen_meaning
-  #put-the-guard-in-the-way#   step_number: 4
-  #put-the-guard-in-the-way#   doc_title: "API Safeguards Tools"
-  #put-the-guard-in-the-way#   doc_url: https://support.claude.com/en/articles/9199617-api-safeguards-tools
-  #put-the-guard-in-the-way#   doc_slug: help-center/api-safeguards-tools
-  #put-the-guard-in-the-way#   checked_date: "2027-01-01"
+  - id: ccarp-diff-built-in-safeguards
+    domain_id: ccarp-d5
+    exam_objective: ccarp-guardrail-placement
+    situation: "Placing your guardrails"
+    exam_guide_says: "You select the control that closes the misuse path."
+    today_says: "Anthropic also runs its own real-time safeguards on API inputs and outputs by default."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_4_screen_meaning
+    step_number: 4
+    doc_title: "API Safeguards Tools"
+    doc_url: https://support.claude.com/en/articles/9199617-api-safeguards-tools
+    doc_slug: help-center/api-safeguards-tools
+    checked_date: "2027-01-01"
 
   #pause-where-it-counts# - id: ccarp-diff-auto-is-no-checkpoint
   #pause-where-it-counts#   domain_id: ccarp-d5

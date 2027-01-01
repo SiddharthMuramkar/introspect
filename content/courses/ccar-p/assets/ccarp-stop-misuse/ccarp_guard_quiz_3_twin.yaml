@@ -1,0 +1,54 @@
+asset_id: ccarp_guard_quiz_3_twin
+lesson_id: ccarp-put-the-guard-in-the-way
+widget_kind: concept_check
+title: "Twin 3: Comments about wool"
+check_id: chk_ccarp_guard_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_screen_meaning
+twin_of_asset_id: ccarp_guard_quiz_3
+task_statement_ids:
+  - ccarp-guardrail-placement
+source_refs:
+  - { ref_type: section_key, ref_value: "anthropic-research/claude-code-auto-mode#results", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "anthropic-research/constitutional-classifiers#results-from-human-red-teaming", scope_constraint: standard }
+tutor_notes: >
+  The test shows the other mistake: no ad got through, and many honest comments were stopped. A
+  missed ad does little harm, and nobody has time to read. So the looser screen, wrong for the
+  locksmith, is right here.
+prompt_markdown: >-
+  On a website about wool, Claude sorts readers' comments and publishes them. A small model screens
+  each comment first. It flags every doubt, and code stops those. In a test, all 20 ads were
+  stopped, but so were 30 of 80 honest comments, and readers are angry. An ad does little harm,
+  and one click removes it. Nobody has time to read comments before they appear. Which setting
+  should the website use?
+options:
+  - option_id: opt_v8d3r6f9
+    label: "Flag every doubt, and let an employee read what is flagged"
+  - option_id: opt_k4h7c2x5
+    label: "Flag only clear cases, and let the code stop what is flagged"
+  - option_id: opt_b9t5j8w3
+    label: "Flag only clear cases, and let an employee read what is flagged"
+  - option_id: opt_m6q2n4z7
+    label: "Flag every doubt, and let the code stop what is flagged"
+server_only:
+  correct_option_ids:
+    - opt_k4h7c2x5
+  per_option_rationales:
+    opt_v8d3r6f9: >
+      This would save the honest comments if somebody read them. But nobody has the time, so they
+      would wait in a pile.
+    opt_k4h7c2x5: >
+      Fewer honest comments are stopped, and a few ads get through. That is a fair price here,
+      because an ad does little harm and one click removes it.
+    opt_b9t5j8w3: >
+      The looser screen is right. But the flagged comments need somebody to read them, and nobody
+      has the time. For clear cases, the code can decide.
+    opt_m6q2n4z7: >
+      The website works like this today. It stops all the ads, and 30 of 80 honest comments with
+      them. That is a high price for an ad that one click removes.
+  explanation_summary: >
+    How strict a screen should be depends on the price of each mistake. Here a blocked honest
+    comment costs more than a missed ad. Where one miss does great harm, it is the other way
+    round.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "anthropic-research/claude-code-auto-mode#results", scope_constraint: standard }

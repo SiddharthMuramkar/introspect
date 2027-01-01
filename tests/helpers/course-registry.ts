@@ -149,7 +149,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 1: ccarp-who-does-what
 
   // BEGIN Topic 2: ccarp-stop-misuse (#258)
-  //#put-the-guard-in-the-way# 'ccarp-put-the-guard-in-the-way',
+  'ccarp-put-the-guard-in-the-way',
   // ccarp-pause-where-it-counts
   //#pause-where-it-counts# 'ccarp-pause-where-it-counts',
   // END Topic 2: ccarp-stop-misuse

@@ -1,0 +1,61 @@
+asset_id: ccarp_guard_returns_check
+lesson_id: ccarp-put-the-guard-in-the-way
+widget_kind: concept_check
+title: "Three accounts with 120 free returns"
+check_id: chk_ccarp_guard_returns_check
+check_kind: single_choice
+covers_beat_id: beat_3_keep_honest_use
+task_statement_ids:
+  - ccarp-guardrail-placement
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions", scope_constraint: standard }
+tutor_notes: >
+  Have the learner check each fix twice: what happens to the three accounts, and what happens to
+  the 900 customers. Honest customers used the tool once or twice, so a limit of two touches none
+  of them. The rule is exact, so code can hold it. This tool gives out parcel labels and moves no
+  money. A tool that moves money needs a person's yes for each call. Don't point to the number two
+  before the learner has answered.
+prompt_markdown: >-
+  The cleaning shop's assistant has a tool for free returns: within seconds, the customer gets a
+  free label for the parcel. Last month, 900 customers used it once or twice each. Three accounts
+  used it 40 times each, and they sent their own parcels with the labels. Which change stops this
+  misuse and keeps the service as it is for the 900?
+options:
+  - option_id: opt_v5k2r8n4
+    label: "Take the tool away, and let customers call the shop about a return"
+  - option_id: opt_c9t3w6x2
+    label: "Let a person in the shop approve each free return before it starts"
+  - option_id: opt_h4m7p2j8
+    label: "Let the tool's code allow two free returns a month for each account"
+  - option_id: opt_z6d8b3q5
+    label: "Tell Claude in the system prompt never to approve a dishonest return"
+server_only:
+  correct_option_ids:
+    - opt_h4m7p2j8
+  per_option_rationales:
+    opt_v5k2r8n4: >
+      The three accounts are stopped, and so are the 900 customers. The shop loses a service
+      because of three people.
+    opt_c9t3w6x2: >
+      A person can stop the three accounts. But now 900 honest customers wait for a yes. And
+      somebody who clicks yes all day soon stops reading.
+    opt_h4m7p2j8: >
+      The 900 customers notice nothing, because none of them needs more than two. Each of the
+      three accounts gets 2 labels in place of 40. The code compares numbers, so no good story
+      gets a third one.
+    opt_z6d8b3q5: >
+      Claude can't see what goes into the parcel, and every customer says that the return is
+      honest. So Claude guesses. It lets some of the misuse through, and it turns honest
+      people away.
+  explanation_summary: >
+    Make the guard as narrow as the misuse: this action, this number, this account. An exact rule
+    belongs in the code of the tool. Sometimes a model has to judge, for example whether a photo
+    shows broken goods. It can be wrong, so keep an exact limit like this one behind it. A person's
+    yes for every request has its place too: when a tool moves money, or when requests are few and
+    a mistake can't be undone.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions", scope_constraint: standard }
