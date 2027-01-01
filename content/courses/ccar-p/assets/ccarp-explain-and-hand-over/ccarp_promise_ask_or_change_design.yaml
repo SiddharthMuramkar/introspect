@@ -1,0 +1,108 @@
+asset_id: ccarp_promise_ask_or_change_design
+lesson_id: ccarp-promise-what-holds
+widget_kind: what_if_lab
+title: "Two promises to a water company"
+task_statement_ids:
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >
+  Two promises, and each one decides on its own. 2 hours don't fit a nightly batch, and the need is
+  firm, so the design changes. "Every complaint" fails in any design, so the line changes. Both broken:
+  both repairs. Neither broken: sign. The model never decides: 97 or 98 of 100 is enough for "95 of 100"
+  and never enough for "every". Three days fit the batch in the worst case: one day until the next batch
+  starts and up to 24 hours in it, and a day is left for requests that expired. Do NOT name the sentence
+  to click or the fact to switch in the current round.
+lab:
+  form: change_a_fact
+  first_task: "B is the best answer now. Click the promise that this design can't keep."
+  sentences:
+    - id: design
+      text: "Your design: one batch each night sorts all complaints of the day."
+      reply: "That's your design, not a promise. Which line of the draft doesn't fit it?"
+    - id: urgent
+      text: "Draft, line 1: \"An urgent complaint reaches a person within 2 hours.\""
+      other: "Draft, line 1: \"An urgent complaint reaches a person within 3 days.\""
+      decides: true
+      reply: "A complaint from 8 in the morning waits until night. Then the batch can take up to 24 hours. So nobody reads it within 2 hours."
+    - id: errors
+      text: "Draft, line 2: \"At least 95 of 100 complaints are sorted correctly, checked each month.\""
+      other: "Draft, line 2: \"Every complaint is sorted correctly.\""
+      reply: "This line has a number and a check, and your test did better than 95. Your design can keep it."
+    - id: model
+      text: "Your test with a standard Claude model: 97 of 100 complaints were sorted correctly."
+      other: "You switch to a stronger Claude model. New test: 98 of 100 were sorted correctly."
+      reply: "That's a test result, not a promise. Use it to check what the draft promises."
+  answers:
+    - id: sign
+      text: "Sign the draft as it is"
+      fits: "Urgent complaints have 3 days, and 95 of 100 have to be right."
+    - id: change_design
+      text: "Change the design: send each complaint to Claude when it arrives"
+      fits: "Urgent complaints have 2 hours, and 95 of 100 have to be right."
+    - id: ask
+      text: "Ask the company what it needs, and reword a line"
+      fits: "Urgent complaints have 3 days, but every complaint has to be right."
+    - id: do_both
+      text: "Do both: change the design, and ask and reword"
+      fits: "Urgent complaints have 2 hours, and every complaint has to be right."
+  results:
+    - when: { urgent: start, errors: start, model: start }
+      best: change_design
+      why: "An urgent complaint can mean brown water, so the 2 hours are a firm need. When each complaint goes to Claude as it arrives, you can meet it. Line 2 can stay."
+    - when: { urgent: start, errors: start, model: other }
+      best: change_design
+      why: "A stronger model sorts better, but it can't start before the batch does. When each complaint goes to Claude as it arrives, you can keep the 2 hours."
+    - when: { urgent: start, errors: other, model: start }
+      best: do_both
+      why: "For the 2 hours, each complaint has to go to Claude as it arrives. But 97 of 100 isn't every complaint, and no design gets there. So you also ask what the company needs."
+    - when: { urgent: start, errors: other, model: other }
+      best: do_both
+      why: "For the 2 hours, each complaint has to go to Claude as it arrives. But 98 of 100 isn't every complaint, and no design gets there. So you also ask what the company needs."
+    - when: { urgent: other, errors: start, model: start }
+      best: sign
+      why: "At worst, a complaint waits a day for the batch and a day in it. That leaves a day to send it again. And 97 of 100 is more than the draft asks for."
+    - when: { urgent: other, errors: start, model: other }
+      best: sign
+      why: "At worst, a complaint waits a day for the batch and a day in it. That leaves a day to send it again. And 98 of 100 is more than the draft asks for."
+    - when: { urgent: other, errors: other, model: start }
+      best: ask
+      why: "The batch has enough time. But 97 of 100 isn't every complaint. Ask what the company needs, for example 95 of 100, and each mistake that is found gets corrected within a day."
+    - when: { urgent: other, errors: other, model: other }
+      best: ask
+      why: "The batch has enough time. But 98 of 100 isn't every complaint. Ask what the company needs, for example 95 of 100, and each mistake that is found gets corrected within a day."
+  rounds:
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: do_both
+      replies:
+        urgent: "The batch can keep 3 days, and line 2 is fine as well. Nothing needs a repair, so A becomes the best answer, not D."
+        errors: "Now two lines are broken. The 2 hours need another design. \"Every complaint\" fails in any design, so you have to ask. D is the best answer."
+        model: "A stronger model sorts better, but it can't start before the batch does. B stays the best answer."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: ask
+      replies:
+        urgent: "The batch has enough time now, so your design can stay. But no design can keep \"every complaint\", so you have to ask. C is the best answer."
+        errors: "95 of 100 is a line that you can keep. Only the 2 hours are broken, so B becomes the best answer, not C."
+        model: "98 of 100 is better, but it isn't every complaint. And the batch doesn't start earlier. D stays the best answer."
+    - type: trick
+      task: "You switch to a stronger Claude model, and 98 of 100 complaints are sorted correctly. Which answer is best now?"
+      switches: model
+      reply: "98 of 100 still isn't every complaint. A stronger model makes fewer mistakes, but some are left, so this line can't be signed. C stays the best answer."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: sign
+      replies:
+        urgent: "Now the batch is too slow again, and \"every complaint\" is still there. D becomes the best answer, not A."
+        errors: "Line 2 asks for 95 of 100, and your test shows 98. The batch can keep the 3 days. You can keep both lines, so A is the best answer."
+        model: "With the standard model, 97 of 100 were right, and the line asks for every complaint. C stays the best answer."
+  free_task: "Now switch any fact you like."

@@ -1,0 +1,257 @@
+lesson_id: ccarp-promise-what-holds
+topic_id: ccarp-explain-and-hand-over
+title: "Topic 11 · Lesson 1: Unsupportable Commitments, Measurable SLAs and Requirement Clarification"
+learner_title: "Promise only what your design can keep"
+slug: ccarp-promise-what-holds
+display_order: 1
+is_lab: false
+learning_goal: >
+  Hold each promise in a draft agreement against the part of the design that must keep it. If that
+  part can't, ask what the customer really needs and reword the line, or change the part.
+summary: >
+  Some promises fail because of one part of your design, and some fail in any design. Find them before
+  you sign, turn vague lines into lines that somebody can check, and count the parts that you don't run.
+task_statement_ids:
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/service-tiers"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_promise_impossible_line
+  - ccarp_promise_make_fast_checkable
+  - ccarp_promise_parts_you_dont_run
+  - ccarp_promise_ask_or_change_design
+
+quiz_asset_ids:
+  - ccarp_promise_quiz_1
+  - ccarp_promise_quiz_2
+  - ccarp_promise_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_impossible_line
+    title: "Unsupportable commitments in a draft agreement"
+    target_concept: >
+      A commitment is a promise that somebody will check. Hold it against the part of the design that
+      must keep it. Some lines fail because of one part (a batch stores text, a rule stands only in the
+      prompt), and another design can keep them. Others, such as answers that are never wrong, fail in
+      any design and need a measured rate.
+    exam_traps:
+      - "Choosing a stronger model so that answers are never wrong"
+      - "Answering a rule about storage with a region for the model"
+      - "Taking a good test run as proof that a rule in the prompt always holds"
+      - "Lowering a promise that a few lines of code could keep"
+    check_goal: >
+      Learner rewords a line about perfect answers, changes the design for a line about stored text, and
+      moves an approval rule from the prompt into code.
+    asset_ids:
+      - ccarp_promise_impossible_line
+    pinned_source_refs:
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+      - "platform/develop-tests#define-your-success-criteria"
+      - "platform/batch-processing#batch-limitations"
+      - "platform/api-and-data-retention#platform-features"
+    learner:
+      title: "Find the line that no design can keep"
+      explain: |
+        A customer sends you a draft agreement. Some of its lines only describe the project. Others are **commitments**: promises that somebody will check later. If your design can't keep one of them, you want to know that before you sign.
+
+        So read each commitment next to your design and ask:
+
+        - Which part of the design has to keep this promise?
+        - Will that part do it each time, or only most of the time?
+
+        If it can't, find out why. Maybe one part is in the way, and you could build it in another way. Or maybe the promise asks for something that no design can do. On paper, both kinds of line look the same.
+      try_it: "Read each line of the draft. Pick what you would do and click **Choose**. Then read what happens after the signature."
+      opener: "Take the first line of the draft. Which part of the design would have to keep it?"
+      starters:
+        - "How do I find the promises in a long draft?"
+        - "Who should read the draft with me?"
+        - "What if the customer says that a line must stay?"
+
+  - beat_id: beat_2_make_fast_checkable
+    title: "Measurable SLAs for response time"
+    target_concept: >
+      A promise about time says what is timed, for which share of the replies and how long. The first
+      words and the whole answer are two different promises. An average hides the slow replies, and one
+      slow reply breaks a promise about every reply.
+    exam_traps:
+      - "Promising a time for every reply"
+      - "Promising an average, which hides the people who waited longest"
+      - "Promising the whole answer when people only mind the empty screen"
+    check_goal: >
+      Learner rewrites "replies must be fast" until the pilot kept the line, the customer can see slow
+      replies, and the line is about the wait that makes visitors leave.
+    asset_ids:
+      - ccarp_promise_make_fast_checkable
+    pinned_source_refs:
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+      - "platform/develop-tests#define-your-success-criteria"
+    learner:
+      title: "Turn \"fast\" into something you can check"
+      explain: |
+        A draft says, "Replies must be fast." You think they are. The customer thinks they aren't. Who is right? Nobody can tell.
+
+        An **SLA** (service level agreement) is an agreement that you can measure, for example on speed or quality. A line about speed needs three things:
+
+        - **What you time.** Claude's answer can appear piece by piece. So the first words may be there long before the last ones.
+        - **For which replies.** The average, a share of them, or each single one.
+        - **How long it may take.**
+
+        An online bike shop tried its new chat with 200 questions. Visitors leave when the screen stays empty for about 10 seconds.
+      try_it: "Pick your guess and click **Run**. Read the three rows. Then change one setting at a time until all three are OK."
+      opener: "Read the promise as if you owned the shop. How could you show that it was broken?"
+      starters:
+        - "How do I measure when the first words appear?"
+        - "How many test questions does a pilot need?"
+        - "What does such a line look like for quality?"
+
+  - beat_id: beat_3_parts_you_dont_run
+    title: "Availability, rate limits and model retirement as outside limits"
+    target_concept: >
+      An app can't be available more often than a part that it can't work without, and the breaks of both
+      add up. Normal Claude API requests get best effort, a rate limit is a ceiling and not reserved
+      capacity, and every model is retired one day.
+    exam_traps:
+      - "Promising the uptime of your own servers and forgetting the service behind them"
+      - "Promising the number of the weakest part"
+      - "Promising one fixed model version for years"
+      - "Buying Priority Tier for its 99.5 percent target, although it's no longer sold"
+    check_goal: >
+      Learner adds the breaks of an app and the service it needs, and picks a number that leaves room.
+      The reasons also rule out one fixed model for three years.
+    asset_ids:
+      - ccarp_promise_parts_you_dont_run
+    pinned_source_refs:
+      - "platform/service-tiers#overview"
+      - "platform/service-tiers#existing-priority-tier-commitments"
+      - "platform/model-deprecations#notifications"
+    learner:
+      title: "Count the parts you don't run"
+      explain: |
+        **Availability** is the share of time in which a service works. 99 percent sounds good, but it allows more than seven hours without service each month.
+
+        Your app also needs parts that other companies run, such as the Claude API. When such a part stops, your users don't see whose fault it is.
+
+        For the Claude API, three facts matter:
+
+        - Normal requests get *best effort*: Anthropic tries to answer them, but the docs name no number.
+        - A rate limit, such as 50 requests per minute, is the most that you may send. Nobody reserves this number for you.
+        - Anthropic switches off older models. It tells you at least 60 days before.
+      try_it: "Read both lines of the draft. Pick a number for line 4.1 and click **Check answer**."
+      opener: "Who notices it when the AI service stops for ten minutes, and what do they see?"
+      starters:
+        - "How do I turn a percentage into hours?"
+        - "What can the app do while Claude doesn't answer?"
+        - "How do I ask for more requests per minute?"
+
+  - beat_id: beat_4_ask_or_change_design
+    title: "Requirement clarification or architectural change"
+    target_concept: >
+      Ask and reword when a line is unclear or no design can keep it. Change the design when the need is
+      firm and another design meets it. Some drafts need both. A stronger model doesn't turn a promise of
+      perfect answers into one that you can keep.
+    exam_traps:
+      - "Rewording a firm need that another design could meet"
+      - "Rebuilding the design for a line that no design can keep"
+      - "Taking a stronger model as the repair for \"every answer is right\""
+    check_goal: >
+      Learner finds the promise that a nightly batch breaks, then moves the best answer to both repairs,
+      to asking only and to signing, and sees that a stronger model changes nothing.
+    asset_ids:
+      - ccarp_promise_ask_or_change_design
+    pinned_source_refs:
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+      - "platform/develop-tests#define-your-success-criteria"
+      - "platform/batch-processing#batch-limitations"
+      - "platform/api-and-data-retention#platform-features"
+    learner:
+      title: "Ask, change the design, or both"
+      explain: |
+        A line in the draft doesn't fit your design. There are two repairs:
+
+        - **Ask.** Find out what the customer really needs, and write it down clearly. The exam calls this **requirement clarification**.
+        - **Change the design**, so that it can keep the line.
+
+        To choose, look at the need behind the line. Is it clear and firm? Could any design meet it? One draft can need both repairs, for two different lines.
+
+        Then read the whole draft again, because a repair for one line can break another one.
+
+        Here, you build a system for a water company. It sorts complaints with the Batch API, which takes many requests as one job.
+      try_it: "Find the promise that this design can't keep, and click it. Then change one fact in each round."
+      opener: "Read the two promises one at a time. What would the company look at to see if you kept each one?"
+      starters:
+        - "Which questions should I ask the customer?"
+        - "How do I notice that a need is firm?"
+        - "Who has to agree to the new line?"
+
+checked_facts:
+  - id: right_answers_are_a_rate
+    wrong_belief: "With a strong enough model or a good enough prompt, you can promise that the answers are always right."
+    fact: "Even the most advanced models can state something false, and the known techniques reduce that without ending it, so a promise about answers should be specific and measurable, such as a share of right answers on agreed cases."
+    sources:
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+      - "platform/develop-tests#define-your-success-criteria"
+    official_url: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+    steps:
+      - beat_1_impossible_line
+      - beat_2_make_fast_checkable
+      - beat_4_ask_or_change_design
+  - id: batch_time_and_storage
+    wrong_belief: "A small batch is safely done within an hour, and under zero data retention Anthropic stores none of its text."
+    fact: "Most Message Batches finish within 1 hour, but a batch can take up to 24 hours and then expire unfinished, and it is stored for up to 29 days because zero data retention doesn't cover the Batch API."
+    sources:
+      - "platform/batch-processing#batch-limitations"
+      - "platform/api-and-data-retention#platform-features"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/batch-processing#batch-limitations"
+    steps:
+      - beat_1_impossible_line
+      - beat_4_ask_or_change_design
+  - id: best_effort_and_retired_models
+    wrong_belief: "The Claude API comes with an uptime number that you can pass on to your customer, and a pinned model can be promised for years."
+    fact: "Normal Claude API requests get best-effort availability, Priority Tier with its 99.5 percent uptime target is no longer sold, and Anthropic retires publicly released models after at least 60 days' notice."
+    sources:
+      - "platform/service-tiers#overview"
+      - "platform/service-tiers#existing-priority-tier-commitments"
+      - "platform/model-deprecations#notifications"
+    official_url: "https://platform.claude.com/docs/en/api/service-tiers"
+    steps:
+      - beat_3_parts_you_dont_run

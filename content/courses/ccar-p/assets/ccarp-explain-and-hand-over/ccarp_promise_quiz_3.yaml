@@ -1,0 +1,66 @@
+asset_id: ccarp_promise_quiz_3
+lesson_id: ccarp-promise-what-holds
+widget_kind: concept_check
+title: "Quiz 3: Four lines for a hotel"
+check_id: chk_ccarp_promise_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_1_impossible_line
+task_statement_ids:
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  Let the Learner find, for each line, the row of the design that has to keep it. One line has a row that
+  nobody at the hotel or in the team controls.
+prompt_markdown: >-
+  A hotel wants a chat that can refund bookings. Below is your design, and the draft agreement is for
+  four years. Which line of the draft can't you sign with this design?
+code_language: text
+code_snippet: |
+  Model      one exact version, named in the code
+  Requests   one normal request for each question
+  Storage    zero data retention agreement, confirmed for this model
+  Refunds    code looks for the manager's yes, then pays
+  Pilot      400 chats, 388 of them started within 3 seconds
+options:
+  - option_id: opt_p6t2v8k4
+    label: "Before a refund is paid, the manager of the hotel has said yes"
+  - option_id: opt_w3h9c5m7
+    label: "The chat works with this Claude model until the agreement ends"
+  - option_id: opt_b8n4r6x2
+    label: "In 95 of 100 chats, guests see the first words within 3 seconds"
+  - option_id: opt_k5d7j3q9
+    label: "The AI provider keeps no chats, except for legal or misuse reasons"
+server_only:
+  correct_option_ids:
+    - opt_w3h9c5m7
+  per_option_rationales:
+    opt_p6t2v8k4: >
+      Your code looks for the yes before each payment, whatever Claude writes. So the design can keep
+      this line.
+    opt_w3h9c5m7: >
+      Your code can name one version, but Anthropic decides how long this version runs. You get at least
+      60 days' notice, and after the last day, each request fails. So four years can't be promised.
+    opt_b8n4r6x2: >
+      388 of 400 is 97 of 100. The pilot did better than this line asks for.
+    opt_k5d7j3q9: >
+      The agreement covers normal requests, and it's confirmed for this model. The line also names the
+      two reasons for which text can still be kept.
+  explanation_summary: >
+    Find the part that has to keep each line. Three parts can do it. The model isn't yours, and it will
+    be switched off one day. This line would hold: "A new model goes live after it has passed our test."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-and-data-retention"
+      scope_constraint: standard

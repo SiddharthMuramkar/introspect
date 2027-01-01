@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -40,14 +40,14 @@ lessons: []
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # ccarp-promise-what-holds
-  #promise-what-holds# - lessons/ccarp-explain-and-hand-over/ccarp-promise-what-holds.yaml
+  - lessons/ccarp-explain-and-hand-over/ccarp-promise-what-holds.yaml
   # ccarp-write-a-decision-record
   #write-a-decision-record# - lessons/ccarp-explain-and-hand-over/ccarp-write-a-decision-record.yaml
   # ccarp-hand-over-a-live-app
   #hand-over-a-live-app# - lessons/ccarp-explain-and-hand-over/ccarp-hand-over-a-live-app.yaml
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -81,16 +81,16 @@ widget_assets: []
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # ccarp-promise-what-holds
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_impossible_line.yaml
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_make_fast_checkable.yaml
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_parts_you_dont_run.yaml
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_ask_or_change_design.yaml
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_1.yaml
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_2.yaml
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_3.yaml
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_1_twin.yaml
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_2_twin.yaml
-  #promise-what-holds# - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_3_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_impossible_line.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_make_fast_checkable.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_parts_you_dont_run.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_ask_or_change_design.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_1.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_2.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_3.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_1_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_2_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_3_twin.yaml
   # ccarp-write-a-decision-record
   #write-a-decision-record# - assets/ccarp-explain-and-hand-over/ccarp_record_missing_constraint.yaml
   #write-a-decision-record# - assets/ccarp-explain-and-hand-over/ccarp_record_four_sign_offs.yaml

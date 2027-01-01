@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -43,23 +43,23 @@ entries: []
   #write-a-decision-record#   step_number: 1
   #write-a-decision-record#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
 
-  #promise-what-holds# - id: ccarp-word-availability
-  #promise-what-holds#   word: "availability"
-  #promise-what-holds#   plain_sentence: "The share of time in which a service works."
-  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
-  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
-  #promise-what-holds#   beat_id: beat_3_parts_you_dont_run
-  #promise-what-holds#   step_number: 3
-  #promise-what-holds#   doc_url: https://platform.claude.com/docs/en/api/service-tiers#standard-tier
+  - id: ccarp-word-availability
+    word: "availability"
+    plain_sentence: "The share of time in which a service works."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_3_parts_you_dont_run
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/api/service-tiers#standard-tier
 
-  #promise-what-holds# - id: ccarp-word-commitment
-  #promise-what-holds#   word: "commitment"
-  #promise-what-holds#   plain_sentence: "A promise in the agreement that somebody will check."
-  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
-  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
-  #promise-what-holds#   beat_id: beat_1_impossible_line
-  #promise-what-holds#   step_number: 1
-  #promise-what-holds#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+  - id: ccarp-word-commitment
+    word: "commitment"
+    plain_sentence: "A promise in the agreement that somebody will check."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_1_impossible_line
+    step_number: 1
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
 
   #hand-over-a-live-app# - id: ccarp-word-dependency
   #hand-over-a-live-app#   word: "dependency"
@@ -79,14 +79,14 @@ entries: []
   #hand-over-a-live-app#   step_number: 1
   #hand-over-a-live-app#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
 
-  #promise-what-holds# - id: ccarp-word-requirement-clarification
-  #promise-what-holds#   word: "requirement clarification"
-  #promise-what-holds#   plain_sentence: "Asking what the stakeholder really needs and writing it down clearly."
-  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
-  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
-  #promise-what-holds#   beat_id: beat_4_ask_or_change_design
-  #promise-what-holds#   step_number: 4
-  #promise-what-holds#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+  - id: ccarp-word-requirement-clarification
+    word: "requirement clarification"
+    plain_sentence: "Asking what the stakeholder really needs and writing it down clearly."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_4_ask_or_change_design
+    step_number: 4
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
 
   #write-a-decision-record# - id: ccarp-word-residual-risk
   #write-a-decision-record#   word: "residual risk"
@@ -106,14 +106,14 @@ entries: []
   #hand-over-a-live-app#   step_number: 3
   #hand-over-a-live-app#   doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-5-sustain
 
-  #promise-what-holds# - id: ccarp-word-sla
-  #promise-what-holds#   word: "SLA"
-  #promise-what-holds#   plain_sentence: "A measurable agreement on speed, uptime, or quality."
-  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
-  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
-  #promise-what-holds#   beat_id: beat_2_make_fast_checkable
-  #promise-what-holds#   step_number: 2
-  #promise-what-holds#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+  - id: ccarp-word-sla
+    word: "SLA"
+    plain_sentence: "A measurable agreement on speed, uptime, or quality."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_2_make_fast_checkable
+    step_number: 2
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
 
   #write-a-decision-record# - id: ccarp-word-stakeholder
   #write-a-decision-record#   word: "stakeholder"

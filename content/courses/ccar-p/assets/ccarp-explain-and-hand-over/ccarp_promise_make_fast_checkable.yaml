@@ -1,0 +1,168 @@
+asset_id: ccarp_promise_make_fast_checkable
+lesson_id: ccarp-promise-what-holds
+widget_kind: what_if_lab
+title: "A line about speed for a bike shop"
+task_statement_ids:
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+tutor_notes: >
+  The pilot had 200 replies (invented numbers). First words: 1.6 seconds on average, 180 within 2
+  seconds, 192 within 5, 198 within 15, slowest 19. Whole answer: 7 seconds on average, 4 within 2
+  seconds, 90 within 5, 180 within 12, 192 within 15, slowest 41. Each setting decides something else:
+  "every" fails at any time because of the slowest reply, the average hides the slow ones, and the
+  moment plus the seconds decide if the line is about the empty screen. Exactly one of the 18 promises
+  passes all three rows. Don't name it before the Learner has found it. Ask which row failed, and which
+  setting this row depends on.
+lab:
+  form: guess_and_run
+  goal: "Change the promise until all three rows are OK: you can keep it, the shop can check it, and it's about the wait that matters."
+  controls:
+    - type: options
+      id: moment
+      label: "What you time"
+      start: whole
+      options:
+        - { id: first, label: "Until the first words appear" }
+        - { id: whole, label: "Until the whole answer is there" }
+    - type: options
+      id: share
+      label: "For which replies"
+      start: each_one
+      options:
+        - { id: average, label: "The average reply" }
+        - { id: most, label: "95 of 100 replies" }
+        - { id: each_one, label: "Every reply" }
+    - type: options
+      id: seconds
+      label: "How long it may take"
+      start: s5
+      options:
+        - { id: s2, label: "2 seconds" }
+        - { id: s5, label: "5 seconds" }
+        - { id: s15, label: "15 seconds" }
+  guess:
+    label: "How many of the three rows will be OK?"
+    options:
+      - { id: guess_three, label: "All 3" }
+      - { id: guess_two, label: "2" }
+      - { id: guess_few, label: "1 or none" }
+  rows:
+    - id: pilot_kept_it
+      title: "Did the pilot with 200 replies keep this promise?"
+      outcomes:
+        - when: { moment: first, share: average }
+          right: true
+          text: "Yes. On average, the first words came after 1.6 seconds."
+        - when: { moment: whole, share: average, seconds: [s2, s5] }
+          right: false
+          text: "No. On average, an answer was complete after 7 seconds."
+        - when: { moment: whole, share: average, seconds: s15 }
+          right: true
+          text: "Yes. On average, an answer was complete after 7 seconds."
+        - when: { moment: first, share: most, seconds: s2 }
+          right: false
+          text: "No. The first words came within 2 seconds in 90 of 100 replies."
+        - when: { moment: first, share: most, seconds: s5 }
+          right: true
+          text: "Yes. The first words came within 5 seconds in 96 of 100 replies."
+        - when: { moment: first, share: most, seconds: s15 }
+          right: true
+          text: "Yes. The first words came within 15 seconds in 99 of 100 replies."
+        - when: { moment: whole, share: most, seconds: s2 }
+          right: false
+          text: "No. The answer was complete within 2 seconds in 2 of 100 replies."
+        - when: { moment: whole, share: most, seconds: s5 }
+          right: false
+          text: "No. The answer was complete within 5 seconds in 45 of 100 replies."
+        - when: { moment: whole, share: most, seconds: s15 }
+          right: true
+          text: "Yes. The answer was complete within 15 seconds in 96 of 100 replies."
+        - when: { moment: first, share: each_one }
+          right: false
+          text: "No. In the slowest reply, the first words came after 19 seconds."
+        - when: { moment: whole, share: each_one }
+          right: false
+          text: "No. The slowest answer was complete after 41 seconds."
+    - id: slow_ones_show
+      title: "Can the shop see when too many replies are slow?"
+      outcomes:
+        - when: { moment: first, share: average }
+          right: false
+          text: "No. 1 in 10 visitors waited longer than 2 seconds, and one waited 19. The average hides them."
+        - when: { moment: whole, share: average }
+          right: false
+          text: "No. 1 in 10 answers took longer than 12 seconds, and one took 41. The average hides them."
+        - when: { share: most }
+          right: true
+          text: "Yes. It counts the slow ones. More than 5 in 100, and the promise is broken."
+        - when: { share: each_one }
+          right: true
+          text: "Yes. One slow reply is enough, and the promise is broken."
+    - id: wait_that_matters
+      title: "Is it about the wait that makes visitors leave?"
+      outcomes:
+        - when: { moment: first, seconds: s2 }
+          right: true
+          text: "Yes. It times the empty screen, and 2 seconds is short."
+        - when: { moment: first, seconds: s5 }
+          right: true
+          text: "Yes. It times the empty screen, and visitors wait 5 seconds."
+        - when: { moment: first, seconds: s15 }
+          right: false
+          text: "No. It times the empty screen, but visitors leave after about 10 seconds."
+        - when: { moment: whole, seconds: [s2, s5] }
+          right: true
+          text: "Yes. If the whole answer is there by then, the screen wasn't empty for long."
+        - when: { moment: whole, seconds: s15 }
+          right: false
+          text: "No. The screen could stay empty for 14 seconds, and the promise would be kept."
+  results:
+    - when: { share: each_one, moment: first, seconds: [s2, s5] }
+      line: "2 of 3 are OK."
+      why: "One reply out of 200 started after 19 seconds, and that's enough to break this promise. In a busy month, you'll have more than one."
+    - when: { share: each_one, moment: whole, seconds: [s2, s5] }
+      line: "2 of 3 are OK."
+      why: "One answer out of 200 took 41 seconds, and that's enough to break this promise. In a busy month, you'll have more than one."
+    - when: { share: each_one, moment: first, seconds: s15 }
+      line: "1 of 3 is OK."
+      why: "15 seconds is a long time, but the slowest reply needed 19. And visitors don't wait 15 seconds in front of an empty screen."
+    - when: { share: each_one, moment: whole, seconds: s15 }
+      line: "1 of 3 is OK."
+      why: "15 seconds is a long time, but the slowest answer needed 41. And the line says nothing about the empty screen."
+    - when: { share: average, moment: first, seconds: [s2, s5] }
+      line: "2 of 3 are OK."
+      why: "You can keep this promise. But one visitor waited 19 seconds, and the average looks fine. The shop would never find out."
+    - when: { share: average, moment: first, seconds: s15 }
+      line: "1 of 3 is OK."
+      why: "You can keep this promise easily, and the shop gets nothing from it. It allows a long empty screen, and nobody sees who waited."
+    - when: { share: average, moment: whole, seconds: [s2, s5] }
+      line: "1 of 3 is OK."
+      why: "The pilot broke this promise: on average, an answer took 7 seconds. And an average doesn't show who waited longest."
+    - when: { share: average, moment: whole, seconds: s15 }
+      line: "1 of 3 is OK."
+      why: "You can keep this promise. But visitors could look at an empty screen until they leave, and the average wouldn't show it."
+    - when: { share: most, moment: first, seconds: s2 }
+      line: "2 of 3 are OK."
+      why: "10 of 100 replies needed more than 2 seconds to start, and this promise allows only 5 of 100. So you would break it."
+    - when: { share: most, moment: first, seconds: s5 }
+      line: "All 3 are OK."
+      why: "It times what visitors wait for, it leaves room for a few slow replies, and the pilot shows that you can keep it."
+      note: "The docs call this moment *time to first token*. The whole answer is a second promise: in the pilot, 96 of 100 were complete within 15 seconds."
+    - when: { share: most, moment: first, seconds: s15 }
+      line: "2 of 3 are OK."
+      why: "You can keep this promise easily. But it allows 15 seconds, and visitors leave after about 10."
+    - when: { share: most, moment: whole, seconds: [s2, s5] }
+      line: "2 of 3 are OK."
+      why: "A whole answer needs more time than that: 7 seconds on average. You would break this promise on the first day."
+    - when: { share: most, moment: whole, seconds: s15 }
+      line: "2 of 3 are OK."
+      why: "You can keep this promise, and the shop can check it. But it's about the last word, and visitors leave before the first one."

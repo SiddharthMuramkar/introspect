@@ -1,0 +1,54 @@
+asset_id: ccarp_promise_quiz_1
+lesson_id: ccarp-promise-what-holds
+widget_kind: concept_check
+title: "Quiz 1: A book for tomorrow's exam"
+check_id: chk_ccarp_promise_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_4_ask_or_change_design
+task_statement_ids:
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  The need is firm and clear, and another design meets it. Ask what the library has already explained,
+  and how long a wish from Monday waits in this design.
+prompt_markdown: >-
+  A city library wants Claude to sort book wishes. Readers tick a box if they need the book for an exam.
+  Your design sends all wishes in one batch each Friday evening. The draft says, "An exam wish is on our
+  desk the same day." The library has explained why: students need the book the next morning, so this
+  line must stay. What is the best next step?
+options:
+  - option_id: opt_h3n7w2k9
+    label: "Start a small batch each hour, so that a wish waits for one hour at most"
+  - option_id: opt_q8d4v6m2
+    label: "Send exam wishes to Claude as they come in, and keep the batch for the others"
+  - option_id: opt_b5x9t3r7
+    label: "Ask the library how long a student can wait, and put that time into the line"
+  - option_id: opt_y2c6j8f4
+    label: "Put exam wishes at the top of the Friday batch, so that they are sorted first"
+server_only:
+  correct_option_ids:
+    - opt_q8d4v6m2
+  per_option_rationales:
+    opt_h3n7w2k9: >
+      Most batches are done within an hour, but each of them can take up to 24 hours. So some exam
+      wishes would miss the day.
+    opt_q8d4v6m2: >
+      An exam wish goes to Claude in a request of its own and doesn't wait for a batch. The docs promise
+      no time for a normal request either, so measure it in a test. The other wishes have time, so they
+      can stay in the cheaper batch.
+    opt_b5x9t3r7: >
+      The library has told you that already: the book has to be there the next morning. The need is firm,
+      and another design can meet it.
+    opt_y2c6j8f4: >
+      A wish from Monday would still wait until Friday. And the requests in a batch don't run in a fixed
+      order.
+  explanation_summary: >
+    When the need is clear and another design meets it, change the design. Here, only the exam wishes are
+    in a hurry, so only they have to leave the batch.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/batch-processing"
+      scope_constraint: standard

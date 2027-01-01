@@ -1,0 +1,65 @@
+asset_id: ccarp_promise_quiz_3_twin
+lesson_id: ccarp-promise-what-holds
+widget_kind: concept_check
+title: "Twin 3: Four lines for a ski school"
+check_id: chk_ccarp_promise_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_1_impossible_line
+twin_of_asset_id: ccarp_promise_quiz_3
+task_statement_ids:
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding facts have changed: the rule about refunds now stands only in the system prompt, and the
+  line about the model allows a new one after a test. Ask which row of the design works by itself, and
+  which one depends on what Claude does.
+prompt_markdown: >-
+  A ski school wants a chat that can refund lessons. Below is your design, and the draft agreement is for
+  four years. Which line of the draft can't you sign with this design?
+code_language: text
+code_snippet: |
+  Model      one exact version, a new one only after 300 test chats
+  Requests   one normal request for each question
+  Storage    zero data retention agreement, confirmed for each model
+  Refunds    the system prompt says: wait for the office's yes, then pay
+  Pilot      400 chats, 388 of them started within 3 seconds
+options:
+  - option_id: opt_m7x3h9d5
+    label: "A new Claude model goes live after it has passed our 300 test chats"
+  - option_id: opt_z4c8t2w6
+    label: "In 95 of 100 chats, guests see the first words within 3 seconds"
+  - option_id: opt_v9k5n7b3
+    label: "The AI provider keeps no chats, except for legal or misuse reasons"
+  - option_id: opt_r2j6p4f8
+    label: "Before a refund is paid, the office of the ski school has said yes"
+server_only:
+  correct_option_ids:
+    - opt_r2j6p4f8
+  per_option_rationales:
+    opt_m7x3h9d5: >
+      The team decides when a new version goes live, so it can run the test first. The line doesn't
+      promise one model for four years.
+    opt_z4c8t2w6: >
+      388 of 400 is 97 of 100. The pilot did better than this line asks for.
+    opt_v9k5n7b3: >
+      The agreement covers normal requests, and it's confirmed for each model. The line also names the
+      two reasons for which text can still be kept.
+    opt_r2j6p4f8: >
+      Only the prompt asks for the yes, so Claude usually waits, but nothing stops a payment without it.
+      When code looks for the yes before the payment, you can sign this line.
+  explanation_summary: >
+    The same line can be safe in one design and broken in another one. It depends on the part that has to
+    keep it: code runs each time, and a prompt is followed most of the time.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hooks"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/api-and-data-retention"
+      scope_constraint: standard
