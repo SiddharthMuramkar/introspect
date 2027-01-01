@@ -40,8 +40,8 @@ server_only:
     opt_t4v8m2k6: "It mixes praise with a fault, which is where the labels drift, and it shows which label wins. Its reason also rules out `feature_request`, so Claude can apply it to other mixed reviews."
   explanation_summary: >
     Spend your examples on the cases that fail in practice, and let each one settle a close
-    call and say why the other label loses. Two to four borderline examples (today's docs say
-    three to five) do more than dozens of easy ones.
+    call and say why the other label loses. Three to five borderline examples do more than
+    dozens of easy ones.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

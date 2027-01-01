@@ -15,45 +15,45 @@ source_refs:
     ref_value: "exam-guide/ccar-f-v1.2#page-6-task-statement-13-configure-subagent-inv"
     scope_constraint: standard
 tutor_notes: >
-  Verify the learner separates limiting a subagent (its own tools list) from coordinator
-  dispatch wiring (Exam Guide v1.2, Task Statement 1.3: Task in allowedTools). Clarify that in
-  live SDK releases allowedTools only auto-approves tools and Agent runs without prompting
-  unless removed via tools or disallowedTools.
+  Verify the learner separates enforcing a subagent's tool boundary (its own `tools` list or
+  `disallowedTools`) from the coordinator's `allowedTools` (which only auto-approves tools),
+  the subagent's `description` (routing only), and `prompt` guidance (not enforced).
 prompt_markdown: >-
-  A publishing team wants two things. Its `fact_checker` subagent must not be able to use the
-  `Edit` tool, and its coordinator should be set up the way the exam guide expects for
-  starting subagents. Which setup does both?
+  A publishing team sets up a coordinator with a `fact_checker` subagent. The `fact_checker`
+  subagent must not be able to use the `Edit` tool, while the coordinator still needs `Edit`
+  for its own work. Which setup enforces that limit?
 options:
   - option_id: opt_t6h2n8v3
-    label: "`Edit` is left out of the `tools` of `fact_checker`, and the coordinator's `allowedTools` has `Task`"
+    label: "List only read-only tools in the `tools` field of `fact_checker`, leaving out `Edit`"
   - option_id: opt_r3g7k4m9
-    label: "`Edit` is left out of the coordinator's `allowedTools`, and the `tools` of `fact_checker` has `Task`"
+    label: "Leave `Edit` out of the coordinator's `allowedTools` list so subagents cannot inherit it"
   - option_id: opt_v9j4p3w7
-    label: "The `prompt` of `fact_checker` tells it not to edit, and the coordinator's `allowedTools` has `Task`"
+    label: "Tell `fact_checker` in its `prompt` field never to call `Edit` during a review"
   - option_id: opt_w5k8q6x2
-    label: "The `description` of `fact_checker` says it is read-only, and `Task` is listed under `agents`"
+    label: "Mark `fact_checker` as read-only in its `description` field under `agents`"
 server_only:
   correct_option_ids:
     - opt_t6h2n8v3
   per_option_rationales:
     opt_t6h2n8v3: >
-      A subagent can use only what its `tools` list gives it, and the exam guide says the
-      coordinator's `allowedTools` must include `Task`. In current SDK code that tool is
-      `Agent`, and `allowedTools` only skips approval prompts.
+      A subagent can use only what its own `tools` list gives it. Leaving `Edit` out of that
+      list blocks `fact_checker` from editing files while keeping `Edit` available to the
+      coordinator.
     opt_r3g7k4m9: >
-      This is the wrong way round. The coordinator's list doesn't limit `fact_checker`,
-      and a leaf worker holding `Task` could start subagents of its own.
+      The coordinator's `allowedTools` list approves tools in advance; it does not take tools
+      away from a subagent or stop a subagent without its own `tools` list from inheriting
+      `Edit`.
     opt_v9j4p3w7: >
-      The coordinator half is right. But an instruction can be missed, and `Edit` is still
-      there to be used.
+      A line in `prompt` is guidance, not a boundary. Because `Edit` is still available to
+      `fact_checker`, the model can still call it.
     opt_w5k8q6x2: >
-      A `description` helps the coordinator choose a subagent; it doesn't limit tools.
-      `agents` holds the subagents' definitions, and `Task` is a tool.
+      A subagent's `description` helps the coordinator decide when to delegate; it does not
+      restrict which tools the subagent can call.
   explanation_summary: >
-    Limit a subagent with its own `tools` list. For starting subagents, the exam guide
-    expects `Task` in the coordinator's `allowedTools`. In current SDK code the tool is
-    called `Agent` and `allowedTools` only skips approval prompts, so use `tools` or
-    `disallowedTools` to take a tool away. Keep `Task` off leaf workers.
+    Limit a subagent with its own `tools` list (or `disallowedTools`). The coordinator's
+    `allowedTools` only approves tools in advance and does not restrict a subagent,
+    `description` only guides delegation, and a `prompt` rule can be ignored when a tool is
+    still available.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

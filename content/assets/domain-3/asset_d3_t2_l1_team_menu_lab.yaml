@@ -117,29 +117,29 @@ lab:
     - when: { team_file: [project_commands, project_skills], omar_home: menu_large, arg_hint: no }
       line: "All three get the team's version—and Omar keeps his."
       why: "Saving the team's file in the repo shares `/menu` with you, Omar and CI, while naming Omar's personal copy `/menu-large` stops it from taking over `/menu`."
-      note: "The exam guide puts team commands in the commands folder and gives your own version another name. Today skills are newer, and both folders work."
+      note: "Skills are newer, and both folders work."
     - when: { team_file: [project_commands, project_skills], omar_home: menu_large, arg_hint: yes }
       line: "All three get the team's version—and Omar keeps his."
       why: "Saving the team's file in the repo shares `/menu` with you, Omar and CI, while naming Omar's personal copy `/menu-large` keeps his version separate and leaves `[week]` showing beside `/menu`."
-      note: "The exam guide puts team commands in the commands folder and gives your own version another name. Today skills are newer, and both folders work. The guide says `argument-hint` asks for missing arguments. Today it is only a menu hint, and `/menu` alone starts too."
+      note: "Skills are newer, and both folders work. `argument-hint` is only a menu hint, and `/menu` alone starts too."
     - when: { team_file: [project_commands, project_skills], omar_home: none, arg_hint: no }
       line: "All three get the team's version, but Omar lost his."
       why: "Saving the team's file in the repo gives you, Omar and CI `/menu 12`, but with nothing in Omar's home folder he has no large-print version."
     - when: { team_file: [project_commands, project_skills], omar_home: none, arg_hint: yes }
       line: "All three get the team's version, but Omar lost his."
       why: "Saving the team's file in the repo gives you, Omar and CI `/menu 12` (with `[week]` in the menu), but with nothing in Omar's home folder he has no large-print version."
-      note: "The guide says `argument-hint` asks for missing arguments. Today it is only a menu hint, and `/menu` alone starts too."
+      note: "`argument-hint` is only a menu hint, and `/menu` alone starts too."
     - when: { team_file: [project_commands, project_skills], omar_home: menu, arg_hint: no }
       line: "Two of them get the team's version."
       why: "You and CI get the team's `/menu 12` from the repo, but Omar's personal `/menu` in `~/.claude/skills/` takes precedence over the project copy on his laptop."
     - when: { team_file: [project_commands, project_skills], omar_home: menu, arg_hint: yes }
       line: "Two of them get the team's version."
       why: "You and CI get the team's `/menu 12` from the repo, but Omar's personal `/menu` in `~/.claude/skills/` takes precedence over the project copy on his laptop—so he sees neither the team's file nor its `[week]` hint."
-      note: "The guide says `argument-hint` asks for missing arguments. Today it is only a menu hint, and `/menu` alone starts too."
+      note: "`argument-hint` is only a menu hint, and `/menu` alone starts too."
     - when: { team_file: home_folder, arg_hint: no }
       line: "Only you get the team's version."
       why: "Files in your home folder (`~/.claude/skills/`) stay on your laptop, so neither Omar nor the CI job gets the team's `/menu 12`."
     - when: { team_file: home_folder, arg_hint: yes }
       line: "Only you get the team's version."
       why: "Files in your home folder (`~/.claude/skills/`) stay on your laptop, so only you get the team's `/menu 12` and see `[week]` in the `/` menu—Omar and CI still miss it."
-      note: "The guide says `argument-hint` asks for missing arguments. Today it is only a menu hint, and `/menu` alone starts too."
+      note: "`argument-hint` is only a menu hint, and `/menu` alone starts too."

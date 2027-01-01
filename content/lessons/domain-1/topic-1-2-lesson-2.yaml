@@ -8,8 +8,9 @@ is_lab: false
 learning_goal: >
   Configure programmatic AgentDefinition subagent contracts in the Claude Agent SDK, pass
   explicit self-contained briefs (goal, limits, output format, stopping criteria, and room
-  to follow leads) across isolated subagent windows, wire coordinator Task tool dispatch,
-  and run independent subagents concurrently with targeted coordinator follow-ups.
+  to follow leads) across isolated subagent windows, wire coordinator subagent dispatch
+  through Agent (Task in older code), and run independent subagents concurrently with
+  targeted coordinator follow-ups.
 summary: >
   Focuses on Task Statement 1.3 mechanics: isolated subagent contexts and five-part briefs,
   AgentDefinition contracts (description, prompt, tools) and coordinator allowedTools Task
@@ -113,7 +114,7 @@ teaching_beats:
       - "claude-code/sub-agents#restrict-which-subagents-can-be-spawned"
       - "agent-sdk/agent-loop#tool-permissions"
     learner:
-      title: "Wire up AgentDefinition and the Task tool"
+      title: "Wire up AgentDefinition and start subagents"
       explain: |
         The **Claude Agent SDK**, Anthropic's library for running agents in code, runs the agentic loop for you. Each subagent is an `AgentDefinition` under `agents`: `description` tells the coordinator when to pick it (overlapping ones mislead), `prompt` holds standing instructions, and `tools` limits access.
 

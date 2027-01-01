@@ -123,7 +123,7 @@ describe('Ticket #178 — 3.2.1 Step 2: A command for the team (18 combinations)
     });
   });
 
-  it('exhaustively verifies all 18 combinations (exact rows, 4 of 18 goal, and exam-guide + argument-hint notes)', () => {
+  it('exhaustively verifies all 18 combinations (exact rows, 4 of 18 goal, and both-folders + argument-hint notes)', () => {
     let total = 0;
     let goalCount = 0;
     let goalNoteCount = 0;
@@ -176,11 +176,13 @@ describe('Ticket #178 — 3.2.1 Step 2: A command for the team (18 combinations)
           // Special notes required by #178
           const note = run.note ?? '';
           const hasGoalNote = note.includes(
-            'The exam guide puts team commands in the commands folder and gives your own version another name. Today skills are newer, and both folders work.'
+            'Skills are newer, and both folders work.'
           );
           const hasHintNote = note.includes(
-            'The guide says `argument-hint` asks for missing arguments. Today it is only a menu hint, and `/menu` alone starts too.'
+            '`argument-hint` is only a menu hint, and `/menu` alone starts too.'
           );
+          // #244: both exams share this lab, so the exam guide's answers sit in Architect Step text.
+          expect(note, `note for ${teamFile}/${omarHome}/${argHint}`).not.toMatch(/exam guide|The guide/i);
 
           expect(hasGoalNote, `goal note for ${teamFile}/${omarHome}/${argHint}`).toBe(expectedGoal);
           expect(hasHintNote, `hint note for ${teamFile}/${omarHome}/${argHint}`).toBe(
