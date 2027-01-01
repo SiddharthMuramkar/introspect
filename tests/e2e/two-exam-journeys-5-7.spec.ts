@@ -955,6 +955,8 @@ async function completeLessonQuiz(
     const correctId = correctOptionIds[q];
     if (options?.missFirstQuestion && q === 0) {
       const optionLocator = page.locator('[data-testid^="concept-check-option-"]');
+      // `count()` doesn't wait, and the progress text can show before the options do.
+      await expect(optionLocator.first()).toBeVisible({ timeout: 15_000 });
       const count = await optionLocator.count();
       let clickedWrong = false;
       for (let i = 0; i < count; i += 1) {

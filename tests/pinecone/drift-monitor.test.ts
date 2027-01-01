@@ -246,14 +246,7 @@ describe('Weekly Upstream Drift Monitor against real Postgres (0003_content_rele
       .sort((a, b) => a.docSlug.localeCompare(b.docSlug));
     expect(trackedSources).toEqual(expectedSources);
     expect(baselines.examGuidePdf.docSlug).toBe('exam-guide/ccar-f-v1.2');
-    expect(baselines.examGuidePdf.url).toBe(EXAM_GUIDE_V1_2_PDF_URL);
-    // Preserve Architect Foundations' legacy baseline entry untouched (URL + 382,498-byte size + etag/sha256)
-    expect(baselines.examGuidePdf.url).toContain('/public/1796944047/');
-    expect(baselines.examGuidePdf.contentLength).toBe(382498);
-    expect(baselines.examGuidePdf.etag).toBe('"bd301532b0f39bc1c213851d2d1ea9cd"');
-    expect(baselines.examGuidePdf.sha256).toBe(
-      '61dd1d423343aa63a46ee2a536d9f3fcb7b0ffd7f0753782d24fcf6968608900'
-    );
+    expect(baselines.examGuidePdf.url).toBe(LIVE_CCAR_F_PDF_URL);
 
     // Verify all officialUrls are tagged with exams (defaulting to ['ccar-f'])
     for (const entry of baselines.officialUrls) {
@@ -268,35 +261,21 @@ describe('Weekly Upstream Drift Monitor against real Postgres (0003_content_rele
       'ccar-p',
       'ccdv-p',
     ]);
-    const [ccarGuide, ccdvFGuide, ccarPGuide, ccdvPGuide] = baselines.examGuidePdfs!;
-    expect(ccarGuide).toEqual({ exam: 'ccar-f', ...baselines.examGuidePdf });
-    expect(ccdvFGuide).toEqual({
-      exam: 'ccdv-f',
-      docSlug: 'exam-guide/ccdv-f-v1.1',
-      url: LIVE_CCDV_F_PDF_URL,
-      etag: null,
-      lastModified: null,
-      contentLength: null,
-      sha256: null,
-    });
-    expect(ccarPGuide).toEqual({
-      exam: 'ccar-p',
-      docSlug: 'exam-guide/ccar-p-v1.1',
-      url: LIVE_CCAR_P_PDF_URL,
-      etag: null,
-      lastModified: null,
-      contentLength: null,
-      sha256: null,
-    });
-    expect(ccdvPGuide).toEqual({
-      exam: 'ccdv-p',
-      docSlug: 'exam-guide/ccdv-p-v1.0',
-      url: LIVE_CCDV_P_PDF_URL,
-      etag: null,
-      lastModified: null,
-      contentLength: null,
-      sha256: null,
-    });
+    expect(baselines.examGuidePdfs?.map((g) => g.url)).toEqual([
+      LIVE_CCAR_F_PDF_URL,
+      LIVE_CCDV_F_PDF_URL,
+      LIVE_CCAR_P_PDF_URL,
+      LIVE_CCDV_P_PDF_URL,
+    ]);
+    // A null header or hash is skipped by the check, so every guide needs captured values
+    for (const guide of baselines.examGuidePdfs!) {
+      expect(guide).toMatchObject({
+        etag: expect.any(String),
+        lastModified: expect.any(String),
+        contentLength: expect.any(Number),
+        sha256: expect.any(String),
+      });
+    }
 
     // Verify GitHub Actions workflow YAML schedule, optional exam input, and Playwright Chromium installation
     const workflowRaw = await fs.readFile(
@@ -620,6 +599,50 @@ describe('Four-guide certification page hydration & offline HTML/PDF fixture che
     expect(missingParsed.error).toContain('ccdv-p');
   });
 
+  it('compares anthropic.com articles by their visible text, because their script data is split differently on each request', async () => {
+    const articleUrl = 'https://www.anthropic.com/research/building-effective-agents';
+    const articleHtml = (text: string, scriptData: string) =>
+      `<html><body><article><h1>Agents</h1>\n<p>${text}</p></article>${scriptData}</body></html>`;
+    const wholeScript = '<script>push("abcdef")</script>';
+    const splitScript = '<script>push("abc")</script><script>push("def")</script>';
+
+    const { baselines: base, llmsBodies, pageBodies } = makeFixtureBaselines();
+    const baselines: DriftBaselineConfig = {
+      ...base,
+      officialUrls: [
+        ...base.officialUrls,
+        {
+          docSlug: 'anthropic-research/building-effective-agents',
+          sourceUrl: articleUrl,
+          canonicalUrl: articleUrl,
+          sourcePortal: 'anthropic_research',
+          sha256: sha256('Agents Start simple.'),
+        },
+      ],
+    };
+    const driftedSlugs = async (articleBody: string) => {
+      const report = await runDriftMonitor({
+        baselines,
+        fetcher: {
+          async fetchText(url) {
+            const body = url === articleUrl ? articleBody : (llmsBodies[url] ?? pageBodies[url]);
+            return body ? { status: 200, body } : { status: 404, body: '' };
+          },
+          async checkPdf() {
+            return { status: 200, ...base.examGuidePdf };
+          },
+        },
+      });
+      return report.urlDrifts.map((d) => d.docSlug);
+    };
+
+    expect(await driftedSlugs(articleHtml('Start simple.', wholeScript))).toEqual([]);
+    expect(await driftedSlugs(articleHtml('Start simple.', splitScript))).toEqual([]);
+    expect(await driftedSlugs(articleHtml('Start with a framework.', wholeScript))).toEqual([
+      'anthropic-research/building-effective-agents',
+    ]);
+  });
+
   it('flags moved URLs even on HTTP 200, handles null vs populated headers/hashes, rejects missing/stale/page errors, reads legacy baselines as ccar-f, and validates baseline schema invariants', async () => {
     const hydratedHtml = `<!doctype html><html><body>
       <table id="sj-cert-table">
@@ -635,14 +658,18 @@ describe('Four-guide certification page hydration & offline HTML/PDF fixture che
       </table>
     </body></html>`;
 
-    const checkedIn = await loadDriftBaselines();
-    // Minimal clean subset using the checked-in examGuidePdf + examGuidePdfs so officialUrls stay quiet
+    // ccar-f still on its old URL with captured headers; the other 3 on today's URLs, not captured yet
     const { baselines: baseFixture, llmsBodies, pageBodies } = makeFixtureBaselines();
-    const fourGuideBaselines: DriftBaselineConfig = {
+    const notCaptured = { etag: null, lastModified: null, contentLength: null, sha256: null };
+    const fourGuideBaselines = {
       ...baseFixture,
-      examGuidePdf: checkedIn.examGuidePdf,
-      examGuidePdfs: checkedIn.examGuidePdfs,
-    };
+      examGuidePdfs: [
+        { exam: 'ccar-f', ...baseFixture.examGuidePdf },
+        { exam: 'ccdv-f', docSlug: 'exam-guide/ccdv-f-v1.1', url: LIVE_CCDV_F_PDF_URL, ...notCaptured },
+        { exam: 'ccar-p', docSlug: 'exam-guide/ccar-p-v1.1', url: LIVE_CCAR_P_PDF_URL, ...notCaptured },
+        { exam: 'ccdv-p', docSlug: 'exam-guide/ccdv-p-v1.0', url: LIVE_CCDV_P_PDF_URL, ...notCaptured },
+      ],
+    } satisfies DriftBaselineConfig;
 
     // 1. Live certification page shows the moved ccar-f URL (HTTP 200!) and unchanged URLs for the other 3 (null headers/hashes)
     const report = await runDriftMonitor({
@@ -659,8 +686,8 @@ describe('Four-guide certification page hydration & offline HTML/PDF fixture che
           if (url === LIVE_CCAR_F_PDF_URL) {
             return {
               status: 200,
-              etag: checkedIn.examGuidePdf.etag, // even if headers match, URL move MUST flag drift!
-              lastModified: checkedIn.examGuidePdf.lastModified,
+              etag: baseFixture.examGuidePdf.etag, // even if headers match, URL move MUST flag drift!
+              lastModified: baseFixture.examGuidePdf.lastModified,
               contentLength: 400680,
               sha256: null,
             };
@@ -683,7 +710,7 @@ describe('Four-guide certification page hydration & offline HTML/PDF fixture che
       docSlug: 'exam-guide/ccar-f-v1.2',
       driftKind: 'exam_guide_pdf_changed',
       httpStatus: 200,
-      baselineUrl: checkedIn.examGuidePdf.url,
+      baselineUrl: baseFixture.examGuidePdf.url,
       liveUrl: LIVE_CCAR_F_PDF_URL,
     });
     expect(report.examGuidePdfDrifts?.[0].changedFields).toEqual(['url', 'contentLength']);
@@ -809,8 +836,8 @@ describe('Four-guide certification page hydration & offline HTML/PDF fixture che
       DriftBaselineConfigSchema.parse({
         ...fourGuideBaselines,
         examGuidePdfs: [
-          { ...checkedIn.examGuidePdf, exam: 'ccar-f', contentLength: 999999 },
-          ...checkedIn.examGuidePdfs!.slice(1),
+          { ...baseFixture.examGuidePdf, exam: 'ccar-f', contentLength: 999999 },
+          ...fourGuideBaselines.examGuidePdfs.slice(1),
         ],
       })
     ).toThrow(/must exactly match the legacy examGuidePdf/i);
@@ -1170,13 +1197,20 @@ describe('Multi-exam Postgres drift checks: shared URLs, hidden vs live visibili
     // 5. With demo-f HIDDEN: targeting --exam demo-f or --release-id <demo> under --public-safe-only or --create-issue REJECTS!
     await expect(
       runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, exam: 'demo-f', publicSafeOnly: true })
-    ).rejects.toThrow(/hidden exam "demo-f"/i);
+    ).rejects.toThrow('The public drift monitor requires a live active release for exam "demo-f".');
+    // The job's log is public: an exam with no release at all must read exactly the same.
+    await expect(
+      runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, exam: 'ccdv-p', publicSafeOnly: true })
+    ).rejects.toThrow('The public drift monitor requires a live active release for exam "ccdv-p".');
     await expect(
       runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, exam: 'demo-f', createIssue: true, issueCreator })
     ).rejects.toThrow(/hidden exam "demo-f"/i);
     await expect(
       runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, releaseId: DEMO_RELEASE_ID, publicSafeOnly: true })
-    ).rejects.toThrow(/hidden release/i);
+    ).rejects.toThrow(`The public drift monitor requires a live active release for release "${DEMO_RELEASE_ID}".`);
+    await expect(
+      runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, releaseId: 'no-such-release', publicSafeOnly: true })
+    ).rejects.toThrow('The public drift monitor requires a live active release for release "no-such-release".');
     await expect(
       runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, releaseId: DEMO_RELEASE_ID, createIssue: true, issueCreator })
     ).rejects.toThrow(/hidden release/i);

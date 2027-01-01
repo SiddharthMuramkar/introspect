@@ -762,6 +762,18 @@ function findAllNodes(
   return out;
 }
 
+/**
+ * anthropic.com articles are Next.js pages whose script data is split at different points on each
+ * request, so their raw HTML differs even when nothing changed. Hash the article's visible text.
+ */
+function hashOfficialPage(sourcePortal: string, body: string): string {
+  if (sourcePortal === 'anthropic_research') {
+    const article = findFirstNode(parseHtmlTree(body), (n) => n.tag === 'article');
+    if (article) return sha256Hex(getNodeText(article).replace(/\s+/g, ' ').trim());
+  }
+  return sha256Hex(body);
+}
+
 function resolveAnchorHref(node: MiniHtmlNode, baseUrl: string): string | null {
   const anchor =
     node.tag === 'a' && node.attrs.href
@@ -960,6 +972,8 @@ export async function fetchCertificationPageWithPlaywright(
     const context = await browser.newContext({
       userAgent: 'Introspect-MultiExam-DriftMonitor/2.0',
     });
+    // tsx wraps named functions in a helper that exists only in Node, so the page needs a stand-in.
+    await context.addInitScript('globalThis.__name ??= (fn) => fn');
     const page = await context.newPage();
 
     let status = 0;
@@ -1122,16 +1136,18 @@ export async function fetchCertificationPageWithPlaywright(
         },
         { timeout: timeoutMs }
       );
-    } catch {
+    } catch (err) {
       const html = await page.content().catch(() => '');
       const parsed = parseExamGuideLinksFromCertificationHtml(html, page.url());
+      const timedOut = err instanceof Error && err.name === 'TimeoutError';
       return {
         status,
         html,
         url: page.url(),
-        error:
-          parsed.error ??
-          `Timed out after ${timeoutMs}ms waiting for #sj-cert-table hydration on ${url}`,
+        error: timedOut
+          ? (parsed.error ??
+            `Timed out after ${timeoutMs}ms waiting for #sj-cert-table hydration on ${url}`)
+          : `Could not check #sj-cert-table on ${url}: ${err instanceof Error ? err.message : String(err)}`,
       };
     }
 
@@ -2257,6 +2273,10 @@ export async function runDriftMonitor(
     ? normalizeExamCode(options.exam)
     : null;
   const isPublicMode = Boolean(options.publicSafeOnly || options.createIssue);
+  // The weekly job's log is public, so a hidden Course must read the same as one with no release.
+  const noLiveReleaseMessage = `The public drift monitor requires a live active release for ${
+    options.releaseId ? `release "${options.releaseId}"` : `exam "${examFilter}"`
+  }.`;
 
   const baselines =
     options.baselines ?? (await loadDriftBaselines(options.baselinesPath));
@@ -2275,9 +2295,7 @@ export async function runDriftMonitor(
       const relRow = relRes.rows[0];
       if (!relRow) {
         if (options.publicSafeOnly) {
-          throw new Error(
-            `The public drift monitor requires a live active release; release "${options.releaseId}" was not found.`
-          );
+          throw new Error(noLiveReleaseMessage);
         }
       } else {
         const releaseExam = normalizeExamCode(relRow.exam_id);
@@ -2290,7 +2308,9 @@ export async function runDriftMonitor(
           liveRows.some((row) => row.releaseId === relRow.id);
         if (isPublicMode && !isLiveTarget) {
           throw new Error(
-            `Refusing public-safe or issue-creating drift monitor against hidden release "${options.releaseId}" (exam "${releaseExam}" is not live).`
+            options.publicSafeOnly
+              ? noLiveReleaseMessage
+              : `Refusing issue-creating drift monitor against hidden release "${options.releaseId}" (exam "${releaseExam}" is not live).`
           );
         }
         const pairRes = await options.db.query<{ pinecone_namespace: string }>(
@@ -2316,13 +2336,13 @@ export async function runDriftMonitor(
         });
         if (allForExam.length > 0) {
           throw new Error(
-            `Refusing public-safe or issue-creating drift monitor against hidden exam "${examFilter}" (course is not live).`
+            options.publicSafeOnly
+              ? noLiveReleaseMessage
+              : `Refusing issue-creating drift monitor against hidden exam "${examFilter}" (course is not live).`
           );
         }
         if (options.publicSafeOnly) {
-          throw new Error(
-            `The public drift monitor requires a live active release for exam "${examFilter}".`
-          );
+          throw new Error(noLiveReleaseMessage);
         }
       }
       for (const row of eligible) {
@@ -2489,7 +2509,7 @@ export async function runDriftMonitor(
       continue;
     }
 
-    const actualHash = sha256Hex(res.body);
+    const actualHash = hashOfficialPage(entry.sourcePortal, res.body);
     if (actualHash !== entry.sha256) {
       driftedDocSlugs.add(entry.docSlug);
       for (const e of exams) affectedExamsSet.add(e);
