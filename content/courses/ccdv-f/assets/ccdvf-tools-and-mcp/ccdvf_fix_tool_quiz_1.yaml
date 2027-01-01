@@ -1,0 +1,46 @@
+asset_id: ccdvf_fix_tool_quiz_1
+lesson_id: ccdvf-fix-a-tool
+widget_kind: concept_check
+title: "Quiz 1: A booking code that nobody typed"
+check_id: chk_ccdvf_fix_tool_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_wrong_value
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-use-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: "The invented code has the right shape, so neither the pattern nor a format error can catch it. Do not say what is missing from the tool's text before they answer."
+prompt_markdown: "A hotel's chat has a tool, `find_stay`. Its input `code` uses `strict: true` and a pattern: `HTL-` plus 5 digits. A guest writes \"Can I check out late?\" and gives no code. Claude sends `HTL-00000`, and the guest reads \"Your booking doesn't exist.\" Which change prevents this?"
+options:
+  - option_id: opt_c8t2m6wx
+    label: "Make the pattern refuse codes that have five zeros"
+  - option_id: opt_r5j9v3hn
+    label: "Answer with `is_error: true` and the expected format if a code has the wrong shape"
+  - option_id: opt_k3y7d4qs
+    label: "Add a second tool that finds a stay by the guest's last name"
+  - option_id: opt_w6b4p8zf
+    label: "Say in the tool's text that Claude must ask the guest if the code is missing"
+server_only:
+  correct_option_ids:
+    - opt_w6b4p8zf
+  per_option_rationales:
+    opt_c8t2m6wx: "Claude would invent another code that fits, such as `HTL-12345`. A pattern can check the shape, but it can't know if the guest gave the code."
+    opt_r5j9v3hn: "`HTL-00000` has the right shape, so this error would not appear. It helps when a guest types half a code."
+    opt_k3y7d4qs: "Two guests can share a last name, so Claude might open the stay of someone else. And this guest gave no name."
+    opt_w6b4p8zf: "The schema demands a code, and nothing told Claude what to do without one. Now it knows that it should ask first."
+  explanation_summary: "A strict schema holds the shape of a value, not its truth. If a required value can be missing, the tool's text has to say so: ask, don't guess."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/define-tools#best-practices-for-tool-definitions"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/tool-use-overview#when-claude-uses-tools"
+      scope_constraint: standard

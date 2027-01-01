@@ -1,0 +1,47 @@
+asset_id: ccdvf_fix_tool_quiz_1_twin
+lesson_id: ccdvf-fix-a-tool
+widget_kind: concept_check
+title: "Twin 1: A card number that is too short"
+check_id: chk_ccdvf_fix_tool_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_wrong_value
+twin_of_asset_id: ccdvf_fix_tool_quiz_1
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-use-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: "Here the text already covers the format and a missing number. The number is there but too short, and the tool hides that. Do not say which part fails before they answer."
+prompt_markdown: "A library's chat has a tool, `find_loans`. Its text says that a card number is `LB-` plus 8 digits, and that Claude must ask if the number is missing. A reader types `LB-20417`. The tool returns an empty list, and the reader sees \"You have no loans.\" Which change prevents this?"
+options:
+  - option_id: opt_x4g8n2vt
+    label: "Say in the tool's text that Claude must ask the reader if the number is missing"
+  - option_id: opt_j7s3k9mc
+    label: "Answer with `is_error: true` and the expected format if a number has the wrong shape"
+  - option_id: opt_p2f6w5rd
+    label: "Return the loans of the card number that comes closest"
+  - option_id: opt_b9h5z7yq
+    label: "Use `strict: true` and a pattern, so that Claude sends 8 digits"
+server_only:
+  correct_option_ids:
+    - opt_j7s3k9mc
+  per_option_rationales:
+    opt_x4g8n2vt: "The text says that already, and it didn't help. The reader did give a number. It is just too short."
+    opt_j7s3k9mc: "An empty list looks like a true answer. The error tells Claude that the number is wrong and how it should look, so Claude can ask the reader for the rest."
+    opt_p2f6w5rd: "That card belongs to someone else. The reader would see the loans of another person."
+    opt_b9h5z7yq: "Claude would have to fill the gap, and it can invent the missing digits. The number would fit the pattern and still be wrong."
+  explanation_summary: "Unlike the hotel guest, this reader gave a value, but a bad one. The tool must say so. An error that names the expected format gives Claude something to act on, and an empty list doesn't."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/handle-tool-calls#handling-errors-with-iserror"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/define-tools#best-practices-for-tool-definitions"
+      scope_constraint: standard

@@ -1,0 +1,82 @@
+asset_id: ccdvf_fix_tool_s3_tool_choice
+lesson_id: ccdvf-fix-a-tool
+widget_kind: concept_check
+title: "Quick check: A gym's complaints stop arriving"
+check_id: chk_ccdvf_fix_tool_s3_tool_choice
+check_kind: single_choice
+covers_beat_id: beat_3_tool_choice
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/strict-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+tutor_notes: >
+  `any` and a named `tool` both force a call, and the newest Fable, Mythos, Opus and Sonnet models
+  refuse both. The same request fails again on a retry. `strict: true` shapes a call and never
+  causes one. Do not name the right option before the learner has answered.
+prompt_markdown: >-
+  A gym's app has a tool, `save_ticket`, that must run for each complaint. Its requests send
+  `tool_choice: { "type": "any" }`. After a move to the newest Sonnet model, they all fail with
+  HTTP 400. Which change gets the complaints saved again?
+options:
+  - option_id: opt_v4n8c2ky
+    label: "Send `tool_choice` with type `tool` and the name `save_ticket`, so that Claude has to call that one tool"
+  - option_id: opt_h7q3w9tb
+    label: "Use `auto`, set `strict: true` on `save_ticket`, and trust that each reply has a call"
+  - option_id: opt_m2x6r5jd
+    label: "Use `auto` with a clear instruction to call `save_ticket`, and check in code that the call arrived"
+  - option_id: opt_z9k4f7ps
+    label: "Keep `any` and send each failed request again after a short wait"
+server_only:
+  correct_option_ids:
+    - opt_m2x6r5jd
+  per_option_rationales:
+    opt_v4n8c2ky: >
+      A named tool is also a forced call, and the newest models refuse both kinds. You would get
+      the same 400 again.
+    opt_h7q3w9tb: >
+      `strict: true` controls the shape of a call, not whether one happens. Claude can still
+      answer with text, and then the complaint is lost.
+    opt_m2x6r5jd: >
+      Every model accepts `auto`, and your instruction tells Claude when the call is needed. Claude
+      can still skip it, so your code looks for the `tool_use` block. Another 400
+      comes from long tool lists: you can mark rare tools `defer_loading: true`, so that Claude
+      searches for them only when it needs them, but at least one tool must stay loaded from the
+      start. The Lesson "Spend your context window wisely" shows how.
+    opt_z9k4f7ps: >
+      A 400 means that something in the request is wrong. The same request fails each time, so
+      waiting doesn't help.
+  explanation_summary: >
+    If a model refuses a forced call, ask for the tool in your instructions and check the reply.
+    Strict tools have limits too. A schema with `minimum`, `maximum` or `multipleOf` gets a 400. For
+    a small range, list the allowed numbers in an `enum` instead. And run a strict call only if
+    `stop_reason` is `tool_use`, because the input may be incomplete otherwise.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/define-tools#forcing-tool-use"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/define-tools#alternatives-to-forced-tool-use"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/errors#forced-tool-use-not-supported"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/strict-tool-use#when-a-call-doesnt-match"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/structured-outputs-schema-rules#unsupported-features"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/tool-search-tool#http-errors-400-status"
+      scope_constraint: standard

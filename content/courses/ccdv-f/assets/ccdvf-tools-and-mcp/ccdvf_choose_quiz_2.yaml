@@ -1,0 +1,65 @@
+asset_id: ccdvf_choose_quiz_2
+lesson_id: ccdvf-tool-skill-or-server
+widget_kind: concept_check
+title: "Quiz 2: Breaks for the lifeguards"
+check_id: chk_ccdvf_choose_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_know_how_or_access
+task_statement_ids:
+  - ccdvf-capability-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what Claude already gets right and what it gets wrong. Then use the two wishes at the end:
+  who edits the rules, and when Claude should read them. Don't name the answer first.
+prompt_markdown: >-
+  A swimming pool's office app calls the Messages API. Claude makes the weekly plan for the
+  lifeguards. A tool gives it the staff list and all shifts, and it reads them correctly. But
+  its plans break the pool's own rules, such as a break after 45 minutes of watching. The rules
+  fill 12 pages. The manager doesn't program and wants to edit them herself, and Claude should
+  read them only when it makes a plan. What should the team add?
+options:
+  - option_id: opt_y4n7s2xk
+    label: "A second tool, which also gives Claude the shifts and breaks of the last three months"
+  - option_id: opt_c8v5h9rt
+    label: "A skill with the rules, uploaded and listed in `container.skills`, with code execution switched on"
+  - option_id: opt_w2b6p4jd
+    label: "An MCP server, so that the pool's other apps can also read the staff list and the shifts from the database"
+  - option_id: opt_q9f3k7gm
+    label: "The 12 pages of rules, placed at the start of the system prompt in the app's code"
+server_only:
+  correct_option_ids:
+    - opt_c8v5h9rt
+  per_option_rationales:
+    opt_y4n7s2xk: >
+      Claude would see more data, but it already sees what it needs. From old shifts it can
+      only guess the rules.
+    opt_c8v5h9rt: >
+      Claude has access and lacks know-how. It opens the skill only when it makes a plan,
+      and the manager edits plain text. After each change, the skill is uploaded again.
+    opt_w2b6p4jd: >
+      No other app needs the data here, and the plans would still break the same rules.
+    opt_q9f3k7gm: >
+      Claude would know the rules, but it would read all 12 pages with every request. And
+      the manager would need a developer for each change.
+  explanation_summary: >
+    First ask what is missing. If Claude sees the data and handles it the wrong way, it lacks
+    know-how, so add a skill. Claude opens it only when it fits the task.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/features-overview"
+      scope_constraint: standard

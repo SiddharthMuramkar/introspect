@@ -1,0 +1,124 @@
+asset_id: ccdvf_mcp_s1_who_starts
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: scenario_walkthrough
+title: "Plan the garden center's MCP server"
+subtitle: "One server for Claude Code and for the shop's web app."
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/server-concepts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+tutor_notes: >-
+  Decision 1 is a tool (Claude decides), decision 2 is a prompt (a person starts it), decision 3
+  shows that the MCP connector brings only tools, so a resource never reaches the web app. Before
+  the learner has made decision 3, don't say that the connector brings only tools. A good hint for
+  each decision is: who should start this? For decision 3, point to the server's log.
+stages:
+  - stage_id: stage_live_stock
+    beat_id: beat_1_who_starts_it
+    title: "Decision 1: Live stock in the chat"
+    prompt_markdown: >-
+      Customers ask in the shop's chat: "Do you have tomato plants today?" The stock changes every
+      few minutes. What should the server offer?
+    context_note: "Most questions in the chat are not about stock."
+    choices:
+      - choice_id: stock_resource
+        label: "A resource with the stock list, which the app adds to every chat"
+        consequence_markdown: >-
+          An app with its own MCP client sends `resources/list` and `resources/read` when the chat
+          starts. Claude gets the whole list, even if nobody asks about stock. An hour later, the
+          numbers are an hour old.
+        tradeoff_note: "The app decides when to read. Claude can't look again by itself."
+        risk_level: medium
+        next_stage_id: stage_weekly_report
+      - choice_id: stock_tool
+        label: "A tool `search_stock` that takes the name of a plant"
+        consequence_markdown: >-
+          `tools/list` tells Claude that `search_stock` exists. When a customer asks about tomatoes,
+          Claude decides to call it. `tools/call` runs your function and returns the stock of this
+          moment.
+        tradeoff_note: "Claude decides when to look, so the tool needs a clear description."
+        risk_level: low
+        next_stage_id: stage_weekly_report
+      - choice_id: stock_prompt
+        label: "A prompt \"Check the stock\" that customers pick from a menu"
+        consequence_markdown: >-
+          An app with its own MCP client fills the menu with `prompts/list`. When a customer picks
+          the entry, `prompts/get` returns a ready-made message. That message doesn't look anything
+          up. A customer who just types a question gets no stock at all.
+        tradeoff_note: "A person has to start it, and this job should start by itself."
+        risk_level: high
+        next_stage_id: stage_weekly_report
+  - stage_id: stage_weekly_report
+    beat_id: beat_1_who_starts_it
+    title: "Decision 2: The weekly sales report"
+    prompt_markdown: >-
+      Every Monday, someone on the staff wants the same sales report. They want to pick it from a
+      menu and type in the week. What should the server offer?
+    context_note: "The staff works in Claude Code."
+    choices:
+      - choice_id: report_tool
+        label: "A tool `weekly_report` that Claude calls when a report is needed"
+        consequence_markdown: >-
+          Claude finds it with `tools/list` and starts it with `tools/call`. The staff gets no menu
+          entry. Each person asks in their own words, and Claude has to guess what they want.
+        tradeoff_note: "Claude starts a tool. Here, a person wants to start the job."
+        risk_level: medium
+        next_stage_id: stage_missing_catalog
+      - choice_id: report_resource
+        label: "A resource with the finished report of last week"
+        consequence_markdown: >-
+          `resources/read` returns the text of one report. It is good for reading, but nobody can
+          type in another week, and somebody has to write the report first.
+        tradeoff_note: "A resource is data. It doesn't tell Claude what to do."
+        risk_level: medium
+        next_stage_id: stage_missing_catalog
+      - choice_id: report_prompt
+        label: "A prompt `weekly_report` with the week as an input"
+        consequence_markdown: >-
+          Claude Code reads `prompts/list` and shows the prompt as a `/` command. The person picks it
+          and types the week. `prompts/get` returns the finished message, with the same wording every
+          Monday.
+        tradeoff_note: "A prompt is only text. The sales numbers still have to come from a tool."
+        risk_level: low
+        next_stage_id: stage_missing_catalog
+  - stage_id: stage_missing_catalog
+    beat_id: beat_1_who_starts_it
+    title: "Decision 3: The catalog that never arrives"
+    prompt_markdown: >-
+      The server offers the plant catalog as a resource. In Claude Code, you type `@`, pick the
+      catalog, and it works. The shop's web app uses the MCP connector, and there Claude never sees
+      the catalog. What do you change?
+    context_note: "The server's log shows `tools/list` from the web app, but never `resources/list`."
+    choices:
+      - choice_id: catalog_instruction
+        label: "Tell Claude in the system prompt to read the catalog first"
+        consequence_markdown: >-
+          The log stays the same. The MCP connector brings only tools, so Claude has no way to send
+          `resources/read`. It may even describe plants that you don't sell.
+        tradeoff_note: "An instruction can't open a way that isn't there."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: catalog_as_prompt
+        label: "Offer the catalog as a prompt that customers can pick"
+        consequence_markdown: >-
+          The log stays the same. The MCP connector brings only tools, so the web app never sends
+          `prompts/list` either.
+        tradeoff_note: "This would help in Claude Code, where the catalog already works."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: catalog_as_tool
+        label: "Offer the catalog through a tool too, such as `search_catalog`"
+        consequence_markdown: >-
+          The MCP connector brings only tools, and now the catalog is one. `tools/list` shows
+          `search_catalog`, and Claude reads the catalog with `tools/call`.
+        tradeoff_note: "The other way is an MCP client of your own in the web app. It can send `resources/read`, and it also reaches prompts and local servers, but you have to build it."
+        risk_level: low
+        next_stage_id: null
