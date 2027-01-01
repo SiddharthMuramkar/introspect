@@ -13,12 +13,12 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Let the learner name what the helper has (Read, Grep, Bash) and which mode counts (the main
-  session's). Then ask which of the three tools can change a file.
+  session's). Then ask which of the three tools can change a file, and which ones this job needs.
 prompt_markdown: >-
   The website of a lighthouse club is checked at night. The main session runs in a container in
-  `bypassPermissions`. It starts a helper that should report links to pages that don't exist. For
-  that, the helper reads and searches the files. But this morning, a page was changed, and the log
-  says that the helper did it. This is the top of its file. Which change keeps the helper from
+  `bypassPermissions`. It starts a helper that should report links to pages that don't exist. The
+  helper can see this in the files, without opening a link. But this morning, a page was changed, and
+  the log says that the helper did it. This is the top of its file. Which change keeps the helper from
   changing a page?
 code_language: yaml
 code_snippet: |
@@ -29,23 +29,23 @@ code_snippet: |
   ---
 options:
   - option_id: opt_x5d9f2k8
-    label: "Take `Bash` out of `tools`, so that it can't run a command at all"
+    label: "Give it `tools: Read, Grep`, so that it can't open any of the links to test them"
   - option_id: opt_c3m7t6w4
-    label: "Add `permissionMode: dontAsk`, so that changes are refused"
+    label: "Give it `permissionMode: dontAsk`, so that it runs only what your rules allow"
   - option_id: opt_r8h4n9j2
-    label: "Add `disallowedTools: Edit, Write`, so that it has no tool for a change"
+    label: "Give it `disallowedTools: Edit, Write`, so that both tools for a change are gone"
   - option_id: opt_b6q2v5p7
-    label: "Add the line \"Report it, but don't repair it\" to its text"
+    label: "Give it the line \"Report it, but don't repair it\", so that it knows where its job ends"
 server_only:
   correct_option_ids:
     - opt_x5d9f2k8
   per_option_rationales:
     opt_x5d9f2k8: >
-      `Read` and `Grep` are enough to find the links, and neither of them can change a page. A tool
-      that isn't in the list can't run in any mode.
+      This job doesn't need more: the helper finds the links in the files. Neither of the two tools
+      can change a page, and a tool that isn't in the list can't run in any mode.
     opt_c3m7t6w4: >
       The main session runs in `bypassPermissions`. Then Claude Code ignores the mode in the helper's
-      file.
+      file, and the helper can run nearly every command.
     opt_r8h4n9j2: >
       The helper has neither of the two tools today. It changed the page with a command.
     opt_b6q2v5p7: >
