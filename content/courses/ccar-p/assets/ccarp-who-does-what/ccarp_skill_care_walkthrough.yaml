@@ -1,0 +1,124 @@
+asset_id: ccarp_skill_care_walkthrough
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: scenario_walkthrough
+title: "A new step for the hotel group's Skill"
+subtitle: "Make three decisions: who checks the change, how it goes live, and how it reaches the last team."
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-enterprise"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: testing helps, but an author tests what they had in mind, so somebody else has to
+  review. Decision 2: one version ID in one shared setting moves all six chats together and keeps a
+  way back. Six separate switches bring back six ways of working. Decision 3: an upload never
+  reaches Claude Code, and a copy by hand works once. Don't say which choice is best before the
+  learner has chosen.
+stages:
+  - stage_id: stage_who_checks
+    beat_id: beat_3_look_after_a_skill
+    title: "Decision 1: Who checks the change?"
+    prompt_markdown: >
+      Pia owns the complaint Skill of the hotel group. Six guest chats load it from the workspace.
+      She wants a new step: offer a free hour in the spa before you offer money. When may it go
+      live?
+    context_note: "Pia wrote the old steps too, and nobody knows them better."
+    choices:
+      - choice_id: author_tests
+        label: "When Pia has tried it on ten old complaints and is happy with the answers"
+        consequence_markdown: >
+          **On Monday,** all six chats offer a free hour in the spa, also in two hotels that
+          have no spa. Pia took her ten complaints from hotels that she knows. All of them have a spa.
+        tradeoff_note: "Tests are good. But people test what they had in mind when they wrote it."
+        risk_level: high
+        next_stage_id: stage_go_live
+      - choice_id: all_agree
+        label: "When all six teams have read it and have said yes"
+        consequence_markdown: >
+          **On Monday,** nothing has changed: two teams haven't answered yet. In the third week, one
+          team puts the new step into its own prompt. Now the teams work in different ways.
+        tradeoff_note: "If everybody has to say yes, nobody decides."
+        risk_level: medium
+        next_stage_id: stage_go_live
+      - choice_id: other_person
+        label: "When Tom from another team has read it and has tried it on his own complaints"
+        consequence_markdown: >
+          **On Monday,** the chats run the old steps for one more day. Tom's hotel has no spa, so he
+          saw the problem in the first minute. Pia adds "if the hotel has one". **On Tuesday,** the
+          step is ready.
+        tradeoff_note: "It costs a day. One owner decides, and the reviewer isn't the author."
+        risk_level: low
+        next_stage_id: stage_go_live
+
+  - stage_id: stage_go_live
+    beat_id: beat_3_look_after_a_skill
+    title: "Decision 2: How does it go live?"
+    prompt_markdown: >
+      The step is reviewed now, and it's uploaded. The upload has its own version ID. The six chats
+      name the ID from March in their requests. How do they get the new version?
+    context_note: "All tests have passed. But no test is as strange as a real guest."
+    choices:
+      - choice_id: each_team
+        label: "Each team puts the new ID into its own chat when it has time to watch the answers"
+        consequence_markdown: >
+          **On Monday,** two chats run the new steps and four run the old ones. A guest who writes to
+          two hotels gets two different offers. When a complaint comes in, nobody knows which steps
+          that chat had.
+        tradeoff_note: "To start with one hotel can be a good plan. But here nobody planned it, and nobody has the list."
+        risk_level: medium
+        next_stage_id: stage_last_team
+      - choice_id: no_id
+        label: "Take the ID out of the requests, so that reviewed updates arrive without extra work"
+        consequence_markdown: >
+          **On Monday,** all six chats run the new steps. On Wednesday, a colleague uploads an
+          experiment to the same workspace, and all six chats run that too, in the middle of
+          breakfast.
+        tradeoff_note: "A request without an ID can't know which upload was reviewed."
+        risk_level: high
+        next_stage_id: stage_last_team
+      - choice_id: one_setting
+        label: "Pia changes the ID in one setting that all six chats read, and writes down the old one"
+        consequence_markdown: >
+          **On Monday,** all six chats run the new steps. In the evening, one sentence makes guests
+          angry. Pia puts the ID from March back, and a minute later all six chats are calm again.
+        tradeoff_note: "Somebody has to be there for the change. In return, there is a way back."
+        risk_level: low
+        next_stage_id: stage_last_team
+
+  - stage_id: stage_last_team
+    beat_id: beat_3_look_after_a_skill
+    title: "Decision 3: One team still has the old steps"
+    prompt_markdown: >
+      The chats are fine. But the team in Porto also writes letters to guests, and it does that with
+      Claude Code in its own repository. A week after the upload, the letters follow the steps from
+      March. How should Porto get this change and the next ones?
+    context_note: "The next change is planned for May."
+    choices:
+      - choice_id: upload_again
+        label: "Upload the Skill once more, and give the Porto team the new version ID"
+        consequence_markdown: >
+          **On Monday,** the letters from Porto haven't changed. Claude Code reads the Skill from the
+          repository. An upload to the workspace never gets there, and a version ID doesn't help.
+        tradeoff_note: "The right text is in the wrong home."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: copy_by_hand
+        label: "Copy the new text into the repository in Porto, and check that the letters are right"
+        consequence_markdown: >
+          **On Monday,** the letters are right. In May, Pia changes the Skill again, and nobody
+          thinks of Porto. The letters and the chats disagree for three weeks. Then a guest notices.
+        tradeoff_note: "It's the fastest fix today, and you need it again after each change."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: git_and_script
+        label: "Keep the Skill in one Git repository, and let a script send each release to both homes"
+        consequence_markdown: >
+          **On Monday,** the letters are right. In May, the same script uploads the new version and
+          updates the repository in Porto. Each home has a copy, and all copies come from one source.
+        tradeoff_note: "Somebody has to write and look after the script. Anthropic doesn't do this for you."
+        risk_level: low
+        next_stage_id: null

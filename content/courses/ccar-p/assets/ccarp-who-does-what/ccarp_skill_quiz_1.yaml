@@ -1,0 +1,60 @@
+asset_id: ccarp_skill_quiz_1
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: concept_check
+title: "Quiz 1: New ticket rules for a museum"
+check_id: chk_ccarp_skill_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_where_skills_live
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-enterprise"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+tutor_notes: >
+  Go through the two apps one by one. Where does each one get the Skill, and what decides which
+  version it loads? Don't name the answer first.
+prompt_markdown: >-
+  A museum keeps its ticket rules in a Skill. The audio guide app loads the Skill from the
+  workspace, and each request names a version ID. The web team has the same Skill in Claude Code,
+  from a plugin. On Tuesday, a reviewed new version is uploaded to the workspace. On Friday, the
+  audio guide and Claude Code both follow the old rules. What is the least that has to happen so
+  that both follow the new ones?
+options:
+  - option_id: opt_k3v7m2dw
+    label: "The plugin needs an update, and the audio guide finds the newest upload by itself"
+  - option_id: opt_b6y9f4tz
+    label: "No more work: both find the newest upload by themselves, at the latest when they start again"
+  - option_id: opt_n8h2c5xq
+    label: "The audio guide needs the new version ID in its requests, and the plugin needs an update"
+  - option_id: opt_g4p6w9js
+    label: "The audio guide needs the new version ID, and Claude Code finds the upload by itself"
+server_only:
+  correct_option_ids:
+    - opt_n8h2c5xq
+  per_option_rationales:
+    opt_k3v7m2dw: >
+      The audio guide finds the newest upload only if its request names no version. Here it names
+      one, so it stays on the old rules until somebody changes that ID.
+    opt_b6y9f4tz: >
+      A fresh start changes nothing here. Each request names the old version, and the plugin has the
+      old files.
+    opt_n8h2c5xq: >
+      The two homes don't know each other. The app loads the version that its request names, and
+      Claude Code loads the files in the plugin. So each of them needs its own small change.
+    opt_g4p6w9js: >
+      The first half is right. But Claude Code doesn't load this Skill from the workspace. It reads
+      the plugin, and the plugin still has the old text.
+  explanation_summary: >
+    An upload makes a new version, and nothing more. An app with a pinned version ID needs the new
+    ID. Claude Code needs new files in its own home: the repository, the home folder or the plugin.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-enterprise"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard

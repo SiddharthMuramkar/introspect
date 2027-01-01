@@ -1,0 +1,145 @@
+asset_id: ccarp_skill_hotel_lab
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: what_if_lab
+title: "Six hotel teams, one way to answer a complaint"
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-enterprise"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The lab opens with a copy in each prompt, the newest text and the limit in the text, and all four
+  checks fail. Two settings get close with three of four: a fixed copy in each prompt with the limit
+  in the tool (each change then costs six edits), and one Skill with one of the other two settings
+  wrong. Ask what each failed check needs. Don't name the winning settings before the learner has
+  found them. The 100-euro limit sits in one credit tool that all six teams use.
+lab:
+  form: guess_and_run
+  goal: "Make all four checks pass for the six teams."
+  controls:
+    - type: options
+      id: home
+      label: "Where the steps are kept"
+      one_row: true
+      start: copies
+      options:
+        - { id: copies, label: "In each team's prompt" }
+        - { id: own_agents, label: "In an agent of each team" }
+        - { id: one_skill, label: "In one Skill" }
+    - type: options
+      id: version
+      label: "What the live chats load"
+      start: newest
+      options:
+        - { id: newest, label: "The newest text" }
+        - { id: fixed, label: "One fixed version" }
+    - type: options
+      id: limit
+      label: "Where the limit of 100 euros sits"
+      start: in_text
+      options:
+        - { id: in_text, label: "In the text of the steps" }
+        - { id: in_code, label: "In the code of the credit tool" }
+  guess:
+    label: "How many of the four checks will pass?"
+    options:
+      - { id: none_pass, label: "None" }
+      - { id: some_pass, label: "One, two or three" }
+      - { id: all_pass, label: "All four" }
+  rows:
+    - id: same_steps
+      title: "All six teams follow the same steps"
+      outcomes:
+        - when: { home: copies, version: newest }
+          right: false
+          text: "No. Three teams have changed their copy since March."
+        - when: { home: copies, version: fixed }
+          right: true
+          text: "Yes, for now: all six copies are from the same day in March."
+        - when: { home: own_agents }
+          right: false
+          text: "No. Each team wrote its agent in its own way."
+        - when: { home: one_skill }
+          right: true
+          text: "Yes. All six chats load the same folder."
+    - id: one_edit
+      title: "A new step needs just one edit"
+      outcomes:
+        - when: { home: copies }
+          right: false
+          text: "No. Six prompts need the edit, and one is easily forgotten."
+        - when: { home: own_agents }
+          right: false
+          text: "No. Six teams have to change six agents."
+        - when: { home: one_skill, version: newest }
+          right: true
+          text: "Yes. One edit, and all six chats have the new step."
+        - when: { home: one_skill, version: fixed }
+          right: true
+          text: "Yes. One edit, and then one new version ID for all six chats."
+    - id: no_surprise
+      title: "An edit that nobody reviewed stays out of the live chats"
+      outcomes:
+        - when: { home: [copies, own_agents], version: newest }
+          right: false
+          text: "No. Guests of the team that made the edit get it at once."
+        - when: { home: one_skill, version: newest }
+          right: false
+          text: "No. Guests of all six teams get it at once."
+        - when: { version: fixed }
+          right: true
+          text: "Yes. The chats keep their version until somebody changes it on purpose."
+    - id: big_credit
+      title: "A credit of 180 euros is stopped"
+      outcomes:
+        - when: { limit: in_text }
+          right: false
+          text: "Not each time. Claude mostly follows the text, and now and then 180 euros go out."
+        - when: { limit: in_code }
+          right: true
+          text: "Yes, each time. The tool refuses it, whatever Claude wants."
+  results:
+    - when: { home: copies, version: newest, limit: in_text }
+      line: "0 of 4 checks pass."
+      why: "Each team can change its own copy, its guests get each edit at once, and the limit is only a sentence."
+    - when: { home: own_agents, version: newest, limit: in_text }
+      line: "0 of 4 checks pass."
+      why: "This looks tidy, because the company has six teams too. But six agents have six sets of steps, and the limit is only a sentence."
+    - when: { home: copies, version: newest, limit: in_code }
+      line: "1 of 4 checks passes."
+      why: "The tool holds the limit. But each team can change its own copy, and its guests get each edit at once."
+    - when: { home: own_agents, version: newest, limit: in_code }
+      line: "1 of 4 checks passes."
+      why: "The tool holds the limit. But six teams look after six sets of steps, and each edit goes live at once."
+    - when: { home: own_agents, version: fixed, limit: in_text }
+      line: "1 of 4 checks passes."
+      why: "No edit goes live by surprise. But six teams wrote six sets of steps, and the limit is only a sentence."
+    - when: { home: own_agents, version: fixed, limit: in_code }
+      line: "2 of 4 checks pass."
+      why: "Nothing goes live by surprise, and the tool holds the limit. But six agents still means six ways of working."
+    - when: { home: copies, version: fixed, limit: in_text }
+      line: "2 of 4 checks pass."
+      why: "The fixed version keeps the six copies equal until the next change. Then somebody has to edit all six. And the limit is only a sentence."
+    - when: { home: copies, version: fixed, limit: in_code }
+      line: "3 of 4 checks pass."
+      why: "This looks fine on a quiet day. But each new step costs six edits, and one forgotten prompt makes the teams different again."
+    - when: { home: one_skill, version: newest, limit: in_text }
+      line: "2 of 4 checks pass."
+      why: "One folder gives all teams the same steps. It also gives all of them the same careless edit, and the limit is only a sentence."
+    - when: { home: one_skill, version: newest, limit: in_code }
+      line: "3 of 4 checks pass."
+      why: "What all teams share, one person can break for all. An edit that nobody reviewed reaches six chats at once."
+    - when: { home: one_skill, version: fixed, limit: in_text }
+      line: "3 of 4 checks pass."
+      why: "The Skill tells Claude how to work, and it can't hold Claude back. Now and then, a credit above 100 euros goes out."
+    - when: { home: one_skill, version: fixed, limit: in_code }
+      line: "All 4 checks pass."
+      why: "One text for all teams, one version for all chats, and a limit that doesn't depend on Claude."
+      note: "The exam calls this the Skills-based pattern: many teams reuse one set of steps. In Anthropic's comparisons at several companies, one agent with Skills often gave better answers than a design with subagents."

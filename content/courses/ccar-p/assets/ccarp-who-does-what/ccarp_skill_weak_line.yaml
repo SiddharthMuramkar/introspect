@@ -1,0 +1,80 @@
+asset_id: ccarp_skill_weak_line
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: concept_check
+title: "Find the line that they trusted too much"
+check_id: chk_ccarp_skill_weak_line
+check_kind: spot_the_bug
+covers_beat_id: beat_4_rule_without_code
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Sort the lines with the learner. Reading the booking and a fair offer need judgment. The 100 euros
+  must hold each time. The manager's yes is for the exception. Then ask what would stop Claude if it
+  missed a line. `allowed-tools` lets the listed tools run without a question and forbids nothing. A
+  deny rule for a parameter compares a value or a pattern, not "more than 100". Don't point to the
+  weak line or the right change before the learner has answered.
+prompt_markdown: >-
+  The night desk of a hotel has an assistant, built with the Agent SDK. It loads the Skill below
+  from `.claude/skills/`. Credits of up to 100 euros should go out without a question, because the
+  clerk at the desk is alone. Anything above needs a yes from the duty manager. Last night, a guest
+  got 180 euros, and nobody was asked. The team trusted one line too much. Which change makes the
+  limit hold?
+code_language: markdown
+code_snippet: |
+  ---
+  name: guest-complaints
+  description: Handles the complaint of a guest about a stay.
+  allowed-tools: mcp__desk__get_booking, mcp__desk__give_credit
+  ---
+  1. Read the booking and find out what went wrong.
+  2. Say sorry and offer a fair credit.
+  3. NEVER give more than 100 euros.
+  4. For more, ask the duty manager first.
+options:
+  - option_id: opt_w7k2d5ns
+    label: "In the code of `give_credit`: refuse more than 100 euros, unless the manager's approval is saved"
+  - option_id: opt_h3x9r6vb
+    label: "In `allowed-tools`: take out `give_credit`, so that the clerk gets a question before each credit"
+  - option_id: opt_t6q4m8jc
+    label: "In step 3: explain why the limit matters, and repeat it at the end of the file as a last check before Claude answers"
+  - option_id: opt_y2p5g9lf
+    label: "In the header: add `disallowed-tools` with `give_credit`, so that the limit can't be passed"
+server_only:
+  correct_option_ids:
+    - opt_w7k2d5ns
+  per_option_rationales:
+    opt_w7k2d5ns: >
+      Step 3 was the weak line: it only asks Claude. The tool checks the sum each time. Now each
+      part has its place: Claude judges the complaint, the code enforces the 100 euros, and the
+      manager approves the exception.
+    opt_h3x9r6vb: >
+      Now a person gets a question, but it's the wrong person. The tired clerk can click yes for 180
+      euros, and the manager never hears of it. Each credit of 20 euros waits for a click too.
+      `allowed-tools` only says which tools run without a question. It sets no limit.
+    opt_t6q4m8jc: >
+      A reason helps Claude to follow the text more often. But it's still text. A pushy guest can
+      talk Claude past it, and nothing behind it checks the sum.
+    opt_y2p5g9lf: >
+      Something enforces this line, but it blocks the whole tool. A guest with a cold shower can't
+      get 20 euros at night either. The hotel wanted a limit, not a closed door.
+  explanation_summary: >
+    A Skill is know-how, and its text asks Claude. A limit that must hold sits in the code of the
+    tool, in a hook that blocks the call, or in a deny rule. The line between what Claude decides,
+    what code enforces and what a person approves is the delegation boundary.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/features-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard

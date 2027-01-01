@@ -1,0 +1,65 @@
+asset_id: ccarp_skill_quiz_3
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: concept_check
+title: "Quiz 3: Free rebookings on a ferry"
+check_id: chk_ccarp_skill_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_rule_without_code
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what each change does when Claude wants to give a second free rebooking. Does it ask Claude
+  again, or does something stop the call? Don't name the answer first.
+prompt_markdown: >-
+  A ferry company has a chat, built with the Agent SDK. Its Skill says: "The first rebooking is
+  free. Each further one costs 25 euros." The tool `rebook` is listed in `allowed-tools`. Last
+  month, 30 passengers got a second rebooking for free. Which change makes sure that this can't
+  happen again, while the first rebooking still works at once?
+options:
+  - option_id: opt_t8f5j3nb
+    label: "Add two examples to the Skill, so that Claude sees when a rebooking costs money and when it's free"
+  - option_id: opt_w4y7c9ka
+    label: "Take `rebook` out of `allowed-tools`, so that Claude can't use this tool any longer"
+  - option_id: opt_h6q2v8ze
+    label: "Let a second call to Claude check each answer before the passenger can read it"
+  - option_id: opt_m9s5g4xp
+    label: "Let the code of `rebook` count the rebookings, and refuse a second one without payment"
+server_only:
+  correct_option_ids:
+    - opt_m9s5g4xp
+  per_option_rationales:
+    opt_t8f5j3nb: >
+      Examples make the mistake rarer. But Claude still decides in each chat, and nothing stops the
+      call when it's wrong.
+    opt_w4y7c9ka: >
+      A tool that isn't in this line can still be used. It just follows the normal permission
+      settings. At best, a person gets a question before each rebooking, also before the first one.
+    opt_h6q2v8ze: >
+      The answer comes after the call, so the passenger is rebooked already. And the second check is
+      Claude again: it can miss the same rule.
+    opt_m9s5g4xp: >
+      The tool knows how often this passenger has rebooked, and it checks that on each call. Claude
+      can be wrong or too kind, and the rule still holds.
+  explanation_summary: >
+    The number of free rebookings is a limit, not a matter of judgment. So it belongs in the code of
+    the tool. The text of a Skill and its `allowed-tools` line don't stop a call.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/features-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+      scope_constraint: standard

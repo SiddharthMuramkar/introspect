@@ -148,7 +148,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 1
   //#who-does-each-part# 'ccarp-who-does-each-part',
   // Position 3. Position 2 is a Shared Lesson.
-  //#one-skill-many-teams# 'ccarp-one-skill-many-teams',
+  'ccarp-one-skill-many-teams',
   // Position 4
   //#check-a-team-of-agents# 'ccarp-check-a-team-of-agents',
   // END Topic 1: ccarp-who-does-what
