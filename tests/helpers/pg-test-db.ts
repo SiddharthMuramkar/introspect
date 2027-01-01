@@ -62,6 +62,17 @@ export async function createIsolatedTestDatabase(prefix = 't24'): Promise<Isolat
       const cleanup = new Client({ connectionString: adminUrl });
       await cleanup.connect();
       try {
+        // pool.end() can resolve before its sockets have closed. FORCE would then kill an open
+        // connection, and nothing handles that error. Wait for them to leave, up to 2 seconds, in
+        // SQL so that a test's fake timers can't stop it.
+        for (let waited = 0; waited < 100; waited += 1) {
+          const { rowCount } = await cleanup.query(
+            'SELECT 1 FROM pg_stat_activity WHERE datname = $1 LIMIT 1',
+            [dbName]
+          );
+          if (!rowCount) break;
+          await cleanup.query('SELECT pg_sleep(0.02)');
+        }
         await cleanup.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
       } finally {
         await cleanup.end();
