@@ -65,9 +65,9 @@ stages:
     beat_id: beat_2_say_what_is_missing
     title: "Decision 2: No Reply After Ten Seconds"
     prompt_markdown: >
-      Another day, Ben asks how big his garage may be. Your code sends the search, tries it a second
-      time, and gets a timeout both times. Now it has to give something back to Claude. What does it
-      send?
+      Another day, Ben asks how many square meters his garage may have. Your code sends the search, tries
+      it a second time, and gets a timeout both times. Now it has to give something back to Claude. What
+      does it send?
     choices:
       - choice_id: empty_list
         label: "An empty list of results, so that the chat can go on"
@@ -88,8 +88,8 @@ stages:
       - choice_id: last_passage
         label: "The passage about the height, which is saved from his last question"
         consequence_markdown: >
-          Ben reads, "I only have a rule about the height. It doesn't name a size." He thinks that any size
-          is fine, and orders the biggest garage in the shop.
+          Ben reads, "I only have a rule about the height. It says nothing about square meters." He thinks
+          that any size is fine, and orders the biggest garage in the shop.
         tradeoff_note: "The passage is real. But it hides that the search failed."
         risk_level: high
         next_stage_id: stage_next_town

@@ -52,9 +52,8 @@ server_only:
       The search worked, and Claude stayed with the passage. Then the passage itself must be
       wrong, for example because the rules changed after the index was made.
   explanation_summary: >-
-    The three scores compare the answer with your documents. They don't compare your documents
-    with the real world. If all three are high and answers are wrong anyway, look at the age
-    of the documents and of the index.
+    None of the three scores compares your documents with the real world. If all three are
+    high and answers are wrong anyway, look at the age of the documents and of the index.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
