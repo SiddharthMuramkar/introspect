@@ -43,7 +43,7 @@ options:
   - option_id: opt_q9b4x2m6
     label: "Google Cloud (Google managed), paid to Google"
   - option_id: opt_d5z7j3p8
-    label: "Amazon Bedrock, paid with the normal AWS bill"
+    label: "Amazon Bedrock, paid with the normal bill from AWS"
 server_only:
   correct_option_ids:
     - opt_d5z7j3p8
