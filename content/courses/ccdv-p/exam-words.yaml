@@ -96,7 +96,7 @@ entries:
 
   - id: ccdvp-word-refusal-as-a-failure-class
     word: "refusal as a failure class"
-    plain_sentence: "Claude declined: no error, but nothing for the user."
+    plain_sentence: "Claude declined: no error, but no full answer for the user."
     lesson_id: ccdvp-find-the-first-wrong-step
     lesson_title: "Find the first step that went wrong"
     beat_id: beat_2_turn_it_began

@@ -26,7 +26,7 @@ stages:
     title: "Decision 1: The first message, at 10:20"
     prompt_markdown: >
       Ten minutes ago, your team noticed that the chat names wrong departure times for the island
-      ferries. The first wrong answer was at 9:05. Mainland ferries are fine, and the website has the
+      ferries. The first wrong answer was at 9:25. Mainland ferries are fine, and the website has the
       right times. You have just gone back to last week's prompt. Nobody has tested the chat since
       then. What do you publish?
     choices:
@@ -39,7 +39,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_call_for_help
       - choice_id: what_we_know
-        label: "\"Since 9:05, our chat has given wrong times for island ferries. The website is right. Next message at 10:50.\""
+        label: "\"Since 9:25, our chat has given wrong times for island ferries. The website is right. Next message at 10:50.\""
         consequence_markdown: >
           A family at the harbor opens the website and runs to the 10:30 ferry. Passengers to the
           mainland see that they aren't affected, **so the phone line stays free**.
@@ -92,7 +92,7 @@ stages:
     beat_id: beat_4_tell_people
     title: "Decision 3: The word \"Resolved\", at 12:10"
     prompt_markdown: >
-      A developer has found the cause: another team loaded an old timetable file at 9:00. Since 12:05,
+      A developer has found the cause: another team loaded an old timetable file at 9:20. Since 12:05,
       the right file is live. The deploy finished without an error, and the chat answers questions
       about times again. What do you publish?
     choices:
