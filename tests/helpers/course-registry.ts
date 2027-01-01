@@ -90,6 +90,10 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   'ccdvf-workflow-or-agent',
   // Topic 6: ccdvf-agent-design, position 5
   'ccdvf-who-runs-the-agent',
+  // Topic 7: ccdvf-agent-rules, position 3
+  'ccdvf-make-a-rule-hold',
+  // Topic 7: ccdvf-agent-rules, position 5
+  'ccdvf-fix-a-lost-agent',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
@@ -104,7 +108,7 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: CCDV_F_OWN_LESSON_IDS.length,
   expectedStepCount: 4 * CCDV_F_OWN_LESSON_IDS.length,
   expectedTwinCount: 3 * CCDV_F_OWN_LESSON_IDS.length,
-  expectedSharedLessonCount: 18,
+  expectedSharedLessonCount: 21,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: false,

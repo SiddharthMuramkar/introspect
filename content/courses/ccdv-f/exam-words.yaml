@@ -11,6 +11,15 @@ entries:
     step_number: 1
     doc_url: https://www.anthropic.com/research/building-effective-agents
 
+  - id: ccdvf-approval-pattern
+    word: "approval pattern"
+    plain_sentence: "A person says yes before a risky call runs."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_4_guard_custom_loop
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner
+
   - id: ccdvf-word-audit-constraints
     word: "audit constraints"
     plain_sentence: "Rules that say what you must be able to prove later."
@@ -74,6 +83,15 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/context-windows
 
+  - id: ccdvf-context-loss
+    word: "context loss"
+    plain_sentence: "Claude no longer has a fact that it had before."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_4_four_causes_forgot
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
+
   - id: ccdvf-word-custom-tool
     word: "custom tool"
     plain_sentence: "A function of your own app that Claude can ask for."
@@ -91,6 +109,15 @@ entries:
     beat_id: beat_2_defensive_parsing
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming
+
+  - id: ccdvf-deterministic
+    word: "deterministic"
+    plain_sentence: "It happens every time, whatever Claude decides."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_2_stop_before_finish
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/hooks-guide
 
   - id: ccdvf-word-distribution
     word: "distribution"
@@ -209,6 +236,24 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/managed-agents/overview
 
+  - id: ccdvf-hook-as-deterministic-enforcement
+    word: "hook as deterministic enforcement"
+    plain_sentence: "Code that says no, not a request in the system prompt."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_3_clear_guard_answer
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hooks
+
+  - id: ccdvf-hook-configuration
+    word: "hook configuration"
+    plain_sentence: "Which hooks are loaded, and from where."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_1_check_what_loads
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/claude-code-features
+
   - id: ccdvf-word-managed-sandboxed-agent-runtime
     word: "managed, sandboxed agent runtime"
     plain_sentence: "Anthropic runs the loop and gives the tools a closed-off place."
@@ -226,6 +271,15 @@ entries:
     beat_id: beat_1_who_starts_it
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
+
+  - id: ccdvf-memory
+    word: "memory"
+    plain_sentence: "Facts kept outside the chat and read at the start of the next one."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_2_remember_next_week
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
 
   - id: ccdvf-word-messages-api
     word: "Messages API"
@@ -505,6 +559,24 @@ entries:
     beat_id: beat_2_clear_old_results
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+
+  - id: ccdvf-tool-use-loop-termination
+    word: "tool-use loop termination"
+    plain_sentence: "The rule that says when the loop ends."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_3_stops_soon_or_never
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
+
+  - id: ccdvf-trace
+    word: "trace"
+    plain_sentence: "The record of a run: what went in, what Claude asked for, what came back."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_1_first_wrong_round
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/session-observability
 
   - id: ccdvf-word-transport
     word: "transport"

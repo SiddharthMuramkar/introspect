@@ -1,0 +1,51 @@
+asset_id: ccdvf_make_rule_hold_quiz_3_twin
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: concept_check
+title: "Twin 3: Too much wind"
+check_id: chk_ccdvf_make_rule_hold_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_guard_custom_loop
+twin_of_asset_id: ccdvf_make_rule_hold_quiz_3
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  Here the pause already works, and the person says no. Ask what Claude is waiting for after its
+  tool_use, and what it would believe after an empty result.
+prompt_markdown: >-
+  A sailing school wrote its own loop on the Messages API. Claude's reply asks for `rent_boat`, and
+  your code asks the teacher first. She says no, because the wind is too strong. Your code doesn't
+  run the tool. Claude should tell the guest the real reason. What does your code send to Claude?
+options:
+  - option_id: opt_c4x7p2v9
+    label: "The teacher's reason as a new `user` message, without a `tool_result`"
+  - option_id: opt_j8m3w6b5
+    label: "An empty `tool_result`, because no boat was rented"
+  - option_id: opt_p5t9k4h3
+    label: "A `tool_result` with `is_error: true` and the teacher's reason"
+  - option_id: opt_y3q6n8r7
+    label: "The same request again, with `rent_boat` taken out of the tool list"
+server_only:
+  correct_option_ids:
+    - opt_p5t9k4h3
+  per_option_rationales:
+    opt_c4x7p2v9: >
+      The API refuses this request with a 400 error. After a `tool_use`, the next message must hold
+      the matching `tool_result`.
+    opt_j8m3w6b5: >
+      An empty result looks like a success. Claude may tell the guest that the boat is ready.
+    opt_p5t9k4h3: >
+      Claude learns that the call didn't work, and why. So it can tell the guest about the wind and
+      offer another day.
+    opt_y3q6n8r7: >
+      Claude never hears about the wind. It can only tell the guest that it can't rent a boat.
+  explanation_summary: >
+    After a no, Claude still needs an answer to its call. Send the matching `tool_result` with
+    `is_error: true` and the person's reason in plain words.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/handle-tool-calls#handling-errors-with-iserror"
+      scope_constraint: standard
