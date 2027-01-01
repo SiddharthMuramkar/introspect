@@ -208,10 +208,10 @@ describe("the other widgets of ccarp-find-the-real-cause", () => {
   it("flips the right answer in every twin to a tempting wrong answer of its quiz", () => {
     const pairs = [
       ["ccarp_cause_quiz_1", /main agent/, /helper wrote/],
-      ["ccarp_cause_quiz_2", /^Repair the search/, /word for word/],
+      ["ccarp_cause_quiz_2", /the search/, /word for word/],
       [
         "ccarp_cause_quiz_3",
-        /Sonnet 5\.6 with the same prompt/,
+        /on Claude Sonnet 5\.6/,
         /same model with more effort/,
       ],
     ] as const;

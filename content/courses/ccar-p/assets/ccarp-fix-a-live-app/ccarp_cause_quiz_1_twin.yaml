@@ -13,9 +13,9 @@ source_refs:
     ref_value: "platform/opentelemetry"
     scope_constraint: standard
 tutor_notes: >
-  Twin of quiz 1 with the other answer. This time, the helper's task is complete: 50 curtains, 8 of
-  them dark. The helper had this fact and left it out. So step 4 is the first result that doesn't
-  follow from what the step had.
+  Twin of quiz 1 with the other answer. In the quiz, the main agent lost a fact that it had. Here,
+  the helper does. Its task is complete: 50 curtains, 8 of them dark. The helper had this fact and
+  left it out. So step 4 is the first result that doesn't follow from what the step had.
 prompt_markdown: >-
   A school gets 50 light curtains, but the film room needs dark ones. The trace shows all prompts and
   results. Which step is the root cause?

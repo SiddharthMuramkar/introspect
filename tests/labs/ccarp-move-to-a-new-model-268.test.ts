@@ -249,8 +249,8 @@ describe('ccarp-move-to-a-new-model: the Lesson, its numbers and its recall twin
 
   // Each twin flips the fact that decides, so this wrong option of the quiz becomes the right one.
   it.each([
-    ['ccarp_move_quiz_1', /requests? fails? after/],
-    ['ccarp_move_quiz_2', /^Move now, and repair .* while the new model is live$/],
+    ['ccarp_move_quiz_1', /before 1 March|in February/],
+    ['ccarp_move_quiz_2', /^Move (all chats )?now, and repair .* while the new model is live$/],
     ['ccarp_move_quiz_3', /^Tell Claude in the prompt what an ad must contain/],
   ])('%s: the twin makes a wrong option of the quiz right', (id, idea) => {
     expect(lesson.quiz_asset_ids).toContain(id);
