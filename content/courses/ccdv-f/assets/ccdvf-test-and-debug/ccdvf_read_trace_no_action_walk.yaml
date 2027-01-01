@@ -68,8 +68,8 @@ stages:
       - choice_id: more_tokens
         label: "Raise `max_tokens`, so that Claude has room to do the job"
         consequence_markdown: >
-          Claude now makes five suggestions instead of two. The ticket is still unchanged. `end_turn`
-          means that Claude finished, so it didn't need more room.
+          Claude only makes a suggestion again, and the ticket is still unchanged. `end_turn` means that
+          Claude finished, so it didn't need more room.
         tradeoff_note: "`max_tokens` helps only when an answer was cut off."
         risk_level: medium
         next_stage_id: stage_missing_tool

@@ -216,7 +216,7 @@ teaching_beats:
 
         Compare a few runs. What changes?
 
-        - **The shape**: once JSON, once a sentence. Send a schema. Older code writes the first words of Claude's reply itself, which is called a *prefill*. Claude 4.6 and later models don't support that.
+        - **The shape**: once JSON, once a sentence. Send a schema. To keep the shape the same, older code writes the first words of Claude's reply itself. This is called a *prefill*, and Claude 4.6 and later models don't support it.
         - **The choice**: the shape is right, but the same ticket gets another label.
 
         Older code also sends `temperature`. This number says how much chance there is: a low number means less.

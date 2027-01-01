@@ -95,7 +95,7 @@ lab:
   results:
     - when: { failing_3: true, passing_17: true, flaky_case: true }
       line: "All three checks pass."
-      why: "The examples show both sides: a traveler who wants money back, and one who only talks about a price. So the close call holds, and nothing else breaks."
+      why: "The examples show both sides: a traveler who wants money back, and one who only talks about a price. So the close call holds, and nothing else breaks. Keep a clear rule in your prompt too: examples support it, but they can't replace it."
       note: "In your own app, another change can win. Let the cases decide. And five good runs can still be luck, so run a case more often if a mistake is expensive."
     - when: { failing_3: true, passing_17: true, flaky_case: false, repeats: once }
       line: "Two of three checks pass."
