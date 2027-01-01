@@ -1,7 +1,7 @@
 asset_id: ccdvp_live_quality_quiz_1
 lesson_id: ccdvp-measure-live-quality
 widget_kind: concept_check
-title: "Quiz 1: A Ferry Company and Its 99.5%"
+title: "Quiz 1: A Bus Company and Its 99.5%"
 check_id: chk_ccdvp_live_quality_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_grade_a_sample
@@ -21,7 +21,7 @@ tutor_notes: >-
   if the team keeps the parts apart, or weights them, but this team doesn't. Let the Learner ask of
   each option: which answers are in it far more often than in a normal week?
 prompt_markdown: >-
-  A ferry company's chat gives 30,000 answers a week. Customers ask four kinds of questions, and most
+  A bus company's chat gives 30,000 answers a week. Customers ask four kinds of questions, and most
   of them are about departure times. Last week, 150 answers got a thumbs-down. "So 99.5% of our
   answers are right," says the boss. The team wants to know the real share for last week. It can
   grade 400 answers, and it will report one number: how many of these 400 are right. Which 400 should

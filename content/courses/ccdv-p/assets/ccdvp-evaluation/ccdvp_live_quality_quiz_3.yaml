@@ -39,7 +39,7 @@ server_only:
     opt_m8t4c6vx: "It shows the weak field. With 97% on average, the name can always be right, and the new address still wrong in 1 of 10 orders."
     opt_w3p7z2kh: "This shows how many orders have a mistake. But is it an address, the floor or the date? The team still doesn't know where to start."
     opt_k6n9b5fd: "A wrong address can have the right format, and the field isn't empty. So this number counts it as fine."
-    opt_x2s5g8rj: "Many customers confirm without reading. Then the wrong address stays in the order, and this number still looks good."
+    opt_x2s5g8rj: "Even a low number doesn't say which field was wrong. And if a customer confirms without reading, a wrong address counts as fine."
   explanation_summary: >-
     This app reads facts from a text, so each field has one right value. Compare field by field with
     the email. One average, or one grade for the whole order, hides which field goes wrong.
