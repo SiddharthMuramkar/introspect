@@ -73,7 +73,11 @@ describe.each(PROFESSIONAL_EXAM_SPECS)(
         const queries = contract.goldenRetrievalQueries.filter(
           (q) => q.category === topicId.replaceAll('-', '_')
         );
-        expect(queries.length > 0, `Topic ${i + 1}: ${topicId}`).toBe(docSlugs.length > 0);
+        // The Developer – Professional spec wants two queries per Topic, the other one wants one.
+        const wanted = examCode === 'ccdv-p' ? 2 : 1;
+        const where = `Topic ${i + 1}: ${topicId}`;
+        if (docSlugs.length === 0) expect(queries, where).toEqual([]);
+        else expect(queries.length, where).toBeGreaterThanOrEqual(wanted);
       }
       for (const q of contract.goldenRetrievalQueries) {
         expect(
