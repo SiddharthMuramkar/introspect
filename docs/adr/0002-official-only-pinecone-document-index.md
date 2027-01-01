@@ -40,3 +40,9 @@ A **Lesson** used to give the **Tutor** up to 16 passages of the pages it lists,
 - Claude Help Center articles (`https://support.claude.com/en/articles/`) are now an official source, next to the Anthropic and MCP documentation. Other parts of that site stay out.
 - They follow the same link rules as the other official sites: HTTPS only, no sign-in details or port in the link, and no authored or graded content. An article is indexed only when it's in the **Exam**'s own list of pages.
 - Architect – Foundations doesn't use them. It stays at its 47 pages.
+
+## Amended for the Professional Courses (2027-01-01, [#256](https://github.com/SiddharthMuramkar/introspect/issues/256) / [#275](https://github.com/SiddharthMuramkar/introspect/issues/275))
+
+- Some official pages are on Anthropic sites that this ADR doesn't allow as a whole: `claude.dev`, `claude.com/docs`, `alignment.anthropic.com`, and the `/news/` and `/legal/` parts of `www.anthropic.com`. Each is allowed as one exact page, in `EXACT_OFFICIAL_PAGES`. The pages next to it stay refused.
+- Each of these pages names the **Exams** that may use it. Every other **Exam** refuses it, as a link and in its index. Like any page, it's indexed only when it's in the **Exam**'s own list of pages.
+- `https://code.claude.com/docs/en/approvals` is on the same list. Its address looks like authored content, which the index never holds. The rule against authored content stays as it was for every other address.
