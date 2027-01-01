@@ -39,7 +39,7 @@ entries:
 
   - id: ccarp-word-audit-log
     word: "audit log"
-    plain_sentence: "An app-maintained ID-only record of who accessed which record and when."
+    plain_sentence: "A record of who did what, and when."
     lesson_id: ccarp-keep-each-data-rule
     lesson_title: "Match each data rule to a control"
     beat_id: beat_1_follow_one_person
@@ -75,7 +75,7 @@ entries:
 
   - id: ccarp-word-evidence
     word: "evidence"
-    plain_sentence: "Proof that each compliance control was actually enforced."
+    plain_sentence: "Something that a person from outside can read and check."
     lesson_id: ccarp-keep-each-data-rule
     lesson_title: "Match each data rule to a control"
     beat_id: beat_4_smallest_full_set
@@ -102,7 +102,7 @@ entries:
 
   - id: ccarp-word-pii-redaction
     word: "PII redaction"
-    plain_sentence: "Swapping names and other personal data for placeholders before sending and scrubbing tool outputs/replies before logging."
+    plain_sentence: "Code swaps personal data, such as a name, for a placeholder."
     lesson_id: ccarp-keep-each-data-rule
     lesson_title: "Match each data rule to a control"
     beat_id: beat_1_follow_one_person
@@ -129,7 +129,7 @@ entries:
 
   - id: ccarp-word-retention
     word: "retention"
-    plain_sentence: "How long a provider or your app keeps data after a reply."
+    plain_sentence: "How long data is kept after a reply."
     lesson_id: ccarp-keep-each-data-rule
     lesson_title: "Match each data rule to a control"
     beat_id: beat_3_every_kept_copy
@@ -147,7 +147,7 @@ entries:
 
   - id: ccarp-word-tenant-isolation
     word: "tenant isolation"
-    plain_sentence: "Enforcing sign-in-derived tenant IDs across search, files, chats, and shared caches so one customer never sees another."
+    plain_sentence: "Each customer company can reach only its own data."
     lesson_id: ccarp-keep-each-data-rule
     lesson_title: "Match each data rule to a control"
     beat_id: beat_1_follow_one_person
