@@ -1,0 +1,55 @@
+asset_id: ccdvp_split_quiz_2_twin
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: concept_check
+title: "Question 2, again: The same message four times"
+check_id: chk_ccdvp_split_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_own_folder
+twin_of_asset_id: ccdvp_split_quiz_2
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/worktrees"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Three facts are different from the first question: the .env file is missing, the last commit must
+  stay out, and the agents install the packages themselves. Ask what the setting "head" would bring
+  into each new folder, and whether .env is part of any commit.
+prompt_markdown: >-
+  Four agents build a shop for a brewery. Claude Code makes a new worktree for each one, and each
+  agent installs the packages itself. After a minute, all four stop and write: "`APP_KEY` isn't
+  set." This secret key is in your `.env` file, and git ignores that file. Your last commit is a
+  half-finished idea. You haven't pushed it, and no agent should build on it. You delete the
+  worktrees and start again. What do you do first?
+options:
+  - option_id: opt_m7d3b6xw
+    label: "Tell each agent to run `composer install` at the start"
+  - option_id: opt_q2k9v4hz
+    label: "Push your last commit to the server before they start"
+  - option_id: opt_s8n5t7cy
+    label: "Set `worktree.baseRef` to `\"head\"` in the settings"
+  - option_id: opt_x4g6j2rp
+    label: "List the `.env` file in `.worktreeinclude`"
+server_only:
+  correct_option_ids:
+    - opt_x4g6j2rp
+  per_option_rationales:
+    opt_m7d3b6xw: "Each agent installs the packages already. Your secret key isn't in a package."
+    opt_q2k9v4hz: "The worktrees would then start with the half-finished idea. And git ignores `.env`, so the file isn't in the commit."
+    opt_s8n5t7cy: "The worktrees would start from your last commit, with the half-finished idea in it. And `.env` isn't part of any commit."
+    opt_x4g6j2rp: "Claude Code then copies the `.env` file into each worktree that it makes. The file stays out of git."
+  explanation_summary: >-
+    A new worktree holds only files that git tracks, so an ignored `.env` file is missing.
+    `.worktreeinclude` lists the ignored files that Claude Code copies. The start point is right as
+    it is, because your last commit must stay out.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/worktrees#copy-gitignored-files-into-worktrees"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/worktrees#choose-the-base-branch"
+      scope_constraint: standard

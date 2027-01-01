@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -37,7 +37,7 @@ lessons: []
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
   # ccdvp-split-work-across-agents
-  #split-work-across-agents# - lessons/ccdvp-coding-fleets/ccdvp-split-work-across-agents.yaml
+  - lessons/ccdvp-coding-fleets/ccdvp-split-work-across-agents.yaml
   # ccdvp-let-a-reviewer-earn-the-gate
   #let-a-reviewer-earn-the-gate# - lessons/ccdvp-coding-fleets/ccdvp-let-a-reviewer-earn-the-gate.yaml
   # END Topic 10: ccdvp-coding-fleets
@@ -45,7 +45,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -76,16 +76,16 @@ widget_assets: []
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
   # ccdvp-split-work-across-agents
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_pieces_stand_alone.yaml
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_own_folder.yaml
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_settle_a_clash.yaml
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_one_run_or_all.yaml
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1.yaml
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2.yaml
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3.yaml
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1_twin.yaml
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2_twin.yaml
-  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_pieces_stand_alone.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_own_folder.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_settle_a_clash.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_one_run_or_all.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2_twin.yaml
+  - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3_twin.yaml
   # ccdvp-let-a-reviewer-earn-the-gate
   #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_checking_is_slow.yaml
   #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_watch_first.yaml

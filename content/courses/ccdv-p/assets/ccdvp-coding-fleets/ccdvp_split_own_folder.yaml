@@ -1,0 +1,141 @@
+asset_id: ccdvp_split_own_folder
+lesson_id: ccdvp-split-work-across-agents
+widget_kind: what_if_lab
+title: "Three new features for a bike shop"
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/worktrees"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+tutor_notes: >
+  One of the 16 combinations wins all four rows. The lab opens in one folder, where the agents see
+  the last commit but overwrite each other. The move to worktrees repairs the first row and breaks
+  the second one, because Claude Code starts a worktree from the default branch on the remote. Ask
+  what the new folders changed for the better and for the worse. A renamed method shows that
+  branches can break each other without a git conflict. The agent that writes the shared files goes
+  first, as in Step 1: what all pieces share has to be there before the others start. Approvals saved in
+  .claude/settings.local.json usually apply in each worktree of the repository too, so they are not
+  missing. On Windows and in a few other cases, a rule stays with the worktree where it was saved.
+  Don't name the winning settings before the learner has run some of their own.
+lab:
+  form: guess_and_run
+  goal: "Three Claude Code agents each add a feature to a bike shop's Laravel app. They should build on your last commit, and you haven't pushed it. Bring the three features together in one app that works."
+  controls:
+    - type: options
+      id: place
+      label: "Where the agents work"
+      start: one_folder
+      options:
+        - { id: one_folder, label: "All three in your folder" }
+        - { id: worktrees, label: "A worktree each, with a copy of `.env`" }
+    - type: options
+      id: base
+      label: "A new worktree starts from"
+      start: server
+      options:
+        - { id: own, label: "Your last commit" }
+        - { id: server, label: "`main` on the server" }
+    - type: options
+      id: shared
+      label: "Who changes the route file and the database migrations"
+      start: every
+      options:
+        - { id: one, label: "One agent, before the others start" }
+        - { id: every, label: "Each agent, for its own feature" }
+    - type: options
+      id: landing
+      label: "How the features come together"
+      start: alone
+      options:
+        - { id: alone, label: "Test each branch, then merge all three" }
+        - { id: in_turn, label: "Merge one, then update and test the next" }
+  guess:
+    label: "How many of the 4 go right?"
+    options:
+      - { id: guess_four, label: "All 4" }
+      - { id: guess_some, label: "2 or 3" }
+      - { id: guess_few, label: "1 or none" }
+  rows:
+    - id: no_overwrite
+      title: "No agent writes over another one's work"
+      outcomes:
+        - when: { place: one_folder }
+          right: false
+          text: "All three save into the same folder. One agent writes over what another one just changed."
+        - when: { place: worktrees }
+          right: true
+          text: "Each agent has its own files and its own branch."
+    - id: has_commit
+      title: "All three agents see your last commit"
+      outcomes:
+        - when: { place: one_folder }
+          right: true
+          text: "They work in your folder, and your commit is there."
+        - when: { place: worktrees, base: own }
+          right: true
+          text: "Each worktree starts from your commit."
+        - when: { place: worktrees, base: server }
+          right: false
+          text: "You haven't pushed it, so `main` on the server doesn't have it."
+    - id: no_clash
+      title: "The shared files cause no clash"
+      outcomes:
+        - when: { shared: one }
+          right: true
+          text: "One agent writes them first, and the others don't change them."
+        - when: { shared: every, place: one_folder }
+          right: false
+          text: "All three write into `routes/web.php` at the same time."
+        - when: { shared: every, place: worktrees }
+          right: false
+          text: "All three branches add lines at the same place in `routes/web.php`. Git reports a conflict."
+    - id: app_passes
+      title: "At the end, the whole app passes its tests"
+      outcomes:
+        - when: { place: one_folder }
+          right: false
+          text: "Code that was written over is gone, so a feature fails. And you can't test one feature by itself."
+        - when: { place: worktrees, landing: alone }
+          right: false
+          text: "Each branch passes alone. But one branch renames `price()`, and another one calls the old name. No test saw both."
+        - when: { place: worktrees, landing: in_turn }
+          right: true
+          text: "Each branch is tested together with what was merged before it. The last test covers all three."
+  results:
+    - when: { place: one_folder, shared: every }
+      line: "1 of 4 goes right."
+      why: "In one folder, nothing is separate: not the files, not the branches, not the tests. No start point and no merge plan can change that."
+    - when: { place: one_folder, shared: one }
+      line: "2 of 4 go right."
+      why: "One agent for the shared files avoids that clash. But all three save into one folder, so the rest of their work gets mixed."
+    - when: { place: worktrees, base: server, shared: every, landing: alone }
+      line: "1 of 4 goes right."
+      why: "Separate folders keep the files apart, and that is all they do. The start point, the shared files and the merge plan are up to you."
+    - when: { place: worktrees, base: own, shared: every, landing: alone }
+      line: "2 of 4 go right."
+      why: "The agents build on the right code. But two things go wrong at the merge: git finds a conflict in one file, and it finds none where the app breaks."
+    - when: { place: worktrees, base: server, shared: one, landing: alone }
+      line: "2 of 4 go right."
+      why: "The shared files don't clash. But the agents build on older code, and no test covers the three features together."
+    - when: { place: worktrees, base: server, shared: every, landing: in_turn }
+      line: "2 of 4 go right."
+      why: "The test after each merge finds what breaks. But the agents build on older code, and somebody has to settle the same file again and again."
+    - when: { place: worktrees, base: own, shared: one, landing: alone }
+      line: "3 of 4 go right."
+      why: "Git merges all three without a conflict, because it only compares lines. A renamed method breaks the app, and only a test of the joined code shows that."
+    - when: { place: worktrees, base: own, shared: every, landing: in_turn }
+      line: "3 of 4 go right."
+      why: "The app works at the end. But somebody has to settle the same file again and again. That comes from the way the work was cut."
+    - when: { place: worktrees, base: server, shared: one, landing: in_turn }
+      line: "3 of 4 go right."
+      why: "The three features fit together. But each agent built on `main` without your commit, so its code knows nothing about your change."
+    - when: { place: worktrees, base: own, shared: one, landing: in_turn }
+      line: "All 4 go right."
+      why: "Each agent has its own files and starts from your code. One agent owns the shared files. And each branch is tested again on top of the ones already merged."

@@ -1,0 +1,252 @@
+lesson_id: ccdvp-split-work-across-agents
+topic_id: ccdvp-coding-fleets
+title: "Parallel agents in one codebase: task cuts, worktrees, merges and fleet failures"
+learner_title: "Split one big change over several agents"
+slug: ccdvp-split-work-across-agents
+display_order: 1
+is_lab: false
+learning_goal: >
+  Cut a big change into pieces that stand alone, give each agent its own folder, bring the branches
+  together without losing one side, and tell one bad run from a fault that many agents share.
+summary: >
+  Covers parallel fan-out and task decomposition, git worktrees and what a new one doesn't hold, the
+  order of merges and how a clash is settled, and reading the numbers of many agents side by side.
+task_statement_ids:
+  - ccdvp-parallel-agent-orchestration-for-engineering-work
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-p-v1.0"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/worktrees"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/agent-teams"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-projects"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-c-compiler"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_split_pieces_stand_alone
+  - ccdvp_split_own_folder
+  - ccdvp_split_settle_a_clash
+  - ccdvp_split_one_run_or_all
+
+quiz_asset_ids:
+  - ccdvp_split_quiz_1
+  - ccdvp_split_quiz_2
+  - ccdvp_split_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_pieces_stand_alone
+    title: "Task decomposition and parallel fan-out: pieces that stand alone"
+    target_concept: >
+      A piece is ready for its own agent when that agent can finish and test it alone, in files that
+      no other agent changes. What all pieces share goes into main first. If old and new code can't
+      run side by side, the change is one piece for one agent. If agents need each other's findings,
+      they need a way to talk, such as an agent team in Claude Code, which is experimental and off
+      by default. More agents don't help when all of them need the same unfinished thing.
+    exam_traps:
+      - "Starting all agents before the shared part is in main, so that each one writes its own version"
+      - "Choosing the number of agents by the number of files instead of by what depends on what"
+    check_goal: >
+      Learner sees that the missing shared part decides first, and that the number of screens decides
+      nothing. Don't name the deciding sentence, or the fact to switch, before they try.
+    asset_ids:
+      - ccdvp_split_pieces_stand_alone
+    pinned_source_refs:
+      - "anthropic-research/building-c-compiler#make-parallelism-easy"
+      - "anthropic-articles/multi-agent-coordination-patterns#where-it-struggles-2"
+    learner:
+      title: "Cut the work so that each piece stands alone"
+      explain: |
+        Many agents can work on one big change at the same time. This is a **parallel fan-out**. First you cut the job into pieces (**task decomposition**).
+
+        A good piece stands alone. One agent can finish and test it without waiting. So it has its own files and its own test.
+
+        Before you start ten agents, ask in this order:
+
+        1. Can old and new code run side by side during the work?
+        2. Is the part that all pieces need already in `main`?
+        3. Does one agent need what another one finds out?
+
+        Anthropic let 16 agents write a compiler. At one big task, all 16 met the same bug and overwrote each other's repairs. More agents didn't help.
+      try_it: "Click the sentence that decides. Then change one fact in each round."
+      opener: "Imagine that ten agents start on these screens right now. What does each one find in its branch, and what is missing?"
+      starters:
+        - "How small should a piece of work be?"
+        - "What does /batch do in Claude Code?"
+        - "Why do many agents use more tokens than one?"
+
+  - beat_id: beat_2_own_folder
+    title: "Isolated worktrees: what a new one holds and where it starts"
+    target_concept: >
+      A git worktree gives each agent its own files and its own branch in the same repository, so
+      agents don't overwrite each other. It is a fresh checkout: a file that git ignores, such as
+      .env, is missing unless .worktreeinclude lists it, and packages aren't installed. Claude Code
+      starts it from the default branch on the remote unless worktree.baseRef is "head". Folders keep
+      files apart, but they don't make the changes fit together: shared files still need one owner,
+      and each branch is tested again on top of the ones already merged.
+    exam_traps:
+      - "Expecting a new worktree to hold your unpushed commits or your .env file"
+      - "Believing that separate folders also prevent conflicts and broken calls after the merge"
+    check_goal: >
+      Learner finds the start point, the owner of the shared files and the merge order that separate
+      folders still need. Don't name the winning settings before they have run some of their own.
+    asset_ids:
+      - ccdvp_split_own_folder
+    pinned_source_refs:
+      - "claude-code/worktrees#choose-the-base-branch"
+      - "claude-code/worktrees#copy-gitignored-files-into-worktrees"
+    learner:
+      title: "Give each agent its own folder"
+      explain: |
+        Two agents in one folder can overwrite each other's changes. A **git worktree** is an extra folder for the same repository, with its own files and its own branch. One per agent gives you **isolated worktrees**. This command makes one and starts Claude there:
+
+        ```bash
+        claude --worktree loyalty
+        ```
+
+        The new folder isn't a copy of yours:
+
+        - It holds only files that git tracks. A file that git ignores, such as `.env`, is missing unless `.worktreeinclude` lists it. Packages aren't installed.
+        - It starts from the default branch on your Git server (the *remote*), usually `main`. With `worktree.baseRef: "head"` in your settings, it starts from your last commit.
+
+        At the end, all branches must become one app again.
+      try_it: "Pick a guess and click Run. Then change the settings until all four go right."
+      opener: "Follow one agent from its first minute to the merge. Which files does it have, and who else changes them?"
+      starters:
+        - "Do agents in an agent team get their own worktrees?"
+        - "How do I remove a worktree when the work is done?"
+        - "Can a subagent work in its own worktree?"
+
+  - beat_id: beat_3_settle_a_clash
+    title: "Merge and conflict strategy: keep both intentions and test again"
+    target_concept: >
+      A conflict is settled by what both changes were meant to do, not by choosing a side. Bring the
+      updated main into the branch, write code that does both jobs, and test both rules together,
+      because each branch's own tests know only its own rule. Git compares lines, so changes can also
+      break each other without a conflict. When the same file clashes again and again, the work was
+      cut in the wrong place.
+    exam_traps:
+      - "Taking one side of a conflict, which silently drops what the other agent was asked to do"
+      - "Trusting the tests of each branch, although no test uses both changes together"
+    check_goal: >
+      Learner picks the way that keeps both rules and proves that they work together. Don't say
+      which option loses a rule before they choose.
+    asset_ids:
+      - ccdvp_split_settle_a_clash
+    pinned_source_refs:
+      - "anthropic-research/building-c-compiler#make-parallelism-easy"
+      - "anthropic-articles/multi-agent-coordination-patterns#where-it-struggles-2"
+    learner:
+      title: "Settle a clash without losing one side"
+      explain: |
+        When two branches change the same lines, git stops with a **conflict** and asks you what to keep. Your **merge and conflict strategy** says in which order you merge, and how you settle a clash.
+
+        Git compares lines. It doesn't know what a change is for. So bring the new `main` into the branch, and ask what each side was meant to do. Then test the joined code, because the code around each change is new.
+
+        Sometimes git finds no conflict, and the app breaks anyway: one branch renames a method, and another one calls the old name.
+
+        Does the same file clash again and again? Then the work was cut in the wrong place.
+      try_it: "Read what both agents did and what their tests check. Choose one way, then click Check answer."
+      opener: "Think of a customer who gets the discount and pays the tax. What does each option do with this order?"
+      starters:
+        - "How do I keep two agents out of the same file?"
+        - "Can Claude settle a merge conflict for me?"
+        - "How can an app break without a conflict?"
+
+  - beat_id: beat_4_one_run_or_all
+    title: "Fleet telemetry: one bad run or one shared cause"
+    target_concept: >
+      Put the numbers of all agents side by side and ask in order: one agent or many, the same file
+      or not, which error. One agent: repair that run. Many in the same file: cut the work again. A
+      429 that many share: run fewer at the same time. A gap in the shared setup: start no new
+      agents, keep what is finished, repair the gap once, try one agent, then start the rest. When
+      finished branches wait for a reader, no repair of agents helps.
+    exam_traps:
+      - "Repairing 18 runs one by one when they all stopped for the same reason"
+      - "Starting all agents again right after the repair, before one of them has shown that it works"
+    check_goal: >
+      Learner finds the one thing that the stopped agents share, and sees that the kind of computer
+      changes nothing. Don't name the deciding sentence, or the fact to switch, before they try.
+    asset_ids:
+      - ccdvp_split_one_run_or_all
+    pinned_source_refs:
+      - "claude-code/claude-projects#threads-guessed-or-stalled-instead-of-asking"
+    learner:
+      title: "One bad run, or a problem of all?"
+      explain: |
+        With 24 agents, you can't read every log from top to bottom. Put the numbers of all agents side by side: who stopped, when, and with which error. This is **fleet telemetry**. The *fleet* is all your agents together. *Telemetry* is what running programs report about themselves.
+
+        Then ask in this order:
+
+        1. Did one agent stop, or many?
+        2. Is the stopped work all in the same file?
+        3. Which error stopped them?
+
+        When many agents stop in the same way, look for the one thing that they share. Start no new agents, and keep what is finished. Repair the cause once, and try one agent. Then start the rest.
+      try_it: "Click the sentence that decides. Then change one fact in each round."
+      opener: "Read the report as if it were about one agent. Then read it again for all of them. What changes?"
+      starters:
+        - "How do I see all my running agents on one screen?"
+        - "What does Claude Code record when a request fails?"
+        - "How can I limit the number of subagents that run at once?"
+
+checked_facts:
+  - id: parallel_agents_need_separate_work
+    wrong_belief: "More agents always finish a big change sooner, also when all of them work on the same problem or in the same files."
+    fact: "Parallel agents help only when their work is separate: when 16 agents at Anthropic all met the same compiler bug, they overwrote each other's fixes, and agents that share files can also make changes that don't fit together."
+    sources:
+      - "anthropic-research/building-c-compiler#make-parallelism-easy"
+      - "anthropic-articles/multi-agent-coordination-patterns#where-it-struggles-2"
+    official_url: "https://www.anthropic.com/research/building-c-compiler#make-parallelism-easy"
+    steps:
+      - beat_1_pieces_stand_alone
+      - beat_3_settle_a_clash
+  - id: new_worktree_is_a_fresh_checkout
+    wrong_belief: "A new worktree is a copy of my folder, with my unpushed commits and my .env file."
+    fact: "By default, a worktree that Claude Code creates starts from the default branch on the remote, so it has no unpushed commits unless worktree.baseRef is \"head\", and it has no git-ignored file such as .env unless .worktreeinclude lists that file."
+    sources:
+      - "claude-code/worktrees#choose-the-base-branch"
+      - "claude-code/worktrees#copy-gitignored-files-into-worktrees"
+    official_url: "https://code.claude.com/docs/en/worktrees#choose-the-base-branch"
+    steps:
+      - beat_2_own_folder
+  - id: same_stop_means_shared_gap
+    wrong_belief: "When many agents stop, each run needs its own repair, and then all of them can start again at once."
+    fact: "Anthropic's page on Claude Code projects says that when several threads guess wrong or stop as blocked, the cause is usually one gap in the setup that they share, so fix that gap once and send one thread before the rest."
+    sources:
+      - "claude-code/claude-projects#threads-guessed-or-stalled-instead-of-asking"
+    official_url: "https://code.claude.com/docs/en/claude-projects#threads-guessed-or-stalled-instead-of-asking"
+    steps:
+      - beat_4_one_run_or_all
