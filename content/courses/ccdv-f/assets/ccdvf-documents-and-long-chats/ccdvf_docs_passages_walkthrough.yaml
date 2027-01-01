@@ -1,0 +1,108 @@
+asset_id: ccdvf_docs_passages_walkthrough
+lesson_id: ccdvf-answer-from-documents
+widget_kind: scenario_walkthrough
+title: "Walkthrough: The Town's Archive"
+subtitle: "Two residents' questions go wrong. Decide what to do."
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  1: the search brought the wrong passages, so the right law never reached Claude. Look at the
+  passages before you change the prompt. 2: an empty search is a success with a plain text, and a
+  failed search says what failed. For a failed search, the search results page also advises plain text
+  that describes the outcome, without raising an error; the tool calls page has the flag
+  `is_error: true` for a tool that failed. Both agree on the main point: the text says what happened.
+  In an MCP tool, the flag is called `isError`. Let the learner choose before you explain.
+stages:
+  - stage_id: stage_wrong_passages
+    beat_id: beat_3_search_picks_passages
+    title: "Decision 1: The Fence"
+    prompt_markdown: >
+      A resident asks, "How high can my garden fence be?" The archive holds a law about this. Your code
+      searches and sends the three best passages. The request says, "Answer only from these passages. If
+      they don't hold the answer, reply 'Not found'." Claude replies, "Not found." What do you do first?
+    choices:
+      - choice_id: try_harder
+        label: "Add \"Try harder to find the answer\" to the system prompt"
+        consequence_markdown: >
+          Claude reads the same three passages again. The law isn't in them, so the resident still
+          reads, "Not found."
+        tradeoff_note: "Better instructions can't replace a missing passage."
+        risk_level: medium
+        next_stage_id: stage_empty_or_failed
+      - choice_id: general_knowledge
+        label: "Let Claude use its general knowledge when the passages don't help"
+        consequence_markdown: >
+          The resident reads, "Usually, 2 meters are fine." In this town, the limit is 1.5 meters. The
+          resident builds the fence and has to take it down again.
+        tradeoff_note: "\"Not found\" was a safe answer. This one isn't."
+        risk_level: high
+        next_stage_id: stage_empty_or_failed
+      - choice_id: read_passages
+        label: "Look at the three passages that your code sent with the question"
+        consequence_markdown: >
+          All three are notices about fences in the town park. The law speaks of "borders between
+          gardens", so the search missed it. You improve the search. Now the resident reads, "At most
+          1.5 meters," with the title of the law.
+        tradeoff_note: "Keep the source and the title with each passage. They show you at once what the search found."
+        risk_level: low
+        next_stage_id: stage_empty_or_failed
+      - choice_id: raise_limit
+        label: "Raise `max_tokens`, so that Claude has room for a longer answer"
+        consequence_markdown: >
+          The resident still reads, "Not found." The reply was never cut off. Claude had nothing to
+          answer from.
+        tradeoff_note: "`max_tokens` limits what Claude writes. It adds nothing that Claude can read."
+        risk_level: medium
+        next_stage_id: stage_empty_or_failed
+
+  - stage_id: stage_empty_or_failed
+    beat_id: beat_3_search_picks_passages
+    title: "Decision 2: Nothing Found, or Nothing Searched?"
+    prompt_markdown: >
+      Now the search is a tool that Claude can call. Ann asks about beehives: the search works, but the
+      archive has nothing about them. Ben asks about parking: the database doesn't respond. Both times,
+      your tool returns `is_error: true` and the text "Search problem". So Ann and Ben both read, "The
+      search is broken." What should the tool return?
+    choices:
+      - choice_id: error_for_both
+        label: "`is_error: true` for both, with a longer text about possible reasons"
+        consequence_markdown: >
+          Claude still takes Ann's empty search for a failure. It may call the tool again and again, and
+          Ann never learns that the archive has nothing about beehives.
+        tradeoff_note: "A search that finds nothing has worked."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: tell_apart
+        label: "For Ann, the text \"No results found.\" For Ben, `is_error: true` and what went wrong"
+        consequence_markdown: >
+          Ann reads, "The archive has nothing about beehives." Ben reads, "The search isn't working right
+          now. Please try again later." Both answers are true.
+        tradeoff_note: "Finding nothing is a result. A failure is not. The text has to say which one happened."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: empty_for_both
+        label: "An empty result for both, without an error flag"
+        consequence_markdown: >
+          Claude can't tell the two apart. Ben reads, "The archive has no parking rules," and parks in the
+          wrong place.
+        tradeoff_note: "Without a flag and a text, a failure looks like a result."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: guess_on_failure
+        label: "For Ann, the text \"No results found.\" For Ben, the text \"Answer from general knowledge\""
+        consequence_markdown: >
+          Ann gets a true answer. But Ben reads, "Parking is usually free in the evening." In this town, it
+          isn't, and he gets a fine.
+        tradeoff_note: "A broken search is no reason to give up on your own documents."
+        risk_level: high
+        next_stage_id: null

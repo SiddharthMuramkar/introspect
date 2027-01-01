@@ -1,0 +1,77 @@
+asset_id: ccdvf_cleanup_token_table
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: concept_check
+title: "Quick check: An agent that got slow"
+check_id: chk_ccdvf_cleanup_token_table
+check_kind: single_choice
+covers_beat_id: beat_1_find_what_fills_the_chat
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask which row changed and by how much. Don't name the row. The three
+  parts in the table add up to 168,000 tokens in the last request, but `input_tokens` shows 2,100,
+  because prompt caching is on and it counts just the text after the last cache mark. Two 400 errors
+  to tell apart later: "prompt is too long" (window full) and a thinking block "bound to a different
+  conversation" (the code changed earlier turns, even in a small request).
+prompt_markdown: >-
+  An agent looks for broken links on a city's website. It reads one page after another. In round 40,
+  it's slow and checks the same page twice. The log says `input_tokens: 2100`, so one developer thinks
+  that the request is small. Another one counts the biggest parts of three requests, in tokens. What
+  should the team shrink first?
+code_language: markdown
+code_snippet: |
+  | Part             | Round 1 | Round 20 | Round 40 |
+  | ---------------- | ------- | -------- | -------- |
+  | Tool definitions |  12,000 |   12,000 |   12,000 |
+  | Earlier turns    |   2,000 |    8,000 |   14,000 |
+  | Tool results     |   4,000 |   71,000 |  142,000 |
+options:
+  - option_id: opt_f3k8w5n2
+    label: "The tool definitions because they go along with each request"
+  - option_id: opt_r7d2q9m4
+    label: "The earlier turns because they grow with each new round"
+  - option_id: opt_b6x4t8v3
+    label: "The old tool results because Claude has already read them"
+  - option_id: opt_h9c5j2z7
+    label: "The limit `max_tokens` because replies fill the window too"
+server_only:
+  correct_option_ids:
+    - opt_b6x4t8v3
+  per_option_rationales:
+    opt_f3k8w5n2: >
+      They go along each time, but they hold 12,000 tokens in all three requests. So they didn't
+      make the agent slow. With 50 big tools, tool search would help.
+    opt_r7d2q9m4: >
+      They grew by 12,000 tokens, and the tool results by 138,000. Also, be careful when your code
+      cuts old turns and sends Claude's later thinking back. With the newest models, the API can
+      then answer with a 400, even if the request is small.
+    opt_b6x4t8v3: >
+      They grew from 4,000 to 142,000 tokens, and the agent can read a page again if it needs to. If
+      the team does nothing, the request outgrows the window, and the API answers with a 400:
+      `prompt is too long`.
+    opt_h9c5j2z7: >
+      `max_tokens` is a limit for one reply. A lower limit cuts replies off, but it takes nothing
+      out of the chat.
+  explanation_summary: >
+    The three parts of the last request add up to 168,000 tokens. `input_tokens` shows 2,100 because
+    it leaves out all the text up to the last cache mark. Two 400 errors look alike. `prompt is too
+    long`: the chat outgrew the window, so clear or compact before it gets that far. `bound to a
+    different conversation`: your code changed something before a thinking block, so stop changing
+    old turns.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/context-windows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/preserved-thinking-prefix-checks"
+      scope_constraint: standard

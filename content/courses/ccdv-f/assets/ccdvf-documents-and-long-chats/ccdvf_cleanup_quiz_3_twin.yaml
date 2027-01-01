@@ -1,0 +1,60 @@
+asset_id: ccdvf_cleanup_quiz_3_twin
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: concept_check
+title: "Twin 3: Two chats and a new job"
+check_id: chk_ccdvf_cleanup_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_pick_the_lightest_fix
+twin_of_asset_id: ccdvf_cleanup_quiz_3
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the next job has nothing to do with the first chat. The second
+  chat is the same as in the quiz.
+prompt_markdown: >-
+  A developer has two chats open in Claude Code. Both have plenty of room. In the first one, she
+  and Claude built a seat map for a theater, and it's finished. Her next job is a script that
+  renames old photos, in another project. In the second one, she has corrected the same wrong
+  color twice, and it's still wrong. What should she do?
+options:
+  - option_id: opt_n3c7w5k9
+    label: "Do the new job in the first chat and start a fresh session for the second"
+  - option_id: opt_g8r4z2v6
+    label: "Compact the first chat for the new job and start a fresh session for the second"
+  - option_id: opt_q6t2b9d5
+    label: "Start a fresh session for both chats"
+  - option_id: opt_x4j8f3m7
+    label: "Go on in both chats and correct the color a third time"
+server_only:
+  correct_option_ids:
+    - opt_q6t2b9d5
+  per_option_rationales:
+    opt_n3c7w5k9: >
+      The second part is right. But the script needs nothing from the seat map, and the old
+      chat only gets in the way.
+    opt_g8r4z2v6: >
+      Even a short summary of the seat map doesn't help with photos. The new job needs a
+      clean start.
+    opt_q6t2b9d5: >
+      The new job has nothing to do with the first chat. In the second chat, Claude keeps
+      reading two failed tries. Both are better off with a clean start.
+    opt_x4j8f3m7: >
+      The first chat is about something else. In the second one, a third correction adds one
+      more try to a chat that already holds two failed ones.
+  explanation_summary: >
+    An unrelated job and two failed corrections are both reasons for a fresh session. Before you
+    leave a chat, save what you still need in a file.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard

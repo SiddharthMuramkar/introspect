@@ -1,0 +1,260 @@
+lesson_id: ccdvf-answer-from-documents
+topic_id: ccdvf-documents-and-long-chats
+title: "Grounding, citations, retrieval and freshness"
+learner_title: "Answer only from your own documents"
+slug: ccdvf-answer-from-documents
+display_order: 2
+is_lab: false
+learning_goal: >
+  Keep Claude's answers inside your own documents, show the source of each claim, allow the answer
+  "not found", and choose between sending every document, searching for passages and calling a tool.
+summary: >
+  Covers grounding rules with a "not found" path, the API's built-in citations and their limits,
+  retrieval of passages with search_result blocks, and the choice between a cached full set, a
+  search and a live tool by size, cost and freshness.
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_docs_only_these_lab
+  - ccdvf_docs_citations_bug
+  - ccdvf_docs_passages_walkthrough
+  - ccdvf_docs_send_search_lookup_lab
+
+quiz_asset_ids:
+  - ccdvf_docs_quiz_1
+  - ccdvf_docs_quiz_2
+  - ccdvf_docs_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_only_these_documents
+    title: "Grounding rules and the 'not found' path"
+    target_concept: >
+      Grounding means that Claude answers from the documents you supply. The request does the work:
+      name each document (XML tags or a `document` block), put the documents above the question,
+      tell Claude to use only them and not its general knowledge, ask for the source of each claim,
+      and allow the answer "not found". That last rule is an instruction, not an API setting. For
+      long documents, ask for word-for-word quotes first. These rules make wrong answers rarer,
+      but not impossible.
+    exam_traps:
+      - "Expecting an API setting that makes Claude reply 'not found'"
+      - "Asking for sources, but leaving Claude no way to say that the documents are silent"
+      - "Allowing 'not found' without ruling out general knowledge, so that Claude guesses anyway"
+      - "Putting the question first and the long documents below it"
+    check_goal: >
+      Learner predicts how many of two visitors get a safe answer, then changes three rules of the
+      request. Don't say which rule is missing before they have run the lab.
+    asset_ids:
+      - ccdvf_docs_only_these_lab
+    pinned_source_refs:
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+      - "platform/claude-prompting-best-practices#long-context-prompting"
+    learner:
+      title: "Say 'only from these documents'"
+      explain: |
+        An ice rink lets Claude answer visitors on its website. The rink has two documents: `rink_hours.txt` and `safety_rules.txt`. But Claude also knows a lot about ice rinks in general.
+
+        **Grounding** means that Claude answers from the documents you supply. You ask for it in the request:
+
+        - Put each document in its own XML tags with its file name, or in a `document` block.
+        - Put the documents above the question.
+        - If they are long, ask Claude to copy the quotes that fit before it answers.
+        - Add your rules in plain words.
+
+        One rule can allow the answer **"not found"**. The API has no setting for it, so it's one more sentence in your request.
+      try_it: "Read the two questions below. Guess how many visitors get a safe answer and click **Run**. Then change the rules and run it again, until both answers are safe."
+      opener: "Run the rink's request as it is, and read both replies. Which one would you trust, and why?"
+      starters:
+        - "How do I write a good rule for 'not found'?"
+        - "Does Claude always follow these rules?"
+        - "Why do the documents go above the question?"
+
+  - beat_id: beat_2_built_in_citations
+    title: "Built-in citations and their limits"
+    target_concept: >
+      Citations are off by default. `citations: {"enabled": true}` on each `document` or
+      `search_result` block turns them on, for all of them in a request or for none. The reply has
+      several text blocks, and a block with a claim can hold citations: characters of a plain text,
+      pages of a PDF, or content blocks. They are more reliable than quotes asked for in the
+      prompt. Images and scans without text can't be cited. Citations and `output_config.format`
+      together return a 400 error. For data with sources, ask for one line per field and parse the
+      lines in code.
+    exam_traps:
+      - "Turning citations on for one document and leaving them off for another"
+      - "Combining citations with output_config.format"
+      - "Asking for only JSON in the prompt, which can leave the reply with few or no citations"
+      - "Expecting a citation from a scanned PDF that holds only pictures"
+    check_goal: >
+      Learner reads a message with two documents and says what the API does with it. Keep the
+      all-or-none rule and the 400 error for after the answer.
+    asset_ids:
+      - ccdvf_docs_citations_bug
+    pinned_source_refs:
+      - "platform/citations#how-citations-work"
+      - "platform/citations#feature-compatibility"
+      - "platform/citations#get-structured-data-with-citations"
+    learner:
+      title: "Show where each claim comes from"
+      explain: |
+        In Step 1, your own rule asked Claude to name its source. The API can do more: it can show the exact place in the document that a claim comes from. This is a **citation**. You switch it on in the `document` block:
+
+        ```json
+        {
+          "type": "document",
+          "title": "safety_rules.txt",
+          "source": {
+            "type": "text",
+            "media_type": "text/plain",
+            "data": "No bags on the ice."
+          },
+          "citations": { "enabled": true }
+        }
+        ```
+
+        By default, it's off. When it's on, the answer comes in several `text` blocks, and a block can bring its own citations. They point to characters in a plain text or to pages in a PDF. Claude can't cite pictures, so a scanned page without real text gives no citations.
+      try_it: "Read the message below. Look at both documents. Pick what happens when the app sends it, and click **Check answer**."
+      opener: "Compare the two documents in the sailing school's message. What is different, and what do you think the API does with it?"
+      starters:
+        - "What does a citation look like in the reply?"
+        - "Why not just ask Claude for quotes?"
+        - "Do citations work with a PDF?"
+
+  - beat_id: beat_3_search_picks_passages
+    title: "Retrieval: a search picks the passages"
+    target_concept: >
+      When a collection is too big for one request, code splits it into passages, indexes them, and
+      searches the index when a question comes in. Only the best passages go into the request, each
+      with its source and title, for example as `search_result` blocks. This is retrieval, also
+      called RAG. Claude can answer only from what the search returned, so a wrong "not found" is
+      checked in the search first. An empty search is a success with a text such as "No results
+      found."; `is_error: true` is for a search that failed.
+    exam_traps:
+      - "Changing the prompt when the search never returned the right passage"
+      - "Turning grounding off to get rid of a wrong 'not found'"
+      - "Reporting an empty search and a failed search in the same way"
+    check_goal: >
+      Learner finds out why Claude says "not found" although the law is in the archive, and what a
+      search tool returns when it finds nothing. Don't say that the search is the cause before they
+      choose.
+    asset_ids:
+      - ccdvf_docs_passages_walkthrough
+    pinned_source_refs:
+      - "platform/search-results#general-best-practices"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    learner:
+      title: "Let a search pick the passages"
+      explain: |
+        A town's archive holds 40,000 pages of local laws and notices. That is too much for one request. So your code prepares them before anyone asks a question: it splits them into short **passages** and builds a search index.
+
+        When a question comes in, your code searches the index and puts only the best passages into the request. This is **retrieval**. The docs also call it *RAG* (retrieval-augmented generation).
+
+        Each passage can go in its own `search_result` block. It has a field for the `source`, one for the `title` and one for the text. You can switch on citations there, too.
+
+        Claude never sees the whole archive. It sees the passages that your code sends.
+      try_it: "Make the two decisions below. Each time, pick what you would do and click **Choose**. Then read what the resident gets."
+      opener: "The archive holds the right law, but the resident gets no answer. Where would you look first, and why there?"
+      starters:
+        - "How long should a passage be?"
+        - "How does a search find text with other words?"
+        - "When do I need a search at all?"
+
+  - beat_id: beat_4_send_search_or_look_up
+    title: "Send everything, search, or call a tool"
+    target_concept: >
+      Size and freshness decide. A set that fits in one request and stays the same goes along whole,
+      with prompt caching for repeated questions. A set that is too large needs a search, and the
+      index is only as fresh as its last update. A value that changes by the minute or hour needs a
+      tool. How often people ask changes the bill, not the method. The 200,000-token rule for
+      sending everything is from September 2024; most models now hold 1,000,000 tokens.
+    exam_traps:
+      - "Building a search for a small handbook that fits in one request"
+      - "Answering a live value from a cached document or a search index"
+      - "Choosing the method by the number of questions"
+      - "Editing a cached set and expecting the cache to work after the edit"
+    check_goal: >
+      Learner finds the facts that decide in a gym's case, then changes one fact at a time. Don't
+      say which method fits which fact before they have tried.
+    asset_ids:
+      - ccdvf_docs_send_search_lookup_lab
+    pinned_source_refs:
+      - "platform/search-results#general-best-practices"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    learner:
+      title: "Send all, search, or look it up"
+      explain: |
+        A gym's assistant answers questions from the gym's handbook. You know three ways to give Claude the facts:
+
+        - **Send everything:** nothing is left out, but Claude reads the whole set each time. Prompt caching makes repeated reading cheaper. After an edit, the cache is lost from that place on.
+        - **Search:** requests stay small, but the index only knows what was true at its last update.
+        - **Call a tool:** your code gets the value at that moment, but it takes an extra round.
+
+        So look at size, cost and **freshness** (how quickly the information goes out of date). In September 2024, Anthropic's advice was to send everything below 200,000 tokens. Today, most models hold 1,000,000.
+      try_it: "Read the gym's case and click a sentence that decides. Then change one fact at a time and watch which answer is best."
+      opener: "Look at the gym's case. Which fact would change your choice, and which one wouldn't?"
+      starters:
+        - "How do I know if my documents fit?"
+        - "How often should I update a search index?"
+        - "Can I use a search and a tool together?"
+
+checked_facts:
+  - id: not_found_is_prompt_instruction
+    wrong_belief: "The Messages API has a setting that makes Claude reply \"not found\" when the documents don't hold the answer."
+    fact: "\"Not found\" is an instruction in your request, not an API setting: put the documents above the question, tell Claude to use only them and not its general knowledge, and allow it to say that they don't hold the answer."
+    sources:
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+      - "platform/claude-prompting-best-practices#long-context-prompting"
+    official_url: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+    steps:
+      - beat_1_only_these_documents
+  - id: citations_setting_and_schema_limit
+    wrong_belief: "You can turn citations on for just one of the documents in a request, and combine them with a JSON Schema in `output_config.format`."
+    fact: "Citations must be on for every document in a request or for none, and together with `output_config.format` they return a 400 error, so for data with sources ask for one line per field and parse the lines in your code."
+    sources:
+      - "platform/citations#how-citations-work"
+      - "platform/citations#feature-compatibility"
+      - "platform/citations#get-structured-data-with-citations"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/citations"
+    steps:
+      - beat_2_built_in_citations
+  - id: empty_search_vs_failed_search
+    wrong_belief: "A search tool that finds no matching passage should return `is_error: true`, so that Claude knows that nothing matched."
+    fact: "A search that finds nothing has worked, so it returns plain text such as \"No results found.\" and Claude explains the gap to the user, while `is_error: true` says that the tool itself failed."
+    sources:
+      - "platform/search-results#general-best-practices"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/search-results"
+    steps:
+      - beat_3_search_picks_passages
+      - beat_4_send_search_or_look_up

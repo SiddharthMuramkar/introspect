@@ -1,0 +1,60 @@
+asset_id: ccdvf_cleanup_quiz_3
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: concept_check
+title: "Quiz 3: Two open chats"
+check_id: chk_ccdvf_cleanup_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_pick_the_lightest_fix
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Take the chats one at a time. Does the next step need what was said in the chat? Or does the
+  chat hold mostly failed tries?
+prompt_markdown: >-
+  A developer has two chats open in Claude Code. Both have plenty of room. In the first one, she
+  and Claude planned a new price filter for a hotel site and settled many details. Next, they will
+  code it. In the second one, she has corrected the same wrong file name twice, and it's still
+  wrong. What should she do?
+options:
+  - option_id: opt_p4v8k6z2
+    label: "Start a fresh session for both chats"
+  - option_id: opt_f9j3x7w5
+    label: "Go on in the first chat and start a fresh session for the second"
+  - option_id: opt_s6m2c8q4
+    label: "Go on in both chats and correct the file name a third time"
+  - option_id: opt_y5h9t3n7
+    label: "Give the coding to a subagent with a long briefing and start a fresh session for the second"
+server_only:
+  correct_option_ids:
+    - opt_f9j3x7w5
+  per_option_rationales:
+    opt_p4v8k6z2: >
+      The second chat needs it. But the first chat holds all the details of the plan, and
+      there's plenty of room.
+    opt_f9j3x7w5: >
+      Coding needs the details from the plan, so it stays in the first chat. In the second
+      chat, Claude keeps reading two failed tries. A fresh session with one better prompt
+      works best.
+    opt_s6m2c8q4: >
+      The first chat is fine. In the second one, a third correction adds one more try to a
+      chat that already holds two failed ones.
+    opt_y5h9t3n7: >
+      A subagent starts without the chat, and even a long briefing leaves out details that
+      they settled. Steps that share so much belong in one chat.
+  explanation_summary: >
+    Steps of the same job that share many decisions stay in one chat. After two failed
+    corrections, start fresh and put what you learned into one new prompt.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/best-practices"
+      scope_constraint: standard

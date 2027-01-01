@@ -1,0 +1,54 @@
+asset_id: ccdvf_docs_quiz_2_twin
+lesson_id: ccdvf-answer-from-documents
+widget_kind: concept_check
+title: "Twin 2: Delivery Notes at the Mushroom Farm"
+check_id: chk_ccdvf_docs_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_built_in_citations
+twin_of_asset_id: ccdvf_docs_quiz_2
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: nobody needs the source of a value. So the fixed shape of the data
+  wins.
+prompt_markdown: >-
+  A mushroom farm's app reads two delivery notes. Your code saves the values straight into the
+  database, so the reply has to be valid JSON in a fixed shape. Nobody needs to see where a value
+  comes from. Both documents have citations on, and the request also sets `output_config.format`.
+  The API returns a 400 error. What should you change?
+options:
+  - option_id: opt_f8m2t6x4
+    label: "Drop `output_config.format` and have your code read one line per field"
+  - option_id: opt_v5q9d3g7
+    label: "Keep `output_config.format` and move the citations switch to the top"
+  - option_id: opt_p3w7k5c9
+    label: "Drop `output_config.format` and tell Claude to reply with JSON and no other text"
+  - option_id: opt_r6b4n8h2
+    label: "Keep `output_config.format` and switch citations off for both documents"
+server_only:
+  correct_option_ids:
+    - opt_r6b4n8h2
+  per_option_rationales:
+    opt_f8m2t6x4: >-
+      That is for values that need a source. Here, you would lose the fixed shape and get citations
+      that nobody needs.
+    opt_v5q9d3g7: >-
+      There is no such switch at the top. Each document has its own, and the format doesn't work
+      with any of them.
+    opt_p3w7k5c9: >-
+      A sentence in the prompt doesn't guarantee the shape. One missing field can stop the save.
+    opt_r6b4n8h2: >-
+      The format gives your code the fixed shape. Without citations, the two settings no longer
+      clash, and nobody misses the sources.
+  explanation_summary: >-
+    Citations and `output_config.format` can't be used in the same request, so ask which one you
+    need. Here, the code needs a fixed shape and nobody needs a source. Switch citations off for
+    every document.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard
