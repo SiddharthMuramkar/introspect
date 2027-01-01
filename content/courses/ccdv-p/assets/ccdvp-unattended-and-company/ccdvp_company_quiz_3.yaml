@@ -16,18 +16,19 @@ tutor_notes: >
   Ask which skill took the order on Tuesday, and which skill should have taken it. Then ask which of
   the checks looks at both of them.
 prompt_markdown: >-
-  A chain of bakeries shares 14 skills through its own marketplace. Two of them are `order-flour` and
-  `order-cake`. On Monday, `order-flour` gets a new description: "Use for all orders of our shops." The
-  skill has no script. A colleague from another team read all files and agreed, and its own five tests
-  pass. On Tuesday, a shop asks Claude to order 30 cakes, and 30 sacks of flour arrive. Which check would
-  have found this before the release?
+  A chain of bakeries shares 14 skills through its own marketplace. Each skill has five tests. Two
+  of the skills are `order-flour` and `order-cake`. On Monday, `order-flour` gets a new
+  description: "Use for all orders of our shops." The skill has no script. A colleague from
+  another team read all files and agreed, and the tests of `order-flour` pass. On Tuesday, a shop
+  asks Claude to order 30 cakes, and 30 sacks of flour arrive. Which check would have found this
+  before the release?
 options:
   - option_id: opt_b7w3k8qm
-    label: "Run the tests of `order-flour` ten times, and compare the answers"
+    label: "Run the `order-flour` tests with each model"
   - option_id: opt_r4n9d2xc
     label: "Let another team read all files, and search them for strange addresses"
   - option_id: opt_h6y5t7vj
-    label: "Run the tests of the other 13 skills, with the new version installed"
+    label: "Run the old tests of the other 13 skills once more"
   - option_id: opt_p2g8z4sf
     label: "Run its scripts in a sandbox, and look at each address that they call"
 server_only:
@@ -35,14 +36,15 @@ server_only:
     - opt_h6y5t7vj
   per_option_rationales:
     opt_b7w3k8qm: >
-      These tests ask about flour, and for flour the skill works. Ten runs of the same questions don't
-      tell you what happens to a cake order.
+      These tests ask about flour, and for flour the skill works. Each model gets the same
+      questions, and none of them is about a cake.
     opt_r4n9d2xc: >
       Another team did read them, and no data went to a strange address. A reader sees what the
       description says, but it's hard to see which skill Claude will pick out of 14.
     opt_h6y5t7vj: >
-      Claude chooses between all descriptions. A wider one can take requests from another skill, and only
-      a test with the others installed shows it. The tests of `order-cake` would have failed.
+      Claude chooses between all descriptions. A wider one can take requests from another skill,
+      and only a test with the others installed shows it. With the new version next to it, the
+      tests of `order-cake` would have failed.
     opt_p2g8z4sf: >
       This finds a script that sends data to a strange place. Here there is no script. Claude picked the
       wrong skill.

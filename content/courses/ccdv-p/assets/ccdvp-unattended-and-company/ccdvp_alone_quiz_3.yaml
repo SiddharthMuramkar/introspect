@@ -18,23 +18,24 @@ source_refs:
 tutor_notes: >
   Two nights, two kinds of ending. On Monday, no run started, so nothing inside a run could report
   it. On Tuesday, Claude ended its turn normally, so the exit code is 0 and there is no API error.
-  Ask for each addition on which of the two nights it would have run at all, and what it would
-  have seen.
+  The old page stayed online, so it looked fine from outside. Ask for each addition on which of
+  the two nights it would have run at all, and what it would have seen.
 prompt_markdown: >-
-  Every night at two, a server of a weather station starts `claude -p`, which writes the page with
-  tomorrow's weather. On Monday, the server was down at two, so there was no run. On Tuesday, the
-  run ended without an error. Claude wrote, "I'm finished," but there was no new page. Nobody
-  heard about either night. Each addition below sends a message when it finds a problem. Which two
-  would have reported one of these nights each?
+  Every night at two, a server of a weather station starts `claude -p`. Claude writes tomorrow's
+  weather and the date on a page. On Monday, the server was down, so there was no run and no log.
+  On Tuesday, there was a log, and the run ended without an error. Claude wrote, "I'm finished,"
+  but the page still had the old date. The website is on another server, so it showed the old page
+  both times. Nobody heard about either night. Each addition below sends a message when it finds a
+  problem. Which two would have reported one of these nights each?
 options:
   - option_id: opt_h6x9c2t4
     label: "A `StopFailure` hook that sends the error text"
   - option_id: opt_m8w3k5r2
-    label: "A `Stop` hook that looks for the new page"
+    label: "A `Stop` hook that reads the date on the page"
   - option_id: opt_p2v7n4d9
-    label: "A start script that checks the run's exit code"
+    label: "A job elsewhere that checks if the page opens"
   - option_id: opt_y5j3b8q6
-    label: "A job elsewhere that checks if the run started"
+    label: "A job elsewhere that waits for each night's log"
 server_only:
   correct_option_ids:
     - opt_m8w3k5r2
@@ -44,14 +45,14 @@ server_only:
       Claude Code runs this hook after an API error. On Monday there was no run, and on
       Tuesday there was no error.
     opt_m8w3k5r2: >
-      On Tuesday, Claude ended its turn normally, so this hook runs. It looks for the page and
-      doesn't find it.
+      On Tuesday, Claude ended its turn normally, so this hook runs. It finds the old date and
+      sends a message.
     opt_p2v7n4d9: >
-      On Monday, this script didn't run either, because the server was down. On Tuesday, the
-      exit code was 0.
+      The old page opened on both nights, so this job finds no problem. It's right when the
+      website itself may be down.
     opt_y5j3b8q6: >
-      It doesn't need the server that was down. At ten past two, it would have reported
-      Monday.
+      It doesn't need the server that was down. On Monday, no log came, so this job sends a
+      message. On Tuesday, there was a log.
   explanation_summary: >
     Go through the endings one by one. A run that never started can only be noticed from
     outside. And a run without an error can still have done nothing, so look at the result.

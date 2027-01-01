@@ -17,37 +17,40 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Changed fact: there is one place with rules, not two, and the session uses a key from the Claude
-  Console, not the company's login. So the reason that was wrong in Quiz 1 is right here.
+  Console, not the company's login. So the change that was wrong in Quiz 1 is right here. A token
+  from the company's login is a second way in other jobs, but only if the job gives up its key.
 prompt_markdown: >-
-  A print shop keeps its Claude Code rules on the admin page on claude.ai, and nowhere else. They hold
-  on every laptop. A job on the build server also runs Claude Code, with an API key from the Claude
-  Console. The server reaches Anthropic without errors, but the rules don't hold there. What is the
-  reason?
+  A print shop keeps its Claude Code rules on the admin page on claude.ai, and nowhere else. They
+  hold on every laptop. A job on the build server also runs Claude Code, with an API key from the
+  Claude Console. The job has to use this key, because the office checks its costs there. The
+  server reaches Anthropic without errors, but the rules don't hold in this job. Which change
+  makes them hold?
 options:
   - option_id: opt_w6b2n8ft
-    label: "Claude Code found rules in two places and used only one of them"
+    label: "Write a rule for the server on the admin page"
   - option_id: opt_y9r5h3cm
-    label: "The repository has settings of its own, which come before the rules"
+    label: "Let the job use a token from the company's own account"
   - option_id: opt_k4v7j2xq
-    label: "The key belongs to another organization than the one with the rules"
+    label: "Write the admin page's rules into a file on the server"
   - option_id: opt_d8p3g6zs
-    label: "The fetch of the rules failed, so Claude Code started without them"
+    label: "Stop Claude Code when it can't fetch the rules"
 server_only:
   correct_option_ids:
     - opt_k4v7j2xq
   per_option_rationales:
     opt_w6b2n8ft: >
-      There is only one place with rules here, the admin page. So nothing was skipped.
+      The job gets no rules from this admin page, so it doesn't get a new one either. Its key
+      belongs to another organization.
     opt_y9r5h3cm: >
-      Managed settings come before the settings in a repository. If the rules had arrived, they would
-      win.
+      This is right for a job that can give up its key. But this job has to use the key, and
+      then Claude Code takes the key and not the token.
     opt_k4v7j2xq: >
-      A session gets the rules of the organization that owns its key. The Claude Console is a separate
-      organization from the company's claude.ai account. A managed settings file on the server brings the
-      rules there.
+      A session gets the rules of the organization that owns its key. The Claude Console is a
+      separate organization from the company's claude.ai account. So the job needs the rules
+      from a managed settings file on its own computer.
     opt_d8p3g6zs: >
-      That can happen, but here the server reaches Anthropic without errors. Claude Code asks for the
-      rules of the organization that owns the key, and that isn't the one with the rules.
+      The server reaches Anthropic, so no fetch failed. And this setting can only stop a
+      session. It doesn't bring the rules of another organization.
   explanation_summary: >
     Rules from the admin page follow the company's login. A job with a key from the Claude Console needs
     them from a file on its own computer.

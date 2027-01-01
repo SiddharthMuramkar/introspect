@@ -16,38 +16,40 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Ask what `(remote)` in the line from `/status` means, and how many places hold rules for these
-  laptops. Don't say before the answer that the file is skipped.
+  laptops. Then ask for each change which place it touches, and if Claude Code uses this place.
+  Don't say before the answer that the file is skipped.
 prompt_markdown: >-
-  A shipyard keeps its Claude Code rules on the admin page on claude.ai. IT wants one more rule for
-  the payroll team: Claude must not read the folder `salaries/`. So IT puts a managed settings file
-  with this rule on the team's laptops. All of them log in with the shipyard's claude.ai account. But
-  Claude reads the folder. `/status` says `Enterprise managed settings (remote)`. What is the reason?
+  A shipyard keeps its Claude Code rules on the admin page on claude.ai. IT wants one more rule
+  for the payroll team: Claude must not read the folder `salaries/`. Only this team's laptops have
+  the folder, so IT puts a managed settings file with the rule on them. Everybody on the team logs
+  in with the shipyard's claude.ai account. But Claude reads the folder. `/status` says
+  `Enterprise managed settings (remote)`. Which change makes the new rule hold?
 options:
   - option_id: opt_t5x8k3wn
-    label: "The laptops belong to another organization than the one with the rules"
+    label: "Write the admin page's rules into the file, too"
   - option_id: opt_c2g7q9vb
-    label: "Claude Code found rules in two places and used only one of them"
+    label: "Write the file's rule on the admin page, too"
   - option_id: opt_m8d4y6hr
-    label: "The developers have settings of their own, which come before the file"
+    label: "Log in with the company's account again"
   - option_id: opt_j3z9f5pk
-    label: "The file wasn't valid JSON, so Claude Code started without it"
+    label: "Stop Claude Code when it can't fetch the rules"
 server_only:
   correct_option_ids:
     - opt_c2g7q9vb
   per_option_rationales:
     opt_t5x8k3wn: >
-      They log in with the shipyard's account, and `(remote)` shows that the rules from the admin page
-      arrived. So it's the right organization.
+      The file then has all rules, but Claude Code still doesn't use them. By default, only the
+      highest place counts, and the admin page is above the file.
     opt_c2g7q9vb: >
-      `(remote)` means the rules from the admin page. By default, only the highest place counts, and the
-      admin page is above the file. IT can add the rule to the others on the admin page, or turn on
-      merging.
+      `(remote)` means the rules from the admin page. By default, only the highest place counts,
+      and the admin page is above the file. On the admin page, the new rule counts like the
+      others. IT could also turn on merging, so that both places count.
     opt_m8d4y6hr: >
-      It's the other way round: managed settings come before the files of a developer. And a developer's
-      file can't remove a managed rule that forbids something.
+      The team uses this account already, and `(remote)` shows that the rules from the admin
+      page arrived. The new rule isn't one of them.
     opt_j3z9f5pk: >
-      If a managed settings file isn't valid JSON, Claude Code refuses to start. Here it started, and
-      `/status` named another place.
+      This helps when the rules don't arrive. Here they arrived, as `(remote)` shows. But the
+      new rule is only in the file.
   explanation_summary: >
     Rules in two places aren't added together by default. `/status` names the place that counts, so look
     there before you change the rule itself.

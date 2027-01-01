@@ -1,7 +1,7 @@
 asset_id: ccdvp_alone_quiz_1
 lesson_id: ccdvp-leave-a-run-alone
 widget_kind: concept_check
-title: "Quiz 1: The climbing hall's pull requests"
+title: "Quiz 1: The climbing hall's booking page"
 check_id: chk_ccdvp_alone_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_what_starts_it
@@ -15,47 +15,52 @@ source_refs:
     ref_value: "claude-code/routines"
     scope_constraint: standard
 tutor_notes: >
-  Ten minutes is the deciding fact, and that the laptops are closed. A cloud task with a schedule
-  starts at most once an hour. A goal that is met ends, and nothing starts it again for the next
-  pull request. Ask how long a new pull request waits in each plan, on a Sunday evening.
+  Two facts decide: ten minutes, and who hears about a crash. The hall's own server knows first,
+  GitHub never does, and the laptops are closed. A cloud task with a schedule starts at most once
+  an hour. Ask who or what notices a crash at 9 p.m. in each plan, and how long it then takes
+  until Claude starts.
 prompt_markdown: >-
-  A climbing hall's three developers write code when they have time, often late on Sunday. They
-  open a pull request and close their laptops. Claude should write a first comment within ten
-  minutes. What should do this work?
+  The booking page of a climbing hall runs on the hall's own server. When the page crashes, this
+  server saves the error. Within ten minutes, Claude should start to look for the cause in the
+  code. The code is on GitHub, but GitHub doesn't hear about a crash. Most crashes come in the
+  evening, when the three developers have closed their laptops. What should do this work?
 options:
   - option_id: opt_c7w2m9k4
     label: "A task in the cloud that starts once an hour"
   - option_id: opt_y6d4h2v8
     label: "A session on a laptop that looks every two minutes"
   - option_id: opt_n3x8r5t6
-    label: "A task in the cloud that starts on a GitHub event"
+    label: "A task in the cloud that their own server starts"
   - option_id: opt_k9p5z3b7
-    label: "A session on a laptop that works until a goal is met"
+    label: "A task in the cloud that starts on a GitHub event"
 server_only:
   correct_option_ids:
     - opt_n3x8r5t6
   per_option_rationales:
     opt_c7w2m9k4: >
-      A pull request that is opened at 8:05 p.m. may wait until 9:00. And a cloud task can't
-      run on a schedule more often than once an hour.
+      A page that crashes at 8:05 p.m. may wait until 9:00. And a cloud task can't run on a
+      schedule more often than once an hour.
     opt_y6d4h2v8: >
       Every two minutes is fast enough, but the session needs the laptop. When it's closed,
       nobody looks.
     opt_n3x8r5t6: >
-      The new pull request is the event. It starts the run within minutes, and no laptop has
-      to be open.
+      The crash is the event, and the server hears about it first. It sends a request with the
+      error text, and the task starts. No laptop has to be open.
     opt_k9p5z3b7: >
-      It needs the laptop, too. And when each pull request has a comment, the goal is met.
-      Nothing starts the session again for the next one.
+      This is right when something happens on GitHub, for example a new pull request. A crash
+      isn't such an event, so the task wouldn't start.
   explanation_summary: >
-    If something must be answered fast, let the event start the run. And choose a place that is
-    awake when the event comes.
+    If something must be answered fast, let the event start the run. So ask who hears about the
+    event first. And choose a place that is awake when it comes.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "claude-code/scheduled-tasks#compare-scheduling-options"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "claude-code/routines#automate-work-with-scheduled-tasks"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/routines#add-an-api-trigger"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "claude-code/routines#add-a-github-trigger"
