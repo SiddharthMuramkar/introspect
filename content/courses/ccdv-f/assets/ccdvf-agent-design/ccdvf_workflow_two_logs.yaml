@@ -46,7 +46,7 @@ options:
   - option_id: opt_f3w8k2m6
     label: "Fern, because it looked for a van that didn't exist, and code never does that"
   - option_id: opt_r6t9x4b7
-    label: "Moss, because it needed one more call on Tuesday, and a workflow can't do that"
+    label: "Moss, because it made four calls on Tuesday, and a workflow can't make that many"
   - option_id: opt_m2v5h8q3
     label: "Moss, because it went on with other tools after a different result"
   - option_id: opt_c7n4z9d5
