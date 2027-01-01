@@ -1,0 +1,53 @@
+asset_id: ccarp_check_judge_quiz_3_twin
+lesson_id: ccarp-check-the-judge
+widget_kind: concept_check
+title: "Twin 3: The Escape Room's New Prompt"
+check_id: chk_ccarp_check_judge_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_who_moved
+twin_of_asset_id: ccarp_check_judge_quiz_3
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: today's judge has already marked the saved replies, and their score didn't
+  move. So the judge is cleared, and the new prompt is the change that is left.
+prompt_markdown: >-
+  An escape room's chat had a score of 90% last week. On Monday, the team gave the chat a new
+  prompt and changed the judge to a newer model. The test questions are the same as before. Now
+  the score is 81%. On Tuesday, the new judge marked last week's saved replies, and they got 90%,
+  as before. What should the team do next?
+options:
+  - option_id: opt_s8k4p7xf
+    label: "Run the test again with twice as many questions"
+  - option_id: opt_a5w6j3nt
+    label: "Let today's judge mark today's replies again, and take the average of both scores"
+  - option_id: opt_e9z2r8qc
+    label: "Let today's judge mark the replies that were saved last week"
+  - option_id: opt_m7h5g4vd
+    label: "Read the new prompt, and look for the line that made the replies worse"
+server_only:
+  correct_option_ids:
+    - opt_m7h5g4vd
+  per_option_rationales:
+    opt_s8k4p7xf: "The questions are the same as before, and the score fell by 9 points. A more exact number doesn't tell you why."
+    opt_a5w6j3nt: "The saved replies show that this judge marks as the old one did. Marking today's replies again doesn't say why they got worse."
+    opt_e9z2r8qc: "This was Tuesday's test, and the saved replies got their 90% again. So the judge didn't move."
+    opt_m7h5g4vd: "The saved replies clear the judge, and the questions are the same. So the replies got worse, and the new prompt is the change that is left."
+  explanation_summary: >-
+    Go through the suspects. The judge gives the saved replies the same score, so it didn't
+    move. The questions are the same. What is left is the new prompt. Now it makes sense to read
+    it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-strong-safety-evaluations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

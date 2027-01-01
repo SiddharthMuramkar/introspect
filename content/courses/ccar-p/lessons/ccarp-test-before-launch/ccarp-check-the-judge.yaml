@@ -1,0 +1,237 @@
+lesson_id: ccarp-check-the-judge
+topic_id: ccarp-test-before-launch
+title: "LLM-as-judge: human labels, unfair habits and judge drift"
+learner_title: "Catch a judge that plays favorites"
+slug: ccarp-check-the-judge
+display_order: 3
+is_lab: false
+learning_goal: >
+  Check a Claude judge against labels that people gave without seeing its marks, find out from the
+  numbers which habit makes it unfair, choose the repair that fits this habit, and tell a judge
+  that moved from an app that got worse.
+summary: >
+  Covers blind human labels and chance-corrected agreement, narrow yes-or-no rubrics with the
+  reference text, false passes and an advisory judge, position bias, verbosity bias and
+  self-preference with a repair for each, and judge drift.
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-define-outcomes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-alignment/bloom-auto-evals"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_check_judge_labels_walk
+  - ccarp_check_judge_bias_lab
+  - ccarp_check_judge_fault_check
+  - ccarp_check_judge_drift_lab
+
+quiz_asset_ids:
+  - ccarp_check_judge_quiz_1
+  - ccarp_check_judge_quiz_2
+  - ccarp_check_judge_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_blind_human_labels
+    title: "Blind human labels and agreement beyond luck"
+    target_concept: >
+      People label a sample without seeing the judge's marks, and they agree with each other first.
+      Raw agreement misleads when most answers are good, so take away the agreement that luck gives
+      (chance-corrected agreement, such as Cohen's kappa) and count false passes and false fails.
+      A narrow yes-or-no rubric with the reference text and an "unknown" mark closes the gap. A
+      judge that fails the check only advises until it passes on new labels.
+    exam_traps:
+      - "Trusting labels from people who saw the judge's marks first"
+      - "Reading 88% agreement as proof when 88% of the answers are good anyway"
+      - "Testing a repaired rubric on the same labels that it was repaired for"
+    check_goal: >
+      Learner makes three decisions about the parcel firm's judge and sees what each one hides or
+      shows. Don't point to the sheet with the judge's marks, or name the right choice, before they
+      decide.
+    asset_ids:
+      - ccarp_check_judge_labels_walk
+    pinned_source_refs:
+      - "anthropic-research/building-strong-safety-evaluations#carefully-calibrate-your-grader"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+    learner:
+      title: "Compare the judge with people"
+      explain: |
+        In **LLM-as-judge**, Claude marks the answers of another Claude call. Before you trust its marks, compare them with marks from people, called **human labels**.
+
+        But high agreement can fool you. Of 100 replies, 88 are good and 12 are bad. A judge that passes every reply agrees with people on 88. And it found no bad reply!
+
+        Here luck alone would give 88 too, so this judge is no better than luck. A number that takes luck away is called **chance-corrected agreement**. One such number is *Cohen's kappa*.
+
+        The judge's questions and rules are its **rubric**. A parcel firm wrote one for its support replies. Now it checks the judge on 50 of them.
+      try_it: "Make the three decisions below. Each time, pick one and click **Choose**. Then read what it does to the numbers."
+      opener: "For each decision, ask two questions: where does this number come from, and what could it hide?"
+      starters:
+        - "What does Cohen's kappa tell me?"
+        - "How many replies should people mark?"
+        - "Should the judge explain its marks?"
+
+  - beat_id: beat_2_three_unfair_habits
+    title: "Position bias, verbosity bias, self-preference and chance"
+    target_concept: >
+      A judge that compares two answers can prefer the first place (position bias), the longer text
+      (verbosity bias) or text from its own model (self-preference), even in a fresh call. Each
+      habit needs its own repair: both orders, a rubric in which length earns nothing, a different
+      model as the judge. More votes from the same judge only settle a close pair.
+    exam_traps:
+      - "Asking the same judge three times to remove a habit"
+      - "Expecting one repair to remove all three habits"
+      - "Relying on a random order when one single pair has to be right"
+    check_goal: >
+      Learner finds out which change repairs which pair. Don't match a habit with its repair before
+      they have run it.
+    asset_ids:
+      - ccarp_check_judge_bias_lab
+    pinned_source_refs:
+      - "anthropic-research/building-strong-safety-evaluations#carefully-calibrate-your-grader"
+    learner:
+      title: "Three unfair habits, and plain chance"
+      explain: |
+        A judge can also compare two answers and pick the better one. A travel site does this with its trip descriptions. But judges have unfair habits:
+
+        - **Position bias**: the judge prefers an answer because of its place, often the first one.
+        - **Verbosity bias**: it prefers the longer answer.
+        - **Self-preference**: it prefers text from its own model. A fresh call with an empty history doesn't stop this.
+
+        And sometimes it's only chance. When two texts are almost equally good, the winner can change from one run to the next.
+
+        People have already compared the four pairs below. So far, you can't trust the judge on any of them.
+      try_it: "Which one change would you trust most? Tick it, pick a guess and click **Run**. Then find the change that each pair needs."
+      opener: "Take the four pairs one at a time. What made the judge pick this text, and what would take that reason away?"
+      starters:
+        - "Do people have these habits too?"
+        - "When should a judge compare two answers?"
+        - "Why would a judge like its own text?"
+
+  - beat_id: beat_3_name_the_fault
+    title: "Naming the bias from the numbers"
+    target_concept: >
+      A habit shows when the same pairs run again with one thing changed: the places, the length or
+      the judge. If the winners move with the change, this thing decided. Then choose the repair
+      for this habit, and compare the repaired judge with people's labels again.
+    exam_traps:
+      - "Adding more test cases to a judge with a habit"
+      - "Changing the app's texts to suit an unfair judge"
+      - "Trusting a fair total when a single pair has to be right"
+    check_goal: >
+      Learner reads the table, sees that the first place wins in both runs, and picks the repair.
+      Don't name the habit or the repair before they answer.
+    asset_ids:
+      - ccarp_check_judge_fault_check
+    pinned_source_refs:
+      - "anthropic-research/building-strong-safety-evaluations#carefully-calibrate-your-grader"
+    learner:
+      title: "Read the habit from the numbers"
+      explain: |
+        One verdict never shows a habit. To find one, keep the same pairs, change one thing, and count the wins again. You can:
+
+        - swap the two places,
+        - cut the longer text to the length of the other one,
+        - let a different model be the judge.
+
+        With a fair judge, nearly the same texts win again. If the winners move with your change, then this thing decided, not the quality.
+
+        The travel site now has two prompts, A and B. Both wrote a description for the same 100 trips, so there are 100 pairs. The judge compared all of them twice. In the second run, the team changed only who was shown first.
+      try_it: "Read both lines of the table. Ask what a fair judge would have done in the second run. Then pick one and click **Check answer**."
+      opener: "Start with one number in the table. What should have happened to it in the second run?"
+      starters:
+        - "How big must a change be to matter?"
+        - "How do I check if length decides?"
+        - "Can a judge have two habits at once?"
+
+  - beat_id: beat_4_who_moved
+    title: "Judge drift or a worse app"
+    target_concept: >
+      Judge drift means that the judge's marks move although the answers didn't. A full model ID
+      keeps naming the same model, so look for an edited rubric, a changed model or an alias. Saved
+      answers show who moved: if their marks fall, it's the judge. Don't change the judge and the
+      app at once, and test a new judge on people's labels first.
+    exam_traps:
+      - "Repairing the app before anybody checked if the judge moved"
+      - "Comparing two scores that come from different questions"
+      - "Changing the judge's model and the app on the same day"
+    check_goal: >
+      Learner finds the fact that shows if the judge moved, then sees how each changed fact moves
+      the best first step. Don't name the saved replies as the test before they click.
+    asset_ids:
+      - ccarp_check_judge_drift_lab
+    pinned_source_refs:
+      - "anthropic-research/building-strong-safety-evaluations#carefully-calibrate-your-grader"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
+      - "platform/model-ids-and-versions#before-the-46-generation"
+      - "platform/model-ids-and-versions#model-weights-versus-serving-infrastructure"
+    learner:
+      title: "Who moved: the app or the judge?"
+      explain: |
+        One day, the score falls. Did the app get worse? Or does the judge mark differently now? When the judge's marks move although the answers didn't, this is **judge drift**.
+
+        The judge is a Claude call, so somebody can edit its rubric or change its model. A full model ID, such as `claude-sonnet-5-6`, keeps naming the same model. But the 4.5 models also have short names, such as `claude-haiku-4-5`. Such a name is an **alias**: it points to the newest dated version.
+
+        So test a new judge on people's labels first. And don't change it on the same day as the app.
+
+        A gas company's judge gave 88% last month. Today it gives 79%.
+      try_it: "Answer the first question. Then change one fact at a time, and watch which answer is best."
+      opener: "The app and the judge can both move the score. Which fact in this case could only be about one of them?"
+      starters:
+        - "How do I see which model my judge uses?"
+        - "How often should I check the judge again?"
+        - "What if I have to replace the judge's model?"
+
+checked_facts:
+  - id: people_label_without_the_judges_marks
+    wrong_belief: "People can check a judge by reading its marks and correcting the wrong ones."
+    fact: "Before you trust a judge, let people mark a sample without seeing its marks, correct the agreement for luck, and compare it with how well the people agree with each other."
+    sources:
+      - "anthropic-research/building-strong-safety-evaluations#carefully-calibrate-your-grader"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+    official_url: "https://www.anthropic.com/research/building-strong-safety-evaluations"
+    steps:
+      - beat_1_blind_human_labels
+      - beat_4_who_moved
+  - id: each_judge_habit_has_its_own_check
+    wrong_belief: "Asking the same judge three times removes its bias."
+    fact: "Model judges favor longer answers, the first answer they see in a pair and text from their own model, so check if scores follow length, run each pair again with the places swapped, and consider a different model as the judge."
+    sources:
+      - "anthropic-research/building-strong-safety-evaluations#carefully-calibrate-your-grader"
+    official_url: "https://www.anthropic.com/research/building-strong-safety-evaluations"
+    steps:
+      - beat_2_three_unfair_habits
+      - beat_3_name_the_fault
+  - id: full_model_id_keeps_the_same_judge
+    wrong_belief: "Claude changes silently under the same full model ID, so a judge drifts by itself."
+    fact: "A full Claude model ID keeps naming the same model, although updates to the serving setup can cause minor differences, so when a judge's marks on saved answers clearly move, look for a changed model, alias or rubric."
+    sources:
+      - "platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
+      - "platform/model-ids-and-versions#before-the-46-generation"
+      - "platform/model-ids-and-versions#model-weights-versus-serving-infrastructure"
+      - "anthropic-research/building-strong-safety-evaluations#carefully-calibrate-your-grader"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions"
+    steps:
+      - beat_4_who_moved

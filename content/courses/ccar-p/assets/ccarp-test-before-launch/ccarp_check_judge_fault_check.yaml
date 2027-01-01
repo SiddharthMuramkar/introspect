@@ -1,0 +1,53 @@
+asset_id: ccarp_check_judge_fault_check
+lesson_id: ccarp-check-the-judge
+widget_kind: concept_check
+title: "Quick check: The Same 100 Pairs, Twice"
+check_id: chk_ccarp_check_judge_fault_check
+check_kind: single_choice
+covers_beat_id: beat_3_name_the_fault
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. The first place won 71 times in the first run and 66 times in the second. Nothing
+  else changed, so this is position bias. Over both runs, B won 71 + 34 = 105 of 200, so the prompts
+  are about equal. Help with one line of the table at a time. Don't name the habit or the repair
+  before the Learner answers.
+prompt_markdown: >-
+  The travel site wants to release the better prompt. The table shows how often the texts of each
+  prompt won. What should the team do next?
+code_language: markdown
+code_snippet: |
+  | Run | Shown first | A wins | B wins |
+  | --- | ----------- | ------ | ------ |
+  | 1   | B           | 29     | 71     |
+  | 2   | A           | 66     | 34     |
+options:
+  - option_id: opt_m4t8r2kd
+    label: "Run 300 more trips, because 100 pairs are too few to be sure"
+  - option_id: opt_w7c3x9hb
+    label: "Ask the judge three times about each pair, and take the majority of its votes"
+  - option_id: opt_f5n2j6qz
+    label: "Count a win if it holds in both orders, and call the other pairs equal"
+  - option_id: opt_s9k4v7pg
+    label: "Cut B's texts to the length of A's, and compare the pairs again"
+server_only:
+  correct_option_ids:
+    - opt_f5n2j6qz
+  per_option_rationales:
+    opt_m4t8r2kd: "The first place would win most of the new pairs too. More pairs make the number more exact, but they don't make the judge fair."
+    opt_w7c3x9hb: "Votes help when chance decides. Here the first place wins 71 and 66 times, and that's no chance. The judge would repeat it three times."
+    opt_f5n2j6qz: "The first place wins most pairs in both runs: 71 for B, then 66 for A. That's position bias. When a win must hold in both orders, the place can't decide."
+    opt_s9k4v7pg: "Both runs used the same texts, with the same length. So length can't explain why B fell from 71 wins to 34. And you would change your app to please an unfair judge."
+  explanation_summary: >
+    Only the places changed, and the winners changed with them: position bias. Count both runs
+    together, and B wins 105 of 200. So the two prompts are about equally good. A random order would
+    make such totals fair too, but not a single pair. After the repair, compare the judge with
+    people's labels again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-strong-safety-evaluations"
+      scope_constraint: standard

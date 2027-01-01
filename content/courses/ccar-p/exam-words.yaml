@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -46,32 +46,32 @@ entries: []
   #test-what-matters#   step_number: 3
   #test-what-matters#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #check-the-judge# - id: ccarp-word-judge-drift
-  #check-the-judge#   word: "judge drift"
-  #check-the-judge#   plain_sentence: "The judge's marks move although the answers didn't."
-  #check-the-judge#   lesson_id: ccarp-check-the-judge
-  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
-  #check-the-judge#   beat_id: beat_4_who_moved
-  #check-the-judge#   step_number: 4
-  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+  - id: ccarp-word-judge-drift
+    word: "judge drift"
+    plain_sentence: "The judge's marks move although the answers didn't."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_4_who_moved
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
 
-  #check-the-judge# - id: ccarp-word-llm-as-judge
-  #check-the-judge#   word: "LLM-as-judge"
-  #check-the-judge#   plain_sentence: "Claude marks the answers of another Claude call."
-  #check-the-judge#   lesson_id: ccarp-check-the-judge
-  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
-  #check-the-judge#   beat_id: beat_1_blind_human_labels
-  #check-the-judge#   step_number: 1
-  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+  - id: ccarp-word-llm-as-judge
+    word: "LLM-as-judge"
+    plain_sentence: "Claude marks the answers of another Claude call."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_1_blind_human_labels
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
 
-  #check-the-judge# - id: ccarp-word-position-bias
-  #check-the-judge#   word: "position bias"
-  #check-the-judge#   plain_sentence: "The judge prefers an answer because of its place."
-  #check-the-judge#   lesson_id: ccarp-check-the-judge
-  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
-  #check-the-judge#   beat_id: beat_2_three_unfair_habits
-  #check-the-judge#   step_number: 2
-  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+  - id: ccarp-word-position-bias
+    word: "position bias"
+    plain_sentence: "The judge prefers an answer because of its place."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_2_three_unfair_habits
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
 
   #compare-two-versions# - id: ccarp-word-regression
   #compare-two-versions#   word: "regression"
@@ -100,14 +100,14 @@ entries: []
   #compare-two-versions#   step_number: 2
   #compare-two-versions#   doc_url: https://code.claude.com/docs/en/eval-builder
 
-  #check-the-judge# - id: ccarp-word-self-preference
-  #check-the-judge#   word: "self-preference"
-  #check-the-judge#   plain_sentence: "The judge prefers text from its own model."
-  #check-the-judge#   lesson_id: ccarp-check-the-judge
-  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
-  #check-the-judge#   beat_id: beat_2_three_unfair_habits
-  #check-the-judge#   step_number: 2
-  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+  - id: ccarp-word-self-preference
+    word: "self-preference"
+    plain_sentence: "The judge prefers text from its own model."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_2_three_unfair_habits
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
 
   #test-what-matters# - id: ccarp-word-success-criterion
   #test-what-matters#   word: "success criterion"
@@ -127,14 +127,14 @@ entries: []
   #compare-two-versions#   step_number: 3
   #compare-two-versions#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #check-the-judge# - id: ccarp-word-verbosity-bias
-  #check-the-judge#   word: "verbosity bias"
-  #check-the-judge#   plain_sentence: "The judge prefers the longer answer."
-  #check-the-judge#   lesson_id: ccarp-check-the-judge
-  #check-the-judge#   lesson_title: "Catch a judge that plays favorites"
-  #check-the-judge#   beat_id: beat_2_three_unfair_habits
-  #check-the-judge#   step_number: 2
-  #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+  - id: ccarp-word-verbosity-bias
+    word: "verbosity bias"
+    plain_sentence: "The judge prefers the longer answer."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_2_three_unfair_habits
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)

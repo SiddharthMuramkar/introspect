@@ -1,0 +1,53 @@
+asset_id: ccarp_check_judge_quiz_1
+lesson_id: ccarp-check-the-judge
+widget_kind: concept_check
+title: "Quiz 1: The Tree Nursery's 96%"
+check_id: chk_ccarp_check_judge_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_blind_human_labels
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The experts read the judge's mark next to each reply, so their 96% isn't independent. Let the
+  Learner ask what the experts saw before they made up their mind. The rubric can wait until the
+  labels are sound.
+prompt_markdown: >-
+  A tree nursery lets Claude judge its chat replies about plants. To check the judge, two experts
+  read its report. It shows 100 replies, each one with the judge's mark. The experts changed a
+  mark when they found it wrong, and they changed four. Now the manager says, "The judge is right
+  96% of the time." What should the team do first?
+options:
+  - option_id: opt_v6h3m8tc
+    label: "Let a different model mark these replies too, and compare the two judges' marks"
+  - option_id: opt_k2w9f4xr
+    label: "Ask the judge three times about each reply, and take the majority"
+  - option_id: opt_b7q5z3nj
+    label: "Say in the rubric what counts in the replies where the marks differ"
+  - option_id: opt_d8p4s6gy
+    label: "Let both experts mark other replies with the judge's marks hidden from them"
+server_only:
+  correct_option_ids:
+    - opt_d8p4s6gy
+  per_option_rationales:
+    opt_v6h3m8tc: "Two judges can make the same mistake. To know if a judge is right, you need marks from people who didn't follow it."
+    opt_k2w9f4xr: "This shows how steady the judge is. A steady judge can still be wrong."
+    opt_b7q5z3nj: "Those four replies may need a clearer rule later. But nobody knows yet if the other 96 marks are right, because the experts read each reply with the judge's mark beside it."
+    opt_d8p4s6gy: "The experts saw the judge's mark before they made up their mind, and people often keep a mark that is already there. Marks made without it show how often the judge is really right."
+  explanation_summary: >-
+    This 96% says how often the experts left a mark as it was. It doesn't say how often they
+    would have given the same one. So let people mark a sample blind. Compare them with each
+    other first, and then with the judge.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-strong-safety-evaluations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
