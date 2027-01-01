@@ -295,8 +295,8 @@ describe("Step 4 and the quiz", () => {
   it.each([
     [
       "ccdvp_contain_quiz_1",
-      /Switch one feature off/,
-      /to another model that you have tested/,
+      /leave the day of each delivery open/,
+      /to your second model/,
     ],
     ["ccdvp_contain_quiz_2", /to your second model/, /Bring back the prompt/],
     [

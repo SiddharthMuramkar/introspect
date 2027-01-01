@@ -30,21 +30,21 @@ code_snippet: |
   18:50   nobody can say how long this will last
 options:
   - option_id: opt_n6k2t8rx
-    label: "Go back to the version that was live before the last release"
+    label: "Bring back the prompt from before the release, and leave the model as it is"
   - option_id: opt_w1j7f4vb
-    label: "Switch one feature off, and say so in the chat"
+    label: "Go on selling tickets in the chat, and leave the tips for films out of it"
   - option_id: opt_s8y4q6gz
-    label: "Send all calls to another model that you have tested"
+    label: "Move the whole chat to your second model, and leave the main one for later"
   - option_id: opt_c5p9m3hd
-    label: "Let the staff answer all customers for now"
+    label: "Let the staff answer questions about seats, and leave the rest to Claude"
 server_only:
   correct_option_ids:
     - opt_s8y4q6gz
   per_option_rationales:
     opt_n6k2t8rx: "It looks like your release, because the times are so close. But yesterday's prompt gets a 529 too, so going back changes nothing."
-    opt_w1j7f4vb: "No single feature is at fault here. Every call to the main model fails, so the chat would still answer nobody."
+    opt_w1j7f4vb: "No single feature is at fault here. Every call to the main model fails, so the chat can't sell a ticket either."
     opt_s8y4q6gz: "The main model is overloaded, and the second one answers. Your own code makes this switch, and you can go back at any time."
-    opt_c5p9m3hd: "Then the staff answer the phone all evening, although a tested model is ready. A smaller move is enough."
+    opt_c5p9m3hd: "The rest would still get no answer, because every call to the main model fails. A tested model is ready, and it can take all the questions."
   explanation_summary: >-
     One fact decides: the calls fail with a 529, whichever prompt they use. So the release was just a
     coincidence. If the calls worked, no release came just before and one tool gave wrong results,
