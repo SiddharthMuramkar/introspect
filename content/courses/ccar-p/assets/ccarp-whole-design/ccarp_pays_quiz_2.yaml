@@ -55,8 +55,9 @@ server_only:
     opt_s4f3z7pg: >
       It has the most right answers, and it breaks both ceilings: 80 seconds and $4,000.
   explanation_summary: >
-    Check each ceiling with the slowest case. One call and two calls are left, and only then does the
-    goal decide between them. The agent's better score doesn't count, because a ceiling isn't weighed
+    The contract promises 10 seconds for each answer, so check the slowest one. One call and two calls
+    are left, and only then does the goal decide between them. The agent's better score doesn't count,
+    because a ceiling isn't weighed
     against anything.
   grading_source_refs:
     - ref_type: doc_slug

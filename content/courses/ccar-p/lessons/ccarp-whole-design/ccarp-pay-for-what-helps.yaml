@@ -88,11 +88,11 @@ teaching_beats:
         Behind a wish there is often a goal that the business has named, such as less staff time or lower cost. This is a **value pillar**. To check it, turn it into one number with three parts:
 
         - **What you count**, for example minutes, dollars or mistakes for each case.
-        - **The start**: where you are today. Measure this *baseline* before you build. Afterwards, it's too late.
+        - **The start**: where you are today. Measure this *baseline* before you build. Afterwards, it's hard to find out.
         - **The target**: where you want to be, and by when.
 
-        Not every number with a start and a target will do. So ask: if only this number changes, does the company notice?
-      try_it: "Read the four lines of the plan. Pick the one that tells the director if the project paid off, and click **Check answer**."
+        Not every such number will do. So ask: if only this number changes, does the company get what it wanted?
+      try_it: "Read the four lines of the plan. Pick the one that tells the director if the office works more efficiently, and click **Check answer**."
       opener: "Take the four lines one by one. If this line came true and nothing else changed, what would be different in the office?"
       starters:
         - "What if nobody measured the start?"
@@ -102,10 +102,11 @@ teaching_beats:
   - beat_id: beat_2_ceiling_or_wish
     title: "SLA ceilings, cost ceilings and solution cost"
     target_concept: >
-      A ceiling removes a design, even one that is better in all other ways, and it is checked with
-      the slowest case, retries included. A wish is weighed, not used to remove a design. What is
-      left is compared by solution cost: Claude's bill with failed tries plus staff time, divided by
-      the finished cases.
+      A ceiling removes a design, even one that is better in all other ways. If the agreement
+      promises it for each case, it is checked with the slowest one, retries included. An agreement
+      can also name a share, such as 95% of the answers. A wish is weighed, not used to remove a
+      design. What is left is compared by solution cost: Claude's bill with failed tries, plus staff
+      time and other costs of wrong results, divided by the finished cases.
     exam_traps:
       - "Checking a ceiling with the usual wait instead of the slowest one"
       - "Treating an ideal number as a hard limit"
@@ -130,7 +131,8 @@ teaching_beats:
 
         ```text
         solution cost = (Claude's bill, failed tries included
-                         + staff time for wrong results)
+                         + staff time and other costs
+                           of wrong results)
                         ÷ finished cases
         ```
       try_it: "Make three decisions for a locksmith. After each one, look at which designs are still on the list."
@@ -175,11 +177,11 @@ teaching_beats:
         Designs can be far apart. In Anthropic's own data, an agent uses about 4 times as many tokens as a chat, and a team of agents about 15 times as many. A batch costs half, but it can take up to 24 hours.
 
         Your boss will also ask about the other designs. So have one reason ready for each: the limit it breaks, or what it costs for nothing.
-      try_it: "Click the sentence that decides. Then follow the task in each round. The four answers hold the numbers you need."
+      try_it: "Click the sentence that decides. Then follow the task in each round. The four answers hold the numbers you need, and they're made-up examples."
       opener: "Go through the four answers. Which ones can this company use at all, and which sentence of the case tells you?"
       starters:
         - "Why does a team of agents cost so much?"
-        - "Can I use two designs side by side?"
+        - "Why not use D without the batch?"
         - "How do I explain a trade-off to my boss?"
 
   - beat_id: beat_4_drop_goalless_feature
@@ -228,7 +230,7 @@ checked_facts:
     sources:
       - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#02-discover-the-use-case"
       - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#the-should-this-be-an-agent-checklist"
-    official_url: "https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-2-discover-and-design"
+    official_url: "https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
     steps:
       - beat_1_wish_to_number
       - beat_4_drop_goalless_feature

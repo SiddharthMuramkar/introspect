@@ -39,15 +39,15 @@ stages:
         consequence_markdown: >
           On a cold night, a customer waits 48 seconds. The agreement is broken, because it says *each*
           customer, not most of them. **Still on the list: one call and three calls.**
-        tradeoff_note: "The usual wait tells you how it feels on a good day. A ceiling must hold on a bad one."
+        tradeoff_note: "The usual wait tells you how it feels on a good day. A ceiling for each customer must hold on a bad day, too."
         risk_level: high
         next_stage_id: stage_ideally
       - choice_id: agent_out
         label: "The agent, because one of its prices took 48 seconds"
         consequence_markdown: >
-          It made the fewest mistakes, and it's out anyway. The other two stay below 20 seconds, even
-          when a call fails and runs again. **Still on the list: one call and three calls.**
-        tradeoff_note: "The company gives up the best prices, because a late one breaks the agreement."
+          It made the fewest mistakes, and it's out anyway. In the test, the other two stayed below 20
+          seconds, even when a call failed and ran again. **Still on the list: one call and three calls.**
+        tradeoff_note: "The company gives up 98% right prices, because a late one breaks the agreement."
         risk_level: low
         next_stage_id: stage_ideally
       - choice_id: one_call_out
@@ -99,9 +99,11 @@ stages:
     beat_id: beat_2_ceiling_or_wish
     title: "Decision 3: What does one finished case cost?"
     prompt_markdown: >
-      Staff correct each wrong price on the phone, so all 2,000 cases get finished. One correction takes
-      6 minutes and costs $3. **One call:** Claude's bill is $200, and 400 prices are wrong. **Three
-      calls:** the bill is $600, and 120 prices are wrong. What does one finished case cost?
+      The locksmith notices each wrong price at the door, and staff correct it on the phone. So all
+      2,000 cases get finished. One correction takes 6 minutes and costs $3. **One call:** Claude's bill
+      is $200, and 400 prices are wrong. **Three calls:** the bill is $600, and 120 prices are wrong.
+      What does one finished case cost?
+    context_note: "Claude's bill includes the calls that failed and ran again."
     choices:
       - choice_id: bill_only
         label: "10 cents with one call, and 30 cents with three calls"
@@ -116,7 +118,7 @@ stages:
         consequence_markdown: >
           You divided Claude's bill by the right prices. That works if the wrong ones are thrown away.
           Here, staff finish them, so divide by all 2,000 cases, and add the staff time to the bill.
-        tradeoff_note: "Ask who finishes the failed cases. Their time is part of the cost."
+        tradeoff_note: "Ask who finishes the wrong ones. Their time is part of the cost."
         risk_level: medium
         next_stage_id: null
       - choice_id: bill_and_staff

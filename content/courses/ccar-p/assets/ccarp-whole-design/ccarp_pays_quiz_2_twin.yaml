@@ -29,7 +29,7 @@ code_snippet: |
   | --------------- | ---------- | ------------ | ----- | ------------ |
   | One call        | 3 s        | 5 s          | 80%   | $200         |
   | Two calls       | 6 s        | 9 s          | 90%   | $500         |
-  | One agent       | 9 s        | 35 s         | 97%   | $1,400       |
+  | One agent       | 14 s       | 35 s         | 97%   | $1,400       |
   | Team of agents  | 30 s       | 95 s         | 98%   | $3,800       |
 options:
   - option_id: opt_d5t9x3wk
@@ -54,7 +54,7 @@ server_only:
       the opposite.
     opt_m7c6q9fj: >
       It keeps the only ceiling, $2,000, and has the fewest wrong bottles of the designs that are left.
-      Some answers take longer than the owner would like. That's what the shop gives up.
+      Most answers take longer than the owner would like. That's what the shop gives up.
   explanation_summary: >
     "Would be nice" is a wish, and "all we have" is a ceiling. The ceiling removes the team. From the
     other three, the goal picks the agent, and the shop gives up its wish for that.

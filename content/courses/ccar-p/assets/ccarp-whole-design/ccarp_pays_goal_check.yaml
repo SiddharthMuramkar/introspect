@@ -25,7 +25,7 @@ prompt_markdown: >-
   An elevator company writes an offer for each repair. Staff read the customer's message, look up the
   parts and write the text. The director says: "The office should work more efficiently." So Claude
   will write a first draft. Your plan for June has four lines, and all four come true. Which line
-  tells the director that the project paid off?
+  tells the director that the office works more efficiently?
 options:
   - option_id: opt_r4k8w2mz
     label: "The assistant reads photos, looks up spare parts and writes in 12 languages"

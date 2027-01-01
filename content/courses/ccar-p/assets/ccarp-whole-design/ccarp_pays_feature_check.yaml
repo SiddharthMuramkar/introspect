@@ -20,9 +20,9 @@ tutor_notes: >
   Help with one row at a time, and don't name the winner before the Learner answers.
 prompt_markdown: >-
   The elevator company's assistant is live. The company has named two goals: less staff time, and an
-  answer to each customer within a minute. Answers take 40 seconds today, and none of the new ideas
-  changes that. Each idea takes two weeks to build. In the meeting, everybody loved the voice. Which
-  idea do you build first?
+  answer to each customer within a minute. The minute is only a goal, because no agreement promises it.
+  Answers take 40 seconds today, and none of the new ideas changes that. Each idea takes two weeks to
+  build. In the meeting, everybody loved the voice. Which idea do you build first?
 code_language: markdown
 code_snippet: |
   | Idea                | Cases a month | Saves staff, each | Costs a month |
@@ -50,7 +50,8 @@ server_only:
       wants friendlier answers, it has to name that goal and count it.
     opt_b8d3q6wn: >
       4,000 sheets × 3 minutes are 12,000 minutes, or 200 hours a month. Each sheet saves only a
-      little, but there are so many of them that no other idea comes close.
+      little, but there are so many of them that no other idea comes close. At $150 a month, one saved
+      hour costs 75 cents. With the next two ideas, it costs $1.
     opt_h2v7j4rf: >
       300 × 15 minutes are 75 hours a month. That's a good second idea. It saves a lot each time, but
       it doesn't come up often enough to be the first.

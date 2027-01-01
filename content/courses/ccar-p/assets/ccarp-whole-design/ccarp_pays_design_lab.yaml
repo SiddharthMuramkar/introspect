@@ -23,7 +23,9 @@ tutor_notes: >
   a month: A 333 hours, B 167, C 33, D 133. Total cost with staff time: A $10,300, B $5,900, C $7,000,
   D $4,500. So A never wins. A batch has no promised finish time: most end within an hour, and it can
   expire after 24 hours. Many Learners expect the bigger budget to bring C. Ask how long C's slowest
-  sort takes. Don't name the deciding sentence or the fact to switch in the current round.
+  sort takes. Without the batch, D's call would cost $1,000 a month and take up to 40 seconds: too slow
+  for a customer who waits, and twice the price for the same result when nobody does. Don't name the
+  deciding sentence or the fact to switch in the current round.
 lab:
   form: change_a_fact
   first_task: "B is the best answer now. Click the sentence that decides this."
@@ -32,17 +34,17 @@ lab:
       text: "A heating company gets 10,000 repair requests a month. Claude sorts them by the kind of repair."
       reply: "That's the volume. The four answers already include it, and it rules none of them out."
     - id: fixing
-      text: "Staff fix each wrong sort. That takes 10 minutes and costs $5."
+      text: "Staff find and fix each wrong sort. That takes 10 minutes and costs $5."
       reply: "It shows why wrong sorts are expensive, and you need it for the total cost. But whatever a wrong sort costs, B leaves fewer of them than A. So this doesn't decide."
     - id: budget
       text: "The budget for Claude is $1,000 a month at most."
       other: "The budget for Claude is $7,000 a month at most."
-      reply: "It does rule out C. But with more money, C would still need up to 90 seconds. Another sentence rules it out anyway."
+      reply: "It does rule out C. But D fits the budget, and it leaves fewer wrong sorts than B. So another sentence keeps D from winning."
     - id: wait
       text: "The customer waits for the result. The agreement allows 20 seconds at most."
       other: "Nobody waits. Staff read the sorted requests two days later."
       decides: true
-      reply: "C and D both leave fewer wrong sorts than B, and both are too slow for this customer. If nobody waited, B would no longer be the best answer."
+      reply: "Two other answers leave fewer wrong sorts than B, but they're too slow for this customer. That's why B is ahead."
     - id: goal
       text: "The company's goal is less staff time."
       other: "The company's goal is the lowest total cost, staff time included."
@@ -58,7 +60,7 @@ lab:
       text: "A team of agents: $6,000 a month, at worst 90 seconds, 200 wrong sorts"
       fits: "Nobody waits, the budget allows it, and the goal is less staff time."
     - id: night_batch
-      text: "One call with more effort, in a nightly batch: $500 a month, up to 24 hours, 800 wrong sorts"
+      text: "One call with more effort, half price in a nightly batch: $500 a month, up to 24 hours, 800 wrong sorts"
       fits: "Nobody waits, and the budget is $1,000 or the goal is the lowest total cost."
   results:
     - when: { budget: start, wait: start, goal: start }
@@ -78,13 +80,13 @@ lab:
       why: "Nobody waits, and the budget allows C. It leaves the least work for staff. The trade-off: C costs $5,500 a month more than D, and it saves staff another 100 hours."
     - when: { budget: start, wait: other, goal: start }
       best: night_batch
-      why: "C is over the budget. Nobody waits, so 24 hours are fine. D leaves 800 wrong sorts, and B leaves 1,000 and costs more."
+      why: "C is over the budget. Nobody waits, so a nightly batch is fine. D leaves 800 wrong sorts, and B leaves 1,000 and costs more."
     - when: { budget: other, wait: other, goal: other }
       best: night_batch
       why: "Nobody waits, and the budget allows all four. In total, with staff time, A costs $10,300, B $5,900, C $7,000 and D $4,500."
     - when: { budget: start, wait: other, goal: other }
       best: night_batch
-      why: "C is over the budget. In total, with staff time, A costs $10,300, B $5,900 and D $4,500. The trade-off: the company gets its results up to 24 hours later."
+      why: "C is over the budget. In total, with staff time, A costs $10,300, B $5,900 and D $4,500. The trade-off: a result can take up to two days, and here nobody needs it sooner."
   rounds:
     - type: trick
       task: "The company raises the budget for Claude to $7,000 a month. Which answer is best now?"
