@@ -19,39 +19,40 @@ source_refs:
     ref_value: "platform/optimizing-for-cost-and-intelligence"
     scope_constraint: standard
 tutor_notes: >-
-  No clear difference overall, none on the hardest questions, and both reach the 85%. Then the price
-  decides.
+  No clear difference overall, none on the hardest questions, and both reach the 85%. The test was
+  big enough to show a lead that the park would pay for. Then the price decides.
 prompt_markdown: >-
   An amusement park's app answers its visitors. At least 85% of the answers must be right, in total
   and for the 40 hardest questions. Version A is live. Version B has a bigger model and costs four
   times as much. Both answered the same 300 questions three times: A got 93%, 94% and 92%, B 94%,
-  95% and 93%. On the hardest questions, each got 91%. With scores this high, the test can show a
-  3-point lead. What should the park do?
+  95% and 93%. On the hardest questions, each got 91%. The park would pay more for a lead of at
+  least 3 points, and this test is big enough to show one. What should the park do?
 options:
   - option_id: opt_t4x7t3dj
-    label: "Move to B, because its average is 1 point higher than that of A"
+    label: "Use the bigger model for all questions"
   - option_id: opt_s7c7x4hd
-    label: "Keep A, because it costs less and B has no clear lead"
+    label: "Keep the live version for all questions"
   - option_id: opt_v3f6d5zk
-    label: "Test more, because neither of the two has a clear lead yet"
+    label: "Keep the live version and run a bigger test"
   - option_id: opt_m4h8x7wv
-    label: "Use B for the hardest questions, because its model is bigger"
+    label: "Use the bigger model for the hardest questions"
 server_only:
   correct_option_ids:
     - opt_s7c7x4hd
   per_option_rationales:
     opt_t4x7t3dj: >-
-      A moves by 2 points alone, so 1 point can be luck. And for this point, the park would pay four
-      times as much.
+      B leads by 1 point, and each version moves by 2 points alone. So this lead can be luck, and
+      the park would pay four times as much for it.
     opt_s7c7x4hd: >-
-      Both versions reach the 85%, in total and for the hardest questions. B shows no lead that
-      matters here, so the cheaper version wins.
+      Both versions reach the 85%, in total and for the hardest questions. B shows no lead that the
+      park would pay for, so the cheaper version wins.
     opt_v3f6d5zk: >-
-      The test was big enough to show a lead of 3 points, and there is none. To find a smaller one
-      costs more money, and A is good enough already.
+      That helps when a test is too small to tell. But this one was big enough to show a lead of 3
+      points, and there is none. Most likely, a bigger test would only find a lead that is too small
+      for the park.
     opt_m4h8x7wv: >-
-      A bigger model can help with hard questions. But here it doesn't: both versions got 91% of
-      them right.
+      This can be a good plan when the bigger model is better at hard questions. But here it isn't:
+      both versions got 91% of them right.
   explanation_summary: >-
     "No clear difference" is a result too. If the test was big enough and both versions are good
     enough, keep the one that costs less.

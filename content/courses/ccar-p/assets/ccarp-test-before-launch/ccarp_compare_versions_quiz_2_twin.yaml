@@ -17,37 +17,39 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   The deciding fact: the comparison is finished, and the open question is about ten known questions
-  that have to be right each time. Many trials of these ten answer it.
+  that have to be right each time. Each plan costs 300 replies. Only one of them tests all ten and
+  spends nothing on other questions.
 prompt_markdown: >-
   A swimming pool has an app that answers its guests. A new prompt has already won the comparison
-  with the live one, on 150 questions. Before the release, one question is open. Ten of the 150
-  questions are about safety, and the app has to get these ten right each time, not just most of the
-  time. The team can pay for 300 more replies. Which plan shows best if the new version can do that?
+  with the live one, on 150 questions. Ten of them are about safety, and the app has to get these
+  ten right each time, not just most of the time. That's still open. The team can pay for 300 more
+  replies. Each plan takes the questions about safety first. Which plan shows best if the new
+  version can do that?
 options:
   - option_id: opt_x2c4f9js
-    label: "All 150 questions again, 2 trials each, with the new version"
+    label: "100 questions, 3 trials each"
   - option_id: opt_t8c4w7pq
-    label: "The ten questions about safety, 30 trials each, with the new version"
+    label: "10 questions, 30 trials each"
   - option_id: opt_c4h4q4jx
-    label: "30 other questions about safety, 10 trials each, with the new version"
+    label: "30 questions, 10 trials each"
   - option_id: opt_z8n5g6sn
-    label: "150 other questions from guests, 2 trials each, with the new version"
+    label: "5 questions, 60 trials each"
 server_only:
   correct_option_ids:
     - opt_t8c4w7pq
   per_option_rationales:
     opt_x2c4f9js: >-
-      Only 20 of these 300 replies are about safety. An answer that is wrong once in ten times would
-      probably stay hidden.
+      This is a good plan to see how the version does in general. But each question about safety
+      gets only three trials. An answer that is wrong once in ten times would probably stay hidden.
     opt_t8c4w7pq: >-
-      Now you want to know if the same ten answers are right each time. One right answer can be luck.
-      Only many trials of the same question can show a mistake that happens once in ten times.
+      This tests all ten questions about safety, and nothing else. One right answer can be luck. In
+      30 trials, even a mistake that happens only once in ten times will most likely show up.
     opt_c4h4q4jx: >-
-      This tells you more about safety questions in general. But the ten that have to be right each
-      time aren't in this test.
+      The ten questions about safety are in this test, but 200 of the 300 replies go to 20 other
+      questions. With only 10 trials each, a rare mistake can easily stay hidden.
     opt_z8n5g6sn: >-
-      New questions show how the version does in general. But that isn't the open question, and the
-      ten safety questions aren't even in this test.
+      This is a very strong test for five questions. But the app has to get ten right each time, and
+      this plan never asks the other five.
   explanation_summary: >-
     The open question decides the plan. "Is B better in general?" needs many different questions.
     "Is this answer right each time?" needs many trials of the same question.
