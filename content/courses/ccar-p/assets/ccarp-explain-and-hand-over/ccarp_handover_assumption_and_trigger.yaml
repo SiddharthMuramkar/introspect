@@ -26,11 +26,11 @@ prompt_markdown: >-
   many are wrong. Which note in the handover would have warned the operations team in time?
 options:
   - option_id: opt_m4t8w2kd
-    label: "Tested in March with 2,000 messages a day. Of 100 replies, 96 were right and 4 were wrong."
+    label: "Tested in March with 2,000 messages a day, all of them in English. Of 100 replies, 96 were right and 4 were wrong."
   - option_id: opt_r7c3n9xb
     label: "If more than 2 of 100 requests fail, or a reply takes over 8 seconds, call the person on duty."
   - option_id: opt_h5y6p2vj
-    label: "Tested with up to 3,500 messages a day and 10 of 100 not in English. Above that, test again."
+    label: "Tested with 2,000 messages a day in English. Above 3,500 or with 10 of 100 in another language, test again."
   - option_id: opt_z9k4f7qs
     label: "Two people check the doubtful replies each morning. If the replies get worse, call the builders."
 server_only:
@@ -38,8 +38,8 @@ server_only:
     - opt_h5y6p2vj
   per_option_rationales:
     opt_m4t8w2kd: >
-      This note says how good the app was in March. It doesn't say that the tests were in English,
-      so nobody sees that Norwegian is new.
+      This note names the condition, English. But it doesn't say at which point the result stops
+      counting, or what to do then. So in summer, nobody goes back to this line.
     opt_r7c3n9xb: >
       This alert is useful, but for another problem. Every request worked, and every reply was
       fast, so it stays quiet all summer.
@@ -51,9 +51,9 @@ server_only:
       Worse than what? Nobody has a number to compare with. And the two people see only the replies
       that the app marks as doubtful. The wrong ones that look fine go straight to the guests.
   explanation_summary: >
-    A break trigger watches the condition of the tests, not only the health of the app. It needs a
-    number that somebody or some code can count, and a next step. Keep the alerts for errors and slow
-    replies too. They see other problems.
+    A break trigger watches the condition of the tests, not only the health of the app. It needs
+    something that somebody or some code can check, such as a number, and a next step. Keep the
+    alerts for errors and slow replies too. They see other problems.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"

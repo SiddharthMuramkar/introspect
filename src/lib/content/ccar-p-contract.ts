@@ -749,6 +749,18 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: ['ccarp-operational-handoff-completeness'],
       },
       { docSlug: 'platform/errors', taskStatements: ['ccarp-operational-handoff-completeness'] },
+      {
+        docSlug: 'platform/skills-guide',
+        taskStatements: ['ccarp-operational-handoff-completeness'],
+        page: {
+          docTitle: 'Claude API — Use Agent Skills with the API',
+          sourceUrl: 'https://platform.claude.com/docs/en/build-with-claude/skills-guide.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/build-with-claude/skills-guide',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
     ],
     goldenQueries: [
       {

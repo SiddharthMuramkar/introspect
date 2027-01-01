@@ -21,11 +21,12 @@ tutor_notes: >-
 prompt_markdown: >-
   A puppet theater has an assistant that runs on Sonnet 5.5. With prompt 8, it passed all saved test
   cases. On Tuesday, the team released prompt 9 and changed nothing else. On Saturday night, the
-  start times in the replies are wrong. The person on call has only this card. Which line will let
-  this person down?
+  start times in the replies are wrong. The person on call has only this card. Which line can
+  fail tonight?
 code_language: text
 code_snippet: |
-  Sign:      more than 5 complaints in one hour
+  Sign:      more than 5 of 100 start times don't match the program
+  Check:     ask for three start times, and compare them with the program
   Stop:      turn off the switch "assistant" on the admin page
   Way back:  bring back prompt 8
   Help:      call Petra, who built the assistant
@@ -33,11 +34,11 @@ options:
   - option_id: opt_c3n8g5tk
     label: "Way back, because it doesn't say which model the assistant has to use"
   - option_id: opt_y7m4x9wb
-    label: "Help, because it works only while one single person can pick up the phone"
+    label: "Help, because it names the person who built the assistant and nobody else"
   - option_id: opt_p6v2r8hq
-    label: "Stop, because it turns off the assistant for guests with easy questions too"
+    label: "Stop, because guests who only want a ticket get no answer from the assistant either"
   - option_id: opt_d5j9k3zf
-    label: "Sign, because it counts complaints and not the replies with a wrong time"
+    label: "Sign, because it doesn't say why the start times in the replies are wrong"
 server_only:
   correct_option_ids:
     - opt_y7m4x9wb
@@ -45,7 +46,7 @@ server_only:
     opt_c3n8g5tk: "The model didn't change on Tuesday. So prompt 8 on the same model is the version that passed all saved test cases."
     opt_y7m4x9wb: "Petra sleeps, travels, and may have a new job one day. A duty list always names somebody who has to answer tonight."
     opt_p6v2r8hq: "That is the price of a stop, and a small one. Guests without an answer can look at the website. Guests with a wrong time miss the show."
-    opt_d5j9k3zf: "Five complaints in an hour are easy to count, also at night. The reason is found later, so this line works."
+    opt_d5j9k3zf: "A sign only has to show that something is wrong, and code can count this one. People look for the cause after the stop."
   explanation_summary: "Hold each line against this story. In this one, the release changed the prompt alone, so the old prompt is a complete way back. But help depends on one person. In the quiz, it was the other way round."
   grading_source_refs:
     - ref_type: doc_slug

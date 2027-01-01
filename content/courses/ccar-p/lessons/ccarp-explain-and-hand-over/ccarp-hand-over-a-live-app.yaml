@@ -44,6 +44,9 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "platform/managed-agents-secure-deployment"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/skills-guide"
+    scope_constraint: standard
 
 out_of_scope_guardrails: []
 
@@ -68,7 +71,7 @@ teaching_beats:
       therefore names the condition with a number, the break trigger that somebody or some code can
       count, and the next step. "It was tested" and "call us if it gets worse" are half a
       sentence each. Before the learner answers, don't say which kind of note would have warned the
-      team.
+      team, or that alerts for errors stay quiet.
     exam_traps:
       - "Handing over a test result without the conditions it was measured under"
       - "Trusting error and speed alerts to show that an assumption no longer holds"
@@ -84,16 +87,16 @@ teaching_beats:
     learner:
       title: "Say when your test results stop counting"
       explain: |
-        You built an app with Claude, and next week another team runs it. Your test results say that 96 of 100 replies are right. But you tested under certain conditions: so many messages a day, in one language, with two people who check doubtful replies.
+        You built an app with Claude, and next week another team runs it. Your test results say that 96 of 100 replies are right. But you tested under your own conditions: a certain number of messages a day, short questions, and two people who check doubtful replies.
 
-        Each such condition is an **operational assumption**. While it holds, the new team can trust your test results. When it breaks, nothing turns red. Claude still answers, and your app still sends HTTP 200. But more replies can be wrong.
+        Each such condition is an **operational assumption**. While it holds, the new team can trust your test results. When it breaks, nobody knows how good the replies are. And it can break although nobody changed the app.
 
-        So a handover needs the condition and its **break trigger**: the sign that the condition no longer holds, and what the team does then.
+        The new team didn't see your tests, so the handover has to tell them when a condition breaks. The sign for that is called a **break trigger**.
       try_it: "Read the four notes. Then pick the one that would have warned the new team in time."
       opener: "Think of an app that you run today. What does it take for granted about its users?"
       starters:
         - "What else can an app take for granted?"
-        - "Why does nothing turn red when a condition breaks?"
+        - "How can a condition break when nobody changed the app?"
         - "Who should watch for a break trigger?"
 
   - beat_id: beat_2_dependency_and_owner
@@ -109,7 +112,7 @@ teaching_beats:
       the learner chooses, don't name the fix for a dependency.
     exam_traps:
       - "Storing a personal key safely and forgetting whose key it is"
-      - "Explaining how limits and versions work without naming an owner or a number"
+      - "Naming an owner for a limit or a Skill without a number or a version"
       - "Linking to the page with model dates although nobody has the job of reading it"
       - "Spending time on a gap that stops nobody"
     check_goal: >
@@ -131,9 +134,9 @@ teaching_beats:
         - a shared **Skill**: a folder of instructions that Claude loads,
         - the **model**, which retires one day.
 
-        Each one is a **dependency**: something outside that the app needs to keep running. No code review shows it, and it can fail on a day without a deploy.
+        Each one is a **dependency**: something outside that the app needs to keep running.
 
-        For each dependency, the new team has three questions. Whose is it? When does it end or change? What do users see then? "Ask the builders" is not an answer, because soon they are gone.
+        For each dependency, the new team has three questions. Whose is it? When does it end or change? What do users see then? For a key, nobody can change its last day later, and Anthropic's email before that day goes to the person who created the key.
       try_it: "Make three decisions for the ferry company. Read what happens after each one."
       opener: "Name one thing outside your own code that your live app needs every day. Who looks after it?"
       starters:
@@ -166,12 +169,12 @@ teaching_beats:
       explain: |
         It's 3 a.m., and the ferry company's assistant tells guests something wrong. The person **on call**, who has to react at night, is tired and has never seen your code.
 
-        This person needs a **runbook**: a short text that says what to check, what to do and whom to call. For an app with Claude, two actions matter most:
+        This person needs a **runbook**: a text that names the sign of trouble, the first check, what to do and whom to call. The first check shows if the problem is real. Then two actions matter most:
 
         - **Stop:** guests get no more wrong replies while people look for the cause.
         - **Rollback:** the app goes back to the last version that worked.
 
-        Many runbooks read well by day and fail at night. So test each line with one question: does it still work tonight, with this person and this problem?
+        Many runbooks read well by day and fail at night. So ask of each line: does it work tonight, with this person and this problem?
       try_it: "Guess how many rows will be OK, and click **Run**. Then change one line of the card and run again."
       opener: "Imagine that you are on call tonight. Which line of the card would you try first?"
       starters:
@@ -206,9 +209,7 @@ teaching_beats:
 
         But you are the wrong reader. You know the app by heart, so you fill each gap without noticing it. "Turn off the switch" is clear to you. The new team asks: which switch, on which page, and who may open that page?
 
-        Today, such a gap costs one question. On a bad night, nobody is there to ask.
-
-        So a pack that everybody has read isn't finished yet. You need proof that the new team can run the app with it.
+        Today, such a gap costs one question. On a bad night, it can cost hours. So how do you find the gaps while you are still there?
       try_it: "Read the four plans for the last afternoon. Then pick the one that shows whether the pack is enough."
       opener: "Think of the last document that you wrote for another team. How did you find out if it was good enough?"
       starters:
@@ -239,7 +240,7 @@ checked_facts:
       - beat_2_dependency_and_owner
   - id: prompt_line_is_no_off_switch
     wrong_belief: "A line in the prompt such as 'stop answering' is a safe way to turn an assistant off."
-    fact: "Claude usually follows an instruction that it reads in a prompt, but nothing guarantees it, so a stop that has to work every time belongs in code or settings that run no matter what the model decides."
+    fact: "Anthropic's guide to Claude Code says that Claude usually follows an instruction but nothing guarantees it, and a line in your app's prompt is an instruction too, so a stop that has to work every time belongs in code that runs no matter what the model decides."
     sources:
       - "claude-code/best-practices#deterministic-and-non-deterministic-instructions"
     official_url: "https://code.claude.com/docs/en/best-practices#deterministic-and-non-deterministic-instructions"

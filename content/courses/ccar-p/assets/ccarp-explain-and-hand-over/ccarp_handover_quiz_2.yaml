@@ -17,8 +17,8 @@ tutor_notes: >
   the answer before the learner has both.
 prompt_markdown: >-
   An archery club hands its booking assistant to a new team. The app uses the key of a service
-  account. Ana, an admin, created the key in November, and it ends on 14 February. Ana leaves the
-  club in January. The handover says: "Anthropic sends an email before the key ends." What should
+  account. Ana, one of three admins, created the key in November, and it ends on 14 February. Ana
+  leaves the club in January. The handover says: "Anthropic sends an email before the key ends." What should
   the new team do?
 options:
   - option_id: opt_v8c3t6mw
@@ -28,7 +28,7 @@ options:
   - option_id: opt_f7p2x8hd
     label: "Set a reminder for the team, because the email about the last day of the key goes to Ana"
   - option_id: opt_m3y6b9gn
-    label: "Move the last day of the key to summer, because the team needs time to learn the app first"
+    label: "Move the last day of the key to summer, because an admin can change that day at any time"
 server_only:
   correct_option_ids:
     - opt_f7p2x8hd
@@ -36,7 +36,7 @@ server_only:
     opt_v8c3t6mw: "That is true for a personal key. The key of a service account doesn't depend on one person, so it works until 14 February."
     opt_j4z9r5kq: "An email is sent for every key that lasts at least 3 days. The problem is who gets it."
     opt_f7p2x8hd: "The email goes to the person who created the key. In February, Ana isn't at the club any more. So the team needs its own reminder, and a person who makes the next key."
-    opt_m3y6b9gn: "Nobody can change the last day of a key after it was created. A later day needs a new key."
+    opt_m3y6b9gn: "Nobody can change the last day of a key after it was created, not even an admin. A later day needs a new key."
   explanation_summary: >
     Ask two questions about a key: whose is it, and who hears when it ends? This key survives
     Ana's last day, but the warning doesn't reach the team. After 14 February, every request would

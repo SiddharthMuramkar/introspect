@@ -23,11 +23,11 @@ prompt_markdown: >-
   do?
 options:
   - option_id: opt_x5g8w3tc
-    label: "Keep the key until 20 April, and then change to the key of a service account"
+    label: "Keep the key until the reminder in April, and then change to the key of a service account"
   - option_id: opt_h9n4q7vz
-    label: "Keep the key until 30 April, and put it into the password store of the team"
+    label: "Move the key into the password store of the team, and keep the reminder for April"
   - option_id: opt_k2d6m8rj
-    label: "Change to the key of a service account in January, while Leo is at the school"
+    label: "Change to the key of a service account in January, without waiting for the reminder"
   - option_id: opt_b7y3f5xp
     label: "Change the last day of the key to 31 December, and move the reminder to that month"
 server_only:
@@ -35,7 +35,7 @@ server_only:
     - opt_k2d6m8rj
   per_option_rationales:
     opt_x5g8w3tc: "The new key is right, but it comes too late. Leo's key stops on 31 January, and the app stands still until 20 April."
-    opt_h9n4q7vz: "The key acts as Leo, wherever the team stores it. It stops on the day when he leaves, not on 30 April."
+    opt_h9n4q7vz: "The key acts as Leo, wherever the team stores it. It stops on the day when he leaves, long before the reminder."
     opt_k2d6m8rj: "A personal key stops when its owner leaves. With the key of a service account in January, the app never depends on Leo's last day."
     opt_b7y3f5xp: "Nobody can change the last day of a key after it was created. And this key stops when Leo leaves, whatever day it shows."
   explanation_summary: "Whose key is it? This one belongs to Leo, so it stops on his last day, and the reminder in April comes too late. In the quiz, the key belonged to a service account, so a reminder was enough."

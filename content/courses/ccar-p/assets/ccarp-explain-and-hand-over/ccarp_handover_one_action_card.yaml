@@ -14,6 +14,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/model-ids-and-versions"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
 tutor_notes: >
   The story is made up. Each row depends on one line of the card. At the start, all four lines
   sound sensible and all four fail at night. If the learner is stuck, take one failed row and ask
@@ -45,14 +48,14 @@ lab:
       start: author
       options:
         - { id: duty_list, label: "Call the next name on the duty list" }
-        - { id: author, label: "Write to Tom, who knows the app best" }
+        - { id: author, label: "Call Tom, who knows the app best" }
     - type: options
       id: card_form
       label: "Where Jonas finds all this"
       start: full_document
       options:
         - { id: full_document, label: "In the complete design document" }
-        - { id: one_page, label: "On one page, from sign to action" }
+        - { id: one_page, label: "On one page: sign, first check, actions" }
   guess:
     label: "How many of the four rows will be OK?"
     options:
@@ -83,7 +86,7 @@ lab:
       outcomes:
         - when: { help_line: author }
           right: false
-          text: "No. Tom is asleep and reads the message at 8 a.m."
+          text: "No. Tom is asleep with his phone off, and the card names nobody else."
         - when: { help_line: duty_list }
           right: true
           text: "Yes. Sofia is on duty too, and her phone rings."
@@ -95,7 +98,7 @@ lab:
           text: "No. He searches nine pages that explain why the app was built this way."
         - when: { card_form: one_page }
           right: true
-          text: "Yes. He finds the sign, and the steps are right below it."
+          text: "Yes. First check: ask how long a lost bag is kept. Then come the actions."
   results:
     - when: { replies_stop: false, old_version: false, help_comes: false, step_found: false }
       line: "None of the 4 rows is OK."
@@ -139,4 +142,4 @@ lab:
     - when: { replies_stop: true, old_version: true, help_comes: true, step_found: true }
       line: "All 4 rows are OK."
       why: "Each line works at night, without the builders, and without hoping that Claude follows it."
-      note: "Jonas isn't finished when the assistant is back. He tests a few questions about lost things and sees 30 days in each reply. And the way back works only until the old model retires, so the card needs a new look before that day."
+      note: "Before guests get the assistant back, Jonas asks it a few questions about lost things and sees 30 days in each reply. The way back works only until the old model retires, so somebody has to change the card before that day."
