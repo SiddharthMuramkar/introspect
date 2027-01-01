@@ -65,7 +65,7 @@ lab:
       outcomes:
         - when: { rule: silent }
           right: false
-          text: "Sends it back: \"What stops a wrong payout? I can't find a word about it.\""
+          text: "Sends it back: \"What stops a wrong payout? The line for it is empty.\""
         - when: { rule: logged }
           right: false
           text: "Sends it back: \"A log shows me a wrong payout when the money is gone.\""
@@ -150,7 +150,7 @@ lab:
       why: "The claims manager gets a stop before the money leaves. The others ask what it costs, and what it can miss."
     - when: { rule: approved, price: clear_price, risk: [no_risk, vague_risk] }
       line: "Signed: 2 of 4."
-      why: "The control and its price fit together now. But a check by people makes the risk smaller, not zero. What is left?"
+      why: "The control and its price fit together. But a check by people makes the risk smaller, not zero. What is left?"
     - when: { rule: approved, price: [no_price, vague_price], risk: clear_risk }
       line: "Signed: 3 of 4."
       why: "Only finance is missing. Each approval takes somebody's time, and the record doesn't say how much."

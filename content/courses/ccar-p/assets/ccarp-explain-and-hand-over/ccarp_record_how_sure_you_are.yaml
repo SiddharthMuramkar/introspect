@@ -27,8 +27,8 @@ tutor_notes: >
   has to agree to the 12 answers, and if this person knows about them. Decision 3: ask which values
   `inference_geo` has, and which other lines of the record depend on the choice. On the Claude API,
   `inference_geo` is `global` or `us`, and data is stored in the US. On Amazon Bedrock, a regional
-  endpoint or an EU inference profile keeps the work in the EU, and the global endpoint doesn't. Don't
-  name the best choice before the learner has tried one.
+  endpoint in the EU or an EU inference profile keeps the work in the EU, and the global endpoint
+  doesn't. Don't name the best choice before the learner has tried one.
 stages:
   - stage_id: stage_big_claim
     beat_id: beat_3_how_sure_you_are
