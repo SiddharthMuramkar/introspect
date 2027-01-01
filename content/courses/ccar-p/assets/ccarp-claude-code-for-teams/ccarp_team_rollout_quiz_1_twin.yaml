@@ -1,0 +1,52 @@
+asset_id: ccarp_team_rollout_quiz_1_twin
+lesson_id: ccarp-package-and-lock-claude-code
+widget_kind: concept_check
+title: "Twin 1: The code style of the escape rooms"
+check_id: chk_ccarp_team_rollout_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_pick_the_package
+twin_of_asset_id: ccarp_team_rollout_quiz_1
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-create"
+    scope_constraint: standard
+tutor_notes: >
+  Flips the deciding fact of Quiz 1: here a team may leave the setup out, and a fix has to be
+  made once. So the plugin, the tempting wrong answer of Quiz 1, is right.
+prompt_markdown: >-
+  A chain of escape rooms has nine repositories and four teams. One team has a hook that formats
+  each PHP file after a change, and a skill that explains the company's code style. The other
+  teams would like both. A team that doesn't want them may leave them out. A fix should be made
+  in one place. Where should the two parts go?
+options:
+  - option_id: opt_z7f3r8k2
+    label: "Into the managed settings, so that they reach all nine repositories on the same day"
+  - option_id: opt_g4x9d6t5
+    label: "Into a plugin in the company's marketplace, so that the two parts travel together"
+  - option_id: opt_n2v5h8q3
+    label: "Into the `.claude/` folder of each repository, so that they travel with the code"
+  - option_id: opt_c6m3w7b9
+    label: "Into `~/.claude/` on each computer, so that a developer has them in all projects"
+server_only:
+  correct_option_ids:
+    - opt_g4x9d6t5
+  per_option_rationales:
+    opt_z7f3r8k2: "Then no team could leave them out, and each small fix would need an administrator. Managed settings are for rules that no team may switch off."
+    opt_g4x9d6t5: "The hook and the skill travel together, and a team decides for itself. A fix is made once, in the plugin, and goes out with a new version."
+    opt_n2v5h8q3: "A new colleague gets them with the code. But there would be nine copies, and a fix would need nine pull requests."
+    opt_c6m3w7b9: "They would also run in private projects. A fix would have to reach each computer by hand, and nobody could see who has an old copy."
+  explanation_summary: >
+    The deciding fact is that a team may leave the setup out. So nothing has to be locked.
+    What several teams share and what should be fixed in one place travels as a plugin.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-create"
+      scope_constraint: standard

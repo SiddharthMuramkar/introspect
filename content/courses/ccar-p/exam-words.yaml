@@ -1051,6 +1051,78 @@ entries:
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
+  # code ownership
+  - id: ccarp-word-code-ownership
+    word: "code ownership"
+    plain_sentence: "A named developer understands the change, vouches for it, and maintains it."
+    lesson_id: ccarp-keep-code-owned
+    lesson_title: "Keep a person in charge of Claude's code"
+    beat_id: beat_2_check_or_owner
+    step_number: 2
+    doc_url: https://claude.dev/champion-kit/
+  # headless
+  - id: ccarp-word-headless
+    word: "headless"
+    plain_sentence: "Running Claude Code as a single non-interactive command (-p) with nobody watching."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_4_guards_that_load
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/headless
+  # managed settings
+  - id: ccarp-word-managed-settings
+    word: "managed settings"
+    plain_sentence: "Central administrator policies delivered via admin console, MDM, or system file (cloud sessions hosted by Anthropic read admin console only)."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_1_pick_the_package
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/managed-settings
+  # marketplace
+  - id: ccarp-word-marketplace
+    word: "marketplace"
+    plain_sentence: "A catalog file (.claude-plugin/marketplace.json) listing plugins teams can install or receive centrally."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_1_pick_the_package
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
+  # permission mode
+  - id: ccarp-word-permission-mode
+    word: "permission mode"
+    plain_sentence: "What Claude Code may run without asking (default, plan, acceptEdits, auto, dontAsk, bypassPermissions)."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_1_six_permission_modes
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/permission-modes
+  # release channel
+  - id: ccarp-word-release-channel
+    word: "release channel"
+    plain_sentence: "One of two marketplaces, such as stable and latest, that point to different versions of the same plugin."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_4_pin_plugin_updates
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
+  # required review
+  - id: ccarp-word-required-review
+    word: "required review"
+    plain_sentence: "Repository branch protection that blocks a merge without approval; a strict one asks for a fresh yes from a person who isn't an author."
+    lesson_id: ccarp-keep-code-owned
+    lesson_title: "Keep a person in charge of Claude's code"
+    beat_id: beat_3_enforce_required_review
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/approvals-github-rules
+  # subagent definition
+  - id: ccarp-word-subagent-definition
+    word: "subagent definition"
+    plain_sentence: "The file or SDK object defining a helper's instructions and, if you set it, its tools list."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_3_limit_helper_tools
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/sub-agents
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)

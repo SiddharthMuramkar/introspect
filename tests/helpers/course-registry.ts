@@ -220,6 +220,12 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 9: ccarp-rules-and-risks
 
   // BEGIN Topic 10: ccarp-claude-code-for-teams (#270)
+  // Position 3
+  'ccarp-run-with-nobody-watching',
+  // Position 4
+  'ccarp-package-and-lock-claude-code',
+  // Position 5
+  'ccarp-keep-code-owned',
   // END Topic 10: ccarp-claude-code-for-teams
 
   // BEGIN Topic 11: ccarp-explain-and-hand-over (#271)
@@ -267,6 +273,8 @@ export const CCAR_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 9: ccarp-rules-and-risks
 
   // BEGIN Topic 10: ccarp-claude-code-for-teams (#270)
+  'ccdvf-share-a-team-setup',
+  'ccdvf-make-a-rule-hold',
   // END Topic 10: ccarp-claude-code-for-teams
 
   // BEGIN Topic 11: ccarp-explain-and-hand-over (#271)

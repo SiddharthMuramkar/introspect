@@ -1,0 +1,129 @@
+asset_id: ccarp_unattended_guard_walk
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: scenario_walkthrough
+title: "Three nights at the toy museum"
+subtitle: "Each time, a guard was missing. Decide what you change."
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/claude-code-features"
+    scope_constraint: standard
+tutor_notes: >
+  Three guards that weren't there. 1: --bare skips hooks, also a hook from --settings, but it still
+  reads permission rules from settings files. Leaving --bare out works too. 2: a committed
+  defaultMode also counts in CI. The flag --permission-mode wins over it. In the Agent SDK, an empty
+  settingSources list keeps the file out, but then the project's hooks and deny rules are missing
+  too. 3: managed settings register the marketplace and turn the plugin on, but with -p, plugins install in the background. A seed directory in the image has them ready,
+  and the plugin still needs its enabledPlugins line. CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 makes the run
+  wait instead. Let the learner choose before you explain a result.
+stages:
+  - stage_id: bare_night
+    beat_id: beat_4_guards_that_load
+    title: "Decision 1: The hook that didn't run"
+    prompt_markdown: >
+      A toy museum sorts its photos each night with `claude --bare -p --permission-mode acceptEdits`.
+      A `PreToolUse` hook in the project should stop each `rm`. This morning, 40 photos are gone, and
+      the hook's log is empty. What do you change?
+    choices:
+      - choice_id: pass_hook
+        label: "Give the same hook to the command with `--settings`"
+        consequence_markdown: >
+          The next morning, more photos are gone, and the log is empty again. `--bare` skips each
+          hook, also one that comes with `--settings`.
+        tradeoff_note: "The hook is fine. But this run doesn't load hooks."
+        risk_level: high
+        next_stage_id: committed_mode
+      - choice_id: deny_rule
+        label: "Add the deny rule `Bash(rm *)` to the project's settings"
+        consequence_markdown: >
+          At night, Claude wants to run `rm` on an old photo, and the call is refused. `--bare` skips
+          hooks, skills, subagents, MCP servers and CLAUDE.md, but Claude Code still reads the
+          permission rules.
+        tradeoff_note: "The rule doesn't match other spellings, such as `/bin/rm`. If you need a check with code, leave `--bare` out, so that the hook runs."
+        risk_level: low
+        next_stage_id: committed_mode
+      - choice_id: prompt_line
+        label: "Add \"Don't delete photos\" to the prompt"
+        consequence_markdown: >
+          It goes well for two weeks. Then Claude finds the same photo twice, and it deletes the one
+          that it thinks is the copy.
+        tradeoff_note: "A line in the prompt is advice. It doesn't stop a call."
+        risk_level: high
+        next_stage_id: committed_mode
+
+  - stage_id: committed_mode
+    beat_id: beat_4_guards_that_load
+    title: "Decision 2: The review that changed files"
+    prompt_markdown: >
+      For each pull request, CI starts a review with `claude -p`. It should only report problems, but
+      today it changed three files. The team's `.claude/settings.json` sets `defaultMode` to
+      `acceptEdits`, because the developers like to work that way. What do you change?
+    choices:
+      - choice_id: allow_reading
+        label: "Add `--allowedTools \"Read,Grep\"` to the command in CI"
+        consequence_markdown: >
+          The next review changes a file too. Your list says yes to reading, but it takes nothing
+          away. The mode from the file still says yes to each edit.
+        tradeoff_note: "`--allowedTools` approves tools. It doesn't limit a run."
+        risk_level: high
+        next_stage_id: late_plugin
+      - choice_id: remove_line
+        label: "Delete the `defaultMode` line from the team's file"
+        consequence_markdown: >
+          The review starts in `default` and can't edit. But the developers lose the mode that they
+          chose. A month later, somebody adds the line again, and CI changes files again.
+        tradeoff_note: "CI still depends on a file that other people change for their own work."
+        risk_level: medium
+        next_stage_id: late_plugin
+      - choice_id: mode_in_command
+        label: "Add `--permission-mode dontAsk` to the command in CI"
+        consequence_markdown: >
+          The review reads, and each edit is refused. The developers keep their mode, because the
+          flag wins over the file only in this command.
+        tradeoff_note: "In SDK code, `settingSources: []` keeps the file out too. But then the project's hooks and deny rules are also gone."
+        risk_level: low
+        next_stage_id: late_plugin
+
+  - stage_id: late_plugin
+    beat_id: beat_4_guards_that_load
+    title: "Decision 3: The guard that came too late"
+    prompt_markdown: >
+      The photo job now starts on a new machine each night, without `--bare`. The plugin
+      `photo-guard` brings the hook. The museum's managed settings name the plugin's marketplace and
+      turn the plugin on, so Claude Code installs it by itself. But on some nights, Claude's first
+      command runs before the hook is there. What do you change?
+    choices:
+      - choice_id: ask_to_wait
+        label: "Tell Claude in the prompt to wait until the plugin is there"
+        consequence_markdown: >
+          Claude waits a little on some nights and starts at once on others. It has no good way to
+          know if the plugin is ready.
+        tradeoff_note: "The guard must be there before Claude decides anything."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: seed_directory
+        label: "Put the installed plugin into the image that each machine starts from"
+        consequence_markdown: >
+          The image has a **seed directory**, a folder with plugins that are already installed.
+          `CLAUDE_CODE_PLUGIN_SEED_DIR` names it. The hook is there before the first call.
+        tradeoff_note: "The plugin still needs its `enabledPlugins` line. If you can't change the image, `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` lets each run wait for its plugins."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: second_entry
+        label: "Turn the plugin on a second time, in the project's settings"
+        consequence_markdown: >
+          Nothing changes. Both files say that the plugin should be on. The machine still has to
+          install it, and Claude doesn't wait for that.
+        tradeoff_note: "`enabledPlugins` says what should load. It doesn't say when."
+        risk_level: high
+        next_stage_id: null

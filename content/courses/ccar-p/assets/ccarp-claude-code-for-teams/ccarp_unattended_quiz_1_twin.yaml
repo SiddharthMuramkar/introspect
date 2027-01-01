@@ -1,0 +1,61 @@
+asset_id: ccarp_unattended_quiz_1_twin
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: concept_check
+title: "Twin 1: A new PHP version for the cave park"
+check_id: chk_ccarp_unattended_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_mode_for_the_job
+twin_of_asset_id: ccarp_unattended_quiz_1
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts changed since the quiz question: the commands aren't known, and the machine is an
+  isolated container. So a list would stop the job halfway, and a wrong command can't reach
+  anything that matters.
+prompt_markdown: >-
+  A cave park moves its website to a new PHP version. `claude -p` works on a copy of the code for one
+  whole night, in a container that is thrown away afterwards. The container holds no keys for the
+  live systems and can't reach them. Nobody can say in advance which commands the move will need, and
+  the team wants to see a finished move in the morning. Which setup fits?
+options:
+  - option_id: opt_w6n3c8t5
+    label: "`dontAsk`, with allow rules for the edits and each `composer` command"
+  - option_id: opt_k2r7h4b9
+    label: "`bypassPermissions`, so that Claude can run each command that it needs"
+  - option_id: opt_d8v5m2x6
+    label: "`acceptEdits`, with a line in CLAUDE.md that allows each command"
+  - option_id: opt_p4j9q7f3
+    label: "`default`, so that Claude asks before it runs a command that is new to you"
+server_only:
+  correct_option_ids:
+    - opt_k2r7h4b9
+  per_option_rationales:
+    opt_w6n3c8t5: >
+      This list is too short for this job. `dontAsk` refuses each other command that the move needs,
+      so the move isn't finished in the morning.
+    opt_k2r7h4b9: >
+      Almost no command is refused. A wrong one can damage only the container and its copy of the
+      code, and you throw both away.
+    opt_d8v5m2x6: >
+      CLAUDE.md is advice for Claude. It can't say yes to a command, so with `-p`, a command such as
+      `composer update` is refused.
+    opt_p4j9q7f3: >
+      With `-p`, nobody gets the question. In `default`, a call that needs a yes is refused.
+  explanation_summary: >
+    There is no person and no list, but there is a wall: the container has no keys for the live
+    systems and no way to them. That is the place for `bypassPermissions`. On a server with keys, it
+    would be the wrong choice.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/permission-modes#skip-all-checks-with-bypasspermissions-mode"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/permission-modes#common-setups"
+      scope_constraint: standard

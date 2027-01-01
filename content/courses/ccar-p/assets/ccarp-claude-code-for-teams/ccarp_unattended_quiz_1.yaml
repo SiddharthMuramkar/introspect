@@ -1,0 +1,63 @@
+asset_id: ccarp_unattended_quiz_1
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: concept_check
+title: "Quiz 1: The cave park's nightly texts"
+check_id: chk_ccarp_unattended_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_mode_for_the_job
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Three facts decide: nobody can answer, the work is known in advance, and the machine has something
+  to lose. Ask what would stop a wrong command in each of the four setups.
+prompt_markdown: >-
+  Each night, `claude -p` updates the texts on a cave park's website. It changes files in the folder
+  `texts/` and runs one command, `npm run build`. The job runs on the build server, which also holds
+  the keys to the ticket shop. Nobody is there at night, and Claude must not do anything beyond this
+  work. Which setup fits?
+options:
+  - option_id: opt_g3w8k5n2
+    label: "`auto`, so that a second model checks each risky call"
+  - option_id: opt_t7c4r9m6
+    label: "`bypassPermissions`, with `--allowedTools` for the edits and the build command"
+  - option_id: opt_h5x2p8d4
+    label: "`dontAsk`, with allow rules for the edits and the build command"
+  - option_id: opt_q9b6j3v7
+    label: "`acceptEdits`, with a line in CLAUDE.md that names the one command"
+server_only:
+  correct_option_ids:
+    - opt_h5x2p8d4
+  per_option_rationales:
+    opt_g3w8k5n2: >
+      In `auto`, a command that isn't part of this job can run if the classifier finds it harmless.
+      And the classifier can be wrong, on a server that holds keys.
+    opt_t7c4r9m6: >
+      In this mode, `--allowedTools` limits nothing. Claude could run any command, next to the keys of
+      the ticket shop.
+    opt_h5x2p8d4: >
+      The work is known, so you can write it down as allow rules, for example with
+      `--allowedTools`. `dontAsk` refuses each other call
+      that would need a yes, and nobody has to be there.
+    opt_q9b6j3v7: >
+      `acceptEdits` says yes to edits in the whole project, not only in `texts/`. And a line in
+      CLAUDE.md approves nothing, so the build command is refused.
+  explanation_summary: >
+    Nobody can answer, but you know what the job needs. So write a list, and let `dontAsk` refuse the
+    rest. `bypassPermissions` belongs on an isolated machine, and this server holds keys.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/permission-modes#common-setups"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#allow-and-deny-rules"
+      scope_constraint: standard

@@ -4294,7 +4294,292 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 10: ccarp-claude-code-for-teams (#270)
   {
     topicId: 'ccarp-claude-code-for-teams',
-    docs: [],
+    docs: [
+      // Pages that a Foundations exam already describes
+      {
+        docSlug: 'claude-code/features-overview',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        docSlug: 'claude-code/sub-agents',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+      },
+      {
+        docSlug: 'claude-code/hooks',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+      },
+      {
+        docSlug: 'claude-code/memory',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        docSlug: 'claude-code/skills',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        docSlug: 'claude-code/plugins-overview',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        docSlug: 'claude-code/plugins-create',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        docSlug: 'claude-code/plugins-components',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        docSlug: 'claude-code/plugins-publish',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        docSlug: 'claude-code/plugins-install',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        docSlug: 'agent-sdk/permissions',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        docSlug: 'agent-sdk/claude-code-features',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        docSlug: 'agent-sdk/agent-loop',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        docSlug: 'agent-sdk/hooks',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        docSlug: 'claude-code/hooks-guide',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        docSlug: 'platform/tool-runner',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        docSlug: 'platform/handle-tool-calls',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        docSlug: 'claude-code/permission-modes',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+      },
+      {
+        docSlug: 'claude-code/permissions',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        docSlug: 'claude-code/headless',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+      },
+      {
+        docSlug: 'claude-code/best-practices',
+        taskStatements: [
+          'ccarp-agent-sdk-and-claude-code-configuration',
+          'ccarp-accountability-for-ai-generated-code',
+        ],
+      },
+      // Claude Code pages that no other exam uses yet
+      {
+        docSlug: 'claude-code/plugins-security',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+        page: {
+          docTitle: 'Claude Code — Plugin Security and Trust',
+          sourceUrl: 'https://code.claude.com/docs/en/plugins/security.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/plugins/security',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/plugins-org',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+        page: {
+          docTitle: 'Claude Code — Manage Plugins for Your Organization',
+          sourceUrl: 'https://code.claude.com/docs/en/plugins/org.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/plugins/org',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/admin-setup',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+        page: {
+          docTitle: 'Claude Code — Set Up Claude Code for Your Organization',
+          sourceUrl: 'https://code.claude.com/docs/en/admin-setup.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/admin-setup',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/settings-reference',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+        page: {
+          docTitle: 'Claude Code — All Settings',
+          sourceUrl: 'https://code.claude.com/docs/en/settings-reference.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/settings-reference',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/plugins-host-marketplace',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+        page: {
+          docTitle: 'Claude Code — Host and Maintain a Marketplace',
+          sourceUrl: 'https://code.claude.com/docs/en/plugins/host-marketplace.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/plugins/host-marketplace',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/managed-settings',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+        page: {
+          docTitle: 'Claude Code — Deploy Managed Settings',
+          sourceUrl: 'https://code.claude.com/docs/en/managed-settings.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/managed-settings',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/code-review',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+        page: {
+          docTitle: 'Claude Code — Code Review',
+          sourceUrl: 'https://code.claude.com/docs/en/code-review.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/code-review',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/claude-approvals',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+        page: {
+          docTitle: 'Claude Code — Claude Approvals',
+          sourceUrl: 'https://code.claude.com/docs/en/approvals.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/approvals',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/approvals-github-rules',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+        page: {
+          docTitle: 'Claude Code — Claude Approvals and Your GitHub Rules',
+          sourceUrl: 'https://code.claude.com/docs/en/approvals-github-rules.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/approvals-github-rules',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/pr-steward-setup',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+        page: {
+          docTitle: 'Claude Code — Set Up PR Steward',
+          sourceUrl: 'https://code.claude.com/docs/en/pr-steward-setup.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/pr-steward-setup',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/security',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+        page: {
+          docTitle: 'Claude Code — Security',
+          sourceUrl: 'https://code.claude.com/docs/en/security.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/security',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      // Anthropic articles for ccarp-keep-code-owned
+      {
+        docSlug: 'claude-dev/our-prs-doubled-every-45-days',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+        page: {
+          docTitle: 'Claude.dev — Our PRs Doubled Every 45 Days',
+          sourceUrl: 'https://claude.dev/blog/our-prs-doubled-every-45-days.md',
+          canonicalUrl: 'https://claude.dev/blog/our-prs-doubled-every-45-days/',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-dev/champion-kit',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+        page: {
+          docTitle: 'Claude.dev — Champion Kit',
+          sourceUrl: 'https://claude.dev/champion-kit.md',
+          canonicalUrl: 'https://claude.dev/champion-kit/',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+        page: {
+          docTitle: 'Claude — The Path to an AI-Native SDLC',
+          sourceUrl:
+            'https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start',
+          canonicalUrl:
+            'https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'claude-code',
+          kind: 'html_article',
+        },
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccarp_q10_unattended_settings',
@@ -4304,6 +4589,174 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         expectedSectionKeys: ['claude-code/headless#turn-off-permission-prompts-in-unattended-runs'],
         expectedTerm: 'permission',
         taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        id: 'ccarp_q10_unattended_denied_tools',
+        query: 'Which permission mode denies every tool call that would otherwise ask me?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/permission-modes'],
+        expectedSectionKeys: [
+          'claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode',
+        ],
+        expectedTerm: 'dontAsk',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        id: 'ccarp_q10_subagent_mode_ignored',
+        query: 'When does Claude Code ignore the permissionMode that a subagent sets for itself?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/sub-agents'],
+        expectedSectionKeys: ['claude-code/sub-agents#permission-modes'],
+        expectedTerm: 'permissionMode',
+        taskStatements: ['ccarp-agent-sdk-and-claude-code-configuration'],
+      },
+      {
+        id: 'ccarp_q10_plugin_outside_sandbox',
+        query: 'Which code of a plugin runs outside the sandbox and the permission rules?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/plugins-security'],
+        expectedSectionKeys: ['claude-code/plugins-security#understand-what-a-plugin-can-do'],
+        expectedTerm: 'sandbox',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+      },
+      {
+        id: 'ccarp_q10_plugin_seed_directory',
+        query: 'How does a seed directory give containers and CI runners their plugins at startup?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/plugins-org'],
+        expectedSectionKeys: ['claude-code/plugins-org#seed-containers-and-ci'],
+        expectedTerm: 'CLAUDE_CODE_PLUGIN_SEED_DIR',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+      },
+      {
+        id: 'ccarp_q10_admin_control_surfaces',
+        query:
+          'Which Claude Code controls can an administrator decide to enforce, and with which keys?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/admin-setup'],
+        expectedSectionKeys: ['claude-code/admin-setup#decide-what-to-enforce'],
+        expectedTerm: 'allowManagedPermissionRulesOnly',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+      },
+      {
+        id: 'ccarp_q10_managed_rules_only',
+        query:
+          'What happens to allow rules in project files when allowManagedPermissionRulesOnly is true?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/settings-reference'],
+        expectedSectionKeys: ['claude-code/settings-reference#allowmanagedpermissionrulesonly'],
+        expectedTerm: 'allowManagedPermissionRulesOnly',
+        taskStatements: [
+          'ccarp-packaging-and-distributing-claude-code-workflows',
+          'ccarp-agent-sdk-and-claude-code-configuration',
+        ],
+      },
+      {
+        id: 'ccarp_q10_release_channels',
+        query: 'How do I run stable and latest release channels for one plugin?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/plugins-host-marketplace'],
+        expectedSectionKeys: ['claude-code/plugins-host-marketplace#run-release-channels'],
+        expectedTerm: 'stable-tools',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        id: 'ccarp_q10_managed_source_order',
+        query:
+          'Which source wins when remote settings and an MDM profile both deliver managed settings?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/managed-settings'],
+        expectedSectionKeys: [
+          'claude-code/managed-settings#how-claude-code-combines-managed-sources',
+        ],
+        expectedTerm: 'first-wins',
+        taskStatements: ['ccarp-packaging-and-distributing-claude-code-workflows'],
+      },
+      {
+        id: 'ccarp_q10_code_review_no_block',
+        query: 'Does an automatic Code Review approve or block a pull request by itself?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/code-review'],
+        expectedTerm: 'approve',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+      },
+      {
+        id: 'ccarp_q10_approvals_author_seat',
+        query: 'Can the author fill the only seat in a Claude Approvals policy?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/claude-approvals'],
+        expectedSectionKeys: ['claude-code/claude-approvals#merges-without-human-review'],
+        expectedTerm: 'seats',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+      },
+      {
+        id: 'ccarp_q10_non_author_approval',
+        query:
+          'How do I require approval from one person other than the authors of a pull request?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/approvals-github-rules'],
+        expectedSectionKeys: [
+          'claude-code/approvals-github-rules#ask-for-a-person-who-isnt-an-author',
+        ],
+        expectedTerm: '!pr/authors',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+      },
+      {
+        id: 'ccarp_q10_new_approval_after_push',
+        query:
+          'Which branch rule asks for a new approval after a push, before I turn on PR Steward?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/pr-steward-setup'],
+        expectedSectionKeys: ['claude-code/pr-steward-setup#require-reviews-with-branch-rules'],
+        expectedTerm: 'stale approvals',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+      },
+      {
+        id: 'ccarp_q10_user_reviews_code',
+        query: 'Who is responsible for reviewing proposed code and commands for safety?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-code/security'],
+        // The page's short "User responsibility" part is stored with the section before it.
+        expectedSectionKeys: ['claude-code/security#built-in-protections'],
+        expectedTerm: 'responsible',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+      },
+      {
+        id: 'ccarp_q10_stamped_changes',
+        query:
+          'What happens when teams stamp changes for each other because pull requests pile up?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-dev/our-prs-doubled-every-45-days'],
+        expectedTerm: 'stamp',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+      },
+      {
+        id: 'ccarp_q10_owner_explains_diff',
+        query:
+          "What should a champion ask when reviewers are drowning in pull requests that authors can't explain?",
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: ['claude-dev/champion-kit'],
+        expectedTerm: 'ownership',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
+      },
+      {
+        id: 'ccarp_q10_risk_levels',
+        query: 'How do I sort recent changes into exploration, routine and critical?',
+        category: 'ccarp_claude_code_for_teams',
+        expectedDocSlugs: [
+          'anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start',
+        ],
+        expectedTerm: 'routine',
+        taskStatements: ['ccarp-accountability-for-ai-generated-code'],
       },
     ],
   },

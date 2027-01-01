@@ -491,6 +491,81 @@ differences:
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
+  # start-mode
+  - id: ccarp-diff-start-mode
+    domain_id: ccarp-d7
+    exam_objective: ccarp-agent-sdk-and-claude-code-configuration
+    situation: "Starting without a mode"
+    exam_guide_says: "Lists default first."
+    today_says: "Since version 2.1.283, terminal and VS Code sessions start in auto if it is available. claude -p starts in default (Manual)."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_1_six_permission_modes
+    step_number: 1
+    doc_title: "Choose a permission mode"
+    doc_url: https://code.claude.com/docs/en/permission-modes
+    doc_slug: claude-code/permission-modes
+    checked_date: "2027-01-01"
+  # bare-skips-hooks
+  - id: ccarp-diff-bare-skips-hooks
+    domain_id: ccarp-d7
+    exam_objective: ccarp-agent-sdk-and-claude-code-configuration
+    situation: "Trusting hooks in CI"
+    exam_guide_says: "Configure hooks and headless runs."
+    today_says: "--bare skips hooks. In a future release, it will become the default for claude -p."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_4_guards_that_load
+    step_number: 4
+    doc_title: "Run Claude Code programmatically"
+    doc_url: https://code.claude.com/docs/en/headless
+    doc_slug: claude-code/headless
+    checked_date: "2027-01-01"
+  # commands-older-format
+  - id: ccarp-diff-commands-older-format
+    domain_id: ccarp-d7
+    exam_objective: ccarp-packaging-and-distributing-claude-code-workflows
+    situation: "Writing a plugin command"
+    exam_guide_says: "Plugins contain commands."
+    today_says: "Commands are the older format. Write new ones as skills."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_2_what_plugins_ignore
+    step_number: 2
+    doc_title: "Add components to a plugin"
+    doc_url: https://code.claude.com/docs/en/plugins/components
+    doc_slug: claude-code/plugins-components
+    checked_date: "2027-01-01"
+  # central-lock-limits
+  - id: ccarp-diff-central-lock-limits
+    domain_id: ccarp-d7
+    exam_objective: ccarp-packaging-and-distributing-claude-code-workflows
+    situation: "Locking a rule"
+    exam_guide_says: "Managed settings enforce controls centrally."
+    today_says: "A developer with local admin rights can still edit them."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_3_lock_the_least
+    step_number: 3
+    doc_title: "Deploy managed settings"
+    doc_url: https://code.claude.com/docs/en/managed-settings
+    doc_slug: claude-code/managed-settings
+    checked_date: "2027-01-01"
+  # merge-without-human
+  - id: ccarp-diff-merge-without-human
+    domain_id: ccarp-d7
+    exam_objective: ccarp-accountability-for-ai-generated-code
+    situation: "Merging without review"
+    exam_guide_says: "Keep human ownership."
+    today_says: "About a third of changes to Claude's apps merged with no human review, where policy allowed."
+    lesson_id: ccarp-keep-code-owned
+    lesson_title: "Keep a person in charge of Claude's code"
+    beat_id: beat_4_spend_peoples_time
+    step_number: 4
+    doc_title: "Our PRs doubled every 45 days"
+    doc_url: https://claude.dev/blog/our-prs-doubled-every-45-days/
+    doc_slug: claude-dev/our-prs-doubled-every-45-days
+    checked_date: "2027-01-01"
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)

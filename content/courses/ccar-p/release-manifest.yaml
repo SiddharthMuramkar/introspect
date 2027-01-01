@@ -90,6 +90,12 @@ lessons:
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
+  # Position 3: ccarp-run-with-nobody-watching
+  - lessons/ccarp-claude-code-for-teams/ccarp-run-with-nobody-watching.yaml
+  # Position 4: ccarp-package-and-lock-claude-code
+  - lessons/ccarp-claude-code-for-teams/ccarp-package-and-lock-claude-code.yaml
+  # Position 5: ccarp-keep-code-owned
+  - lessons/ccarp-claude-code-for-teams/ccarp-keep-code-owned.yaml
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
@@ -411,6 +417,39 @@ widget_assets:
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
+  # ccarp-run-with-nobody-watching
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_mode_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_mode_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_helper_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_guard_walk.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_1.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_2.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_3.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_1_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_2_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_3_twin.yaml
+  # ccarp-package-and-lock-claude-code
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_package_walk.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_plugin_bug_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_lock_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_update_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_1.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_2.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_3.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_1_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_2_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_3_twin.yaml
+  # ccarp-keep-code-owned
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_merge_walk.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_owner_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_review_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_time_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_1.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_2.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_3.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_1_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_2_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_3_twin.yaml
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)

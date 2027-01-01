@@ -1,0 +1,59 @@
+asset_id: ccarp_unattended_quiz_3_twin
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: concept_check
+title: "Twin 3: A new machine for the jigsaw shop"
+check_id: chk_ccarp_unattended_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_guards_that_load
+twin_of_asset_id: ccarp_unattended_quiz_3
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+tutor_notes: >
+  The facts changed since the quiz question: no --bare, so hooks run, but the machine is new each
+  night. Three guards come with the copy of the repository. One has to be installed first, and that
+  happens in the background.
+prompt_markdown: >-
+  A jigsaw shop sorts its order files each night with `claude -p`, without `--bare`. Each night, the
+  job starts on a new machine, with a fresh copy of the repository and with the shop's managed
+  settings. Four guards should keep Claude from deleting an order file. Which one can be missing when
+  Claude makes its first call?
+options:
+  - option_id: opt_c5r9t2w8
+    label: "The `PreToolUse` hook that is in the project's `.claude/settings.json`"
+  - option_id: opt_m8b3k6x4
+    label: "The deny rule `Bash(rm *)` in the project's `.claude/settings.json`"
+  - option_id: opt_h2v7f4q9
+    label: "The line about order files in the project's `CLAUDE.md`"
+  - option_id: opt_p6n4d9j3
+    label: "The hook in the plugin that the shop's managed settings turn on"
+server_only:
+  correct_option_ids:
+    - opt_p6n4d9j3
+  per_option_rationales:
+    opt_c5r9t2w8: >
+      Without `--bare`, `claude -p` runs the hooks in the project's settings. The file came with the
+      repository, so the hook is there from the start.
+    opt_m8b3k6x4: >
+      Claude Code reads the rules in the settings at the start, with and without `--bare`.
+    opt_h2v7f4q9: >
+      This file came with the repository too, and without `--bare`, Claude reads it at the start.
+    opt_p6n4d9j3: >
+      With `-p`, a plugin is installed in the background, and Claude doesn't wait for it. So the first
+      calls can come before the hook.
+  explanation_summary: >
+    Files in the repository are there at once. A plugin has to be installed first. Put it into the
+    image with a seed directory, or set `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1`, so that the run waits.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/plugins-org#when-each-surface-applies-the-plugin-keys"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/plugins-org#seed-containers-and-ci"
+      scope_constraint: standard
