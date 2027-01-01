@@ -1391,6 +1391,8 @@ checked_facts:
     steps: ["beat_2_rate_limits"]
 ```
 
+   The pinned sections of a Step and the exam guide text of its skills may have at most 24,000 characters together. Above that, the release check blocks the Course (`GATE3_STEP_PINS_TOO_LONG`). The tests use short made-up pages and can't see this, so choose small sections: one long section can fill a Step alone.
+
 6. Balance the quiz options. `validate` blocks a set of Lesson quizzes when one simple habit, such as always picking the longest option, gets more than 30% right. With only three quizzes in an **Exam Domain**, a single such hit is 33% and fails.
 7. In `content/courses/ccdv-f/release-manifest.yaml`, replace `lessons: []` and `widget_assets: []` with block lists, and add each file under its **Topic** comment.
 8. Validate the whole **Course** and look for `"ok": true`:

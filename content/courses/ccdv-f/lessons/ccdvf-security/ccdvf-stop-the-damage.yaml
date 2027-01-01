@@ -83,7 +83,7 @@ teaching_beats:
       - "claude-code/hooks#prompt-based-hooks"
       - "claude-code/hooks#agent-based-hooks"
       - "claude-code/sandbox-environments#how-isolation-relates-to-permission-modes"
-      - "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
+      - "platform/managed-agents-secure-deployment-risks#what-the-sandbox-can-and-cannot-do"
       - "platform/managed-agents-secure-deployment#approve-risky-actions"
       - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
     learner:
@@ -226,7 +226,7 @@ checked_facts:
       - "claude-code/hooks#prompt-based-hooks"
       - "claude-code/hooks#agent-based-hooks"
       - "claude-code/sandbox-environments#how-isolation-relates-to-permission-modes"
-      - "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
+      - "platform/managed-agents-secure-deployment-risks#what-the-sandbox-can-and-cannot-do"
       - "platform/managed-agents-secure-deployment#approve-risky-actions"
       - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
     official_url: "https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails"
