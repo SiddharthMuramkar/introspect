@@ -36,7 +36,7 @@ server_only:
   correct_option_ids:
     - opt_q4c2c3g9
   per_option_rationales:
-    opt_k9d5m2v7: "The edits and tests run. But for a command that isn't on the list, Claude asks and waits all night."
+    opt_k9d5m2v7: "The edits and tests run. But for most commands that aren't on the list, Claude asks and waits all night."
     opt_n9n3s3h2: "A second model checks a command that isn't on the list. It lets many of them run, so they aren't all refused."
     opt_p9h5v7e3: "This mode doesn't look at your allow list. Commands that aren't on it run without a question."
     opt_q4c2c3g9: "What is on the list runs. A call that would need a question is refused at once, and Claude goes on."

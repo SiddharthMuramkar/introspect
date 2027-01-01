@@ -94,7 +94,7 @@ teaching_beats:
         - **Cloud session**, for example from the web or your phone: another computer, with a fresh clone of your GitHub repository. It reads the repo's `CLAUDE.md`, hooks, and `deny` and `ask` rules, but not its `allow` rules.
         - **Remote Control**: your phone shows and steers a session on your own computer.
 
-        In the terminal, `claude -p "fix the tests"` does one job without a chat, for example in a script. The desktop app can't.
+        In the terminal, `claude -p "summarize the README"` does one job without a chat, for example in a script. The desktop app can't.
       try_it: "Pick a guess and click Run. Then change the settings until all three go right."
       opener: "Follow the work, not the screen. For each place on the list, which computer is Claude working on?"
       starters:
@@ -151,7 +151,7 @@ teaching_beats:
       auto lets the second model decide, dontAsk refuses, bypassPermissions allows.
     exam_traps:
       - "Believing that bypassPermissions also skips deny rules"
-      - "Leaving acceptEdits running with nobody there, although commands and protected files still need an answer"
+      - "Leaving acceptEdits running with nobody there, although most commands and protected files still need an answer"
       - "Expecting an allow rule to approve a write to a protected file"
     check_goal: "Learner finds the mode and rules that finish an evening job with nobody there, stop a forced push and refuse a write to .claude/settings.json."
     asset_ids:
@@ -166,13 +166,13 @@ teaching_beats:
         The **permission mode** is the setting for what runs without a question. There are six:
 
         - `default`, shown as Manual, asks before each edit and most commands. It needs you at the keyboard.
-        - `plan` reads and proposes. The work starts when you approve the plan.
+        - `plan` reads and proposes. Work starts when you approve the plan.
         - `acceptEdits` edits files without a question.
         - `auto` has a second model check actions and block the risky ones.
         - `dontAsk` refuses what it would have to ask about.
         - `bypassPermissions` asks almost nothing. Use it only in a container or virtual machine.
 
-        In the terminal, a new session starts in `auto` where your model and company allow it. `claude -p` starts in `default`. A `deny` rule holds in every mode.
+        In the terminal, a new session starts in `auto` where it's available. `claude -p` starts in `default`, but refuses what it can't ask about. A `deny` rule holds in every mode.
       try_it: "Pick a guess and click Run. Then change the mode or the rules until all four go right."
       opener: "Think of the moment when Claude needs a yes and the room is empty. What does each mode do then?"
       starters:

@@ -2,8 +2,8 @@ d4a63102862e5fe6e707e2975234decd86cfb0420d61e6883ced4a420d53bd31  content/course
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
 e48beaa4bf6ad0746ac9fdf258cecb5766bada57968b99ea5e332a1b66ad91c5  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-make-a-rule-hold.yaml
-559c656b8b2523e3a0ce21a8f92b51f9b1d107226bbfe4d4b262c65fab77490c  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-share-a-team-setup.yaml
-c8ab41b4ba6072b723b684c70ad48020525dd73db790e19677461880e26f5763  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-where-claude-code-runs.yaml
+7aafbf73e484c3b262e2432092f9c79d517bc1052881469bdd982275f9c66f73  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-share-a-team-setup.yaml
+a4b687f763420153f80c18f31395e6582bc858097101091995242a98e710dda2  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-where-claude-code-runs.yaml
 68ed53ef255678da2e5fe8ab61d608f8a77a99d748b9372353a7338851b8f557  content/courses/ccdv-f/lessons/ccdvf-documents-and-long-chats/ccdvf-answer-from-documents.yaml
 e406d0c24d27ce6a5435f8e1faaf51ceb679d41a40313ddd3ffea67a2d636be8  content/courses/ccdv-f/lessons/ccdvf-documents-and-long-chats/ccdvf-clean-up-a-long-chat.yaml
 1cf1b06b5ea08aecc2ceb8bf532a9f5d3db24af7c3609d895bef6e78b0a19b42  content/courses/ccdv-f/lessons/ccdvf-model-and-cost/ccdvf-choose-a-model.yaml
