@@ -13,40 +13,44 @@ source_refs:
     ref_value: "platform/rate-limits"
     scope_constraint: standard
 tutor_notes: >
-  Flipped fact from the parent quiz: the tokens in are full, not the tokens out. So the cache, the
-  tempting wrong answer of the parent, is right here. 500 x 4,000 = 2,000,000 tokens in and 500 x
-  100 = 50,000 tokens out. With the cache, each question counts for 1,000 tokens in. Then 1,000
-  requests per minute is the next limit.
+  Flipped fact from the parent quiz: the requests are full, not the tokens out. So the higher limit
+  on requests, a wrong answer of the parent, is right here. 1,000 x 1,200 = 1,200,000 tokens in and
+  1,000 x 150 = 150,000 tokens out. For all 1,300 questions it would be 1,560,000 and 195,000, so
+  both have room. Ask which of the three numbers is at its limit.
 prompt_markdown: >
-  A chess club's app answers questions about moves. In the busiest minute, 500 questions get an
-  answer, and the rest get a 429. That minute uses 500 of 1,000 requests, all 2,000,000 tokens in
-  and 50,000 of 400,000 tokens out. Each request starts with the same 3,000 tokens of chess rules,
-  and each answer is two sentences long. Which change gets more questions answered per minute?
+  A chess club's app answers short questions about moves. In the busiest minute, 1,300 questions
+  arrive: 1,000 get an answer, and 300 get a 429. The limits per minute are 1,000 requests,
+  2,000,000 tokens in and 400,000 tokens out. The 1,000 answered questions use 1,200,000 tokens in
+  and 150,000 tokens out. Each request starts with the same 1,100 tokens of chess rules. Which
+  change gets more questions answered per minute?
 options:
-  - option_id: opt_n4b9s6xe
-    label: "Tell Claude to answer in one sentence, so that each answer is half as long."
-  - option_id: opt_t7h2q5kv
-    label: "Ask Anthropic for more requests per minute, so that more questions can go out at the same time."
-  - option_id: opt_c3w8r5mz
-    label: "Cache the chess rules, so that most of each request stops counting as tokens in."
   - option_id: opt_x6y4j9dg
-    label: "Retry each failed question up to five times."
+    label: "Try the failed questions again after a longer wait."
+  - option_id: opt_c3w8r5mz
+    label: "Cache the chess rules that each request starts with."
+  - option_id: opt_t7h2q5kv
+    label: "Ask for a higher limit on requests per minute."
+  - option_id: opt_n4b9s6xe
+    label: "Tell Claude to write shorter answers."
 server_only:
   correct_option_ids:
-    - opt_c3w8r5mz
+    - opt_t7h2q5kv
   per_option_rationales:
-    opt_n4b9s6xe: "The tokens out are at 50,000 of 400,000, so they have a lot of room. Shorter answers let no extra question through."
-    opt_t7h2q5kv: "500 of 1,000 requests are in use. This limit has room already."
-    opt_c3w8r5mz: "The tokens in are the full limit: 500 questions with 4,000 tokens each. Without the 3,000 tokens of rules, each one counts for 1,000, so up to 2,000 questions fit into this limit."
-    opt_x6y4j9dg: "A new try needs 4,000 tokens in again, and there are none left in this minute. Retries add no room."
+    opt_x6y4j9dg: "A new try is one more request, and this limit is full. The questions get an answer later, but no more of them per minute."
+    opt_c3w8r5mz: "The tokens in are at 60%, so they have room already. With the cache, a question counts for fewer tokens in, but it's still one request."
+    opt_t7h2q5kv: "1,000 of 1,000 requests get through, so this limit is full. All 1,300 questions would need 1,560,000 tokens in and 195,000 tokens out. Both fit."
+    opt_n4b9s6xe: "The tokens out are at 150,000 of 400,000, so they have a lot of room. Shorter answers let no extra question through."
   explanation_summary: >
-    The deciding fact is which limit is full. Here it's the tokens in, and most of them are text
-    that repeats, so the cache is the cure. If the tokens out were full, shorter answers would
-    help. Next to fill up: the requests, at 1,000 questions per minute.
+    The deciding fact is which limit is full. Here it's the requests. The cache and shorter answers
+    make a request smaller, but it still counts as one. If the tokens out were full, shorter answers
+    would help.
   grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#rate-limits"
+      scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/rate-limits#cache-aware-itpm"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/rate-limits#rate-limits"
+      ref_value: "platform/rate-limits#requesting-higher-limits"
       scope_constraint: standard

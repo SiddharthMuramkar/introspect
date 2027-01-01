@@ -23,16 +23,17 @@ tutor_notes: >
   batches share one queue.
 prompt_markdown: >-
   A publisher wants Claude to sort a million book pages by topic. So far, this work ran beside the
-  live chat and made it slow. On Sunday at 8 a.m., the team moves it to batches: 500,000 rows at
-  once, as many as its queue takes. The live chat is fast again. On Monday at 8 a.m., 380,000 rows
-  are done and 120,000 have expired. What held them back, and what should the team change?
+  live chat and made it slow. On Sunday at 8 a.m., the team moves the first half to batches: 500,000
+  rows at once, as many as its queue takes. The live chat is fast again. On Monday at 8 a.m.,
+  380,000 rows are done and 120,000 have expired. What held them back, and what should the team
+  change for the second half?
 options:
   - option_id: opt_g6w3k8rt
     label: "The live chat took their tokens. Ask for higher limits for live requests."
   - option_id: opt_m2x9d5vh
-    label: "Each batch was too big. Send the same rows in 500 small batches."
+    label: "Each batch was too big. Send the rows on one day, in 500 small batches."
   - option_id: opt_q8c4n7jz
-    label: "Too many rows waited at once. Send fewer a day and start days earlier."
+    label: "Too many rows waited at once. Send fewer a day, and plan more days."
   - option_id: opt_y3p6t9bf
     label: "Those pages had mistakes in them. Correct them before you send them again."
 server_only:
@@ -40,8 +41,8 @@ server_only:
     - opt_q8c4n7jz
   per_option_rationales:
     opt_g6w3k8rt: "The batch and the chat have separate limits. That's why the chat got fast. Higher live limits would help the chat, but the rows would wait just as long."
-    opt_m2x9d5vh: "All batches of a company share one queue. Cut them as small as you like: the same 500,000 rows would still wait at the same time."
-    opt_q8c4n7jz: "A row expires if it isn't done within 24 hours. The docs say that your own volume can slow your batches down. With fewer rows in the queue, each one has a better chance to be done in time. The work then takes more days, so it must start earlier."
+    opt_m2x9d5vh: "The docs do say that a big batch can take longer. But all batches of a company share one queue. In 500 small batches, 500,000 rows would still wait at the same time."
+    opt_q8c4n7jz: "A row expires if it isn't done within 24 hours. The docs say that high demand and your own volume can slow your batches down. You can't change the demand, but you can send fewer rows at a time. Then each one has a better chance to be done in time. The work takes more days, so it must start earlier."
     opt_y3p6t9bf: "An expired row never reached Claude. Its time just ran out. A row with a mistake in the request gets another type: `errored`."
   explanation_summary: >
     Batches take work away from the live limits, but they have a limit of their own: the rows that

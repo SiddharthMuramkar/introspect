@@ -127,7 +127,7 @@ describe('Step 2: use the cure that fits the limit (6 combinations)', () => {
         expect(tax.live, key).toBeLessThan(LIMITS.requests);
         expect(result.rows.requests.right, key).toBe(true);
         expect(result.rows.requests.text, key).toBe(
-          `${tax.live}${tax.batched ? ' without the batch' : ''}: there is room for ${LIMITS.requests - tax.live} more.`
+          `${tax.live} ${tax.batched ? 'without the batch' : 'arrive'}, so there is room for ${LIMITS.requests - tax.live} more.`
         );
 
         const right = Object.values(result.rows).filter((row) => row.right).length;

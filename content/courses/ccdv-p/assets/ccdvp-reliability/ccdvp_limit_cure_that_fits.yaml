@@ -105,10 +105,10 @@ lab:
       outcomes:
         - when: { input_change: [as_it_is, cache_rules] }
           right: true
-          text: "900: there is room for 100 more."
+          text: "900 arrive, so there is room for 100 more."
         - when: { input_change: batch_share }
           right: true
-          text: "810 without the batch: there is room for 190 more."
+          text: "810 without the batch, so there is room for 190 more."
   results:
     - when: { input_change: as_it_is, answer_length: normal }
       line: "2 of 5 right. Only 250 requests a minute get an answer."
@@ -124,8 +124,8 @@ lab:
       why: "The batch takes just 10%, and shorter answers save tokens out. All other requests send 8,000 tokens in, so 250 a minute is the end."
     - when: { input_change: cache_rules, answer_length: normal }
       line: "3 of 5 right. The tokens in have room, but the tokens out are full."
-      why: "Each request counts for just 1,500 tokens in. So more requests get through, and more answers are written. 800 answers use up all 400,000 tokens out."
+      why: "Each request counts for just 1,500 tokens in, apart from the one that writes the cache. So more requests get through, and more answers are written. 800 answers use up all 400,000 tokens out."
     - when: { input_change: cache_rules, answer_length: tight }
       line: "5 of 5 right. All 900 requests get an answer."
       why: "The cache makes room for tokens in. That alone would fill the tokens out, so the shorter answers help here. Without the cache, they bring nothing."
-      note: "Which limit fills up next? Requests: 900 of 1,000. If more people come, neither the cache nor shorter answers will help."
+      note: "Which limit fills up next? Requests: 900 of 1,000. If more people come, neither the cache nor shorter answers will help. Then it's time to ask Anthropic for a higher limit."

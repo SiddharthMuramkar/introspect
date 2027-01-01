@@ -1,7 +1,7 @@
 asset_id: ccdvp_limit_quiz_2_twin
 lesson_id: ccdvp-find-the-full-limit
 widget_kind: concept_check
-title: "Twin 2: A bird club's busy evening"
+title: "Twin 2: A bird club's old notes"
 check_id: chk_ccdvp_limit_quiz_2_twin
 check_kind: single_choice
 covers_beat_id: beat_3_batch_limits
@@ -16,40 +16,39 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Flipped facts from the parent quiz: the rows are done in time, and the live requests fail. So a
-  higher live limit, a wrong answer of the parent, is right here. Fewer rows per evening is now
-  the tempting wrong answer. Ask which of the two jobs gets the 429.
+  Flipped facts from the parent quiz: the time is short, and the larger number has already worked.
+  240,000 / 80,000 = 3 days, and there are four. So the slow plan, the right answer of the parent,
+  is too late here. Ask how many days each plan needs, and then what the club knows about that many
+  rows at once.
 prompt_markdown: >
-  A bird club sorts its members' notes in batches. At 6 p.m., it puts 60,000 rows into the queue,
-  and by 7 p.m. all of them are done. In the same hour, members ask questions in the club's live
-  app. One question in four gets a 429 with `retry-after`, and the tokens in for live requests are
-  at 99%. Each question comes with a long report that is different each time, and the answers are
-  short. What should the club change?
+  A bird club wants 240,000 old notes sorted by species in batches. It needs them in four days, and
+  its queue takes up to 200,000 rows. Last week, the club sent 80,000 rows at once, and all of them
+  were done after 20 hours. Which plan has the best chance that every row is done in time on its
+  first try?
 options:
-  - option_id: opt_h6d3w9kp
-    label: "Put 20,000 rows into the queue each evening, and take three evenings for the job."
-  - option_id: opt_s8n5y2vq
-    label: "Ask Anthropic for more tokens in per minute for live requests."
   - option_id: opt_j4x7t6bm
-    label: "Put the 60,000 rows into the queue as 60 batches with 1,000 rows each."
+    label: "240,000 rows on the first day, cut into 240 small batches"
+  - option_id: opt_s8n5y2vq
+    label: "80,000 rows a day, so that the job takes three days"
   - option_id: opt_r9c2f8zg
-    label: "Ask Claude for answers that are half as long."
+    label: "40,000 rows a day, so that the job takes six days"
+  - option_id: opt_h6d3w9kp
+    label: "20,000 rows a day, so that the job takes twelve days"
 server_only:
   correct_option_ids:
     - opt_s8n5y2vq
   per_option_rationales:
-    opt_h6d3w9kp: "The batch is done after an hour, so its queue is fine. And it has limits of its own: fewer rows there give the live app no extra room."
-    opt_s8n5y2vq: "The live tokens in are the full limit. The reports are different each time, so a cache can't help, and members want their answers now. What's left is a higher limit."
-    opt_j4x7t6bm: "The size of a batch doesn't matter here. The batch works, and it doesn't use the limits of the live app."
-    opt_r9c2f8zg: "The answers are short already, and they count as tokens out. The tokens in are the full limit."
+    opt_j4x7t6bm: "All batches share one queue, and it takes 200,000 rows. Small batches don't make 240,000 rows fit. And 80,000 rows already took 20 hours."
+    opt_s8n5y2vq: "The club knows that 80,000 rows at once are done within a day. After three days, all 240,000 notes are sorted."
+    opt_r9c2f8zg: "The rows would be done within a day too, but the job takes six days, and the club has four."
+    opt_h6d3w9kp: "This is the most careful plan for each row. But after four days, just 80,000 of the 240,000 notes are sorted."
   explanation_summary: >
-    The deciding fact is who has the problem: the live app, not the batch. The two have separate
-    limits, so a change to the batch can't help the app. When nothing in the request repeats and
-    nobody can wait, ask for a higher limit.
+    The deciding fact is the time. With four days, the club needs the largest number of rows that it
+    knows to be done within a day. With three weeks, a smaller number would be fine too.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "platform/rate-limits#message-batches-api"
+      ref_value: "platform/batch-processing#batch-limitations"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/rate-limits#requesting-higher-limits"
+      ref_value: "platform/rate-limits#message-batches-api"
       scope_constraint: standard

@@ -10,41 +10,46 @@ task_statement_ids:
   - ccdvp-scale-and-throughput-management
 source_refs:
   - ref_type: doc_slug
-    ref_value: "platform/batch-processing"
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
     scope_constraint: standard
 tutor_notes: >
-  Flipped fact from the parent quiz: there are five days, not three hours. So the new batch, the
-  tempting wrong answer of the parent, is right here, and the live requests, a right answer of the
-  parent, are wrong. Ask how much time is left and what each way costs.
+  Flipped fact from the parent quiz: `stop_reason` is `refusal`, not `max_tokens`. So another model,
+  a wrong answer of the parent, is right here, and a higher `max_tokens` is wrong. Ask why Claude
+  stopped writing in these 20 rows.
 prompt_markdown: >
-  A hiking club lets a batch describe 2,000 trails. The batch ends this morning: 1,900 rows are
-  `succeeded`, and 100 are `expired`. The 1,900 texts are complete. All texts go online together in
-  five days, and the club wants to pay as little as possible. What should the club do with the 100
-  expired rows?
+  A hiking club lets a batch describe 2,000 trails. The batch ends on Monday at noon, and all 2,000
+  rows are `succeeded`. In 20 of them, `stop_reason` is `refusal`, and the text is missing. All
+  texts go online on Wednesday at noon. Which step is most likely to get the 20 missing texts?
 options:
   - option_id: opt_g8v2n6ym
-    label: "Send them as live requests at about 10 per minute."
-  - option_id: opt_q3j7x9ht
-    label: "Correct the mistakes in them and then send them in a new batch."
+    label: "Send the 20 rows again as live requests."
   - option_id: opt_w4d9f5sz
-    label: "Wait another day until the old batch has worked through them."
+    label: "Send the 20 rows again in a new batch."
+  - option_id: opt_q3j7x9ht
+    label: "Send the 20 rows again with a higher `max_tokens`."
   - option_id: opt_a5r8c3wk
-    label: "Send them in a new batch just as they were the first time."
+    label: "Send the 20 rows again to another Claude model."
 server_only:
   correct_option_ids:
     - opt_a5r8c3wk
   per_option_rationales:
-    opt_g8v2n6ym: "This works, but it costs twice as much as a batch, and nobody needs these texts today."
-    opt_q3j7x9ht: "`expired` means that the 24 hours were over before Claude got to these rows. They have no mistake that you could correct. A mistake in the request gives `errored`."
-    opt_w4d9f5sz: "A batch that has ended doesn't go on. Each row has its final result, and for these 100 it is `expired`."
-    opt_a5r8c3wk: "A batch can take up to 24 hours, and the club has five days. Even a second try would be done in time. Each row costs half, and the expired ones cost nothing so far."
+    opt_g8v2n6ym: "The same model usually declines the same request again, live or in a batch. Live requests help when the time is short."
+    opt_w4d9f5sz: "There is enough time for a new batch. But the same model usually declines the same request again."
+    opt_q3j7x9ht: "This helps when a text was cut off. Then `stop_reason` is `max_tokens`. Here, Claude declined, and more room doesn't change that."
+    opt_a5r8c3wk: "Each model has its own safeguards, so another one can usually answer. If it declines too, a person can write these texts."
   explanation_summary: >
-    The deciding fact is the deadline: with five days left, the cheaper batch is the better way. With
-    a deadline this afternoon, live requests would be right.
+    The deciding fact is why Claude stopped writing. `refusal` means that it declined, so try another
+    model. With `max_tokens`, the text was cut off, and a higher limit would help.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "platform/batch-processing#batch-limitations"
+      ref_value: "platform/refusals-and-fallback-responses#batch-requests"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/batch-processing#retrieving-batch-results"
+      ref_value: "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback#what-to-do"
       scope_constraint: standard

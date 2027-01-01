@@ -74,7 +74,7 @@ teaching_beats:
 
         The limit that fills up first holds you back. This is the **binding constraint**. (In Developer – Foundations, the same words meant a limit that rules out a model.)
 
-        A full limit gives you a 429. Two other things do that too: your company's monthly spend cap, and a **ramp limit**, which stops usage that grows too fast.
+        A full limit gives you a 429. Two other common causes are your company's monthly spend cap and a **ramp limit**, which stops usage that grows too fast.
 
         No 429s, just a high bill? Then no limit is full. Look for the cost driver.
       try_it: "Read the report of a ferry company's chat. Pick the limit that holds it back and click **Check answer**."
@@ -110,11 +110,12 @@ teaching_beats:
       explain: |
         **Token throughput** is how many tokens go in and out per minute. Each change touches a different limit:
 
-        - By default, tokens read from the cache don't count as tokens in. Tokens written to the cache do.
+        - By default, tokens read from the cache don't count as tokens in, but written ones do.
         - Shorter answers use fewer tokens out.
         - A batch has its own limits.
+        - Trying again makes no room.
 
-        A tax app sends 8,000 tokens with each request. 6,500 of them are tax rules, always the same. Each answer has 500 tokens. On tax day, the last day to send the form, many people ask at once.
+        A tax app sends 8,000 tokens per request. 6,500 of them are tax rules, always the same. Each answer has 500 tokens. On tax day, the last day to send the form, many people ask at once.
 
         The limits per minute are 1,000 requests, 2,000,000 tokens in and 400,000 tokens out. How many requests fit into each one? The smallest number is what you get.
       try_it: "Make a guess and click **Run**. Then change the settings until the app answers everybody, also on tax day."
@@ -151,11 +152,11 @@ teaching_beats:
       explain: |
         **Batch economics** means what a batch saves and what holds it back.
 
-        It saves half the price. It also makes room for your **live requests**, the ones that are answered right away. A batch has limits of its own, so it doesn't fill the live ones.
+        It saves half the price. It makes room for your **live requests**, the ones that are answered right away. A batch has limits of its own, so it doesn't fill the live ones.
 
-        But its rows wait in a queue. How many may wait there depends on your usage tier, the level that Anthropic gives your company. The standard tiers allow 200,000 to 500,000 rows. And a row that isn't done after 24 hours expires.
+        But its rows wait in a queue. How many may wait there depends on your usage tier, the level that Anthropic gives your company. The standard tiers allow 200,000 to 500,000 rows. When demand is high or you send a lot, rows can take longer. After 24 hours, a row that isn't done expires.
 
-        The cache works in a batch too. But many rows run at the same time, so some of them find nothing to read.
+        The cache works in a batch too. But many rows run at the same time, so some find nothing to read.
       try_it: "Read what happened to the publisher's book pages. Pick the reason with the right change, and click **Check answer**."
       opener: "The publisher's live chat is fast again, but many rows of the batch have expired. What would you ask the team first?"
       starters:
@@ -197,9 +198,9 @@ teaching_beats:
             "message": { "stop_reason": "end_turn" } } }
         ```
 
-        You know both fields. `type` says what happened to the request. `stop_reason` says why Claude stopped writing.
+        You know both fields. `type` says what happened to the request. `stop_reason` says why Claude stopped writing. For a text that was cut off, it's `max_tokens`.
 
-        Some rows have no message, for example `expired` ones. What you do next depends on the clock. A new batch can take up to 24 hours again. A live request is answered right away, but it costs the full price and uses your live limits.
+        Some rows have no message, for example `expired` ones. You can send them again in a new batch or as live requests. Live requests are answered right away, but they cost the full price and use your live limits.
       try_it: "It's 6 a.m., and the books are due at 8. Make the three decisions and read what happens."
       opener: "The batch has ended, and the shops want the texts in two hours. What do you look at first?"
       starters:
@@ -234,6 +235,6 @@ checked_facts:
     sources:
       - "platform/refusals-and-fallback-responses#batch-requests"
       - "platform/batch-processing#retrieving-batch-results"
-    official_url: "https://platform.claude.com/docs/en/build-with-claude/batch-processing#retrieving-batch-results"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses#batch-requests"
     steps:
       - beat_4_read_every_row

@@ -12,11 +12,11 @@ source_refs:
     ref_value: "platform/rate-limits"
     scope_constraint: standard
 tutor_notes: >
-  The report is made up. 1,960,000 tokens in 300 requests are about 6,500 for each one, and the docs
-  say that the API estimates the tokens in at the start of each request. So the next long request
-  doesn't fit at 98%. Two facts rule out the other causes: the traffic is the same as last week, so
-  no ramp limit, and the 429 has `retry-after`, which the 429 of the spend cap never has. A spend
-  limit that the company sets itself would return a 400. Before they answer, ask which numbers are
+  The report is made up. At 98% there is still a little room over the whole minute. But the docs say
+  that a limit per minute can also apply to shorter times, so a short burst of long questions can
+  already get a 429. Two facts rule out the other causes: the traffic has been level for three
+  hours, so no ramp limit, and the 429 has `retry-after`, which the 429 of the spend cap never has.
+  A spend limit that the company sets itself would return a 400. Before they answer, ask which numbers are
   close to their limit. Don't point at a line of the report.
 prompt_markdown: >-
   A ferry company's chat answers questions about tickets. This is the report of its busiest minute
@@ -28,7 +28,7 @@ code_snippet: |
   Tokens out    80,000 of 400,000       20%
 
   Failed calls  every fifth one: 429, retry-after: 4
-  Traffic       same as last week
+  Traffic       level for three hours
   Spend         $210 of the $500 cap for this month
 options:
   - option_id: opt_r4k8w2mp
@@ -44,9 +44,9 @@ server_only:
     - opt_h7t3x9vc
   per_option_rationales:
     opt_r4k8w2mp: "The chat uses 300 of 1,000 requests, so 700 more could go out in this minute. The number of calls isn't the problem."
-    opt_h7t3x9vc: "Each call sends about 6,500 tokens. At 98%, a long question no longer fits and gets a 429, while a short one may still get through. That's why some calls fail and others don't."
+    opt_h7t3x9vc: "Just 300 calls use 98% of this limit, because each one is long. A limit per minute can also stop a burst of a few seconds. So when several long questions arrive at once, one gets a 429, and a later one gets through."
     opt_z5n6q2jd: "The company has spent $210 of $500. At the cap, all calls fail, not one in five. And that 429 never has a `retry-after` header, because waiting a few seconds can't help."
-    opt_b9f4y7ks: "You're right that a ramp limit stops calls below 100%. But it needs a jump, and this traffic is the same as last week. Its error code is `ramp_limit_exceeded`."
+    opt_b9f4y7ks: "You're right that a ramp limit stops calls below 100%. But it needs a jump, and this traffic has been level for three hours. Its error code is `ramp_limit_exceeded`."
   explanation_summary: >
     Compare each number with its limit, and then check what the other causes would look like. A ramp
     limit needs a jump in usage. At the spend cap, every call fails and there is no `retry-after`. If
@@ -54,6 +54,9 @@ server_only:
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/rate-limits#rate-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#about-rate-limits"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/rate-limits#reaching-your-spend-cap"

@@ -12,37 +12,37 @@ source_refs:
     ref_value: "platform/rate-limits"
     scope_constraint: standard
 tutor_notes: >
-  400 x 1,000 = 400,000 tokens out. 400 x 2,250 = 900,000 tokens in. With half the length, 400,000
-  / 500 = 800 letters, which need 800 requests and 1,800,000 tokens in. The cache is the tempting
-  wrong answer, because it was the first cure in the lab. Ask which of the three numbers is at its
-  limit.
+  400 x 1,000 = 400,000 tokens out. 400 x 2,250 = 900,000 tokens in: 1,750 of rules and about 500 of
+  letter. With half the length, 400,000 / 500 = 800 letters fit, so all 500 get an answer. The cache
+  is the tempting wrong answer, because it was the first cure in the lab. Ask which of the three
+  numbers is at its limit.
 prompt_markdown: >
-  A water company lets Claude answer letters from its customers. In the busiest minute, 400
-  letters get an answer, and the rest get a 429. That minute uses 400 of 1,000 requests, 900,000
-  of 2,000,000 tokens in and all 400,000 tokens out. Each request starts with the same 1,800
-  tokens of company rules. Half of each answer just repeats the customer's letter. Which change
-  gets more letters answered per minute?
+  A water company lets Claude answer letters from its customers. In the busiest minute, 500 letters
+  arrive: 400 get an answer, and 100 get a 429. The limits per minute are 1,000 requests, 2,000,000
+  tokens in and 400,000 tokens out. The 400 answered letters use 900,000 tokens in and all 400,000
+  tokens out. Each request starts with the same 1,750 tokens of company rules, and half of each
+  answer repeats the customer's letter. Which change gets more letters answered per minute?
 options:
   - option_id: opt_k5t8m3wq
-    label: "Cache the company rules, so that most of each request stops counting as tokens in."
+    label: "Cache the company rules that each request starts with."
   - option_id: opt_d2v7x4hn
-    label: "Tell Claude not to repeat the letter, so that each answer is half as long."
+    label: "Tell Claude to write shorter answers."
   - option_id: opt_w9j3c6yr
-    label: "Retry each failed letter up to five times, and wait longer before each new try."
+    label: "Try the failed letters again after a longer wait."
   - option_id: opt_f6p4z8bs
-    label: "Ask Anthropic for more requests per minute for this model."
+    label: "Ask for a higher limit on requests per minute."
 server_only:
   correct_option_ids:
     - opt_d2v7x4hn
   per_option_rationales:
     opt_k5t8m3wq: "The tokens in are at 45%, so they have room already. The cache makes the bill smaller, but the same 400 letters get an answer."
-    opt_d2v7x4hn: "The tokens out are the full limit: 400 answers with 1,000 tokens each. With 500 tokens each, 800 answers fit, and the other two limits have room for that."
+    opt_d2v7x4hn: "The tokens out are the full limit: 400 answers with 1,000 tokens each. Without the repeated letter, each answer has 500 tokens. Then 800 answers fit, and the other two limits have room for that."
     opt_w9j3c6yr: "A new try needs tokens out too, and there are none left in this minute. The letters get an answer later, but no more of them per minute."
-    opt_f6p4z8bs: "The company uses 400 of 1,000 requests. More of something that isn't full changes nothing."
+    opt_f6p4z8bs: "500 letters arrive, and the limit is 1,000 requests. More of something that isn't full changes nothing."
   explanation_summary: >
-    First find the full limit: tokens out. Then look for the change that touches it. At 800
-    letters, the tokens in would be at 1,800,000 of 2,000,000, so the cache is a good next step,
-    not the first one.
+    First find the full limit: tokens out. Then look for the change that touches it. With answers
+    half as long, the tokens out are still the first limit to fill up, at 800 letters. So the cache
+    lowers the bill here, but it lets no more letters through.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/rate-limits#rate-limits"
