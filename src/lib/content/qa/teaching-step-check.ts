@@ -1,3 +1,4 @@
+import { normalizeExamCode } from '@/lib/content/exam-registry';
 import type { LoadedContentRelease } from '@/lib/content/loader';
 import {
   getMockExamItems,
@@ -11,6 +12,7 @@ export const TEACHING_STEP_ISSUE_CODES = {
   UNKNOWN_LESSON: 'TEACHING_STEP_UNKNOWN_LESSON',
   UNKNOWN_BEAT: 'TEACHING_STEP_UNKNOWN_BEAT',
   TASK_STATEMENT_MISMATCH: 'TEACHING_STEP_TASK_STATEMENT_MISMATCH',
+  LATER_TOPIC: 'TEACHING_STEP_LATER_TOPIC',
   DUPLICATE: 'TEACHING_STEP_DUPLICATE',
   MALFORMED: 'TEACHING_STEPS_MALFORMED',
 } as const;
@@ -41,7 +43,21 @@ export interface TeachingStepCheckOptions {
 export type TeachingStepCheckInput = Pick<
   LoadedContentRelease,
   'lessons' | 'topicTests' | 'mockExams'
->;
+> &
+  Partial<Pick<LoadedContentRelease, 'syllabus'>>;
+
+/**
+ * Study rank per Topic for a non-Architect Course with `topic_study_order`, else null
+ * (Architect Foundations and Courses without Study Order keep the strict same-skill rule).
+ */
+function buildStudyRankByTopicId(
+  syllabus: TeachingStepCheckInput['syllabus']
+): Map<string, number> | null {
+  if (!syllabus?.topic_study_order || normalizeExamCode(syllabus.exam_code) === 'ccar-f') {
+    return null;
+  }
+  return new Map(syllabus.topic_study_order.map((topicId, rank) => [topicId, rank]));
+}
 
 /**
  * Validates `teaching_steps` links on every active Topic Test and Mock Exam item:
@@ -49,7 +65,13 @@ export type TeachingStepCheckInput = Pick<
  * - `teaching_steps` that is not a list (possible only in persisted rows): always `'blocker'`.
  * - The same `(lesson_id, beat_id)` listed twice: always `'blocker'`, reported once per repeat.
  * - Unknown `lesson_id` or `beat_id` (not present in `loaded.lessons`): always `'blocker'`.
- * - Referenced Lesson does not cover the item's `primary_task_statement_id`: always `'blocker'`.
+ * - Referenced Lesson does not cover the item's `primary_task_statement_id`: always `'blocker'`,
+ *   except in a non-Architect Course with `topic_study_order`, where a Step may come from the
+ *   question's own Topic or an earlier one. A Topic Test question's Topic is its form's Topic;
+ *   a Mock Exam question's Topic is the earliest one that lists its Task Statement.
+ * - In such a Course, a Topic Test Step from a later Topic is always `'blocker'`, even when that
+ *   Lesson covers the Task Statement. A Mock Exam comes after every Topic, so there only a Lesson
+ *   that omits the Task Statement can be too late.
  *
  * Safe-aggregate friendly: messages and details contain ONLY `form_id`, `item_id`,
  * `lesson_id`, `beat_id`, and `primary_task_statement_id` — never item wording, options,
@@ -64,6 +86,7 @@ export function runTeachingStepCheck(
   const lessonIndex = new Map<
     string,
     {
+      topicId: string;
       beatIds: Set<string>;
       taskStatementIds: Set<string>;
     }
@@ -72,14 +95,28 @@ export function runTeachingStepCheck(
   for (const bundle of loaded.lessons) {
     const effectiveLesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
     lessonIndex.set(bundle.lesson.lesson_id, {
+      topicId: effectiveLesson.topic_id,
       beatIds: new Set(effectiveLesson.teaching_beats.map((b) => b.beat_id)),
       taskStatementIds: new Set(effectiveLesson.task_statement_ids),
     });
   }
 
+  const studyRankByTopicId = buildStudyRankByTopicId(loaded.syllabus);
+  const earliestRankByTaskStatementId = new Map<string, number>();
+  for (const topic of loaded.syllabus?.topics ?? []) {
+    const rank = studyRankByTopicId?.get(topic.topic_id);
+    if (rank === undefined) continue;
+    for (const tsId of topic.task_statement_ids) {
+      if (rank < (earliestRankByTaskStatementId.get(tsId) ?? Infinity)) {
+        earliestRankByTaskStatementId.set(tsId, rank);
+      }
+    }
+  }
+
   const activeItems: Array<{
     formId: string;
     stableFormId?: string;
+    topicId?: string;
     item: TopicTestItemDocument | MockExamItemDocument;
   }> = [];
 
@@ -89,6 +126,7 @@ export function runTeachingStepCheck(
         activeItems.push({
           formId: tt.form_id,
           stableFormId: tt.stable_form_id,
+          topicId: tt.topic_id,
           item,
         });
       }
@@ -107,9 +145,12 @@ export function runTeachingStepCheck(
     }
   }
 
-  for (const { formId, stableFormId, item } of activeItems) {
+  for (const { formId, stableFormId, topicId, item } of activeItems) {
     const steps = item.teaching_steps;
     const primaryTs = item.primary_task_statement_id;
+    const itemRank = topicId
+      ? studyRankByTopicId?.get(topicId)
+      : earliestRankByTaskStatementId.get(primaryTs);
 
     if (steps !== undefined && !Array.isArray(steps)) {
       findings.push({
@@ -213,7 +254,27 @@ export function runTeachingStepCheck(
         });
       }
 
-      if (!lessonMeta.taskStatementIds.has(primaryTs)) {
+      const coversPrimaryTs = lessonMeta.taskStatementIds.has(primaryTs);
+      const lessonRank = studyRankByTopicId?.get(lessonMeta.topicId);
+      if (itemRank !== undefined && lessonRank !== undefined) {
+        if (lessonRank > itemRank && (topicId || !coversPrimaryTs)) {
+          findings.push({
+            code: TEACHING_STEP_ISSUE_CODES.LATER_TOPIC,
+            severity: 'blocker',
+            category: 'structural_integrity',
+            targetType: 'item',
+            targetId: item.item_id,
+            message: `Item "${item.item_id}" in form "${formId}" references lesson "${step.lesson_id}" (beat_id="${step.beat_id}") from a later Topic in topic_study_order (primary_task_statement_id="${primaryTs}")`,
+            detail: {
+              form_id: formId,
+              item_id: item.item_id,
+              lesson_id: step.lesson_id,
+              beat_id: step.beat_id,
+              primary_task_statement_id: primaryTs,
+            },
+          });
+        }
+      } else if (!coversPrimaryTs) {
         findings.push({
           code: TEACHING_STEP_ISSUE_CODES.TASK_STATEMENT_MISMATCH,
           severity: 'blocker',

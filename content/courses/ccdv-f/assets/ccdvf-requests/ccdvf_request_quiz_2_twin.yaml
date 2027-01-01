@@ -1,0 +1,47 @@
+asset_id: ccdvf_request_quiz_2_twin
+lesson_id: ccdvf-build-a-request
+widget_kind: concept_check
+title: "Twin 2: A Year of Payments"
+check_id: chk_ccdvf_request_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_file_blocks
+twin_of_asset_id: ccdvf_request_quiz_2
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/files"
+    scope_constraint: standard
+tutor_notes: >-
+  Two facts changed: the file is a spreadsheet, and Claude must calculate with it. Code execution
+  is on.
+prompt_markdown: >-
+  A gym's app has uploaded a year of payments as an `.xlsx` spreadsheet and has its `file_id`.
+  Claude must work out the exact total for each month. The request switches code execution on.
+  Where does the `file_id` go?
+options:
+  - option_id: opt_r5g8v2kc
+    label: "In a `document` block"
+  - option_id: opt_b9n4q7xm
+    label: "In an `image` block"
+  - option_id: opt_j6w3f5hd
+    label: "In a `text` block"
+  - option_id: opt_c2z8t9ps
+    label: "In a `container_upload` block"
+server_only:
+  correct_option_ids:
+    - opt_c2z8t9ps
+  per_option_rationales:
+    opt_r5g8v2kc: "A `document` block takes PDFs and plain text. A spreadsheet doesn't fit, so the API answers with status 400."
+    opt_b9n4q7xm: "An `image` block takes pictures only. A spreadsheet doesn't fit, so the API answers with status 400."
+    opt_j6w3f5hd: "Claude gets the ID as plain text. That doesn't connect it to the file, so there are no payments to add up."
+    opt_c2z8t9ps: "This block gives the spreadsheet to code execution. Claude writes code that opens the file and adds up each month."
+  explanation_summary: >-
+    Two facts decide: the file is a spreadsheet, and Claude must calculate with it.
+    `container_upload` gives the file to code execution. A `document` block is right for a PDF or
+    plain text that Claude only reads.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/files"
+      scope_constraint: standard

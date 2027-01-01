@@ -92,7 +92,7 @@ export const PRODUCTION_EXAM_REGISTRY: readonly ExamRegistryEntry[] = [
     widgetPrefix: 'ccdvf_',
     shortName: 'Developer – Foundations',
     fullName: 'Claude Certified Developer – Foundations',
-    acceptedAliases: ['CCDV-F'],
+    acceptedAliases: ['CCDV-F', 'ccdv-f-v1.1'],
     testOnly: false,
   },
   {
@@ -204,7 +204,7 @@ export function listRegisteredExams(): readonly ExamRegistryEntry[] {
  * case-insensitively to its versionless canonical `ExamCode`.
  *
  * - `CCA-F`, `CCAR-F`, `ccar-f-v1.2`, `ccar-f` -> `'ccar-f'`
- * - `CCDV-F` / `ccdv-f` -> `'ccdv-f'`
+ * - `CCDV-F`, `ccdv-f-v1.1`, `ccdv-f` -> `'ccdv-f'`
  * - `CCAR-P` / `ccar-p` -> `'ccar-p'`
  * - `CCDV-P` / `ccdv-p` -> `'ccdv-p'`
  * - `DEMO-F` / `demo-f` -> `'demo-f'` (ONLY when `isTestExamEnvironment()` is true; throws otherwise)

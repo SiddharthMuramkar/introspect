@@ -1,0 +1,65 @@
+# Made-up non-Architect Course (#232): Topics that cross Exam Domains, a Study Order that differs
+# from guide order, plain lines kept on the Exam contract (no `learner_label` here), and no
+# off-limits rules. `demof-ts-2` (area 2) is shared by all three Topics.
+syllabus_scope: subset
+course_id: demo-f-cross-domain-v1.0
+title: "Claude Certified Demo – Foundations (Cross-Domain Test Fixture)"
+exam_code: DEMO-F
+exam_guide_version: "1.0"
+summary: "Made-up three-area Course whose Topics share one skill across Exam Domains."
+exam_domains:
+  - domain_id: demof-d1
+    title: "Demo Foundations Core Requests"
+    weight_percent: 14
+    display_order: 1
+  - domain_id: demof-d2
+    title: "Demo Prompt Clarity & Framing"
+    weight_percent: 12
+    display_order: 2
+  - domain_id: demof-d3
+    title: "Demo Tool Definitions & Results"
+    weight_percent: 14
+    display_order: 3
+task_statements:
+  - task_statement_id: demof-ts-1
+    domain_id: demof-d1
+    title: "Construct valid Messages API requests with system instructions and content blocks"
+    description: "Put system guidance, a token limit and typed blocks in one request."
+    exam_guide_version: "1.0"
+    display_order: 1
+  - task_statement_id: demof-ts-2
+    domain_id: demof-d2
+    title: "Separate instructions from untrusted user input using clear delimiters"
+    description: "Wrap outside text in tags so that it stays data."
+    exam_guide_version: "1.0"
+    display_order: 2
+  - task_statement_id: demof-ts-3
+    domain_id: demof-d3
+    title: "Define unambiguous tool schemas and return structured tool errors"
+    description: "Name each input clearly and report a failed call as an error."
+    exam_guide_version: "1.0"
+    display_order: 3
+topics:
+  - topic_id: demof-request-loop
+    domain_id: demof-d1
+    title: "Running the request loop"
+    summary: "Send a request, keep outside text apart, and read the reply."
+    task_statement_ids: [demof-ts-1, demof-ts-2]
+    display_order: 1
+  - topic_id: demof-input-tags
+    domain_id: demof-d2
+    title: "Tagging outside text"
+    summary: "Keep instructions apart from text that somebody else wrote."
+    task_statement_ids: [demof-ts-2]
+    display_order: 2
+  - topic_id: demof-tool-contracts
+    domain_id: demof-d3
+    title: "Clear tool contracts"
+    summary: "Write tools that Claude uses well, and tag the text they return."
+    task_statement_ids: [demof-ts-3, demof-ts-2]
+    display_order: 3
+topic_study_order:
+  - demof-tool-contracts
+  - demof-input-tags
+  - demof-request-loop
+out_of_scope_rules: []

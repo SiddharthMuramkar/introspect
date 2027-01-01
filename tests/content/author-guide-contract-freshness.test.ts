@@ -761,7 +761,7 @@ describe('Author guide generated contract reference freshness (#204)', () => {
     }
 
     const ccarf = getDefaultCcarFContract();
-    expect(listProductionExamContracts()).toEqual([ccarf]);
+    expect(listProductionExamContracts()).toEqual([ccarf, getExamContract('ccdv-f', '1.1')]);
     expect(generated).toContain(ccarf.blueprintLabel);
     expect(generated).toContain(ccarf.courseSummary);
     expect(generated).toContain(ccarf.guide.docSlug);
@@ -807,6 +807,35 @@ describe('Author guide generated contract reference freshness (#204)', () => {
     expect(generated).toContain(`\`${ccarf.goldenRetrievalQueries.length}\` golden retrieval queries`);
   });
 
+  it('covers the Developer Foundations contract and its authoring rules (#232)', () => {
+    const generated = generateContractReferenceMarkdown();
+    const block = generated.slice(generated.indexOf('CCDV-F v1.1'));
+    const contract = getExamContract('ccdv-f', '1.1');
+    for (const domain of contract.examDomains) {
+      expect(block).toContain(`\`${domain.domainId}\``);
+      expect(block).toContain(domain.title);
+    }
+    expect(contract.taskStatements).toHaveLength(24);
+    for (const ts of contract.taskStatements) {
+      expect(block).toContain(`\`${ts.taskStatementId}\``);
+      expect(block).toContain(ts.title);
+      expect(block).toContain(ts.learner_label!);
+    }
+    for (const rule of [
+      '**ID prefixes:**',
+      '**60-character save keys:**',
+      '**Plain labels:**',
+      '**Study order:**',
+      '**Cross-domain Topics:**',
+      '**Earlier-Topic remediation:**',
+      '`pnpm content:cli validate --exam ccdv-f --public-only`',
+      '`out_of_scope_rules` optional (may be empty `[]`)',
+      '`--release-profile hidden_course`',
+    ]) {
+      expect(block, rule).toContain(rule);
+    }
+  });
+
   it('produces byte-for-byte identical output in a normal shell (NODE_ENV unset) and passes --check', () => {
     const stdoutRun = runTsxInNormalShell('scripts/generate-contract-reference.ts', []);
     expect(stdoutRun.status).toBe(0);
@@ -827,6 +856,31 @@ describe('Author guide generated contract reference freshness (#204)', () => {
 });
 
 describe('Author guide standalone ccdv-f example & multi-exam public-only validation (#204)', () => {
+  it('validates the example Lesson against the real Developer Foundations syllabus by following Option D (#232)', async () => {
+    const topicFolder = '$1/ccdvf-requests/';
+    const files: Record<string, string> = {};
+    for (const [rel, text] of extractCcdvFStandaloneExampleFiles(
+      fs.readFileSync(AUTHOR_GUIDE_PATH, 'utf8')
+    )) {
+      files[rel.replace(/^(lessons|assets)\//, topicFolder)] = text
+        .replace(/\b(lessons|assets)\//g, topicFolder)
+        .replaceAll('ccdvf-topic-streaming', 'ccdvf-requests')
+        .replaceAll('ccdvf-stream-events', 'ccdvf-messages-api-mechanics');
+    }
+    files['syllabus.yaml'] = fs.readFileSync(
+      path.join(REPO_ROOT, 'content/courses/ccdv-f/syllabus.yaml'),
+      'utf8'
+    );
+
+    const report = await validateContentRelease({
+      publicDir: await createTempReleaseDir('introspect-ccdvf-option-d-', files),
+      publicOnly: true,
+      exam: 'ccdv-f',
+    });
+    expect(report.blockers).toEqual([]);
+    expect(report.summary).toMatchObject({ topics: 11, lessons: 1, widgetAssets: 4 });
+  });
+
   it('extracts a complete, copy-clean standalone ccdv-f example with prefixed IDs, learner_label, topic_study_order, and empty out_of_scope_rules', () => {
     const guideMarkdown = fs.readFileSync(AUTHOR_GUIDE_PATH, 'utf8');
     const files = extractCcdvFStandaloneExampleFiles(guideMarkdown);
@@ -1044,7 +1098,7 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
     expect(parsedCcarf.blockers).toEqual([]);
 
     // 4. Direct contract lookups still throw on unregistered production pairs
-    expect(() => getExamContract('ccdv-f', '1.1')).toThrow(UnknownExamContractError);
+    expect(() => getExamContract('ccdv-f', '1.0')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccar-p', '1.1')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccdv-p', '1.0')).toThrow(UnknownExamContractError);
 

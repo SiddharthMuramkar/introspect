@@ -178,7 +178,13 @@ function resolveStepSourceContract(
   if (options?.contract) return options.contract;
   const version =
     options?.guideVersion?.trim() ||
-    (examCode === 'ccar-f' ? '1.2' : examCode === 'demo-f' ? '1.0' : '');
+    (examCode === 'ccar-f'
+      ? '1.2'
+      : examCode === 'ccdv-f'
+        ? '1.1'
+        : examCode === 'demo-f'
+          ? '1.0'
+          : '');
   if (version && hasExamContract(examCode, version)) {
     return getExamContract(examCode, version);
   }

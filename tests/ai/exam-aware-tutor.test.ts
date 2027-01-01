@@ -646,6 +646,41 @@ describe('Exam-aware Tutor prompts, mixed-chat compaction, tools, and 5-archetyp
     expect(customOosPrompt).not.toContain('CCA-F');
   });
 
+  it('builds the Developer Foundations Lesson prompt from its real contract (#232)', () => {
+    const contract = getExamContract('ccdv-f', '1.1');
+    const demoLesson = makeDemoLessonDto();
+    const lesson = makeDemoLessonDto({
+      blueprint: { ...demoLesson.blueprint, task_statement_ids: ['ccdvf-messages-api-mechanics'] },
+      taskStatementTitles: { 'ccdvf-messages-api-mechanics': 'Messages API Mechanics' },
+    });
+    const build = (sharedChatExamName?: string) =>
+      buildLessonImmutableSystemPrompt({
+        lesson,
+        beats: UNIT_BEATS,
+        preloadedCitations: [],
+        outOfScopeRules: [],
+        exam: contract,
+        skillTitlesById: lesson.taskStatementTitles,
+        sharedChatExamName,
+      });
+
+    const prompt = build();
+    expect(prompt).toContain('Exam: Claude Certified Developer – Foundations (CCDV-F v1.1)');
+    for (const domain of contract.examDomains) {
+      expect(prompt).toContain(`${domain.title} (${domain.weightPercent}%)`);
+    }
+    expect(prompt).toContain('Exam skills: Messages API Mechanics');
+    // Nothing is off limits, and a plain lookup still opens no widget.
+    expect(prompt).toContain('ZERO unsolicited Interactive Widgets');
+    expect(prompt).not.toMatch(/Out-of-Scope|§17|CCA-F|DEMO-F/);
+    expect(prompt).not.toContain('ccdvf-messages-api-mechanics');
+    expect(prompt).not.toContain("This chat is shared with another exam's course.");
+
+    expect(build(contract.fullName)).toContain(
+      "This chat is shared with another exam's course. When you say that something is or isn't on the exam, name the exam: Claude Certified Developer – Foundations."
+    );
+  });
+
   it('builds non-ccar-f Daily Questions prompts with exam headers, pre-answer anti-spoiler, post-answer skill label, and conditional off-limits block', () => {
     const baseRecall = {
       dailySessionId: 'daily_recall_unit',

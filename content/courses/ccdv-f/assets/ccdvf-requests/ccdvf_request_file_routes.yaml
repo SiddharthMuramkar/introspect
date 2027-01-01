@@ -1,0 +1,53 @@
+asset_id: ccdvf_request_file_routes
+lesson_id: ccdvf-build-a-request
+widget_kind: concept_check
+title: "Quick check: Three Files for a Catering Firm"
+check_id: chk_ccdvf_request_file_routes
+check_kind: single_choice
+covers_beat_id: beat_3_file_blocks
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/files"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pdf-support"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. The PDF fits a `document` block in all four options, so two files decide: the
+  Word letter must become text first, and the spreadsheet goes to code execution. The letter holds
+  text only. For a Word file with pictures, the docs advise a PDF instead. Keep the codes 400, 404
+  and 413 for after the answer.
+prompt_markdown: >-
+  A catering firm's form takes three files: a menu (PDF), a letter (a `.docx` Word file with
+  nothing but text) and a price list (an `.xlsx` spreadsheet). Claude must read the menu and the
+  letter. It must also add up the prices exactly, so your request switches code execution on. How
+  do you send the three files?
+options:
+  - option_id: opt_c5n9w3ka
+    label: "Menu in a `document` block, letter file in a `document` block, price list in a `document` block"
+  - option_id: opt_j8f2q6tm
+    label: "Menu in a `document` block, letter file in a `document` block, price list in a `container_upload` block"
+  - option_id: opt_v3d7z4hr
+    label: "Menu in a `document` block, letter's text in a `text` block, price list in a `container_upload` block"
+  - option_id: opt_b6x2s8gp
+    label: "Menu in a `document` block, letter's text in a `text` block, price list in a `document` block"
+server_only:
+  correct_option_ids:
+    - opt_v3d7z4hr
+  per_option_rationales:
+    opt_c5n9w3ka: "Only the menu fits. A `document` block takes PDFs and plain text, not Word files or spreadsheets, so the API answers with status 400."
+    opt_j8f2q6tm: "The menu and the price list are right. But a Word file doesn't fit a `document` block, and one wrong block is enough: the whole request gets status 400."
+    opt_v3d7z4hr: "Each file goes the way that fits it. Claude reads the PDF and the letter's text, and code execution opens the spreadsheet and adds up the prices."
+    opt_b6x2s8gp: "The letter is right. But a spreadsheet doesn't fit a `document` block, so the API answers with status 400, and code execution has no file to work with."
+  explanation_summary: >
+    A PDF goes in a `document` block, a Word file becomes text first, and a spreadsheet to
+    calculate with goes to code execution in a `container_upload` block. Three errors help you find
+    a mistake. 400: the file doesn't fit its block. 404: the ID doesn't exist, or you have no
+    access to it. 413: the file is bigger than 500 MB.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/files"
+      scope_constraint: standard

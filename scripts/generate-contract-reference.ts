@@ -44,6 +44,26 @@ function formatGuessingCap(cap: ExamGuessingCap): string {
   return `single-answer \`${formPct}\` rounded up per form and \`${bankPct}\` bank rate${mrqText}`;
 }
 
+/** Plain authoring rules for exams with prefixed IDs. Architect Foundations keeps its own section below. */
+function renderPrefixedExamRules(contract: RegisteredExamContract): string[] {
+  const code = contract.examCode;
+  const widgetExample = `${contract.widgetPrefix}stream_lab`;
+  return [
+    '',
+    `**Authoring rules for \`${code}\`:**`,
+    '',
+    `- **Folder:** \`content/courses/${code}/\`. Put a **Lesson** in \`lessons/<topic_id>/<lesson_id>.yaml\` and its widgets in \`assets/<topic_id>/<asset_id>.yaml\`, then list both files in \`release-manifest.yaml\` under the comment for that **Topic**.`,
+    `- **ID prefixes:** every **Exam Domain**, **Task Statement**, **Topic**, **Lesson**, form and question ID starts with \`${contract.idPrefix}\` and uses hyphens. Every widget \`asset_id\` starts with \`${contract.widgetPrefix}\` and uses underscores only. A \`beat_id\` has no prefix.`,
+    `- **60-character save keys:** \`stage_<asset_id>\` and \`inline_<asset_id>\` must each be 60 characters or fewer, so an \`asset_id\` has at most 53 characters. Example: \`${widgetExample}\` gives \`stage_${widgetExample}\` and \`inline_${widgetExample}\`.`,
+    '- **Plain labels:** each `learner_label` in the table above lives on this contract. Do not repeat it in `syllabus.yaml`.',
+    '- **Study order:** `topic_study_order` in `syllabus.yaml` lists every `topic_id` once, in the order Learners study them. `topics` stays in guide order.',
+    '- **Cross-domain Topics:** a **Topic** belongs to one **Exam Domain**, but its `task_statement_ids` may name **Task Statements** of other **Exam Domains**. Each one must be in `syllabus.yaml`. A question counts toward the **Exam Domain** of its own `primary_task_statement_id`.',
+    '- **Earlier-Topic remediation:** the `teaching_steps` of a graded question may point to a Step in the same **Topic** or in an earlier **Topic** of `topic_study_order`. A later **Topic**, an unknown ID, a repeated link or no link blocks the release.',
+    `- **Check your work:** \`pnpm content:cli validate --exam ${code} --public-only\` must print \`"ok": true\`.`,
+    '- **Hidden Course:** `--release-profile hidden_course` on `publish` and `activate` skips the full inventory counts and the rule that every **Topic** has a **Lesson**. `full_course` and `open-course` enforce both.',
+  ];
+}
+
 function renderContractSection(contract: RegisteredExamContract): string {
   const lines: string[] = [];
   const prefixLabel =
@@ -97,6 +117,18 @@ function renderContractSection(contract: RegisteredExamContract): string {
   lines.push(
     `- **Grounding & eval:** \`${contract.allowedDocSlugs.length}\` allowed documentation slugs, \`${contract.sampleFingerprintCount}\` sample-question fingerprints (values remain in the private repo), \`${contract.goldenRetrievalQueries.length}\` golden retrieval queries.`
   );
+  const splitByFormId = contract.mockShape.domainSplitByFormId;
+  if (contract.mockShape.minMockItemsPerTaskStatement) {
+    lines.push(
+      `- **Per-skill Mock Exam floor:** at least \`${contract.mockShape.minMockItemsPerTaskStatement}\` active questions per **Task Statement** across all **Mock Exams** combined.`
+    );
+  }
+  const barLabels = contract.examDomains.filter((domain) => domain.barLabel);
+  if (barLabels.length > 0) {
+    lines.push(
+      `- **Exam Domain bar labels:** ${barLabels.map((d) => `\`${d.domainId}\` ${d.barLabel}`).join(', ')}.`
+    );
+  }
   lines.push('');
 
   // Exam Domains table
@@ -106,7 +138,11 @@ function renderContractSection(contract: RegisteredExamContract): string {
   );
   lines.push('|---|---|---:|---|---|---:|---|---:|');
   for (const domain of orderedDomains) {
-    const split = contract.mockShape.domainSplit[domain.domainId] ?? 0;
+    const split = splitByFormId
+      ? Object.entries(splitByFormId)
+          .map(([formId, formSplit]) => `\`${formId}\`: ${formSplit[domain.domainId] ?? 0}`)
+          .join(', ')
+      : (contract.mockShape.domainSplit[domain.domainId] ?? 0);
     const objectivesCell = domain.taskStatementRange
       ? `\`${mdCell(domain.taskStatementRange)}\``
       : '—';
@@ -131,6 +167,22 @@ function renderContractSection(contract: RegisteredExamContract): string {
   for (const domain of orderedDomains) {
     const ids = tsByDomain.get(domain.domainId) ?? [];
     lines.push(`- \`${domain.domainId}\` (${ids.length}): ${ids.join(', ')}`);
+  }
+
+  // Names and plain labels, for exams whose Task Statements the guide does not number
+  if (contract.taskStatements.some((ts) => ts.learner_label)) {
+    lines.push('');
+    lines.push('| Task Statement ID | Exam Domain | Official guide name | Plain `learner_label` |');
+    lines.push('|---|---|---|---|');
+    for (const ts of orderedTaskStatements) {
+      lines.push(
+        `| \`${mdCell(ts.taskStatementId)}\` | \`${mdCell(ts.domainId)}\` | ${mdCell(ts.title)} | ${mdCell(ts.learner_label ?? '—')} |`
+      );
+    }
+  }
+
+  if (contract.idPrefix !== null) {
+    lines.push(...renderPrefixedExamRules(contract));
   }
 
   // Off-limits rule IDs (when present)

@@ -1,0 +1,59 @@
+asset_id: ccdvf_errors_quiz_1_twin
+lesson_id: ccdvf-handle-api-errors
+widget_kind: concept_check
+title: "Twin 1: A 429 at the radio station"
+check_id: chk_ccdvf_errors_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_wait_then_stop
+twin_of_asset_id: ccdvf_errors_quiz_1
+task_statement_ids:
+  - ccdvf-integration-resilience
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: this 429 has a waiting time and no code for the spend cap. So it
+  is a limit that time clears.
+prompt_markdown: >-
+  Listeners of a radio station ask Claude for the name of a song. One question gets a 429. The
+  response has the header `retry-after: 30`, and the error has no `error_code`. What should the
+  code do with this question?
+options:
+  - option_id: opt_x5n2g8t4
+    label: "Wait 30 seconds, then send it again, and stop after a few tries"
+  - option_id: opt_m3q7w9k6
+    label: "Stop calling, and tell the team that the limit has to be raised"
+  - option_id: opt_b8c4y6r2
+    label: "Send it again after 1, 2 and 4 seconds, each time with jitter"
+  - option_id: opt_f6z9d5h3
+    label: "Make the question shorter, and send it again right away"
+server_only:
+  correct_option_ids:
+    - opt_x5n2g8t4
+  per_option_rationales:
+    opt_x5n2g8t4: >
+      The header gives the waiting time in seconds. After that, the call can work, and the limit
+      on tries keeps a longer problem under control.
+    opt_m3q7w9k6: >
+      That fits a monthly spend cap. This error names a waiting time, so the question can be
+      answered soon.
+    opt_b8c4y6r2: >
+      All three calls come before the 30 seconds are over, so they can fail, too. Growing waits
+      are for errors that name no waiting time.
+    opt_f6z9d5h3: >
+      The company sent too much in one minute. A shorter question that comes too early can get a
+      429 again.
+  explanation_summary: >
+    A `retry-after` header means that the wait has an end, and it gives the number of seconds.
+    Wait that long, send the request again, and keep a limit on your tries.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/rate-limits"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

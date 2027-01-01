@@ -1,0 +1,49 @@
+asset_id: ccdvf_request_quiz_1_twin
+lesson_id: ccdvf-build-a-request
+widget_kind: concept_check
+title: "Twin 1: A Damaged Car"
+check_id: chk_ccdvf_request_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_image_block
+twin_of_asset_id: ccdvf_request_quiz_1
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/vision"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/messages-create"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: nobody outside the office can open the address, so a `url` source can't work
+  here.
+prompt_markdown: >-
+  An insurance office keeps photos of damaged cars on its own server. Nobody outside the office
+  can open the photos' web addresses. Your PHP code runs in the office and can read the files.
+  Claude must look at one photo. The request has no tools. Which block goes into the message?
+options:
+  - option_id: opt_p6x9c4rn
+    label: "An `image` block with a `url` source that holds the web address"
+  - option_id: opt_k2v7h8qd
+    label: "An `image` block with the photo as `base64` data and a `media_type`"
+  - option_id: opt_w5m3z6bf
+    label: "An `image` block with the photo as `base64` data and no other field"
+  - option_id: opt_s9j4t2gk
+    label: "A `text` block with the web address and the words \"Look at this photo\""
+server_only:
+  correct_option_ids:
+    - opt_k2v7h8qd
+  per_option_rationales:
+    opt_p6x9c4rn: "This works for a public address. Here, only people in the office can open it, so Anthropic can't get the photo."
+    opt_k2v7h8qd: "Your code can read the file, so it puts the photo inside the request. The `media_type` says what kind of picture it is."
+    opt_w5m3z6bf: "The photo is in the request, but nothing says what kind of picture it is. A `base64` source needs a `media_type`, so the API answers with status 400."
+    opt_s9j4t2gk: "Claude gets the address as plain text. It has no picture to look at."
+  explanation_summary: >-
+    One fact decides: outsiders can't open the address. A `url` source needs an address that
+    Anthropic can reach. When only your code can read the photo, send it inside the request as
+    `base64`, with its `media_type`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/vision"
+      scope_constraint: standard

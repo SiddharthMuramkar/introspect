@@ -1,0 +1,74 @@
+# Add each Topic's guide differences under its own comment, in study order.
+schema_version: 1
+exam_guide_version: "1.1"
+differences:
+  # Topic 1: ccdvf-requests (Talking to Claude from your code)
+  - id: ccdvf-diff-broken-stream
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-integration-resilience
+    situation: "Continuing a broken stream"
+    exam_guide_says: "Streaming events must be handled correctly."
+    today_says: "From Claude 4.6, send the partial answer in a user message. An assistant prefill returns 400."
+    lesson_id: ccdvf-read-a-stream
+    lesson_title: "Show Claude's answer while it is being written"
+    beat_id: beat_4_recover_broken_stream
+    step_number: 4
+    doc_title: "Streaming messages"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
+    doc_slug: platform/streaming
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-timeout-type
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-integration-resilience
+    situation: "Recognizing a timeout"
+    exam_guide_says: "Timeout is one error class."
+    today_says: "timeout_error can also come with status 500, so check error.type."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_1_read_the_error
+    step_number: 1
+    doc_title: "Claude API errors"
+    doc_url: https://platform.claude.com/docs/en/api/errors
+    doc_slug: platform/errors
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-spend-cap-429
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-integration-resilience
+    situation: "Retrying a 429"
+    exam_guide_says: "Rate limits are one error class."
+    today_says: "A 429 can also be your monthly spend cap. Retries fail until access resumes."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_2_wait_then_stop
+    step_number: 2
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+    doc_slug: platform/rate-limits
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-server-side-fallback
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-integration-resilience
+    situation: "Falling back after an overload"
+    exam_guide_says: "Fallback logic depends on the error class."
+    today_says: "The API's own fallback runs only after a refusal. On overload, your code must switch models."
+    lesson_id: ccdvf-handle-api-errors
+    lesson_title: "Handle an API error without making it worse"
+    beat_id: beat_3_match_the_way_out
+    step_number: 3
+    doc_title: "Server-side fallback"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback
+    doc_slug: platform/server-side-fallback
+    checked_date: "2026-12-31"
+  # Topic 2: ccdvf-claude-code (Working with Claude Code)
+  # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
+  # Topic 6: ccdvf-agent-design (Planning an agent)
+  # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
+  # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
+  # Topic 9: ccdvf-production (Going live and staying live)
+  # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
+  # Topic 11: ccdvf-security (Keeping an app safe)

@@ -1,0 +1,347 @@
+# Developer – Foundations syllabus (CCDV-F v1.1). Exam Domains, Task Statements and Topics are in guide order.
+# The plain learner_label of each Task Statement lives on the server-only Exam contract, not here.
+syllabus_scope: full
+course_id: ccdv-f-v1.1
+title: Claude Certified Developer – Foundations
+exam_code: CCDV-F
+exam_guide_version: "1.1"
+summary: Interactive preparation course covering all eight exam areas.
+exam_domains:
+  - domain_id: ccdvf-d1
+    title: "Agents and Workflows"
+    weight_percent: 17
+    display_order: 1
+  - domain_id: ccdvf-d2
+    title: "Applications and Integration"
+    weight_percent: 20
+    display_order: 2
+  - domain_id: ccdvf-d3
+    title: "Claude Code"
+    weight_percent: 8
+    display_order: 3
+  - domain_id: ccdvf-d4
+    title: "Eval, Testing, and Debugging"
+    weight_percent: 10
+    display_order: 4
+  - domain_id: ccdvf-d5
+    title: "Model Selection and Optimization"
+    weight_percent: 12
+    display_order: 5
+  - domain_id: ccdvf-d6
+    title: "Prompt and Context Engineering"
+    weight_percent: 15
+    display_order: 6
+  - domain_id: ccdvf-d7
+    title: "Security and Safety"
+    weight_percent: 8
+    display_order: 7
+  - domain_id: ccdvf-d8
+    title: "Tools and MCP"
+    weight_percent: 10
+    display_order: 8
+task_statements:
+  - task_statement_id: ccdvf-architecture-and-runtime-selection
+    domain_id: ccdvf-d1
+    title: "Architecture and Runtime Selection"
+    description: >
+      Decide if a job needs a fixed workflow or an agent, how to split the work between an orchestrator and subagents, and if the agent runs on your own harness or in a managed sandbox.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 1
+  - task_statement_id: ccdvf-agent-sdk-construction-and-hooks
+    domain_id: ccdvf-d1
+    title: "Agent SDK Construction and Hooks"
+    description: >
+      Write and correct Claude Agent SDK agent definitions, custom loops and hooks, so that required actions always run.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 2
+  - task_statement_id: ccdvf-agent-pattern-diagnosis
+    domain_id: ccdvf-d1
+    title: "Agent Pattern Diagnosis"
+    description: >
+      Read a trace of an agent that misbehaves, name the design pattern that is missing or misused, and choose the pattern that corrects it.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 3
+  - task_statement_id: ccdvf-messages-api-mechanics
+    domain_id: ccdvf-d2
+    title: "Messages API Mechanics"
+    description: >
+      Use message structure, tool use, streaming, vision, thinking, prompt caching, structured output and stop reasons in Messages API requests, and choose between realtime and batch processing.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 4
+  - task_statement_id: ccdvf-application-boundary-and-surface-behavior
+    domain_id: ccdvf-d2
+    title: "Application Boundary and Surface Behavior"
+    description: >
+      Check how Claude reads instructions on each surface, what content crosses the application boundary, and if the schema and session choices meet the requirements.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 5
+  - task_statement_id: ccdvf-configuration-and-sdlc-integration
+    domain_id: ccdvf-d2
+    title: "Configuration and SDLC Integration"
+    description: >
+      Find the correct configuration from CLAUDE.md files, settings.json, pinned model versions, prompt versions, plugin dependencies and CI, and judge what a change does in each environment.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 6
+  - task_statement_id: ccdvf-integration-resilience
+    domain_id: ccdvf-d2
+    title: "Integration Resilience"
+    description: >
+      Find the defect in failing integration code, such as mishandled streaming events, retries that ignore the error class or faulty Files API uploads, and correct it to match the documented API errors.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 7
+  - task_statement_id: ccdvf-claude-code-operation
+    domain_id: ccdvf-d3
+    title: "Claude Code Operation"
+    description: >
+      Run Claude Code on the CLI, desktop, IDE, web and mobile surfaces, with the right sessions, CLAUDE.md order, settings, permission modes, headless mode and built-in commands.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 8
+  - task_statement_id: ccdvf-claude-code-customization-and-extension
+    domain_id: ccdvf-d3
+    title: "Claude Code Customization and Extension"
+    description: >
+      Choose a skill, plugin, rules file, hook, subagent or slash command for a repeated team workflow, then write it and package it for others.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 9
+  - task_statement_id: ccdvf-evaluation-design
+    domain_id: ccdvf-d4
+    title: "Evaluation Design"
+    description: >
+      Build an evaluation that measures a stated quality goal, with golden sets, regression tests, behavior checks and model judges calibrated against human labels.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 10
+  - task_statement_id: ccdvf-failure-mode-diagnosis
+    domain_id: ccdvf-d4
+    title: "Failure-Mode Diagnosis"
+    description: >
+      Name the failure in a trace, find out if it started in the integration code or in the model output, and choose a recovery that removes the cause.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 11
+  - task_statement_id: ccdvf-generation-mechanics-and-model-options
+    domain_id: ccdvf-d5
+    title: "Generation Mechanics and Model Options"
+    description: >
+      Use tokens, context windows, sampling, adaptive thinking and effort levels to predict, explain and control what Claude does.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 12
+  - task_statement_id: ccdvf-model-tier-selection-and-release-planning
+    domain_id: ccdvf-d5
+    title: "Model Tier Selection and Release Planning"
+    description: >
+      Compare model tiers on quality, latency and cost, defend the choice, and use regression evaluations to plan for a new model release.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 13
+  - task_statement_id: ccdvf-cost-diagnosis-and-optimization
+    domain_id: ccdvf-d5
+    title: "Cost Diagnosis and Optimization"
+    description: >
+      Find the largest cost in usage data, choose prompt caching, batch processing or a token budget to lower it, and estimate the saving.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 14
+  - task_statement_id: ccdvf-context-management-for-long-running-sessions
+    domain_id: ccdvf-d6
+    title: "Context Management for Long-Running Sessions"
+    description: >
+      Find what fills or confuses a long session, and choose compaction, tool-output pruning, subagent isolation or a fresh session.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 15
+  - task_statement_id: ccdvf-prompt-revision
+    domain_id: ccdvf-d6
+    title: "Prompt Revision"
+    description: >
+      Change a prompt to close a gap that evaluations found, with clearer instructions, better placement, examples, output limits or cleaned input, and keep the gap closed.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 16
+  - task_statement_id: ccdvf-structured-output-and-defensive-parsing
+    domain_id: ccdvf-d6
+    title: "Structured Output and Defensive Parsing"
+    description: >
+      Use strict schemas, response validation and careful parsing of free text, so that unexpected output never reaches later code.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 17
+  - task_statement_id: ccdvf-grounding-and-source-citation
+    domain_id: ccdvf-d6
+    title: "Grounding and Source Citation"
+    description: >
+      Build a request that answers from supplied documents, cites the source and says when the answer is missing, and choose between sending all documents and retrieving passages.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 18
+  - task_statement_id: ccdvf-prompt-injection-and-jailbreak-defense
+    domain_id: ccdvf-d7
+    title: "Prompt Injection and Jailbreak Defense"
+    description: >
+      Find where untrusted content can steer an agent, and layer defenses that stop leaks and unintended actions while the agent still does its job.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 19
+  - task_statement_id: ccdvf-deterministic-guardrails-and-least-privilege
+    domain_id: ccdvf-d7
+    title: "Deterministic Guardrails and Least Privilege"
+    description: >
+      Layer guardrails, minimal access and hooks so that a destructive action cannot run, even after a hostile instruction.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 20
+  - task_statement_id: ccdvf-api-key-and-credential-handling
+    domain_id: ccdvf-d7
+    title: "API Key and Credential Handling"
+    description: >
+      Keep Anthropic API keys on the server, scope them to a workspace, separate the environments, rotate the keys and watch how they are used.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 21
+  - task_statement_id: ccdvf-tool-design-and-response-shaping
+    domain_id: ccdvf-d8
+    title: "Tool Design and Response Shaping"
+    description: >
+      Build a tool with a clear schema and description, a short useful result, error handling, the right execution side and an approval step, and keep the tool set small.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 22
+  - task_statement_id: ccdvf-mcp-server-development-and-integration
+    domain_id: ccdvf-d8
+    title: "MCP Server Development and Integration"
+    description: >
+      Build, deploy and connect an MCP server with its tools, resources and prompts, a stdio or HTTP transport, and authentication.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 23
+  - task_statement_id: ccdvf-capability-mechanism-selection
+    domain_id: ccdvf-d8
+    title: "Capability Mechanism Selection"
+    description: >
+      Choose between built-in tools, custom tools, skills and MCP servers from where the capability must live, who maintains it and how Claude finds it.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 24
+topics:
+  - topic_id: ccdvf-agent-design
+    domain_id: ccdvf-d1
+    title: "Planning an agent"
+    summary: "Choose between fixed steps and a free agent, split the work, and decide who runs the agent and where."
+    task_statement_ids:
+      - ccdvf-architecture-and-runtime-selection
+    display_order: 1
+  - topic_id: ccdvf-agent-rules
+    domain_id: ccdvf-d1
+    title: "Keeping an agent on course"
+    summary: "Build an agent whose rules always hold, pick a session up later, and find out why an agent went wrong."
+    task_statement_ids:
+      - ccdvf-agent-sdk-construction-and-hooks
+      - ccdvf-agent-pattern-diagnosis
+      - ccdvf-tool-design-and-response-shaping
+    display_order: 2
+  - topic_id: ccdvf-requests
+    domain_id: ccdvf-d2
+    title: "Talking to Claude from your code"
+    summary: "Send Claude text, pictures and files, show the answer while it is written, and handle cut-offs and API errors."
+    task_statement_ids:
+      - ccdvf-messages-api-mechanics
+      - ccdvf-integration-resilience
+    display_order: 3
+  - topic_id: ccdvf-production
+    domain_id: ccdvf-d2
+    title: "Going live and staying live"
+    summary: "Cache what repeats, use a batch when the answer can wait, run Claude in CI, know what each surface loads, and update models, prompts and plugins without surprises."
+    task_statement_ids:
+      - ccdvf-messages-api-mechanics
+      - ccdvf-application-boundary-and-surface-behavior
+      - ccdvf-configuration-and-sdlc-integration
+      - ccdvf-claude-code-operation
+      - ccdvf-prompt-revision
+    display_order: 4
+  - topic_id: ccdvf-claude-code
+    domain_id: ccdvf-d3
+    title: "Working with Claude Code"
+    summary: "Pick where Claude Code runs and what it may do alone, and give a team the same rules, skills, subagents and plugins."
+    task_statement_ids:
+      - ccdvf-claude-code-operation
+      - ccdvf-claude-code-customization-and-extension
+    display_order: 5
+  - topic_id: ccdvf-test-and-debug
+    domain_id: ccdvf-d4
+    title: "Testing and finding faults"
+    summary: "Measure an app on real cases, find a fault in a trace, and prove that a prompt fix worked."
+    task_statement_ids:
+      - ccdvf-evaluation-design
+      - ccdvf-failure-mode-diagnosis
+      - ccdvf-prompt-revision
+    display_order: 6
+  - topic_id: ccdvf-model-and-cost
+    domain_id: ccdvf-d5
+    title: "Choosing a model and paying less"
+    summary: "Set effort and limits, defend a choice of model with your own numbers, and find the fix that lowers a bill."
+    task_statement_ids:
+      - ccdvf-generation-mechanics-and-model-options
+      - ccdvf-model-tier-selection-and-release-planning
+      - ccdvf-cost-diagnosis-and-optimization
+      - ccdvf-messages-api-mechanics
+    display_order: 7
+  - topic_id: ccdvf-prompts-and-data
+    domain_id: ccdvf-d6
+    title: "Clear prompts and data you can save"
+    summary: "Write a prompt with clear rules and examples, and get data back that your code can check before saving it."
+    task_statement_ids:
+      - ccdvf-prompt-revision
+      - ccdvf-structured-output-and-defensive-parsing
+    display_order: 8
+  - topic_id: ccdvf-documents-and-long-chats
+    domain_id: ccdvf-d6
+    title: "Your own documents and long chats"
+    summary: "Make Claude answer from given documents with sources, and keep a long chat from filling up."
+    task_statement_ids:
+      - ccdvf-context-management-for-long-running-sessions
+      - ccdvf-grounding-and-source-citation
+    display_order: 9
+  - topic_id: ccdvf-security
+    domain_id: ccdvf-d7
+    title: "Keeping an app safe"
+    summary: "Treat outside text as data, limit what a fooled agent can do, and keep API keys safe."
+    task_statement_ids:
+      - ccdvf-prompt-injection-and-jailbreak-defense
+      - ccdvf-deterministic-guardrails-and-least-privilege
+      - ccdvf-api-key-and-credential-handling
+      - ccdvf-application-boundary-and-surface-behavior
+      - ccdvf-prompt-revision
+    display_order: 10
+  - topic_id: ccdvf-tools-and-mcp
+    domain_id: ccdvf-d8
+    title: "Tools and MCP servers"
+    summary: "Write a tool that Claude uses well, build and connect an MCP server, and choose between a tool, a skill and a server."
+    task_statement_ids:
+      - ccdvf-tool-design-and-response-shaping
+      - ccdvf-mcp-server-development-and-integration
+      - ccdvf-capability-mechanism-selection
+    display_order: 11
+# Study ranks 1 through 11.
+topic_study_order:
+  - ccdvf-requests
+  - ccdvf-claude-code
+  - ccdvf-tools-and-mcp
+  - ccdvf-prompts-and-data
+  - ccdvf-documents-and-long-chats
+  - ccdvf-agent-design
+  - ccdvf-agent-rules
+  - ccdvf-test-and-debug
+  - ccdvf-production
+  - ccdvf-model-and-cost
+  - ccdvf-security
+out_of_scope_rules: []

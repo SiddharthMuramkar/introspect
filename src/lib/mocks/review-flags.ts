@@ -258,10 +258,23 @@ export async function recordMockResultAndReviewFlagsInTx(
        LEFT JOIN courses c
          ON c.content_release_id = ed.content_release_id
         AND c.course_id = ed.course_id
+       LEFT JOIN LATERAL (
+         SELECT MIN(ord.ordinality)::int AS topic_study_rank
+           FROM jsonb_array_elements_text(
+             CASE
+               WHEN jsonb_typeof(c.metadata_json->'topic_study_order') = 'array'
+                 THEN c.metadata_json->'topic_study_order'
+               ELSE '[]'::jsonb
+             END
+           ) WITH ORDINALITY AS ord(topic_id, ordinality)
+          WHERE BTRIM(ord.topic_id) = t.topic_id
+       ) tso ON TRUE
       WHERE tts.content_release_id = $1
-      ORDER BY t.display_order ASC, tts.display_order ASC`,
+      ORDER BY tso.topic_study_rank ASC NULLS LAST, t.display_order ASC, tts.display_order ASC`,
     [ctx.pinnedContentReleaseId]
   );
+  // A Task Statement shared by several Topics belongs to the earliest one in `topic_study_order`
+  // (guide `display_order` when the Course has no Study Order).
   const fallbackTopicByTs = new Map<
     string,
     { topicId: string; topicTitle: string; topicLearnerTitle: string | null }

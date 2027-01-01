@@ -117,7 +117,7 @@ export function resolveWidgetHeightsRunPlan(
     examCode: opts.examCode,
     env: effectiveEnv,
     excludeTestOnly,
-  });
+  }).filter((course) => course.expectedLessonCount > 0); // a Course with no Lessons has no widgets
 
   if (courses.length === 0) {
     if (excludeTestOnly && opts.examCode) {

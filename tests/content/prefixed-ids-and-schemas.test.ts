@@ -614,15 +614,15 @@ describe('Syllabus schema extensions & zero-default hash preservation (#204)', (
     ).toBe(false);
   });
 
-  it('requires non-empty single-line learner_label on non-ccar-f Task Statements', async () => {
+  it('accepts a missing learner_label (the contract may carry it, #232) but rejects a blank or multi-line one', async () => {
     const rawDemo = parseYaml(
       await fsPromises.readFile(path.join(DEMO_F_FIXTURE_DIR, 'syllabus.yaml'), 'utf8')
     ) as { task_statements: Array<Record<string, unknown>> };
 
-    // Missing learner_label fails for non-ccar-f
+    // Missing learner_label parses: content QA then requires it on the contract or in the syllabus
     const missing = structuredClone(rawDemo);
     delete missing.task_statements[0].learner_label;
-    expect(SyllabusSchema.safeParse(missing).success).toBe(false);
+    expect(SyllabusSchema.safeParse(missing).success).toBe(true);
 
     // Whitespace-only fails
     const blank = structuredClone(rawDemo);

@@ -1525,6 +1525,7 @@ describe('Issue #81 — Longest live Lesson title renders cleanly without button
       expect(yamlFiles, `${course.examCode} lesson count`).toHaveLength(
         course.expectedLessonCount
       );
+      if (course.expectedLessonCount === 0) continue; // no title to measure yet
 
       let longestTitle = '';
       for (const file of yamlFiles) {

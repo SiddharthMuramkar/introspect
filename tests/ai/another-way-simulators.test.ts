@@ -101,7 +101,7 @@ describe('Which simulator may open on a Step (#167)', () => {
     expect(allCourses.length).toBeGreaterThan(0);
     for (const { course, lessons: courseLessons, assets: courseAssets } of allCourses) {
       expect(courseLessons, `${course.examCode} lesson count`).toHaveLength(
-        course.expectedLessonCount
+        course.expectedLessonCount + course.expectedSharedLessonCount
       );
       for (const lesson of courseLessons) {
         expect(

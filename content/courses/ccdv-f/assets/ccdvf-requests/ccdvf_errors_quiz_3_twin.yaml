@@ -1,0 +1,60 @@
+asset_id: ccdvf_errors_quiz_3_twin
+lesson_id: ccdvf-handle-api-errors
+widget_kind: concept_check
+title: "Twin 3: Half an article for children"
+check_id: chk_ccdvf_errors_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_handle_a_refusal
+twin_of_asset_id: ccdvf_errors_quiz_3
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the stop reason is max_tokens, so nothing was declined. Claude
+  only had no room left.
+prompt_markdown: >-
+  A newspaper for children asks Claude for an article about volcanoes. The reply has status 200
+  and the first half of the article. Its `stop_reason` is `max_tokens`. What should the code do
+  now?
+options:
+  - option_id: opt_w9k3b7x5
+    label: "Drop the first half, and send the request to another model"
+  - option_id: opt_g5r8n2m4
+    label: "Show the first half, because the status is 200"
+  - option_id: opt_j7v4t6c9
+    label: "Send the same request to the same model after a longer wait"
+  - option_id: opt_q2d8z5h6
+    label: "Send the request again with a higher `max_tokens` value"
+server_only:
+  correct_option_ids:
+    - opt_q2d8z5h6
+  per_option_rationales:
+    opt_w9k3b7x5: >
+      That fits a refusal. Here, nobody declined anything. With the same limit, the other model
+      can run out of room, too.
+    opt_g5r8n2m4: >
+      The status only says that the HTTP request worked. Children would read an article that stops
+      in the middle.
+    opt_j7v4t6c9: >
+      The limit in the request stays the same, so the article can be cut off again. Time doesn't
+      help.
+    opt_q2d8z5h6: >
+      Claude stopped because it reached the limit that the request sets. With more room, it can
+      finish the article.
+  explanation_summary: >
+    Status 200 doesn't tell you if an answer is whole. `stop_reason` does. `max_tokens` means that
+    there was no room left, so give Claude more room. `refusal` means that Claude declined.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback"
+      scope_constraint: standard

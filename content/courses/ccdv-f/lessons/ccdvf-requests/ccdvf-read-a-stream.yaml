@@ -1,0 +1,238 @@
+lesson_id: ccdvf-read-a-stream
+topic_id: ccdvf-requests
+title: "Streaming: event order, the terminal event, tool input and recovery"
+learner_title: "Show Claude's answer while it is being written"
+slug: ccdvf-read-a-stream
+display_order: 3
+is_lab: false
+learning_goal: >
+  Read a streamed Messages API reply event by event, end it on message_stop, use the
+  stop_reason to tell a whole answer from one cut off at the output limit, run a tool only
+  from complete input, and recover when the stream breaks.
+summary: >
+  The events of a streamed reply in order, why message_stop and not content_block_stop ends
+  the answer, collecting input_json_delta pieces, and what to keep, drop and send again after
+  an error event or a lost connection.
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+  - ccdvf-integration-resilience
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/strict-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-errors"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_stream_first_events
+  - ccdvf_stream_end_lab
+  - ccdvf_stream_tool_json
+  - ccdvf_stream_recovery_lab
+
+quiz_asset_ids:
+  - ccdvf_stream_quiz_1
+  - ccdvf_stream_quiz_2
+  - ccdvf_stream_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_stream_events
+    title: "The events of a streamed reply"
+    target_concept: >
+      With "stream": true the reply arrives as server-sent events. message_start opens it, and
+      each content block brings its own content_block_start, any number of content_block_delta
+      events and one content_block_stop. A reply can hold more than one block, so
+      content_block_stop ends a block and says nothing about the rest. Don't name the event
+      that ends the whole message here: the Learner finds it in Step 2.
+    exam_traps:
+      - "Reading content_block_stop as the end of the whole answer"
+      - "Waiting for every block before showing the text that has already arrived"
+    check_goal: >
+      Learner reads a log up to the first content_block_stop and says what the page shows and
+      what can still come.
+    asset_ids:
+      - ccdvf_stream_first_events
+    pinned_source_refs:
+      - "platform/streaming#event-types"
+      - "platform/handling-stop-reasons#streaming-considerations"
+    learner:
+      title: "Watch an answer arrive in pieces"
+      explain: |
+        So far, your code waited for the whole reply, and the visitor looked at an empty page. With **streaming**, you add `"stream": true` to the request. The reply then comes as many small **events** over one open connection (the docs call them *server-sent events*, or SSE). Each event is a short JSON message with a `type`.
+
+        `message_start` opens the reply. Then each block brings its own events:
+
+        - `content_block_start`: a block begins.
+        - `content_block_delta`: a small piece of the block, such as a few words. Many can come.
+        - `content_block_stop`: this block is complete.
+
+        The `index` says which block an event belongs to, counting from 0. Your code adds each piece of text to the page.
+      try_it: "Read the log below from top to bottom. Pick what the page shows now and what can still come. Click **Check answer**."
+      opener: "Read the log one line at a time. What does your code do with each event?"
+      starters:
+        - "When is streaming worth the extra work?"
+        - "Can I read a stream in PHP?"
+        - "Which kinds of blocks can come in a stream?"
+
+  - beat_id: beat_2_terminal_event
+    title: "The terminal event and the stop reason"
+    target_concept: >
+      message_stop is the terminal event. stop_reason is null in message_start and arrives in
+      message_delta, near the end. max_tokens there means truncation: the answer was cut off
+      at the output limit, with no error, and message_stop still follows. Skip ping and any
+      event type the code doesn't know. Don't say which event ends the answer before the
+      Learner has run the lab.
+    exam_traps:
+      - "Ending the answer on the first content_block_stop, which loses later blocks and the stop reason"
+      - "Looking for the stop reason in message_start, where it is still null"
+      - "Showing a max_tokens answer as complete because no error came"
+      - "Stopping or failing on ping or on a new event type"
+    check_goal: >
+      Learner tests which event ends the answer, what to do at max_tokens and what to do with
+      an unknown event, on four streams from a recipe site.
+    asset_ids:
+      - ccdvf_stream_end_lab
+    pinned_source_refs:
+      - "platform/streaming#event-types"
+      - "platform/handling-stop-reasons#streaming-considerations"
+    learner:
+      title: "Know when the answer is really over"
+      explain: |
+        One event ends the whole answer: the **terminal event**. Your code has to wait for the right one.
+
+        Two event types are new here. `message_delta` brings the `stop_reason`, which was still `null` in `message_start`. `message_stop` holds nothing but its type.
+
+        If the `stop_reason` is `max_tokens`, the answer was cut off at the output limit. This is **truncation**. No error comes and the page looks normal, so only this value tells you.
+
+        Other events can come in between. One is `ping`, which holds no text. Anthropic may also add new types later, so your code will meet events that it doesn't know.
+      try_it: "Check the three settings and the four recipes below. Guess how many recipes go right. Click **Run**. Change one setting at a time until all four go right."
+      opener: "Guess how many of the four recipes the starting settings show in the right way, then click **Run**. Which recipe surprised you?"
+      starters:
+        - "What is a ping event for?"
+        - "How do I choose a good output limit?"
+        - "What does a stop_reason look like in a stream?"
+
+  - beat_id: beat_3_collect_tool_input
+    title: "Collecting input_json_delta pieces before running the tool"
+    target_concept: >
+      A tool_use block starts with its name, its id and an empty input. The input follows as
+      input_json_delta events, each with a partial_json piece of JSON text. Join the pieces of
+      one block, parse them after its content_block_stop, and run the tool only after
+      message_stop with stop_reason tool_use. Don't say when to parse before the Learner has
+      answered.
+    exam_traps:
+      - "Parsing the JSON on every input_json_delta piece"
+      - "Joining the pieces of two tool_use blocks into one text"
+      - "Running the tool at content_block_stop, before the stop reason has arrived"
+    check_goal: >
+      Learner finds the line in a short Python handler that runs too early and says where it
+      has to go.
+    asset_ids:
+      - ccdvf_stream_tool_json
+    pinned_source_refs:
+      - "platform/streaming#input-json-delta"
+      - "platform/strict-tool-use#streaming-strict-tool-calls"
+    learner:
+      title: "Collect a tool request before you run it"
+      explain: |
+        Claude can ask for a tool in a stream too. The `tool_use` block starts with the tool's name and its `id`, but its `input` is still empty. The input follows as small pieces of JSON text. Each piece comes in a `content_block_delta` event, like this:
+
+        `"delta": {"type": "input_json_delta", "partial_json": "{\"show\": \"Ma"}`
+
+        The text in `partial_json` can break off anywhere, even in the middle of a word. If Claude asks for two tools, each block has its own pieces.
+
+        Don't run the tool early, because something can still go wrong later in the stream. Run it only after `message_stop` came and the `stop_reason` is `tool_use`.
+      try_it: "Read the Python code and the comments beside it. Pick the line that has to move. Click **Check answer**."
+      opener: "Follow the first piece of JSON through the code, line by line. What does each line do with it?"
+      starters:
+        - "What does a whole tool request look like in a stream?"
+        - "How would I write this in PHP?"
+        - "Why does the input come in pieces?"
+
+  - beat_id: beat_4_recover_broken_stream
+    title: "Recovering from a stream interruption"
+    target_concept: >
+      A stream can fail after status 200: an error event such as overloaded_error, or a lost
+      connection with no error event. Keep the text that arrived and ask Claude to go on in a
+      user message, because from Claude 4.6 on a prefilled last assistant message returns 400.
+      Half a tool request or half a JSON reply is dropped and requested again. Only a missing
+      message_stop shows a silent drop: hold that back until the Learner has run the lab.
+    exam_traps:
+      - "Trusting status 200 as proof that the whole answer arrived"
+      - "Putting the half answer in a last assistant message on Claude 4.6 or newer, which returns 400"
+      - "Running half a tool request, or repairing its JSON by hand"
+      - "Reading a stream that ended without an error as a finished answer"
+    check_goal: >
+      Learner tests what to do with half a text and half a tool request, and finds the setting
+      that notices a connection lost without an error.
+    asset_ids:
+      - ccdvf_stream_recovery_lab
+    pinned_source_refs:
+      - "platform/streaming#claude-46-and-later"
+      - "platform/streaming#error-recovery-best-practices"
+      - "platform/errors#prefill-not-supported"
+      - "platform/errors#sdk-error-types"
+    learner:
+      title: "Recover when the stream breaks"
+      explain: |
+        Status 200 only says that the stream has started. It can still break later. This is a **stream interruption**:
+
+        - An `error` event comes, such as `overloaded_error`: the API has too much work right now.
+        - The connection is lost. In PHP, this can happen without any error.
+
+        You can continue half a text. Send the same messages plus a new `user` message: put the half text in it and ask Claude to go on. Don't send it as the last `assistant` message. From Claude 4.6 on, that returns a 400 error.
+
+        You can't continue half a tool request or half a JSON reply.
+
+        **Resumable Messages**, still in beta, is another way to finish an answer that stopped at `max_tokens`.
+      try_it: "Check the settings and the three broken streams below. Guess how many go right. Click **Run**. Change one setting at a time until all three go right."
+      opener: "Three streams break in three different ways. Guess how many the starting settings handle, then click **Run**. What did the visitor see each time?"
+      starters:
+        - "What does an error event look like?"
+        - "Does the SDK send a broken stream again by itself?"
+        - "Why can't Claude finish half a tool request?"
+
+checked_facts:
+  - id: first_block_stop_is_not_the_end
+    wrong_belief: "A streamed answer is over at the first content_block_stop, and an answer that ended with message_stop must be complete."
+    fact: "content_block_stop closes one content block and more blocks can follow, so the stream ends with message_stop, and the stop_reason in message_delta just before it (still null in message_start) says whether the answer is whole, because max_tokens there means that it was cut off at the output limit although no error came."
+    sources:
+      - "platform/streaming#event-types"
+      - "platform/handling-stop-reasons#streaming-considerations"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/streaming#event-types"
+    steps:
+      - beat_1_stream_events
+      - beat_2_terminal_event
+  - id: tool_json_arrives_in_pieces
+    wrong_belief: "Each input_json_delta holds valid JSON, so code can parse it and run the tool as soon as it arrives."
+    fact: "The partial_json of an input_json_delta is a piece of JSON text and not an object, so join the pieces of one tool_use block, parse them after its content_block_stop, and run the tool only if the stream ends with message_stop and stop_reason tool_use, because after another stop or an error event even a closed block isn't safe to run."
+    sources:
+      - "platform/streaming#input-json-delta"
+      - "platform/strict-tool-use#streaming-strict-tool-calls"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/streaming#input-json-delta"
+    steps:
+      - beat_3_collect_tool_input
+  - id: broken_stream_continues_in_user_message
+    wrong_belief: "To continue a broken answer, send the half text back as the last assistant message, and a stream that ended without an error is complete."
+    fact: "When a text answer breaks off, put the half text in a user message and ask Claude to go on, because from Claude 4.6 on a prefilled last assistant message returns a 400, but throw half a tool request or half a structured output (a JSON reply in a fixed shape) away and send the request again, and check that message_stop arrived, because in PHP a connection that the server closes ends the stream with no error."
+    sources:
+      - "platform/streaming#claude-46-and-later"
+      - "platform/streaming#error-recovery-best-practices"
+      - "platform/errors#prefill-not-supported"
+      - "platform/errors#sdk-error-types"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/streaming#claude-4-6-and-later"
+    steps:
+      - beat_4_recover_broken_stream

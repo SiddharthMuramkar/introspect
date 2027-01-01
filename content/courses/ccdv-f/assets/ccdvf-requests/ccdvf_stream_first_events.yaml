@@ -1,0 +1,53 @@
+asset_id: ccdvf_stream_first_events
+lesson_id: ccdvf-read-a-stream
+widget_kind: concept_check
+title: "Quick check: An Answer Still on Its Way"
+check_id: chk_ccdvf_stream_first_events
+check_kind: single_choice
+covers_beat_id: beat_1_stream_events
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/streaming"
+    scope_constraint: standard
+tutor_notes: >
+  The log stops at the first content_block_stop. The Learner has to see that this event closes
+  one block, not the answer. Don't name the event that ends the whole message: Step 2 lets the
+  Learner find it.
+prompt_markdown: >-
+  A visitor asks an ice rink's site when it opens on Sunday and what the skates cost. The log
+  above is shortened and shows what has come so far. What does the page show now, and what can
+  still come?
+code_language: json
+code_snippet: |
+  {"type": "message_start", "message": {"role": "assistant", "content": []}}
+  {"type": "content_block_start", "index": 0, "content_block": {"type": "text"}}
+  {"type": "content_block_delta", "index": 0, "delta": {"text": "On Sunday, we"}}
+  {"type": "content_block_delta", "index": 0, "delta": {"text": " open at 10."}}
+  {"type": "content_block_stop", "index": 0}
+options:
+  - option_id: opt_d2f6s4f7
+    label: "It shows the opening time. The answer is complete, so no more events with text can come."
+  - option_id: opt_e2n5y9g3
+    label: "It shows the opening time. More pieces of this same block can come, with `index` 0."
+  - option_id: opt_v2u8w2k8
+    label: "It shows the opening time. Another block can come, with its own start, pieces and stop."
+  - option_id: opt_d3q5r6k6
+    label: "It is still empty. The text appears on the page when all blocks of the reply are there."
+server_only:
+  correct_option_ids:
+    - opt_v2u8w2k8
+  per_option_rationales:
+    opt_d2f6s4f7: "`content_block_stop` ends one block, and a reply can have more than one. The price of the skates may come in the next block."
+    opt_e2n5y9g3: "Block 0 got its `content_block_stop`, so it is complete. New pieces would belong to a new block, with `index` 1."
+    opt_v2u8w2k8: "Block 0 is complete, and its text is on the page. The next event can be a new `content_block_start` with `index` 1, for more text or for a tool request."
+    opt_d3q5r6k6: "Your code adds each piece to the page when it comes. That is why streaming feels fast: the visitor reads while Claude is still writing."
+  explanation_summary: >
+    `content_block_stop` closes the block with that `index`, and no other. The text of block 0
+    is on the page, but the reply can go on with block 1. Step 2 shows how your code knows that
+    nothing more will come.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/streaming"
+      scope_constraint: standard

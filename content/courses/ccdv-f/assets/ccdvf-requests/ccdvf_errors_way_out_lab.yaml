@@ -1,0 +1,127 @@
+asset_id: ccdvf_errors_way_out_lab
+lesson_id: ccdvf-handle-api-errors
+widget_kind: what_if_lab
+title: "Three errors on a travel site"
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/files"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+tutor_notes: >
+  Let the learner run the starting settings first, and don't say which move fits which error. Every
+  row depends on its own setting only. The call counts are an example. If asked: a rate limit (429) is
+  not in this lab, because there the first way out is to wait. The API's own server-side fallback
+  setting would not help in any of these rows, because it runs only after a refusal.
+lab:
+  form: guess_and_run
+  goal: "Get an answer for all three travelers."
+  controls:
+    - type: options
+      id: overload
+      label: "After the 529 (overloaded)"
+      start: at_once
+      stacked: true
+      options:
+        - { id: at_once, label: "Send it again at once" }
+        - { id: wait_then_model, label: "Wait longer after each try, then use another model" }
+        - { id: change_request, label: "Change the request and send it" }
+    - type: options
+      id: invalid
+      label: "After the 400 (invalid request)"
+      start: again
+      options:
+        - { id: again, label: "Send it again" }
+        - { id: other_model, label: "Use another model" }
+        - { id: fix, label: "Fix the request" }
+    - type: options
+      id: timeout
+      label: "After the 504 (timeout)"
+      start: again
+      options:
+        - { id: again, label: "Send it again" }
+        - { id: stream, label: "Stream it" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_three, label: "All three get an answer" }
+      - { id: some, label: "One or two get an answer" }
+      - { id: nobody, label: "Nobody gets an answer" }
+  rows:
+    - id: city_plan
+      title: "529: a plan for a day in Lisbon"
+      detail: "The model stays overloaded for several minutes."
+      outcomes:
+        - when: { overload: at_once }
+          right: false
+          text: "5 calls in a few seconds, and a 529 each time. No answer."
+        - when: { overload: wait_then_model }
+          right: true
+          text: "4 calls: 3 to the busy model, then 1 to another model. The traveler gets the plan."
+        - when: { overload: change_request }
+          right: false
+          text: "2 calls. The new request gets a 529, too, because the model is still busy. No answer."
+    - id: visa_photo
+      title: "400: a question about a photo of a visa"
+      detail: "The code put the photo into a `document` block."
+      outcomes:
+        - when: { invalid: again }
+          right: false
+          text: "5 calls, and the same 400 each time. No answer."
+        - when: { invalid: other_model }
+          right: false
+          text: "2 calls. The other model gets the same wrong block, so the API sends a 400 again. No answer."
+        - when: { invalid: fix }
+          right: true
+          text: "2 calls. With the photo in an `image` block, the traveler gets an answer."
+    - id: long_report
+      title: "504: a very long report about a trip around the world"
+      detail: "The code waits for the whole report in one piece."
+      outcomes:
+        - when: { timeout: again }
+          right: false
+          text: "3 calls, each with a long wait, and a 504 each time. No report."
+        - when: { timeout: stream }
+          right: true
+          text: "2 calls. The second one brings the report in pieces, up to the last page."
+  results:
+    - when: { city_plan: true, visa_photo: true, long_report: true }
+      line: "All three travelers get an answer."
+      why: "Each error had its own way out: another model for the busy one, a correct request for the invalid one, and a stream for the slow one."
+      note: "The API's own fallback setting would not have helped with any of them. It runs only after a refusal."
+    - when: { city_plan: true, visa_photo: true, long_report: false }
+      line: "Two of three travelers get an answer."
+      why: "The long report needs as much time as before, and the connection is silent all that time. So it ends in the same timeout."
+    - when: { city_plan: true, visa_photo: false, long_report: true }
+      line: "Two of three travelers get an answer."
+      why: "The mistake is in the request itself. It stays there, however often you send it and whichever model gets it."
+    - when: { city_plan: false, visa_photo: true, long_report: true }
+      line: "Two of three travelers get an answer."
+      why: "Nothing is wrong with the request for the plan. The model is just too busy for it, and it still is when you come back."
+    - when: { city_plan: true, visa_photo: false, long_report: false }
+      line: "One of three travelers gets an answer."
+      why: "Only the overload got a way out that fits. The wrong block is still in the request, and the long report still waits in silence."
+    - when: { city_plan: false, visa_photo: true, long_report: false }
+      line: "One of three travelers gets an answer."
+      why: "Only the invalid request got a way out that fits. The model is still busy, and the long report still waits in silence."
+    - when: { city_plan: false, visa_photo: false, long_report: true }
+      line: "One of three travelers gets an answer."
+      why: "Only the long report got a way out that fits. The model is still busy, and the wrong block is still in the request."
+    - when: { overload: at_once, invalid: again, timeout: again }
+      line: "Nobody gets an answer."
+      why: "You used one rule for three different problems. 13 calls went out, and not one of the causes has changed."
+    - when:
+        - { overload: change_request, invalid: [again, other_model], timeout: again }
+        - { overload: at_once, invalid: other_model, timeout: again }
+      line: "Nobody gets an answer."
+      why: "None of these moves changes the cause of its error: a busy model, a wrong block and a long, silent wait."

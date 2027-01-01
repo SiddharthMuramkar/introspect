@@ -1,0 +1,57 @@
+asset_id: ccdvf_errors_quiz_3
+lesson_id: ccdvf-handle-api-errors
+widget_kind: concept_check
+title: "Quiz 3: A story with two sentences"
+check_id: chk_ccdvf_errors_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_handle_a_refusal
+task_statement_ids:
+  - ccdvf-integration-resilience
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which field says why Claude stopped. The status 200 only means that the HTTP request worked.
+prompt_markdown: >-
+  A language school asks Claude for a short story for its students. The reply has status 200 and
+  the first two sentences of the story. Its `stop_reason` is `refusal`. What should the code do
+  now?
+options:
+  - option_id: opt_t6j2m9v5
+    label: "Send the request again with a higher `max_tokens` value"
+  - option_id: opt_z3f7x4k8
+    label: "Show the two sentences, because the status is 200"
+  - option_id: opt_p8w5c2n6
+    label: "Drop the two sentences, and send the request to another model"
+  - option_id: opt_d4q9h7r3
+    label: "Send the same request to the same model after a longer wait"
+server_only:
+  correct_option_ids:
+    - opt_p8w5c2n6
+  per_option_rationales:
+    opt_t6j2m9v5: >
+      That helps when Claude had no room left. Here, a safety check stopped the text, so more room
+      changes nothing.
+    opt_z3f7x4k8: >
+      The status is 200 for every refusal. The text is not finished, and the docs say to throw
+      such a part away.
+    opt_p8w5c2n6: >
+      The part before a refusal shouldn't be used. Another model has its own checks and can
+      usually answer.
+    opt_d4q9h7r3: >
+      The same model usually declines the same request again. Time doesn't change what you asked.
+  explanation_summary: >
+    A refusal can come in the middle of a text, with status 200. Drop the part that came. Then ask
+    another model, or change what you ask.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard

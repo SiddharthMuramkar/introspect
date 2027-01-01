@@ -1289,26 +1289,32 @@ describe('25-30 Labeled Golden Retrieval Evaluation & Release Gates', () => {
 
     const contentDir = path.join(process.cwd(), 'content');
     const files = await fs.readdir(contentDir, { recursive: true });
-    const refs = new Map<string, { ref_type: string; ref_value: string }>();
+    const refs = new Map<string, { examCode: string; ref_type: string; ref_value: string }>();
     let authoredRefCount = 0;
     let parsedRefCount = 0;
     for (const file of files) {
       if (!file.endsWith('.yaml')) continue;
       const text = await fs.readFile(path.join(contentDir, file), 'utf8');
+      // Each Course's citations resolve with its own page list.
+      const examCode = /^courses[\\/]([^\\/]+)[\\/]/.exec(file)?.[1] ?? 'ccar-f';
       authoredRefCount += text.match(/\bref_value:/g)?.length ?? 0;
       for (const [, refType, refValue] of text.matchAll(
         /ref_type:\s*["']?([a-z_]+)["']?\s*\n\s*ref_value:\s*["']?([^"'\n]+?)["']?\s*\n/g
       )) {
         parsedRefCount += 1;
-        refs.set(`${refType}:${refValue}`, { ref_type: refType, ref_value: refValue });
+        refs.set(`${examCode}:${refType}:${refValue}`, {
+          examCode,
+          ref_type: refType,
+          ref_value: refValue,
+        });
       }
     }
     expect(authoredRefCount).toBeGreaterThan(0);
     expect(parsedRefCount).toBe(authoredRefCount);
 
-    for (const ref of refs.values()) {
-      const resolved = resolveVerifiedGradingSourceRefs([ref]);
-      expect(resolved, `No allowed citation URL for ${ref.ref_type} "${ref.ref_value}"`).toHaveLength(1);
+    for (const { examCode, ...ref } of refs.values()) {
+      const resolved = resolveVerifiedGradingSourceRefs([ref], { examCode });
+      expect(resolved, `No allowed ${examCode} citation URL for ${ref.ref_type} "${ref.ref_value}"`).toHaveLength(1);
       expect(isAllowedOfficialUrl(resolved[0].url), resolved[0].url).toBe(true);
     }
   });

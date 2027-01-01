@@ -335,6 +335,7 @@ export async function ensureDocumentIndex(
 
 function defaultGuideVersionForIngestExam(examCode: ExamCode): string | undefined {
   if (examCode === 'ccar-f') return '1.2';
+  if (examCode === 'ccdv-f') return '1.1';
   if (examCode === 'demo-f') return '1.0';
   return undefined;
 }
