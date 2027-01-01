@@ -295,14 +295,14 @@ describe("Step 4 and the quiz", () => {
   it.each([
     [
       "ccdvp_contain_quiz_1",
-      /yesterday's saved prompt back/,
-      /to your second model/,
+      /Switch one feature off/,
+      /to another model that you have tested/,
     ],
-    ["ccdvp_contain_quiz_2", /to the second model/, /just the prompt/],
+    ["ccdvp_contain_quiz_2", /to your second model/, /Bring back the prompt/],
     [
       "ccdvp_contain_quiz_3",
-      /Since 7:30|website/,
-      /right again|right days again/,
+      /From 7:30|right days again/,
+      /until our next message/i,
     ],
   ] as const)(
     "%s and its twin have different right answers",

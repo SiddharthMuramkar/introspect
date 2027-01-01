@@ -14,14 +14,18 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "anthropic-research/april-23-postmortem"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
 tutor_notes: >
   Four separate incidents on different days, with invented numbers. The first control decides rows 1
   and 2, the second one row 3, and the third one row 4. The opening fails all four rows. Winner:
   just the changed part, another tested model when nothing of yours changed, and test questions
-  before everybody comes back. In row 2, the last full version is from before the change to
-  the new model, so it still names a model that is retired now, and each call gets a 404. In row 4, one of
-  four servers gives about a quarter of the answers, so 3 of 12 test answers are wrong. Before the
-  Learner finds the settings, ask what changed in each row, and don't name a setting.
+  before everybody comes back. The team releases each part on its own and saves a full copy now and
+  then. In row 2, the last full copy is from before the change to the new model, so it still names a
+  model that is retired now, and each call gets a 404. In row 4, one of four servers gives about a
+  quarter of the answers, so 3 of 12 test answers are wrong. Before the Learner finds the settings,
+  ask what changed in each row, and don't name a setting.
 lab:
   form: guess_and_run
   goal: "End all four incidents without new harm. They happened on different days. (Example numbers.)"
@@ -32,7 +36,7 @@ lab:
       start: everything
       options:
         - { id: nothing, label: "Nothing yet. First find the fault" }
-        - { id: everything, label: "The last full version: prompt, model and tools" }
+        - { id: everything, label: "The last full copy: prompt, model and tools" }
         - { id: changed_part, label: "Just the part that changed" }
     - type: options
       id: no_change
@@ -57,7 +61,7 @@ lab:
   rows:
     - id: island_fares
       title: "A new prompt breaks the island fares"
-      detail: "It went live 10 minutes ago. The last full version is from yesterday. This morning, another release stopped double payments."
+      detail: "It went live 10 minutes ago. The last full copy is from yesterday. This morning, another release stopped double payments."
       outcomes:
         - when: { bring_back: nothing }
           right: false
@@ -70,14 +74,14 @@ lab:
           text: "The old prompt is back in 3 minutes. The fares are right, and nobody pays twice."
     - id: ticket_search
       title: "A tool update breaks the ticket search"
-      detail: "The tool's schema changed today. The last full version is from May, and its model is retired now."
+      detail: "The tool's schema changed today. The last full copy is from May, and its model is retired now."
       outcomes:
         - when: { bring_back: nothing }
           right: false
           text: "You search for 90 minutes. In that time, nobody can find a ticket in the chat."
         - when: { bring_back: everything }
           right: false
-          text: "That version still names the retired model. Each call ends with a 404, and the whole chat is silent."
+          text: "That copy still names the retired model. Each call ends with a 404, and the whole chat is silent."
         - when: { bring_back: changed_part }
           right: true
           text: "The old schema is back, and passengers find their tickets. The new model stays."
@@ -116,7 +120,7 @@ lab:
       why: "The test questions found a server that the deploy had missed. But each time you go back, you take away the wrong thing."
     - when: { bring_back: everything, no_change: move_on, open_again: answers_right }
       line: "Two of the four incidents end well."
-      why: "The last two are fine. In the first two, the last full version brings its old problems back: double payments and a retired model."
+      why: "The last two are fine. In the first two, the last full copy brings its old problems back: double payments and a retired model."
     - when: { bring_back: nothing, no_change: move_on, open_again: deploy_done }
       line: "One of the four incidents ends well."
       why: "Another model helped where you had nothing to bring back. But after your own two changes, passengers wait while you search."
@@ -138,4 +142,4 @@ lab:
     - when: { bring_back: changed_part, no_change: move_on, open_again: answers_right }
       line: "All four incidents end well."
       why: "You undo what you changed and nothing more. Where you changed nothing, you move away from the fault. And you look at the answers before everybody comes back."
-      note: "If one release changes the prompt and the model together, bring both back. They were tested as a pair."
+      note: "If one release changed the prompt and the model together, the safe way is to bring both back. No other tested model? Then offer less for a while, for example just the timetable."

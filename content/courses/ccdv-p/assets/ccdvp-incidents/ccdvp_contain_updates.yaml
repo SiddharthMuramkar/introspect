@@ -17,8 +17,8 @@ tutor_notes: >
   meanwhile and when you write again, and leave the guess about the prompt out. 2: two public texts
   are the same. The call inside the company makes the difference: a number, a deadline and a wish,
   not a theory. 3: a finished deploy isn't "Resolved", and a full report isn't needed for it. The
-  fault was an old timetable file, not the prompt, so the guess in decision 1 was wrong. Don't tell
-  this before decision 3.
+  fault was an old timetable file, not the prompt, so the guess in decision 1 was wrong. One island
+  has its own file, and just a test of all nine finds that. Don't tell this before decision 3.
 stages:
   - stage_id: stage_first_message
     beat_id: beat_4_tell_people
@@ -48,7 +48,7 @@ stages:
       - choice_id: our_guess
         label: "\"Our new AI prompt mixed up the times of island ferries. It's gone, and the chat is right again.\""
         consequence_markdown: >
-          People trust the chat again, and eleven of them miss the 11:00 ferry. The times are still
+          People trust the chat again, and eleven of them miss the 10:30 ferry. The times are still
           wrong, because **the prompt wasn't the fault**. Your next message has to take this one back.
         tradeoff_note: "You thought so, but you wrote it as if you knew it."
         risk_level: high
@@ -63,10 +63,10 @@ stages:
       developers. Who reads what now?
     choices:
       - choice_id: our_theory
-        label: "Passengers: \"The cause is still open. Next message at 11:20.\" Company: \"We think it's the timetable service.\""
+        label: "Passengers: \"We're still searching. Use the website. Next message at 11:20.\" Company: \"We think it's the model.\""
         consequence_markdown: >
-          Passengers know when to look again. But inside the company, **nobody reads that 120 people
-          are waiting**. Two colleagues study the timetable service, which is fine, and no boat comes.
+          Passengers know what to do and when to look again. But inside the company, **nobody reads
+          that 120 people are waiting**. Two colleagues compare models for an hour, and no boat comes.
         tradeoff_note: "You told the company what you think, and not what you need."
         risk_level: medium
         next_stage_id: stage_resolved
@@ -79,7 +79,7 @@ stages:
         risk_level: high
         next_stage_id: stage_resolved
       - choice_id: our_need
-        label: "Passengers: \"The cause is still open. Next message at 11:20.\" Company: \"120 people are waiting. We need a boat.\""
+        label: "Passengers: \"We're still searching. Use the website. Next message at 11:20.\" Company: \"120 people are waiting. We need a boat.\""
         consequence_markdown: >
           The head of the harbors can't repair a chat, but she can send a boat. **It leaves at 11:40
           with all 120.** Your two developers go on searching for the cause.
@@ -98,18 +98,18 @@ stages:
       - choice_id: watch_first
         label: "\"The right times are live, and we're testing them. Please use the website until 12:40.\""
         consequence_markdown: >
-          Your team asks the chat about all nine islands and finds **one with old times in the
-          cache**. At 12:40, all nine are right. Now you write "Resolved", with the times when it
-          began and ended.
+          Your team asks the chat about all nine islands. **One has a file of its own, and that one
+          is old too.** You replace it. At 12:40, all nine are right. Now you write "Resolved", with
+          the times when it began and ended.
         tradeoff_note: "Half an hour later, but this \"Resolved\" is true."
         risk_level: low
         next_stage_id: null
       - choice_id: resolved_now
         label: "\"Resolved: since 12:05, our chat gives the right times for all island ferries again.\""
         consequence_markdown: >
-          At 12:20, the chat sends a school class to a ferry that left an hour ago. **One island still
-          had its old times in the cache.** You have to open the incident again, and fewer people
-          believe your next "Resolved".
+          At 12:20, the chat sends a school class to a ferry that left an hour ago. **One island has
+          a file of its own, and nobody had replaced it.** You have to open the incident again, and
+          fewer people believe your next "Resolved".
         tradeoff_note: "The deploy was finished. The harm wasn't."
         risk_level: high
         next_stage_id: null

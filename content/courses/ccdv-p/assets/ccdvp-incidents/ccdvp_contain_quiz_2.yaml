@@ -11,37 +11,41 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/model-ids-and-versions"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
 tutor_notes: >-
   Nothing of the school's own changed since last week, and the same questions with the same prompt
-  lose 37 of 200 right answers. So no older version can help. Let the Learner check, line by line,
+  lose 22 of 200 right answers. So no older version can help. Let the Learner check, line by line,
   what was different on the day when the 188 were measured.
 prompt_markdown: >-
-  A language school's chat puts new students into courses. Since Tuesday, many of them sit in the
+  A language school's chat puts new students into courses. Since Tuesday, more of them sit in the
   wrong one. The team sends its 200 test questions again. What do you do now?
 code_language: text
 code_snippet: |
-  200 test questions       last week 188 right, today 151 right
+  200 test questions       last week 188 right, today 166 right
   Prompt                   last change five weeks ago
   Model ID, tools, data    no change since spring
+  Last full copy           from spring
   Second model, tested     184 right today, same prompt
-  HTTP errors              none
+  Office staff             time for 10 of 90 new students a day
 options:
   - option_id: opt_f2w7k9cs
-    label: "Bring back just the prompt that was live six weeks ago"
+    label: "Bring back the prompt from before the last change"
   - option_id: opt_x6r3h8qn
-    label: "Move the chat to the second model, and write to Anthropic"
+    label: "Move the whole chat to your second model for now"
   - option_id: opt_j9b5v1mt
-    label: "Bring back the whole app as it was before spring"
+    label: "Bring back the last full copy, with all parts of the app"
   - option_id: opt_d4z8p6gy
-    label: "Leave the app as it is, because the model ID is the same"
+    label: "Let the staff do this work by hand for now"
 server_only:
   correct_option_ids:
     - opt_x6r3h8qn
   per_option_rationales:
     opt_f2w7k9cs: "Today's prompt is five weeks old, and last week it still got 188 right. So the prompt isn't what changed on Tuesday."
     opt_x6r3h8qn: "Nothing of yours changed, so there is nothing to bring back. Probably something changed in the systems around the model. The second model gets 184 right today, and Anthropic needs your examples."
-    opt_j9b5v1mt: "All these parts were live last week, when 188 answers were right. An even older app loses good changes and doesn't touch the fault."
-    opt_d4z8p6gy: "The same ID means the same model. But the systems around it can change, and 37 more wrong answers in 200 questions put real students into the wrong course."
+    opt_j9b5v1mt: "The parts that are live today got 188 right last week. The copy from spring would take a newer prompt away, and it doesn't touch the fault."
+    opt_d4z8p6gy: "The staff have time for 10 of 90 students, so 80 wait each day. A tested model that gets 184 of 200 right is ready."
   explanation_summary: >-
     A rollback undoes a change of your own. Here, the prompt, the model ID, the tools and the data are
     the same as last week, and the same questions get worse answers. So you move away from the fault,

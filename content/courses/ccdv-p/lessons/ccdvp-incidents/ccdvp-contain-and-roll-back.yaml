@@ -61,8 +61,9 @@ teaching_beats:
     target_concept: >
       Triage sizes an incident before anybody repairs it. Ask if calls fail or succeed with bad
       answers, who is hit and since when, and what changed just before. A 429 comes from limits of
-      your own organization: a rate limit, or the monthly spend cap. A 529 means that the API is
-      overloaded. A wrong answer comes back with HTTP 200, so an error chart stays flat. A green
+      your own organization: a rate limit, a sharp rise in use (the ramp limit), or the monthly
+      spend cap. A spend limit that you set yourself usually gives a 400. A 529 means that the API
+      is overloaded. A wrong answer comes back with HTTP 200, so an error chart stays flat. A green
       status page says that Anthropic reports no problem with its service. It doesn't know your
       prompt, your tools or your users.
     exam_traps:
@@ -102,7 +103,8 @@ teaching_beats:
       team writes down the order before the incident. Save a few failing runs with their traces and
       version numbers first, because the move can hide the fault. When a model is overloaded, your
       own code has to switch to another one: the API's server-side fallback runs only after a
-      safety refusal. A wrong first move is no disaster as long as it can be undone.
+      safety refusal. Each model has its own limits, so a lot of traffic that moves at once can end
+      with 429s there. A wrong first move is no disaster as long as it can be undone.
     exam_traps:
       - "Looking for the root cause while users are still being hurt"
       - "Changing the live app before saving a few failing runs"
@@ -120,7 +122,7 @@ teaching_beats:
       explain: |
         Now stop the harm. A move that cuts the harm before you know the cause is a **mitigation**.
 
-        There are four usual moves: go back to the last version, send the calls to another model, switch one feature off, or let people take over. Ask two questions about each one. How much of the harm does it stop? And can you undo it in a minute if it was wrong? Good teams write down the order of their moves on a quiet day.
+        There are four usual moves: go back to the last version, send the calls to another model, switch one feature off, or let people take over. Ask about each one: does it stop the harm, what do users lose, and can you undo it in a minute? Take the smallest one that is enough. Good teams write down the order of their moves on a quiet day.
 
         One thing comes before any move. Save a few bad runs, with their traces and version numbers. After the move, the fault can be gone, and with it your chance to study it.
       try_it: "Click the sentence that decides. Then follow each task and switch one fact at a time. Read why the best move changes or stays."
@@ -135,12 +137,12 @@ teaching_beats:
     target_concept: >
       A targeted rollback brings back only the part that changed: prompt, model ID, tool or
       settings. Good fixes that went live in between stay. If one release changed a prompt and a
-      model together, both belong to the changed part, because they were tested as a pair. Going
+      model together, the safe way is to bring both back, because they were tested as a pair. Going
       back can't help when nothing of yours changed: the weights behind a model ID stay fixed, but
       the systems that serve it can change, the API can be overloaded, or data from outside can
-      change. It can't bring back a retired model either, and requests to one get a 404. Then use another tested model or a simpler service, and contact
-      Anthropic. A finished deploy isn't recovery. Check the answers on the route that was hit
-      before all users come back.
+      change. It can't bring back a retired model either, and requests to one get a 404. Then use
+      another tested model or a simpler service, and contact Anthropic. A finished deploy isn't
+      recovery. Check the answers on the route that was hit before all users come back.
     exam_traps:
       - "Bringing back the whole old version and losing a fix that had nothing to do with the fault"
       - "Trying older prompts when no release of yours fits the start time"
@@ -157,11 +159,11 @@ teaching_beats:
     learner:
       title: "Find out what going back can repair"
       explain: |
-        A live version has several parts: the prompt, the model ID, the tools and the settings (config). You can bring back the last full version, with everything in it. Or you can bring back just the part that changed, which is a **targeted rollback**. Which way is safer? Below, you can test both.
+        A live app has several parts: the prompt, the model ID, the tools and the settings (config). The ferry team releases each part on its own. Now and then, it saves a full copy of everything. After a bad release, you can bring back the last full copy. Or you can bring back just the part that changed, which is a **targeted rollback**.
 
-        Sometimes the answers get worse, and your release list is empty. The model behind a model ID stays the same. But Anthropic's systems around it can change. A model can also be retired: then each call ends with a 404.
+        Sometimes the answers get worse, and your release list is empty. Some things aren't in your hands: data from outside, a busy API, or Anthropic's systems around the model. These systems can change while the model ID stays the same. And every model retires one day.
 
-        And when is an incident over? A finished deploy tells you that the files are live. It doesn't tell you what passengers read.
+        One more question: after the repair, when can everybody come back?
       try_it: "Make a guess and click **Run**. Then change the three rules until all four incidents end well."
       opener: "The ferry company had four bad days. Before you click Run: in which of them is there something to bring back?"
       starters:
@@ -225,7 +227,7 @@ checked_facts:
       - beat_3_roll_back_right_part
   - id: report_names_scope_and_dates
     wrong_belief: "After an incident, \"we had some technical problems\" tells users enough."
-    fact: "Anthropic's report of April 23, 2026 names what was affected (Claude Code, the Agent SDK and Cowork, but not the API), the date of each of the three changes behind it, and the day when each one was reverted or fixed by itself."
+    fact: "Anthropic's report of April 23, 2026 names what was affected (Claude Code, the Agent SDK and Cowork, but not the API), the date of each of the three changes behind it, and the day when each one was reverted or fixed."
     sources:
       - "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
     official_url: "https://www.anthropic.com/research/april-23-postmortem"

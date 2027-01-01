@@ -13,8 +13,8 @@ source_refs:
     ref_value: "anthropic-research/april-23-postmortem"
     scope_constraint: standard
 tutor_notes: >-
-  The deciding fact: this time, the chat was tested after the change, and the live chats are right
-  too. So "right again" is a fact now. The cause is still a guess.
+  The deciding fact: this time, nobody has tested the chat after the change. So "right again" is a
+  hope. The website is still wrong, and the staff on the phone have the right hours.
 prompt_markdown: >-
   A swimming pool's chat gave wrong opening hours. This is the team's log. It's 13:30. Which message
   do you publish?
@@ -22,31 +22,31 @@ code_language: text
 code_snippet: |
   12:00   first wrong opening hour in the traces
   12:40   first complaint
-  13:00   the old list of hours is live again
-  13:10   40 test questions about opening hours: all right
-  13:20   a developer thinks that the holiday list was the fault
-  13:25   the live chats since 13:00: all opening hours right
+  13:00   the old list of hours is live again, deploy without errors
+  13:10   the pool's website still has the wrong hours
+  13:15   the staff on the phone have the right hours
+  13:25   nobody has tested the chat since 13:00
 options:
   - option_id: opt_b3w9k5xr
-    label: "We've put the old list back, and we're testing it. Please don't use the chat until our next message at 14:00."
+    label: "Our chat gives the right hours again. If you asked between 12:40 and 13:00, please ask it once more."
   - option_id: opt_q8n2f7cj
-    label: "Our chat is right again. The holiday list was the fault, and it caused wrong hours between 12:00 and 13:00."
+    label: "Our chat can still give wrong hours. Please look at our website until our next message at 14:00."
   - option_id: opt_y4v6h1tm
-    label: "Our chat is right again. If you asked between 12:00 and 13:00, please check the opening hours once more."
+    label: "Our chat can still give wrong hours. Please phone our staff until our next message at 14:00."
   - option_id: opt_d7z5s9gp
-    label: "We're still looking for the cause. Until we have found and repaired it, please don't use the chat."
+    label: "Our chat gives the right hours again. If you asked between 12:00 and 13:00, please ask it once more."
 server_only:
   correct_option_ids:
     - opt_y4v6h1tm
   per_option_rationales:
-    opt_b3w9k5xr: "The tests are done: 40 questions and all live chats since 13:00 were right. This message keeps people away from a chat that works."
-    opt_q8n2f7cj: "The first sentence is true. But the holiday list is what one developer thinks, and nobody has checked it."
-    opt_y4v6h1tm: "You have checked that the chat is right again. And people who got a wrong hour at noon learn what to do."
-    opt_d7z5s9gp: "You can look for the cause while people use the chat. It gives the right hours again, and that is what they need."
+    opt_b3w9k5xr: "Nobody has tested the chat since the old list came back. And the first wrong hour was at 12:00. The first complaint came later."
+    opt_q8n2f7cj: "The first sentence is right. But the website still has the wrong hours, so people would stand at a closed door."
+    opt_y4v6h1tm: "You don't know yet if the chat is right, and you say so. The staff have the right hours, and people know when to look again."
+    opt_d7z5s9gp: "The time is right, and maybe the chat is right, too. But nobody has tested it since 13:00. If it's still wrong, you have to take this message back."
   explanation_summary: >-
-    One fact decides: somebody tested the chat after the change. So "right again" is no longer a hope.
-    Without the tests, you would say that you're still checking. The cause can come later, when you
-    know it.
+    One fact decides: nobody has tested the chat after the change. A deploy without errors isn't a
+    test. So you say what can still be wrong, where the right hours are, and when you write again. If
+    the tests were done and all right, you could write "right again".
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"

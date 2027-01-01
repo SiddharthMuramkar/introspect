@@ -1,7 +1,7 @@
 asset_id: ccdvp_contain_first_move
 lesson_id: ccdvp-contain-and-roll-back
 widget_kind: what_if_lab
-title: "The wrong harbor: which move comes first?"
+title: "The bad runs are saved: which move comes first?"
 task_statement_ids:
   - ccdvp-incident-response-and-learning-loops
 source_refs:
@@ -61,7 +61,7 @@ lab:
       why: "A busy model answers nobody, so this comes first. But go back to the old version right after it. The new release is still live, and the other model works with it too."
     - when: { calls: other, release: other }
       best: other_model
-      why: "A busy model answers nobody, so this comes first. Your own code has to do it: the API's own fallback setting runs only after a refusal. Then go on with the plan, because the harbors are still wrong."
+      why: "A busy model answers nobody, so this comes first. Your own code has to do it: the API's own fallback setting runs only after a refusal. Then go on with the plan: when the chat answers again, the wrong harbors come back too."
     - when: { calls: start, release: start }
       best: go_back
       why: "The trouble began right after your release, and you can go back in a minute. If that doesn't help, you can undo it and ask the next question of the plan."
