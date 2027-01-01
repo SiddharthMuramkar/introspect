@@ -163,6 +163,12 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 6: ccarp-search-and-uptime
 
   // BEGIN Topic 7: ccarp-whole-design (#267)
+  // Position 2
+  // #pick-where-claude-runs# 'ccarp-pick-where-claude-runs',
+  // Position 3
+  // #find-what-breaks-first# 'ccarp-find-what-breaks-first',
+  // Position 4
+  // #pay-for-what-helps# 'ccarp-pay-for-what-helps',
   // END Topic 7: ccarp-whole-design
 
   // BEGIN Topic 8: ccarp-fix-a-live-app (#268)
@@ -199,6 +205,7 @@ export const CCAR_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 6: ccarp-search-and-uptime
 
   // BEGIN Topic 7: ccarp-whole-design (#267)
+  'ccdvf-who-runs-the-agent',
   // END Topic 7: ccarp-whole-design
 
   // BEGIN Topic 8: ccarp-fix-a-live-app (#268)

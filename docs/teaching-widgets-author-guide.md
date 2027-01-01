@@ -332,7 +332,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccarp-search-and-uptime`: *(none yet)*
 
-- `ccarp-whole-design`: *(none yet)*
+- `ccarp-whole-design`: `platform/claude-platform-on-aws`, `platform/data-residency`, `platform/api-and-data-retention`, `platform/claude-in-amazon-bedrock`, `platform/managed-agents-amazon-bedrock`, `platform/claude-models-on-google-cloud-overview`, `platform/claude-models-on-google-cloud-google-managed`, `platform/claude-in-microsoft-foundry`, `platform/managed-agents-overview`, `platform/managed-agents-choosing-an-environment`, `platform/managed-agents-migration`, `platform/how-tool-use-works`, `agent-sdk/overview`, `agent-sdk/sessions`, `agent-sdk/session-storage`, `agent-sdk/secure-deployment`, `agent-sdk/hosting`, `platform/batch-processing`, `platform/pricing`, `platform/rate-limits`, `platform/errors`, `platform/managed-agents-secure-deployment`, `platform/managed-agents-secure-deployment-risks`, `mcp/security-best-practices`, `anthropic-research/managed-agents`, `anthropic-research/demystifying-evals-for-ai-agents`, `anthropic-research/building-effective-agents`, `anthropic-research/multi-agent-research-system`, `anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents`, `platform/ticket-routing`, `platform/customer-support-chat`, `platform/develop-tests`, `platform/optimizing-for-cost-and-intelligence`, `platform/choosing-a-model`
 
 - `ccarp-fix-a-live-app`: *(none yet)*
 

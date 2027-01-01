@@ -535,7 +535,265 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 7: ccarp-whole-design (#267)
   {
     topicId: 'ccarp-whole-design',
-    docs: [],
+    docs: [
+      // Where Claude runs: the cloud services, their data rules and the agent runtimes.
+      {
+        docSlug: 'platform/claude-platform-on-aws',
+        taskStatements: [
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+          'ccarp-architectural-controls-for-compliance-obligations',
+        ],
+        page: {
+          docTitle: 'Claude API — Claude Platform on AWS',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/data-residency',
+        taskStatements: [
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+          'ccarp-architectural-controls-for-compliance-obligations',
+        ],
+        page: {
+          docTitle: 'Claude API — Data Residency',
+          sourceUrl: 'https://platform.claude.com/docs/en/manage-claude/data-residency.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/manage-claude/data-residency',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/api-and-data-retention',
+        taskStatements: [
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+          'ccarp-architectural-controls-for-compliance-obligations',
+        ],
+      },
+      {
+        docSlug: 'platform/claude-in-amazon-bedrock',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+        page: {
+          docTitle: 'Claude API — Claude in Amazon Bedrock',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/managed-agents-amazon-bedrock',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+        page: {
+          docTitle: 'Claude Managed Agents — Amazon Bedrock',
+          sourceUrl: 'https://platform.claude.com/docs/en/managed-agents/amazon-bedrock.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/managed-agents/amazon-bedrock',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/claude-models-on-google-cloud-overview',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+        page: {
+          docTitle: 'Claude API — Claude Models on Google Cloud',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/overview.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/overview',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/claude-models-on-google-cloud-google-managed',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+        page: {
+          docTitle: 'Claude API — Claude Models on Google Cloud (Google Managed)',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/claude-in-microsoft-foundry',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+        page: {
+          docTitle: 'Claude API — Claude in Microsoft Foundry',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/managed-agents-overview',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        docSlug: 'platform/managed-agents-choosing-an-environment',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        docSlug: 'platform/managed-agents-migration',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        docSlug: 'platform/how-tool-use-works',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        docSlug: 'agent-sdk/overview',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        docSlug: 'agent-sdk/sessions',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        docSlug: 'agent-sdk/session-storage',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        docSlug: 'agent-sdk/secure-deployment',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        docSlug: 'agent-sdk/hosting',
+        taskStatements: [
+          'ccarp-end-to-end-architecture-evaluation',
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+        ],
+      },
+      {
+        docSlug: 'platform/batch-processing',
+        taskStatements: [
+          'ccarp-value-based-architectural-decisions',
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+        ],
+      },
+      {
+        docSlug: 'platform/pricing',
+        taskStatements: [
+          'ccarp-value-based-architectural-decisions',
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+        ],
+      },
+      // What gives way first: limits, trust and parts that can be changed one by one.
+      {
+        docSlug: 'platform/rate-limits',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        docSlug: 'platform/errors',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        docSlug: 'platform/managed-agents-secure-deployment',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        docSlug: 'platform/managed-agents-secure-deployment-risks',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        docSlug: 'mcp/security-best-practices',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        docSlug: 'anthropic-research/managed-agents',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+        page: {
+          docTitle: 'Anthropic Research — Scaling Managed Agents',
+          sourceUrl: 'https://www.anthropic.com/research/managed-agents',
+          canonicalUrl: 'https://www.anthropic.com/research/managed-agents',
+          sourcePortal: 'anthropic_research',
+          productArea: 'anthropic-api',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/demystifying-evals-for-ai-agents',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        docSlug: 'anthropic-research/building-effective-agents',
+        taskStatements: [
+          'ccarp-end-to-end-architecture-evaluation',
+          'ccarp-value-based-architectural-decisions',
+        ],
+      },
+      {
+        docSlug: 'anthropic-research/multi-agent-research-system',
+        taskStatements: [
+          'ccarp-end-to-end-architecture-evaluation',
+          'ccarp-value-based-architectural-decisions',
+        ],
+      },
+      // What pays off: goals with a number, ceilings and the cost of a finished case.
+      {
+        docSlug: 'anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+        page: {
+          docTitle: "Anthropic — How Anthropic's Engineers Turn Ideas into AI Agents",
+          sourceUrl:
+            'https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents',
+          canonicalUrl:
+            'https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'agent-sdk',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/ticket-routing',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+        page: {
+          docTitle: 'Claude API — Ticket Routing',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/customer-support-chat',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+      },
+      {
+        docSlug: 'platform/develop-tests',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+      },
+      {
+        docSlug: 'platform/optimizing-for-cost-and-intelligence',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+      },
+      {
+        docSlug: 'platform/choosing-a-model',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccarp_q07_where_claude_runs',
@@ -544,6 +802,214 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         expectedDocSlugs: ['exam-guide/ccar-p-v1.1'],
         expectedTerm: 'Deployment Surface and Agent Runtime Selection',
         taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        id: 'ccarp_q07_sole_data_processor',
+        query: 'Which AWS service fits when AWS must be the sole data processor?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/claude-platform-on-aws'],
+        expectedSectionKeys: [
+          'platform/claude-platform-on-aws#claude-platform-on-aws-versus-amazon-bedrock',
+        ],
+        expectedTerm: 'sole data processor',
+        taskStatements: [
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+          'ccarp-architectural-controls-for-compliance-obligations',
+        ],
+      },
+      {
+        id: 'ccarp_q07_us_only_inference',
+        query: 'How do I keep model inference in the US with inference_geo?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/data-residency'],
+        expectedSectionKeys: ['platform/data-residency#inference-geo'],
+        expectedTerm: 'inference_geo',
+        taskStatements: [
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+          'ccarp-architectural-controls-for-compliance-obligations',
+        ],
+      },
+      {
+        id: 'ccarp_q07_zero_data_retention',
+        query: 'What does a zero data retention arrangement cover?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/api-and-data-retention'],
+        expectedTerm: 'retention',
+        taskStatements: [
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+          'ccarp-architectural-controls-for-compliance-obligations',
+        ],
+      },
+      {
+        id: 'ccarp_q07_bedrock_missing_features',
+        query: 'Which Claude features are not supported on Amazon Bedrock?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/claude-in-amazon-bedrock'],
+        expectedSectionKeys: ['platform/claude-in-amazon-bedrock#features-not-supported'],
+        expectedTerm: 'Message Batches',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        id: 'ccarp_q07_agents_on_bedrock',
+        query: 'Where can the sandbox of a Managed Agents session on Amazon Bedrock run?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/managed-agents-amazon-bedrock'],
+        expectedSectionKeys: ['platform/managed-agents-amazon-bedrock#choose-the-sessions-sandbox'],
+        expectedTerm: 'sandbox',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        id: 'ccarp_q07_two_google_offerings',
+        query: 'Who operates each of the two ways to use Claude on Google Cloud?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/claude-models-on-google-cloud-overview'],
+        expectedTerm: 'Anthropic managed',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        id: 'ccarp_q07_google_regional_endpoints',
+        query:
+          'How do global, multi-region and regional endpoints differ for Claude on Google Cloud?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/claude-models-on-google-cloud-google-managed'],
+        expectedSectionKeys: [
+          'platform/claude-models-on-google-cloud-google-managed#global-multi-region-and-regional-endpoints',
+        ],
+        expectedTerm: 'multi-region',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        id: 'ccarp_q07_foundry_hosting_options',
+        query: 'What are the hosting options for Claude in Microsoft Foundry?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/claude-in-microsoft-foundry'],
+        expectedSectionKeys: ['platform/claude-in-microsoft-foundry#hosting-options'],
+        expectedTerm: 'Hosted on Azure',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        id: 'ccarp_q07_who_runs_the_agent',
+        query:
+          'How do the Agent SDK, the Client SDK and Managed Agents differ in who runs the agent?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['agent-sdk/overview'],
+        expectedSectionKeys: ['agent-sdk/overview#compare-the-agent-sdk-to-other-claude-tools'],
+        expectedTerm: 'who runs the agent',
+        taskStatements: ['ccarp-deployment-surface-and-agent-runtime-selection'],
+      },
+      {
+        id: 'ccarp_q07_batch_time_limit',
+        query: 'How long can a message batch take before it expires?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/batch-processing'],
+        expectedTerm: '24 hours',
+        taskStatements: [
+          'ccarp-value-based-architectural-decisions',
+          'ccarp-deployment-surface-and-agent-runtime-selection',
+        ],
+      },
+      {
+        id: 'ccarp_q07_load_in_tokens',
+        query: 'Which input tokens count toward the input tokens per minute limit?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/rate-limits'],
+        expectedSectionKeys: ['platform/rate-limits#cache-aware-itpm'],
+        expectedTerm: 'ITPM',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        id: 'ccarp_q07_untrusted_input',
+        query: 'How do I keep untrusted input away from powerful tools?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/managed-agents-secure-deployment'],
+        expectedSectionKeys: [
+          'platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools',
+        ],
+        expectedTerm: 'untrusted input',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        id: 'ccarp_q07_token_passthrough',
+        query: 'Why must an MCP server not accept a token that was issued for another service?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['mcp/security-best-practices'],
+        expectedTerm: 'token passthrough',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        id: 'ccarp_q07_swap_one_part',
+        query:
+          'How did Managed Agents decouple the harness from the sandbox so each can fail or be replaced?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['anthropic-research/managed-agents'],
+        expectedSectionKeys: [
+          'anthropic-research/managed-agents#decouple-the-brain-from-the-hands',
+        ],
+        expectedTerm: 'replaced independently',
+        taskStatements: ['ccarp-end-to-end-architecture-evaluation'],
+      },
+      {
+        id: 'ccarp_q07_value_baseline',
+        query: 'Which baseline metrics should we record before we build an agent?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents'],
+        expectedSectionKeys: [
+          'anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#02-discover-the-use-case',
+        ],
+        expectedTerm: 'baseline metrics',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+      },
+      {
+        id: 'ccarp_q07_routing_success_criteria',
+        query: 'Which success criteria fit a ticket routing system?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/ticket-routing'],
+        expectedSectionKeys: ['platform/ticket-routing#establish-success-criteria'],
+        expectedTerm: 'routing accuracy',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+      },
+      {
+        id: 'ccarp_q07_support_success_criteria',
+        query: 'Which success criteria fit a customer support chat?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/customer-support-chat'],
+        expectedSectionKeys: ['platform/customer-support-chat#establish-success-criteria'],
+        expectedTerm: 'deflection',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+      },
+      {
+        id: 'ccarp_q07_measurable_criteria',
+        query: 'How do I turn a vague wish into measurable success criteria?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/develop-tests'],
+        expectedSectionKeys: ['platform/develop-tests#define-your-success-criteria'],
+        expectedTerm: 'Measurable',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+      },
+      {
+        id: 'ccarp_q07_cost_per_completed_task',
+        query: 'Why compare models on cost per completed task and not per token?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['platform/optimizing-for-cost-and-intelligence'],
+        expectedSectionKeys: [
+          'platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task',
+        ],
+        expectedTerm: 'completed task',
+        taskStatements: ['ccarp-value-based-architectural-decisions'],
+      },
+      {
+        id: 'ccarp_q07_simplest_design',
+        query: 'When does an agent pay for its extra latency and cost?',
+        category: 'ccarp_whole_design',
+        expectedDocSlugs: ['anthropic-research/building-effective-agents'],
+        expectedSectionKeys: [
+          'anthropic-research/building-effective-agents#when-and-when-not-to-use-agents',
+        ],
+        expectedTerm: 'latency and cost',
+        taskStatements: [
+          'ccarp-end-to-end-architecture-evaluation',
+          'ccarp-value-based-architectural-decisions',
+        ],
       },
     ],
   },

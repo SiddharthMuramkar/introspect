@@ -3,7 +3,7 @@
 # `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
 schema_version: 1
 exam: ccar-p
-shared_lessons: []
+shared_lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -24,6 +24,25 @@ shared_lessons: []
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  - lesson_id: ccdvf-who-runs-the-agent
+    topic_id: ccarp-whole-design
+    display_order: 1
+    skills:
+      - ccarp-deployment-surface-and-agent-runtime-selection
+    sentences:
+      - step: beat_1_three_parts
+        home_says: "In the first Lessons, your own server ran all three."
+        this_exam_says: "In Architect – Foundations, your own server ran all three."
+      - step: beat_1_three_parts
+        field: starters
+        home_says: "Where was the history in the first Lessons?"
+        this_exam_says: "Where was the history in Architect – Foundations?"
+      - step: beat_2_who_runs_each_part
+        home_says: "The exam calls this a **managed, sandboxed agent runtime**."
+        this_exam_says: "The exam lists it as one kind of **agent runtime**."
+      - step: beat_3_what_leaves_your_servers
+        home_says: "Be careful: in the exam guide, *self-hosted* describes the harness."
+        this_exam_says: "Be careful: the exam guide says *self-hosted* about the Agent SDK."
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)

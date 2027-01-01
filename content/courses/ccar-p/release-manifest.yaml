@@ -27,6 +27,12 @@ lessons: []
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  # Position 2: ccarp-pick-where-claude-runs
+  #pick-where-claude-runs# - lessons/ccarp-whole-design/ccarp-pick-where-claude-runs.yaml
+  # Position 3: ccarp-find-what-breaks-first
+  #find-what-breaks-first# - lessons/ccarp-whole-design/ccarp-find-what-breaks-first.yaml
+  # Position 4: ccarp-pay-for-what-helps
+  #pay-for-what-helps# - lessons/ccarp-whole-design/ccarp-pay-for-what-helps.yaml
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
@@ -62,6 +68,39 @@ widget_assets: []
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  # ccarp-pick-where-claude-runs
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_operator_check.yaml
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_rule_lab.yaml
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_features_lab.yaml
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_tradeoffs_walkthrough.yaml
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_quiz_1.yaml
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_quiz_2.yaml
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_quiz_3.yaml
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_quiz_1_twin.yaml
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_quiz_2_twin.yaml
+  #pick-where-claude-runs# - assets/ccarp-whole-design/ccarp_where_quiz_3_twin.yaml
+  # ccarp-find-what-breaks-first
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_promises_walkthrough.yaml
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_sale_lab.yaml
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_trust_walkthrough.yaml
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_swap_check.yaml
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_quiz_1.yaml
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_quiz_2.yaml
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_quiz_3.yaml
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_quiz_1_twin.yaml
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_quiz_2_twin.yaml
+  #find-what-breaks-first# - assets/ccarp-whole-design/ccarp_breaks_quiz_3_twin.yaml
+  # ccarp-pay-for-what-helps
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_goal_check.yaml
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_ceiling_walkthrough.yaml
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_design_lab.yaml
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_feature_check.yaml
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_quiz_1.yaml
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_quiz_2.yaml
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_quiz_3.yaml
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_quiz_1_twin.yaml
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_quiz_2_twin.yaml
+  #pay-for-what-helps# - assets/ccarp-whole-design/ccarp_pays_quiz_3_twin.yaml
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
@@ -80,5 +119,5 @@ topic_tests: []
 mock_exams: []
 exam_words: exam-words.yaml
 guide_differences: guide-differences.yaml
-# shared_lessons: shared-lessons.yaml
+shared_lessons: shared-lessons.yaml
 approvals: private:approvals/ccar-p/approvals.yaml
