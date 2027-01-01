@@ -265,6 +265,10 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 9: ccdvp-security
 
   // BEGIN Topic 10: ccdvp-coding-fleets (#289)
+  // Position 1
+  //#split-work-across-agents# 'ccdvp-split-work-across-agents',
+  // Position 3
+  //#let-a-reviewer-earn-the-gate# 'ccdvp-let-a-reviewer-earn-the-gate',
   // END Topic 10: ccdvp-coding-fleets
 
   // BEGIN Topic 11: ccdvp-unattended-and-company (#290)
@@ -301,6 +305,8 @@ export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 9: ccdvp-security
 
   // BEGIN Topic 10: ccdvp-coding-fleets (#289)
+  // Position 2: 3.4.2
+  'topic-3-4-lesson-2',
   // END Topic 10: ccdvp-coding-fleets
 
   // BEGIN Topic 11: ccdvp-unattended-and-company (#290)

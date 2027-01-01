@@ -36,6 +36,10 @@ lessons: []
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # ccdvp-split-work-across-agents
+  #split-work-across-agents# - lessons/ccdvp-coding-fleets/ccdvp-split-work-across-agents.yaml
+  # ccdvp-let-a-reviewer-earn-the-gate
+  #let-a-reviewer-earn-the-gate# - lessons/ccdvp-coding-fleets/ccdvp-let-a-reviewer-earn-the-gate.yaml
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
@@ -71,6 +75,28 @@ widget_assets: []
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # ccdvp-split-work-across-agents
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_pieces_stand_alone.yaml
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_own_folder.yaml
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_settle_a_clash.yaml
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_one_run_or_all.yaml
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1.yaml
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2.yaml
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3.yaml
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_1_twin.yaml
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_2_twin.yaml
+  #split-work-across-agents# - assets/ccdvp-coding-fleets/ccdvp_split_quiz_3_twin.yaml
+  # ccdvp-let-a-reviewer-earn-the-gate
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_checking_is_slow.yaml
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_watch_first.yaml
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_count_misses.yaml
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_block_where_good.yaml
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_1.yaml
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_2.yaml
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_3.yaml
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_1_twin.yaml
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_2_twin.yaml
+  #let-a-reviewer-earn-the-gate# - assets/ccdvp-coding-fleets/ccdvp_reviewer_quiz_3_twin.yaml
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
@@ -80,5 +106,5 @@ topic_tests: []
 mock_exams: []
 exam_words: exam-words.yaml
 guide_differences: guide-differences.yaml
-# shared_lessons: shared-lessons.yaml
+shared_lessons: shared-lessons.yaml
 approvals: private:approvals/ccdv-p/approvals.yaml

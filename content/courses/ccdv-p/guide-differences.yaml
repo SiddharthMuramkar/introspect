@@ -31,6 +31,51 @@ differences: []
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # Step 2 of ccdvp-split-work-across-agents
+  #split-work-across-agents# - id: ccdvp-diff-agent-team-folders
+  #split-work-across-agents#   domain_id: ccdvp-d8
+  #split-work-across-agents#   exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
+  #split-work-across-agents#   situation: "Agents that work as a team"
+  #split-work-across-agents#   exam_guide_says: "Parallel agents work on isolated worktrees."
+  #split-work-across-agents#   today_says: "Claude Code's agent teams don't give each teammate a worktree. Give each one its own files."
+  #split-work-across-agents#   lesson_id: ccdvp-split-work-across-agents
+  #split-work-across-agents#   lesson_title: "Split one big change over several agents"
+  #split-work-across-agents#   beat_id: beat_2_own_folder
+  #split-work-across-agents#   step_number: 2
+  #split-work-across-agents#   doc_title: "Run agents in parallel"
+  #split-work-across-agents#   doc_url: https://code.claude.com/docs/en/agents#choose-an-approach
+  #split-work-across-agents#   doc_slug: claude-code/agents
+  #split-work-across-agents#   checked_date: "2027-01-01"
+  # Step 2 of ccdvp-split-work-across-agents
+  #split-work-across-agents# - id: ccdvp-diff-worktree-start
+  #split-work-across-agents#   domain_id: ccdvp-d8
+  #split-work-across-agents#   exam_objective: ccdvp-parallel-agent-orchestration-for-engineering-work
+  #split-work-across-agents#   situation: "What a new worktree holds"
+  #split-work-across-agents#   exam_guide_says: "Parallel agents work on isolated worktrees."
+  #split-work-across-agents#   today_says: "It starts from the default branch on the remote, without your unpushed commits or your .env file."
+  #split-work-across-agents#   lesson_id: ccdvp-split-work-across-agents
+  #split-work-across-agents#   lesson_title: "Split one big change over several agents"
+  #split-work-across-agents#   beat_id: beat_2_own_folder
+  #split-work-across-agents#   step_number: 2
+  #split-work-across-agents#   doc_title: "Run parallel sessions with worktrees"
+  #split-work-across-agents#   doc_url: https://code.claude.com/docs/en/worktrees#choose-the-base-branch
+  #split-work-across-agents#   doc_slug: claude-code/worktrees
+  #split-work-across-agents#   checked_date: "2027-01-01"
+  # Step 3 of ccdvp-let-a-reviewer-earn-the-gate
+  #let-a-reviewer-earn-the-gate# - id: ccdvp-diff-calibrate-on-outcomes
+  #let-a-reviewer-earn-the-gate#   domain_id: ccdvp-d8
+  #let-a-reviewer-earn-the-gate#   exam_objective: ccdvp-verification-and-ai-code-review-operations
+  #let-a-reviewer-earn-the-gate#   situation: "Checking an AI reviewer"
+  #let-a-reviewer-earn-the-gate#   exam_guide_says: "Calibrate it against human review."
+  #let-a-reviewer-earn-the-gate#   today_says: "Anthropic found review comments too inconsistent for this. It tested its reviewer on past incidents and reverts."
+  #let-a-reviewer-earn-the-gate#   lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+  #let-a-reviewer-earn-the-gate#   lesson_title: "Let an AI reviewer earn the right to block"
+  #let-a-reviewer-earn-the-gate#   beat_id: beat_3_count_misses
+  #let-a-reviewer-earn-the-gate#   step_number: 3
+  #let-a-reviewer-earn-the-gate#   doc_title: "Our PRs doubled every 45 days"
+  #let-a-reviewer-earn-the-gate#   doc_url: https://claude.dev/blog/our-prs-doubled-every-45-days/
+  #let-a-reviewer-earn-the-gate#   doc_slug: claude-dev/our-prs-doubled-every-45-days
+  #let-a-reviewer-earn-the-gate#   checked_date: "2027-01-01"
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
