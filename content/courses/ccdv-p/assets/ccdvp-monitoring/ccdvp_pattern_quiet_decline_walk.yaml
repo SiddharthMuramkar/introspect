@@ -33,8 +33,9 @@ stages:
       - choice_id: wait_longer
         label: "Wait two more weeks, because three points can be chance"
         consequence_markdown: >
-          After two more weeks, it's still 10%. In the meantime, customers got hundreds of wrong
-          answers about refunds. Nobody noticed, because refunds are only a tenth of all chats.
+          After two more weeks, it's still 10%. In the meantime, many more answers about refunds were
+          wrong. Staff corrected them one by one, and nobody saw the pattern, because refunds are
+          only a tenth of all chats.
         tradeoff_note: "Waiting gives you more data, but customers pay for it."
         risk_level: high
         next_stage_id: stage_storms
@@ -42,10 +43,11 @@ stages:
         label: "Look at each topic on its own, before and after the move"
         consequence_markdown: >
           Most topics didn't change. But for refunds, staff now correct 40% of the answers, up from
-          10%. And since the hour of the move, refund chats read much less from the cache. Two numbers
-          that change together are hardly chance. The cause: since the move, the app cuts older
-          messages out of refund chats. So Claude doesn't see them, and the changed prompt no longer
-          matches the cache.
+          10%. And since the hour of the move, refund chats read much less from the cache and cost
+          more. Quality and cost changed in the same topic and the same hour, so the team reads a few
+          refund chats. The cause is new app code that came with the move: it cuts older messages out
+          of refund chats. So Claude doesn't see them, and the changed prompt no longer matches the
+          cache.
         tradeoff_note: "You need a topic, a model ID and a prompt version on each run, and that is work."
         risk_level: low
         next_stage_id: stage_storms
@@ -63,9 +65,9 @@ stages:
     title: "Decision 2: Winter storms"
     prompt_markdown: >
       The team has repaired the refund chats. A month later, it puts a new prompt live, and in the
-      same week storms stop many trains. Now customers ask again in 15% of the chats instead of 10%. For
-      simple questions it's 5%, as before. For broken journeys it's 30%, as before. What should the
-      team do?
+      same week storms stop many trains. Now customers ask again in 15% of the chats instead of 10%,
+      and an alert rings, because its limit is 12%. For simple questions it's 5%, as before. For
+      broken journeys it's 30%, as before. What should the team do?
     choices:
       - choice_id: old_prompt
         label: "Go back to the earlier prompt version"
@@ -76,7 +78,7 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: higher_limit
-        label: "Let the alert ring only above 17%, so that it stays quiet"
+        label: "Raise the limit of the alert to 17%, so that it stays quiet"
         consequence_markdown: >
           It's quiet now. In spring, the storms are over, and a real fault lifts the number from 10%
           to 16%. No alert rings.
@@ -87,9 +89,10 @@ stages:
         label: "Leave the app as it is, and put more staff in the chat on storm days"
         consequence_markdown: >
           The answers are as good as before. But broken journeys are now 4 of 10 chats, not 2 of 10,
-          and they were always harder. That alone lifts the total. One habit for later: after each move
-          to another model, measure your baselines anew. Good ones are the length of the answers, the
-          tool calls in each run, and the output tokens compared with the input tokens.
+          and they were always harder. That alone lifts the total. One habit for later: after a move to
+          another model, compare with the old baselines first, as in Decision 1. Only when the answers
+          are fine, measure new ones: the length of the answers, the tool calls in each run, and the
+          output tokens compared with the input tokens.
         tradeoff_note: "It costs working hours, but it helps the people who are stuck."
         risk_level: low
         next_stage_id: null

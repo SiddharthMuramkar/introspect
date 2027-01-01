@@ -61,7 +61,8 @@ teaching_beats:
     title: "Sampling strategy: which runs to keep, and where a rate comes from"
     target_concept: >
       A sampling strategy says which runs are kept. A choice by chance at the start of a run loses
-      most rare failures, and with the sampled flag off the API sends no spans at all. A choice after
+      most rare failures, though the share of failed runs in it stays fair, and with the sampled flag
+      off the API sends no spans at all. A choice after
       the end can keep every failed run and a small random share of the others to compare with. The
       kept traces explain failures; the failure rate comes from counters of all runs.
     exam_traps:
@@ -79,11 +80,11 @@ teaching_beats:
     learner:
       title: "Choose which runs you keep"
       explain: |
-        A busy app makes more traces than you can store. So you need a rule for which runs you keep. The exam calls it a **sampling strategy**.
+        A busy app makes more traces than you can store. So you need a rule for which runs you keep. The exam calls it a **sampling strategy**. (Here, sampling picks runs, not Claude's next token.)
 
         You can choose at two moments:
 
-        - **When a run starts.** Your app sends the choice along in the `traceparent` header, as the *sampled* flag. If this flag is off, the API sends no spans for the request.
+        - **When a run starts.** Your app sends the choice in the `traceparent` header, as the *sampled* flag. If it's off, the API sends no spans.
         - **When a run has ended.** Then you know how it went. But you must hold every trace until then.
 
         The app also has two **counters**: one for all runs, one for the failed ones. A counter is just a number, without details.

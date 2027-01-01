@@ -19,8 +19,8 @@ tutor_notes: >-
   100 runs failed in each city.
 prompt_markdown: >-
   A chain of bike repair shops has a booking agent. The table shows last week. A developer has time
-  to read ten traces. She is looking for a fault that isn't just the usual noise. Which traces
-  should she read first?
+  to read ten traces. She is looking for a fault that goes beyond the few failures that every city
+  has. Which traces should she read first?
 code_language: text
 code_snippet: |
   | City   | Runs   | Failed runs |
@@ -44,7 +44,7 @@ server_only:
     opt_g3n7y5pk: "Berlin has the most failures because it has the most runs. 280 of 70,000 is 0.4%, the same as in Lyon."
     opt_x4s9b3mh: "This is the same mix as in the table. But one trace from Porto is too little to show what is different there."
     opt_v8c2f6td: "30 of 600 is 5%, more than ten times as much as in the other cities. Something in Porto is different, and ten traces may show what."
-    opt_k6w5r8qz: "90 of 22,500 is 0.4%, the same as in Berlin. This is the usual noise."
+    opt_k6w5r8qz: "90 of 22,500 is 0.4%, the same as in Berlin. That's the usual share."
   explanation_summary: >-
     Ask how many of a group's runs failed, not how many failures it has. Berlin and Lyon have the
     usual 0.4%. Porto has 5%, but it's a small group, so the total hides it.

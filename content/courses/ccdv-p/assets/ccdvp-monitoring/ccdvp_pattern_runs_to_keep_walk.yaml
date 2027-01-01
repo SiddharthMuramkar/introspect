@@ -15,8 +15,9 @@ source_refs:
 tutor_notes: >
   The numbers are made up, and they add up: 6 in 100 of 200 failures is 12, 1 in 100 is 2. Every
   failure plus 1 in 100 of the 99,800 other runs is 200 + 998 = 1,198 traces, and 200 of 1,198 is
-  16.7%. Keeping every failure and a small random share of the rest is common practice, not a rule
-  from an Anthropic page. The docs do say that the API sends no spans when the sampled flag is off,
+  16.7%. In the store, 4 of 9 dog bookings failed, but the 5 good ones stand for about 500, so the
+  real share is near 0.8%, not 44%. Keeping every failure and a small random share of the rest is common
+  practice, not a rule from an Anthropic page. The docs do say that the API sends no spans when the sampled flag is off,
   and that spans aren't a complete record of usage. Let the Learner choose before you explain.
 stages:
   - stage_id: stage_what_to_keep
@@ -33,7 +34,7 @@ stages:
           The store is full, but only about 12 of the 200 failures are in it. With 1 in 100 runs, it
           would be about 2. Nobody knew at the start which runs would fail. And the API sent no
           spans for the runs that weren't picked, so their traces don't exist.
-        tradeoff_note: "Chance is cheap and treats all runs alike. So it loses most of the rare ones."
+        tradeoff_note: "Chance is cheap and fair: the share of failed runs stays about the same. But you lose most of them."
         risk_level: high
         next_stage_id: stage_report
       - choice_id: failed_and_some
@@ -64,11 +65,11 @@ stages:
       agent fail?" Where should the team take the number from?
     choices:
       - choice_id: from_store
-        label: "From the store: 200 of 1,198 runs, which is 16.7%"
+        label: "From the store, because it holds every failed run"
         consequence_markdown: >
-          The director reads that every sixth run fails, and she wants to switch the agent off. But
-          the store keeps all failures and only a few good runs. So failures look about 80 times as
-          frequent as they are.
+          The store says 200 of 1,198 runs, which is 16.7%. The director reads that every sixth run
+          fails, and she wants to switch the agent off. But the store keeps all failures and only a
+          few good runs. So failures look about 80 times as frequent as they are.
         tradeoff_note: "The number is quick to get, but your own rule made it, not the agent."
         risk_level: high
         next_stage_id: null
@@ -82,11 +83,12 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: from_counters
-        label: "From the counters: 200 of 100,000 runs, which is 0.2%"
+        label: "From the counters of all runs and of failed runs"
         consequence_markdown: >
-          That's the true number. The store explains failures, and the counters say how many there
-          are. The counters also show a small group: of 9 bookings with a dog, 4 failed. Is that a
-          pattern? Two lucky runs would halve the number. So collect more runs before you act.
-        tradeoff_note: "Counters are exact, but they can't tell you why a run failed."
+          They show 200 of 100,000 runs, which is 0.2%. That's the number for the report. In the
+          store, small groups mislead, too: 4 of its 9 bookings with a dog failed. But the 5 good
+          ones stand for about 500, so this can still be luck. Read the 4 traces, and wait for more
+          runs before you call it a pattern.
+        tradeoff_note: "The counters cover all runs, but they can't tell you why one failed."
         risk_level: low
         next_stage_id: null

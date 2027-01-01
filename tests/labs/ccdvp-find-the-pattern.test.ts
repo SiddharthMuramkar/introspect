@@ -150,7 +150,12 @@ describe('ccdvp_pattern_failure_rate_lab: 2 × 2 × 2 = 8 combinations', () => {
               expect(text, label).toContain(percent(first.share));
             } else if (!standsOut) {
               expect(new Set(list.map((g) => percent(g.share)))).toEqual(new Set(['0.4%', '0.5%']));
-              expect(text, label).toMatch(/^Every group is at 0\.4% or 0\.5%\./);
+              expect(first.name, label).toBe('van');
+              expect(text, label).toContain(
+                `vans, ${count(first.failed)} of ${count(first.runs)} runs failed. That's ${percent(first.share)}`
+              );
+              // 50 of these failures have the missing fee, so about one of five traces shows it
+              expect(Math.round((5 * 50) / first.failed), label).toBe(1);
             } else if (id === 'return_date') {
               expect(first.name, label).toContain('partner sites');
               expect(text, label).toContain('12%');
@@ -212,18 +217,45 @@ describe('the numbers in the other widgets of ccdvp-find-the-pattern', () => {
     expect(text).toContain(`200 of 1,198 runs, which is ${percent(failed / (failed + others))}`);
     expect(text).toContain(`200 of 100,000 runs, which is ${percent(failed / runs)}`);
     expect(Math.round(failed / (failed + others) / (failed / runs) / 10) * 10).toBe(80);
+    expect(text).toContain(`the 5 good ones stand for about ${5 * 100}`);
   });
 
+  /** The labels of a check, right ones and wrong ones. */
+  const optionsOf = (assetId: string) => {
+    const asset = read(assetId);
+    if (asset.widget_kind !== 'concept_check') throw new Error(assetId);
+    const correct = asset.server_only.correct_option_ids;
+    return {
+      right: asset.options.filter((o) => correct.includes(o.option_id)).map((o) => o.label),
+      wrong: asset.options.filter((o) => !correct.includes(o.option_id)).map((o) => o.label),
+    };
+  };
+
   it('takes the rate from the counter in Quiz 1, and from the fair store in its twin', () => {
+    const inMay = (share: number) => `In about ${percent(share)} of its runs`;
     const [failed, good] = [300, 700];
     const counted = failed + good * 100;
-    const quiz = textOf('ccdvp_pattern_quiz_1');
-    expect(quiz).toContain(`shows ${count(counted)} runs for May`);
-    expect(quiz).toContain(`about ${percent(failed / counted)} of its runs, because 300 of the`);
-    expect(quiz).toContain(`about ${percent(failed / (failed + good))} of its runs, because 300 of`);
-    expect(textOf('ccdvp_pattern_quiz_1_twin')).toContain(
-      `about ${percent(80 / 4_000)} of its runs, because 80 of the 4,000`
-    );
+    expect(textOf('ccdvp_pattern_quiz_1')).toContain(`shows ${count(counted)} runs for May`);
+    const quiz = optionsOf('ccdvp_pattern_quiz_1');
+    expect(quiz.right).toEqual([inMay(failed / counted)]);
+    expect(quiz.wrong).toContain(inMay(failed / (failed + good)));
+
+    const twin = optionsOf('ccdvp_pattern_quiz_1_twin');
+    expect(twin.right).toEqual([inMay(80 / 4_000)]);
+    // Wrong: only the failures, or only the runs, multiplied by ten
+    expect(twin.wrong).toContain(inMay(800 / 4_000));
+    expect(twin.wrong).toContain(inMay(80 / 40_000));
+  });
+
+  it('puts the most harm into the repair with the fewest runs in the Quick check', () => {
+    const text = textOf('ccdvp_pattern_fix_first_check');
+    const [voucher, flatNumber] = [310 * 3, 160 * 24];
+    expect(flatNumber).toBeGreaterThan(voucher);
+    expect(text).toContain(`310 × $3 is $${count(voucher)}`);
+    expect(text).toContain(`160 cases × $24 is $${count(flatNumber)}`);
+    const { right, wrong } = optionsOf('ccdvp_pattern_fix_first_check');
+    expect(right.join()).toContain('Repair the lost flat number first');
+    expect(wrong.join()).toContain('Repair the forgotten voucher first');
   });
 
   it('makes each total from its topics', () => {
@@ -252,6 +284,10 @@ describe('the numbers in the other widgets of ccdvp-find-the-pattern', () => {
         mix(parts.map((part, i) => [part, values[i]]));
       expect(weeks(wasPart, wasCorrected), assetId).toBeCloseTo(before);
       expect(weeks(isPart, isCorrected), assetId).toBeCloseTo(now);
+      // What this week's mix gives with last week's values
+      const expected = Math.round(weeks(isPart, wasCorrected) * 10) / 10;
+      const verb = expected === now ? 'gives exactly' : 'would give';
+      expect(textOf(assetId), assetId).toContain(`this week's mix ${verb} ${expected}%`);
       const worse = isCorrected.map((value, i) => value > wasCorrected[i]);
       expect(worse, assetId).toEqual(Array(2).fill(assetId.endsWith('_twin')));
       expect(asset.prompt_markdown).toContain(`${now}% of the answers`);

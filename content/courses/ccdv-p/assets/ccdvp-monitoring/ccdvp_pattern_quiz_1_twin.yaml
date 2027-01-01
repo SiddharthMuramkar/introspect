@@ -25,20 +25,20 @@ prompt_markdown: >-
   of them failed. How often did the agent fail in May?
 options:
   - option_id: opt_y8d3g7kr
-    label: "In about 20% of its runs, because the store holds a tenth of them"
+    label: "In about 20% of its runs"
   - option_id: opt_n2v6s9wf
-    label: "In about 2% of its runs, because 80 of the 4,000 stored runs failed"
+    label: "In about 2% of its runs"
   - option_id: opt_c5z4h8qb
-    label: "In far more than 2% of its runs, because chance misses most of the failures"
+    label: "In about 0.2% of its runs"
   - option_id: opt_m9t7e2jx
-    label: "Nobody can say, because most of the runs aren't in the store"
+    label: "Nobody can say"
 server_only:
   correct_option_ids:
     - opt_n2v6s9wf
   per_option_rationales:
-    opt_y8d3g7kr: "The store has a tenth of the failures, but also a tenth of all runs. 800 of 40,000 is 2%, too."
-    opt_n2v6s9wf: "Chance treats failed and good runs alike. With 4,000 runs in the store, the share is a good estimate."
-    opt_c5z4h8qb: "It misses 9 of 10 failures, but also 9 of 10 good runs. So the share stays about the same."
+    opt_y8d3g7kr: "Chance missed 9 of 10 failures, so about 800 runs failed. But it missed 9 of 10 good runs, too. 800 of 40,000 is 2%."
+    opt_n2v6s9wf: "80 of the 4,000 stored runs failed. Chance treats failed and good runs alike, so this share is a good estimate."
+    opt_c5z4h8qb: "80 of 40,000 is 0.2%. But the store holds just a tenth of the failed runs, too. So about 800 runs failed, not 80."
     opt_m9t7e2jx: "The exact number is lost. But 4,000 runs picked by chance are enough for a good estimate."
   explanation_summary: >-
     One fact decides: how the store picks its runs. If chance picks them, the share in the store is

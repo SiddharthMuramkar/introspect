@@ -16,27 +16,27 @@ source_refs:
     ref_value: "platform/model-ids-and-versions"
     scope_constraint: standard
 tutor_notes: >-
-  The numbers are made up and add up: 75% × 6% + 25% × 30% = 12%, and 90% × 8% + 10% × 48% = 12%.
+  The numbers are made up and add up: 75% × 6% + 25% × 30% = 12%, and 90% × 9% + 10% × 39% = 12%.
   The deciding fact: each kind of question got worse, and the mix hides it in the total.
 prompt_markdown: >-
   A music school put a new prompt live on Monday, the first day of the holidays. Each week, its chat
   answers about 2,000 questions. This week, staff corrected 12% of the answers, the same as last
-  week. What do the numbers say about the new prompt?
+  week. What do the numbers say about this week's answers?
 code_language: text
 code_snippet: |
   | Questions about                  | Dates | Instruments |
   | -------------------------------- | ----- | ----------- |
   | Corrected, last week             | 6%    | 30%         |
-  | Corrected, this week             | 8%    | 48%         |
+  | Corrected, this week             | 9%    | 39%         |
   | Part of all questions, last week | 75%   | 25%         |
   | Part of all questions, this week | 90%   | 10%         |
 options:
   - option_id: opt_a8g5p3wk
-    label: "Its answers are as good as before: the corrections are still at 12%"
+    label: "They are as good as before: the mix changed, but the total stayed at 12%"
   - option_id: opt_u3t7z9cd
-    label: "Its answers about instruments are worse: those about dates are as good as before"
+    label: "Those about instruments are worse, and those about dates are as good as before"
   - option_id: opt_n6b4y2xs
-    label: "Its answers are worse: the total hides it, because fewer hard questions come in"
+    label: "They are worse: with so many easy questions, the total should have gone down"
   - option_id: opt_k9r8m5fv
     label: "It's too early to say anything: in the holidays, people ask other questions than before"
 server_only:
@@ -44,9 +44,9 @@ server_only:
     - opt_n6b4y2xs
   per_option_rationales:
     opt_a8g5p3wk: "The total stayed the same by luck. Both kinds of questions needed more corrections than last week."
-    opt_u3t7z9cd: "Dates got worse too. They went from 6% to 8%, and with 1,800 questions that isn't just noise."
-    opt_n6b4y2xs: "Both kinds got worse. The total stays at 12%, because in the holidays nearly all questions are easy ones."
-    opt_k9r8m5fv: "The mix is different, so the totals can't be compared. But each kind of question can, and both got worse."
+    opt_u3t7z9cd: "Dates got worse too. At last week's 6%, staff would have corrected 108 of these 1,800 answers. They corrected 162."
+    opt_n6b4y2xs: "Both kinds got worse. With last week's 6% and 30%, this week's mix would give 8.4%, not 12%."
+    opt_k9r8m5fv: "The mix is different, so the totals can't be compared. But each kind of question can, and in both, staff had to correct more."
   explanation_summary: >-
     A total that doesn't move is no proof. Compare each kind of question with its own past: both got
     worse. At the same time, the mix moved to easy questions, and that hid it.

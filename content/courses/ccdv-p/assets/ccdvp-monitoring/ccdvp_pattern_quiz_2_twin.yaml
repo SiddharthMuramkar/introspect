@@ -20,8 +20,8 @@ tutor_notes: >-
   Lake 0.5%. The habit that the smallest group is the suspicious one fails.
 prompt_markdown: >-
   A town has three swimming pools with one booking agent. The table shows last week. A developer has
-  time to read ten traces. He is looking for a fault that isn't just the usual noise. Which traces
-  should he read first?
+  time to read ten traces. He is looking for a fault that goes beyond the few failures that every pool
+  has. Which traces should he read first?
 code_language: text
 code_snippet: |
   | Pool   | Runs   | Failed runs |
@@ -42,13 +42,13 @@ server_only:
   correct_option_ids:
     - opt_z6f3t9bw
   per_option_rationales:
-    opt_r2m8q5xc: "48 of 12,000 is 0.4%. That's the usual noise, about the same as at Lake."
+    opt_r2m8q5xc: "48 of 12,000 is 0.4%. That's the usual share, about the same as at Lake."
     opt_d7h4k9sv: "15 of 3,000 is 0.5%. It's the smallest group, but its runs hardly fail more often than those at Forest."
     opt_z6f3t9bw: "880 of 40,000 is 2.2%, about five times as much as at Forest. This time, the biggest group really fails more often."
-    opt_p5y2j7ng: "Then six of the ten traces show the usual noise. More traces from Harbor would show its fault better."
+    opt_p5y2j7ng: "Then six of the ten traces show only failures that every pool has. More traces from Harbor would show its fault better."
   explanation_summary: >-
-    The method is the same as in the quiz: how many of each group's runs failed? In the quiz, the
-    biggest group had the usual share. Here it has by far the highest one.
+    Ask how many of each group's runs failed. The group with the most runs often has the most failures,
+    and that alone means nothing. But here Harbor also has by far the highest share.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/april-23-postmortem"

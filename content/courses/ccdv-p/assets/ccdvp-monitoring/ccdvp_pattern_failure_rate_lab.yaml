@@ -19,8 +19,8 @@ tutor_notes: >
   Incident 2: the 250 one-way vans fail at 20%, which lifts one-way trips and vans only to about
   0.5%. Incident 3: one tool returns an error for everybody, so the groups don't matter, only the
   time does. In incidents 1 and 2, the traces show the fault themselves, so the last setting doesn't
-  matter there. Anthropic's two postmortems tell the same story: each change hit another part of the
-  traffic, so the total looked like a broad, uneven decline.
+  matter there. Anthropic's postmortem of April 2026 tells the same story: three changes each hit
+  another part of the traffic, so the total looked like a broad, uneven decline.
 lab:
   form: guess_and_run
   goal: "Find the real fault behind all three incidents."
@@ -81,7 +81,7 @@ lab:
           text: "First: website with small car, 221 failures. But that's 0.4% of 55,250 runs. The five traces share nothing."
         - when: { rank: share, fields: one }
           right: false
-          text: "Every group is at 0.4% or 0.5%. No group stands out, so the team doesn't know which traces to open."
+          text: "First: vans, 189 of 35,000 runs failed. That's 0.5%, hardly more than usual. A fee is missing in just one of the five traces."
         - when: { rank: share, fields: two }
           right: true
           text: "First: one-way trip with a van, 50 of 250 runs failed (20%). In all five traces, the fee for bringing the van back is missing."
@@ -113,5 +113,5 @@ lab:
       why: "Two small groups with a big problem are found. But a release on Thursday can't cause an error on Tuesday."
     - when: { return_date: true, van_fee: true, price_list: true }
       line: "The team finds all three faults."
-      why: "The share shows where runs fail more often than elsewhere. The traces show what goes wrong there. The time shows which change came with it."
+      why: "The share shows where runs fail more often than elsewhere. The traces show what goes wrong there. In incident 3, every group fails, and only the time leads to the change."
       note: "Pairs make small groups. When a group has only a few runs, like the 9 bookings in Step 1, collect more before you trust its share."

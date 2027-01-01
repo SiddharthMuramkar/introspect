@@ -19,8 +19,8 @@ tutor_notes: >
   The numbers are made up. Harm of the week: wrong greeting none, forgotten voucher 310 × $3 = $930,
   lost flat number 160 × $24 = $3,840. Before the Learner answers, don't point to the cost column. If
   asked about "other": a new kind of failure shows up there first, because no label exists for it yet.
-  Anthropic's Clio groups conversations without a fixed list, which is another way to find such new
-  kinds.
+  Anthropic Insights (called Clio until August 2026) groups conversations without a fixed list, which
+  is another way to find such new kinds.
 prompt_markdown: >-
   The table shows one week of labeled failures. The team can start one repair today, and it must
   plan how to check this repair. Which two actions are right? Choose 2.
@@ -34,7 +34,7 @@ code_snippet: |
   | Other                  |    35 |    35     | not known yet  |
 options:
   - option_id: opt_t6m2w9kc
-    label: "Repair the wrong greeting first, because 2,400 runs have it"
+    label: "Repair the forgotten voucher first, because it hits more runs and more customers than the flat number"
   - option_id: opt_e3x8r5vh
     label: "Turn a few of the failed runs into test cases, and count the same failure in live orders after the repair"
   - option_id: opt_j9b4n7qz
@@ -46,13 +46,14 @@ server_only:
     - opt_e3x8r5vh
     - opt_j9b4n7qz
   per_option_rationales:
-    opt_t6m2w9kc: "It's the biggest group, but nobody is harmed: the food arrives, and the greeting only sounds strange. A long list of small mistakes must not hide a serious one."
+    opt_t6m2w9kc: "It hits more people, but each case is small: 310 × $3 is $930 in one week. The lost flat number cost $3,840."
     opt_e3x8r5vh: "The test cases show if a later change brings the fault back. The live number shows if the repair works for real customers. You need both."
-    opt_j9b4n7qz: "160 cases × $24 is $3,840 in one week, and 150 customers waited for food that never came. The voucher cost 310 × $3 = $930, and the greeting cost nothing."
+    opt_j9b4n7qz: "160 cases × $24 is $3,840 in one week, and the food of 150 customers went to the wrong door. The voucher cost 310 × $3 = $930, and the greeting cost nothing."
     opt_u5d7k2gs: "Claude doesn't answer the same way each time, so one good run can be luck. It says nothing about the next 160 orders."
   explanation_summary: >-
-    Put faults in order by the harm to customers, not by the number of runs. Then make sure that the
-    repair holds: in saved test cases and in live orders. And don't forget "other". No label fits these
+    Put faults in order by the harm to customers, not by the number of runs. The wrong greeting has by
+    far the most runs, but it harms nobody. Then make sure that the repair holds: in saved test cases
+    and in live orders. And don't forget "other". No label fits these
     35 runs, so a new kind of failure shows up there first. If some of them look alike, give them a
     label of their own.
   grading_source_refs:

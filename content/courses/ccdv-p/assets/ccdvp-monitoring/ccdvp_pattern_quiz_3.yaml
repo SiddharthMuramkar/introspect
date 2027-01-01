@@ -37,7 +37,7 @@ options:
   - option_id: opt_j7c5w9rb
     label: "Its answers about sick plants are worse: most of the corrections come from there"
   - option_id: opt_e2q6n4zg
-    label: "It's too early to say anything: a week without failed requests has no useful numbers"
+    label: "Its answers are better: the corrections rose by just 5 points, although hard questions doubled"
 server_only:
   correct_option_ids:
     - opt_s4x8d2hm
@@ -45,7 +45,7 @@ server_only:
     opt_f9k3v6ty: "The total went up, but neither kind of question did. Going back to the old prompt would bring nothing."
     opt_s4x8d2hm: "Each kind of question has the same value as last week. But questions about plants went from a quarter to half of all, and they needed more corrections before, too."
     opt_j7c5w9rb: "24% is a lot, but it was 24% last week, too. The shop can work on that, but the new prompt didn't cause it."
-    opt_e2q6n4zg: "Answers can get worse without a failed request. The corrections are a useful number, and the table has them for both weeks."
+    opt_e2q6n4zg: "With last week's 4% and 24%, this week's mix gives exactly 14%. So the new prompt did no better than the old one."
   explanation_summary: >-
     Compare each kind of question with its own past. Here both stayed the same, and just the mix
     changed. That moves the total, although no answer got worse.
