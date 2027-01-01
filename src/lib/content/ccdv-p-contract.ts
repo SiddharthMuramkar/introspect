@@ -388,6 +388,7 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: [
           'ccdvp-complex-failure-diagnosis',
           'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-scale-and-throughput-management',
           'ccdvp-runtime-guardrail-systems',
         ],
       },
@@ -396,6 +397,7 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: [
           'ccdvp-complex-failure-diagnosis',
           'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-scale-and-throughput-management',
           'ccdvp-runtime-guardrail-systems',
         ],
       },
@@ -404,6 +406,7 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: [
           'ccdvp-complex-failure-diagnosis',
           'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-scale-and-throughput-management',
           'ccdvp-runtime-guardrail-systems',
         ],
         page: {

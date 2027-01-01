@@ -54,6 +54,7 @@ server_only:
     - ref_type: section_key
       ref_value: "platform/rate-limits#limits-by-model-and-tier"
       scope_constraint: standard
+    # The page's short "Rate limits" section is stored with the section before it.
     - ref_type: section_key
-      ref_value: "platform/claude-models-on-google-cloud-google-managed#rate-limits"
+      ref_value: "platform/claude-models-on-google-cloud-google-managed#context-window"
       scope_constraint: standard

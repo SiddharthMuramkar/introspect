@@ -18,7 +18,7 @@ tutor_notes: >
   deadline and an idempotency key are general engineering practice. To retry in one layer only is
   also a sound plan. It isn't among the options.
 prompt_markdown: >-
-  A furniture store answers customer emails with Claude. Each email is one job in a Laravel queue.
+  An online shop answers customer emails with Claude. Each email is one job in a Laravel queue.
   Tonight, each call gets a 529 for 20 minutes. How many calls does the job below send for one
   email, and which change helps the email to get an answer?
 code_language: php

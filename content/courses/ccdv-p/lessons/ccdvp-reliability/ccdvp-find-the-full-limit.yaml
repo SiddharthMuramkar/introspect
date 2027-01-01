@@ -198,7 +198,7 @@ teaching_beats:
             "message": { "stop_reason": "end_turn" } } }
         ```
 
-        You know both fields. `type` says what happened to the request. `stop_reason` says why Claude stopped writing. For a text that was cut off, it's `max_tokens`.
+        You know both fields. `type` says what happened to the request. `stop_reason` says why Claude stopped writing. It's `max_tokens` when your length limit cut the text off.
 
         Some rows have no message, for example `expired` ones. You can send them again in a new batch or as live requests. Live requests are answered right away, but they cost the full price and use your live limits.
       try_it: "It's 6 a.m., and the books are due at 8. Make the three decisions and read what happens."
