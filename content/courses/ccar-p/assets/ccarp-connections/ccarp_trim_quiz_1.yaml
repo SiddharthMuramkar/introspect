@@ -20,10 +20,12 @@ tutor_notes: >-
   gets aren't the same. Don't name the answer first.
 prompt_markdown: >-
   An art gallery's web team uses a subagent in Claude Code. The main agent gives it the file names
-  of a few pages. The subagent reads them, compares each artist's name with the artist's own
-  website, and reports spelling mistakes. Above its instructions, the file sets `name`,
-  `description` and `model`. Yesterday it wrote its corrections over the original pages. Which
-  change makes sure that it can't change or delete a page, and still lets it do its whole job?
+  of a few pages. Each page has a link to the artist's own website. The subagent reads the pages,
+  compares each artist's name with that website, and reports spelling mistakes. Above its
+  instructions, the file sets `name`, `description` and `model`. Yesterday it wrote its corrections
+  over the original pages. You look up two tools: `WebFetch` reads a web page, and `NotebookEdit`
+  changes a notebook file. Which change makes sure that the subagent can't change or delete a page,
+  and still lets it do its whole job?
 options:
   - option_id: opt_v3k7r9d2
     label: "Add the line `disallowedTools: Edit, Write, NotebookEdit`"

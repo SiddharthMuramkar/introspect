@@ -17,40 +17,43 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   The deciding fact is turned around: in the courier question the agent could read the key, and here
-  it can't. Ask what the agent can still do with a key that it never sees. Don't name the fix first.
+  it can't. Ask what the agent can still do with a key that it never sees. Then go through the job
+  and ask what the agent has to read and what it has to delete. Don't name the fix first.
 prompt_markdown: >-
-  An auction house's agent answers questions about the objects for sale. It calls the firm's catalog
-  API through a gateway, and the gateway adds the API key. In a security test, a hidden order in a
-  seller's email made the agent delete 300 objects from the catalog. Nobody saw the key. The firm
-  wants to be sure that no hidden order can empty the catalog again. What should the team change?
+  An auction house's agent answers questions about the objects for sale. When a visitor asks, it
+  also deletes his appointment. The firm's API has two lists: objects and appointments. A gateway
+  adds the API key to each call. In a test, a hidden order in a seller's email made the agent delete
+  300 objects. Nobody saw the key. No hidden order should ever delete an object again, and the agent
+  has to keep its whole job. Which key should the gateway add?
 options:
-  - option_id: opt_y8t3y258
-    label: "Keep the key in a place that the agent can't read"
-  - option_id: opt_c6mvvxzm
-    label: "Use a key that expires after one hour"
   - option_id: opt_s8gtmwsn
-    label: "Block calls to every address that this job doesn't need"
+    label: "A key that can read both lists and delete nothing"
+  - option_id: opt_c6mvvxzm
+    label: "A key that expires after an hour and is then replaced"
   - option_id: opt_k3tm266h
-    label: "Take away the rights that this job doesn't need"
+    label: "A key that can read both lists and delete appointments"
+  - option_id: opt_y8t3y258
+    label: "A key that only the gateway knows and the agent never sees"
 server_only:
   correct_option_ids:
     - opt_k3tm266h
   per_option_rationales:
-    opt_y8t3y258: >-
-      It's in such a place already: the gateway adds it, and the agent never sees it. The agent could
-      use it all the same.
-    opt_c6mvvxzm: >-
-      A short life helps when somebody steals a key. Nobody stole this one: the agent used it while it
-      was good.
     opt_s8gtmwsn: >-
-      This stops calls to a stranger's site. But the delete went to the catalog API, and that address
-      must stay open for the job.
+      Then no hidden order can delete an object. But the agent also has to delete an appointment
+      when a visitor asks, and this key can't do that.
+    opt_c6mvvxzm: >-
+      A short life helps when somebody steals a key. Nobody stole this one: the agent used it while
+      it was good.
     opt_k3tm266h: >-
-      The agent used a key that it couldn't read. Now the catalog API itself refuses the delete, even
-      when Claude is fooled.
+      The key has the rights that this job needs, and no others. Now the API itself refuses to
+      delete an object, even when Claude is fooled. A hidden order could still delete an
+      appointment, because the job needs this right.
+    opt_y8t3y258: >-
+      It's like this already: the gateway adds the key, and the agent never sees it. The agent could
+      use it all the same.
   explanation_summary: >-
-    A hidden key opens everything that it's allowed to open. Answering questions needs no right to
-    delete, so the key shouldn't have it.
+    A hidden key opens everything that it's allowed to open. So ask what the job needs, and give the
+    key these rights and no others. This job needs to delete appointments, but never an object.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/managed-agents-secure-deployment"
