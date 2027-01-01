@@ -241,6 +241,24 @@ export const CCAR_P_LINK_ONLY_SOURCES: readonly (ExternalSourceAttribution & {
   // END Topic 10: ccarp-claude-code-for-teams
 
   // BEGIN Topic 11: ccarp-explain-and-hand-over (#271)
+  {
+    url: 'https://academy.claude.com/courses/deploying-claude-enterprise-with-confidence/five-decisions-and-the-frame',
+    license: '© Anthropic PBC',
+    credit: 'Claude Academy',
+    linkOnly: true,
+  },
+  {
+    url: 'https://academy.claude.com/courses/deploying-claude-enterprise-with-confidence/how-the-decisions-connect',
+    license: '© Anthropic PBC',
+    credit: 'Claude Academy',
+    linkOnly: true,
+  },
+  {
+    url: 'https://academy.claude.com/courses/ai-native-sdlc-playbook/requirements-and-design',
+    license: '© Anthropic PBC',
+    credit: 'Claude Academy',
+    linkOnly: true,
+  },
   // END Topic 11: ccarp-explain-and-hand-over
 ];
 

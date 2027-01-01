@@ -34,4 +34,93 @@ entries: []
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
+  #write-a-decision-record# - id: ccarp-word-architecture-decision-record
+  #write-a-decision-record#   word: "architecture decision record"
+  #write-a-decision-record#   plain_sentence: "A concise record of one design decision, its constraints, rejected options, and consequences."
+  #write-a-decision-record#   lesson_id: ccarp-write-a-decision-record
+  #write-a-decision-record#   lesson_title: "Write down why you chose a design"
+  #write-a-decision-record#   beat_id: beat_1_missing_constraint
+  #write-a-decision-record#   step_number: 1
+  #write-a-decision-record#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  #promise-what-holds# - id: ccarp-word-availability
+  #promise-what-holds#   word: "availability"
+  #promise-what-holds#   plain_sentence: "The share of time in which a service works."
+  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
+  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
+  #promise-what-holds#   beat_id: beat_3_parts_you_dont_run
+  #promise-what-holds#   step_number: 3
+  #promise-what-holds#   doc_url: https://platform.claude.com/docs/en/api/service-tiers#standard-tier
+
+  #promise-what-holds# - id: ccarp-word-commitment
+  #promise-what-holds#   word: "commitment"
+  #promise-what-holds#   plain_sentence: "A promise in the agreement that somebody will check."
+  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
+  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
+  #promise-what-holds#   beat_id: beat_1_impossible_line
+  #promise-what-holds#   step_number: 1
+  #promise-what-holds#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  #hand-over-a-live-app# - id: ccarp-word-dependency
+  #hand-over-a-live-app#   word: "dependency"
+  #hand-over-a-live-app#   plain_sentence: "An external key, quota, pinned Skill, or model schedule that the system needs to keep running."
+  #hand-over-a-live-app#   lesson_id: ccarp-hand-over-a-live-app
+  #hand-over-a-live-app#   lesson_title: "Hand a live app over so it runs without you"
+  #hand-over-a-live-app#   beat_id: beat_2_dependency_and_owner
+  #hand-over-a-live-app#   step_number: 2
+  #hand-over-a-live-app#   doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations#notifications
+
+  #hand-over-a-live-app# - id: ccarp-word-operational-assumption
+  #hand-over-a-live-app#   word: "operational assumption"
+  #hand-over-a-live-app#   plain_sentence: "A condition (volume, language, staffing) the system was tested under, paired with a break trigger."
+  #hand-over-a-live-app#   lesson_id: ccarp-hand-over-a-live-app
+  #hand-over-a-live-app#   lesson_title: "Hand a live app over so it runs without you"
+  #hand-over-a-live-app#   beat_id: beat_1_assumption_and_trigger
+  #hand-over-a-live-app#   step_number: 1
+  #hand-over-a-live-app#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  #promise-what-holds# - id: ccarp-word-requirement-clarification
+  #promise-what-holds#   word: "requirement clarification"
+  #promise-what-holds#   plain_sentence: "Asking what the stakeholder really needs and writing it down clearly."
+  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
+  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
+  #promise-what-holds#   beat_id: beat_4_ask_or_change_design
+  #promise-what-holds#   step_number: 4
+  #promise-what-holds#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  #write-a-decision-record# - id: ccarp-word-residual-risk
+  #write-a-decision-record#   word: "residual risk"
+  #write-a-decision-record#   plain_sentence: "What can still go wrong after all controls, paired with an owner and review trigger."
+  #write-a-decision-record#   lesson_id: ccarp-write-a-decision-record
+  #write-a-decision-record#   lesson_title: "Write down why you chose a design"
+  #write-a-decision-record#   beat_id: beat_2_four_sign_offs
+  #write-a-decision-record#   step_number: 2
+  #write-a-decision-record#   doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf#page=13
+
+  #hand-over-a-live-app# - id: ccarp-word-runbook
+  #hand-over-a-live-app#   word: "runbook"
+  #hand-over-a-live-app#   plain_sentence: "A concise action page telling the on-call engineer what to check, stop, roll back, and escalate."
+  #hand-over-a-live-app#   lesson_id: ccarp-hand-over-a-live-app
+  #hand-over-a-live-app#   lesson_title: "Hand a live app over so it runs without you"
+  #hand-over-a-live-app#   beat_id: beat_3_one_action_card
+  #hand-over-a-live-app#   step_number: 3
+  #hand-over-a-live-app#   doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-5-sustain
+
+  #promise-what-holds# - id: ccarp-word-sla
+  #promise-what-holds#   word: "SLA"
+  #promise-what-holds#   plain_sentence: "A measurable agreement on speed, uptime, or quality."
+  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
+  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
+  #promise-what-holds#   beat_id: beat_2_make_fast_checkable
+  #promise-what-holds#   step_number: 2
+  #promise-what-holds#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  #write-a-decision-record# - id: ccarp-word-stakeholder
+  #write-a-decision-record#   word: "stakeholder"
+  #write-a-decision-record#   plain_sentence: "A person or group who can block a design or must live with its trade-offs."
+  #write-a-decision-record#   lesson_id: ccarp-write-a-decision-record
+  #write-a-decision-record#   lesson_title: "Write down why you chose a design"
+  #write-a-decision-record#   beat_id: beat_1_missing_constraint
+  #write-a-decision-record#   step_number: 1
+  #write-a-decision-record#   doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-4-go-live
   # END Topic 11: ccarp-explain-and-hand-over

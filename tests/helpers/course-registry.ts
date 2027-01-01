@@ -175,6 +175,12 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 10: ccarp-claude-code-for-teams
 
   // BEGIN Topic 11: ccarp-explain-and-hand-over (#271)
+  // Position 1
+  //#promise-what-holds# 'ccarp-promise-what-holds',
+  // Position 2
+  //#write-a-decision-record# 'ccarp-write-a-decision-record',
+  // Position 3
+  //#hand-over-a-live-app# 'ccarp-hand-over-a-live-app',
   // END Topic 11: ccarp-explain-and-hand-over
 ];
 

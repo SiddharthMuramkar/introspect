@@ -34,4 +34,48 @@ differences: []
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
+  #promise-what-holds# - id: ccarp-diff-zero-retention-promise
+  #promise-what-holds#   domain_id: ccarp-d6
+  #promise-what-holds#   exam_objective: ccarp-unsupportable-commitments-in-requirements-and-slas
+  #promise-what-holds#   situation: "Promising that nothing is stored"
+  #promise-what-holds#   exam_guide_says: "Zero data retention is one control to weigh."
+  #promise-what-holds#   today_says: "Claude Opus 5.6 needs 30 days of retention unless your organization qualifies. Flagged content can be kept either way."
+  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
+  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
+  #promise-what-holds#   beat_id: beat_1_impossible_line
+  #promise-what-holds#   step_number: 1
+  #promise-what-holds#   doc_title: "Claude API and data retention"
+  #promise-what-holds#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements
+  #promise-what-holds#   doc_slug: platform/api-and-data-retention
+  #promise-what-holds#   checked_date: "2027-01-01"
+
+  #promise-what-holds# - id: ccarp-diff-uptime-promise
+  #promise-what-holds#   domain_id: ccarp-d6
+  #promise-what-holds#   exam_objective: ccarp-unsupportable-commitments-in-requirements-and-slas
+  #promise-what-holds#   situation: "Promising uptime"
+  #promise-what-holds#   exam_guide_says: "An SLA must be one that the design can meet."
+  #promise-what-holds#   today_says: "The standard tier is best effort. Priority Tier, with its 99.5% target, is no longer sold."
+  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
+  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
+  #promise-what-holds#   beat_id: beat_3_parts_you_dont_run
+  #promise-what-holds#   step_number: 3
+  #promise-what-holds#   doc_title: "Service tiers"
+  #promise-what-holds#   doc_url: https://platform.claude.com/docs/en/api/service-tiers
+  #promise-what-holds#   doc_slug: platform/service-tiers
+  #promise-what-holds#   checked_date: "2027-01-01"
+
+  #hand-over-a-live-app# - id: ccarp-diff-key-of-a-leaver
+  #hand-over-a-live-app#   domain_id: ccarp-d6
+  #hand-over-a-live-app#   exam_objective: ccarp-operational-handoff-completeness
+  #hand-over-a-live-app#   situation: "Handing over an API key"
+  #hand-over-a-live-app#   exam_guide_says: "Find the missing dependency."
+  #hand-over-a-live-app#   today_says: "A personal key stops when its owner leaves. A service account key doesn't depend on one person."
+  #hand-over-a-live-app#   lesson_id: ccarp-hand-over-a-live-app
+  #hand-over-a-live-app#   lesson_title: "Hand a live app over so it runs without you"
+  #hand-over-a-live-app#   beat_id: beat_2_dependency_and_owner
+  #hand-over-a-live-app#   step_number: 2
+  #hand-over-a-live-app#   doc_title: "API keys"
+  #hand-over-a-live-app#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys#key-types
+  #hand-over-a-live-app#   doc_slug: platform/api-keys
+  #hand-over-a-live-app#   checked_date: "2027-01-01"
   # END Topic 11: ccarp-explain-and-hand-over
