@@ -1,0 +1,58 @@
+asset_id: ccarp_parts_quiz_2_twin
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Twin 2: Four jobs in a museum shop"
+check_id: chk_ccarp_parts_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_two_questions
+twin_of_asset_id: ccarp_parts_quiz_2
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  The question is turned around: now the Learner looks for the job that needs nobody. Again, one
+  mistake can be corrected at noon, and this time that is enough, because it does hardly any harm. The
+  work plan can be changed at noon, too. Ask what a helper has lost by then. Don't name the job first.
+prompt_markdown: >-
+  A museum shop could give Claude four jobs. Old cards that it sorts out are cut up that evening, and
+  some are rare. The work plan can be changed at noon, but a helper who wasn't called loses a day's
+  pay. New cookie signs go up at once, and some children get sick from nuts. If new cards are on the
+  wrong shelf, the staff move them at noon. Until then, one shelf is half empty. Which job can Claude
+  do alone?
+options:
+  - option_id: opt_c7k2v9x4
+    label: "Sort out the old cards in the evening"
+  - option_id: opt_m3d8q5j6
+    label: "Fill in the work plan for the day"
+  - option_id: opt_t9b4r7n2
+    label: "Decide where the new cards are sold"
+  - option_id: opt_w5p6h3z8
+    label: "Write the small signs for the cookies"
+server_only:
+  correct_option_ids:
+    - opt_t9b4r7n2
+  per_option_rationales:
+    opt_c7k2v9x4: >
+      It sounds like tidying up. But a card that is cut up can't come back, and some are rare. So a
+      person should look at the pile first.
+    opt_m3d8q5j6: >
+      The plan can be changed at noon. But by then, a helper who wasn't called has lost a day's pay.
+      So "we can correct it later" isn't enough here, and a person should say yes first.
+    opt_t9b4r7n2: >
+      A mistake can be undone at noon, and until then one shelf is half empty. Both questions have a
+      harmless answer, so Claude can do this job alone.
+    opt_w5p6h3z8: >
+      Writing sounds harmless, and a sign is easy to change. But if the nuts are missing on it, a
+      child can be sick before anybody notices. So a person should read each sign before it goes on
+      the shelf.
+  explanation_summary: >
+    "We can correct it later" is a good reason only if nobody is hurt before then. A half-empty shelf
+    hurts nobody. A lost day's pay hurts a helper. And a card that is cut up can't be corrected at
+    all.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/claude-prompting-best-practices#balancing-autonomy-and-safety"
+      scope_constraint: standard

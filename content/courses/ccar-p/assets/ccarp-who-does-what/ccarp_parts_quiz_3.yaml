@@ -1,0 +1,64 @@
+asset_id: ccarp_parts_quiz_3
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Quiz 3: 300 letters a day"
+check_id: chk_ccarp_parts_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_share_out_new_job
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/measuring-agent-autonomy"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/trustworthy-agents"
+    scope_constraint: standard
+tutor_notes: >
+  One person approves everything and has stopped reading. The answers on opening hours tempt most,
+  because nothing bad can happen there. Ask how many letters are left on his desk then. Don't say that
+  fewer approvals can be safer before the Learner has answered.
+prompt_markdown: >-
+  Claude writes the letters of a town office. Mr. Haas knows the rules, and he approves all 300
+  letters each day, in three hours. About 240 of them remind a family that a paper is missing, and a
+  wrong one costs a phone call. About 40 promise a family money for rent, 10 refuse it, and 10 answer
+  a question on opening hours. Last week, two wrong refusals went out with his signature. Claude had
+  been sure about both. Which change gives each refusal a real check?
+options:
+  - option_id: opt_p7x3n8d5
+    label: "Send the reminders about missing papers without his approval"
+  - option_id: opt_f2m9k6w4
+    label: "Send the answers on opening hours without his approval"
+  - option_id: opt_y5r4c7b8
+    label: "Send the letters that promise money without his approval"
+  - option_id: opt_l8v2t5q3
+    label: "Send the letters that Claude is sure about without his approval"
+server_only:
+  correct_option_ids:
+    - opt_p7x3n8d5
+  per_option_rationales:
+    opt_p7x3n8d5: >
+      That takes 240 of the 300 letters off his desk, and a mistake there costs one phone call. In the
+      same three hours, he now has three minutes for each letter in place of 36 seconds. That's time
+      to read each refusal and to change it.
+    opt_f2m9k6w4: >
+      A wrong opening hour does little harm, so this is fine. But it takes only 10 letters away. With
+      290 letters in three hours, he still has less than 40 seconds for each one.
+    opt_y5r4c7b8: >
+      That leaves 260 letters on his desk. And a mistake here hurts: a family counts on money for the
+      rent and then has to give it back. These letters need a real check, too.
+    opt_l8v2t5q3: >
+      That could make the pile very small. But Claude was sure about both wrong refusals. Letters like
+      these would go out, and nobody would have read them.
+  explanation_summary: >
+    When a person has to approve everything, the important letters get lost in the pile. Anthropic's
+    research says that approving each action causes friction without necessarily making anything
+    safer. So look for the work that fills the day and where a mistake is small. Take that away, and
+    keep the person's time for the parts where a mistake hurts somebody.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/measuring-agent-autonomy#looking-ahead"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/trustworthy-agents#designing-for-human-control"
+      scope_constraint: standard

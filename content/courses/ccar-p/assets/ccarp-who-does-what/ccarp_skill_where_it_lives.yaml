@@ -1,0 +1,74 @@
+asset_id: ccarp_skill_where_it_lives
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: concept_check
+title: "Quick check: One upload, two surprises"
+check_id: chk_ccarp_skill_where_it_lives
+check_kind: single_choice
+covers_beat_id: beat_1_where_skills_live
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-enterprise"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Two things have to be explained: why the draft went live in all six chats, and why Claude Code
+  didn't change. Ask for each app where it gets its Skill. Then ask what the request says about the
+  Skill and what it leaves out. Don't name the missing line or the best option before the learner
+  has answered.
+prompt_markdown: >-
+  A hotel group has six teams. Each team has a guest chat that calls Claude's API. In each request,
+  the part below lists the Skills for the chat. The developers of all six teams also have this
+  refund Skill in Claude Code, in `.claude/skills/` of their repositories. On Monday at 9, one team
+  uploads a new draft of this Skill to the workspace. At 10, guests in all six chats get answers
+  from the draft, which nobody has reviewed. Claude Code follows the old steps. What explains both?
+code_language: json
+code_snippet: |
+  "container": {
+    "skills": [
+      { "type": "custom", "skill_id": "skill_01Hq7Refund" }
+    ]
+  }
+options:
+  - option_id: opt_m4t8w2kx
+    label: "The draft fits the guests' questions better, so Claude chose it there and not in the repositories"
+  - option_id: opt_c9v3n6ya
+    label: "Claude Code reads the workspace too, but an open session has to end before it sees a new upload"
+  - option_id: opt_r5j2p7hd
+    label: "The request names no version, and Claude Code only has the files in the repositories"
+  - option_id: opt_z8f6b3qe
+    label: "The chats share a workspace, and Claude Code has the old version ID pinned"
+server_only:
+  correct_option_ids:
+    - opt_r5j2p7hd
+  per_option_rationales:
+    opt_m4t8w2kx: >
+      Claude reads the description to decide if it opens a Skill. It never compares two versions
+      and picks the better one.
+    opt_c9v3n6ya: >
+      A new session wouldn't help. Claude Code doesn't read the API workspace, today or tomorrow.
+      And this says nothing about the draft in the chats.
+    opt_r5j2p7hd: >
+      The `skill_id` says which Skill, not which version. Without a version ID, a request loads the
+      newest upload, reviewed or not. That's why the draft was live in all six chats at once. In
+      Claude Code, nothing changes until somebody changes the files there.
+    opt_z8f6b3qe: >
+      The first half is true: one upload reaches all six chats. But Claude Code has no version ID
+      to keep, because it doesn't load this Skill from the workspace.
+  explanation_summary: >
+    Each home of a Skill has its own readers. An upload to the workspace reaches the apps that list
+    the Skill in a request, and it doesn't reach Claude Code. Without a version ID, those apps get
+    the newest upload at once.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-enterprise"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard

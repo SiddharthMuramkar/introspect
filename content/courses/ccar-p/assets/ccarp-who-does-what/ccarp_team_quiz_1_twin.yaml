@@ -1,0 +1,54 @@
+asset_id: ccarp_team_quiz_1_twin
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: concept_check
+title: "Twin 1: Sixty walks around a lake"
+check_id: chk_ccarp_team_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_read_the_plan
+twin_of_asset_id: ccarp_team_quiz_1
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: all inputs are there from the start, and the time is enough. But
+  nobody can see where a result comes from, so nobody can check it without doing the work again.
+prompt_markdown: >-
+  A publisher makes a book with 60 walks around a lake. The texts are finished. The orchestrator
+  starts three workers at the same moment. Worker 1 writes down the distances, worker 2 the bus stops.
+  Worker 3 looks on the web for a café near each walk. Its brief has good examples, and it's done
+  after 6 of its 10 minutes. In each test, a few cafés no longer exist. To find these, the editor
+  calls all 60. What should change first?
+options:
+  - option_id: opt_c5n8y2g6
+    label: "Start worker 3 when workers 1 and 2 have finished"
+  - option_id: opt_b9x4m7t3
+    label: "Add more good examples to the brief of worker 3"
+  - option_id: opt_f7j3v9m5
+    label: "Give worker 3 more time than the others"
+  - option_id: opt_s6w3k9d2
+    label: "Let worker 3 name its source for each café"
+server_only:
+  correct_option_ids:
+    - opt_s6w3k9d2
+  per_option_rationales:
+    opt_c5n8y2g6: >
+      Worker 3 needs neither the distances nor the bus stops. It would start later and find the same
+      cafés.
+    opt_b9x4m7t3: >
+      Worker 3 already knows what to do, and it finds a café for each walk. One more example doesn't
+      show which of them has closed.
+    opt_f7j3v9m5: >
+      Worker 3 stops after 6 of its 10 minutes. It doesn't run out of time.
+    opt_s6w3k9d2: >
+      A name alone doesn't show where it comes from. With the source, an old web page is easy to
+      spot, and the editor calls only the cafés that are in doubt.
+  explanation_summary: >
+    The split is fine, and the run ends in time. Only the results are weak: nobody can check them
+    without doing the work again. So change what worker 3 hands back.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

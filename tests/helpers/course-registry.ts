@@ -146,6 +146,12 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
 /** Every own Lesson of `ccar-p` in study order. Each one has 4 Steps and 3 recall twins. */
 export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // BEGIN Topic 1: ccarp-who-does-what (#257)
+  // Position 1
+  'ccarp-who-does-each-part',
+  // Position 3. Position 2 is a Shared Lesson.
+  'ccarp-one-skill-many-teams',
+  // Position 4
+  'ccarp-check-a-team-of-agents',
   // END Topic 1: ccarp-who-does-what
 
   // BEGIN Topic 2: ccarp-stop-misuse (#258)
@@ -182,6 +188,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
 /** Every Shared Lesson that `ccar-p/shared-lessons.yaml` lists, in study order. */
 export const CCAR_P_SHARED_LESSON_IDS: readonly string[] = [
   // BEGIN Topic 1: ccarp-who-does-what (#257)
+  'ccdvf-workflow-or-agent',
   // END Topic 1: ccarp-who-does-what
 
   // BEGIN Topic 2: ccarp-stop-misuse (#258)

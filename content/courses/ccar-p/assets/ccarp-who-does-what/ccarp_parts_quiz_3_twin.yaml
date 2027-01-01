@@ -1,0 +1,60 @@
+asset_id: ccarp_parts_quiz_3_twin
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Twin 3: Few free flats"
+check_id: chk_ccarp_parts_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_share_out_new_job
+twin_of_asset_id: ccarp_parts_quiz_3
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/measuring-agent-autonomy"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/trustworthy-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The numbers of the town office are turned around. There, harmless letters filled the day, so it helped
+  to send them out. Here, the serious letters fill it, and sending out the other ten changes almost
+  nothing. If the Learner picks that, ask how many letters are left for one person.
+prompt_markdown: >-
+  A housing company has few free flats. Each day, Claude writes about 290 letters that refuse somebody a
+  flat, and about 10 answers on parking. Ms. Egli knows the rules, and she approves all 300 letters each
+  day. Five colleagues know the rules, too. Last week, three wrong refusals went out with her signature.
+  Which change gives each refusal a real check?
+options:
+  - option_id: opt_z4h8s3m9
+    label: "Send the answers on parking without her, and give her time for the refusals"
+  - option_id: opt_u9w5j6r2
+    label: "Share the refusals with her colleagues, so that each person reads about 50"
+  - option_id: opt_e3c7v4k8
+    label: "Let her read 30 refusals a day with great care, and send the others out"
+  - option_id: opt_a6q2x9t5
+    label: "Have her write one line about each letter before she clicks yes"
+server_only:
+  correct_option_ids:
+    - opt_u9w5j6r2
+  per_option_rationales:
+    opt_z4h8s3m9: >
+      That takes 10 letters away and leaves 290. Even if she does nothing else all day, she has less than
+      two minutes for each refusal.
+    opt_u9w5j6r2: >
+      A wrong refusal costs somebody a flat, so none of them can go out unread. With six people, each one
+      has about ten minutes for a refusal. That's enough to read the reasons and to say no.
+    opt_e3c7v4k8: >
+      These 30 get a real check. But about 260 other people get a refusal that nobody has read.
+    opt_a6q2x9t5: >
+      It sounds careful, but the line takes time, too. With 300 letters a day, she writes the same line
+      again and again and reads even less.
+  explanation_summary: >
+    Look at what fills the person's day. If it's work where a mistake is small, take that work away. If a
+    mistake hurts somebody in most of it, more people who know the subject have to share it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/measuring-agent-autonomy#looking-ahead"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/trustworthy-agents#designing-for-human-control"
+      scope_constraint: standard

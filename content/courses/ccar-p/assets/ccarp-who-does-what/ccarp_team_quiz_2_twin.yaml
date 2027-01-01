@@ -1,0 +1,56 @@
+asset_id: ccarp_team_quiz_2_twin
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: concept_check
+title: "Twin 2: Snow reports before breakfast"
+check_id: chk_ccarp_team_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_limit_the_team
+twin_of_asset_id: ccarp_team_quiz_2
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the money is fine, and the problem is the number of calls in the same
+  second. So the kind of limit that didn't help in the quiz is the right one here. Ask what each limit
+  changes in the first second of the run.
+prompt_markdown: >-
+  A website for winter sports reads the snow reports of 80 villages each night, with one worker for
+  each village. All 80 workers start in the same second, and the API refuses about 60 of them. The
+  failed ones try again each second, all together, and give up after ten tries. The missing villages
+  change each night. A worker needs one minute, and a run costs about $2. The website has all night.
+  Which limit brings in the missing reports?
+options:
+  - option_id: opt_d6k2y9p3
+    label: "At most 10 workers at the same time"
+  - option_id: opt_g4v8n7t5
+    label: "At most $5 for each nightly run"
+  - option_id: opt_q9c5r2w8
+    label: "At most 2 minutes for each worker"
+  - option_id: opt_j3x6b4h7
+    label: "At most 3 tries for each worker"
+server_only:
+  correct_option_ids:
+    - opt_d6k2y9p3
+  per_option_rationales:
+    opt_d6k2y9p3: >
+      The API let about 20 workers through at once, so it accepts 10 at a time. The 80 villages then
+      take less than a quarter of an hour, and the website has all night.
+    opt_g4v8n7t5: >
+      A run costs about $2, so it never reaches this limit. And money doesn't spread the calls over a
+      longer time.
+    opt_q9c5r2w8: >
+      A worker needs one minute, so this limit changes nothing. The workers fail because the API
+      refuses their calls, not because they are slow.
+    opt_j3x6b4h7: >
+      Fewer tries save some calls. But the failed workers still come back all together, and now they
+      give up even earlier. So no missing report comes in.
+  explanation_summary: >
+    Too many calls at the same moment is a question of width, not of money or time. A limit on how
+    many workers run at once protects the API limit that the whole team shares.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard

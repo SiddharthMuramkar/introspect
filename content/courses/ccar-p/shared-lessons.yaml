@@ -3,9 +3,21 @@
 # `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
 schema_version: 1
 exam: ccar-p
-shared_lessons: []
+shared_lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
+  - lesson_id: ccdvf-workflow-or-agent
+    topic_id: ccarp-who-does-what
+    display_order: 2
+    skills:
+      - ccarp-architectural-pattern-selection
+      - ccarp-orchestrator-and-subagent-decomposition
+    sentences:
+      - step: beat_1_who_picks_next
+        id: ccarp-ea-workflow-audit
+        exam_answer: true
+        home_says: "A prompt chain is one kind of workflow."
+        this_exam_says: "A fixed workflow follows a repeatable path for the audit log, whereas an agent’s log has to show which path it actually chose."
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)

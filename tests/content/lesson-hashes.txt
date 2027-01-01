@@ -1,3 +1,6 @@
+c653d0922fbe2392b58457a0a1f7deaf85603a304ffa20f2b300407a367a7500  content/courses/ccar-p/lessons/ccarp-who-does-what/ccarp-check-a-team-of-agents.yaml
+6d2639863d4fbcb3e587718eb03aab0ad3aed98d91ff287871a16028aa5a3d78  content/courses/ccar-p/lessons/ccarp-who-does-what/ccarp-one-skill-many-teams.yaml
+35deea53f8b95bd7371fff69e5f84b853c59bad449c2e06ad8a265b863d16f6a  content/courses/ccar-p/lessons/ccarp-who-does-what/ccarp-who-does-each-part.yaml
 09d4eaad877e0510a48e5dc5763801c63332608a4accaf5f87ac05e4cbe8e254  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml

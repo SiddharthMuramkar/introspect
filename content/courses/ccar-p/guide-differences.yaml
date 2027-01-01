@@ -1,9 +1,68 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
+  - id: ccarp-diff-qualified-reviewer
+    domain_id: ccarp-d1
+    exam_objective: ccarp-delegation-between-claude-and-humans
+    situation: "Deciding about a person"
+    exam_guide_says: "Justify the split by reversibility, stakes and accountability."
+    today_says: "In high-risk areas, with a few exceptions, a qualified person who can change the recommendation must review it. Tell the affected person AI was used."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_3_name_the_person
+    step_number: 3
+    doc_title: "Usage Policy"
+    doc_url: https://www.anthropic.com/legal/aup
+    doc_slug: anthropic-legal/aup
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-skills-combine
+    domain_id: ccarp-d1
+    exam_objective: ccarp-architectural-pattern-selection
+    situation: "Choosing a Skills-based pattern"
+    exam_guide_says: "Skills-based is one of four patterns."
+    today_says: "A Skill combines with the others: an agent loads it when needed."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_1_where_skills_live
+    step_number: 1
+    doc_title: "Skills explained"
+    doc_url: https://claude.com/resources/articles/skills-explained
+    doc_slug: anthropic-articles/skills-explained
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-nesting-depth
+    domain_id: ccarp-d1
+    exam_objective: ccarp-orchestrator-and-subagent-decomposition
+    situation: "Letting subagents start subagents"
+    exam_guide_says: "An orchestrator uses subagents."
+    today_says: "In Claude Code, subagents can start subagents, by default up to three layers deep."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_2_limit_the_team
+    step_number: 2
+    doc_title: "Create custom subagents"
+    doc_url: https://code.claude.com/docs/en/sub-agents
+    doc_slug: claude-code/sub-agents
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-telemetry-off
+    domain_id: ccarp-d1
+    exam_objective: ccarp-orchestrator-and-subagent-decomposition
+    situation: "Seeing what each agent did"
+    exam_guide_says: "Check the design against its observability requirement."
+    today_says: "Agent SDK telemetry is off until you enable it and choose an exporter."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_3_what_the_record_tells
+    step_number: 3
+    doc_title: "Observability with OpenTelemetry"
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+    doc_slug: agent-sdk/observability
+    checked_date: "2027-01-01"
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
