@@ -31,7 +31,7 @@ options:
   - option_id: opt_x8r5b3q6
     label: "Claude prepares the list, and a nurse decides, because Claude sounds less sure than usual"
   - option_id: opt_h4z9m2s7
-    label: "Claude prepares the list, and a nurse decides, because a late visit can hurt a patient"
+    label: "Claude prepares the list, and a nurse decides, because noon is too late for some patients"
 server_only:
   correct_option_ids:
     - opt_h4z9m2s7
@@ -46,8 +46,9 @@ server_only:
       The plan is fine, but this reason isn't. Tomorrow Claude may sound sure, and a late visit will hurt
       a patient just as much.
     opt_h4z9m2s7: >
-      This reason looks at the harm of a mistake. A wrong list can be corrected, but a patient can suffer
-      before noon. So a nurse decides before the cars leave.
+      This reason looks at the harm of a mistake. The office can correct the list at noon, but a patient
+      who needs an injection before breakfast suffers until then. So a nurse decides before the first
+      visit.
   explanation_summary: >
     Ask both questions: can it be undone, and how bad is it? A good plan needs a reason that talks about
     the mistake itself. How sure Claude sounds and how often it was right don't tell you what one mistake
