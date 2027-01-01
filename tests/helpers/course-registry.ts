@@ -165,7 +165,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 7: ccarp-whole-design (#267)
   // Position 2
-  // #pick-where-claude-runs# 'ccarp-pick-where-claude-runs',
+  'ccarp-pick-where-claude-runs',
   // Position 3
   // #find-what-breaks-first# 'ccarp-find-what-breaks-first',
   // Position 4

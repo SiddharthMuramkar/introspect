@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -22,32 +22,32 @@ entries: []
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
-  #pick-where-claude-runs# - id: ccarp-word-agent-runtime
-  #pick-where-claude-runs#   word: "agent runtime"
-  #pick-where-claude-runs#   plain_sentence: "The program that runs the agent's loop."
-  #pick-where-claude-runs#   lesson_id: ccarp-pick-where-claude-runs
-  #pick-where-claude-runs#   lesson_title: "Choose where Claude runs when a rule decides"
-  #pick-where-claude-runs#   beat_id: beat_4_what_you_give_up
-  #pick-where-claude-runs#   step_number: 4
-  #pick-where-claude-runs#   doc_url: https://code.claude.com/docs/en/agent-sdk/overview
+  - id: ccarp-word-agent-runtime
+    word: "agent runtime"
+    plain_sentence: "The program that runs the agent's loop."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_4_what_you_give_up
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/overview
 
-  #pick-where-claude-runs# - id: ccarp-word-data-residency
-  #pick-where-claude-runs#   word: "data residency"
-  #pick-where-claude-runs#   plain_sentence: "The rule about where data is handled and stored."
-  #pick-where-claude-runs#   lesson_id: ccarp-pick-where-claude-runs
-  #pick-where-claude-runs#   lesson_title: "Choose where Claude runs when a rule decides"
-  #pick-where-claude-runs#   beat_id: beat_1_who_runs_each_surface
-  #pick-where-claude-runs#   step_number: 1
-  #pick-where-claude-runs#   doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
+  - id: ccarp-word-data-residency
+    word: "data residency"
+    plain_sentence: "The rule about where data is handled and stored."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_1_who_runs_each_surface
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
 
-  #pick-where-claude-runs# - id: ccarp-word-deployment-surface
-  #pick-where-claude-runs#   word: "deployment surface"
-  #pick-where-claude-runs#   plain_sentence: "The service through which you reach Claude."
-  #pick-where-claude-runs#   lesson_id: ccarp-pick-where-claude-runs
-  #pick-where-claude-runs#   lesson_title: "Choose where Claude runs when a rule decides"
-  #pick-where-claude-runs#   beat_id: beat_1_who_runs_each_surface
-  #pick-where-claude-runs#   step_number: 1
-  #pick-where-claude-runs#   doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
+  - id: ccarp-word-deployment-surface
+    word: "deployment surface"
+    plain_sentence: "The service through which you reach Claude."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_1_who_runs_each_surface
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
 
   #find-what-breaks-first# - id: ccarp-word-feedback
   #find-what-breaks-first#   word: "feedback"
@@ -121,14 +121,14 @@ entries: []
   #pay-for-what-helps#   step_number: 1
   #pay-for-what-helps#   doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents
 
-  #pick-where-claude-runs# - id: ccarp-word-zero-data-retention
-  #pick-where-claude-runs#   word: "zero data retention"
-  #pick-where-claude-runs#   plain_sentence: "An agreement that prompts and replies aren't kept once the reply is sent, except for legal or misuse reasons."
-  #pick-where-claude-runs#   lesson_id: ccarp-pick-where-claude-runs
-  #pick-where-claude-runs#   lesson_title: "Choose where Claude runs when a rule decides"
-  #pick-where-claude-runs#   beat_id: beat_2_residency_rule_first
-  #pick-where-claude-runs#   step_number: 2
-  #pick-where-claude-runs#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+  - id: ccarp-word-zero-data-retention
+    word: "zero data retention"
+    plain_sentence: "An agreement that prompts and replies aren't kept once the reply is sent, except for legal or misuse reasons."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_2_residency_rule_first
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
