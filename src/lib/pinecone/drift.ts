@@ -960,6 +960,8 @@ export async function fetchCertificationPageWithPlaywright(
     const context = await browser.newContext({
       userAgent: 'Introspect-MultiExam-DriftMonitor/2.0',
     });
+    // tsx wraps named functions in a helper that exists only in Node, so the page needs a stand-in.
+    await context.addInitScript('globalThis.__name ??= (fn) => fn');
     const page = await context.newPage();
 
     let status = 0;
@@ -1122,16 +1124,18 @@ export async function fetchCertificationPageWithPlaywright(
         },
         { timeout: timeoutMs }
       );
-    } catch {
+    } catch (err) {
       const html = await page.content().catch(() => '');
       const parsed = parseExamGuideLinksFromCertificationHtml(html, page.url());
+      const timedOut = err instanceof Error && err.name === 'TimeoutError';
       return {
         status,
         html,
         url: page.url(),
-        error:
-          parsed.error ??
-          `Timed out after ${timeoutMs}ms waiting for #sj-cert-table hydration on ${url}`,
+        error: timedOut
+          ? (parsed.error ??
+            `Timed out after ${timeoutMs}ms waiting for #sj-cert-table hydration on ${url}`)
+          : `Could not check #sj-cert-table on ${url}: ${err instanceof Error ? err.message : String(err)}`,
       };
     }
 

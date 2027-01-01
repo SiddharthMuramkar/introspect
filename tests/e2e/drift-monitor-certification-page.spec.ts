@@ -1,4 +1,7 @@
+import { execFile } from 'node:child_process';
 import http from 'node:http';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 import {
   OFFICIAL_CERTIFICATIONS_PAGE_URL,
@@ -6,6 +9,8 @@ import {
   fetchCertificationPageWithPlaywright,
   parseExamGuideLinksFromCertificationHtml,
 } from '../../src/lib/pinecone/drift';
+
+const REPO_ROOT = path.resolve(__dirname, '../..');
 
 const LIVE_CCAR_F_PDF_URL =
   'https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161298/Claude_Certified_Architect_-_Foundations_Exam_Guide_v1.2.pdf';
@@ -211,6 +216,34 @@ test.describe('Issue #222 — Drift monitor Skilljar certification page hydratio
       });
       expect(errorRes.status).toBe(503);
       expect(errorRes.error).toContain('HTTP 503');
+    } finally {
+      await server.close();
+    }
+  });
+
+  // The weekly workflow runs the monitor with tsx, which wraps named functions in a `__name` helper
+  // that Playwright Test's own compiler does not add, so only a tsx process covers the real path.
+  test('reads the hydrated page when the monitor runs under tsx, as the weekly workflow does', async () => {
+    const server = await startLocalCertFixtureServer();
+    try {
+      const script = `
+        import { fetchCertificationPageWithPlaywright } from './src/lib/pinecone/drift';
+        fetchCertificationPageWithPlaywright(process.env.CERT_PAGE_URL, { timeoutMs: 10_000 }).then(
+          ({ status, error }) => console.log(JSON.stringify({ status, error }))
+        );
+      `;
+      const { stdout } = await promisify(execFile)(
+        path.join(REPO_ROOT, 'node_modules/.bin/tsx'),
+        ['--eval', script],
+        {
+          cwd: REPO_ROOT,
+          env: { ...process.env, CERT_PAGE_URL: `${server.baseUrl}/hydrated` },
+        }
+      );
+      expect(JSON.parse(stdout.trim().split('\n').at(-1) ?? '')).toEqual({
+        status: 200,
+        error: null,
+      });
     } finally {
       await server.close();
     }
