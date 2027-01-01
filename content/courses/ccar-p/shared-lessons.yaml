@@ -3,7 +3,7 @@
 # `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
 schema_version: 1
 exam: ccar-p
-shared_lessons: []
+shared_lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -33,6 +33,48 @@ shared_lessons: []
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
+  - lesson_id: ccdvf-share-a-team-setup
+    topic_id: ccarp-claude-code-for-teams
+    display_order: 1
+    skills:
+      - ccarp-packaging-and-distributing-claude-code-workflows
+      - ccarp-agent-sdk-and-claude-code-configuration
+    sentences:
+      - step: beat_1_pick_mechanism
+        home_says: "The exam calls such a form an **extension mechanism**."
+        this_exam_says: "Such a form is an **extension mechanism**."
+      - step: beat_1_pick_mechanism
+        home_says: "**Rule file** (on the exam: Rules file): advice"
+        this_exam_says: "**Rule file**: advice"
+      # ccarp-run-with-nobody-watching, in this same Topic, covers them.
+      - step: beat_1_pick_mechanism
+        home_says: "A later Topic covers them."
+        this_exam_says: "A later Lesson covers them."
+      # True here too: this guide also says "packaging".
+      - step: beat_3_pack_plugin
+        home_says: "The exam calls this **packaging**"
+        stays: true
+      # This guide names no rule files for a plugin.
+      - step: beat_3_pack_plugin
+        home_says: "The exam guide says rule files can be packaged. Today a plugin has no place for them, and its `CLAUDE.md` doesn't load."
+        this_exam_says: "A plugin has no place for rule files, and its `CLAUDE.md` doesn't load."
+
+  - lesson_id: ccdvf-make-a-rule-hold
+    topic_id: ccarp-claude-code-for-teams
+    display_order: 2
+    skills:
+      - ccarp-agent-sdk-and-claude-code-configuration
+    sentences:
+      - step: beat_1_check_what_loads
+        home_says: "and from where (the exam says *hook configuration*)."
+        this_exam_says: "and from where."
+      # True here too: this guide also says "deterministic".
+      - step: beat_2_stop_before_finish
+        home_says: "(the exam says *deterministic*)"
+        stays: true
+      - step: beat_4_guard_custom_loop
+        home_says: "(the exam says *approval pattern*)"
+        this_exam_says: "(the exam says *human-in-the-loop checkpoint*)"
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)

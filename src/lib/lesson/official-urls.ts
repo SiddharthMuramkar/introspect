@@ -238,6 +238,12 @@ export const CCAR_P_LINK_ONLY_SOURCES: readonly (ExternalSourceAttribution & {
   // END Topic 9: ccarp-rules-and-risks
 
   // BEGIN Topic 10: ccarp-claude-code-for-teams (#270)
+  {
+    url: 'https://academy.claude.com/courses/ai-fluency-framework-foundations/a-closer-look-at-diligence',
+    license: 'All rights reserved',
+    credit: 'Anthropic Academy',
+    linkOnly: true,
+  },
   // END Topic 10: ccarp-claude-code-for-teams
 
   // BEGIN Topic 11: ccarp-explain-and-hand-over (#271)

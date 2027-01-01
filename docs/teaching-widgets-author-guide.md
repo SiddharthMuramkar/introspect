@@ -338,7 +338,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccarp-rules-and-risks`: *(none yet)*
 
-- `ccarp-claude-code-for-teams`: *(none yet)*
+- `ccarp-claude-code-for-teams`: `claude-code/features-overview`, `claude-code/sub-agents`, `claude-code/hooks`, `claude-code/memory`, `claude-code/skills`, `claude-code/plugins-overview`, `claude-code/plugins-create`, `claude-code/plugins-components`, `claude-code/plugins-publish`, `claude-code/plugins-install`, `agent-sdk/permissions`, `agent-sdk/claude-code-features`, `agent-sdk/agent-loop`, `agent-sdk/hooks`, `claude-code/hooks-guide`, `platform/tool-runner`, `platform/handle-tool-calls`, `claude-code/permission-modes`, `claude-code/permissions`, `claude-code/headless`, `claude-code/best-practices`, `claude-code/plugins-security`, `claude-code/plugins-org`, `claude-code/admin-setup`, `claude-code/settings-reference`, `claude-code/plugins-host-marketplace`, `claude-code/managed-settings`, `claude-code/code-review`, `claude-code/claude-approvals`, `claude-code/approvals-github-rules`, `claude-code/pr-steward-setup`, `claude-code/security`, `claude-dev/our-prs-doubled-every-45-days`, `claude-dev/champion-kit`, `anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start`
 
 - `ccarp-explain-and-hand-over`: *(none yet)*
 <!-- END:GENERATED_EXAM_CONTRACT_REFERENCE -->
