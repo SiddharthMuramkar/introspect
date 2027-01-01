@@ -20,8 +20,8 @@ tutor_notes: >-
   its scope was wide enough, and here it's the other way round. Ask the learner to keep two things
   apart: what the gardener may do, and what this token may do. Don't name the answer first.
 prompt_markdown: >-
-  A botanical garden has an MCP server for its watering plan. All gardeners may read the plan and change
-  it. When a gardener signs in, the garden's app asks for an access token with few rights: `aud` is this
+  A city park has an MCP server for its watering plan. All gardeners may read the plan and change
+  it. When a gardener signs in, the park's app asks for an access token with few rights: `aud` is this
   server, and `scope` is `plan:read`. All morning he reads the plan. At noon he wants to change it for
   tonight, and the server answers with a 403. What should the app do?
 options:

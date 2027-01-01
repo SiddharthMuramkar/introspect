@@ -16,7 +16,7 @@ source_refs:
     ref_value: "platform/mcp-connector"
     scope_constraint: standard
 tutor_notes: >
-  The account can only read already, so the print shop's answer changes nothing here. The harm is
+  The account can only read already, so the tea shop's answer changes nothing here. The harm is
   in the reading. Ask which data one call can reach.
 prompt_markdown: >-
   A caravan park's agent tells guests how long their place is booked. It has one tool,

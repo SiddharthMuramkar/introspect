@@ -68,9 +68,9 @@ stages:
 
   - stage_id: stage_large_result
     beat_id: beat_3_what_fills_context
-    title: "Decision 2: The bowling alley"
+    title: "Decision 2: The farm shop"
     prompt_markdown: >
-      A bowling alley's owner asks Claude a new question every week. Today it is the income of last
+      A farm shop's owner asks Claude a new question every week. Today it is the income of last
       year. The tool `get_sales` returns 4,000 rows, one for each sale. They take up a lot of the
       window, and Claude needs one number from them. What do you change?
     context_note: "Ask of each choice: is the number right, and what does it cost to get it?"

@@ -18,7 +18,7 @@ tutor_notes: >
   The tool list has one tool already, so a shorter list isn't the answer. Ask who carries out the
   query, and what that system allows.
 prompt_markdown: >-
-  A print shop's agent tells customers where their order is. It has one tool, `run_query`, which
+  A tea shop's agent tells customers where their order is. It has one tool, `run_query`, which
   sends a database query from Claude to the order database. The tool signs in with the account of
   the back office, which can also change and delete orders. In a test, a customer's message made
   Claude delete an order. Which change stops this for every message?

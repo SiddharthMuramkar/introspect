@@ -135,16 +135,16 @@ teaching_beats:
     learner:
       title: "Keep the key where Claude can't read it"
       explain: |
-        An agent with a shell can print its environment variables, so Claude can read a key in there. The exam says *credential exposure*: someone who shouldn't can read a key.
+        An agent with a shell can print its environment variables, so Claude can read a key there. The exam says *credential exposure*: someone who shouldn't can read a key.
 
         Two places hide a key from Claude:
 
-        - **A tool that your app runs.** Claude writes the call, and your app adds the key.
-        - **A gateway** (or *proxy*): a server that all outgoing calls pass through. It adds the key.
+        - **A tool that your app runs**, apart from the agent. Claude writes the call, and your app adds the key.
+        - **A gateway** (or *proxy*) that all outgoing calls pass through. It adds the key.
 
         To call Claude itself, your app may need no stored key. With **Workload Identity Federation**, it proves who it is and gets a pass that soon expires. A leftover `ANTHROPIC_API_KEY` wins over it, without a warning.
 
-        Other services want a key. Is a hidden key also a safe key?
+        Other services want a key. Is a hidden key also safe?
       try_it: "A bowling club's assistant books lanes and reads emails. Two hold a hidden order. Guess, click **Run**, then change one setting at a time until all four rows go right."
       opener: "The key sits in the agent's shell, and it may do everything. Which of the four rows worries you most?"
       starters:

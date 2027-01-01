@@ -27,7 +27,7 @@ options:
   - option_id: opt_wkex2s2c
     label: "Give the key only the rights that this job needs"
   - option_id: opt_kx8ykgcf
-    label: "Keep the key only in a gateway, which adds it to the agent's calls"
+    label: "Move the key to a gateway that all calls pass through"
   - option_id: opt_gw5583rs
     label: "Replace the key with a new one every night"
   - option_id: opt_gcgvcsax
