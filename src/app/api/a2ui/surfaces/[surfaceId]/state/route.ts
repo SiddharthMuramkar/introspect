@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isGuestAllowedLessonId } from '@/lib/auth/guest';
+import { resolveGuestLessonEligibility } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { examOfId } from '@/lib/content/exam-registry';
@@ -27,6 +27,10 @@ import {
 } from '@/lib/a2ui/shared-lesson-projection';
 import { patchProductionSurfaceWithRevision } from '@/lib/a2ui/surface-store';
 import { getServerClock } from '@/lib/testing/adapters';
+import {
+  buildRequestAssessmentLockPayload,
+  extractBodyLockHints,
+} from '@/lib/assessments/lock-error-context';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -85,7 +89,15 @@ export async function PATCH(
     }
     const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
     if (!lockCheck.ok) {
-      return NextResponse.json(lockCheck.payload, { status: 403 });
+      const hints = await extractBodyLockHints(request);
+      const payload = await buildRequestAssessmentLockPayload({
+        learner,
+        request,
+        activeAttempt: lockCheck.activeAttempt,
+        explicitExam: hints.exam,
+        sessionId: hints.sessionId,
+      });
+      return NextResponse.json(payload, { status: 403 });
     }
   } catch (err) {
     if (isNeonOutageError(err)) {
@@ -148,8 +160,7 @@ export async function PATCH(
   }
   if (
     !prodSession ||
-    (learner.isGuest &&
-      (prodSession.sessionKind !== 'lesson' || !isGuestAllowedLessonId(prodSession.lessonId)))
+    (learner.isGuest && (prodSession.sessionKind !== 'lesson' || !prodSession.lessonId))
   ) {
     return NextResponse.json({ error: 'Session not found' }, { status: 404 });
   }
@@ -162,16 +173,29 @@ export async function PATCH(
         if (!prodSession.lessonId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });
         }
-        const examCtx = await requireExam(
-          learner,
-          { lessonId: prodSession.lessonId, exam: requestedExam },
-          pool,
-          { request }
-        );
-        if (!examCtx) {
-          return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+        if (learner.isGuest) {
+          const eligibility = await resolveGuestLessonEligibility({
+            lessonId: prodSession.lessonId,
+            requestedExam,
+            db: pool,
+            options: { request },
+          });
+          if (!eligibility.eligible) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
+          resolvedLessonExamCtx = eligibility.exam;
+        } else {
+          const examCtx = await requireExam(
+            learner,
+            { lessonId: prodSession.lessonId, exam: requestedExam },
+            pool,
+            { request }
+          );
+          if (!examCtx) {
+            return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+          }
+          resolvedLessonExamCtx = examCtx;
         }
-        resolvedLessonExamCtx = examCtx;
       } else if (prodSession.sessionKind === 'debrief') {
         if (!prodSession.attemptId) {
           return NextResponse.json({ error: 'Session not found' }, { status: 404 });

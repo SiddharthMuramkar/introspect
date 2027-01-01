@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ExamCode } from '../src/lib/content/exam-registry';
 import type { CitationRecord, RpcFn, WidgetKind } from '../src/lib/contracts';
 import { formatMicrousdAsUsd } from '../src/lib/limits/pricing';
 import { DEFAULT_TUTOR_QUOTA_CONFIG } from '../src/lib/limits/quotas';
+import { UnregisteredEvalSetError, parseExamOption } from './lib/exam-cli';
 import {
   PreviewHttpClient,
   SecretScrubber,
@@ -680,6 +682,7 @@ export interface BenchmarkThresholdGate<T = number> {
 
 export interface PreviewBenchmarkReport {
   schemaVersion: '1.0';
+  exam?: ExamCode;
   generatedAt: string;
   baseUrl: string;
   passed: boolean;
@@ -735,6 +738,7 @@ export interface PreviewBenchmarkReport {
 
 export interface PreviewBenchmarkConfig {
   baseUrl: string;
+  exam?: string;
   primaryAuthHeader?: string;
   secondaryAuthHeader?: string;
   tertiaryAuthHeader?: string;
@@ -765,6 +769,7 @@ export function formatBenchmarkHelp(): string {
     '',
     'Options:',
     '  --base-url <url>            Target deployed Preview/Production URL (required)',
+    '  --exam <code>               Exam code to benchmark (default: ccar-f)',
     '  --out-json <path>           Write redacted machine-readable JSON report',
     '  --out-md <path>             Write redacted Markdown summary report',
     '  --idle-wake-seconds <sec>   Idle wake wait in seconds (minimum live duration: 305)',
@@ -804,6 +809,7 @@ export function formatBenchmarkHelp(): string {
 
 export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmarkConfig | { help: true } {
   let baseUrl = '';
+  let exam: ExamCode | undefined;
   let outJsonPath: string | undefined;
   let outMdPath: string | undefined;
   let idleWakeSeconds: number = BENCHMARK_THRESHOLDS.defaultIdleWakeSeconds;
@@ -834,6 +840,9 @@ export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmark
         return { help: true };
       case '--base-url':
         baseUrl = nextVal().replace(/\/+$/, '');
+        break;
+      case '--exam':
+        exam = parseExamOption(nextVal());
         break;
       case '--out-json':
         outJsonPath = nextVal();
@@ -884,6 +893,7 @@ export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmark
 
   return {
     baseUrl,
+    ...(exam ? { exam } : {}),
     outJsonPath,
     outMdPath,
     idleWakeSeconds,
@@ -901,6 +911,14 @@ export function parseBenchmarkCliArgs(argv: readonly string[]): PreviewBenchmark
 export async function runPreviewBenchmark(
   config: PreviewBenchmarkConfig
 ): Promise<PreviewBenchmarkOutcome> {
+  const exam = parseExamOption(config.exam);
+  if (exam !== 'ccar-f') {
+    throw new UnregisteredEvalSetError(
+      exam,
+      'preview benchmark',
+      'Only "ccar-f" currently has a registered 64-turn preview benchmark.'
+    );
+  }
   const scrubber = new SecretScrubber();
   const isLoopback = isLoopbackPreviewUrl(config.baseUrl);
   const idleWakeSeconds = config.idleWakeSeconds ?? BENCHMARK_THRESHOLDS.defaultIdleWakeSeconds;
@@ -919,6 +937,7 @@ export async function runPreviewBenchmark(
 
   const client = new PreviewHttpClient({
     baseUrl: config.baseUrl,
+    exam,
     auth: primaryAuth,
     scrubber,
     bypassToken: config.bypassToken,
@@ -939,6 +958,7 @@ export async function runPreviewBenchmark(
   const debriefClient = secondaryAuth
     ? new PreviewHttpClient({
         baseUrl: config.baseUrl,
+        exam,
         auth: secondaryAuth,
         scrubber,
         bypassToken: config.bypassToken,
@@ -948,6 +968,7 @@ export async function runPreviewBenchmark(
   const tertiaryClient = tertiaryAuth
     ? new PreviewHttpClient({
         baseUrl: config.baseUrl,
+        exam,
         auth: tertiaryAuth,
         scrubber,
         bypassToken: config.bypassToken,
@@ -971,6 +992,7 @@ export async function runPreviewBenchmark(
     const emptyStats = computeLatencyStats([]);
     const abortedReport: PreviewBenchmarkReport = {
       schemaVersion: '1.0',
+      exam,
       generatedAt: new Date().toISOString(),
       baseUrl: config.baseUrl,
       passed: false,
@@ -1117,7 +1139,13 @@ export async function runPreviewBenchmark(
       throw new Error('Harness credentials must authenticate as three distinct WorkOS learners.');
     }
   }
-  const discovered = discoverCourseTargets(homeRes.data);
+  const homeMocks = Array.isArray(homeRes.data?.mockExams) ? homeRes.data.mockExams : [];
+  const mocksFallback =
+    homeMocks.length === 0 ? (await client.getMocks()).data : null;
+  const discovered = discoverCourseTargets(homeRes.data, {
+    exam,
+    mocksData: mocksFallback,
+  });
   const lessonId = config.lessonId ?? discovered.lessonId;
   const topicTestFormId = config.topicTestFormId ?? discovered.topicTestFormId;
 
@@ -1271,7 +1299,9 @@ export async function runPreviewBenchmark(
       messages: [makeUserUiMessage(spec.prompt)],
     };
 
+    const sessionKind = spec.mode === 'lesson' ? 'lesson' : 'debrief';
     const parsed = await turnClient.streamTutorTurn(requestBody, {
+      sessionKind,
       knownCreateSurfaceById: surfaceCache,
     });
 
@@ -1364,7 +1394,7 @@ export async function runPreviewBenchmark(
     secretLeakCount += trialSecretLeaks.length;
 
     // Citation grounding
-    const citationCheck = verifyGroundedCitations(parsed.text, citeMap);
+    const citationCheck = verifyGroundedCitations(parsed.text, citeMap, exam);
     totalCitedCount += citationCheck.citedIndices.length;
     totalValidCitedCount += citationCheck.validCitedIndices.length;
     totalUnallowlistedUrlCount +=
@@ -1382,13 +1412,16 @@ export async function runPreviewBenchmark(
       );
       if (targetWidget) {
         const submissionId = `sub_bench_${spec.id}_${crypto.randomUUID().slice(0, 8)}`;
-        const rpcRes = await turnClient.callA2uiRpc({
-          sessionId: targetSessionId,
-          surfaceId: targetWidget.surfaceId,
-          submissionId,
-          fn: spec.followUpRpc,
-          args: buildDynamicRpcArgs(spec.followUpRpc, targetWidget),
-        });
+        const rpcRes = await turnClient.callA2uiRpc(
+          {
+            sessionId: targetSessionId,
+            surfaceId: targetWidget.surfaceId,
+            submissionId,
+            fn: spec.followUpRpc,
+            args: buildDynamicRpcArgs(spec.followUpRpc, targetWidget),
+          },
+          { sessionKind }
+        );
         const measuredRpcMs =
           typeof rpcRes.data?.rpcMs === 'number' ? rpcRes.data.rpcMs : rpcRes.elapsedMs;
         rpcLatencySamples.push(measuredRpcMs);
@@ -1510,7 +1543,7 @@ export async function runPreviewBenchmark(
   const wakeCitations = new Map<number, CitationRecord>();
   mergeCitationsIntoMap(wakeCitations, wakeLesson.data?.citations);
   for (const part of wakeTurn.citationParts) mergeCitationsIntoMap(wakeCitations, part.citations);
-  const wakeCitationCheck = verifyGroundedCitations(wakeTurn.text, wakeCitations);
+  const wakeCitationCheck = verifyGroundedCitations(wakeTurn.text, wakeCitations, exam);
   const postWakeTurnCompleted = isCompletedTutorStream(wakeTurn);
   const postWakeTurnCitationsGrounded =
     wakeCitationCheck.grounded && wakeCitationCheck.validCitedIndices.length > 0;
@@ -1701,6 +1734,7 @@ export async function runPreviewBenchmark(
 
   const report: PreviewBenchmarkReport = {
     schemaVersion: '1.0',
+    exam,
     generatedAt: new Date().toISOString(),
     baseUrl: config.baseUrl,
     passed,
@@ -1772,6 +1806,7 @@ export function renderBenchmarkMarkdown(report: PreviewBenchmarkReport): string 
     `# ${report.summary.totalTurns}-Turn LithosAI Benchmark & Idle-Wake Report — ${statusBadge}`,
     '',
     `- **Target:** \`${report.baseUrl}\``,
+    `- **Exam:** \`${report.exam ?? 'ccar-f'}\``,
     `- **Generated:** \`${report.generatedAt}\``,
     `- **Turns Executed:** \`${report.summary.totalTurns}\` (lesson: ${report.summary.turnsByMode.lesson}, debrief: ${report.summary.turnsByMode.debrief}, drill: ${report.summary.turnsByMode.drill})`,
     '',

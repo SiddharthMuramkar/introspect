@@ -4,6 +4,7 @@
  */
 import type { UIMessage } from 'ai';
 import type { ActiveAssessmentAttemptSummary } from '@/lib/assessments/types';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import type {
   CitationRecord,
   DataA2uiPayload,
@@ -454,11 +455,21 @@ export function extractAssessmentLockFrom403(
 ): ActiveAssessmentAttemptSummary | null {
   if (!isRecord(body) || body.error !== 'assessment_lock_active') return null;
   if (typeof body.attemptId !== 'string' || typeof body.resumeUrl !== 'string') return null;
+  const examId =
+    typeof body.examId === 'string' && body.examId.trim().length > 0
+      ? (body.examId.trim() as ExamCode)
+      : undefined;
+  const examShortName =
+    typeof body.examShortName === 'string' && body.examShortName.trim().length > 0
+      ? body.examShortName.trim()
+      : undefined;
   return {
     attemptId: body.attemptId,
     formId: typeof body.formId === 'string' ? body.formId : '',
     formKind: body.formKind === 'mock_exam' ? 'mock_exam' : 'topic_test',
     topicId: typeof body.topicId === 'string' ? body.topicId : null,
+    ...(examId ? { examId } : {}),
+    ...(examShortName ? { examShortName } : {}),
     title: typeof body.title === 'string' ? body.title : 'Active assessment',
     resumeUrl: body.resumeUrl,
     startedAt: new Date().toISOString(),

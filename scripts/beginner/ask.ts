@@ -14,7 +14,9 @@ import type {
 import { listCitationRows, passagesOf } from '@/lib/db/tutor-sessions';
 import { auditTutorProseCitations } from '@/lib/lesson/citations';
 import { mintTestSessionToken, TEST_SESSION_COOKIE_NAME } from '@/lib/testing/adapters';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import { stripCode } from '../lib/eval-run';
+import { parseExamOption } from '../lib/exam-cli';
 import type { PlannedItem, PlannedVisit } from './plan';
 import type { RunItem, SavedSource } from './run-files';
 
@@ -25,6 +27,7 @@ const RUN_MAX_MS = 6 * 60 * 60 * 1000;
 export type PassageText = (chunkId: string) => string | undefined;
 
 export interface OpenVisit extends PlannedVisit {
+  exam: ExamCode;
   session: SessionStateResponse;
   headers: Record<string, string>;
 }
@@ -36,7 +39,11 @@ async function readSession(headers: Record<string, string>, query: string): Prom
 }
 
 /** Signs in a new test Learner, opens the Lesson and moves to the Step, as the browser does. */
-export async function openVisit(visit: PlannedVisit): Promise<OpenVisit> {
+export async function openVisit(
+  visit: PlannedVisit,
+  options: { exam?: string } = {}
+): Promise<OpenVisit> {
+  const exam = parseExamOption(options.exam);
   const label = visit.items[0].itemId;
   const token = mintTestSessionToken({ workosUserId: `beginner-${randomUUID()}`, ttlMs: RUN_MAX_MS });
   const headers = {
@@ -45,22 +52,28 @@ export async function openVisit(visit: PlannedVisit): Promise<OpenVisit> {
     'Content-Type': 'application/json',
   };
   const beatIndex = visit.step - 1;
-  let session = await readSession(headers, `lessonId=${visit.lessonId}`);
+  let session = await readSession(
+    headers,
+    `exam=${encodeURIComponent(exam)}&lessonId=${encodeURIComponent(visit.lessonId)}`
+  );
   if (beatIndex > 0) {
     const moved = await lessonProgress(new Request(`${APP_ORIGIN}/api/lesson/progress`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ sessionId: session.sessionId, action: 'go_to_beat', beatIndex }),
+      body: JSON.stringify({ exam, sessionId: session.sessionId, action: 'go_to_beat', beatIndex }),
     }));
     if (!moved.ok) throw new Error(`${label}: moving to Step ${visit.step} failed with ${moved.status}`);
   }
   // Reading the session again also repeats a source load that failed the first time.
-  session = await readSession(headers, `sessionId=${session.sessionId}`);
+  session = await readSession(
+    headers,
+    `exam=${encodeURIComponent(exam)}&sessionId=${encodeURIComponent(session.sessionId)}`
+  );
   if (session.progress?.currentBeatIndex !== beatIndex) {
     throw new Error(`${label}: opened Step ${(session.progress?.currentBeatIndex ?? -1) + 1}, not Step ${visit.step}`);
   }
   if (!session.citations.length) throw new Error(`${label}: the Step has no sources`);
-  return { ...visit, session, headers };
+  return { ...visit, exam, session, headers };
 }
 
 /** Sends one message to the Tutor and records what the Learner gets. Never throws. */
@@ -93,6 +106,7 @@ export async function askTutor(visit: OpenVisit, item: PlannedItem, passageText:
       method: 'POST',
       headers,
       body: JSON.stringify({
+        exam: visit.exam,
         sessionId: session.sessionId,
         logicalTurnId: `lt_${randomUUID()}`,
         beatIndex,

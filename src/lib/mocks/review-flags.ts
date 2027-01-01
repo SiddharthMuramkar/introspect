@@ -6,7 +6,12 @@ import {
   resolveExamContractForCourse,
   safeNormalizeExamCode,
 } from '@/lib/course/exam-meta';
-import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
+import { topicHref } from '@/lib/course/exam-urls';
+import {
+  UNAVAILABLE_EXAM_SKILL_LABEL,
+  isArchitectFoundationsExam,
+  sanitizeHumanTitle,
+} from '@/lib/course/learner-copy';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type {
   MockAttemptKind,
@@ -965,7 +970,10 @@ export async function getOpenReviewFlagsForLearner(
     return {
       taskStatementId: row.task_statement_id,
       taskStatementTitle:
-        row.task_statement_title ?? `Exam objective ${row.task_statement_id}`,
+        row.task_statement_title ??
+        (isArchitectFoundationsExam(normalizedExamId)
+          ? `Exam objective ${row.task_statement_id}`
+          : UNAVAILABLE_EXAM_SKILL_LABEL),
       ...(learnerLabel ? { learnerLabel } : {}),
       topicId: row.topic_id,
       topicTitle: sanitizeHumanTitle(row.topic_title, 'Topic', {
@@ -989,7 +997,7 @@ export async function getOpenReviewFlagsForLearner(
       sourceAttemptId: row.source_attempt_id,
       sourceStableFormId: row.source_stable_form_id,
       raisedAt: toIso(row.raised_at),
-      topicHref: `/topics/${encodeURIComponent(row.topic_id)}`,
+      topicHref: topicHref(row.topic_id),
     };
   });
 

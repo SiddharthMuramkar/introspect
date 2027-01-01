@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { CourseHomeAbandonControl } from '@/components/assessments/CourseHomeAbandonControl';
 import { ActiveMockCountdown } from '@/components/course/ActiveMockCountdown';
 import { CourseHomeSkipRecallControl } from '@/components/course/CourseHomeSkipRecallControl';
@@ -10,11 +10,15 @@ import {
   CourseCurriculumNavigator,
   type CurriculumDomainItem,
 } from '@/components/course/CourseCurriculumNavigator';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { mocksIndexHref } from '@/lib/course/exam-urls';
 import type {
   CourseHomeDTO,
   CourseHomeExamDomainDTO,
   CourseHomePrimaryActionDTO,
 } from '@/lib/course/home-service';
+import { formatActiveAttemptDisplayName } from '@/lib/course/learner-copy';
+import { numberToWord } from '@/lib/course/number-words';
 import {
   formatAccuracyPct,
   MASTERY_BAND_LABELS,
@@ -37,6 +41,8 @@ export interface CourseHomeViewProps {
   data: CourseHomeDTO;
   learnerEmail: string | null;
   examId?: string;
+  showExamParam?: boolean;
+  openExams?: readonly TopNavExamOption[];
 }
 
 function deriveRecallExamIdFromCourseHome(data: CourseHomeDTO): string {
@@ -219,41 +225,30 @@ function getDefaultPrimaryActionLabel(action: CourseHomePrimaryActionDTO): strin
   }
 }
 
-const COUNT_WORDS: Readonly<Record<number, string>> = {
-  1: 'One',
-  2: 'Two',
-  3: 'Three',
-  4: 'Four',
-  5: 'Five',
-  6: 'Six',
-  7: 'Seven',
-  8: 'Eight',
-  9: 'Nine',
-  10: 'Ten',
-};
-
 function formatMockExamsLead(count: number): string {
   if (count === 1) {
     return "One full-length practice exam, for when you've done the lessons";
   }
-  const word = COUNT_WORDS[count] ?? String(count);
+  const word = numberToWord(count, { capitalize: true });
   return `${word} full-length practice exams, for when you've done the lessons`;
 }
 
-const STUDY_LOOP_STEPS = [
-  {
-    number: '1',
-    text: 'Interactive lessons & hands-on labs with the Tutor',
-  },
-  {
-    number: '2',
-    text: 'Topic tests on your own (80% target)',
-  },
-  {
-    number: '3',
-    text: 'Full 60-question mock exams',
-  },
-] as const;
+function buildStudyLoopSteps(questionsPerMock: number) {
+  return [
+    {
+      number: '1',
+      text: 'Interactive lessons & hands-on labs with the Tutor',
+    },
+    {
+      number: '2',
+      text: 'Topic tests on your own (80% target)',
+    },
+    {
+      number: '3',
+      text: `Full ${questionsPerMock}-question mock exams`,
+    },
+  ] as const;
+}
 
 function formatTopicReviewFlagStatus(flags: readonly OpenReviewFlagDTO[]): string | null {
   const top = flags[0];
@@ -271,12 +266,44 @@ function formatTopicReviewFlagStatus(flags: readonly OpenReviewFlagDTO[]): strin
   return scorePart ? `Review suggested · ${scorePart}${suffix}` : `Review suggested${suffix}`;
 }
 
-export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewProps) {
+export function CourseHomeView({
+  data,
+  learnerEmail,
+  examId,
+  showExamParam = false,
+  openExams,
+}: CourseHomeViewProps) {
   const { primaryAction, examDomains, mockExams, totals, activeAttempt } = data;
   const resolvedExamId = normalizeRecallExamId(
     examId ?? deriveRecallExamIdFromCourseHome(data)
   );
+  const resolvedExamCode = resolvedExamId as ExamCode;
+  const effectiveShowExamParam = Boolean(showExamParam);
+  const openCourseCount = openExams?.length ?? 1;
+  const hasMultipleOpenCourses = openCourseCount >= 2;
+  const resolvedShortName =
+    data.course?.shortName?.trim() ||
+    openExams?.find((e) => e.examCode === resolvedExamCode)?.shortName?.trim() ||
+    null;
+  const onboardingHeading =
+    hasMultipleOpenCourses && resolvedShortName
+      ? `What's in ${resolvedShortName}`
+      : 'How this course works';
+  const areasHeading =
+    hasMultipleOpenCourses && resolvedShortName ? resolvedShortName : 'Your course';
+  const allMocksHref = mocksIndexHref({
+    exam: resolvedExamCode,
+    showExamParam: effectiveShowExamParam,
+  });
   const heroLabel = primaryAction.label?.trim() || getDefaultPrimaryActionLabel(primaryAction);
+  const heroHeadline =
+    primaryAction.kind === 'resume_attempt' && activeAttempt
+      ? formatActiveAttemptDisplayName({
+          activeAttempt: { ...activeAttempt, title: primaryAction.headline },
+          targetExamCode: resolvedExamCode,
+          openCourseCount,
+        })
+      : primaryAction.headline;
   const showActiveMockCountdown =
     primaryAction.kind === 'resume_attempt' &&
     activeAttempt?.formKind === 'mock_exam' &&
@@ -319,6 +346,7 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
     domainId: domain.domainId,
     title: domain.title,
     plainLine: domain.plainLine,
+    ...(domain.shortLabel ? { shortLabel: domain.shortLabel } : {}),
     weightPercent: domain.weightPercent,
     displayOrder: domain.displayOrder,
     hasPublishedContent: domain.hasPublishedContent,
@@ -331,6 +359,9 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
       topicId: topic.topicId,
       title: topic.title,
       href: topic.href,
+      ...(typeof topic.studyPosition === 'number' && typeof topic.studyTotal === 'number'
+        ? { studyPosition: topic.studyPosition, studyTotal: topic.studyTotal }
+        : {}),
       masteryBand: topic.mastery.band === 'not_started' ? null : topic.mastery.band,
       masteryLabel:
         topic.mastery.band === 'not_started'
@@ -359,6 +390,11 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
   }));
 
   const mockCount = mockExams.length;
+  const contractMockCount =
+    typeof data.course?.contractMockCount === 'number' && data.course.contractMockCount > 0
+      ? data.course.contractMockCount
+      : 0;
+  const displayMockCount = mockCount > 0 ? mockCount : contractMockCount;
 
   const displayMocks =
     mockCount > 0
@@ -373,15 +409,36 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
     );
   });
 
+  const contractMockQuestionCount =
+    typeof data.course?.questionsPerMock === 'number' &&
+    Number.isFinite(data.course.questionsPerMock) &&
+    data.course.questionsPerMock > 0
+      ? data.course.questionsPerMock
+      : 60;
+  const contractMockMinutes =
+    typeof data.course?.timeLimitMinutes === 'number' &&
+    Number.isFinite(data.course.timeLimitMinutes) &&
+    data.course.timeLimitMinutes > 0
+      ? data.course.timeLimitMinutes
+      : 120;
+  const isSingleCourseAfParity =
+    !hasMultipleOpenCourses && !effectiveShowExamParam && resolvedExamCode === 'ccar-f';
   const sampleMock = displayMocks[0];
   const mockQuestionCount =
-    sampleMock && Number.isFinite(sampleMock.itemCount) && sampleMock.itemCount > 0
+    isSingleCourseAfParity &&
+    sampleMock &&
+    Number.isFinite(sampleMock.itemCount) &&
+    sampleMock.itemCount > 0
       ? sampleMock.itemCount
-      : 60;
+      : contractMockQuestionCount;
   const mockMinutes =
-    sampleMock && Number.isFinite(sampleMock.timeLimitSeconds) && sampleMock.timeLimitSeconds > 0
+    isSingleCourseAfParity &&
+    sampleMock &&
+    Number.isFinite(sampleMock.timeLimitSeconds) &&
+    sampleMock.timeLimitSeconds > 0
       ? Math.round(sampleMock.timeLimitSeconds / 60)
-      : 120;
+      : contractMockMinutes;
+  const studyLoopSteps = buildStudyLoopSteps(contractMockQuestionCount);
 
   const showOnboardingSidebar =
     primaryAction.isBrandNewLearner &&
@@ -391,7 +448,12 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <TopNav learnerEmail={learnerEmail} />
+      <TopNav
+        learnerEmail={learnerEmail}
+        examCode={resolvedExamCode}
+        showExamParam={effectiveShowExamParam}
+        openExams={openExams}
+      />
 
       <main id="main-content" tabIndex={-1} className="page flex-1 py-3 sm:py-8 focus:outline-none">
         <section
@@ -418,7 +480,7 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
                 id="course-home-headline"
                 className="mt-2 font-display text-display text-balance break-words text-ink sm:mt-2.5"
               >
-                {primaryAction.headline}
+                {heroHeadline}
               </h1>
               <p
                 data-testid="course-home-primary-description"
@@ -457,6 +519,9 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
                   key={primaryAction.attemptId}
                   attemptId={primaryAction.attemptId}
                   learnerId={data.learnerId}
+                  activeAttempt={activeAttempt}
+                  targetExamCode={resolvedExamCode}
+                  openCourseCount={openCourseCount}
                 />
               )}
             </div>
@@ -467,10 +532,10 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
               data-testid="course-home-overview-card"
               className="flex flex-col gap-1.5 border-t border-line pt-2.5 sm:gap-3 sm:pt-5 lg:border-t-0 lg:border-l lg:border-line lg:pt-0.5 lg:pl-8"
             >
-              <p className="text-note font-semibold text-ink">How this course works</p>
+              <p className="text-note font-semibold text-ink">{onboardingHeading}</p>
 
               <ol className="space-y-1 sm:space-y-2">
-                {STUDY_LOOP_STEPS.map((step) => (
+                {studyLoopSteps.map((step) => (
                   <li
                     key={step.number}
                     className="flex items-baseline gap-2.5 text-note text-ink-muted"
@@ -494,18 +559,19 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
           defaultOpenDomainId={openDomainId}
           totalLessons={totals.publishedLessons}
           completedLessons={totals.completedLessons}
+          heading={areasHeading}
           nextStepTarget={nextStepTarget}
           activeAttemptFormId={activeTopicTestFormId}
         />
 
-        {mockCount > 0 && (
+        {displayMockCount > 0 && (
           <section
             aria-label="Mock exams"
             data-testid="mock-exams-summary"
             className="mt-3 overflow-hidden rounded-2xl border border-line bg-surface shadow-card sm:mt-8"
           >
             <Link
-              href="/mocks"
+              href={allMocksHref}
               data-testid="course-home-all-mocks-link"
               className={`group flex min-h-11 px-4 py-2.5 transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-5 ${
                 startedMocks.length > 0
@@ -518,10 +584,10 @@ export function CourseHomeView({ data, learnerEmail, examId }: CourseHomeViewPro
                   Mock exams
                 </span>
                 <span className="mt-0.5 block text-note leading-snug text-ink-muted sm:leading-normal">
-                  {formatMockExamsLead(mockCount)}
+                  {formatMockExamsLead(displayMockCount)}
                 </span>
                 <span className="mt-0.5 block text-note leading-snug text-ink-faint tabular-nums sm:leading-normal">
-                  {mockQuestionCount} questions · {mockMinutes} min
+                  {`${mockQuestionCount} questions · ${mockMinutes} min`}
                 </span>
               </span>
 

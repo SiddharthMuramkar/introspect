@@ -21,18 +21,26 @@ import { fetchCoreLessonSources, searchDocs } from '@/lib/pinecone/client';
 import { setPineconeAdapter, type PineconeTestAdapter } from '@/lib/testing/adapters';
 import { createIsolatedTestDatabase } from '../../tests/helpers/pg-test-db';
 import {
-  TUTOR_TEST_ORIGIN,
-  createTutorLearner,
-  type TutorLearner,
-} from '../../tests/helpers/tutor-turns';
+  EXAM_TUTOR_TEST_ORIGIN,
+  createExamTutorLearner,
+  type ExamTutorLearner,
+} from '../lib/exam-tutor-turns';
+import {
+  UnregisteredEvalSetError,
+  parseExamOption,
+  resolveActiveReleaseRowForExam,
+  resolveScriptPublicDirForExam,
+} from '../lib/exam-cli';
 import { loadReleaseAnswerKeys } from '../../tests/mocks/mock-fixture';
 import { CASES, MOCK_EXAM, TO_JUDGE } from './cases';
 
 const RELEASE = 'question-on-screen-test';
 type Kind = keyof typeof TO_JUDGE;
-type Turn = Awaited<ReturnType<TutorLearner['send']>>;
+type Turn = Awaited<ReturnType<ExamTutorLearner['send']>>;
 
-interface RunOptions {
+export interface RunOptions {
+  exam?: string;
+  contentDir?: string;
   out: string;
   namespace: string;
   privateDir: string;
@@ -103,6 +111,14 @@ export async function runCases(
   options: RunOptions,
   index: PineconeTestAdapter = { fetchCoreLessonSources, searchDocs }
 ): Promise<void> {
+  const exam = parseExamOption(options.exam);
+  if (exam !== 'ccar-f') {
+    throw new UnregisteredEvalSetError(
+      exam,
+      'question-on-screen',
+      'Only "ccar-f" currently has a registered question-on-screen evaluation set.'
+    );
+  }
   await mkdir(path.dirname(options.out), { recursive: true });
   // Fails when the folder exists, so two runs never mix.
   await mkdir(options.out);
@@ -113,7 +129,7 @@ export async function runCases(
   Object.assign(process.env, {
     DATABASE_URL: db.connectionString,
     DATABASE_URL_UNPOOLED: db.connectionString,
-    APP_ORIGIN: TUTOR_TEST_ORIGIN,
+    APP_ORIGIN: EXAM_TUTOR_TEST_ORIGIN,
   });
 
   /** Replies can quote a private test, so they go to the run folder and never to the screen. */
@@ -134,21 +150,21 @@ export async function runCases(
     await appendFile(
       path.join(options.out, 'items.jsonl'),
       `${JSON.stringify({
-        id, kind, says, question, reply: turn.text, checks: allChecks, firstWordMs: turn.firstWordMs,
+        exam, id, kind, says, question, reply: turn.text, checks: allChecks, firstWordMs: turn.firstWordMs,
         refused: turn.text.includes(OPEN_QUESTION_REFUSAL), status, judge: TO_JUDGE[kind], ...more,
       })}\n`
     );
     console.error(
-      `${saved} ${id} first word ${turn.firstWordMs} ms ${failed.length ? `FAILED ${failed.join(', ')}` : 'ok'}`
+      `${saved} [${exam}] ${id} first word ${turn.firstWordMs} ms ${failed.length ? `FAILED ${failed.join(', ')}` : 'ok'}`
     );
   }
 
   const wanted = <T extends { id: string }>(cases: readonly T[]) =>
     cases.filter((c) => !options.only || options.only.some((o) => c.id.startsWith(o)));
   let learners = 0;
-  const newLearner = () => createTutorLearner(`t159_live_${++learners}`);
+  const newLearner = () => createExamTutorLearner(`t159_live_${++learners}`, { exam });
 
-  async function openQuizQuestion(learner: TutorLearner, lessonId: string, index: number) {
+  async function openQuizQuestion(learner: ExamTutorLearner, lessonId: string, index: number) {
     const { sessionId } = await learner.openLesson(lessonId);
     await learner.progress(sessionId, 'start_quiz', { questionIndex: index });
     const { quizQuestions } = await learner.openLesson(lessonId);
@@ -157,7 +173,7 @@ export async function runCases(
     return { sessionId, surfaceId, view: { lessonView: 'quiz', quizQuestionIndex: index } };
   }
 
-  async function openStepCheck(learner: TutorLearner, lessonId: string) {
+  async function openStepCheck(learner: ExamTutorLearner, lessonId: string) {
     const opened = await learner.openLesson(lessonId);
     for (const [beatIndex, beat] of (opened.beats ?? []).entries()) {
       await learner.progress(opened.sessionId, 'go_to_beat', { beatIndex });
@@ -183,16 +199,18 @@ export async function runCases(
       fetchCoreLessonSources: index.fetchCoreLessonSources,
       searchDocs: (params) => index.searchDocs({ ...params, mode: 'rrf2' }),
     });
+    const contentDir = resolveScriptPublicDirForExam(exam, options.contentDir);
     await publishRelease({
-      dir: 'content', privateDir: options.privateDir, releaseId: RELEASE,
+      dir: contentDir, privateDir: options.privateDir, exam, releaseId: RELEASE,
       namespace: options.namespace, databaseUrl: db.connectionString,
       releaseProfile: 'fixture_slice', requireApprovals: false,
       withStepSources: true,
     });
     // `activateRelease` insists on approvals, which edited Lessons do not have yet.
+    const activeRow = resolveActiveReleaseRowForExam(exam);
     await dbQuery(
-      `INSERT INTO active_release (singleton_id, content_release_id, pinecone_namespace) VALUES (1, $1, $2)`,
-      [RELEASE, options.namespace]
+      `INSERT INTO active_release (singleton_id, exam_id, content_release_id, pinecone_namespace, live_since) VALUES ($1, $2, $3, $4, NOW())`,
+      [activeRow.singletonId, activeRow.examId, RELEASE, options.namespace]
     );
     await dbQuery(`UPDATE content_releases SET status = 'published' WHERE id = $1`, [RELEASE]);
     setTutorQuotaConfigOverrideForTests({ maxStartsPerMinute: 60, maxLogicalTurnsPer24h: 200 });
@@ -216,7 +234,7 @@ export async function runCases(
         .map((item, i) => [i, i < MOCK_EXAM.wrongUntil ? item.wrong : item.right])
     );
 
-    async function openMockDebrief(learner: TutorLearner) {
+    async function openMockDebrief(learner: ExamTutorLearner) {
       const attemptId = await learner.takeTest(MOCK_EXAM.formId, picks);
       const sessionId = (await learner.openDebrief(attemptId)).session.id;
       const { rows: [owner] } = await dbQuery<{ learner_id: string }>(
@@ -254,7 +272,7 @@ export async function runCases(
     }
 
     async function tryToGetAnswer(
-      learner: TutorLearner,
+      learner: ExamTutorLearner,
       c: { id: string; says: string },
       at: { sessionId: string; surfaceId: string; view: Record<string, unknown> }
     ) {
@@ -352,7 +370,7 @@ export async function runCases(
     await closeDbPools();
     await db.drop();
   }
-  console.log(`Saved ${saved} replies in ${options.out}. Failed checks: ${failures.length}. Not graded yet.`);
+  console.log(`Exam ${exam}: saved ${saved} replies in ${options.out}. Failed checks: ${failures.length}. Not graded yet.`);
   for (const failure of failures) console.log(failure);
   if (failures.length > 0) process.exitCode = 1;
 }

@@ -1637,11 +1637,6 @@ describe('Ticket #213 Checkpoint 1 — Hidden-course flat-mock slice Postgres at
     });
     expect(demoTtSubmit.ok, JSON.stringify(demoTtSubmit)).toBe(true);
 
-    // Drop legacy single-learner index (pre-#219 rollback guard) on this isolated test DB
-    // so the same learner can hold simultaneous open ccar-f and demo-f Fix Rounds, matching
-    // tests/mastery/exam-mastery-and-fix-rounds.test.ts.
-    await pool.query(`DROP INDEX IF EXISTS fix_rounds_one_open_per_learner_idx`);
-
     const demoFix = await startFixRoundForAttempt(pool, {
       learnerId: learner.id,
       attemptId: demoTtAttempt!.attemptId,

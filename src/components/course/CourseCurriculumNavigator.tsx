@@ -22,6 +22,8 @@ export interface CurriculumTopicItem {
   topicId: string;
   title: string;
   href: string;
+  studyPosition?: number;
+  studyTotal?: number;
   masteryBand: Exclude<MasteryBand, 'not_started'> | null;
   masteryLabel: string | null;
   reviewFlagStatus: string | null;
@@ -33,6 +35,7 @@ export interface CurriculumDomainItem {
   domainId: string;
   title: string;
   plainLine: string;
+  shortLabel?: string;
   weightPercent: number;
   displayOrder: number;
   hasPublishedContent: boolean;
@@ -49,6 +52,7 @@ export interface CourseCurriculumNavigatorProps {
   defaultOpenDomainId: string | null;
   totalLessons: number;
   completedLessons: number;
+  heading?: string;
   nextStepTarget?: { kind: 'lesson' | 'topic_test'; id: string } | null;
   activeAttemptFormId?: string | null;
 }
@@ -90,6 +94,7 @@ export function CourseCurriculumNavigator({
   defaultOpenDomainId,
   totalLessons,
   completedLessons,
+  heading = 'Your course',
   nextStepTarget = null,
   activeAttemptFormId = null,
 }: CourseCurriculumNavigatorProps) {
@@ -193,7 +198,7 @@ export function CourseCurriculumNavigator({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 id="exam-domains-heading" className="text-title text-ink">
-            Your course
+            {heading}
           </h2>
           {courseProgressLabel && (
             <p
@@ -267,7 +272,12 @@ export function CourseCurriculumNavigator({
             <div className="w-full min-w-0 overflow-x-auto">
               <div className="flex w-max min-w-full divide-x divide-line">
                 {examDomains.map((domain, index) => {
-                  const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
+                  const meta = getDomainTheme(
+                    domain.domainId,
+                    domain.displayOrder,
+                    index,
+                    domain.shortLabel
+                  );
                   const isFocused = focusedDomainId === domain.domainId;
 
                   return (
@@ -307,7 +317,12 @@ export function CourseCurriculumNavigator({
             style={{ gridTemplateColumns: proportionalColumns }}
           >
             {examDomains.map((domain, index) => {
-              const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
+              const meta = getDomainTheme(
+                domain.domainId,
+                domain.displayOrder,
+                index,
+                domain.shortLabel
+              );
               const isFocused = focusedDomainId === domain.domainId;
 
               return (
@@ -375,7 +390,12 @@ export function CourseCurriculumNavigator({
       <div className="mt-2.5 space-y-1.5 sm:mt-5 sm:space-y-2.5">
         {examDomains.map((domain, index) => {
           const isOpen = openDomainIds.has(domain.domainId);
-          const meta = getDomainTheme(domain.domainId, domain.displayOrder, index);
+          const meta = getDomainTheme(
+            domain.domainId,
+            domain.displayOrder,
+            index,
+            domain.shortLabel
+          );
           const { status } = domain;
           const topicCountLabel =
             domain.topics.length > 0
@@ -462,10 +482,20 @@ export function CourseCurriculumNavigator({
                   }`}
                 >
                   {domain.topics.map((topic) => {
-                    const topicCounts = formatTopicCountsLine(
+                    const baseCounts = formatTopicCountsLine(
                       topic.lessons.length,
                       topic.topicTests.length
                     );
+                    const hasStudyPosition =
+                      typeof topic.studyPosition === 'number' &&
+                      topic.studyPosition > 0 &&
+                      typeof topic.studyTotal === 'number' &&
+                      topic.studyTotal > 0;
+                    const topicCounts = hasStudyPosition
+                      ? baseCounts
+                        ? `Topic ${topic.studyPosition} of ${topic.studyTotal} · ${baseCounts}`
+                        : `Topic ${topic.studyPosition} of ${topic.studyTotal}`
+                      : baseCounts;
                     const masteryPillClass = getTopicMasteryPillClass(topic.masteryBand);
 
                     return (

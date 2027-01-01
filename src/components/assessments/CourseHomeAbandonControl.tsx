@@ -8,16 +8,26 @@ import {
   TEST_REQUEST_TIMEOUT_MS,
   fetchWithTimeout,
 } from '@/lib/assessments/offline-save';
+import {
+  formatCourseAbandonConfirmMessage,
+  type CrossExamActiveAttemptSource,
+} from '@/lib/course/learner-copy';
 import { extractClientErrorMessage } from '@/lib/http/client-error';
 
 export interface CourseHomeAbandonControlProps {
   attemptId: string;
   learnerId: string;
+  activeAttempt?: CrossExamActiveAttemptSource | null;
+  targetExamCode?: string | null;
+  openCourseCount?: number;
 }
 
 export function CourseHomeAbandonControl({
   attemptId,
   learnerId,
+  activeAttempt = null,
+  targetExamCode = null,
+  openCourseCount = 1,
 }: CourseHomeAbandonControlProps) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -119,8 +129,11 @@ export function CourseHomeAbandonControl({
           className="basis-full max-w-md border-l-2 border-warn py-1 pl-3"
         >
           <p className="text-ui text-ink-muted">
-            Abandoning ends this attempt immediately and unlocks the Tutor. No answers, history, or
-            progress will be saved.
+            {formatCourseAbandonConfirmMessage({
+              activeAttempt,
+              targetExamCode,
+              openCourseCount,
+            })}
           </p>
           {error && (
             <p role="alert" className="mt-2 text-note text-bad">

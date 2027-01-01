@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ExternalLink, X } from 'lucide-react';
 import { PlainMarkdown } from '@/components/assessments/PlainMarkdown';
 import { formatScenarioHeading } from '@/lib/assessments/scenario-labels';
-import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import { formatTaskStatementHeadingLabel } from '@/lib/course/learner-copy';
 import type { DebriefFocusedScenarioDTO, DebriefPreloadedItemDTO } from '@/lib/debrief/types';
 import { isAllowedOfficialUrl } from '@/lib/lesson/official-urls';
 import { FocusedItemPicks } from './FocusedItemPicks';
@@ -17,12 +17,18 @@ export function FocusedQuestion({
   collapsed,
   onToggle,
   onClear,
+  examId = null,
+  fallbackSkillTitle = null,
+  hideScenario = false,
 }: {
   item: DebriefPreloadedItemDTO;
   scenario: DebriefFocusedScenarioDTO | null;
   collapsed: boolean;
   onToggle: () => void;
   onClear: () => void;
+  examId?: string | null;
+  fallbackSkillTitle?: string | null;
+  hideScenario?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -44,6 +50,11 @@ export function FocusedQuestion({
   }, [collapsed]);
 
   const verifiedRefs = item.sourceRefs.filter((ref) => isAllowedOfficialUrl(ref.url));
+  const skillLabel = formatTaskStatementHeadingLabel({
+    examId,
+    taskStatementId: item.primaryTaskStatementId,
+    title: item.primaryTaskStatementTitle ?? fallbackSkillTitle,
+  });
 
   return (
     <div
@@ -54,9 +65,9 @@ export function FocusedQuestion({
       <div className="flex items-center justify-between gap-1.5">
         <p className="min-w-0 py-1 text-note font-medium text-ink-muted tabular-nums">
           <span className="text-ink">Question {item.questionNumber}</span>
-          {item.scenarioNumber ? ` · Scenario ${item.scenarioNumber}` : ''}
+          {!hideScenario && item.scenarioNumber ? ` · Scenario ${item.scenarioNumber}` : ''}
           {' · '}
-          {formatExamObjectiveLabel(item.primaryTaskStatementId)}
+          {skillLabel}
         </p>
         <div className="flex shrink-0">
           <button
@@ -112,7 +123,7 @@ export function FocusedQuestion({
 
               <FocusedItemStepLinks item={item} />
 
-              {scenario && (
+              {!hideScenario && scenario && (
                 <details data-testid="debrief-focused-scenario-context" className="group border-t border-line">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 py-1.5 text-ui font-medium text-ink [&::-webkit-details-marker]:hidden lg:min-h-10">
                     <span>{formatScenarioHeading(scenario.scenarioNumber, scenario.title)}</span>

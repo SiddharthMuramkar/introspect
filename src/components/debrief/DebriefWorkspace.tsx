@@ -25,7 +25,6 @@ import type {
   TurnSummaryDTO,
   WidgetActionEvent,
 } from '@/lib/contracts';
-import { formatScenarioHeading } from '@/lib/assessments/scenario-labels';
 import type {
   ActiveAssessmentAttemptSummary,
   AssessmentGateStatusDTO,
@@ -37,7 +36,14 @@ import {
   type DebriefSessionApiResponse,
   type DebriefSummaryDTO,
 } from '@/lib/debrief/types';
-import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  attemptCourseBackHref,
+  attemptDebriefHref,
+  attemptMocksBackHref,
+  attemptResultsHref,
+  signInHref,
+} from '@/lib/course/exam-urls';
 import { citedSources } from '@/lib/lesson/cited-sources';
 import { isBrowserDraftStorageLocked } from '@/lib/auth/client-storage';
 import { sourceName } from '@/lib/lesson/source-names';
@@ -85,7 +91,7 @@ import {
   WidgetCallbacksContext,
   type WidgetCallbacksValue,
 } from '@/components/a2ui/ccaf-catalog-react';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
@@ -112,13 +118,17 @@ import {
 } from '@/lib/tutor/scroll-helpers';
 import {
   buildCheckpointMessage,
+  buildDebriefStarterPrompts,
   buildDebriefTutorBody,
+  buildFocusedPrompt,
   buildSurfacePatchBody,
   buildSurfaceRpcBody,
   draftBaseFromSurface,
+  isFlatMockDebriefSummary,
   lastReplyId,
   missedCardMove,
   planDraftRestore,
+  resolveDebriefWorkspaceHeaderNote,
   shouldClearDraftAfterRpc,
   wasMessageSaved,
   type DraftBase,
@@ -188,20 +198,13 @@ function handleTabListKeyDown(e: React.KeyboardEvent<HTMLElement>) {
   tabs[next].click();
 }
 
-function buildFocusedPrompt(item: DebriefPreloadedItemDTO): string {
-  const scenarioPart = item.scenarioNumber ? ` in Scenario ${item.scenarioNumber}` : '';
-  if (!item.isCorrect) {
-    const pickText = item.selectedDisplayLetter
-      ? `option ${item.selectedDisplayLetter}`
-      : 'leaving it unanswered';
-    return `Walk me through Question ${item.questionNumber}${scenarioPart} (${formatExamObjectiveLabel(item.primaryTaskStatementId)}): why did ${pickText} miss the official rule, and can we do some extra practice?`;
-  }
-  return `Walk me through Question ${item.questionNumber}${scenarioPart} (${formatExamObjectiveLabel(item.primaryTaskStatementId)}) to confirm my reasoning and offer extra practice if useful.`;
-}
-
 export interface DebriefWorkspaceProps {
   attemptId: string;
   learnerEmail: string | null;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
+  isCourseOpen?: boolean;
+  openExams?: readonly TopNavExamOption[];
   initialFocusItemPosition?: number | null;
   stillWorkingDelayMs?: number;
 }
@@ -209,9 +212,30 @@ export interface DebriefWorkspaceProps {
 export function DebriefWorkspace({
   attemptId,
   learnerEmail,
+  examCode = null,
+  showExamParam = false,
+  isCourseOpen = true,
+  openExams,
   initialFocusItemPosition = null,
   stillWorkingDelayMs = 10_000,
 }: DebriefWorkspaceProps) {
+  const effectiveShowExamParam = Boolean(showExamParam && isCourseOpen && examCode);
+  const courseHref = examCode
+    ? attemptCourseBackHref({
+        exam: examCode,
+        showExamParam: Boolean(showExamParam),
+        isCourseOpen,
+      })
+    : '/course';
+  const mocksHref = examCode
+    ? attemptMocksBackHref({
+        exam: examCode,
+        showExamParam: Boolean(showExamParam),
+        isCourseOpen,
+      })
+    : '/mocks';
+  const resultsHref = attemptResultsHref(attemptId);
+  const debriefSignInHref = signInHref(attemptDebriefHref(attemptId));
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string>('');
@@ -453,8 +477,11 @@ export function DebriefWorkspace({
         if (!res.ok || stateRef.current.focusItemPosition !== move.to) return;
         const data = (await res.json()) as DebriefSessionApiResponse;
         if (stateRef.current.focusItemPosition !== move.to) return;
+        const responseIsFlatMock =
+          data.debriefSummary?.formKind === 'mock_exam' &&
+          (data.debriefSummary.mockSummary?.scenarioBreakdown.length ?? 0) === 0;
         setFocusedItem(data.focusedItem);
-        setFocusedScenario(data.focusedScenario ?? null);
+        setFocusedScenario(responseIsFlatMock ? null : (data.focusedScenario ?? null));
       } catch {
         // The reload after the reply brings the question.
       }
@@ -495,6 +522,14 @@ export function DebriefWorkspace({
         // The card changed while this response was on its way.
       } else if (data.focusedItem) {
         const position = data.focusedItem.itemPosition;
+        const responseExamId = data.debriefSummary?.examId ?? examCode ?? null;
+        const responseIsFlatMock =
+          data.debriefSummary?.formKind === 'mock_exam' &&
+          (data.debriefSummary.mockSummary?.scenarioBreakdown.length ?? 0) === 0;
+        const responseSkillTitle =
+          data.debriefSummary?.taskStatementBreakdown.find(
+            (row) => row.taskStatementId === data.focusedItem?.primaryTaskStatementId
+          )?.title ?? null;
         const missedMove =
           activeTurnRef.current && Boolean(data.session.runningTurn)
             ? null
@@ -506,14 +541,20 @@ export function DebriefWorkspace({
                 messages: data.messages ?? [],
               });
         setFocusedItem(data.focusedItem);
-        setFocusedScenario(data.focusedScenario ?? null);
+        setFocusedScenario(responseIsFlatMock ? null : (data.focusedScenario ?? null));
         setCardFocus(position, data.session.learnerId, data.messages ?? [], false);
         if (missedMove !== null) {
           void followTutorToQuestion(data.session.id, { from: position, to: missedMove });
         } else if (allowPrefillFocus && !prefilledInitialFocusRef.current) {
           prefilledInitialFocusRef.current = true;
           if (!restoredTypedDraft) {
-            applyPreparedPrompt(buildFocusedPrompt(data.focusedItem));
+            applyPreparedPrompt(
+              buildFocusedPrompt(data.focusedItem, {
+                examId: responseExamId,
+                fallbackSkillTitle: responseSkillTitle,
+                hideScenario: responseIsFlatMock,
+              })
+            );
           }
         }
       } else {
@@ -637,7 +678,7 @@ export function DebriefWorkspace({
         }
       }
     },
-    [attemptId, applyPreparedPrompt, followTutorToQuestion, setCardFocus]
+    [attemptId, applyPreparedPrompt, examCode, followTutorToQuestion, setCardFocus]
   );
 
   /** Resolves to `null` when the review could not be reloaded. Never rejects. */
@@ -663,7 +704,7 @@ export function DebriefWorkspace({
           ...(signal ? { signal } : {}),
         });
         if (res.status === 401) {
-          window.location.href = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}/debrief`)}`;
+          window.location.href = debriefSignInHref;
           return null;
         }
         if (!res.ok) return null;
@@ -675,7 +716,7 @@ export function DebriefWorkspace({
         return null;
       }
     },
-    [attemptId, hydrateFromDebriefResponse]
+    [debriefSignInHref, hydrateFromDebriefResponse]
   );
 
   const openOrResumeDebrief = useCallback(
@@ -710,7 +751,7 @@ export function DebriefWorkspace({
         });
 
         if (res.status === 401) {
-          window.location.href = `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}/debrief`)}`;
+          window.location.href = debriefSignInHref;
           return;
         }
 
@@ -772,6 +813,7 @@ export function DebriefWorkspace({
     },
     [
       attemptId,
+      debriefSignInHref,
       initialFocusItemPosition,
       hydrateFromDebriefResponse,
       refreshExistingDebrief,
@@ -2461,7 +2503,7 @@ export function DebriefWorkspace({
       onResetScenarioWalkthrough: handleResetScenario,
       onRefreshSurfaceState: handleRefreshSurfaceState,
       onClearSurfaceDraft: clearDraft,
-      signInHref: `/sign-in?returnTo=${encodeURIComponent(`/attempts/${attemptId}/debrief`)}`,
+      signInHref: debriefSignInHref,
       onAskTutorAboutElement: handleAskTutorAboutElement,
       onTriggerCheckpoint: handleTriggerCheckpoint,
       isTutorStreaming: isStreaming,
@@ -2470,7 +2512,7 @@ export function DebriefWorkspace({
       dirtyDraftOverlay,
     }),
     [
-      attemptId,
+      debriefSignInHref,
       handleDraftChange,
       handleRunSimulation,
       handleStepSimulation,
@@ -2527,49 +2569,23 @@ export function DebriefWorkspace({
   );
 
   const isMockExamDebrief = debriefSummary?.formKind === 'mock_exam';
+  const effectiveExamId = debriefSummary?.examId ?? examCode ?? null;
+  const isFlatMockExamDebrief = isFlatMockDebriefSummary(debriefSummary);
+  const focusedFallbackSkillTitle = focusedItem
+    ? (debriefSummary?.taskStatementBreakdown.find(
+        (row) => row.taskStatementId === focusedItem.primaryTaskStatementId
+      )?.title ?? null)
+    : null;
 
-  const starterPrompts = useMemo(() => {
-    if (focusedItem) {
-      return [
-        `Walk me through why the right answer works on Question ${focusedItem.questionNumber}.`,
-        `What rule should I remember for ${formatExamObjectiveLabel(focusedItem.primaryTaskStatementId)}?`,
-        `Give me a similar practice question for Question ${focusedItem.questionNumber}.`,
-      ];
-    }
-    if (debriefSummary?.overallScore.isPerfectScore) {
-      return [
-        'What rule should I remember for edge cases here?',
-        'Give me a similar practice question to stretch my understanding.',
-      ];
-    }
-    if (isMockExamDebrief) {
-      const firstWeakScenario = debriefSummary?.mockSummary?.scenarioBreakdown.find(
-        (sc) => sc.missed > 0
-      );
-      const scenarioPrompt = firstWeakScenario
-        ? `Walk me through what I missed in ${formatScenarioHeading(firstWeakScenario.scenarioNumber, firstWeakScenario.title)}.`
-        : 'Walk me through why the right answers work on my missed questions.';
-      return [
-        'Walk me through my biggest area to review first.',
-        scenarioPrompt,
-        'Give me a similar practice question on my weakest exam objective.',
-      ];
-    }
-    const topicSubject = debriefSummary?.topicTitle;
-    return [
-      'Walk me through why the right answer works on my missed questions.',
-      topicSubject
-        ? `What rules should I remember for ${topicSubject}?`
-        : 'What rule should I remember for this?',
-      'Give me a similar practice question on what I missed.',
-    ];
-  }, [
-    focusedItem,
-    debriefSummary?.overallScore.isPerfectScore,
-    debriefSummary?.mockSummary?.scenarioBreakdown,
-    debriefSummary?.topicTitle,
-    isMockExamDebrief,
-  ]);
+  const starterPrompts = useMemo(
+    () =>
+      buildDebriefStarterPrompts({
+        focusedItem,
+        debriefSummary,
+        examId: effectiveExamId,
+      }),
+    [focusedItem, debriefSummary, effectiveExamId]
+  );
 
   const renderConflictBanner = (surfaceId: string) => {
     if (!draftConflicts[surfaceId]) return null;
@@ -2671,7 +2687,7 @@ export function DebriefWorkspace({
             <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
               <ol className="flex flex-wrap items-center gap-2">
                 <li>
-                  <Link href="/course" className="hover:text-ink hover:underline underline-offset-4">
+                  <Link href={courseHref} className="hover:text-ink hover:underline underline-offset-4">
                     Course
                   </Link>
                 </li>
@@ -2680,7 +2696,7 @@ export function DebriefWorkspace({
                     <li aria-hidden="true">/</li>
                     <li>
                       <Link
-                        href="/mocks"
+                        href={mocksHref}
                         className="hover:text-ink hover:underline underline-offset-4"
                       >
                         Mock exams
@@ -2705,7 +2721,7 @@ export function DebriefWorkspace({
                 <li aria-hidden="true">/</li>
                 <li>
                   <Link
-                    href={`/attempts/${encodeURIComponent(attemptId)}/results`}
+                    href={resultsHref}
                     data-testid="debrief-back-to-results"
                     className="hover:text-ink hover:underline underline-offset-4"
                   >
@@ -2728,7 +2744,7 @@ export function DebriefWorkspace({
                 data-testid="debrief-workspace-ungraded-note"
                 className="text-note text-ink-muted"
               >
-                {debriefSummary?.ungradedDrillsNote ?? 'Extra practice'}
+                {resolveDebriefWorkspaceHeaderNote(debriefSummary)}
               </p>
             </div>
           </header>
@@ -3174,7 +3190,10 @@ export function DebriefWorkspace({
             <FocusedQuestion
               key={focusedItem.itemPosition}
               item={focusedItem}
-              scenario={focusedScenario}
+              scenario={isFlatMockExamDebrief ? null : focusedScenario}
+              examId={effectiveExamId}
+              fallbackSkillTitle={focusedFallbackSkillTitle}
+              hideScenario={isFlatMockExamDebrief}
               collapsed={focusedItemCollapsed}
               onToggle={() => setFocusedItemCollapsed((prev) => !prev)}
               onClear={() => {
@@ -3365,7 +3384,12 @@ export function DebriefWorkspace({
         className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink"
       >
         <div className="shrink-0">
-          <TopNav learnerEmail={learnerEmail} />
+          <TopNav
+            learnerEmail={learnerEmail}
+            examCode={examCode}
+            showExamParam={effectiveShowExamParam}
+            openExams={openExams}
+          />
         </div>
 
         {/* Calm Cross-Tab Assessment Lock Banner */}
@@ -3374,6 +3398,8 @@ export function DebriefWorkspace({
             lock={assessmentLock}
             checking={checkingLock}
             onCheckAgain={() => void checkAssessmentLockStatus()}
+            pageExamCode={examCode}
+            openCourseCount={openExams?.length ?? 1}
           />
         )}
 
@@ -3459,7 +3485,7 @@ export function DebriefWorkspace({
                     Try again
                   </button>
                   <Link
-                    href={`/attempts/${encodeURIComponent(attemptId)}/results`}
+                    href={resultsHref}
                     className="btn-quiet min-h-11 lg:min-h-10"
                   >
                     Back to results
@@ -3481,7 +3507,7 @@ export function DebriefWorkspace({
                     Resume active attempt
                   </Link>
                   <Link
-                    href={`/attempts/${encodeURIComponent(attemptId)}/results`}
+                    href={resultsHref}
                     className="btn-quiet min-h-11 lg:min-h-10"
                   >
                     Back to results

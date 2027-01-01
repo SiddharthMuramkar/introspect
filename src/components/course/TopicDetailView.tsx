@@ -1,11 +1,16 @@
 import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { TopicContentList } from '@/components/course/TopicContentList';
+import type { ExamCode } from '@/lib/content/exam-registry';
 import { getDomainTheme } from '@/lib/course/domain-theme';
+import { attemptResultsHref, courseHomeHref } from '@/lib/course/exam-urls';
 import type { TopicDetailDTO } from '@/lib/course/home-service';
-import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import {
+  formatCrossExamResumeButtonLabel,
+  formatExamObjectiveLabel,
+} from '@/lib/course/learner-copy';
 import {
   formatAccuracyPct,
   MASTERY_BAND_LABELS,
@@ -15,6 +20,9 @@ import {
 export interface TopicDetailViewProps {
   detail: TopicDetailDTO;
   learnerEmail: string | null;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
+  openExams?: readonly TopNavExamOption[];
 }
 
 function getTopicMasteryPillClass(band: MasteryBand): string {
@@ -119,7 +127,17 @@ export function formatTopicSummaryLine(params: {
   return '';
 }
 
-export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) {
+export function TopicDetailView({
+  detail,
+  learnerEmail,
+  examCode = null,
+  showExamParam = false,
+  openExams,
+}: TopicDetailViewProps) {
+  const effectiveShowExamParam = Boolean(showExamParam && examCode);
+  const courseHref = examCode
+    ? courseHomeHref({ exam: examCode, showExamParam: effectiveShowExamParam })
+    : '/course';
   const {
     examDomain,
     topic,
@@ -134,11 +152,26 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
     activeAttempt,
   } = detail;
 
-  const domainTheme = getDomainTheme(examDomain.domainId, examDomain.displayOrder);
+  const openCourseCount = openExams?.length ?? 1;
+  const isArchitectFoundations = !examCode || examCode === 'ccar-f';
+  const domainTheme = getDomainTheme(
+    examDomain.domainId,
+    examDomain.displayOrder,
+    0,
+    examDomain.shortLabel
+  );
   const areaLabel =
     domainTheme.shortLabel !== `Area ${domainTheme.areaIndex}`
       ? `Area ${domainTheme.areaIndex} · ${domainTheme.shortLabel}`
       : `Area ${domainTheme.areaIndex}`;
+  const primaryCtaLabel =
+    primaryAction.kind === 'resume_attempt' && activeAttempt
+      ? formatCrossExamResumeButtonLabel({
+          activeAttempt,
+          targetExamCode: examCode ?? 'ccar-f',
+          openCourseCount,
+        })
+      : primaryAction.ctaLabel;
 
   const summaryBase = formatTopicSummaryLine({
     totalLessons: progressSummary.totalLessons,
@@ -194,7 +227,12 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <TopNav learnerEmail={learnerEmail} />
+      <TopNav
+        learnerEmail={learnerEmail}
+        examCode={examCode}
+        showExamParam={effectiveShowExamParam}
+        openExams={openExams}
+      />
 
       <main id="main-content" tabIndex={-1} className="page flex-1 py-5 sm:py-8 focus:outline-none">
         {/* 1. Breadcrumb: Course / <Topic title> */}
@@ -202,7 +240,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
           <ol className="flex flex-wrap items-center gap-2">
             <li>
               <Link
-                href="/course"
+                href={courseHref}
                 className="inline-flex min-h-11 min-w-11 items-center py-1 text-ink-muted transition-colors hover:text-ink hover:underline underline-offset-4 sm:min-h-10 sm:min-w-10"
               >
                 Course
@@ -278,7 +316,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
               data-testid="topic-primary-cta"
               className="btn-primary btn-lg max-w-full shrink whitespace-normal text-center"
             >
-              {primaryAction.ctaLabel}
+              {primaryCtaLabel}
             </Link>
             {primaryAction.secondaryAction ? (
               <Link
@@ -350,9 +388,20 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                     data-testid={`topic-review-flag-row-${flag.taskStatementId}`}
                     className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
                   >
-                    <p className="min-w-0 text-ui text-ink break-words">
-                      {flag.taskStatementTitle}
-                    </p>
+                    {!isArchitectFoundations ? (
+                      <p className="min-w-0 text-ui text-ink-body break-words">
+                        <span className="font-medium text-ink">
+                          {flag.taskStatementTitle}
+                        </span>
+                        {flag.learnerLabel?.trim()
+                          ? ` — ${flag.learnerLabel.trim()}`
+                          : null}
+                      </p>
+                    ) : (
+                      <p className="min-w-0 text-ui text-ink break-words">
+                        {flag.taskStatementTitle}
+                      </p>
+                    )}
                     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-note tabular-nums">
                       {scoreLabel && (
                         <span
@@ -363,7 +412,7 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                       )}
                       {flag.sourceAttemptId && (
                         <Link
-                          href={`/attempts/${encodeURIComponent(flag.sourceAttemptId)}/results`}
+                          href={attemptResultsHref(flag.sourceAttemptId)}
                           aria-label={`Mock exam results for ${flag.taskStatementTitle}`}
                           className="btn-quiet min-h-11 text-note sm:min-h-10"
                         >
@@ -494,22 +543,25 @@ export function TopicDetailView({ detail, learnerEmail }: TopicDetailViewProps) 
                 />
               </summary>
               <ul className="space-y-2.5 border-t border-line px-5 py-4">
-                {taskStatements.map((ts) => (
-                  <li key={ts.taskStatementId} className="text-ui text-ink-body">
-                    {ts.learnerLabel ? (
-                      <>
-                        <span className="font-medium text-ink">{ts.title}</span> — {ts.learnerLabel}
-                      </>
-                    ) : (
-                      <>
-                        <span className="font-medium text-ink tabular-nums">
-                          {formatExamObjectiveLabel(ts.taskStatementId)}
-                        </span>{' '}
-                        — {ts.title}
-                      </>
-                    )}
-                  </li>
-                ))}
+                {taskStatements.map((ts) => {
+                  const plainLine = ts.learnerLabel?.trim();
+                  if (!isArchitectFoundations || plainLine) {
+                    return (
+                      <li key={ts.taskStatementId} className="text-ui text-ink-body">
+                        <span className="font-medium text-ink">{ts.title}</span>
+                        {plainLine ? ` — ${plainLine}` : null}
+                      </li>
+                    );
+                  }
+                  return (
+                    <li key={ts.taskStatementId} className="text-ui text-ink-body">
+                      <span className="font-medium text-ink tabular-nums">
+                        {formatExamObjectiveLabel(ts.taskStatementId)}
+                      </span>{' '}
+                      — {ts.title}
+                    </li>
+                  );
+                })}
               </ul>
             </details>
           </section>

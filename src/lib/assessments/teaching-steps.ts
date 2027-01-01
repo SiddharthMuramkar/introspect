@@ -1,3 +1,10 @@
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  lessonReturnToHref,
+  teachingStepHref,
+  type LessonLinkFrom,
+  type LessonReturnToOptions,
+} from '@/lib/course/exam-urls';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import type {
   AttemptResultsDTO,
@@ -46,8 +53,22 @@ export interface ItemTeachingStepPlan {
   sharedSteps: SharedTeachingStepReference[];
 }
 
-export function buildTeachingStepHref(lessonId: string, beatId: string): string {
-  return `/lessons/${encodeURIComponent(lessonId)}?beat=${encodeURIComponent(beatId)}`;
+export function buildTeachingStepHref(
+  lessonId: string,
+  beatId: string,
+  options?: {
+    readonly exam?: ExamCode | null;
+    readonly showExamParam?: boolean;
+    readonly isSharedLesson?: boolean;
+    readonly isCourseOpen?: boolean;
+    readonly from?: LessonLinkFrom | null;
+  }
+): string {
+  return teachingStepHref({
+    lessonId,
+    beatId,
+    ...options,
+  });
 }
 
 /** Formats 1-based step numbers into learner prose (`"Step 1"`, `"Steps 1 and 2"`, `"Steps 1, 2 and 3"`). */
@@ -164,7 +185,13 @@ export function resolveTeachingStepRefsFromCatalog(
   rawRefs: unknown,
   catalogByLessonId: ReadonlyMap<string, LessonTeachingCatalogEntry>,
   pinnedCatalogByLessonId?: ReadonlyMap<string, LessonTeachingCatalogEntry> | null,
-  options?: { includeDomainWeight?: boolean }
+  options?: {
+    includeDomainWeight?: boolean;
+    exam?: ExamCode | null;
+    showExamParam?: boolean;
+    isCourseOpen?: boolean;
+    sharedLessonIds?: ReadonlySet<string> | null;
+  }
 ): ResultsTeachingStepDTO[] {
   const parsed = extractRawTeachingStepRefs(rawRefs);
   if (parsed.length === 0) return [];
@@ -199,7 +226,14 @@ export function resolveTeachingStepRefsFromCatalog(
       beatIndex: targetBeat.beatIndex,
       stepNumber: targetBeat.beatIndex + 1,
       stepTitle: targetBeat.stepTitle,
-      href: buildTeachingStepHref(targetLesson.lessonId, targetBeat.beatId),
+      href: buildTeachingStepHref(targetLesson.lessonId, targetBeat.beatId, {
+        exam: options?.exam,
+        showExamParam: options?.showExamParam,
+        isSharedLesson: options?.sharedLessonIds
+          ? options.sharedLessonIds.has(targetLesson.lessonId)
+          : false,
+        isCourseOpen: options?.isCourseOpen,
+      }),
       ...(includeDomainWeight &&
       typeof targetLesson.domainWeightPercent === 'number' &&
       targetLesson.domainWeightPercent > 0
@@ -494,26 +528,9 @@ export function parseLessonDeepLinkSearchParams(
 /** The Lesson address to return to after sign-in, with the linked step or quiz question kept. */
 export function buildLessonReturnTo(
   lessonId: string,
-  link: {
-    initialBeatId: string | null;
-    initialStepNumber: number | null;
-    initialView?: 'quiz' | 'complete' | null;
-    initialQuizQuestionNumber?: number | null;
-  }
+  link: LessonReturnToOptions
 ): string {
-  const params = new URLSearchParams();
-  if (link.initialView === 'quiz' || link.initialView === 'complete') {
-    params.set('view', link.initialView);
-    if (link.initialView === 'quiz' && link.initialQuizQuestionNumber !== null && link.initialQuizQuestionNumber !== undefined) {
-      params.set('question', String(link.initialQuizQuestionNumber));
-    }
-  } else {
-    if (link.initialBeatId) params.set('beat', link.initialBeatId);
-    // `step` is also the fallback for a `beat` that no longer exists, so keep both
-    if (link.initialStepNumber !== null) params.set('step', String(link.initialStepNumber));
-  }
-  const query = params.toString();
-  return `/lessons/${encodeURIComponent(lessonId)}${query ? `?${query}` : ''}`;
+  return lessonReturnToHref(lessonId, link);
 }
 
 /**

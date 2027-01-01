@@ -31,6 +31,7 @@ const CANONICAL_REDIRECT_EXEMPT_ROUTES = new Set([
 ]);
 
 const GUEST_SESSION_COOKIE_NAME = 'introspect-guest-session';
+const CHOSEN_EXAM_COOKIE_NAME = 'introspect-exam';
 
 function generateCspNonce(): string {
   const bytes = new Uint8Array(16);
@@ -95,6 +96,7 @@ function shouldPreventCaching(request: NextRequest, sessionCookieName: string): 
   if (
     request.cookies.get(sessionCookieName)?.value ||
     request.cookies.get(GUEST_SESSION_COOKIE_NAME)?.value ||
+    request.cookies.get(CHOSEN_EXAM_COOKIE_NAME)?.value ||
     request.cookies.get(TEST_SESSION_COOKIE_NAME)?.value
   ) {
     return true;
@@ -221,6 +223,6 @@ export default async function proxy(request: NextRequest) {
 export const config = {
   // Public metadata files and exact health/cron endpoints need no session middleware.
   matcher: [
-    '/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|opengraph-image(?:\\.png)?$|manifest\\.webmanifest$|robots\\.txt$|sitemap\\.xml$|api/cron/prune-telemetry(?:/)?$|api/health(?:/)?$).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|opengraph-image$|manifest\\.webmanifest$|robots\\.txt$|sitemap\\.xml$|api/cron/prune-telemetry(?:/)?$|api/health(?:/)?$).*)',
   ],
 };

@@ -11,6 +11,7 @@ export interface MockDomainBreakdownRowDTO {
   domainId: string;
   code: string;
   title: string;
+  plainLine?: string | null;
   weightPercent: number;
   correct: number;
   total: number;
@@ -66,6 +67,9 @@ export interface MockResultMetadataDTO {
   isFirstAttempt: boolean;
   isPractice: boolean;
   autoSubmittedOnExpiry: boolean;
+  unscoredQuestions?: number;
+  questionsPerMock?: number;
+  examDomainCount?: number;
   domainBreakdown: MockDomainBreakdownRowDTO[];
   scenarioBreakdown: MockScenarioBreakdownRowDTO[];
   scenarios: AttemptScenarioDTO[];
@@ -134,6 +138,17 @@ export interface MockExamSummaryDTO {
   activeAttempt: ActiveAssessmentAttemptSummary | null;
 }
 
+export interface MockExamIndexExamDisplayDTO {
+  examCode: string;
+  shortName: string;
+  questionsPerMock: number;
+  timeLimitMinutes: number;
+  unscoredQuestions: number;
+  contractMockCount: number;
+  domainPlainLines: Record<string, string>;
+  domainShortLabels: Record<string, string>;
+}
+
 export interface MockExamIndexDTO {
   learnerId: string;
   contentReleaseId: string | null;
@@ -142,6 +157,7 @@ export interface MockExamIndexDTO {
   readinessGaps: MockReadinessGapDTO[];
   openReviewFlags: OpenReviewFlagDTO[];
   practicedScenarioArchetypes?: string[];
+  examDisplay?: MockExamIndexExamDisplayDTO;
   mocks: MockExamSummaryDTO[];
 }
 

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseFlags, writeFileAtomic } from '../lib/eval-run';
+import { UnregisteredEvalSetError, parseExamOption } from '../lib/exam-cli';
 import { answerMarkSummary, checkAnswerMarks, readAnswerMarks } from './answer-mark';
 import { GRADER_MODEL } from './claude-check';
 import { checkControl, CONTROLS, makeControl, type Control } from './controls';
@@ -51,6 +52,16 @@ export async function runGraderCli(argv: readonly string[], options: GraderCliOp
   if (modes.length !== 1) throw new Error(`Pass exactly one mode.\n${GRADER_USAGE}`);
   const [mode] = modes;
   const { values, runs } = parseArguments(argv);
+  if (values['--exam'] !== undefined) {
+    const exam = parseExamOption(values['--exam']);
+    if (exam !== 'ccar-f') {
+      throw new UnregisteredEvalSetError(
+        exam,
+        'beginner',
+        'Only "ccar-f" currently has a registered beginner evaluation set.'
+      );
+    }
+  }
   const refuse = (names: string[]) => {
     const extra = names.find((name) => values[name] !== undefined);
     if (extra) throw new Error(`${extra} does not go with ${mode}.`);
@@ -150,7 +161,7 @@ function parseArguments(argv: readonly string[]) {
   }
   const { values } = parseFlags(rest, {
     switches: [],
-    values: ['--grade', '--report', '--control', '--regrade', '--answer-marks', '--from', '--model', '--out', '--runs-dir', '--baseline', '--concurrency'],
+    values: ['--exam', '--grade', '--report', '--control', '--regrade', '--answer-marks', '--from', '--model', '--out', '--runs-dir', '--baseline', '--concurrency'],
   });
   return { values, runs };
 }

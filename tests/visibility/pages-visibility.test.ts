@@ -966,35 +966,47 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
   });
 
   describe('/ (HomePage)', () => {
-    it('renders single-course landing page unchanged for visitors and signed-in learners while checking openExams read-only for signed-in learners', async () => {
+    it('reads openExams once for visitors and signed-in learners, keeping single-course Home when Hidden 2nd Course is closed and showing both for preview learners', async () => {
       hoisted.currentLearner = null;
+      hoisted.activeReleaseQueries = 0;
       const visitorHtml = renderToStaticMarkup(await HomePage());
       expect(visitorHtml).toContain('Get ready for the Claude Certified Architect exam');
       expect(visitorHtml).toContain('href="/sign-in"');
-      expect(hoisted.activeReleaseQueries).toBe(0);
+      expect(visitorHtml).not.toContain('Pick your exam');
+      expect(hoisted.activeReleaseQueries).toBe(1);
 
       hoisted.currentLearner = ordinaryLearner;
+      hoisted.activeReleaseQueries = 0;
       const signedInHtml = renderToStaticMarkup(await HomePage());
       expect(signedInHtml).toContain('Get ready for the Claude Certified Architect exam');
       expect(signedInHtml).toContain('ordinary@partner.example');
+      expect(signedInHtml).not.toContain('Pick your exam');
+      expect(hoisted.activeReleaseQueries).toBe(1);
+
+      hoisted.currentLearner = previewLearner;
+      hoisted.activeReleaseQueries = 0;
+      const previewHtml = renderToStaticMarkup(await HomePage());
+      expect(previewHtml).toContain('Get ready for your Claude certification exam');
+      expect(previewHtml).toContain('Pick your exam');
+      expect(previewHtml).toContain('Claude Certified Demo – Foundations');
       expect(hoisted.activeReleaseQueries).toBe(1);
     });
   });
 
   describe('Multi-exam pages (/course, /course/overview, /mocks, /questions)', () => {
-    it('/course selects open ?exam=, ignores closed and unknown ?exam= identically, never uses chosen_exam_id, and queries active_release at most once', async () => {
-      // Omitted ?exam= defaults strictly to ccar-f even when previewLearner.chosenExamId === 'demo-f'
+    it('/course selects open ?exam=, falls back to open chosen_exam_id when ?exam= is omitted, ignores closed/unknown ?exam= identically, and queries active_release at most once', async () => {
+      // #220: Omitted ?exam= resolves to open chosen_exam_id ('demo-f') for previewLearner
       hoisted.currentLearner = previewLearner;
       hoisted.activeReleaseQueries = 0;
       const defaultHtml = renderToStaticMarkup(await CourseHomePage());
-      expect(defaultHtml).toContain(REL_CCARF);
+      expect(defaultHtml).toContain(REL_DEMOF);
       expect(hoisted.getCourseHomeForLearner).toHaveBeenLastCalledWith(
         expect.anything(),
         previewLearner.learnerId,
         expect.objectContaining({
           calendarCtx: null,
-          releaseId: REL_CCARF,
-          examCode: 'ccar-f',
+          releaseId: REL_DEMOF,
+          examCode: 'demo-f',
           viewer: previewLearner,
           requestedOpenExam: false,
           includeExamParam: true,
@@ -1002,7 +1014,15 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       );
       expect(hoisted.activeReleaseQueries).toBe(1);
 
+      // Ordinary learner whose chosen_exam_id ('demo-f') is closed falls back to ccar-f without writing chosen_exam_id
+      hoisted.currentLearner = ordinaryLearner;
+      hoisted.activeReleaseQueries = 0;
+      const ordinaryDefaultHtml = renderToStaticMarkup(await CourseHomePage());
+      expect(ordinaryDefaultHtml).toContain(REL_CCARF);
+      expect(hoisted.activeReleaseQueries).toBe(1);
+
       // Preview learner with explicit ?exam=demo-f opens hidden course
+      hoisted.currentLearner = previewLearner;
       const previewHiddenHtml = renderToStaticMarkup(
         await CourseHomePage({ searchParams: Promise.resolve({ exam: 'demo-f' }) })
       );
@@ -1062,21 +1082,21 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
         'ccar-f'
       );
 
-      // Preview learner with omitted ?exam= still defaults to ccar-f (never chosen_exam_id)
+      // #220: Preview learner with omitted ?exam= resolves to open chosen_exam_id ('demo-f')
       hoisted.currentLearner = previewLearner;
       await CourseOverviewPage();
       expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(
         expect.anything(),
-        REL_CCARF,
-        'ccar-f'
+        REL_DEMOF,
+        'demo-f'
       );
       expect(hoisted.getCourseHomeForLearner).toHaveBeenLastCalledWith(
         expect.anything(),
         previewLearner.learnerId,
         expect.objectContaining({
           calendarCtx: null,
-          releaseId: REL_CCARF,
-          examCode: 'ccar-f',
+          releaseId: REL_DEMOF,
+          examCode: 'demo-f',
           viewer: previewLearner,
           requestedOpenExam: false,
           includeExamParam: true,
@@ -1087,7 +1107,17 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
         })
       );
 
+      // Ordinary learner whose chosen_exam_id ('demo-f') is closed falls back to ccar-f
+      hoisted.currentLearner = ordinaryLearner;
+      await CourseOverviewPage();
+      expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(
+        expect.anything(),
+        REL_CCARF,
+        'ccar-f'
+      );
+
       // Preview learner with ?exam=demo-f opens hidden release
+      hoisted.currentLearner = previewLearner;
       await CourseOverviewPage({ searchParams: Promise.resolve({ exam: 'demo-f' }) });
       expect(hoisted.getCourseOutline).toHaveBeenLastCalledWith(
         expect.anything(),
@@ -1124,7 +1154,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       expect(hoisted.getGuideDifferences).toHaveBeenLastCalledWith(expect.anything(), REL_DEMOF);
     });
 
-    it('/mocks selects open ?exam=, ignores closed/unknown ?exam= identically, and defaults strictly to ccar-f', async () => {
+    it('/mocks selects open ?exam=, falls back to open chosen_exam_id, and ignores closed/unknown ?exam= identically', async () => {
       hoisted.currentLearner = ordinaryLearner;
 
       const closedHtml = renderToStaticMarkup(
@@ -1138,7 +1168,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
 
       hoisted.currentLearner = previewLearner;
       const defaultPreviewHtml = renderToStaticMarkup(await MockExamsIndexPage());
-      expect(defaultPreviewHtml).toContain(REL_CCARF);
+      expect(defaultPreviewHtml).toContain(REL_DEMOF);
 
       const hiddenPreviewHtml = renderToStaticMarkup(
         await MockExamsIndexPage({ searchParams: Promise.resolve({ exam: 'demo-f' }) })
@@ -1208,17 +1238,25 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
         viewer: previewLearner,
       });
 
-      // Existing (learner_id, todayLocalDate) row for closed or different exam -> service returns null -> redirects using ?exam= rule
+      // Existing (learner_id, todayLocalDate) row for closed or different exam -> service returns null -> redirects using #220 URL rule
+      // With 1 open Course (ordinaryLearner), even explicit ?exam=ccar-f redirects to bare /course
       hoisted.currentLearner = ordinaryLearner;
       hoisted.getOrCreateDailyRecallSession.mockResolvedValueOnce(null);
       await expect(
         RecallQuestionsPage({ searchParams: Promise.resolve({ exam: 'ccar-f' }) })
-      ).rejects.toMatchObject({ url: '/course?exam=ccar-f' });
+      ).rejects.toMatchObject({ url: '/course' });
 
       hoisted.getOrCreateDailyRecallSession.mockResolvedValueOnce(null);
       await expect(
         RecallQuestionsPage({ searchParams: Promise.resolve({}) })
       ).rejects.toMatchObject({ url: '/course' });
+
+      // With 2 open Courses (previewLearner), /questions redirects carry ?exam=<code>
+      hoisted.currentLearner = previewLearner;
+      hoisted.getOrCreateDailyRecallSession.mockResolvedValueOnce(null);
+      await expect(
+        RecallQuestionsPage({ searchParams: Promise.resolve({ exam: 'demo-f' }) })
+      ).rejects.toMatchObject({ url: '/course?exam=demo-f' });
     });
   });
 
@@ -1298,7 +1336,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
         params: Promise.resolve({ lessonId: HIDDEN_OWN_LESSON_ID }),
       });
       expect(previewOwnMeta).toEqual({
-        title: `Title:${HIDDEN_OWN_LESSON_ID}@${REL_DEMOF}`,
+        title: `Title:${HIDDEN_OWN_LESSON_ID}@${REL_DEMOF} · Demo – Foundations`,
       });
 
       const previewSharedMeta = await generateLessonMetadata({
@@ -1306,7 +1344,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
         searchParams: Promise.resolve({ exam: 'demo-f' }),
       });
       expect(previewSharedMeta).toEqual({
-        title: `Title:${SHARED_LESSON_ID}@${REL_DEMOF}`,
+        title: `Title:${SHARED_LESSON_ID}@${REL_DEMOF} · Demo – Foundations`,
       });
 
       // Empty-DB fallback: if active_release is completely empty, /lessons/[lessonId] does not 404
@@ -1376,7 +1414,7 @@ describe('Ticket #206 — Page visibility enforcement across all App Router page
       expect(previewHtml).toContain(`${HIDDEN_TOPIC_ID}:${REL_DEMOF}`);
       expect(
         await generateTopicMetadata({ params: Promise.resolve({ topicId: HIDDEN_TOPIC_ID }) })
-      ).toEqual({ title: 'Secret Hidden Demo Topic' });
+      ).toEqual({ title: 'Secret Hidden Demo Topic · Demo – Foundations' });
 
       // Existing topic not-found copy stays unchanged
       const nfHtml = renderToStaticMarkup(await TopicNotFoundPage());

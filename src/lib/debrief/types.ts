@@ -67,8 +67,12 @@ export interface DebriefSummaryItemChipDTO {
   questionNumber: number;
   itemId: string;
   primaryTaskStatementId: string;
+  primaryTaskStatementTitle?: string | null;
+  pickCount?: 2 | 3 | null;
   selectedDisplayLetter: DisplayLetter | null;
+  selectedDisplayLetters?: DisplayLetter[];
   correctDisplayLetter: DisplayLetter;
+  correctDisplayLetters?: DisplayLetter[];
   isCorrect: boolean;
   isUnanswered: boolean;
   flagged: boolean;
@@ -81,6 +85,7 @@ export interface DebriefSummaryItemChipDTO {
 export interface DebriefMockGapClusterTaskStatementDTO {
   taskStatementId: string;
   title: string;
+  learnerLabel?: string | null;
   domainId: string;
   domainCode: string;
   topicId: string | null;
@@ -180,6 +185,7 @@ export interface DebriefRecommendedStepDTO {
  */
 export interface DebriefSummaryDTO {
   attemptId: string;
+  examId?: ExamCode;
   formId: string;
   formKind: AssessmentFormKind;
   formTitle: string;
@@ -224,10 +230,15 @@ export interface DebriefPreloadedItemDTO {
   scenarioNumber?: number | null;
   scenarioTitle?: string | null;
   scenarioArchetype?: string | null;
+  pickCount?: 2 | 3 | null;
   selectedOptionId: string | null;
+  selectedOptionIds?: string[] | null;
   selectedDisplayLetter: DisplayLetter | null;
+  selectedDisplayLetters?: DisplayLetter[];
   correctOptionId: string;
+  correctOptionIds?: string[] | null;
   correctDisplayLetter: DisplayLetter;
+  correctDisplayLetters?: DisplayLetter[];
   isCorrect: boolean;
   isUnanswered: boolean;
   flagged: boolean;
@@ -250,11 +261,25 @@ export function toDebriefPreloadedItem(
     primaryTaskStatementTitle?: string | null;
   }
 ): DebriefPreloadedItemDTO {
+  const rawSkillTitle =
+    options?.primaryTaskStatementTitle ?? item.primaryTaskStatementTitle ?? null;
   const cleanSkillTitle =
-    typeof options?.primaryTaskStatementTitle === 'string' &&
-    options.primaryTaskStatementTitle.trim().length > 0
-      ? options.primaryTaskStatementTitle.trim()
+    typeof rawSkillTitle === 'string' && rawSkillTitle.trim().length > 0
+      ? rawSkillTitle.trim()
       : null;
+  const pickCount = item.pickCount ?? null;
+  const selectedOptionIds = item.selectedOptionIds ?? null;
+  const correctOptionIds = item.correctOptionIds ?? null;
+  const selectedDisplayLetters =
+    item.selectedDisplayLetters !== undefined
+      ? [...item.selectedDisplayLetters]
+      : item.selectedDisplayLetter
+        ? [item.selectedDisplayLetter]
+        : [];
+  const correctDisplayLetters =
+    item.correctDisplayLetters !== undefined
+      ? [...item.correctDisplayLetters]
+      : [item.correctDisplayLetter];
 
   return {
     itemPosition: item.itemPosition,
@@ -274,10 +299,15 @@ export function toDebriefPreloadedItem(
           scenarioArchetype: scenarioInfo.scenarioArchetype,
         }
       : {}),
+    pickCount,
     selectedOptionId: item.selectedOptionId,
+    selectedOptionIds,
     selectedDisplayLetter: item.selectedDisplayLetter,
+    selectedDisplayLetters,
     correctOptionId: item.correctOptionId,
+    correctOptionIds,
     correctDisplayLetter: item.correctDisplayLetter,
+    correctDisplayLetters,
     isCorrect: item.isCorrect,
     isUnanswered: item.isUnanswered,
     flagged: item.flagged,

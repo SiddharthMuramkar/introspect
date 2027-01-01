@@ -1,8 +1,8 @@
 # Look lock and screenshot checks
 
-The look lock protects the finished interface against accidental visual regressions. CI takes **132 screenshots** (defined in `LOOK_LOCK_SCREENSHOT_NAMES` in `src/lib/look-lock/manifest.ts`) at both laptop sizes (**1512×850** and **1728×990**, **264 PNGs** total) inside the pinned Linux `amd64` Playwright container image (`mcr.microsoft.com/playwright:v1.66.1-noble`), compares every pixel with **zero tolerance**, and verifies every design token, shared class style, layout width, and outside-token usage count.
+The look lock protects the finished interface against accidental visual regressions. CI takes every canonical screenshot listed in `LOOK_LOCK_SCREENSHOT_NAMES` (`src/lib/look-lock/manifest.ts`) at both laptop sizes (**1512×850** and **1728×990**) inside the pinned Linux `amd64` Playwright container image (`mcr.microsoft.com/playwright:v1.66.1-noble`), compares every pixel with **zero tolerance**, and verifies every design token, shared class style, layout width, and outside-token usage count.
 
-All screenshots use an isolated, invented sample Course in `content/fixtures/look-lock/` so real Lessons can be reworded without breaking any picture.
+Phase 1 runs against an isolated, invented single-course sample in `content/fixtures/look-lock/` (after clearing any non-`ccar-f` `active_release` rows) so real Lessons can be reworded without breaking any single-course picture. Phase 2 publishes and activates the test-only `demo-f` fixture (`content/fixtures/demo-f/`) on row `90` with `live_since` set to the fixed look-lock timestamp to lock all 14 multi-exam captures listed in `LOOK_LOCK_PHASE2_SCREENSHOT_NAMES` (`src/lib/look-lock/manifest.ts`) across Home, `#account-menu`, Course, Mock Exams, About, flat Mock Exam, and multiple-response screens, then deletes `demo-f`'s `active_release` row in `finally`.
 
 ## Run locally
 

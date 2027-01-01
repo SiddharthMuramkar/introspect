@@ -1,5 +1,14 @@
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  courseHomeHref,
+  lessonHref,
+  questionsHref,
+  shouldCarryLessonExamParam,
+  shouldShowExamParam,
+} from '@/lib/course/exam-urls';
+
 /**
- * Client-safe recall URL helpers (#209).
+ * Client-safe recall URL helpers wired through `src/lib/course/exam-urls.ts` (#220).
  *
  * Intentionally keeps ZERO runtime imports of server-only exam modules
  * (`exam-contracts`, `exam-registry`, `exam-visibility`, `schemas`) so `'use client'`
@@ -18,12 +27,15 @@ export function normalizeRecallExamId(raw?: string | null): string {
 export interface RecallStepHrefOptions {
   readonly examId?: string | null;
   readonly openExamCount?: number;
+  readonly isSharedLesson?: boolean;
+  readonly isCourseOpen?: boolean;
 }
 
 /**
- * Rule A: Rebuilds a Step link from `lessonId`, `beatId`, row `exam_id`, and `openExams(viewer).length`.
- * - Bare `/lessons/<id>?beat=<beat>&from=questions` when `openExamCount < 2` and `examId === 'ccar-f'`.
- * - Appends `&exam=<examId>` when `openExamCount >= 2` or `examId !== 'ccar-f'`.
+ * Rebuilds a Step link from `lessonId`, `beatId`, row `exam_id` (legacy rows default
+ * to `'ccar-f'`), and `shouldShowExamParam(openExamCount)` (`openExamCount >= 2`).
+ * - Bare `/lessons/<id>?beat=<beat>&from=questions` when `openExamCount < 2` (or closed course).
+ * - Appends `&exam=<examId>` when `openExamCount >= 2` (and `isSharedLesson !== false`).
  */
 export function buildRecallStepHref(
   lessonId: string,
@@ -31,9 +43,14 @@ export function buildRecallStepHref(
   options?: RecallStepHrefOptions
 ): string {
   const examId = normalizeRecallExamId(options?.examId);
-  const openExamCount = options?.openExamCount ?? 1;
-  const base = `/lessons/${encodeURIComponent(lessonId)}?beat=${encodeURIComponent(beatId)}&from=questions`;
-  if (openExamCount >= 2 || examId !== 'ccar-f') {
+  const showExamParam = shouldShowExamParam(options?.openExamCount ?? 1);
+  const base = lessonHref(lessonId, { beatId, from: 'questions' });
+  const carryExam = shouldCarryLessonExamParam({
+    showExamParam,
+    isSharedLesson: options?.isSharedLesson ?? true,
+    isCourseOpen: options?.isCourseOpen,
+  });
+  if (carryExam) {
     return `${base}&exam=${encodeURIComponent(examId)}`;
   }
   return base;
@@ -42,36 +59,32 @@ export function buildRecallStepHref(
 export interface RecallExamLinkOptions {
   readonly examId?: string | null;
   readonly openExamCount?: number;
+  /** Retained for caller compatibility; #220 strictly bases `?exam=` on `openExamCount >= 2`. */
   readonly requestedOpenExam?: boolean;
 }
 
 /**
- * Rule B: Shared `?exam=` rule for `applyRecallQuestions` `ctaHref`, recall `"Back to course"`
- * links, and empty/locked `/questions` redirects.
- * - Bare `/course` or `/questions` when 1 Course is open (`openExamCount < 2`), no open `?exam=`
- *   was requested, and `examId === 'ccar-f'`.
- * - Includes `?exam=<examId>` when 2+ Courses are open, an open `?exam=` was requested, or
- *   `examId !== 'ccar-f'`.
+ * Unified #220 `?exam=` rule for `applyRecallQuestions` `ctaHref`, recall `"Back to course"`
+ * links, and empty/locked `/questions` redirects:
+ * - Strictly `true` iff two or more Courses are open (`openExamCount >= 2`).
+ * - Always `false` with 1 open Course, even when `?exam=` was requested in the URL.
  */
 export function shouldIncludeRecallExamParam(options?: RecallExamLinkOptions): boolean {
-  const examId = normalizeRecallExamId(options?.examId);
-  const openExamCount = options?.openExamCount ?? 1;
-  const requestedOpenExam = options?.requestedOpenExam === true;
-  return openExamCount >= 2 || requestedOpenExam || examId !== 'ccar-f';
+  return shouldShowExamParam(options?.openExamCount ?? 1);
 }
 
 export function buildRecallCourseHref(options?: RecallExamLinkOptions): string {
-  const examId = normalizeRecallExamId(options?.examId);
-  if (shouldIncludeRecallExamParam(options)) {
-    return `/course?exam=${encodeURIComponent(examId)}`;
-  }
-  return '/course';
+  const examId = normalizeRecallExamId(options?.examId) as ExamCode;
+  return courseHomeHref({
+    exam: examId,
+    showExamParam: shouldIncludeRecallExamParam(options),
+  });
 }
 
 export function buildRecallQuestionsHref(options?: RecallExamLinkOptions): string {
-  const examId = normalizeRecallExamId(options?.examId);
-  if (shouldIncludeRecallExamParam(options)) {
-    return `/questions?exam=${encodeURIComponent(examId)}`;
-  }
-  return '/questions';
+  const examId = normalizeRecallExamId(options?.examId) as ExamCode;
+  return questionsHref({
+    exam: examId,
+    showExamParam: shouldIncludeRecallExamParam(options),
+  });
 }

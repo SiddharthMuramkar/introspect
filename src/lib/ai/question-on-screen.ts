@@ -1,5 +1,6 @@
 import { makeInlineSurfaceId, makeStageSurfaceId } from '@/lib/a2ui/ccaf-catalog-shared';
 import type { ProductionSurfaceRowInternal } from '@/lib/a2ui/surface-store';
+import { sortDisplayLetters } from '@/lib/assessments/multi-response';
 import type { LessonViewMode, PersistedSurfaceDTO, SurfaceProjection } from '@/lib/contracts';
 import type { LoadedDebriefSessionContext } from '@/lib/debrief';
 import { namedQuestionNumbers } from '@/lib/debrief/question-numbers';
@@ -171,6 +172,16 @@ export function withOpenedCheck(
 
 /** A test that was handed in has no open question: a blank counts as answered too. */
 export function questionFromAttempt(item: DebriefPreloadedItemDTO): QuestionOnScreen {
+  const isMultiResponse = typeof item.pickCount === 'number' && item.pickCount > 1;
+  const derivedCorrectLetters =
+    Array.isArray(item.correctDisplayLetters) && item.correctDisplayLetters.length > 0
+      ? sortDisplayLetters(item.correctDisplayLetters)
+      : isMultiResponse
+        ? sortDisplayLetters(
+            item.options.filter((o) => o.isCorrect).map((o) => o.displayLetter)
+          )
+        : [item.correctDisplayLetter];
+
   return {
     place: 'debrief_question',
     surfaceId: null,
@@ -185,10 +196,11 @@ export function questionFromAttempt(item: DebriefPreloadedItemDTO): QuestionOnSc
       isWrongFirstTry: false,
       rationale: textOrNull(o.rationale),
     })),
-    hasSeveralAnswers: false,
+    hasSeveralAnswers: isMultiResponse,
     status: 'answered',
     firstTryWrong: false,
-    correctLetters: [item.correctDisplayLetter],
+    correctLetters:
+      derivedCorrectLetters.length > 0 ? derivedCorrectLetters : [item.correctDisplayLetter],
     explanation: textOrNull(item.explanationSummary),
     alsoOnScreen: [],
   };

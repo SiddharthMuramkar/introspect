@@ -1,10 +1,15 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import {
+  parseExamOption,
+  resolveLessonYamlPathForExam,
+  resolveScriptPublicDirForExam,
+} from '../lib/exam-cli';
 
-const LESSONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../content/lessons');
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 const LessonFileSchema = z.object({
   title: z.string(),
@@ -24,17 +29,27 @@ const lessonFiles = new Map<string, string>();
 const steps = new Map<string, string>();
 
 /** The Step as the Learner sees it, plus the idea it teaches, as plain text for the grader. */
-export function describeStep(lessonId: string, step: number): string {
-  const key = `${lessonId}:${step}`;
+export function describeStep(
+  lessonId: string,
+  step: number,
+  options?: { exam?: string; contentDir?: string }
+): string {
+  const exam = parseExamOption(options?.exam);
+  const contentDir = resolveScriptPublicDirForExam(exam, options?.contentDir, REPO_ROOT);
+  const key = `${contentDir}::${lessonId}:${step}`;
   const known = steps.get(key);
   if (known) return known;
-  if (!lessonFiles.size) {
-    for (const file of readdirSync(LESSONS_DIR, { recursive: true, encoding: 'utf8' })) {
-      if (file.endsWith('.yaml')) lessonFiles.set(path.basename(file, '.yaml'), path.join(LESSONS_DIR, file));
+
+  const fileKey = `${contentDir}::${lessonId}`;
+  let file = lessonFiles.get(fileKey);
+  if (!file) {
+    try {
+      file = resolveLessonYamlPathForExam(lessonId, contentDir, REPO_ROOT);
+    } catch {
+      throw new Error(`There is no Lesson ${lessonId}.`);
     }
+    lessonFiles.set(fileKey, file);
   }
-  const file = lessonFiles.get(lessonId);
-  if (!file) throw new Error(`There is no Lesson ${lessonId}.`);
   const lesson = LessonFileSchema.parse(parse(readFileSync(file, 'utf8')));
   const beat = lesson.teaching_beats[step - 1];
   if (!beat) throw new Error(`Lesson ${lessonId} has no Step ${step}.`);

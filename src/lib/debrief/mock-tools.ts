@@ -7,7 +7,11 @@ import {
   filterPassagesByAllowedCitations,
   isCitationAllowedForTurn,
 } from '@/lib/ai/turn-sources';
-import { loadTeachingStepResolver } from '@/lib/assessments/grading';
+import {
+  getRememberedAttemptExamLinkContext,
+  loadTeachingStepResolver,
+} from '@/lib/assessments/grading';
+import { deriveOutcomeItemMultiResponseFields } from '@/lib/assessments/multi-response';
 import type {
   AssessmentFormKind,
   AttemptStatus,
@@ -16,19 +20,22 @@ import type {
   ResultsTeachingStepDTO,
   ResultsVerifiedSourceRefDTO,
 } from '@/lib/assessments/types';
-import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
 import { normalizeExamCode } from '@/lib/content/exam-registry';
 import { isAllowedIndexedCorpusUrl } from '@/lib/content/exam-url-policy';
 import { activeReleaseForExam } from '@/lib/content/exam-visibility';
 import type { DbQueryable } from '@/lib/content/projections';
 import type { SourcePassagePart } from '@/lib/content/step-sources';
+import {
+  UNAVAILABLE_EXAM_SKILL_LABEL,
+  isArchitectFoundationsExam,
+} from '@/lib/course/learner-copy';
 import { getDbPool } from '@/lib/db/pool';
 import { TurnFencedError, upsertTutorSessionCitations } from '@/lib/db/tutor-sessions';
 import { roundAccuracyPct } from '@/lib/mastery/types';
 import type { SourceRef } from '@/lib/pinecone/client';
 import { normalizeRedactedErrorClass } from '@/lib/telemetry/redaction';
 import { fetchLessonSources } from '@/lib/testing/adapters';
-import { selectMockExamPreloadedItems } from './mock-triage';
+import { cleanNonAfSkillText, selectMockExamPreloadedItems } from './mock-triage';
 import type {
   DebriefExtraToolHooks,
   DebriefFocusedScenarioDTO,
@@ -102,10 +109,14 @@ interface RawPinnedOutcomeItemRow {
   topic_id: string | null;
   primary_task_statement_id: string;
   primary_task_statement_title: string | null;
+  primary_task_statement_learner_label: string | null;
   scenario_id: string | null;
+  pick_count: number | null;
   selected_option_id: string | null;
+  selected_option_ids: string[] | null;
   selected_display_letter: DisplayLetter | null;
   correct_option_id: string;
+  correct_option_ids: string[] | null;
   correct_display_letter: DisplayLetter;
   is_correct: boolean;
   flagged: boolean;
@@ -116,8 +127,10 @@ interface RawPinnedOutcomeItemRow {
   raw_teaching_steps_json: unknown;
 }
 
-// Read through to_jsonb because the database may not have migration 0018's column yet.
-const TEACHING_STEP_COLUMNS_SQL = `ts.title AS primary_task_statement_title,
+// Read through to_jsonb because the database may not have migration 0018/0024's columns yet.
+const TEACHING_STEP_COLUMNS_SQL = `NULLIF(BTRIM(ts.title), '') AS primary_task_statement_title,
+             NULLIF(BTRIM(to_jsonb(ts) ->> 'learner_label'), '') AS primary_task_statement_learner_label,
+             i.pick_count,
              COALESCE(to_jsonb(i) -> 'teaching_steps_json', '[]'::jsonb) AS raw_teaching_steps_json`;
 const TEACHING_STEP_JOINS_SQL = `JOIN attempts a
              ON a.id = aoi.attempt_id
@@ -259,15 +272,29 @@ function mapPinnedOutcomeRowToItem(
   );
   const sc = row.scenario_id ? scenarioById.get(row.scenario_id) : undefined;
   const pos = Number(row.item_position);
-  const officialSkillTitle =
-    examCode !== 'ccar-f'
-      ? (row.primary_task_statement_title?.trim() ||
-          listRegisteredExamContracts()
-            .find((c) => c.examCode === examCode)
-            ?.taskStatements.find((ts) => ts.taskStatementId === row.primary_task_statement_id)
-            ?.title?.trim() ||
-          null)
-      : null;
+  const officialSkillTitle = !isArchitectFoundationsExam(examCode)
+    ? (cleanNonAfSkillText(
+        row.primary_task_statement_title,
+        row.primary_task_statement_id
+      ) ??
+        cleanNonAfSkillText(
+          row.primary_task_statement_learner_label,
+          row.primary_task_statement_id
+        ) ??
+        UNAVAILABLE_EXAM_SKILL_LABEL)
+    : null;
+
+  const pinnedOptions = Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [];
+  const multi = deriveOutcomeItemMultiResponseFields({
+    rawPickCount: row.pick_count,
+    rawSelectedOptionId: row.selected_option_id,
+    rawSelectedOptionIds: row.selected_option_ids,
+    rawSelectedDisplayLetter: row.selected_display_letter,
+    rawCorrectOptionId: row.correct_option_id,
+    rawCorrectOptionIds: row.correct_option_ids,
+    rawCorrectDisplayLetter: row.correct_display_letter,
+    pinnedOptions,
+  });
 
   return {
     itemPosition: pos,
@@ -283,15 +310,20 @@ function mapPinnedOutcomeRowToItem(
     scenarioNumber: sc?.scenarioNumber ?? null,
     scenarioTitle: sc?.title ?? null,
     scenarioArchetype: sc?.archetype ?? null,
+    pickCount: multi.pickCount,
     selectedOptionId: row.selected_option_id,
+    selectedOptionIds: multi.selectedOptionIds,
     selectedDisplayLetter: row.selected_display_letter,
+    selectedDisplayLetters: multi.selectedDisplayLetters,
     correctOptionId: row.correct_option_id,
+    correctOptionIds: multi.correctOptionIds,
     correctDisplayLetter: row.correct_display_letter,
+    correctDisplayLetters: multi.correctDisplayLetters,
     isCorrect: Boolean(row.is_correct),
-    isUnanswered: row.selected_option_id === null,
+    isUnanswered: multi.isUnanswered,
     flagged: Boolean(row.flagged),
     stemMarkdown: row.pinned_stem_markdown,
-    options: Array.isArray(row.pinned_options_json) ? row.pinned_options_json : [],
+    options: pinnedOptions,
     explanationSummary: row.pinned_explanation_summary,
     sourceRefs: verifiedSources,
     ...(teachingSteps.length > 0 ? { teachingSteps } : {}),
@@ -312,6 +344,8 @@ export async function loadAttemptItemForDebrief(params: {
   itemId?: string;
   isCourseOpen?: boolean;
   openLessonIds?: ReadonlySet<string> | null;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
   db?: DbQueryable;
 }): Promise<LoadAttemptItemResult> {
   const db = params.db ?? (await getDbPool());
@@ -360,8 +394,10 @@ export async function loadAttemptItemForDebrief(params: {
              aoi.primary_task_statement_id,
              ai.scenario_id,
              aoi.selected_option_id,
+             aoi.selected_option_ids,
              aoi.selected_display_letter,
              aoi.correct_option_id,
+             aoi.correct_option_ids,
              aoi.correct_display_letter,
              aoi.is_correct,
              aoi.flagged,
@@ -392,8 +428,10 @@ export async function loadAttemptItemForDebrief(params: {
              aoi.primary_task_statement_id,
              ai.scenario_id,
              aoi.selected_option_id,
+             aoi.selected_option_ids,
              aoi.selected_display_letter,
              aoi.correct_option_id,
+             aoi.correct_option_ids,
              aoi.correct_display_letter,
              aoi.is_correct,
              aoi.flagged,
@@ -433,10 +471,20 @@ export async function loadAttemptItemForDebrief(params: {
     activeReleaseForExam(attempt.exam_id, db),
   ]);
   const scenarioById = new Map(scenarios.map((s) => [s.scenarioId, s]));
+  const remembered =
+    params.showExamParam === undefined && params.sharedLessonIds === undefined
+      ? getRememberedAttemptExamLinkContext(params.learnerId, attempt.id)
+      : null;
+  const showExamParam = params.showExamParam ?? remembered?.showExamParam ?? false;
+  const sharedLessonIds = params.sharedLessonIds ?? remembered?.sharedLessonIds ?? null;
   const baseResolveTeachingSteps = await loadTeachingStepResolver(db, {
     pinnedReleaseId: attempt.pinned_content_release_id,
     targetReleaseId: sameExamActive?.releaseId ?? attempt.pinned_content_release_id,
     rawRefs: [row.raw_teaching_steps_json],
+    exam: normalizeExamCode(attempt.exam_id),
+    showExamParam,
+    isCourseOpen: params.isCourseOpen !== false,
+    sharedLessonIds,
   });
   const resolveTeachingSteps = (rawRefs: unknown): ResultsTeachingStepDTO[] => {
     const steps = baseResolveTeachingSteps(rawRefs);
@@ -471,6 +519,8 @@ export async function loadScenarioMissesForDebrief(params: {
   includeFlaggedCorrect?: boolean;
   isCourseOpen?: boolean;
   openLessonIds?: ReadonlySet<string> | null;
+  showExamParam?: boolean;
+  sharedLessonIds?: ReadonlySet<string> | null;
   db?: DbQueryable;
 }): Promise<LoadScenarioMissesResult> {
   const db = params.db ?? (await getDbPool());
@@ -531,8 +581,10 @@ export async function loadScenarioMissesForDebrief(params: {
        aoi.primary_task_statement_id,
        ai.scenario_id,
        aoi.selected_option_id,
+       aoi.selected_option_ids,
        aoi.selected_display_letter,
        aoi.correct_option_id,
+       aoi.correct_option_ids,
        aoi.correct_display_letter,
        aoi.is_correct,
        aoi.flagged,
@@ -554,10 +606,20 @@ export async function loadScenarioMissesForDebrief(params: {
   );
 
   const sameExamActive = await activeReleaseForExam(attempt.exam_id, db);
+  const remembered =
+    params.showExamParam === undefined && params.sharedLessonIds === undefined
+      ? getRememberedAttemptExamLinkContext(params.learnerId, attempt.id)
+      : null;
+  const showExamParam = params.showExamParam ?? remembered?.showExamParam ?? false;
+  const sharedLessonIds = params.sharedLessonIds ?? remembered?.sharedLessonIds ?? null;
   const baseResolveTeachingSteps = await loadTeachingStepResolver(db, {
     pinnedReleaseId: attempt.pinned_content_release_id,
     targetReleaseId: sameExamActive?.releaseId ?? attempt.pinned_content_release_id,
     rawRefs: rowsRes.rows.map((row) => row.raw_teaching_steps_json),
+    exam: normalizeExamCode(attempt.exam_id),
+    showExamParam,
+    isCourseOpen: params.isCourseOpen !== false,
+    sharedLessonIds,
   });
   const resolveTeachingSteps = (rawRefs: unknown): ResultsTeachingStepDTO[] => {
     const steps = baseResolveTeachingSteps(rawRefs);
@@ -956,8 +1018,19 @@ export function buildMockDebriefExtraTools(
           itemId: item.itemId,
           itemRevisionId: item.itemRevisionId,
           primaryTaskStatementId: item.primaryTaskStatementId,
+          pickCount: item.pickCount ?? null,
           selectedDisplayLetter: item.selectedDisplayLetter,
+          selectedDisplayLetters:
+            item.selectedDisplayLetters !== undefined
+              ? [...item.selectedDisplayLetters]
+              : item.selectedDisplayLetter
+                ? [item.selectedDisplayLetter]
+                : [],
           correctDisplayLetter: item.correctDisplayLetter,
+          correctDisplayLetters:
+            item.correctDisplayLetters !== undefined
+              ? [...item.correctDisplayLetters]
+              : [item.correctDisplayLetter],
           isUnanswered: item.isUnanswered,
           flagged: item.flagged,
           explanationExcerpt: item.explanationSummary.slice(0, 240),

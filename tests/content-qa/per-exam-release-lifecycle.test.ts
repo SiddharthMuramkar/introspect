@@ -3497,8 +3497,9 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
       ).toBe('any');
 
       // 6. Isolated items.pick_count test covering ALL 4 sub-cases from Comment 1 §3!
-      //    (Case 1 already verified above: pre-0038 DB without items.pick_count stays 'any'!)
-      await pool.query(`ALTER TABLE items ADD COLUMN pick_count INTEGER NOT NULL DEFAULT 1`);
+      //    Migration 0038 adds nullable items.pick_count (NULL on single-answer items, 2 or 3 on
+      //    multi-response items). Case 1 (all single-answer items -> pick_count IS NULL -> 'any')
+      //    is already verified above.
 
       //    Case 2: Hidden active release containing an item with pick_count = 2 -> 'multi_response'
       await pool.query(
@@ -3510,6 +3511,16 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
       expect(
         (await getReleaseStatus({ databaseUrl: db.connectionString })).rollbackSafeDeployFloor
       ).toBe('multi_response');
+
+      //    Post-#221 Gate 2 also rejects raw DB-tampered pick_count on openCourse; restore clean
+      //    single-answer state for openCourse, then re-tag pick_count = 2 before hide + rollback
+      //    so Case 3 tests a historical pinned multi-response release.
+      await pool.query(
+        `UPDATE items
+            SET pick_count = NULL
+          WHERE content_release_id = 'rel-status-demof-full'
+            AND item_id = 'demof-q-tt1-01'`
+      );
 
       //    Case 3: Historical release with pick_count = 2 pinned by an attempt AFTER open -> hide -> rollback
       //            to single-answer release -> STILL 'multi_response'!
@@ -3535,6 +3546,13 @@ describe('Per-exam release lifecycle, hidden_course, concurrent guards, and stat
       expect(
         statusWhileLive.exams.find((e) => e.examId === 'demo-f')?.implicitRollbackTarget
       ).toBeNull();
+
+      await pool.query(
+        `UPDATE items
+            SET pick_count = 2
+          WHERE content_release_id = 'rel-status-demof-full'
+            AND item_id = 'demof-q-tt1-01'`
+      );
 
       await hideCourse({
         exam: 'demo-f',

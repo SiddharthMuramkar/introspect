@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isGuestAllowedLessonId } from '@/lib/auth/guest';
+import { resolveGuestLessonEligibility } from '@/lib/auth/guest';
 import { verifyCookieCsrf } from '@/lib/auth/security';
 import { resolveLearnerOrGuest } from '@/lib/auth/session';
 import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import {
+  buildRequestAssessmentLockPayload,
+  extractBodyLockHints,
+} from '@/lib/assessments/lock-error-context';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import { getLessonProgress, getTutorSessionForLearner } from '@/lib/db/tutor-sessions';
@@ -90,21 +94,30 @@ export async function GET(request: Request) {
   if (!lessonId) {
     return NextResponse.json({ error: 'lessonId query parameter is required' }, { status: 400 });
   }
-  if (learner.isGuest && !isGuestAllowedLessonId(lessonId)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
 
   try {
     return await withExamVisibilityCache(async () => {
       const pool = await getDbPool();
-      const examCtx = await requireExam(
-        learner,
-        { lessonId, exam: requestedExam },
-        pool,
-        { request }
-      );
-      if (!examCtx) {
-        return NextResponse.json({ error: 'Lesson progress not found' }, { status: 404 });
+      if (learner.isGuest) {
+        const eligibility = await resolveGuestLessonEligibility({
+          lessonId,
+          requestedExam,
+          db: pool,
+          options: { request },
+        });
+        if (!eligibility.eligible) {
+          return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+      } else {
+        const examCtx = await requireExam(
+          learner,
+          { lessonId, exam: requestedExam },
+          pool,
+          { request }
+        );
+        if (!examCtx) {
+          return NextResponse.json({ error: 'Lesson progress not found' }, { status: 404 });
+        }
       }
 
       const progress = await getLessonProgress(learner.learnerId, lessonId);
@@ -157,7 +170,15 @@ export async function POST(request: Request) {
   try {
     const lockCheck = await assertNoActiveAssessmentLock(learner.learnerId);
     if (!lockCheck.ok) {
-      return NextResponse.json(lockCheck.payload, { status: 403 });
+      const hints = await extractBodyLockHints(request);
+      const payload = await buildRequestAssessmentLockPayload({
+        learner,
+        request,
+        activeAttempt: lockCheck.activeAttempt,
+        explicitExam: hints.exam,
+        sessionId: hints.sessionId,
+      });
+      return NextResponse.json(payload, { status: 403 });
     }
   } catch (err) {
     if (isNeonOutageError(err)) {
@@ -204,8 +225,7 @@ export async function POST(request: Request) {
       if (
         !ownedSession ||
         ownedSession.sessionKind !== 'lesson' ||
-        !ownedSession.lessonId ||
-        (learner.isGuest && !isGuestAllowedLessonId(ownedSession.lessonId))
+        !ownedSession.lessonId
       ) {
         return NextResponse.json(
           { error: 'Session not found', code: 'SESSION_NOT_FOUND' },
@@ -214,15 +234,34 @@ export async function POST(request: Request) {
       }
 
       const pool = await getDbPool();
-      const [availableOpenExams, examCtx] = await Promise.all([
-        openExams(learner, pool, { request }),
-        requireExam(
-          learner,
-          { lessonId: ownedSession.lessonId, exam: data.exam ?? null },
-          pool,
-          { request }
-        ),
-      ]);
+      let availableOpenExams: Awaited<ReturnType<typeof openExams>>;
+      let examCtx: Awaited<ReturnType<typeof requireExam>>;
+      if (learner.isGuest) {
+        const eligibility = await resolveGuestLessonEligibility({
+          lessonId: ownedSession.lessonId,
+          requestedExam: data.exam ?? null,
+          db: pool,
+          options: { request },
+        });
+        if (!eligibility.eligible) {
+          return NextResponse.json(
+            { error: 'Session not found', code: 'SESSION_NOT_FOUND' },
+            { status: 404 }
+          );
+        }
+        availableOpenExams = [...eligibility.openExams];
+        examCtx = eligibility.exam;
+      } else {
+        [availableOpenExams, examCtx] = await Promise.all([
+          openExams(learner, pool, { request }),
+          requireExam(
+            learner,
+            { lessonId: ownedSession.lessonId, exam: data.exam ?? null },
+            pool,
+            { request }
+          ),
+        ]);
+      }
       if (!examCtx) {
         return NextResponse.json(
           { error: 'This lesson is not in the current course.', code: 'LESSON_NOT_FOUND' },

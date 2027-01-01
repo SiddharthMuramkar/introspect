@@ -9,6 +9,7 @@ import {
   withExamVisibilityCache,
 } from '@/lib/content/exam-visibility';
 import { getReleasePairMetadata } from '@/lib/content/projections';
+import { buildRequestAssessmentLockPayload } from '@/lib/assessments/lock-error-context';
 import { assertNoActiveAssessmentLock } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
 import {
@@ -170,7 +171,13 @@ export async function POST(request: Request) {
           { status: 409 }
         );
       }
-      return NextResponse.json(lockCheck.payload, { status: 403 });
+      const payload = await buildRequestAssessmentLockPayload({
+        learner,
+        request,
+        activeAttempt: lockCheck.activeAttempt,
+        attemptId: parsed.data.attemptId,
+      });
+      return NextResponse.json(payload, { status: 403 });
     }
   } catch (err) {
     if (isNeonOutageError(err)) {

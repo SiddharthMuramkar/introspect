@@ -21,6 +21,7 @@ import {
   type UnconfirmedDraftSend,
 } from '@/lib/a2ui/step-resilience';
 import { shouldApplyRevision } from '@/lib/a2ui/workspace-client';
+import { addressWithoutLinkedStepHref } from '@/lib/course/exam-urls';
 
 type Patch = Record<string, unknown>;
 
@@ -176,24 +177,7 @@ export function addressWithoutLinkedStep(
   lessonId: string,
   location: Pick<Location, 'pathname' | 'search' | 'hash'>
 ): string | null {
-  if (location.pathname !== `/lessons/${encodeURIComponent(lessonId)}`) return null;
-  const params = new URLSearchParams(location.search);
-  if (
-    !params.has('beat') &&
-    !params.has('step') &&
-    !params.has('view') &&
-    !params.has('question') &&
-    !params.has('from')
-  ) {
-    return null;
-  }
-  params.delete('beat');
-  params.delete('step');
-  params.delete('view');
-  params.delete('question');
-  params.delete('from');
-  const query = params.toString();
-  return `${location.pathname}${query ? `?${query}` : ''}${location.hash}`;
+  return addressWithoutLinkedStepHref(lessonId, location);
 }
 
 export interface ReconciledDraftConflict {

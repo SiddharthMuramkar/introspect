@@ -1,7 +1,17 @@
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  attemptCourseBackHref,
+  attemptResultsHref,
+  lessonHref,
+  mockBriefingHref,
+  shouldCarryLessonExamParam,
+} from '@/lib/course/exam-urls';
+
 export interface FixRoundLinkContext {
   examId?: string | null;
   includeExamParam?: boolean;
   isExamOpen?: boolean;
+  isSharedLesson?: boolean;
 }
 
 /**
@@ -17,47 +27,52 @@ export function normalizeFixRoundExamId(examId?: string | null): string {
  * and viewer-scoped `includeExamParam` (`openExams(viewer).length > 1`), ALWAYS ignoring
  * any stored `href` in `fix_rounds.steps_json`.
  *
- * - `includeExamParam` false/omitted: `/lessons/<lessonId>?beat=<beatId>`
- * - `includeExamParam` true: `/lessons/<lessonId>?beat=<beatId>&exam=<exam_id>`
- *   for ALL exams (including `ccar-f`).
+ * - `includeExamParam` false/omitted or closed course: `/lessons/<lessonId>?beat=<beatId>`
+ * - `includeExamParam` true (open course): `/lessons/<lessonId>?beat=<beatId>&exam=<exam_id>`
+ *   for ALL exams (including legacy null rows defaulting to `ccar-f`).
  */
 export function buildFixRoundLessonStepHref(
   lessonId: string,
   beatId: string,
   ctx?: FixRoundLinkContext
 ): string {
-  const base = `/lessons/${encodeURIComponent(lessonId)}?beat=${encodeURIComponent(beatId)}`;
-  if (!ctx?.includeExamParam) {
+  const base = lessonHref(lessonId, { beatId });
+  const carryExam = shouldCarryLessonExamParam({
+    showExamParam: Boolean(ctx?.includeExamParam),
+    isSharedLesson: ctx?.isSharedLesson ?? true,
+    isCourseOpen: ctx?.isExamOpen,
+  });
+  if (!carryExam) {
     return base;
   }
-  const examId = normalizeFixRoundExamId(ctx.examId);
+  const examId = normalizeFixRoundExamId(ctx?.examId);
   return `${base}&exam=${encodeURIComponent(examId)}`;
 }
 
 /**
  * Rebuilds the `/course` fallback href for `getSuggestedNextMockForLearner` and
- * closed-course Fix Round summaries:
+ * closed-course Fix Round summaries via the central URL builder (#220):
  * - `/course?exam=<exam_id>` iff `includeExamParam === true` AND `isExamOpen !== false`
  * - bare `/course` otherwise (including when the exam is closed to the viewer per #206).
  */
 export function buildFixRoundCourseFallbackHref(ctx?: FixRoundLinkContext): string {
-  if (ctx?.includeExamParam && ctx.isExamOpen !== false) {
-    const examId = normalizeFixRoundExamId(ctx.examId);
-    return `/course?exam=${encodeURIComponent(examId)}`;
-  }
-  return '/course';
+  return attemptCourseBackHref({
+    exam: normalizeFixRoundExamId(ctx?.examId) as ExamCode,
+    showExamParam: Boolean(ctx?.includeExamParam),
+    isCourseOpen: ctx?.isExamOpen,
+  });
 }
 
 /**
  * Mock Exam hrefs stay bare (`/mocks/<formId>`).
  */
 export function buildFixRoundMockHref(formId: string): string {
-  return `/mocks/${encodeURIComponent(formId)}`;
+  return mockBriefingHref(formId);
 }
 
 /**
  * Assessment results hrefs stay bare (`/attempts/<attemptId>/results`).
  */
 export function buildFixRoundResultsHref(attemptId: string): string {
-  return `/attempts/${encodeURIComponent(attemptId)}/results`;
+  return attemptResultsHref(attemptId);
 }

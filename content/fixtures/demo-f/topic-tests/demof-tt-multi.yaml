@@ -1,0 +1,70 @@
+form_id: demof-tt-multi
+stable_form_id: demof-tt-multi
+form_kind: topic_test
+form_role: end_of_topic
+topic_id: demof-topic-beta
+title: "Topic Test: Catalog Intake & Branch Lending Rules"
+slug: demof-tt-multi
+display_order: 1
+description: >
+  End-of-topic test with a pick-2 Multiple-Response Question covering Cedarbrook Municipal
+  Library catalog validation and patron card checks for Demo – Foundations.
+
+items:
+  - item_id: demof-q-multi-01
+    content_version: 1
+    slot_id: demof-slot-multi-01
+    primary_task_statement_id: demof-ts-1
+    secondary_task_statement_ids: []
+    difficulty: applied
+    pick_count: 2
+    stem_markdown: >
+      Cedarbrook Municipal Library's front-desk intake workflow processes donated hardcover
+      editions and verifies reader borrowing eligibility before recording a new loan. Which two
+      responsibilities belong in your lending service tool code rather than inside Claude's
+      reply? Choose two.
+    source_refs:
+      - ref_type: doc_slug
+        ref_value: "platform/how-tool-use-works"
+        scope_constraint: standard
+    teaching_steps:
+      - lesson_id: demof-lesson-own
+        beat_id: beat_1_catalog_intake
+    status: active
+    options:
+      - option_id: opt_dmr1k8v4
+        text_markdown: >
+          Copy regional branch shelf ledgers into the prompt context, pre-sort donated titles by
+          cover color, and bypass catalog tools.
+        distractor_flaw_type: over_engineering
+      - option_id: opt_dmr1p3n7
+        text_markdown: >
+          Validate thirteen-digit ISBN check digits and shelf call numbers inside a catalog tool
+          before saving entries.
+        distractor_flaw_type: null
+      - option_id: opt_dmr1w6t2
+        text_markdown: >
+          Query the branch member directory in a patron card tool to confirm active borrowing
+          status before checkout.
+        distractor_flaw_type: null
+      - option_id: opt_dmr1h9c5
+        text_markdown: >
+          Grant Claude direct SQL credentials to edit the municipal shelf catalog tables on its own.
+        distractor_flaw_type: invented_or_misnamed_mechanic
+    answer_key:
+      correct_option_id: opt_dmr1p3n7
+      correct_option_ids:
+        - opt_dmr1p3n7
+        - opt_dmr1w6t2
+      per_option_rationales:
+        opt_dmr1k8v4: "Stuffing branch shelf ledgers into prompt text wastes context and bypasses deterministic catalog validation tools."
+        opt_dmr1p3n7: "Validating ISBN check digits and shelf call numbers inside a catalog tool prevents malformed entries from entering circulation."
+        opt_dmr1w6t2: "Querying the branch member directory inside a patron card tool verifies active borrowing status against live records."
+        opt_dmr1h9c5: "Claude cannot connect directly to branch SQL tables; tools execute inside your lending service code."
+      explanation_summary: >
+        Client-executed lending tools validate thirteen-digit ISBN metadata and query the live
+        branch member directory in server code before a loan is recorded.
+      grading_source_refs:
+        - ref_type: doc_slug
+          ref_value: "platform/how-tool-use-works"
+          scope_constraint: standard

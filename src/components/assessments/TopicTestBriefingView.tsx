@@ -19,7 +19,13 @@ import {
   fetchWithTimeout,
 } from '@/lib/assessments/offline-save';
 import { checkStartOutcomeOnce } from './briefing-recovery';
-import { sanitizeHumanTitle } from '@/lib/course/learner-copy';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { courseHomeHref, topicHref } from '@/lib/course/exam-urls';
+import {
+  formatActiveAttemptDisplayName,
+  formatTopicTestBriefingAbandonConfirmMessage,
+  sanitizeHumanTitle,
+} from '@/lib/course/learner-copy';
 import {
   getBrowserCalendarContext,
   getMsUntilNextLocalMidnight,
@@ -39,6 +45,9 @@ import { getScoreTextClass } from '@/lib/ui/score-bands';
 export interface TopicTestBriefingViewProps {
   initialBriefing: AssessmentBriefingDTO;
   topicId: string;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
+  openCourseCount?: number;
 }
 
 function formatTimestamp(iso: string | null, useLocalTimeZone: boolean): string {
@@ -63,7 +72,14 @@ function formatTimestamp(iso: string | null, useLocalTimeZone: boolean): string 
 export function TopicTestBriefingView({
   initialBriefing,
   topicId,
+  examCode = null,
+  showExamParam = false,
+  openCourseCount = 1,
 }: TopicTestBriefingViewProps) {
+  const courseHref = examCode
+    ? courseHomeHref({ exam: examCode, showExamParam: Boolean(showExamParam) })
+    : '/course';
+  const topicBackHref = topicHref(topicId);
   const router = useRouter();
   const [briefing, setBriefing] = useState<AssessmentBriefingDTO>(initialBriefing);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAssessmentAttemptSummary | null>(
@@ -554,6 +570,18 @@ export function TopicTestBriefingView({
   };
 
   const isActiveAttemptGate = Boolean(activeAttempt);
+  const activeAttemptDisplayName = activeAttempt
+    ? formatActiveAttemptDisplayName({
+        activeAttempt,
+        targetExamCode: examCode ?? 'ccar-f',
+        openCourseCount,
+      })
+    : '';
+  const abandonConfirmMessage = formatTopicTestBriefingAbandonConfirmMessage({
+    activeAttempt,
+    targetExamCode: examCode ?? 'ccar-f',
+    openCourseCount,
+  });
   const isThisTestRunning = isSameFormActiveAttempt(briefing, activeAttempt);
   const isTutorTurnGate = !isActiveAttemptGate && (Boolean(activeTutorTurn) || waitingForTutor);
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
@@ -570,14 +598,14 @@ export function TopicTestBriefingView({
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
         <ol className="flex flex-wrap items-baseline gap-x-2">
           <li>
-            <Link href="/course" className={assessmentQuietAction}>
+            <Link href={courseHref} className={assessmentQuietAction}>
               Course
             </Link>
           </li>
           <li aria-hidden="true">/</li>
           <li>
             <Link
-              href={`/topics/${encodeURIComponent(topicId)}`}
+              href={topicBackHref}
               className={assessmentQuietAction}
             >
               {topicLabel}
@@ -617,7 +645,7 @@ export function TopicTestBriefingView({
             <dt className="text-note text-ink-faint">Target</dt>
             <dd className="mt-1 text-body font-medium text-ink">80%</dd>
           </div>
-          <UnassistedPolicyRow summary={initialBriefing.unassistedPolicySummary} testId="briefing-policy-summary" />
+          <UnassistedPolicyRow summary={briefing.unassistedPolicySummary} testId="briefing-policy-summary" />
         </dl>
 
         {wouldBePractice && !isActiveAttemptGate && (
@@ -658,7 +686,7 @@ export function TopicTestBriefingView({
                 </h2>
                 <p className="mt-2 text-ui text-ink-muted">
                   Only one test can run at a time. Resume{' '}
-                  <span className="font-medium text-ink">{activeAttempt.title}</span> or abandon it
+                  <span className="font-medium text-ink">{activeAttemptDisplayName}</span> or abandon it
                   before starting a new attempt.
                 </p>
               </>
@@ -691,8 +719,7 @@ export function TopicTestBriefingView({
                 className="mt-4 border-t border-line pt-3"
               >
                 <p className="text-ui text-ink-muted">
-                  Abandoning ends this attempt now and unlocks the Tutor. No answers, explanations,
-                  history, or progress will be saved.
+                  {abandonConfirmMessage}
                 </p>
                 <div className={`${assessmentActionRow} mt-3`}>
                   <button
@@ -811,7 +838,7 @@ export function TopicTestBriefingView({
               >
                 {startBusy ? 'Starting…' : 'Start now'}
               </button>
-              <Link href={`/topics/${encodeURIComponent(topicId)}`} className={assessmentQuietAction}>
+              <Link href={topicBackHref} className={assessmentQuietAction}>
                 Back to topic
               </Link>
             </div>
@@ -830,7 +857,7 @@ export function TopicTestBriefingView({
             >
               {startBusy ? 'Starting topic test…' : 'Start topic test'}
             </button>
-            <Link href={`/topics/${encodeURIComponent(topicId)}`} className={assessmentQuietAction}>
+            <Link href={topicBackHref} className={assessmentQuietAction}>
               Back to topic
             </Link>
           </div>

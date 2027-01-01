@@ -20,12 +20,8 @@ const mockedRedirect = vi.hoisted(() =>
 );
 
 const mockedDb = vi.hoisted(() => ({
-  getDbPool: vi.fn(() => {
-    throw new Error('Visitor home page must not open a database pool');
-  }),
-  dbQuery: vi.fn(() => {
-    throw new Error('Visitor home page must not query the database');
-  }),
+  getDbPool: vi.fn(),
+  dbQuery: vi.fn(),
 }));
 
 const mockedWorkOs = vi.hoisted(() => ({
@@ -71,7 +67,8 @@ vi.mock('@workos-inc/authkit-nextjs', () => ({
 }));
 
 import HomePage from '@/app/page';
-import { LandingPage } from '@/components/landing/LandingPage';
+import { LandingPage, type HomeExamOption } from '@/components/landing/LandingPage';
+import { CHOSEN_EXAM_COOKIE_NAME } from '@/lib/auth/chosen-exam';
 import {
   LANDING_PREVIEW_CAPTION,
   LANDING_PREVIEW_LESSON_ID,
@@ -299,26 +296,73 @@ describe('Issue #86 AC #4 — Preview content-file sync with Lesson 1.1.1 YAML',
   });
 });
 
-describe('Issue #86 — Zero database reads for visitors on src/app/page.tsx', () => {
+describe('Issue #86 & #223 — Home open-Courses lookup, visibility gating, and DB outage fallback on src/app/page.tsx', () => {
+  const LIVE_CCAR_F_ROW = {
+    singleton_id: 1,
+    exam_id: 'ccar-f',
+    content_release_id: 'rel-ccar-f-v1',
+    pinecone_namespace: 'cca-f-v1',
+    live_since: '2026-01-01T00:00:00.000Z',
+    exam_guide_version: '1.2',
+  };
+
+  const HIDDEN_DEMO_F_ROW = {
+    singleton_id: 90,
+    exam_id: 'demo-f',
+    content_release_id: 'rel-demo-f-v1',
+    pinecone_namespace: 'demo-f-v1',
+    live_since: null,
+    exam_guide_version: '1.0',
+  };
+
+  const LIVE_DEMO_F_ROW = {
+    ...HIDDEN_DEMO_F_ROW,
+    live_since: '2026-06-15T14:00:00.000Z',
+  };
+
+  function installActiveReleaseRows(
+    rows: Array<Record<string, unknown>>,
+    guestLessonsByRelease?: Record<string, string[]>
+  ) {
+    mockedDb.getDbPool.mockResolvedValue({
+      query: vi.fn(async (sql: string, params?: unknown[]) => {
+        if (sql.includes('FROM active_release')) {
+          return { rows };
+        }
+        if (sql.includes('FROM lessons')) {
+          const releaseId = String(params?.[0] ?? '');
+          const lessonIds = guestLessonsByRelease?.[releaseId] ?? [GUEST_LESSON_ID];
+          return {
+            rows: lessonIds.map((lessonId) => ({ lesson_id: lessonId })),
+          };
+        }
+        return { rows: [] };
+      }),
+    });
+  }
+
   beforeEach(() => {
     mockedHeaders.current = new Headers({ host: 'introclaude.online' });
     mockedCookies.map.clear();
     mockedRedirect.mockClear();
-    mockedDb.getDbPool.mockClear();
-    mockedDb.dbQuery.mockClear();
+    mockedDb.getDbPool.mockReset();
+    mockedDb.dbQuery.mockReset();
     mockedWorkOs.withAuth.mockReset();
     mockedWorkOs.withAuth.mockResolvedValue({ user: null });
     vi.stubEnv('APP_ORIGIN', 'https://introclaude.online');
-    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('VERCEL_ENV', 'development');
     vi.stubEnv('WORKOS_CLIENT_ID', 'client_test_123');
     vi.stubEnv('WORKOS_COOKIE_PASSWORD', 'test-password-at-least-32-chars-long!!');
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    vi.doUnmock('react');
   });
 
-  it('never imports database pool or query modules in src/app/page.tsx', () => {
+  it('never imports database pool or query modules directly in src/app/page.tsx', () => {
     const pageSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/app/page.tsx'), 'utf8');
     expect(pageSrc).not.toContain('getDbPool');
     expect(pageSrc).not.toContain('dbQuery');
@@ -327,54 +371,401 @@ describe('Issue #86 — Zero database reads for visitors on src/app/page.tsx', (
     expect(pageSrc).not.toContain('getCourseHomeForLearner');
   });
 
-  it('renders / for an unauthenticated visitor (even with a guest cookie) with zero DB pool/query calls', async () => {
+  it('reads open Courses on / for visitors and falls back to today single-course Home on Postgres outage', async () => {
     mockedCookies.map.set(GUEST_SESSION_COOKIE_NAME, 'fake-guest-cookie-value');
+    mockedDb.getDbPool.mockRejectedValueOnce(new Error('ECONNREFUSED: postgres unavailable'));
 
-    const element = await HomePage();
-    const html = renderToStaticMarkup(element);
-    const text = stripHtml(html);
+    const fallbackEl = await HomePage();
+    const fallbackHtml = renderToStaticMarkup(fallbackEl);
+    const singleCourseHtml = renderToStaticMarkup(React.createElement(LandingPage, { learner: null }));
 
     expect(mockedRedirect).not.toHaveBeenCalled();
-    expect(mockedDb.getDbPool).not.toHaveBeenCalled();
-    expect(mockedDb.dbQuery).not.toHaveBeenCalled();
-    expect(html).toContain('href="/sign-in"');
-    expect(html).toContain(`href="/lessons/${GUEST_LESSON_ID}"`);
-    expect(text).toContain('Get ready for the Claude Certified Architect exam');
+    expect(mockedDb.getDbPool).toHaveBeenCalledTimes(1);
+    expect(fallbackHtml).toBe(singleCourseHtml);
+    expect(fallbackHtml).toContain('href="/sign-in"');
+    expect(fallbackHtml).toContain(`href="/lessons/${GUEST_LESSON_ID}"`);
+    expect(stripHtml(fallbackHtml)).toContain('Get ready for the Claude Certified Architect exam');
   });
 
-  it('passes signed-in learner email to LandingPage when session is valid and falls back safely to visitor view if session lookup throws', async () => {
+  it('renders byte-for-byte today single-course Home & #account-menu when a 2nd Course is Hidden (live_since IS NULL) for visitors and non-preview Learners, while preview Learners see both Courses', async () => {
+    // Baseline 1 live course
+    installActiveReleaseRows([LIVE_CCAR_F_ROW]);
+    const singleVisitorHtml = renderToStaticMarkup(await HomePage());
+
+    // 1 live + 1 Hidden: visitor sees byte-for-byte single-course Home
+    installActiveReleaseRows([LIVE_CCAR_F_ROW, HIDDEN_DEMO_F_ROW]);
+    const hiddenVisitorHtml = renderToStaticMarkup(await HomePage());
+    expect(hiddenVisitorHtml).toBe(singleVisitorHtml);
+    expect(hiddenVisitorHtml).not.toContain('Pick your exam');
+
+    // Signed-in baseline (1 live course, non-preview)
+    const nonPreviewLearnerRow = {
+      id: '11111111-1111-4111-8111-111111111111',
+      workos_user_id: 'wos_non_preview',
+      email: 'member@partner.example',
+      chosen_exam_id: null,
+      can_open_hidden_courses: false,
+      created_at: '2026-12-25T00:00:00.000Z',
+      updated_at: '2026-12-25T00:00:00.000Z',
+    };
+    mockedWorkOs.withAuth.mockResolvedValue({
+      user: { id: 'wos_non_preview', email: 'member@partner.example' },
+    });
+    mockedDb.dbQuery.mockResolvedValue({ rows: [nonPreviewLearnerRow] });
+    installActiveReleaseRows([LIVE_CCAR_F_ROW]);
+    const singleSignedInHtml = renderToStaticMarkup(await HomePage());
+
+    // 1 live + 1 Hidden: non-preview Learner sees byte-for-byte single-course Home & #account-menu
+    installActiveReleaseRows([LIVE_CCAR_F_ROW, HIDDEN_DEMO_F_ROW]);
+    const hiddenNonPreviewHtml = renderToStaticMarkup(await HomePage());
+    expect(hiddenNonPreviewHtml).toBe(singleSignedInHtml);
+    expect(hiddenNonPreviewHtml).not.toContain('Pick your exam');
+    expect(hiddenNonPreviewHtml).not.toContain('aria-label="Your exam"');
+
+    // 1 live + 1 Hidden: preview Learner (can_open_hidden_courses = true) sees BOTH Courses!
+    mockedWorkOs.withAuth.mockResolvedValue({
+      user: { id: 'wos_preview', email: 'preview@partner.example' },
+    });
+    mockedDb.dbQuery.mockResolvedValue({
+      rows: [
+        {
+          ...nonPreviewLearnerRow,
+          workos_user_id: 'wos_preview',
+          email: 'preview@partner.example',
+          can_open_hidden_courses: true,
+        },
+      ],
+    });
+    installActiveReleaseRows([LIVE_CCAR_F_ROW, HIDDEN_DEMO_F_ROW]);
+    const previewHtml = renderToStaticMarkup(await HomePage());
+    const previewText = stripHtml(previewHtml);
+    expect(previewText).toContain('Get ready for your Claude certification exam');
+    expect(previewText).toContain('Pick your exam');
+    expect(previewText).toContain("You're on Architect – Foundations. Pick another one to switch.");
+    expect(previewText).toContain('Claude Certified Architect – Foundations');
+    expect(previewText).toContain('Claude Certified Demo – Foundations');
+    expect(previewHtml).toContain('aria-label="Your exam"');
+    expect(previewHtml).toContain('aria-current="true"');
+  });
+
+  it('renders unpicked visitor Home with 2+ open Courses (neutral flat The exam, #domains-heading link, bare VisitorHeader, and contract rows)', async () => {
+    installActiveReleaseRows([LIVE_CCAR_F_ROW, LIVE_DEMO_F_ROW]);
+
+    const html = renderToStaticMarkup(await HomePage());
+    const text = stripHtml(html);
+
+    // VisitorHeader bare links (omits returnTo so returning Learners resolve chosen_exam_id)
+    const headerMatch = html.match(/<header\b[\s\S]*?<\/header>/);
+    expect(headerMatch).not.toBeNull();
+    expect(headerMatch![0]).toContain('href="/course/overview"');
+    expect(headerMatch![0]).toContain('href="/sign-in"');
+    expect(headerMatch![0]).not.toContain('?exam=');
+    expect(headerMatch![0]).not.toContain('returnTo=');
+
+    // Hero copy & bare first-lesson CTA
+    expect(html).toMatch(/<h1\b[^>]*>Get ready for your Claude certification exam<\/h1>/);
+    expect(text).toContain(
+      "Short lessons with an AI Tutor beside you. Read a little, try it, and ask about anything that isn't clear. No experience with Claude is needed."
+    );
+    expect(html).toContain(`href="/lessons/${GUEST_LESSON_ID}"`);
+    expect(html).not.toContain(`href="/lessons/${GUEST_LESSON_ID}?exam=`);
+
+    // Pick your exam list in contract row order with no row marks
+    const listSection = html.match(/<section[^>]*aria-labelledby="domains-heading"[\s\S]*?<\/section>/);
+    expect(listSection).not.toBeNull();
+    const listHtml = listSection![0];
+    const listText = stripHtml(listHtml);
+    expect(listText).toContain('Pick your exam');
+    expect(listText).toContain(
+      'Each has its own course. Pick yours before you start. You can change it later in your account menu.'
+    );
+    expect(listHtml).toContain('href="/course/overview?exam=ccar-f"');
+    expect(listHtml).toContain('href="/course/overview?exam=demo-f"');
+    expect(listHtml.indexOf('ccar-f')).toBeLessThan(listHtml.indexOf('demo-f'));
+    expect(listText).toContain(
+      'Plan how agents, tools and Claude Code fit together. Starts from zero.'
+    );
+    expect(listText).toContain('Build and test apps in the sample course. Starts from zero.');
+    expect(listHtml).not.toContain('aria-current');
+
+    // Neutral flat hairline-divided "The exam" section (NO .panel box, NO chips per #218)
+    const examSection = html.match(/<section[^>]*aria-labelledby="exam-heading"[\s\S]*?<\/section>/);
+    expect(examSection).not.toBeNull();
+    const examHtml = examSection![0];
+    const examText = stripHtml(examHtml);
+    expect(examHtml).not.toContain('panel');
+    expect(examText).toContain(
+      'Every exam takes 120 minutes, and you need 720 out of 1000 to pass. For now, only people at companies in the Claude Partner Network can book one. Anyone can take these courses.'
+    );
+    expect(examHtml).toContain('href="#domains-heading"');
+    expect(examText).toContain('Pick your exam');
+  });
+
+  it('renders picked visitor Home with 2+ open Courses (exam facts, VisitorHeader ?exam= + returnTo, and Shared-Lesson-aware Try the first lesson)', async () => {
+    mockedCookies.map.set(CHOSEN_EXAM_COOKIE_NAME, 'demo-f');
+    installActiveReleaseRows([LIVE_CCAR_F_ROW, LIVE_DEMO_F_ROW], {
+      'rel-demo-f-v1': ['topic-1-1-lesson-1'],
+    });
+
+    const html = renderToStaticMarkup(await HomePage());
+    const text = stripHtml(html);
+
+    // VisitorHeader links carry ?exam=demo-f and encoded returnTo
+    const headerMatch = html.match(/<header\b[\s\S]*?<\/header>/);
+    expect(headerMatch).not.toBeNull();
+    expect(headerMatch![0]).toContain('href="/course/overview?exam=demo-f"');
+    expect(headerMatch![0]).toContain('href="/sign-in?returnTo=%2Fcourse%3Fexam%3Ddemo-f"');
+
+    // Hero CTA routes through visitor first-lesson URL builder with ?exam=demo-f
+    expect(html).toContain('href="/lessons/topic-1-1-lesson-1?exam=demo-f"');
+
+    // "The exam" shows picked exam facts (70 questions for demo-f) and About link
+    const examSection = html.match(/<section[^>]*aria-labelledby="exam-heading"[\s\S]*?<\/section>/);
+    expect(examSection).not.toBeNull();
+    const examHtml = examSection![0];
+    expect(stripHtml(examHtml)).toContain(
+      'Claude Certified Demo – Foundations (DEMO-F v1.0): 70 questions in 120 minutes, and 720 out of 1000 to pass. For now, only people at companies in the Claude Partner Network can book it. Anyone can take this course.'
+    );
+    expect(examHtml).toContain('href="/course/overview?exam=demo-f"');
+    expect(text).not.toContain('href="#domains-heading"');
+  });
+
+  it('renders signed-in Home with 2+ open Courses (You are on <shortName>, no row ticks, /course?exam= row links, and DB outage fallback)', async () => {
     mockedWorkOs.withAuth.mockResolvedValueOnce({
-      user: { id: 'wos_signed_in_1', email: 'member@partner.example' },
+      user: { id: 'wos_signed_in_multi', email: 'member@partner.example' },
     });
     mockedDb.dbQuery.mockResolvedValueOnce({
       rows: [
         {
           id: '11111111-1111-4111-8111-111111111111',
-          workos_user_id: 'wos_signed_in_1',
+          workos_user_id: 'wos_signed_in_multi',
           email: 'member@partner.example',
+          chosen_exam_id: 'demo-f',
+          can_open_hidden_courses: false,
           created_at: '2026-12-25T00:00:00.000Z',
           updated_at: '2026-12-25T00:00:00.000Z',
         },
       ],
-    } as never);
+    });
+    installActiveReleaseRows([LIVE_CCAR_F_ROW, LIVE_DEMO_F_ROW]);
 
-    const signedInEl = await HomePage();
-    const signedInHtml = renderToStaticMarkup(signedInEl);
+    const signedInHtml = renderToStaticMarkup(await HomePage());
+    const signedInText = stripHtml(signedInHtml);
     expect(signedInHtml).toContain('data-testid="account-menu"');
     expect(signedInHtml).toContain('member@partner.example');
-    expect(signedInHtml).toContain('href="/course"');
-    expect(stripHtml(signedInHtml)).toContain('Go to Course');
+    expect(signedInHtml).toContain('href="/course?exam=demo-f"');
+    expect(signedInText).toContain('Go to Course');
+    expect(signedInText).toContain("You're on Demo – Foundations. Pick another one to switch.");
 
-    // If session lookup fails (e.g. transient DB error for a signed-in cookie), / still serves the visitor page
+    const listSection = signedInHtml.match(
+      /<section[^>]*aria-labelledby="domains-heading"[\s\S]*?<\/section>/
+    );
+    expect(listSection).not.toBeNull();
+    expect(listSection![0]).toContain('href="/course?exam=ccar-f"');
+    expect(listSection![0]).toContain('href="/course?exam=demo-f"');
+    expect(listSection![0]).not.toContain('aria-current');
+
+    // Outage during openExams for a signed-in learner falls back cleanly to single-course signed-in Home
+    mockedWorkOs.withAuth.mockResolvedValueOnce({
+      user: { id: 'wos_signed_in_outage', email: 'outage@partner.example' },
+    });
+    mockedDb.dbQuery.mockResolvedValueOnce({
+      rows: [
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          workos_user_id: 'wos_signed_in_outage',
+          email: 'outage@partner.example',
+          chosen_exam_id: null,
+          can_open_hidden_courses: false,
+          created_at: '2026-12-25T00:00:00.000Z',
+          updated_at: '2026-12-25T00:00:00.000Z',
+        },
+      ],
+    });
+    mockedDb.getDbPool.mockRejectedValueOnce(new Error('DB temporarily unavailable'));
+    const signedInOutageHtml = renderToStaticMarkup(await HomePage());
+    expect(signedInOutageHtml).toContain('data-testid="account-menu"');
+    expect(signedInOutageHtml).toContain('href="/course"');
+    expect(stripHtml(signedInOutageHtml)).toContain('Get ready for the Claude Certified Architect exam');
+
+    // Outage during getCurrentLearner falls back safely to visitor single-course Home
     mockedWorkOs.withAuth.mockResolvedValueOnce({
       user: { id: 'wos_signed_in_2', email: 'outage@partner.example' },
     });
     mockedDb.dbQuery.mockRejectedValueOnce(new Error('DB temporarily unavailable'));
-
     const fallbackEl = await HomePage();
     const fallbackHtml = renderToStaticMarkup(fallbackEl);
     expect(fallbackHtml).toContain('href="/sign-in"');
     expect(fallbackHtml).toContain(`href="/lessons/${GUEST_LESSON_ID}"`);
+  });
+
+  it('replaces the Hero subtitle final sentence as a single string when any open Course has a prerequisite', () => {
+    const withPrerequisite: readonly HomeExamOption[] = [
+      {
+        examCode: 'ccar-f',
+        shortName: 'Architect – Foundations',
+        fullName: 'Claude Certified Architect – Foundations',
+        blueprintLabel: 'CCAR-F v1.2',
+        homeDescription: 'Plan how agents, tools and Claude Code fit together. Starts from zero.',
+        questionsPerMock: 60,
+        timeLimitMinutes: 120,
+        passMark: 720,
+        maxScaledScore: 1000,
+        hasPrerequisite: false,
+      },
+      {
+        examCode: 'ccar-p',
+        shortName: 'Architect – Professional',
+        fullName: 'Claude Certified Architect – Professional',
+        blueprintLabel: 'CCAR-P v1.0',
+        homeDescription:
+          'Choose, defend and check a whole design. Starts where Architect – Foundations ends.',
+        questionsPerMock: 70,
+        timeLimitMinutes: 120,
+        passMark: 720,
+        maxScaledScore: 1000,
+        hasPrerequisite: true,
+      },
+    ];
+
+    const html = renderToStaticMarkup(
+      React.createElement(LandingPage, {
+        learner: null,
+        showExamParam: true,
+        openExams: withPrerequisite,
+      })
+    );
+    const text = stripHtml(html);
+    expect(text).toContain(
+      "Short lessons with an AI Tutor beside you. Read a little, try it, and ask about anything that isn't clear. Foundations courses start from zero; Professional builds on them."
+    );
+    expect(text).not.toContain('No experience with Claude is needed.');
+  });
+
+  it('clicking a Home exam row posts source="home" to /api/exam-choice and navigates to redirectTo (visitor & signed-in)', async () => {
+    const fetchSpy = vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { exam: string; source: string };
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true,
+          exam: body.exam,
+          redirectTo: `/course/overview?exam=${body.exam}`,
+        }),
+      };
+    });
+    const assignSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.stubGlobal('window', { location: { assign: assignSpy } });
+
+    const actualReact = await vi.importActual<typeof import('react')>('react');
+    let pending: unknown = null;
+    vi.resetModules();
+    vi.doMock('react', () => ({
+      ...actualReact,
+      default: actualReact,
+      useState: <T,>(initial: T) => {
+        if (pending === null) pending = initial;
+        return [pending as T, (v: T) => { pending = v; }];
+      },
+    }));
+
+    const { LandingExamList } = await import('@/components/landing/LandingExamList');
+    const exams: readonly HomeExamOption[] = [
+      {
+        examCode: 'ccar-f',
+        shortName: 'Architect – Foundations',
+        fullName: 'Claude Certified Architect – Foundations',
+        blueprintLabel: 'CCAR-F v1.2',
+        homeDescription: 'Plan how agents, tools and Claude Code fit together. Starts from zero.',
+        questionsPerMock: 60,
+        timeLimitMinutes: 120,
+        passMark: 720,
+        maxScaledScore: 1000,
+        hasPrerequisite: false,
+      },
+      {
+        examCode: 'demo-f',
+        shortName: 'Demo – Foundations',
+        fullName: 'Claude Certified Demo – Foundations',
+        blueprintLabel: 'DEMO-F v1.0',
+        homeDescription: 'Build and test apps in the sample course. Starts from zero.',
+        questionsPerMock: 70,
+        timeLimitMinutes: 120,
+        passMark: 720,
+        maxScaledScore: 1000,
+        hasPrerequisite: false,
+      },
+    ];
+
+    const tree = LandingExamList({ exams, isSignedIn: false });
+    const links = findElementsInTree(tree, (el) => el.type === 'a');
+    expect(links).toHaveLength(2);
+
+    // Modified click (metaKey) should NOT prevent default or call fetch
+    const metaPrevent = vi.fn();
+    await (links[1].props.onClick as (e: unknown) => Promise<void>)({
+      button: 0,
+      metaKey: true,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      preventDefault: metaPrevent,
+    });
+    expect(metaPrevent).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Unmodified left-click calls POST /api/exam-choice (source: 'home') and navigates
+    const preventDefault = vi.fn();
+    (links[1].props.onClick as (e: unknown) => void)({
+      button: 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      preventDefault,
+    });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(assignSpy).toHaveBeenCalledWith('/course/overview?exam=demo-f');
+    });
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/exam-choice',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ exam: 'demo-f', source: 'home' }),
+      })
+    );
+
+    // Signed-in row click posts source: 'home' and navigates to /course?exam=demo-f
+    pending = null;
+    fetchSpy.mockImplementationOnce(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { exam: string; source: string };
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true,
+          exam: body.exam,
+          redirectTo: `/course?exam=${body.exam}`,
+        }),
+      };
+    });
+    const signedInTree = LandingExamList({ exams, isSignedIn: true });
+    const signedInLinks = findElementsInTree(signedInTree, (el) => el.type === 'a');
+    expect(signedInLinks[1].props.href).toBe('/course?exam=demo-f');
+    const signedInPrevent = vi.fn();
+    (signedInLinks[1].props.onClick as (e: unknown) => void)({
+      button: 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      preventDefault: signedInPrevent,
+    });
+    expect(signedInPrevent).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(assignSpy).toHaveBeenCalledWith('/course?exam=demo-f');
+    });
   });
 });
 

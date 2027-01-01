@@ -1,7 +1,13 @@
 import type { AttemptResultsDTO, ResultsItemDTO } from '@/lib/assessments/types';
 import { normalizeExamCode, type ExamCode } from '@/lib/content/exam-registry';
 import { resolveExamContractForCourse } from '@/lib/course/exam-meta';
-import { formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import { topicHref } from '@/lib/course/exam-urls';
+import {
+  UNAVAILABLE_EXAM_SKILL_LABEL,
+  formatExamObjectiveLabel,
+  isArchitectFoundationsExam,
+  isRawSlugId,
+} from '@/lib/course/learner-copy';
 import { formatAccuracyPct, roundAccuracyPct } from '@/lib/mastery/types';
 import type { MockDomainBreakdownRowDTO, MockResultMetadataDTO } from '@/lib/mocks/types';
 import {
@@ -42,35 +48,134 @@ function buildScenarioLookup(mockMeta: MockResultMetadataDTO | null | undefined)
   return byId;
 }
 
+export interface PinnedTaskStatementMeta {
+  title: string | null;
+  learnerLabel: string | null;
+}
+
+export function cleanNonAfSkillText(
+  value: string | null | undefined,
+  tsId: string
+): string | null {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  if (!trimmed) return null;
+  if (isRawSlugId(trimmed, [tsId])) return null;
+  if (/^Exam\s+objectives?\b/i.test(trimmed)) return null;
+  if (trimmed === UNAVAILABLE_EXAM_SKILL_LABEL) return null;
+  return trimmed;
+}
+
+/**
+ * Resolves a non-AF Task Statement's guide skill name and plain `learner_label`:
+ * 1. Pinned release `task_statements` (`title`, `learner_label`)
+ * 2. Stored same-exam historical title / `learner_label`
+ * 3. `UNAVAILABLE_EXAM_SKILL_LABEL` with omitted description (`learnerLabel: null`)
+ * Never consults another exam's skill mapping.
+ */
+export function resolveNonAfTaskStatementMetadata(params: {
+  taskStatementId: string;
+  storedTitle?: string | null;
+  storedLearnerLabel?: string | null;
+  pinned?: PinnedTaskStatementMeta | null;
+}): { title: string; learnerLabel: string | null } {
+  const { taskStatementId, storedTitle, storedLearnerLabel, pinned } = params;
+  const pinnedTitle = cleanNonAfSkillText(pinned?.title, taskStatementId);
+  const pinnedLearnerLabel = cleanNonAfSkillText(pinned?.learnerLabel, taskStatementId);
+  const historicalTitle = cleanNonAfSkillText(storedTitle, taskStatementId);
+  const historicalLearnerLabel = cleanNonAfSkillText(storedLearnerLabel, taskStatementId);
+
+  const title = pinnedTitle ?? historicalTitle;
+  if (title) {
+    const rawDesc = pinnedLearnerLabel ?? historicalLearnerLabel ?? null;
+    const learnerLabel = rawDesc && rawDesc !== title ? rawDesc : null;
+    return { title, learnerLabel };
+  }
+
+  const promoted = pinnedLearnerLabel ?? historicalLearnerLabel ?? null;
+  if (promoted) {
+    return { title: promoted, learnerLabel: null };
+  }
+
+  return { title: UNAVAILABLE_EXAM_SKILL_LABEL, learnerLabel: null };
+}
+
 function resolveOfficialSkillTitleForExam(
   tsId: string,
   explicitTitle: string | null | undefined,
-  examCode: ExamCode
-): string | null {
-  const trimmedExplicit = typeof explicitTitle === 'string' ? explicitTitle.trim() : '';
-  if (
-    trimmedExplicit &&
-    trimmedExplicit !== tsId.trim() &&
-    !/^Exam\s+objectives?\b/i.test(trimmedExplicit)
-  ) {
-    return trimmedExplicit;
+  examCode: ExamCode,
+  options?: {
+    pinnedTaskStatements?: ReadonlyMap<string, PinnedTaskStatementMeta>;
+    explicitLearnerLabel?: string | null;
+    hasBreakdownRow?: boolean;
   }
-  const contract = resolveExamContractForCourse(examCode);
-  const fromContract = contract?.taskStatements
-    .find((ts) => ts.taskStatementId === tsId)
-    ?.title?.trim();
-  return fromContract && fromContract.length > 0 ? fromContract : null;
+): string | null {
+  if (options?.pinnedTaskStatements !== undefined) {
+    return resolveNonAfTaskStatementMetadata({
+      taskStatementId: tsId,
+      storedTitle: explicitTitle,
+      storedLearnerLabel: options.explicitLearnerLabel,
+      pinned: options.pinnedTaskStatements.get(tsId) ?? null,
+    }).title;
+  }
+
+  const trimmedExplicit = typeof explicitTitle === 'string' ? explicitTitle.trim() : '';
+  if (trimmedExplicit === UNAVAILABLE_EXAM_SKILL_LABEL) {
+    return UNAVAILABLE_EXAM_SKILL_LABEL;
+  }
+  const cleanedTitle = cleanNonAfSkillText(trimmedExplicit, tsId);
+  if (cleanedTitle) {
+    return cleanedTitle;
+  }
+  const cleanedLearner = cleanNonAfSkillText(options?.explicitLearnerLabel, tsId);
+  if (cleanedLearner) {
+    return cleanedLearner;
+  }
+  // Pure-unit-test fallback ONLY when no breakdown row or DB pinned map was provided.
+  // Strictly same-exam; never consults another exam's skill mapping.
+  if (!options?.hasBreakdownRow) {
+    const contract = resolveExamContractForCourse(examCode);
+    const fromContract = contract?.taskStatements
+      .find((ts) => ts.taskStatementId === tsId)
+      ?.title?.trim();
+    if (fromContract && fromContract.length > 0) {
+      return fromContract;
+    }
+  }
+  return null;
+}
+
+function resolveOfficialSkillLearnerLabelForExam(
+  tsId: string,
+  resolvedTitle: string,
+  explicitLearnerLabel: string | null | undefined,
+  examCode: ExamCode,
+  pinnedTaskStatements?: ReadonlyMap<string, PinnedTaskStatementMeta>
+): string | null {
+  if (isArchitectFoundationsExam(examCode)) return null;
+  if (resolvedTitle === UNAVAILABLE_EXAM_SKILL_LABEL) return null;
+  const pinnedLabel = cleanNonAfSkillText(pinnedTaskStatements?.get(tsId)?.learnerLabel, tsId);
+  const storedLabel = cleanNonAfSkillText(explicitLearnerLabel, tsId);
+  const candidate = pinnedLabel ?? storedLabel;
+  return candidate && candidate !== resolvedTitle ? candidate : null;
 }
 
 function formatDebriefSkillLabel(
   tsId: string,
   explicitTitle: string | null | undefined,
-  examCode: ExamCode
+  examCode: ExamCode,
+  options?: {
+    pinnedTaskStatements?: ReadonlyMap<string, PinnedTaskStatementMeta>;
+    explicitLearnerLabel?: string | null;
+    hasBreakdownRow?: boolean;
+  }
 ): string {
-  if (examCode === 'ccar-f') {
+  if (isArchitectFoundationsExam(examCode)) {
     return formatExamObjectiveLabel(tsId);
   }
-  return resolveOfficialSkillTitleForExam(tsId, explicitTitle, examCode) ?? 'Exam skill';
+  return (
+    resolveOfficialSkillTitleForExam(tsId, explicitTitle, examCode, options) ??
+    UNAVAILABLE_EXAM_SKILL_LABEL
+  );
 }
 
 function enrichItemWithScenario(
@@ -82,17 +187,24 @@ function enrichItemWithScenario(
   >,
   options?: {
     examCode: ExamCode;
-    tsTitleById: Map<string, string>;
+    tsMetaById: Map<string, { title: string; learnerLabel?: string | null }>;
+    pinnedTaskStatements?: ReadonlyMap<string, PinnedTaskStatementMeta>;
   }
 ): DebriefPreloadedItemDTO {
   const scId = mockMeta?.itemScenarioByPosition[item.itemPosition] ?? null;
   const scMeta = scId ? scenarioById.get(scId) : undefined;
+  const tsMeta = options?.tsMetaById.get(item.primaryTaskStatementId);
   const skillTitle =
-    options && options.examCode !== 'ccar-f'
-      ? resolveOfficialSkillTitleForExam(
+    options && !isArchitectFoundationsExam(options.examCode)
+      ? formatDebriefSkillLabel(
           item.primaryTaskStatementId,
-          options.tsTitleById.get(item.primaryTaskStatementId),
-          options.examCode
+          item.primaryTaskStatementTitle ?? tsMeta?.title,
+          options.examCode,
+          {
+            pinnedTaskStatements: options.pinnedTaskStatements,
+            explicitLearnerLabel: tsMeta?.learnerLabel,
+            hasBreakdownRow: Boolean(tsMeta) || item.primaryTaskStatementTitle !== undefined,
+          }
         )
       : null;
   return toDebriefPreloadedItem(
@@ -122,10 +234,13 @@ function enrichItemWithScenario(
 export function computeTopRecurringGapCluster(
   results: AttemptResultsDTO,
   mockMeta?: MockResultMetadataDTO | null,
-  options?: { examCode?: ExamCode }
+  options?: {
+    examCode?: ExamCode;
+    pinnedTaskStatements?: ReadonlyMap<string, PinnedTaskStatementMeta>;
+  }
 ): DebriefMockGapClusterDTO | null {
-  const examCode = normalizeExamCode(options?.examCode ?? 'ccar-f');
-  const isCcarF = examCode === 'ccar-f';
+  const examCode = normalizeExamCode(options?.examCode ?? results.examId ?? 'ccar-f');
+  const isCcarF = isArchitectFoundationsExam(examCode);
   const missedItems = results.items.filter((i) => !i.isCorrect);
   if (missedItems.length === 0) return null;
 
@@ -157,6 +272,7 @@ export function computeTopRecurringGapCluster(
   interface TsStats {
     taskStatementId: string;
     title: string;
+    learnerLabel: string | null;
     domainId: string;
     domainCode: string;
     topicId: string | null;
@@ -184,11 +300,31 @@ export function computeTopRecurringGapCluster(
     } else {
       const tsRow = tsMetaById.get(tsId);
       const dom = domainMetaById.get(item.domainId);
+      const resolvedTitle = isCcarF
+        ? (tsRow?.title ?? `Exam objective ${tsId}`)
+        : formatDebriefSkillLabel(
+            tsId,
+            tsRow?.title ?? item.primaryTaskStatementTitle,
+            examCode,
+            {
+              pinnedTaskStatements: options?.pinnedTaskStatements,
+              explicitLearnerLabel: tsRow?.learnerLabel,
+              hasBreakdownRow: Boolean(tsRow) || item.primaryTaskStatementTitle !== undefined,
+            }
+          );
+      const resolvedLearnerLabel = isCcarF
+        ? null
+        : resolveOfficialSkillLearnerLabelForExam(
+            tsId,
+            resolvedTitle,
+            tsRow?.learnerLabel,
+            examCode,
+            options?.pinnedTaskStatements
+          );
       byTs.set(tsId, {
         taskStatementId: tsId,
-        title: isCcarF
-          ? (tsRow?.title ?? `Exam objective ${tsId}`)
-          : formatDebriefSkillLabel(tsId, tsRow?.title, examCode),
+        title: resolvedTitle,
+        learnerLabel: resolvedLearnerLabel,
         domainId: item.domainId,
         domainCode: dom?.code ?? item.domainId.toUpperCase(),
         topicId: tsRow?.topicId ?? item.topicId ?? null,
@@ -269,10 +405,11 @@ export function computeTopRecurringGapCluster(
   const taskStatements: DebriefMockGapClusterTaskStatementDTO[] = selectedTs.map((ts) => ({
     taskStatementId: ts.taskStatementId,
     title: ts.title,
+    ...(ts.learnerLabel ? { learnerLabel: ts.learnerLabel } : {}),
     domainId: ts.domainId,
     domainCode: ts.domainCode,
     topicId: ts.topicId,
-    topicHref: isCourseOpen && ts.topicId ? `/topics/${encodeURIComponent(ts.topicId)}` : null,
+    topicHref: isCourseOpen && ts.topicId ? topicHref(ts.topicId) : null,
     correct: ts.correct,
     total: ts.total,
     missed: ts.missed,
@@ -285,14 +422,12 @@ export function computeTopRecurringGapCluster(
     ? selectedTs.length === 1
       ? `${primaryDomainTitle} · Exam objective ${primary.taskStatementId}`
       : `${primaryDomainTitle} · Exam objectives ${selectedTs.map((ts) => ts.taskStatementId).join(' & ')}`
-    : `${primaryDomainTitle} · ${selectedTs
-        .map((ts) => formatDebriefSkillLabel(ts.taskStatementId, ts.title, examCode))
-        .join(' & ')}`;
+    : `${primaryDomainTitle} · ${selectedTs.map((ts) => ts.title).join(' & ')}`;
 
   const detailParts = selectedTs.map((ts) =>
     isCcarF
       ? `Exam objective ${ts.taskStatementId} (${ts.missed}/${ts.total} missed, ${formatAccuracyPct(ts.accuracyPct)})`
-      : `${formatDebriefSkillLabel(ts.taskStatementId, ts.title, examCode)} (${ts.missed}/${ts.total} missed, ${formatAccuracyPct(ts.accuracyPct)})`
+      : `${ts.title} (${ts.missed}/${ts.total} missed, ${formatAccuracyPct(ts.accuracyPct)})`
   );
   const summary = `${missedInCluster} missed ${
     missedInCluster === 1 ? 'question' : 'questions'
@@ -325,14 +460,15 @@ export function selectMockExamPreloadedItems(params: {
   mockMeta?: MockResultMetadataDTO | null;
   timeLimitMinutes?: number | null;
   examCode?: ExamCode;
+  pinnedTaskStatements?: ReadonlyMap<string, PinnedTaskStatementMeta>;
 }): {
   items: DebriefPreloadedItemDTO[];
   triageSummaryLines: string[];
   topGapCluster: DebriefMockGapClusterDTO | null;
 } {
   const { results, mockMeta = null } = params;
-  const examCode = normalizeExamCode(params.examCode ?? 'ccar-f');
-  const isCcarF = examCode === 'ccar-f';
+  const examCode = normalizeExamCode(params.examCode ?? results.examId ?? 'ccar-f');
+  const isCcarF = isArchitectFoundationsExam(examCode);
   const contractTimeLimitMinutes =
     resolveExamContractForCourse(examCode)?.mockShape.timeLimitMinutes ?? null;
   const resolvedTimeLimitMinutes =
@@ -342,9 +478,15 @@ export function selectMockExamPreloadedItems(params: {
       ? Math.round(params.timeLimitMinutes)
       : (contractTimeLimitMinutes ?? 120);
   const scenarioById = buildScenarioLookup(mockMeta);
-  const topGapCluster = computeTopRecurringGapCluster(results, mockMeta, { examCode });
-  const tsTitleById = new Map(
-    results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts.title])
+  const topGapCluster = computeTopRecurringGapCluster(results, mockMeta, {
+    examCode,
+    pinnedTaskStatements: params.pinnedTaskStatements,
+  });
+  const tsMetaById = new Map(
+    results.taskStatementBreakdown.map((ts) => [
+      ts.taskStatementId,
+      { title: ts.title, learnerLabel: ts.learnerLabel },
+    ])
   );
 
   const itemByPos = new Map(results.items.map((i) => [i.itemPosition, i]));
@@ -397,7 +539,11 @@ export function selectMockExamPreloadedItems(params: {
     .map((pos) => itemByPos.get(pos))
     .filter((i): i is ResultsItemDTO => Boolean(i))
     .map((item) =>
-      enrichItemWithScenario(item, mockMeta, scenarioById, { examCode, tsTitleById })
+      enrichItemWithScenario(item, mockMeta, scenarioById, {
+        examCode,
+        tsMetaById,
+        pinnedTaskStatements: params.pinnedTaskStatements,
+      })
     );
 
   // Compact triage summary lines (bounded for 60-item prompt budget!)
@@ -438,7 +584,11 @@ export function selectMockExamPreloadedItems(params: {
           .slice(0, 8)
           .map(
             (ev) =>
-              `${formatDebriefSkillLabel(ev.taskStatementId, ev.title, examCode)} (${ev.correct}/${ev.total}, ${formatAccuracyPct(ev.accuracyPct)})`
+              `${formatDebriefSkillLabel(ev.taskStatementId, ev.title, examCode, {
+                pinnedTaskStatements: params.pinnedTaskStatements,
+                explicitLearnerLabel: ev.learnerLabel,
+                hasBreakdownRow: true,
+              })} (${ev.correct}/${ev.total}, ${formatAccuracyPct(ev.accuracyPct)})`
           );
         const overflow =
           mockMeta.reviewSuggestionsRaised.length > 8
@@ -456,7 +606,11 @@ export function selectMockExamPreloadedItems(params: {
       }
       if (mockMeta.reviewSuggestionsCleared.length > 0) {
         const cleared = mockMeta.reviewSuggestionsCleared.map((ev) =>
-          formatDebriefSkillLabel(ev.taskStatementId, ev.title, examCode)
+          formatDebriefSkillLabel(ev.taskStatementId, ev.title, examCode, {
+            pinnedTaskStatements: params.pinnedTaskStatements,
+            explicitLearnerLabel: ev.learnerLabel,
+            hasBreakdownRow: true,
+          })
         );
         triageSummaryLines.push(`Cleared prior review suggestions (>=80%): ${cleared.join(', ')}.`);
       }
@@ -493,12 +647,18 @@ export function buildDebriefMockSummary(params: {
   topGapCluster?: DebriefMockGapClusterDTO | null;
   examCode?: ExamCode;
   timeLimitMinutes?: number | null;
+  pinnedTaskStatements?: ReadonlyMap<string, PinnedTaskStatementMeta>;
 }): DebriefMockSummaryDTO {
   const { results, mockMeta, preloadedItemPositions } = params;
+  const examCode = normalizeExamCode(params.examCode ?? results.examId ?? 'ccar-f');
+  const isCcarF = isArchitectFoundationsExam(examCode);
   const topGapCluster =
     params.topGapCluster !== undefined
       ? params.topGapCluster
-      : computeTopRecurringGapCluster(results, mockMeta, { examCode: params.examCode });
+      : computeTopRecurringGapCluster(results, mockMeta, {
+          examCode,
+          pinnedTaskStatements: params.pinnedTaskStatements,
+        });
   const resolvedTimeLimitMinutes =
     typeof params.timeLimitMinutes === 'number' &&
     Number.isFinite(params.timeLimitMinutes) &&
@@ -524,22 +684,60 @@ export function buildDebriefMockSummary(params: {
     })
   );
 
+  const tsById = new Map(
+    results.taskStatementBreakdown.map((ts) => [ts.taskStatementId, ts])
+  );
   const isCourseOpen = results.isCourseOpen !== false;
   const mapReviewEvent = (
     ev: MockResultMetadataDTO['reviewSuggestionsRaised'][number]
-  ): DebriefMockReviewSuggestionDTO => ({
-    taskStatementId: ev.taskStatementId,
-    title: ev.title,
-    ...(ev.learnerLabel ? { learnerLabel: ev.learnerLabel } : {}),
-    topicId: ev.topicId,
-    topicTitle: ev.topicTitle,
-    topicHref: isCourseOpen ? `/topics/${encodeURIComponent(ev.topicId)}` : null,
-    domainId: ev.domainId,
-    correct: ev.correct,
-    total: ev.total,
-    accuracyPct: ev.accuracyPct,
-    action: ev.action,
-  });
+  ): DebriefMockReviewSuggestionDTO => {
+    if (isCcarF) {
+      return {
+        taskStatementId: ev.taskStatementId,
+        title: ev.title,
+        ...(ev.learnerLabel ? { learnerLabel: ev.learnerLabel } : {}),
+        topicId: ev.topicId,
+        topicTitle: ev.topicTitle,
+        topicHref: isCourseOpen ? topicHref(ev.topicId) : null,
+        domainId: ev.domainId,
+        correct: ev.correct,
+        total: ev.total,
+        accuracyPct: ev.accuracyPct,
+        action: ev.action,
+      };
+    }
+    const tsFallback = tsById.get(ev.taskStatementId);
+    const resolvedTitle = formatDebriefSkillLabel(
+      ev.taskStatementId,
+      ev.title || tsFallback?.title,
+      examCode,
+      {
+        pinnedTaskStatements: params.pinnedTaskStatements,
+        explicitLearnerLabel: ev.learnerLabel ?? tsFallback?.learnerLabel,
+        hasBreakdownRow: true,
+      }
+    );
+    const resolvedLearnerLabel = resolveOfficialSkillLearnerLabelForExam(
+      ev.taskStatementId,
+      resolvedTitle,
+      ev.learnerLabel ?? tsFallback?.learnerLabel,
+      examCode,
+      params.pinnedTaskStatements
+    );
+    return {
+      taskStatementId: ev.taskStatementId,
+      title: resolvedTitle,
+      ...(resolvedLearnerLabel ? { learnerLabel: resolvedLearnerLabel } : {}),
+      topicId: ev.topicId,
+      topicTitle: ev.topicTitle,
+      topicHref: isCourseOpen ? topicHref(ev.topicId) : null,
+      domainId: ev.domainId,
+      correct: ev.correct,
+      total: ev.total,
+      accuracyPct: ev.accuracyPct,
+      action: ev.action,
+    };
+  };
 
   const domainBreakdown: MockDomainBreakdownRowDTO[] = mockMeta.domainBreakdown.map((d) => ({
     domainId: d.domainId,

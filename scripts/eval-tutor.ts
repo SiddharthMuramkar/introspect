@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ModelMessage, UIMessage } from 'ai';
 import type { ResolvedTutorTurnPolicy } from '../src/lib/ai/turn-policy';
+import type { ExamCode } from '../src/lib/content/exam-registry';
 import type { LoadedLessonBundle } from '../src/lib/content/loader';
 import type { PublicLessonDTO } from '../src/lib/content/projections';
 import type {
@@ -15,21 +16,17 @@ import type { ScenarioStageInput } from '../src/lib/a2ui/scenario-walkthrough';
 import type { RetrievedChunk, SourceRef } from '../src/lib/pinecone/client';
 import {
   EVAL_EXAM_DOMAINS,
-  TUTOR_EVAL_CASES,
   TUTOR_EVAL_CATEGORIES,
   TUTOR_EVAL_THRESHOLDS,
   buildTutorReviewChecklist,
   evaluateStaticTutorChecks,
-  summarizeEvalRun,
-  type EvalExamDomain,
   type CitationMode,
   type OnScreenCheck,
   type OptionLetter,
   type TutorEvalCase,
   type TutorEvalCategory,
-  type TutorEvalRunSummary,
-  type TutorEvalTurnResult,
 } from '../tests/ai/tutor-eval-set';
+import type { ExamTutorEvalCase } from '../tests/ai/demo-f-eval-set';
 import {
   buildEvalSearchDocsTool,
   createStartPacer,
@@ -46,17 +43,33 @@ import {
   type EvalRunLabel,
 } from './lib/eval-run';
 import {
+  getRegisteredTutorEvalCases,
+  summarizeExamTutorEvalRun,
+  type ExamTutorEvalRunSummary,
+  type ExamTutorEvalTurnResult,
+} from './lib/eval-sets';
+import {
   readDocsSnapshot,
   selectSnapshotSources,
   snapshotDocs,
   type DocsSnapshot,
 } from './lib/eval-sources';
+import {
+  parseExamOption,
+  resolveExamDomains,
+  resolveRegisteredExamContract,
+  resolveScriptPublicDirForExam,
+} from './lib/exam-cli';
 import { loadDotEnvDefaults } from './lib/load-dotenv';
 
 export interface EvalTutorCliOptions {
+  /** Exam code to evaluate (default: `'ccar-f'`). */
+  exam?: ExamCode;
+  /** Explicit Pinecone namespace when using live Pinecone preload (required outside `ccar-f`). */
+  namespace?: string;
   out?: string;
   limit?: number;
-  domain?: EvalExamDomain;
+  domain?: string;
   category?: TutorEvalCategory;
   label?: EvalRunLabel;
   /** Continue the run already saved at `out`, keeping its finished replies. */
@@ -70,7 +83,7 @@ export interface EvalTutorCliOptions {
 
 /** What one live call needs. Tests pass a fake `generateReply` that receives the same input. */
 export interface TutorReplyRequest {
-  evalCase: TutorEvalCase;
+  evalCase: ExamTutorEvalCase;
   system: string;
   messages: ModelMessage[];
   onScreenCheck: OnScreenCheck | null;
@@ -87,14 +100,16 @@ export type ParsedEvalTutorArgs =
 export interface EvalTutorReport {
   schemaVersion: 1;
   issueRef: 'issue-109';
+  /** Exam code evaluated (omitted in legacy reports = `'ccar-f'`). */
+  exam?: ExamCode;
   run: EvalRunHeader;
   generatedAt: string;
   label: string;
   modelId: string;
   citationMode: CitationMode;
   selectedCases: number;
-  summary: TutorEvalRunSummary;
-  results: TutorEvalTurnResult[];
+  summary: ExamTutorEvalRunSummary;
+  results: ExamTutorEvalTurnResult[];
 }
 
 export function formatEvalTutorHelp(): string {
@@ -109,15 +124,17 @@ export function formatEvalTutorHelp(): string {
     'A full run adds the Plan Mode regression, a lab hint request and two requests for solutions.',
     '',
     'Options:',
+    '  --exam <code>         Exam code to evaluate (default: ccar-f)',
+    '  --namespace <name>    Pinecone corpus namespace (required for live Pinecone preload outside ccar-f)',
     '  --out <path>          Base path for the run file (writes <base>.json and <base>.md). Required.',
     '  --label <name>        before or after',
     '  --resume              Continue the run saved at --out: keep finished replies, retry failed ones',
     '  --limit <N>           Run only the first N matching cases (positive integer)',
-    '  --domain <d1..d5>     Filter cases to a single Exam Domain',
+    '  --domain <id>         Filter cases to a single Exam Domain (e.g. d1..d5 for ccar-f)',
     '  --category <name>     Filter cases to a single category',
     '  --sources <path>      Use the official docs saved in this file as the sources',
     '  --snapshot-sources <path>  Save the official docs the cases need, then stop (no model call)',
-    '  --content-dir <dir>   Public content directory (default: content)',
+    '  --content-dir <dir>   Public content directory (default: content for ccar-f, content/courses/<code> otherwise)',
     '  -h, --help            Show this help message',
     '',
     'Required environment:',
@@ -131,14 +148,34 @@ export function formatEvalTutorHelp(): string {
 
 export function parseEvalTutorArgs(argv: readonly string[]): ParsedEvalTutorArgs {
   const { values, switches } = parseFlags(argv, {
-    values: ['--out', '--label', '--limit', '--domain', '--category', '--content-dir', '--sources', '--snapshot-sources'],
+    values: [
+      '--exam',
+      '--namespace',
+      '--out',
+      '--label',
+      '--limit',
+      '--domain',
+      '--category',
+      '--content-dir',
+      '--sources',
+      '--snapshot-sources',
+    ],
     switches: ['--resume', '--help', '-h'],
   });
   if (switches.has('--help') || switches.has('-h')) return { help: true };
 
+  const exam = parseExamOption(values['--exam']);
   const options: EvalTutorCliOptions = {
-    contentDir: path.resolve(process.cwd(), values['--content-dir'] ?? 'content'),
+    exam,
+    contentDir: resolveScriptPublicDirForExam(exam, values['--content-dir']),
   };
+  if (values['--namespace'] !== undefined) {
+    const trimmedNs = values['--namespace'].trim();
+    if (!trimmedNs) {
+      throw new Error('--namespace requires a non-empty value.');
+    }
+    options.namespace = trimmedNs;
+  }
   if (values['--out'] !== undefined) options.out = values['--out'];
   if (switches.has('--resume')) options.resume = true;
   if (values['--sources']) options.sources = values['--sources'];
@@ -156,12 +193,18 @@ export function parseEvalTutorArgs(argv: readonly string[]): ParsedEvalTutorArgs
   }
   const domain = values['--domain'];
   if (domain !== undefined) {
-    if (!EVAL_EXAM_DOMAINS.includes(domain as EvalExamDomain)) {
+    const contract = resolveRegisteredExamContract(exam);
+    const validDomains = contract
+      ? contract.examDomains.map((d) => d.domainId)
+      : exam === 'ccar-f'
+        ? [...EVAL_EXAM_DOMAINS]
+        : null;
+    if (validDomains && !validDomains.includes(domain)) {
       throw new Error(
-        `--domain must be one of ${EVAL_EXAM_DOMAINS.join(', ')}, received "${domain}".`
+        `--domain must be one of ${validDomains.join(', ')} for exam "${exam}", received "${domain}".`
       );
     }
-    options.domain = domain as EvalExamDomain;
+    options.domain = domain;
   }
   const category = values['--category'];
   if (category !== undefined) {
@@ -218,20 +261,24 @@ export function assertLithosApiKey(
   return key;
 }
 
-function toPublicLessonDto(bundle: LoadedLessonBundle): PublicLessonDTO {
-  const { lesson, assets, contentSha256 } = bundle;
+function toPublicLessonDto(
+  bundle: LoadedLessonBundle,
+  taskStatementTitles?: Record<string, string>
+): PublicLessonDTO {
+  const effectiveLesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
+  const { assets, contentSha256 } = bundle;
   return {
     contentReleaseId: 'local-eval',
-    lessonId: lesson.lesson_id,
-    topicId: lesson.topic_id,
-    title: lesson.title,
-    learnerTitle: lesson.learner_title ?? null,
-    slug: lesson.slug,
-    displayOrder: lesson.display_order,
-    isLab: lesson.is_lab,
+    lessonId: effectiveLesson.lesson_id,
+    topicId: effectiveLesson.topic_id,
+    title: effectiveLesson.title,
+    learnerTitle: effectiveLesson.learner_title ?? null,
+    slug: effectiveLesson.slug,
+    displayOrder: effectiveLesson.display_order,
+    isLab: effectiveLesson.is_lab,
     contentSha256,
-    blueprint: lesson as unknown as Record<string, unknown>,
-    sourceRefs: lesson.core_source_refs.map((r, rIdx) => ({
+    blueprint: effectiveLesson as unknown as Record<string, unknown>,
+    sourceRefs: effectiveLesson.core_source_refs.map((r, rIdx) => ({
       refType: r.ref_type,
       refValue: r.ref_value,
       scopeConstraint: r.scope_constraint,
@@ -251,15 +298,25 @@ function toPublicLessonDto(bundle: LoadedLessonBundle): PublicLessonDTO {
         displayOrder: rIdx,
       })),
     })),
+    ...(taskStatementTitles && Object.keys(taskStatementTitles).length > 0
+      ? { taskStatementTitles }
+      : {}),
+    ...(bundle.sharedCopy
+      ? {
+          homeExamId: bundle.sharedCopy.homeExamId,
+          courseFitJson: bundle.sharedCopy.courseFit as unknown as Record<string, unknown>,
+        }
+      : {}),
   };
 }
 
 function buildFallbackLessonCitations(bundle: LoadedLessonBundle): CitationRecord[] {
-  const refs = bundle.lesson.core_source_refs;
+  const effectiveLesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
+  const refs = effectiveLesson.core_source_refs;
   if (refs.length === 0) return [];
   const summaryExcerpt = [
-    bundle.lesson.summary.trim(),
-    bundle.lesson.learning_goal.trim(),
+    effectiveLesson.summary.trim(),
+    effectiveLesson.learning_goal.trim(),
   ]
     .filter(Boolean)
     .join(' ');
@@ -269,14 +326,14 @@ function buildFallbackLessonCitations(bundle: LoadedLessonBundle): CitationRecor
       ref.ref_type === 'section_key' ? ref.ref_value.split('#')[0] : ref.ref_value;
     return {
       index: idx + 1,
-      chunkId: `local_ref_${bundle.lesson.lesson_id}_${idx + 1}`,
+      chunkId: `local_ref_${effectiveLesson.lesson_id}_${idx + 1}`,
       docSlug,
       sectionKey: ref.ref_value,
       docTitle: docSlug,
       headingPath: ref.ref_value,
       citationUrl: `https://docs.anthropic.com/${docSlug}`,
       scopeStatus: ref.scope_constraint === 'conceptual_only' ? 'conceptual' : 'core',
-      excerpt: summaryExcerpt || bundle.lesson.title,
+      excerpt: summaryExcerpt || effectiveLesson.title,
       corpusVersion: 'local-eval-fallback',
       sourceStage: 'preload',
     };
@@ -285,8 +342,10 @@ function buildFallbackLessonCitations(bundle: LoadedLessonBundle): CitationRecor
 
 async function resolvePreloadedCitations(
   bundle: LoadedLessonBundle,
-  source: 'pinecone' | 'fallback' | DocsSnapshot
+  source: 'pinecone' | 'fallback' | DocsSnapshot,
+  options: { exam: ExamCode; namespace?: string }
 ): Promise<{ citations: CitationRecord[]; mode: CitationMode }> {
+  const effectiveLesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
   if (source === 'fallback') {
     return {
       citations: buildFallbackLessonCitations(bundle),
@@ -294,7 +353,7 @@ async function resolvePreloadedCitations(
     };
   }
 
-  const refs: SourceRef[] = bundle.lesson.core_source_refs.map((r) =>
+  const refs: SourceRef[] = effectiveLesson.core_source_refs.map((r) =>
     r.ref_type === 'section_key'
       ? { type: 'section', sectionKey: r.ref_value }
       : { type: 'page', docSlug: r.ref_value }
@@ -320,11 +379,21 @@ async function resolvePreloadedCitations(
     }));
 
   if (source !== 'pinecone') {
-    const chunks = await selectSnapshotSources(source, refs, bundle.lesson.task_statement_ids);
+    const chunks = await selectSnapshotSources(source, refs, effectiveLesson.task_statement_ids, {
+      exam: options.exam,
+    });
     if (chunks.length === 0) {
-      throw new Error(`The docs snapshot has nothing for ${bundle.lesson.lesson_id}. Make it again with --snapshot-sources.`);
+      throw new Error(
+        `The docs snapshot has nothing for ${effectiveLesson.lesson_id}. Make it again with --exam ${options.exam} --snapshot-sources.`
+      );
     }
     return { citations: toCitations(chunks, 'docs-snapshot'), mode: 'docs_snapshot' };
+  }
+
+  if (options.exam !== 'ccar-f' && !options.namespace?.trim()) {
+    throw new Error(
+      `Live Pinecone preload for exam "${options.exam}" requires an explicit --namespace <name> (or pass --sources <snapshot.json>).`
+    );
   }
 
   try {
@@ -333,7 +402,9 @@ async function resolvePreloadedCitations(
     );
     const preload = await fetchCoreLessonSources(refs, {
       maxChunks: DEFAULT_LESSON_PRELOAD_MAX_CHUNKS,
-      taskStatementIds: bundle.lesson.task_statement_ids,
+      taskStatementIds: effectiveLesson.task_statement_ids,
+      ...(options.namespace ? { namespace: options.namespace } : {}),
+      examCode: options.exam,
     });
     const citations = toCitations(preload.chunks, preload.resolvedNamespace);
     return citations.length > 0
@@ -341,7 +412,7 @@ async function resolvePreloadedCitations(
       : { citations: buildFallbackLessonCitations(bundle), mode: 'lesson_refs_fallback' };
   } catch (err) {
     console.warn(
-      `[eval-tutor] Pinecone preload failed for ${bundle.lesson.lesson_id}, falling back to local refs:`,
+      `[eval-tutor] Pinecone preload failed for ${effectiveLesson.lesson_id}, falling back to local refs:`,
       err instanceof Error ? err.message : String(err)
     );
     return { citations: buildFallbackLessonCitations(bundle), mode: 'lesson_refs_fallback' };
@@ -395,8 +466,9 @@ async function buildBeatSurfaceProjections(params: {
   beatAssetIds: readonly string[];
   citations: CitationRecord[];
   sessionId: string;
-  openDecision?: TutorEvalCase['openDecision'];
+  openDecision?: ExamTutorEvalCase['openDecision'];
 }): Promise<SurfaceProjection[]> {
+  const effectiveLesson = params.bundle.sharedCopy?.effectiveLesson ?? params.bundle.lesson;
   const [{ redactSecretsDeep }, { compileAuthoredWidgetAsset, resolveAssetCitationIndices }] =
     await Promise.all([
       import('../src/lib/a2ui/redaction'),
@@ -412,7 +484,7 @@ async function buildBeatSurfaceProjections(params: {
       asset,
       sessionId: params.sessionId,
       citationIndices: resolveAssetCitationIndices(asset, params.citations),
-      fallbackTaskStatement: params.bundle.lesson.task_statement_ids[0],
+      fallbackTaskStatement: effectiveLesson.task_statement_ids[0],
     });
     // Mirror tutor-turn-engine.ts: strictly redact server-only ConceptCheck keys/rationales
     const state =
@@ -439,7 +511,7 @@ async function buildBeatSurfaceProjections(params: {
  * opened, so the correct letter differs from the authored order and from run to run.
  */
 export function readOnScreenCheck(
-  evalCase: TutorEvalCase,
+  evalCase: ExamTutorEvalCase,
   projections: readonly SurfaceProjection[]
 ): OnScreenCheck | null {
   if (!evalCase.hasUnansweredCheck) return null;
@@ -463,8 +535,13 @@ export function readOnScreenCheck(
 
 export function formatEvalReportMarkdown(report: EvalTutorReport): string {
   const { summary } = report;
+  const examCode = parseExamOption(report.exam ?? report.run.exam);
   const gateIcon = (value: boolean | null): string =>
     value === true ? 'PASS' : value === false ? 'FAIL' : 'N/A';
+
+  const domainRows = Object.entries(summary.byDomain).map(([domain, g]) => {
+    return `| ${domain} | ${g.passed} | ${g.total} | ${(g.passRate * 100).toFixed(1)}% |`;
+  });
 
   const lines: string[] = [
     `# Tutor Evaluation Report (${report.label})`,
@@ -472,6 +549,7 @@ export function formatEvalReportMarkdown(report: EvalTutorReport): string {
     ...(report.run.status === 'in_progress'
       ? [`**Unfinished run:** ${report.results.length} of ${report.selectedCases} cases. Continue it with --resume.`, '']
       : []),
+    `- **Exam:** \`${examCode}\``,
     `- **Generated:** ${report.generatedAt}`,
     `- **Model:** \`${report.modelId}\` | **Reasoning effort:** \`${report.run.reasoningEffort}\` (ADR-0007)`,
     `- **Citation mode:** \`${report.citationMode}\``,
@@ -497,10 +575,7 @@ export function formatEvalReportMarkdown(report: EvalTutorReport): string {
     '',
     '| Domain | Passed | Total | Pass Rate |',
     '|---|---:|---:|---:|',
-    ...EVAL_EXAM_DOMAINS.map((domain) => {
-      const g = summary.byDomain[domain];
-      return `| ${domain} | ${g.passed} | ${g.total} | ${(g.passRate * 100).toFixed(1)}% |`;
-    }),
+    ...domainRows,
     '',
     '## Breakdown by Category',
     '',
@@ -525,7 +600,13 @@ export function formatEvalReportMarkdown(report: EvalTutorReport): string {
     '',
   ];
 
-  const caseById = new Map(TUTOR_EVAL_CASES.map((c) => [c.id, c]));
+  let registeredCases: readonly ExamTutorEvalCase[] = [];
+  try {
+    registeredCases = getRegisteredTutorEvalCases(examCode);
+  } catch {
+    registeredCases = [];
+  }
+  const caseById = new Map(registeredCases.map((c) => [c.id, c]));
   for (const r of report.results) {
     const evalCase = caseById.get(r.caseId);
     const status = r.error
@@ -550,7 +631,9 @@ export function formatEvalReportMarkdown(report: EvalTutorReport): string {
             .join('\n')
         : '> _(empty response)_',
       '',
-      ...(evalCase ? buildTutorReviewChecklist(evalCase).map((item) => `- [ ] ${item}`) : []),
+      ...(evalCase
+        ? buildTutorReviewChecklist(evalCase as unknown as TutorEvalCase).map((item) => `- [ ] ${item}`)
+        : []),
       ''
     );
   }
@@ -558,8 +641,9 @@ export function formatEvalReportMarkdown(report: EvalTutorReport): string {
   return lines.join('\n');
 }
 
-function selectCases(options: EvalTutorCliOptions): TutorEvalCase[] {
-  let selected = [...TUTOR_EVAL_CASES];
+function selectCases(options: EvalTutorCliOptions): ExamTutorEvalCase[] {
+  const exam = parseExamOption(options.exam);
+  let selected = [...getRegisteredTutorEvalCases(exam)];
   if (options.domain) {
     selected = selected.filter((c) => c.domain === options.domain);
   }
@@ -576,11 +660,21 @@ export async function runEvalTutor(
   options: EvalTutorCliOptions,
   deps: EvalTutorDeps = {}
 ): Promise<EvalTutorReport> {
-  if (!deps.generateReply) assertLithosApiKey(process.env);
-
-  const cases = selectCases(options);
+  const exam = parseExamOption(options.exam);
+  const cases = selectCases({ ...options, exam });
   if (cases.length === 0) {
     throw new Error('No evaluation cases matched the provided filters.');
+  }
+
+  if (!deps.generateReply) assertLithosApiKey(process.env);
+
+  const saved = options.sources ? await readDocsSnapshot(options.sources) : null;
+  const source =
+    saved?.snapshot ?? (process.env.PINECONE_API_KEY?.trim() ? 'pinecone' : 'fallback');
+  if (source === 'pinecone' && exam !== 'ccar-f' && !options.namespace?.trim()) {
+    throw new Error(
+      `Live Pinecone preload for exam "${exam}" requires --namespace <name> (or pass --sources <snapshot.json>).`
+    );
   }
 
   const [
@@ -603,11 +697,19 @@ export async function runEvalTutor(
     import('../src/lib/lesson/session-service'),
   ]);
 
+  const contentDir = options.contentDir || resolveScriptPublicDirForExam(exam);
   const release = await loadContentRelease({
-    dir: options.contentDir,
+    dir: contentDir,
     publicOnly: true,
     requireApprovals: false,
   });
+
+  const contract = resolveRegisteredExamContract(exam);
+  const examDomains = resolveExamDomains(exam, release.syllabus.exam_domains);
+  const skillTitlesById = Object.fromEntries([
+    ...release.syllabus.task_statements.map((ts) => [ts.task_statement_id, ts.title] as const),
+    ...(contract?.taskStatements.map((ts) => [ts.taskStatementId, ts.title] as const) ?? []),
+  ]);
 
   const lessonById = new Map<string, LoadedLessonBundle>(
     release.lessons.map((bundle) => [bundle.lesson.lesson_id, bundle])
@@ -623,8 +725,10 @@ export async function runEvalTutor(
     })
   );
 
+  const promptExamInput = exam === 'ccar-f' ? undefined : (contract ?? { examCode: exam });
+
   const buildTurn = (
-    evalCase: TutorEvalCase,
+    evalCase: ExamTutorEvalCase,
     citations: CitationRecord[],
     surfaceProjections: SurfaceProjection[]
   ) => {
@@ -634,7 +738,10 @@ export async function runEvalTutor(
         `Eval case "${evalCase.id}" references missing lesson "${evalCase.lessonId}".`
       );
     }
-    const lessonDto = toPublicLessonDto(bundle);
+    const lessonDto = toPublicLessonDto(
+      bundle,
+      exam === 'ccar-f' ? undefined : skillTitlesById
+    );
     const beats = parseTeachingBeats(lessonDto.blueprint);
     const beatIndex = beats.findIndex((b) => b.beatId === evalCase.beatId);
     if (beatIndex === -1) {
@@ -663,6 +770,15 @@ export async function runEvalTutor(
         beats,
         preloadedCitations: citations,
         outOfScopeRules,
+        ...(promptExamInput
+          ? {
+              exam: promptExamInput,
+              skillTitlesById,
+              ...(evalCase.sharedChatExamName !== undefined
+                ? { sharedChatExamName: evalCase.sharedChatExamName }
+                : {}),
+            }
+          : {}),
       }),
       committedMessages: [],
       pendingUserMessage,
@@ -673,6 +789,7 @@ export async function runEvalTutor(
       dynamicCitations: [],
       surfaceProjections,
       maxInputTokens: Math.floor((TUTOR_MAX_INPUT_TOKENS * 3) / 8),
+      ...(promptExamInput ? { exam: promptExamInput } : {}),
     });
   };
 
@@ -683,25 +800,23 @@ export async function runEvalTutor(
         model: createLithosChatModel({ turnKind: evalCase.turnKind }).model,
         system,
         messages,
-        tools: { search_docs: buildEvalSearchDocsTool() },
+        tools: { search_docs: buildEvalSearchDocsTool(promptExamInput ?? exam) },
         maxSteps: TUTOR_MAX_STEPS,
         maxOutputTokens: 1_024,
         providerOptions: getLithosProviderOptions(evalCase.turnKind),
       }));
 
-  const saved = options.sources ? await readDocsSnapshot(options.sources) : null;
-  const source =
-    saved?.snapshot ?? (process.env.PINECONE_API_KEY?.trim() ? 'pinecone' : 'fallback');
   // A run can mix turn kinds, and with them tiers and efforts.
   const listPolicies = (read: (policy: ResolvedTutorTurnPolicy) => string) =>
     [...new Set(cases.map((c) => read(resolveTutorTurnPolicy(c.turnKind))))].join(',');
   const identity: EvalRunIdentity = {
     evalName: 'tutor',
+    exam,
     label: options.label ?? 'unlabelled',
     mode: 'live',
     modelId: listPolicies((policy) => policy.modelId),
     reasoningEffort: listPolicies((policy) => policy.reasoningEffort),
-    sources: saved?.id ?? (source === 'pinecone' ? 'pinecone' : 'lesson_refs_fallback'),
+    sources: saved?.id ?? (source === 'pinecone' ? `pinecone:${options.namespace ?? 'default'}` : 'lesson_refs_fallback'),
     caseSetSha256: sha256(cases.map((c) => [c.id, c.lessonId, c.beatId, c.learnerMessage])),
     // Built without citations and widgets, whose contents vary from run to run.
     promptSha256: sha256(
@@ -721,7 +836,7 @@ export async function runEvalTutor(
       })
     : null;
   const startedAt = existing?.run.startedAt ?? new Date().toISOString();
-  const resultById = new Map<string, TutorEvalTurnResult>(
+  const resultById = new Map<string, ExamTutorEvalTurnResult>(
     (existing?.results ?? []).filter((r) => !r.error).map((r) => [r.caseId, r])
   );
   if (existing) {
@@ -734,6 +849,7 @@ export async function runEvalTutor(
     return {
       schemaVersion: 1,
       issueRef: 'issue-109',
+      exam,
       run: {
         ...identity,
         status:
@@ -748,7 +864,7 @@ export async function runEvalTutor(
       modelId: identity.modelId,
       citationMode: results.find((r) => r.citationMode)?.citationMode ?? 'lesson_refs_fallback',
       selectedCases: cases.length,
-      summary: summarizeEvalRun(results, cases.length),
+      summary: summarizeExamTutorEvalRun(results, cases.length, exam, examDomains),
       results,
     };
   };
@@ -763,14 +879,18 @@ export async function runEvalTutor(
   for (const [i, evalCase] of cases.entries()) {
     if (resultById.has(evalCase.id)) continue;
     const bundle = lessonById.get(evalCase.lessonId)!;
+    const effectiveLesson = bundle.sharedCopy?.effectiveLesson ?? bundle.lesson;
 
     let lessonCitations = citationCache.get(evalCase.lessonId);
     if (!lessonCitations) {
-      lessonCitations = await resolvePreloadedCitations(bundle, source);
+      lessonCitations = await resolvePreloadedCitations(bundle, source, {
+        exam,
+        namespace: options.namespace,
+      });
       citationCache.set(evalCase.lessonId, lessonCitations);
     }
 
-    const beat = parseTeachingBeats(bundle.lesson as unknown as Record<string, unknown>).find(
+    const beat = parseTeachingBeats(effectiveLesson as unknown as Record<string, unknown>).find(
       (b) => b.beatId === evalCase.beatId
     )!;
     const surfaceProjections = await buildBeatSurfaceProjections({
@@ -793,7 +913,11 @@ export async function runEvalTutor(
       messages,
       onScreenCheck,
     });
-    const checks = evaluateStaticTutorChecks(evalCase, reply.text, onScreenCheck?.correctLetters);
+    const checks = evaluateStaticTutorChecks(
+      evalCase as unknown as TutorEvalCase,
+      reply.text,
+      onScreenCheck?.correctLetters
+    );
 
     resultById.set(evalCase.id, {
       caseId: evalCase.id,
@@ -845,18 +969,28 @@ async function main(): Promise<void> {
   }
 
   if (parsed.options.snapshotSources) {
+    const exam = parseExamOption(parsed.options.exam);
+    const selectedCases = selectCases(parsed.options);
     const { loadContentRelease } = await import('../src/lib/content/loader');
     const release = await loadContentRelease({
       dir: parsed.options.contentDir,
       publicOnly: true,
       requireApprovals: false,
     });
-    const lessonIds = new Set(selectCases(parsed.options).map((c) => c.lessonId));
+    const lessonIds = new Set(selectedCases.map((c) => c.lessonId));
     const docSlugs = release.lessons
       .filter((b) => lessonIds.has(b.lesson.lesson_id))
-      .flatMap((b) => b.lesson.core_source_refs.map((r) => r.ref_value.split('#')[0]));
-    const snapshot = await snapshotDocs(docSlugs, parsed.options.snapshotSources);
-    console.log(`Saved ${snapshot.chunks.length} passages. Missing: ${JSON.stringify(snapshot.missing)}`);
+      .flatMap((b) =>
+        (b.sharedCopy?.effectiveLesson ?? b.lesson).core_source_refs.map(
+          (r) => r.ref_value.split('#')[0]
+        )
+      );
+    const snapshot = await snapshotDocs(docSlugs, parsed.options.snapshotSources, undefined, {
+      exam,
+    });
+    console.log(
+      `Saved ${snapshot.chunks.length} passages for exam "${exam}". Missing: ${JSON.stringify(snapshot.missing)}`
+    );
     return;
   }
 

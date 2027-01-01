@@ -43,6 +43,20 @@ approvals:
     adjudications: []
 
   - target_type: item
+    target_id: demof-q-multi-01
+    content_sha256: 967ac59f7bf179ce6de73747182ba3dbf66798e3ce6725389618984609410554
+    approved_by: "demo-f-fixture-reviewer@introspect.test"
+    approved_at: "2026-12-30T00:00:00Z"
+    blind_solve_status: agreed
+    blind_solver: "demo-f-blind-reviewer@introspect.test"
+    blind_solved_at: "2026-12-30T00:05:00Z"
+    blind_solve_selected_option_id: opt_dmr1p3n7
+    blind_solve_selected_option_ids:
+      - opt_dmr1p3n7
+      - opt_dmr1w6t2
+    adjudications: []
+
+  - target_type: item
     target_id: demof-q-mock1-01
     content_sha256: ec4741a6b0630fd3b7998191975a0f7b952c983397eca4b2892aebe723cbf8b8
     approved_by: "demo-f-fixture-reviewer@introspect.test"

@@ -855,6 +855,7 @@ async function batchInsertGradedItems(
          primary_task_statement_id,
          secondary_task_statement_ids,
          difficulty,
+         pick_count,
          stem_markdown,
          source_refs_json,
          teaching_steps_json,
@@ -875,6 +876,7 @@ async function batchInsertGradedItems(
               u.primary_task_statement_id,
               COALESCE(ARRAY(SELECT jsonb_array_elements_text(u.secondary_task_statement_ids_json::jsonb)), '{}'::text[]),
               u.difficulty,
+              u.pick_count,
               u.stem_markdown,
               u.source_refs_json::jsonb,
               u.teaching_steps_json::jsonb,
@@ -883,14 +885,14 @@ async function batchInsertGradedItems(
          FROM unnest(
            $2::text[], $3::int4[], $4::text[], $5::text[], $6::text[],
            $7::text[], $8::text[], $9::text[], $10::timestamptz[], $11::text[],
-           $12::text[], $13::text[], $14::text[], $15::text[], $16::text[],
-           $17::text[], $18::text[], $19::text[]
+           $12::text[], $13::text[], $14::text[], $15::int2[], $16::text[],
+           $17::text[], $18::text[], $19::text[], $20::text[]
          ) AS u(
            item_id, content_version, content_sha256, item_kind, slot_id,
            supersedes_item_id, supersedes_reason, supersedes_confirmed_by,
            supersedes_confirmed_at, supersedes_notes,
            primary_task_statement_id, secondary_task_statement_ids_json,
-           difficulty, stem_markdown, source_refs_json, teaching_steps_json,
+           difficulty, pick_count, stem_markdown, source_refs_json, teaching_steps_json,
            status, hash_fidelity_json
          )`,
       [
@@ -908,6 +910,7 @@ async function batchInsertGradedItems(
         chunk.map((r) => r.item.primary_task_statement_id),
         chunk.map((r) => JSON.stringify(r.item.secondary_task_statement_ids)),
         chunk.map((r) => r.item.difficulty),
+        chunk.map((r) => r.item.pick_count ?? null),
         chunk.map((r) => r.item.stem_markdown),
         chunk.map((r) => JSON.stringify(r.item.source_refs)),
         chunk.map((r) => JSON.stringify(r.item.teaching_steps ?? [])),
@@ -982,6 +985,7 @@ async function batchInsertGradedItems(
          content_release_id,
          item_id,
          correct_option_id,
+         correct_option_ids,
          per_option_rationales_json,
          explanation_summary,
          grading_source_refs_json
@@ -989,18 +993,27 @@ async function batchInsertGradedItems(
        SELECT $1::text,
               u.item_id,
               u.correct_option_id,
+              CASE
+                WHEN u.correct_option_ids_json IS NULL THEN NULL
+                ELSE ARRAY(SELECT jsonb_array_elements_text(u.correct_option_ids_json::jsonb))
+              END,
               u.per_option_rationales_json::jsonb,
               u.explanation_summary,
               u.grading_source_refs_json::jsonb
-         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
+         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[])
            AS u(
-             item_id, correct_option_id, per_option_rationales_json,
+             item_id, correct_option_id, correct_option_ids_json, per_option_rationales_json,
              explanation_summary, grading_source_refs_json
            )`,
       [
         releaseId,
         chunk.map((r) => r.item.item_id),
         chunk.map((r) => r.item.answer_key.correct_option_id),
+        chunk.map((r) =>
+          r.item.answer_key.correct_option_ids
+            ? JSON.stringify(r.item.answer_key.correct_option_ids)
+            : null
+        ),
         chunk.map((r) => JSON.stringify(r.item.answer_key.per_option_rationales)),
         chunk.map((r) => r.item.answer_key.explanation_summary),
         chunk.map((r) => JSON.stringify(r.item.answer_key.grading_source_refs)),
@@ -1642,7 +1655,8 @@ export async function publishRelease(
         app.blind_solve_status !== undefined ||
         app.blind_solver !== undefined ||
         app.blind_solved_at !== undefined ||
-        app.blind_solve_selected_option_id !== undefined
+        app.blind_solve_selected_option_id !== undefined ||
+        app.blind_solve_selected_option_ids !== undefined
       ) {
         approvalBlindSolve[key] = {
           ...(app.blind_solve_status ? { blind_solve_status: app.blind_solve_status } : {}),
@@ -1650,6 +1664,9 @@ export async function publishRelease(
           ...(app.blind_solved_at ? { blind_solved_at: app.blind_solved_at } : {}),
           ...(app.blind_solve_selected_option_id
             ? { blind_solve_selected_option_id: app.blind_solve_selected_option_id }
+            : {}),
+          ...(app.blind_solve_selected_option_ids
+            ? { blind_solve_selected_option_ids: app.blind_solve_selected_option_ids }
             : {}),
         };
       }
@@ -2177,6 +2194,7 @@ export async function activateRelease(
     let persistedLoaded: Awaited<ReturnType<typeof loadPersistedReleaseForGates>>['loaded'];
     let syllabusScope: 'full' | 'subset';
     let missingItemKeys: string[];
+    let multipleResponseMismatches: Array<{ itemId: string; reason: string }>;
     let persistedSampleFingerprints: PersistedSampleFingerprintsBinding;
     let manifestHashMismatch: { stored: string; recomputed: string } | null;
     let legacyPre0016ItemHashCandidates: Map<string, Set<string>>;
@@ -2232,6 +2250,7 @@ export async function activateRelease(
       persistedLoaded = persisted.loaded;
       syllabusScope = persisted.syllabusScope;
       missingItemKeys = persisted.missingItemKeys;
+      multipleResponseMismatches = persisted.multipleResponseMismatches;
       persistedSampleFingerprints = persisted.persistedSampleFingerprints;
       manifestHashMismatch = persisted.manifestHashMismatch;
       legacyPre0016ItemHashCandidates = persisted.legacyPre0016ItemHashCandidates;
@@ -2297,6 +2316,7 @@ export async function activateRelease(
       allowedDocSlugs: options.allowedDocSlugs,
       persistedSampleFingerprints,
       missingItemKeys,
+      multipleResponseMismatches,
       manifestHashMismatch,
       legacyPre0016ItemHashCandidates,
       legacyPre0016SupersededWithoutNotesItemIds,
@@ -2573,6 +2593,7 @@ export async function openCourse(options: OpenCourseOptions): Promise<OpenCourse
         extraBlockers,
         persistedSampleFingerprints: persisted.persistedSampleFingerprints,
         missingItemKeys: persisted.missingItemKeys,
+        multipleResponseMismatches: persisted.multipleResponseMismatches,
         manifestHashMismatch: persisted.manifestHashMismatch,
         legacyPre0016ItemHashCandidates: persisted.legacyPre0016ItemHashCandidates,
         legacyPre0016SupersededWithoutNotesItemIds:
@@ -3439,6 +3460,7 @@ export async function getReleaseStatus(options?: {
                 namespace: ar.pinecone_namespace,
                 persistedSampleFingerprints: persisted.persistedSampleFingerprints,
                 missingItemKeys: persisted.missingItemKeys,
+                multipleResponseMismatches: persisted.multipleResponseMismatches,
                 manifestHashMismatch: persisted.manifestHashMismatch,
                 legacyPre0016ItemHashCandidates: persisted.legacyPre0016ItemHashCandidates,
                 legacyPre0016SupersededWithoutNotesItemIds:

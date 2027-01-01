@@ -1,3 +1,4 @@
+import type { ExamCode } from '@/lib/content/exam-registry';
 import type { AttemptMasteryDeltaDTO } from '@/lib/mastery/types';
 import type { MockResultMetadataDTO } from '@/lib/mocks/types';
 
@@ -15,6 +16,9 @@ export interface ActiveAssessmentAttemptSummary {
   stableFormId?: string | null;
   formKind: AssessmentFormKind;
   topicId: string | null;
+  examId?: ExamCode;
+  examShortName?: string;
+  unscoredQuestions?: number;
   title: string;
   resumeUrl: string;
   startedAt: string;
@@ -29,6 +33,9 @@ export interface AssessmentLockErrorPayload {
   formId: string;
   formKind: AssessmentFormKind;
   topicId: string | null;
+  examId?: ExamCode;
+  examShortName?: string;
+  unscoredQuestions?: number;
   title: string;
   resumeUrl: string;
 }
@@ -91,6 +98,7 @@ export interface AttemptOptionDTO {
 
 export interface AttemptResponseStateDTO {
   selectedOptionId: string | null;
+  selectedOptionIds?: string[] | null;
   flagged: boolean;
   sequenceRev: number;
   updatedAt: string | null;
@@ -104,6 +112,7 @@ export interface AttemptItemDTO {
   itemRevisionId: string;
   slotId: string | null;
   scenarioId: string | null;
+  pickCount?: 2 | 3 | null;
   stemMarkdown: string;
   options: AttemptOptionDTO[];
   response: AttemptResponseStateDTO;
@@ -148,6 +157,7 @@ export interface SaveResponseResultDTO {
   stale: boolean;
   itemPosition: number;
   selectedOptionId: string | null;
+  selectedOptionIds: string[] | null;
   flagged: boolean;
   sequenceRev: number;
   savedAt: string;
@@ -259,10 +269,17 @@ export interface ResultsItemDTO {
   domainId: string;
   topicId: string | null;
   primaryTaskStatementId: string;
+  primaryTaskStatementTitle?: string | null;
+  primaryTaskStatementLearnerLabel?: string | null;
+  pickCount?: 2 | 3 | null;
   selectedOptionId: string | null;
+  selectedOptionIds?: string[] | null;
   selectedDisplayLetter: DisplayLetter | null;
+  selectedDisplayLetters?: DisplayLetter[];
   correctOptionId: string;
+  correctOptionIds?: string[] | null;
   correctDisplayLetter: DisplayLetter;
+  correctDisplayLetters?: DisplayLetter[];
   isCorrect: boolean;
   isUnanswered: boolean;
   flagged: boolean;
@@ -303,6 +320,9 @@ export interface AttemptResultsDTO {
   formKind: AssessmentFormKind;
   topicId: string | null;
   topicTitle: string | null;
+  examId?: ExamCode;
+  examShortName?: string;
+  unscoredQuestions?: number;
   title: string;
   pinnedContentReleaseId: string;
   status: 'submitted' | 'expired';

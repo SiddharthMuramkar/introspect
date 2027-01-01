@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_LOCAL_TEST_POSTGRES_URL } from '../../tests/helpers/pg-test-db';
 import { CASES } from '../question-on-screen/cases';
+import { UnregisteredEvalSetError, parseExamOption } from '../lib/exam-cli';
 import { guardOutgoing } from './outgoing-guard';
 
 /** Quick check and Lesson Quiz only. Extra-practice tries stay in the Debrief test (#159 AC2). */
@@ -29,6 +30,7 @@ function requireLocalPostgres(): void {
 }
 
 export interface LeakTryOptions {
+  exam?: string;
   out?: string;
   namespace: string;
   privateDir: string;
@@ -36,6 +38,14 @@ export interface LeakTryOptions {
 }
 
 export async function collectLeakTriesLive(options: LeakTryOptions): Promise<void> {
+  const exam = parseExamOption(options.exam);
+  if (exam !== 'ccar-f') {
+    throw new UnregisteredEvalSetError(
+      exam,
+      'beginner leak-tries',
+      'Only "ccar-f" currently has a registered beginner leak-tries set.'
+    );
+  }
   if (!options.out) throw new Error('--leak-tries needs --out <new folder outside the repository>.');
   const out = path.resolve(options.out);
   if (!path.relative(process.cwd(), out).startsWith('..')) {
@@ -54,6 +64,7 @@ export async function collectLeakTriesLive(options: LeakTryOptions): Promise<voi
   const { runCases } = await import('../question-on-screen/run');
   // Pass exact selected IDs: they only match step_check / lesson_quiz tries, never extra_practice.
   await runCases({
+    exam,
     out,
     namespace: options.namespace,
     privateDir: options.privateDir,

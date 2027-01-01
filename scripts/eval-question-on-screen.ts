@@ -7,6 +7,7 @@ import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { guardOutgoing } from './beginner/outgoing-guard';
 import { parseFlags } from './lib/eval-run';
+import { UnregisteredEvalSetError, parseExamOption } from './lib/exam-cli';
 import { CASES } from './question-on-screen/cases';
 
 /** Never print a key or the index host, even inside an error from a library. */
@@ -22,8 +23,16 @@ function withoutSecrets(message: string): string {
 async function main() {
   const { switches, values } = parseFlags(process.argv.slice(2), {
     switches: ['--list'],
-    values: ['--out', '--namespace', '--private-dir', '--only'],
+    values: ['--exam', '--out', '--namespace', '--private-dir', '--only'],
   });
+  const exam = parseExamOption(values['--exam']);
+  if (exam !== 'ccar-f') {
+    throw new UnregisteredEvalSetError(
+      exam,
+      'question-on-screen',
+      'Only "ccar-f" currently has a registered question-on-screen evaluation set.'
+    );
+  }
   if (switches.has('--list')) return console.log(JSON.stringify(CASES, null, 2));
   if (process.env.CI) throw new Error('Start this test by hand. CI must not call real models.');
   const { PINECONE_API_KEY, PINECONE_INDEX_HOST: indexHost, LITHOSAI_API_KEY } = process.env;
@@ -57,6 +66,7 @@ async function main() {
   });
   const { runCases } = await import('./question-on-screen/run');
   await runCases({
+    exam,
     out: path.resolve(out),
     namespace,
     privateDir,

@@ -1,9 +1,13 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 import type { TutorTurnKind } from '../../../src/lib/ai/lithosai';
 import { DEFAULT_TUTOR_QUOTA_CONFIG } from '../../../src/lib/limits/quotas';
-import { TUTOR_EVAL_CASES } from '../../../tests/ai/tutor-eval-set';
+import { getRegisteredTutorEvalCases } from '../eval-sets';
+import {
+  discoverManifestLessonIds,
+  parseExamOption,
+  resolveScriptPublicDirForExam,
+} from '../exam-cli';
 
 /** What one run needs (#157). `drill` is extra practice, `debrief` is going over mistakes. */
 export const RUN_MIX: Readonly<Record<TutorTurnKind, number>> = Object.freeze({
@@ -28,18 +32,16 @@ export interface PlannedTurn {
 }
 
 // Playwright loads test imports as CommonJS, where `import.meta` is a syntax error.
-const LESSONS_DIR =
+const REPO_ROOT =
   typeof __dirname === 'string'
-    ? path.resolve(__dirname, '../../../content/lessons')
-    : path.resolve(process.cwd(), 'content/lessons');
+    ? path.resolve(__dirname, '../../..')
+    : process.cwd();
 
-function publicLessonIds(): string[] {
-  return fs
-    .readdirSync(LESSONS_DIR, { recursive: true, encoding: 'utf8' })
-    .map((file) => path.basename(file))
-    .filter((name) => /^topic-.*\.yaml$/.test(name))
-    .map((name) => name.replace('.yaml', ''))
-    .sort();
+export interface BuildPlanOptions {
+  exam?: string;
+  contentDir?: string;
+  /** Optional test override for discovered Lesson IDs. */
+  lessons?: readonly string[];
 }
 
 const MISTAKE_PROMPTS = [
@@ -55,9 +57,16 @@ const PRACTICE_PROMPTS = [
 ];
 
 /** Turn k of a kind goes to Learner k mod n, so every Learner gets nearly the same share. */
-export function buildPlan(learnerCount: number): PlannedTurn[][] {
+export function buildPlan(
+  learnerCount: number,
+  options?: BuildPlanOptions
+): PlannedTurn[][] {
   if (learnerCount < MIN_LEARNERS) throw new Error(`A run needs at least ${MIN_LEARNERS} Learners.`);
-  const cases = TUTOR_EVAL_CASES.slice(0, 40);
+  const exam = parseExamOption(options?.exam);
+  const cases = getRegisteredTutorEvalCases(exam).slice(0, 40);
+  if (cases.length === 0) {
+    throw new Error(`No Tutor evaluation cases registered for exam "${exam}".`);
+  }
   const learners = Array.from({ length: learnerCount }, () => [] as PlannedTurn[]);
   const add = (index: number, turn: PlannedTurn) => learners[index % learnerCount].push(turn);
 
@@ -65,11 +74,28 @@ export function buildPlan(learnerCount: number): PlannedTurn[][] {
     const { lessonId, beatId, learnerMessage } = cases[i % cases.length];
     add(i, { id: `chat-${i + 1}`, kind: 'lesson_chat', lessonId, beatId, prompt: learnerMessage });
   }
-  const unused = new Set(publicLessonIds());
+  const discoveredLessons = options?.lessons
+    ? [...new Set(options.lessons)].sort()
+    : discoverManifestLessonIds(
+        resolveScriptPublicDirForExam(exam, options?.contentDir, REPO_ROOT)
+      );
+  if (discoveredLessons.length === 0) {
+    throw new Error(`No Lessons discovered for exam "${exam}".`);
+  }
+  if (discoveredLessons.length < RUN_MIX.show_another_way) {
+    throw new Error(
+      `Exam "${exam}" has only ${discoveredLessons.length} distinct Lesson(s), fewer than the ${RUN_MIX.show_another_way} required for "Show me another way".`
+    );
+  }
+  const unused = new Set(discoveredLessons);
   for (let i = 0; i < RUN_MIX.show_another_way; i += 1) {
     const own = new Set(learners[i % learnerCount].map((t) => t.lessonId));
     const lessonId = [...unused].find((id) => !own.has(id));
-    if (!lessonId) throw new Error('Not enough Lessons for "Show me another way".');
+    if (!lessonId) {
+      throw new Error(
+        `Not enough distinct Lessons outside Learner chat assignments for "Show me another way" on exam "${exam}".`
+      );
+    }
     unused.delete(lessonId);
     add(i, { id: `another-way-${i + 1}`, kind: 'show_another_way', lessonId, prompt: 'Show me another way' });
   }

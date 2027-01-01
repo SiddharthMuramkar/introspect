@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { SiteFooter } from '@/components/chrome/SiteFooter';
 import { TopNav } from '@/components/chrome/TopNav';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import { DebriefWorkspace } from '@/components/debrief/DebriefWorkspace';
 import { getAttemptResultsForLearner } from '@/lib/assessments/grading';
 import { getAttemptForLearner } from '@/lib/assessments/service';
@@ -10,14 +11,36 @@ import { getCurrentLearner } from '@/lib/auth/session';
 import {
   activeReleaseForExam,
   examOfAttempt,
+  openExams,
   withExamVisibilityCache,
 } from '@/lib/content/exam-visibility';
+import {
+  attemptCourseBackHref,
+  attemptDebriefHref,
+  attemptHref,
+  shouldShowExamParam,
+  signInHref,
+} from '@/lib/course/exam-urls';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
+import { buildAttemptPageMetadata } from '@/lib/course/page-metadata';
 import { isTestAdaptersEnabled } from '@/lib/testing/adapters';
 
-export const metadata: Metadata = { title: 'Go over your mistakes' };
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(props: {
+  params: Promise<{ attemptId: string }>;
+}): Promise<Metadata> {
+  try {
+    const { attemptId } = await props.params;
+    return await buildAttemptPageMetadata({
+      baseTitle: 'Go over your mistakes',
+      attemptId,
+    });
+  } catch {
+    return { title: 'Go over your mistakes' };
+  }
+}
 
 const PRODUCTION_STILL_WORKING_DELAY_MS = 10_000;
 
@@ -51,28 +74,46 @@ export default async function AttemptDebriefPage(props: {
   const learner = await getCurrentLearner();
   if (!learner) {
     const qs = focusItemPosition !== null ? `?focusItem=${focusItemPosition}` : '';
-    const returnTo = `/attempts/${encodeURIComponent(attemptId)}/debrief${qs}`;
-    redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+    const returnTo = `${attemptDebriefHref(attemptId)}${qs}`;
+    redirect(signInHref(returnTo));
   }
 
   await ensureOverdueAttemptsFinalized(learner.learnerId);
 
   const pool = await getDbPool();
   const pageState = await withExamVisibilityCache(async () => {
-    const resolution = await examOfAttempt(learner, attemptId, pool);
+    const [resolution, openCourses] = await Promise.all([
+      examOfAttempt(learner, attemptId, pool),
+      openExams(learner, pool),
+    ]);
     if (!resolution) {
       return { kind: 'not_found' as const };
     }
 
     const { isCourseOpen } = resolution;
-    const activeRelease = await activeReleaseForExam(resolution.exam.examCode, pool);
+    const examCode = resolution.exam.examCode;
+    const showExamParam = shouldShowExamParam(openCourses.length);
+    const openCourseOptions = toTopNavExamOptions(openCourses);
+    const courseHref = attemptCourseBackHref({
+      exam: examCode,
+      showExamParam,
+      isCourseOpen,
+    });
+    const activeRelease = await activeReleaseForExam(examCode, pool);
     const outcome = await getAttemptResultsForLearner(learner.learnerId, attemptId, pool, {
       activeReleaseId: activeRelease?.releaseId ?? null,
       isCourseOpen,
+      showExamParam,
     });
 
     if (outcome.ok) {
-      return { kind: 'ready' as const };
+      return {
+        kind: 'ready' as const,
+        examCode,
+        showExamParam,
+        isCourseOpen,
+        openCourseOptions,
+      };
     }
 
     if (outcome.error === 'attempt_in_progress') {
@@ -82,11 +123,17 @@ export default async function AttemptDebriefPage(props: {
     if (outcome.error === 'attempt_abandoned') {
       const abandoned = await getAttemptForLearner(learner.learnerId, attemptId, {
         isCourseOpen,
+        examCode,
+        showExamParam,
       });
-      const returnUrl = isCourseOpen ? (abandoned?.returnUrl ?? '/course') : '/course';
+      const returnUrl = isCourseOpen ? (abandoned?.returnUrl ?? courseHref) : '/course';
       return {
         kind: 'abandoned' as const,
+        examCode,
+        showExamParam,
         isCourseOpen,
+        openCourseOptions,
+        courseHref,
         formKind: abandoned?.formKind ?? resolution.attempt.formKind,
         returnUrl,
       };
@@ -96,7 +143,7 @@ export default async function AttemptDebriefPage(props: {
   });
 
   if (pageState.kind === 'in_progress') {
-    redirect(`/attempts/${encodeURIComponent(attemptId)}`);
+    redirect(attemptHref(attemptId));
   }
 
   if (pageState.kind === 'abandoned') {
@@ -108,7 +155,12 @@ export default async function AttemptDebriefPage(props: {
 
     return (
       <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-        <TopNav learnerEmail={learner.email} />
+        <TopNav
+          learnerEmail={learner.email}
+          examCode={pageState.examCode}
+          showExamParam={pageState.showExamParam && pageState.isCourseOpen}
+          openExams={pageState.openCourseOptions}
+        />
         <main
           id="main-content"
           tabIndex={-1}
@@ -125,7 +177,7 @@ export default async function AttemptDebriefPage(props: {
                 {primaryLabel}
               </Link>
               {pageState.isCourseOpen && (
-                <Link href="/course" className="btn-quiet">
+                <Link href={pageState.courseHref} className="btn-quiet">
                   Course
                 </Link>
               )}
@@ -156,6 +208,10 @@ export default async function AttemptDebriefPage(props: {
       learnerEmail={learner.email}
       initialFocusItemPosition={focusItemPosition}
       stillWorkingDelayMs={stillWorkingDelayMs}
+      examCode={pageState.examCode}
+      showExamParam={pageState.showExamParam}
+      isCourseOpen={pageState.isCourseOpen}
+      openExams={pageState.openCourseOptions}
     />
   );
 }

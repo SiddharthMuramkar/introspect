@@ -1,4 +1,6 @@
 import type { TutorTurnKind } from '../../../src/lib/ai/lithosai';
+import type { ExamCode } from '../../../src/lib/content/exam-registry';
+import { parseExamOption } from '../exam-cli';
 import { computeLatencyStats } from '../preview-harness';
 import { costMicrousd, tierOfModel, type UltraSetting } from '../tutor-policy';
 import { RUN_MIX, TURN_KINDS } from './plan';
@@ -6,6 +8,7 @@ import { RUN_MIX, TURN_KINDS } from './plan';
 /** Lines of the run file. None of them can hold a question, an answer or a reply: only IDs and numbers. */
 export interface RunHeader {
   type: 'run';
+  exam?: ExamCode;
   setting: UltraSetting;
   baseUrl: string;
   planHash: string;
@@ -63,6 +66,7 @@ export interface KindReport {
 }
 
 export interface StagingCheckReport {
+  exam: ExamCode;
   setting: UltraSetting;
   baseUrl: string;
   planHash: string;
@@ -113,6 +117,7 @@ export function buildReport(
     return sum + costMicrousd(tier, { inputTokens, completionTokens, cachedTokens });
   }, 0);
   return {
+    exam: parseExamOption(header.exam),
     setting: header.setting,
     baseUrl: header.baseUrl,
     planHash: header.planHash,
@@ -142,7 +147,7 @@ export function formatReport(r: StagingCheckReport): string {
   const lines = [
     `### Ultra ${r.setting}`,
     '',
-    `Learners ${r.learners.join(', ')}, started ${r.startedAt}, plan \`${r.planHash}\`${r.complete ? '' : ', **not complete**'}.`,
+    `Exam \`${r.exam}\`, Learners ${r.learners.join(', ')}, started ${r.startedAt}, plan \`${r.planHash}\`${r.complete ? '' : ', **not complete**'}.`,
     '',
     '| Kind | Turns | Unanswered | First word, median | First word, p95 | View on screen, median | View on screen, p95 | Views opened | Whole turn, median | Whole turn, p95 | Tier/effort |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
@@ -198,6 +203,13 @@ export function compareReports(a: StagingCheckReport, b: StagingCheckReport): St
   const off = [a, b].find((r) => r.setting === 'off');
   const on = [a, b].find((r) => r.setting === 'on');
   if (!off || !on) throw new Error('Give one report with the setting off and one on.');
+  const offExam = parseExamOption(off.exam);
+  const onExam = parseExamOption(on.exam);
+  if (offExam !== onExam) {
+    throw new Error(
+      `Cannot compare staging runs from different exams: "${offExam}" vs "${onExam}".`
+    );
+  }
   if (off.planHash !== on.planHash) throw new Error('The runs did not ask the same questions.');
   for (const r of [off, on]) if (!r.complete) throw new Error(`The run with Ultra ${r.setting} is not complete.`);
 
@@ -247,6 +259,8 @@ export function compareReports(a: StagingCheckReport, b: StagingCheckReport): St
 export function formatComparison(c: StagingCheckComparison): string {
   return [
     `## Staging check of Ultra: ${c.passed ? 'PASS' : 'FAIL'}`,
+    '',
+    `Exam: \`${c.off.exam}\``,
     '',
     '| Criterion | Result | |',
     '| --- | --- | --- |',

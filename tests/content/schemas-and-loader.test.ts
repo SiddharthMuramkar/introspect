@@ -12,9 +12,11 @@ import {
   AdjudicationRecordSchema,
   CANONICAL_CCAR_F_V1_2_TASK_STATEMENTS,
   DISTRACTOR_FLAW_TYPES,
+  MockExamItemSchema,
   MockExamManifestSchema,
   OpaqueOptionIdSchema,
   SyllabusSchema,
+  TopicTestItemSchema,
   TopicTestSchema,
   WidgetAssetSchema,
 } from '@/lib/content/schemas';
@@ -750,5 +752,43 @@ describe('Canonical hashing & typed YAML content schemas', () => {
     } finally {
       await fs.rm(tmpValid, { recursive: true, force: true });
     }
+  });
+
+  it('Issue #221: omits pick_count and correct_option_ids on single-answer items (preserving exact item hash) and parses valid pick-2 items', () => {
+    const rawSingle = makeValidTopicTestItem();
+    const parsedSingle = TopicTestItemSchema.parse(rawSingle);
+    expect('pick_count' in parsedSingle).toBe(false);
+    expect('correct_option_ids' in parsedSingle.answer_key).toBe(false);
+    expect(computeItemContentSha256(parsedSingle as Record<string, unknown>)).toBe(
+      computeItemContentSha256(
+        TopicTestItemSchema.parse(structuredClone(rawSingle)) as Record<string, unknown>
+      )
+    );
+
+    const pick2 = {
+      ...rawSingle,
+      item_id: 'demof-q-schema-01',
+      slot_id: 'demof-slot-schema-01',
+      primary_task_statement_id: 'demof-ts-1',
+      secondary_task_statement_ids: [],
+      pick_count: 2 as const,
+      stem_markdown:
+        'A refund guard workflow validates requests before executing tools. Which two practices enforce deterministic rules? Choose two.',
+      options: [
+        { ...rawSingle.options[0], distractor_flaw_type: null },
+        { ...rawSingle.options[1], distractor_flaw_type: 'probabilistic_vs_deterministic' as const },
+        { ...rawSingle.options[2], distractor_flaw_type: null },
+        { ...rawSingle.options[3], distractor_flaw_type: 'invented_or_misnamed_mechanic' as const },
+      ],
+      answer_key: {
+        ...rawSingle.answer_key,
+        correct_option_id: 'opt_k7m2p9x4',
+        correct_option_ids: ['opt_k7m2p9x4', 'opt_m9c4w6t8'],
+      },
+    };
+    const parsedPick2 = TopicTestItemSchema.parse(pick2);
+    expect(parsedPick2.pick_count).toBe(2);
+    expect(parsedPick2.answer_key.correct_option_ids).toEqual(['opt_k7m2p9x4', 'opt_m9c4w6t8']);
+    expect(MockExamItemSchema.safeParse({ ...pick2, slot_id: null }).success).toBe(true);
   });
 });

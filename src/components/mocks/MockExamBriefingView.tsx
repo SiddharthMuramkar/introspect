@@ -28,7 +28,13 @@ import type {
   ActiveTutorTurnHint,
   AssessmentGateStatusDTO,
 } from '@/lib/assessments/types';
-import { formatMockExamName } from '@/lib/course/learner-copy';
+import {
+  formatActiveAttemptDisplayName,
+  formatMockBriefingAbandonConfirmMessage,
+  formatMockExamName,
+} from '@/lib/course/learner-copy';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { mocksIndexHref } from '@/lib/course/exam-urls';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import {
   computeBriefingRemainingSeconds,
@@ -40,6 +46,9 @@ import { getScoreTextClass } from '@/lib/ui/score-bands';
 
 export interface MockExamBriefingViewProps {
   initialBriefing: MockExamBriefingDTO;
+  examCode?: ExamCode | null;
+  showExamParam?: boolean;
+  openCourseCount?: number;
 }
 
 function formatTimestamp(iso: string | null, useLocalTimeZone: boolean): string {
@@ -75,7 +84,15 @@ function resolveServerOffsetMs(serverNow: string | undefined): number | null {
   return parsed - Date.now();
 }
 
-export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewProps) {
+export function MockExamBriefingView({
+  initialBriefing,
+  examCode = null,
+  showExamParam = false,
+  openCourseCount = 1,
+}: MockExamBriefingViewProps) {
+  const mocksHref = examCode
+    ? mocksIndexHref({ exam: examCode, showExamParam: Boolean(showExamParam) })
+    : '/mocks';
   const router = useRouter();
   const [briefing, setBriefing] = useState<MockExamBriefingDTO>(initialBriefing);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAssessmentAttemptSummary | null>(
@@ -551,6 +568,18 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
     rawTitle: briefing.title,
   });
   const isActiveAttemptGate = Boolean(activeAttempt);
+  const activeAttemptDisplayName = activeAttempt
+    ? formatActiveAttemptDisplayName({
+        activeAttempt,
+        targetExamCode: examCode ?? 'ccar-f',
+        openCourseCount,
+      })
+    : '';
+  const abandonConfirmMessage = formatMockBriefingAbandonConfirmMessage({
+    activeAttempt,
+    targetExamCode: examCode ?? 'ccar-f',
+    openCourseCount,
+  });
   const isThisTestRunning = isSameFormActiveAttempt(
     { formId: briefing.formId, stableFormId: briefing.stableFormId, formKind: 'mock_exam' },
     activeAttempt
@@ -558,6 +587,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
   const isTutorTurnGate = !isActiveAttemptGate && (Boolean(activeTutorTurn) || waitingForTutor);
   const isReadyManualStart = !isActiveAttemptGate && !isTutorTurnGate && readyAfterWait;
   const isPracticeRetake = briefing.nextAttemptKind === 'practice';
+  const isFlatMock = briefing.scenarioCount === 0;
   const showReadinessNote =
     !briefing.isColdBaselineForm && briefing.showReadinessWarning;
 
@@ -600,7 +630,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
       <nav aria-label="Breadcrumb" className="text-note text-ink-faint">
         <ol className="flex flex-wrap items-baseline gap-x-2">
           <li>
-            <Link href="/mocks" className={assessmentQuietAction}>
+            <Link href={mocksHref} className={assessmentQuietAction}>
               Mock exams
             </Link>
           </li>
@@ -649,15 +679,21 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
         >
           <div className="min-w-[min(100%,12rem)] flex-1">
             <dt className="text-note text-ink-faint">Format</dt>
-            <dd className="mt-1 text-body font-medium text-ink tabular-nums">
-              {initialBriefing.questionCount} questions · {initialBriefing.scenarioCount}{' '}
-              {initialBriefing.scenarioCount === 1 ? 'scenario' : 'scenarios'}
+            <dd
+              data-testid="mock-briefing-format"
+              className="mt-1 text-body font-medium text-ink tabular-nums"
+            >
+              {isFlatMock
+                ? `${briefing.questionCount} questions`
+                : `${briefing.questionCount} questions · ${briefing.scenarioCount} ${
+                    briefing.scenarioCount === 1 ? 'scenario' : 'scenarios'
+                  }`}
             </dd>
           </div>
           <div className="min-w-[min(100%,12rem)] flex-1">
             <dt className="text-note text-ink-faint">Timer</dt>
             <dd className="mt-1 text-body font-medium text-ink tabular-nums">
-              {initialBriefing.timeLimitMinutes} min strict
+              {briefing.timeLimitMinutes} min strict
             </dd>
             <dd className="mt-0.5 text-note text-ink-faint">
               No pause · Auto-submits when time runs out
@@ -670,7 +706,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             </dd>
             <dd className="mt-0.5 text-note text-ink-faint">Separate from topic tests</dd>
           </div>
-          <UnassistedPolicyRow summary={initialBriefing.unassistedPolicySummary} />
+          <UnassistedPolicyRow summary={briefing.unassistedPolicySummary} />
         </dl>
 
         {/* Practice Retake Notice (when first attempt already exists) */}
@@ -756,7 +792,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 </h2>
                 <p className="mt-2 text-ui text-ink-muted">
                   Only one active assessment can run at a time. Resume{' '}
-                  <span className="font-medium text-ink">{activeAttempt.title}</span> or explicitly
+                  <span className="font-medium text-ink">{activeAttemptDisplayName}</span> or explicitly
                   abandon it before starting a new timed mock exam.
                 </p>
               </>
@@ -789,8 +825,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                 className="mt-4 border-t border-line pt-3"
               >
                 <p className="text-ui text-ink-muted">
-                  Abandoning ends that attempt now and discards it. You get no answer key or
-                  explanations, it stays out of your history, and it does not affect your progress.
+                  {abandonConfirmMessage}
                 </p>
                 <div className={`${assessmentActionRow} mt-3`}>
                   <button
@@ -830,7 +865,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
             </h2>
             <p className="mt-2 text-ui text-ink-muted">
               You take mock exams without the Tutor, so a Tutor reply can’t run at the same time.
-              Stop the reply now or wait until it finishes — your 120-minute timer will never start
+              Stop the reply now or wait until it finishes — your {briefing.timeLimitMinutes}-minute timer will never start
               automatically.
             </p>
 
@@ -838,7 +873,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               <div data-testid="gate-waiting-panel" className="mt-5 space-y-4">
                 <p role="status" className="text-ui text-ink-body">
                   Waiting for your Tutor reply to finish… When it completes, a manual Start now
-                  button will appear (the 120-minute clock will never auto-start).
+                  button will appear (the {briefing.timeLimitMinutes}-minute clock will never auto-start).
                 </p>
                 <div className={assessmentActionRow}>
                   <button
@@ -897,8 +932,8 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
           >
             <h2 className="text-title text-ink">Tutor reply finished</h2>
             <p className="mt-2 text-ui text-ink-muted">
-              No Tutor reply is running. Click Start now whenever you are ready to begin your
-              120-minute mock exam.
+              No Tutor reply is running. Click Start now whenever you are ready to begin your{' '}
+              {briefing.timeLimitMinutes}-minute mock exam.
             </p>
             <div className={`${assessmentActionRow} mt-4`}>
               <button
@@ -910,7 +945,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
               >
                 {startBusy ? 'Starting…' : 'Start now'}
               </button>
-              <Link href="/mocks" className={assessmentQuietAction}>
+              <Link href={mocksHref} className={assessmentQuietAction}>
                 Back to mock exams
               </Link>
             </div>
@@ -933,7 +968,7 @@ export function MockExamBriefingView({ initialBriefing }: MockExamBriefingViewPr
                   ? 'Start Practice retake'
                   : `Start ${plainTitle}`}
             </button>
-            <Link href="/mocks" className={assessmentQuietAction}>
+            <Link href={mocksHref} className={assessmentQuietAction}>
               Back to mock exams
             </Link>
           </div>

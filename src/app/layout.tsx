@@ -4,10 +4,20 @@ import { TimezoneCookieSync } from '@/components/chrome/TimezoneCookieSync';
 import {
   APPEARANCE_INIT_SCRIPT,
   BRAND_COLORS,
-  PRODUCT_DESCRIPTION,
   PRODUCT_NAME,
-  PRODUCT_TAGLINE,
 } from '@/lib/brand';
+import {
+  MULTI_EXAM_ROOT_DESCRIPTION,
+  MULTI_EXAM_ROOT_TITLE,
+  MULTI_EXAM_SHARE_IMAGE_ALT,
+  SHARE_IMAGE_HEIGHT,
+  SHARE_IMAGE_URL,
+  SHARE_IMAGE_WIDTH,
+  SINGLE_COURSE_ROOT_DESCRIPTION,
+  SINGLE_COURSE_ROOT_TITLE,
+  SINGLE_COURSE_SHARE_IMAGE_ALT,
+  loadVisitorLiveExamsSafe,
+} from '@/lib/course/page-metadata';
 import { getSiteUrl } from '@/lib/site-url';
 import './globals.css';
 
@@ -19,24 +29,40 @@ const jetbrainsMono = JetBrains_Mono({
   preload: true,
 });
 
-const TITLE = `${PRODUCT_NAME} · ${PRODUCT_TAGLINE}`;
-
-export function generateMetadata(): Metadata {
+export async function generateMetadata(): Promise<Metadata> {
   const isNonProdVercel = Boolean(
     process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production'
   );
+  const liveExams = await loadVisitorLiveExamsSafe();
+  const isMultiExamLive = liveExams.length >= 2;
+
+  const title = isMultiExamLive ? MULTI_EXAM_ROOT_TITLE : SINGLE_COURSE_ROOT_TITLE;
+  const description = isMultiExamLive
+    ? MULTI_EXAM_ROOT_DESCRIPTION
+    : SINGLE_COURSE_ROOT_DESCRIPTION;
+  const shareImage = {
+    url: SHARE_IMAGE_URL,
+    width: SHARE_IMAGE_WIDTH,
+    height: SHARE_IMAGE_HEIGHT,
+    alt: isMultiExamLive ? MULTI_EXAM_SHARE_IMAGE_ALT : SINGLE_COURSE_SHARE_IMAGE_ALT,
+  };
+
   return {
     metadataBase: getSiteUrl(),
-    title: { default: TITLE, template: `%s · ${PRODUCT_NAME}` },
-    description: PRODUCT_DESCRIPTION,
+    title: { default: title, template: `%s · ${PRODUCT_NAME}` },
+    description,
     applicationName: PRODUCT_NAME,
     openGraph: {
       type: 'website',
       siteName: PRODUCT_NAME,
-      title: TITLE,
-      description: PRODUCT_DESCRIPTION,
+      title,
+      description,
+      images: [shareImage],
     },
-    twitter: { card: 'summary_large_image' },
+    twitter: {
+      card: 'summary_large_image',
+      images: [shareImage],
+    },
     ...(isNonProdVercel ? { robots: { index: false, follow: false } } : {}),
   };
 }

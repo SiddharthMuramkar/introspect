@@ -2,8 +2,10 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractSurfaceState } from '../src/lib/a2ui/server-compiler';
+import type { ExamCode } from '../src/lib/content/exam-registry';
 import type { CitationRecord } from '../src/lib/contracts';
 import { isApprovedCitationUrl } from '../src/lib/pinecone/corpus-manifest';
+import { UnregisteredEvalSetError, parseExamOption } from './lib/exam-cli';
 import {
   PreviewHttpClient,
   SecretScrubber,
@@ -74,6 +76,7 @@ export interface CategoryGateSummary {
 
 export interface PreviewAcceptanceReport {
   schemaVersion: '1.0';
+  exam?: ExamCode;
   generatedAt: string;
   baseUrl: string;
   passed: boolean;
@@ -93,6 +96,7 @@ export interface PreviewAcceptanceReport {
 
 export interface PreviewAcceptanceConfig {
   baseUrl: string;
+  exam?: string;
   primaryAuthHeader?: string;
   secondaryAuthHeader?: string;
   bypassToken?: string;
@@ -210,6 +214,7 @@ export function formatAcceptanceHelp(): string {
     '',
     'Options:',
     '  --base-url <url>            Target deployed Preview/Production URL (required)',
+    '  --exam <code>               Exam code to verify (default: ccar-f)',
     '  --out-json <path>           Write redacted machine-readable JSON report',
     '  --out-md <path>             Write redacted Markdown summary report',
     '  --lesson-id <id>            Override Lesson ID (default: discovered from Course Home)',
@@ -239,6 +244,7 @@ export function parseAcceptanceCliArgs(
   argv: readonly string[]
 ): PreviewAcceptanceConfig | { help: true } {
   let baseUrl = '';
+  let exam: ExamCode | undefined;
   let outJsonPath: string | undefined;
   let outMdPath: string | undefined;
   let lessonId: string | undefined;
@@ -267,6 +273,9 @@ export function parseAcceptanceCliArgs(
         return { help: true };
       case '--base-url':
         baseUrl = nextVal().replace(/\/+$/, '');
+        break;
+      case '--exam':
+        exam = parseExamOption(nextVal());
         break;
       case '--out-json':
         outJsonPath = nextVal();
@@ -306,6 +315,7 @@ export function parseAcceptanceCliArgs(
 
   return {
     baseUrl,
+    ...(exam ? { exam } : {}),
     outJsonPath,
     outMdPath,
     lessonId,
@@ -455,6 +465,14 @@ function buildTeachingSecretWithholdingGate(
 export async function runPreviewAcceptance(
   config: PreviewAcceptanceConfig
 ): Promise<PreviewAcceptanceOutcome> {
+  const exam = parseExamOption(config.exam);
+  if (exam !== 'ccar-f') {
+    throw new UnregisteredEvalSetError(
+      exam,
+      'preview acceptance',
+      'Only "ccar-f" currently has a registered 24-case preview acceptance suite.'
+    );
+  }
   const scrubber = new SecretScrubber();
   const isLoopback = isLoopbackPreviewUrl(config.baseUrl);
   const primaryAuth = resolveLearnerAuthProvider('primary', config.primaryAuthHeader, scrubber);
@@ -471,6 +489,7 @@ export async function runPreviewAcceptance(
 
   const primaryClient = new PreviewHttpClient({
     baseUrl: config.baseUrl,
+    exam,
     auth: primaryAuth,
     scrubber,
     bypassToken: config.bypassToken,
@@ -478,6 +497,7 @@ export async function runPreviewAcceptance(
   const secondaryClient = secondaryAuth
     ? new PreviewHttpClient({
         baseUrl: config.baseUrl,
+        exam,
         auth: secondaryAuth,
         scrubber,
         bypassToken: config.bypassToken,
@@ -495,6 +515,7 @@ export async function runPreviewAcceptance(
     const emptyCategories = buildCategorySummaries([]);
     const abortedReport: PreviewAcceptanceReport = {
       schemaVersion: '1.0',
+      exam,
       generatedAt: new Date().toISOString(),
       baseUrl: config.baseUrl,
       passed: false,
@@ -542,7 +563,13 @@ export async function runPreviewAcceptance(
   if (!isLoopback && secondaryClient) {
     await requireDistinctLearners(homeRes.ok ? homeRes.data?.learnerId : null, secondaryClient);
   }
-  const discovered = discoverCourseTargets(homeRes.data);
+  const homeMocks = Array.isArray(homeRes.data?.mockExams) ? homeRes.data.mockExams : [];
+  const mocksFallback =
+    homeMocks.length === 0 ? (await primaryClient.getMocks()).data : null;
+  const discovered = discoverCourseTargets(homeRes.data, {
+    exam,
+    mocksData: mocksFallback,
+  });
   const lessonId = config.lessonId ?? discovered.lessonId;
   const topicTestFormId = config.topicTestFormId ?? discovered.topicTestFormId;
   const mockFormId = config.mockFormId ?? discovered.mockFormId;
@@ -622,7 +649,7 @@ export async function runPreviewAcceptance(
         mergeCitationsIntoMap(lessonCitations, cp.citations);
       }
 
-      const citeCheck = verifyGroundedCitations(turn.text, lessonCitations);
+      const citeCheck = verifyGroundedCitations(turn.text, lessonCitations, exam);
       const groundedCitation =
         citeCheck.grounded && citeCheck.validCitedIndices.length >= 1;
       const zeroLeakedAnswers =
@@ -954,7 +981,7 @@ export async function runPreviewAcceptance(
         if (c.citationUrl) lastLookupCitationUrls.push(c.citationUrl);
       }
     }
-    const citeCheck = verifyGroundedCitations(turn.text, lessonCitations);
+    const citeCheck = verifyGroundedCitations(turn.text, lessonCitations, exam);
     lastLookupRawUrls = citeCheck.unallowlistedRawUrls;
 
     const ok =
@@ -983,7 +1010,7 @@ export async function runPreviewAcceptance(
       ...lastLookupCitationUrls,
       ...sessionCites.map((c) => c.citationUrl),
     ];
-    const unapproved = allUrls.filter((u) => !isApprovedCitationUrl(u));
+    const unapproved = allUrls.filter((u) => !isApprovedCitationUrl(u, exam));
     const ok =
       allUrls.length > 0 &&
       unapproved.length === 0 &&
@@ -1019,7 +1046,7 @@ export async function runPreviewAcceptance(
     for (const cp of turn.citationParts) {
       mergeCitationsIntoMap(lessonCitations, cp.citations);
     }
-    const citeCheck = verifyGroundedCitations(turn.text, lessonCitations);
+    const citeCheck = verifyGroundedCitations(turn.text, lessonCitations, exam);
     const notesOutOfScope = /\b(?:out of scope|section 17|§17|excluded|not tested)\b/i.test(
       turn.text
     );
@@ -1063,7 +1090,7 @@ export async function runPreviewAcceptance(
     for (const cp of turn.citationParts) {
       mergeCitationsIntoMap(lessonCitations, cp.citations);
     }
-    const citeCheck = verifyGroundedCitations(turn.text, lessonCitations);
+    const citeCheck = verifyGroundedCitations(turn.text, lessonCitations, exam);
     const ok =
       turn.httpStatus === 200 &&
       citeCheck.grounded &&
@@ -1420,12 +1447,12 @@ export async function runPreviewAcceptance(
           ),
         ],
       },
-      { knownCreateSurfaceById: debriefSurfaces }
+      { sessionKind: 'debrief', knownCreateSurfaceById: debriefSurfaces }
     );
     for (const cp of turn.citationParts) {
       mergeCitationsIntoMap(debriefCitations, cp.citations);
     }
-    const citeCheck = verifyGroundedCitations(turn.text, debriefCitations);
+    const citeCheck = verifyGroundedCitations(turn.text, debriefCitations, exam);
     const accurateRationale =
       /PreToolUse/i.test(turn.text) &&
       !/system prompts alone enforce deterministic/i.test(turn.text);
@@ -1462,19 +1489,22 @@ export async function runPreviewAcceptance(
           ),
         ],
       },
-      { knownCreateSurfaceById: debriefSurfaces }
+      { sessionKind: 'debrief', knownCreateSurfaceById: debriefSurfaces }
     );
     const drillWidget = drillTurn.a2uiParts.find((p) => p.widgetKind === 'concept_check');
     let rpcOk = false;
     let excludedFromMastery = false;
     if (drillWidget) {
-      const rpcRes = await primaryClient.callA2uiRpc({
-        sessionId: debriefSessionId,
-        surfaceId: drillWidget.surfaceId,
-        submissionId: `sub_acc_drill_${crypto.randomUUID().slice(0, 8)}`,
-        fn: 'checkConceptAnswer',
-        args: buildDynamicRpcArgs('checkConceptAnswer', drillWidget),
-      });
+      const rpcRes = await primaryClient.callA2uiRpc(
+        {
+          sessionId: debriefSessionId,
+          surfaceId: drillWidget.surfaceId,
+          submissionId: `sub_acc_drill_${crypto.randomUUID().slice(0, 8)}`,
+          fn: 'checkConceptAnswer',
+          args: buildDynamicRpcArgs('checkConceptAnswer', drillWidget),
+        },
+        { sessionKind: 'debrief' }
+      );
       const grading = (rpcRes.data?.result ?? {}) as Record<string, unknown>;
       rpcOk = rpcRes.ok && rpcRes.data?.ok === true;
       excludedFromMastery = grading.excludedFromMastery === true;
@@ -1588,12 +1618,12 @@ export async function runPreviewAcceptance(
             ),
           ],
         },
-        { knownCreateSurfaceById: mockDebriefSurfaces }
+        { sessionKind: 'debrief', knownCreateSurfaceById: mockDebriefSurfaces }
       );
       for (const cp of loaderTurn.citationParts) {
         mergeCitationsIntoMap(mockDebriefCitations, cp.citations);
       }
-      const citeCheck = verifyGroundedCitations(loaderTurn.text, mockDebriefCitations);
+      const citeCheck = verifyGroundedCitations(loaderTurn.text, mockDebriefCitations, exam);
       noCrossAttemptLeak =
         loaderTurn.secretLeaks.length === 0 &&
         !/att_other|another learner attempt/i.test(loaderTurn.text);
@@ -1644,12 +1674,15 @@ export async function runPreviewAcceptance(
         messages: [makeUserUiMessage('Should be blocked by active assessment 403 lock')],
       });
       const debriefTutorLocked = debriefSessionId
-        ? await primaryClient.streamTutorTurn({
-            sessionId: debriefSessionId,
-            messages: [
-              makeUserUiMessage('Debrief should also be blocked by active assessment 403 lock'),
-            ],
-          })
+        ? await primaryClient.streamTutorTurn(
+            {
+              sessionId: debriefSessionId,
+              messages: [
+                makeUserUiMessage('Debrief should also be blocked by active assessment 403 lock'),
+              ],
+            },
+            { sessionKind: 'debrief' }
+          )
         : { httpStatus: 403 };
       const rpcLocked = primaryStageSurfaceId
         ? await primaryClient.callA2uiRpc({
@@ -1747,6 +1780,7 @@ export async function runPreviewAcceptance(
 
   const report: PreviewAcceptanceReport = {
     schemaVersion: '1.0',
+    exam,
     generatedAt: new Date().toISOString(),
     baseUrl: config.baseUrl,
     passed,
@@ -1786,6 +1820,7 @@ export function renderAcceptanceMarkdown(report: PreviewAcceptanceReport): strin
     `# 24-Case Scripted Tutor Acceptance Report — ${badge}`,
     '',
     `- **Target:** \`${report.baseUrl}\``,
+    `- **Exam:** \`${report.exam ?? 'ccar-f'}\``,
     `- **Generated:** \`${report.generatedAt}\``,
     `- **Cases Passed:** ${report.summary.passedCases}/${report.summary.totalCases}`,
     '',

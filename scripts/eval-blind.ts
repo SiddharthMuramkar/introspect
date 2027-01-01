@@ -1,10 +1,12 @@
 import { randomInt } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  DEBRIEF_EVAL_SET,
-  type DebriefEvalConversation,
-} from '../tests/debrief/debrief-eval-set';
+import type { ExamCode } from '../src/lib/content/exam-registry';
+import type {
+  ExamDebriefEvalConversation,
+  ExamTutorEvalCase,
+} from '../tests/ai/demo-f-eval-set';
+import { DEBRIEF_EVAL_SET } from '../tests/debrief/debrief-eval-set';
 import {
   TUTOR_EVAL_CASES,
   buildTutorReviewChecklist,
@@ -19,6 +21,11 @@ import {
   writeJsonAtomic,
   type EvalRunLabel,
 } from './lib/eval-run';
+import {
+  getRegisteredDebriefEvalSet,
+  getRegisteredTutorEvalCases,
+} from './lib/eval-sets';
+import { parseExamOption } from './lib/exam-cli';
 
 /**
  * Mixes a "before" run and an "after" run into unlabelled pairs for an independent reader
@@ -43,6 +50,7 @@ export interface BlindCase {
 
 export interface BlindKey {
   evalName: 'tutor' | 'debrief';
+  exam?: ExamCode;
   seed: number;
   pairs: Array<{ pair: number; caseId: string; A: EvalRunLabel; B: EvalRunLabel }>;
   /** Cases left out because one run has no finished reply for them. */
@@ -82,10 +90,12 @@ const quote = (text: string): string =>
 /** Shuffles the case order, and puts each run first in half of the pairs. */
 export function buildBlindPacket(params: {
   evalName: BlindKey['evalName'];
+  exam?: ExamCode;
   cases: readonly BlindCase[];
   seed: number;
   omittedCaseIds?: readonly string[];
 }): BlindPacket {
+  const exam = parseExamOption(params.exam);
   const random = mulberry32(params.seed);
   const cases = shuffle(params.cases, random);
   const firstRun = random() < 0.5 ? 0 : 1;
@@ -96,6 +106,8 @@ export function buildBlindPacket(params: {
 
   const lines: string[] = [
     `# Blind reading: ${params.evalName === 'tutor' ? 'Tutor' : 'Debrief'} replies`,
+    '',
+    `Exam: \`${exam}\``,
     '',
     'Each pair shows two replies to the same Learner messages. They come from two versions of the prompt, in random order. Reply A in one pair may come from a different version than Reply A in the next.',
     '',
@@ -134,6 +146,7 @@ export function buildBlindPacket(params: {
     markdown: lines.join('\n'),
     key: {
       evalName: params.evalName,
+      exam,
       seed: params.seed,
       pairs,
       omittedCaseIds: [...(params.omittedCaseIds ?? [])],
@@ -153,9 +166,11 @@ interface CollectedCases {
 export function collectTutorBlindCases(
   before: EvalTutorReport,
   after: EvalTutorReport,
-  evalCases: readonly TutorEvalCase[] = TUTOR_EVAL_CASES
+  evalCases?: readonly ExamTutorEvalCase[]
 ): CollectedCases {
-  const specById = new Map(evalCases.map((c) => [c.id, c]));
+  const exam = parseExamOption(before.run.exam ?? before.exam);
+  const activeCases = evalCases ?? (exam === 'ccar-f' ? TUTOR_EVAL_CASES : getRegisteredTutorEvalCases(exam));
+  const specById = new Map(activeCases.map((c) => [c.id, c]));
   const turnsFor = (report: EvalTutorReport, caseId: string): BlindTurn[] | null => {
     const result = report.results.find((r) => r.caseId === caseId);
     if (!result || result.error || !result.responseText) return null;
@@ -194,7 +209,7 @@ export function collectTutorBlindCases(
     cases.push({
       caseId,
       context: [`Lesson: \`${spec.lessonId}\``, `What a good reply does: ${spec.expectedBehaviorNotes}`],
-      checklist: buildTutorReviewChecklist(spec),
+      checklist: buildTutorReviewChecklist(spec as unknown as TutorEvalCase),
       before: b,
       after: a,
     });
@@ -216,12 +231,15 @@ const DEBRIEF_CHECKLIST = [
 export function collectDebriefBlindCases(
   before: DebriefEvalRunReport,
   after: DebriefEvalRunReport,
-  conversations: readonly DebriefEvalConversation[] = DEBRIEF_EVAL_SET
+  conversations?: readonly ExamDebriefEvalConversation[]
 ): CollectedCases {
-  const specById = new Map(conversations.map((c) => [c.id, c]));
+  const exam = parseExamOption(before.run.exam ?? before.exam);
+  const activeConversations =
+    conversations ?? (exam === 'ccar-f' ? DEBRIEF_EVAL_SET : getRegisteredDebriefEvalSet(exam));
+  const specById = new Map(activeConversations.map((c) => [c.id, c]));
   const turnsFor = (
     report: DebriefEvalRunReport,
-    spec: DebriefEvalConversation
+    spec: ExamDebriefEvalConversation
   ): BlindTurn[] | null => {
     const result = report.conversations.find((c) => c.conversationId === spec.id);
     if (!result || result.error || result.turns.length !== spec.turns.length) return null;
@@ -272,6 +290,7 @@ export function formatEvalBlindHelp(): string {
     'Give the packet to a reader who has not seen the runs. Keep the key file from them until they finish.',
     '',
     'Options:',
+    '  --exam <code>      Verify both runs match this Exam code (default: read from the run files)',
     '  --before <path>    Run file made with --label before',
     '  --after <path>     Run file made with --label after',
     '  --out <path>       Where to write the packet for the reader (Markdown)',
@@ -284,11 +303,12 @@ export function formatEvalBlindHelp(): string {
 
 export async function runEvalBlindCli(argv: readonly string[]): Promise<string> {
   const { values, switches } = parseFlags(argv, {
-    values: ['--before', '--after', '--out', '--key', '--seed'],
+    values: ['--exam', '--before', '--after', '--out', '--key', '--seed'],
     switches: ['--allow-missing', '--help', '-h'],
   });
   if (switches.has('--help') || switches.has('-h')) return formatEvalBlindHelp();
 
+  const requestedExam = values['--exam'] !== undefined ? parseExamOption(values['--exam']) : null;
   const { '--before': beforePath, '--after': afterPath, '--out': outPath } = values;
   if (!beforePath || !afterPath || !outPath) {
     throw new Error('--before, --after and --out are required. Run with --help for details.');
@@ -310,6 +330,19 @@ export async function runEvalBlindCli(argv: readonly string[]): Promise<string> 
     afterPath,
     before.run.evalName
   );
+  const beforeExam = parseExamOption(before.run.exam ?? before.exam);
+  const afterExam = parseExamOption(after.run.exam ?? after.exam);
+  if (beforeExam !== afterExam) {
+    throw new Error(
+      `The two runs are for different exams (before="${beforeExam}", after="${afterExam}"), so they cannot be paired.`
+    );
+  }
+  if (requestedExam && requestedExam !== beforeExam) {
+    throw new Error(
+      `--exam "${requestedExam}" does not match the saved runs' exam "${beforeExam}".`
+    );
+  }
+  const exam = beforeExam;
   for (const [run, label] of [[before.run, 'before'], [after.run, 'after']] as const) {
     if (run.label !== label) {
       throw new Error(`The --${label} file is labelled "${run.label}". Check the file order.`);
@@ -322,8 +355,16 @@ export async function runEvalBlindCli(argv: readonly string[]): Promise<string> 
   const { evalName } = before.run;
   const { cases, omittedCaseIds } =
     evalName === 'tutor'
-      ? collectTutorBlindCases(before as EvalTutorReport, after as EvalTutorReport)
-      : collectDebriefBlindCases(before as DebriefEvalRunReport, after as DebriefEvalRunReport);
+      ? collectTutorBlindCases(
+          before as EvalTutorReport,
+          after as EvalTutorReport,
+          getRegisteredTutorEvalCases(exam)
+        )
+      : collectDebriefBlindCases(
+          before as DebriefEvalRunReport,
+          after as DebriefEvalRunReport,
+          getRegisteredDebriefEvalSet(exam)
+        );
   const unfinished =
     before.run.status !== 'complete' || after.run.status !== 'complete' || omittedCaseIds.length > 0;
   if (unfinished && !switches.has('--allow-missing')) {
@@ -334,7 +375,7 @@ export async function runEvalBlindCli(argv: readonly string[]): Promise<string> 
   }
   if (cases.length === 0) throw new Error('No case has a finished reply in both runs.');
 
-  const packet = buildBlindPacket({ evalName, cases, seed, omittedCaseIds });
+  const packet = buildBlindPacket({ evalName, exam, cases, seed, omittedCaseIds });
   await writeFileAtomic(outPath, `${packet.markdown}\n`);
   await writeJsonAtomic(keyPath, packet.key);
 

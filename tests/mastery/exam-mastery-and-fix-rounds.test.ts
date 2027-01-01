@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { POST as fixRoundStartPost } from '@/app/api/fix-rounds/route';
@@ -1143,7 +1146,7 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
     const d1FallbackFlag = demoFlagsNoRelease.find((f) => f.taskStatementId === 'demof-ts-1');
     expect(d1FallbackFlag).toBeDefined();
     expect(d1FallbackFlag?.domainCode).toBe('D1');
-    expect(d1FallbackFlag?.taskStatementTitle).toBe('Exam objective demof-ts-1');
+    expect(d1FallbackFlag?.taskStatementTitle).toBe('Exam skill unavailable');
 
     // 4. Clearing a demo-f review flag via Topic Test clears ONLY demo-f, leaving all ccar-f flags untouched.
     await takeAndSubmitForm({
@@ -1271,7 +1274,7 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
     expect(approvedSameExam.approvedMakeGoodAttemptId).toBe(demoMock2AttemptId);
   });
 
-  it('enforces per-exam Fix Rounds, returns HTTP 409 on legacy learner index collision, supports simultaneous rounds once dropped, rebuilds all links without stored hrefs, runs zero active_release queries, and keeps the global running-test lock', async () => {
+  it('enforces per-exam Fix Rounds, supports simultaneous rounds across exams on migrated DB, rebuilds all links without stored hrefs, runs zero active_release queries, and keeps the global running-test lock', async () => {
     const pool = await getDbPool();
     setServerClock(createFixedClock('2026-12-30T13:00:00.000Z'));
 
@@ -1407,23 +1410,10 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
     );
     expect(priorCcarRow.rows[0].status).toBe('stopped');
 
-    // 2. Pre-#219 legacy index collision: starting a demo-f Fix Round while ccar-f has an open Fix Round
-    //    MUST return HTTP 409 (never 500) and leave the ccar-f Fix Round open!
-    setServerClock(createFixedClock('2026-12-30T13:07:00.000Z'));
-    const collisionDirect = await startFixRoundForAttempt(pool, {
-      learnerId: learner.id,
-      attemptId: demoMock1AttemptId,
-      targetReleaseId: DEMO_RELEASE_V1,
-      examId: 'demo-f',
-      includeExamParam: true,
-    });
-    expect(collisionDirect.ok).toBe(false);
-    if (collisionDirect.ok) throw new Error('Expected 409 collision');
-    expect(collisionDirect.status).toBe(409);
-    expect(collisionDirect.error).toBe('OTHER_EXAM_FIX_ROUND_OPEN');
-
-    // Same collision via POST /api/fix-rounds returns HTTP 409 (never 500)!
-    const collisionApiRes = await fixRoundStartPost(
+    // 2. Simultaneous multi-exam open Fix Rounds succeed directly on migrations 0001–0037
+    //    via POST /api/fix-rounds without disturbing ccar-f's open Fix Round!
+    setServerClock(createFixedClock('2026-12-30T13:08:00.000Z'));
+    const demoApiRes = await fixRoundStartPost(
       new Request(`${APP_ORIGIN}/api/fix-rounds`, {
         method: 'POST',
         headers: {
@@ -1434,27 +1424,13 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
         body: JSON.stringify({ attemptId: demoMock1AttemptId }),
       })
     );
-    expect(collisionApiRes.status).toBe(409);
-
-    const ccarStillOpen = await getActiveFixRoundForLearner(pool, learner.id, 'ccar-f', {
-      includeExamParam: true,
-    });
-    expect(ccarStillOpen?.roundId).toBe(ccarStart2.round.roundId);
-
-    // 3. Drop legacy single-learner index (simulating #219) on this isolated test DB:
-    //    simultaneous multi-exam open Fix Rounds now succeed with ZERO code change!
-    await pool.query(`DROP INDEX IF EXISTS fix_rounds_one_open_per_learner_idx`);
-
-    setServerClock(createFixedClock('2026-12-30T13:08:00.000Z'));
-    const demoStart = await startFixRoundForAttempt(pool, {
-      learnerId: learner.id,
-      attemptId: demoMock1AttemptId,
-      targetReleaseId: DEMO_RELEASE_V1,
-      examId: 'demo-f',
-      includeExamParam: true,
-    });
+    expect(demoApiRes.status).toBe(200);
+    const demoStart = (await demoApiRes.json()) as {
+      ok: true;
+      firstHref: string;
+      round: { roundId: string };
+    };
     expect(demoStart.ok).toBe(true);
-    if (!demoStart.ok) throw new Error(`demo start after drop failed: ${demoStart.message}`);
     expect(demoStart.firstHref).toContain('&exam=demo-f');
 
     const demoDbRow = await pool.query<{ exam_id: string; status: string }>(
@@ -1993,7 +1969,7 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
     if (!demoWarmBySessionBefore.ok) throw new Error(demoWarmBySessionBefore.error);
     expect(demoWarmBySessionBefore.context.activeFixRound).toBeNull();
 
-    // 2. Now ALSO start an open demo-f Fix Round concurrently (legacy index dropped in previous test)
+    // 2. Now ALSO start an open demo-f Fix Round concurrently (migration 0037 dropped the legacy single-learner index)
     setServerClock(createFixedClock('2026-12-30T14:05:00.000Z'));
     const demoMockAttemptId = await takeAndSubmitForm({
       learnerId: learner.id,
@@ -2247,5 +2223,168 @@ describe('Per-exam Mastery, review suggestions, Mock results, study order & Fix 
       );
       clearImmutableReleaseCachesForTests(pool);
     }
+  });
+});
+
+describe('Pre-#219 legacy learner Fix Round index collision handling (0037 excluded, 0038 included)', () => {
+  let db: IsolatedTestDatabase;
+  let pre0037MigrationsDir: string;
+  let ccarKeys: Map<string, ItemKeyMeta>;
+  let demoV1Keys: Map<string, ItemKeyMeta>;
+  const prevEnv = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED,
+    APP_ORIGIN: process.env.APP_ORIGIN,
+  };
+
+  beforeAll(async () => {
+    const migrationsRoot = path.resolve(process.cwd(), 'migrations');
+    pre0037MigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-208-pre-0037-'));
+    const files = (await fs.readdir(migrationsRoot)).filter(
+      (name) => name.endsWith('.sql') && name !== '0037_drop_legacy_single_exam_keys.sql'
+    );
+    for (const name of files) {
+      await fs.copyFile(path.join(migrationsRoot, name), path.join(pre0037MigrationsDir, name));
+    }
+
+    db = await createIsolatedTestDatabase('fix_rounds_pre0037_208');
+    process.env.DATABASE_URL = db.connectionString;
+    process.env.DATABASE_URL_UNPOOLED = db.connectionString;
+    process.env.APP_ORIGIN = APP_ORIGIN;
+
+    await closeDbPools();
+    await runMigrations({
+      connectionString: db.connectionString,
+      migrationsDir: pre0037MigrationsDir,
+    });
+
+    await seedFullMockExamCourseRelease({
+      connectionString: db.connectionString,
+      releaseId: CCAR_RELEASE_ID,
+      namespace: CCAR_NAMESPACE,
+      activate: true,
+    });
+    ccarKeys = await loadReleaseAnswerKeys(db.connectionString, CCAR_RELEASE_ID);
+
+    await dbQuery(
+      `UPDATE lessons
+          SET blueprint_json = jsonb_set(
+            COALESCE(blueprint_json, '{}'::jsonb),
+            '{teaching_beats}',
+            jsonb_build_array(
+              jsonb_build_object('beat_id', 'beat_1', 'title', 'First concept', 'learner', jsonb_build_object('title', 'First step for ' || lesson_id))
+            )
+          )
+        WHERE content_release_id = $1`,
+      [CCAR_RELEASE_ID]
+    );
+    await dbQuery(
+      `UPDATE items
+          SET teaching_steps_json = '[{"lesson_id":"topic-1-1-lesson-1","beat_id":"beat_1"}]'::jsonb
+        WHERE content_release_id = $1`,
+      [CCAR_RELEASE_ID]
+    );
+
+    await seedDemoFRelease({
+      releaseId: DEMO_RELEASE_V1,
+      namespace: DEMO_NAMESPACE_V1,
+      studyOrder: DEMO_V1_STUDY_ORDER,
+      activate: true,
+    });
+    demoV1Keys = await loadReleaseAnswerKeys(db.connectionString, DEMO_RELEASE_V1);
+
+    const pool = await getDbPool();
+    clearImmutableReleaseCachesForTests(pool);
+  });
+
+  afterEach(async () => {
+    resetAllTestAdapters();
+    const pool = await getDbPool();
+    clearImmutableReleaseCachesForTests(pool);
+  });
+
+  afterAll(async () => {
+    await closeDbPools();
+    if (prevEnv.DATABASE_URL === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = prevEnv.DATABASE_URL;
+    if (prevEnv.DATABASE_URL_UNPOOLED === undefined) delete process.env.DATABASE_URL_UNPOOLED;
+    else process.env.DATABASE_URL_UNPOOLED = prevEnv.DATABASE_URL_UNPOOLED;
+    if (prevEnv.APP_ORIGIN === undefined) delete process.env.APP_ORIGIN;
+    else process.env.APP_ORIGIN = prevEnv.APP_ORIGIN;
+    await db.drop();
+    await fs.rm(pre0037MigrationsDir, { recursive: true, force: true });
+  });
+
+  it('returns HTTP 409 (OTHER_EXAM_FIX_ROUND_OPEN) when starting a second exam Fix Round before migration 0037 drops the legacy index', async () => {
+    const pool = await getDbPool();
+    setServerClock(createFixedClock('2026-12-30T13:00:00.000Z'));
+
+    const learner = await upsertLearnerByWorkOsUserId(
+      'workos-208-pre0037-collision',
+      'pre0037-collision-208@example.com'
+    );
+    const token = mintTestSessionToken({
+      workosUserId: learner.workosUserId,
+      email: learner.email ?? 'pre0037-collision-208@example.com',
+    });
+
+    const ccarAttemptId = await takeAndSubmitForm({
+      learnerId: learner.id,
+      formId: 'tt-1-1-end',
+      releaseId: CCAR_RELEASE_ID,
+      namespace: CCAR_NAMESPACE,
+      examCode: 'ccar-f',
+      answerKeys: ccarKeys,
+      chooseCorrect: () => false,
+    });
+    const demoMockAttemptId = await takeAndSubmitForm({
+      learnerId: learner.id,
+      formId: 'demof-mock-1',
+      releaseId: DEMO_RELEASE_V1,
+      namespace: DEMO_NAMESPACE_V1,
+      examCode: 'demo-f',
+      answerKeys: demoV1Keys,
+      chooseCorrect: () => false,
+    });
+
+    const ccarStart = await startFixRoundForAttempt(pool, {
+      learnerId: learner.id,
+      attemptId: ccarAttemptId,
+      targetReleaseId: CCAR_RELEASE_ID,
+      examId: 'ccar-f',
+      includeExamParam: true,
+    });
+    expect(ccarStart.ok).toBe(true);
+    if (!ccarStart.ok) throw new Error(ccarStart.message);
+
+    const collisionDirect = await startFixRoundForAttempt(pool, {
+      learnerId: learner.id,
+      attemptId: demoMockAttemptId,
+      targetReleaseId: DEMO_RELEASE_V1,
+      examId: 'demo-f',
+      includeExamParam: true,
+    });
+    expect(collisionDirect.ok).toBe(false);
+    if (collisionDirect.ok) throw new Error('Expected 409 collision');
+    expect(collisionDirect.status).toBe(409);
+    expect(collisionDirect.error).toBe('OTHER_EXAM_FIX_ROUND_OPEN');
+
+    const collisionApiRes = await fixRoundStartPost(
+      new Request(`${APP_ORIGIN}/api/fix-rounds`, {
+        method: 'POST',
+        headers: {
+          Cookie: cookieHeader(token),
+          Origin: APP_ORIGIN,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ attemptId: demoMockAttemptId }),
+      })
+    );
+    expect(collisionApiRes.status).toBe(409);
+
+    const ccarStillOpen = await getActiveFixRoundForLearner(pool, learner.id, 'ccar-f', {
+      includeExamParam: true,
+    });
+    expect(ccarStillOpen?.roundId).toBe(ccarStart.round.roundId);
   });
 });

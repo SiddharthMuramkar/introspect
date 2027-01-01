@@ -95,6 +95,14 @@ import {
   buildLessonReturnTo,
   resolveDeepLinkBeatIndex,
 } from '@/lib/assessments/teaching-steps';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import {
+  courseHomeHref,
+  lessonHref,
+  signInHref,
+  signUpHref,
+  topicHref,
+} from '@/lib/course/exam-urls';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import {
   extractStepOpenerBeatId,
@@ -117,7 +125,7 @@ import {
   computeScrollTopToTopOfTarget,
   measureTutorScrolledNearEnd,
 } from '@/lib/tutor/scroll-helpers';
-import { TopNav } from '@/components/chrome/TopNav';
+import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { VisitorHeader } from '@/components/chrome/VisitorHeader';
 import { AssessmentLockBanner } from './AssessmentLockBanner';
 import { CitationText } from './CitationText';
@@ -507,7 +515,7 @@ export function LessonWorkspaceHeader({
         >
           {!isGuest && topicId ? (
             <Link
-              href={`/topics/${encodeURIComponent(topicId)}`}
+              href={topicHref(topicId)}
               data-testid="lesson-topic-link"
               className="inline-flex min-h-11 max-w-full items-center rounded-sm font-medium text-ink-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink sm:pointer-fine:min-h-10"
             >
@@ -1002,6 +1010,10 @@ export interface ProductionLessonWorkspaceProps {
   initialFromQuestions?: boolean;
   initialFromLookup?: boolean;
   initialExam?: string | null;
+  showExamParam?: boolean;
+  openExams?: readonly TopNavExamOption[];
+  isSharedLesson?: boolean;
+  isVisitorFirstLesson?: boolean;
 }
 
 export function ProductionLessonWorkspace({
@@ -1016,7 +1028,22 @@ export function ProductionLessonWorkspace({
   initialFromQuestions = false,
   initialFromLookup = false,
   initialExam = null,
+  showExamParam = false,
+  openExams,
+  isSharedLesson = false,
+  isVisitorFirstLesson = false,
 }: ProductionLessonWorkspaceProps) {
+  const resolvedExamCode = (initialExam ?? null) as ExamCode | null;
+  const effectiveShowExamParam = Boolean(showExamParam && resolvedExamCode);
+  const lessonCourseHref = resolvedExamCode
+    ? courseHomeHref({ exam: resolvedExamCode, showExamParam: effectiveShowExamParam })
+    : '/course';
+  const baseLessonHref = lessonHref(lessonId, {
+    exam: resolvedExamCode,
+    showExamParam: effectiveShowExamParam,
+    isSharedLesson,
+    isVisitorFirstLesson,
+  });
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -1714,7 +1741,7 @@ export function ProductionLessonWorkspace({
         if (epoch !== navigationEpochRef.current) return 'superseded';
         if (status === 401) {
           const returnTo = `/lessons/${encodeURIComponent(lessonId)}${window.location.search}`;
-          window.location.href = `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
+          window.location.href = signInHref(returnTo);
           return 'failed';
         }
         if (status >= 200 && status < 300 && body) {
@@ -3462,7 +3489,7 @@ export function ProductionLessonWorkspace({
   );
 
   const guestReturnTo =
-    lessonView === 'complete' && nextStep?.href ? nextStep.href : `/lessons/${lessonId}`;
+    lessonView === 'complete' && nextStep?.href ? nextStep.href : baseLessonHref;
 
   const handleComposerChange = useCallback(
     (nextValue: string) => {
@@ -3614,6 +3641,7 @@ export function ProductionLessonWorkspace({
         sessionId: sid,
         logicalTurnId: target.logicalTurnId,
         turnId: target.turnId,
+        ...(initialExam ? { exam: initialExam } : {}),
       }),
     })
       .then((res) => {
@@ -3629,7 +3657,7 @@ export function ProductionLessonWorkspace({
     }
     await stopRequest;
     return true;
-  }, [clearStillWorkingTimer, handlePrepareSignIn]);
+  }, [clearStillWorkingTimer, handlePrepareSignIn, initialExam]);
 
   const handleStopTurn = async () => {
     if (stopGuardRef.current.isGuarded()) return;
@@ -4296,6 +4324,12 @@ export function ProductionLessonWorkspace({
   }, [beats]);
 
   const currentSignInHref = useMemo(() => {
+    const examLinkOpts = {
+      exam: resolvedExamCode,
+      showExamParam: effectiveShowExamParam,
+      isSharedLesson,
+      isVisitorFirstLesson,
+    };
     const returnTo =
       lessonView === 'quiz'
         ? buildLessonReturnTo(lessonId, {
@@ -4303,6 +4337,7 @@ export function ProductionLessonWorkspace({
             initialStepNumber: null,
             initialView: 'quiz',
             initialQuizQuestionNumber: quizQuestionIndex + 1,
+            ...examLinkOpts,
           })
         : lessonView === 'complete'
           ? buildLessonReturnTo(lessonId, {
@@ -4310,13 +4345,25 @@ export function ProductionLessonWorkspace({
               initialStepNumber: null,
               initialView: 'complete',
               initialQuizQuestionNumber: null,
+              ...examLinkOpts,
             })
           : buildLessonReturnTo(lessonId, {
               initialBeatId: currentBeatId,
               initialStepNumber: currentBeatIndex + 1,
+              ...examLinkOpts,
             });
-    return `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
-  }, [lessonId, lessonView, quizQuestionIndex, currentBeatId, currentBeatIndex]);
+    return signInHref(returnTo);
+  }, [
+    lessonId,
+    lessonView,
+    quizQuestionIndex,
+    currentBeatId,
+    currentBeatIndex,
+    resolvedExamCode,
+    effectiveShowExamParam,
+    isSharedLesson,
+    isVisitorFirstLesson,
+  ]);
 
   const widgetCallbacks = useMemo<WidgetCallbacksValue>(
     () => ({
@@ -4901,6 +4948,7 @@ export function ProductionLessonWorkspace({
               />
             ) : lessonView === 'complete' ? (
               <LessonEndScreen
+                courseHref={lessonCourseHref}
                 quizQuestions={quizQuestions}
                 surfaces={surfaces}
                 totalBeats={totalBeats}
@@ -5077,7 +5125,7 @@ export function ProductionLessonWorkspace({
   const renderGuestUpgradeActions = (testIds?: { signUp?: string; signIn?: string }) => (
     <div className="flex flex-wrap items-center gap-3">
       <Link
-        href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+        href={signUpHref(guestReturnTo)}
         onClick={handlePrepareSignIn}
         data-testid={testIds?.signUp}
         className="btn-primary"
@@ -5085,7 +5133,7 @@ export function ProductionLessonWorkspace({
         Create a free account
       </Link>
       <Link
-        href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+        href={signInHref(guestReturnTo)}
         onClick={handlePrepareSignIn}
         data-testid={testIds?.signIn}
         className="btn-quiet min-h-11 min-w-11 justify-center lg:min-h-10"
@@ -5573,7 +5621,7 @@ export function ProductionLessonWorkspace({
                 actions={
                   <>
                     <Link
-                      href={`/sign-in?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      href={signInHref(guestReturnTo)}
                       onClick={handlePrepareSignIn}
                       data-testid="guest-header-signin-link"
                       className="btn-quiet"
@@ -5581,7 +5629,7 @@ export function ProductionLessonWorkspace({
                       Sign in
                     </Link>
                     <Link
-                      href={`/sign-up?returnTo=${encodeURIComponent(guestReturnTo)}`}
+                      href={signUpHref(guestReturnTo)}
                       onClick={handlePrepareSignIn}
                       data-testid="guest-header-signup-link"
                       className="btn-secondary px-3 sm:px-4"
@@ -5593,7 +5641,12 @@ export function ProductionLessonWorkspace({
               />
             </div>
           ) : (
-            <TopNav learnerEmail={learnerEmail} />
+            <TopNav
+              learnerEmail={learnerEmail}
+              examCode={resolvedExamCode}
+              showExamParam={effectiveShowExamParam}
+              openExams={openExams}
+            />
           )}
         </div>
 
@@ -5602,6 +5655,8 @@ export function ProductionLessonWorkspace({
             lock={assessmentLock}
             checking={checkingLock}
             onCheckAgain={() => void checkAssessmentLockStatus()}
+            pageExamCode={resolvedExamCode}
+            openCourseCount={openExams?.length ?? 1}
           />
         )}
 
@@ -5656,14 +5711,14 @@ export function ProductionLessonWorkspace({
                   {guestMode && (
                     <>
                       <Link
-                        href={`/sign-up?returnTo=${encodeURIComponent(`/lessons/${lessonId}`)}`}
+                        href={signUpHref(baseLessonHref)}
                         onClick={handlePrepareSignIn}
                         className="btn-primary"
                       >
                         Create a free account
                       </Link>
                       <Link
-                        href={`/sign-in?returnTo=${encodeURIComponent(`/lessons/${lessonId}`)}`}
+                        href={signInHref(baseLessonHref)}
                         onClick={handlePrepareSignIn}
                         className="btn-quiet"
                       >

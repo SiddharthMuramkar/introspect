@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import { MockExamResultsView } from '@/components/results/MockExamResultsView';
 import { TopicTestResultsView } from '@/components/results/TopicTestResultsView';
 import {
@@ -9,14 +10,35 @@ import {
 import * as grading from '@/lib/assessments/grading';
 import { getAttemptForLearner } from '@/lib/assessments/service';
 import { getCurrentLearner } from '@/lib/auth/session';
-import { withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import type { ExamCode } from '@/lib/content/exam-registry';
+import { openExams, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import {
+  attemptCourseBackHref,
+  attemptHref,
+  attemptResultsHref,
+  signInHref,
+} from '@/lib/course/exam-urls';
 import { ensureOverdueAttemptsFinalized } from '@/lib/db/learner-lock';
 import { getDbPool } from '@/lib/db/pool';
+import { buildAttemptPageMetadata } from '@/lib/course/page-metadata';
 import { findDebriefSessionForLearnerAndAttempt } from '@/lib/debrief';
 import { getMockResultMetadataForAttempt } from '@/lib/mocks/service';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Results' };
+
+export async function generateMetadata(props: {
+  params: Promise<{ attemptId: string }>;
+}): Promise<Metadata> {
+  try {
+    const { attemptId } = await props.params;
+    return await buildAttemptPageMetadata({
+      baseTitle: 'Results',
+      attemptId,
+    });
+  } catch {
+    return { title: 'Results' };
+  }
+}
 
 /**
  * Deterministic $0 Assessment Results route.
@@ -32,8 +54,7 @@ export default async function AttemptResultsPage(props: {
   const learner = await getCurrentLearner();
 
   if (!learner) {
-    const returnTo = `/attempts/${encodeURIComponent(attemptId)}/results`;
-    redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+    redirect(signInHref(attemptResultsHref(attemptId)));
   }
 
   await ensureOverdueAttemptsFinalized(learner.learnerId);
@@ -57,12 +78,23 @@ export default async function AttemptResultsPage(props: {
       return { kind: 'not_found' as const };
     }
 
+    const openCourseOptions =
+      pool && typeof (pool as { query?: unknown }).query === 'function'
+        ? toTopNavExamOptions(await openExams(learner, pool).catch(() => []))
+        : [];
+
     const [outcome, existingDebrief] = await Promise.all([
       visibility
         ? grading.getAttemptResultsForLearner(learner.learnerId, attemptId, pool, {
             activeReleaseId: visibility.activeReleaseId,
             isCourseOpen: visibility.isCourseOpen,
             openLessonIds: visibility.openLessonIds,
+            ...(visibility.includeExamParam !== undefined
+              ? { showExamParam: visibility.includeExamParam }
+              : {}),
+            ...(visibility.sharedLessonIds !== undefined
+              ? { sharedLessonIds: visibility.sharedLessonIds }
+              : {}),
           })
         : grading.getAttemptResultsForLearner(learner.learnerId, attemptId),
       findDebriefSessionForLearnerAndAttempt(learner.learnerId, attemptId),
@@ -74,6 +106,11 @@ export default async function AttemptResultsPage(props: {
         visibility && outcome.results.isCourseOpen === undefined
           ? { ...outcome.results, isCourseOpen: visibility.isCourseOpen }
           : outcome.results;
+      const examCode: ExamCode =
+        visibility?.resolution?.exam?.examCode ?? resultsWithVisibility.examId ?? 'ccar-f';
+      const showExamParam = visibility?.includeExamParam ?? false;
+      const isCourseOpen =
+        visibility?.isCourseOpen ?? resultsWithVisibility.isCourseOpen !== false;
 
       if (resultsWithVisibility.formKind === 'mock_exam') {
         const db = pool ?? (await getDbPool());
@@ -109,6 +146,10 @@ export default async function AttemptResultsPage(props: {
             mockMeta,
             fixRoundSummary,
             hasExistingDebrief,
+            examCode,
+            showExamParam,
+            isCourseOpen,
+            openCourseOptions,
           };
         }
       }
@@ -139,6 +180,10 @@ export default async function AttemptResultsPage(props: {
         results: resultsWithVisibility,
         fixRoundSummary,
         hasExistingDebrief,
+        examCode,
+        showExamParam,
+        isCourseOpen,
+        openCourseOptions,
       };
     }
 
@@ -150,12 +195,31 @@ export default async function AttemptResultsPage(props: {
       const abandoned = await getAttemptForLearner(
         learner.learnerId,
         attemptId,
-        visibility ? { isCourseOpen: visibility.isCourseOpen } : undefined
+        visibility
+          ? {
+              isCourseOpen: visibility.isCourseOpen,
+              ...(visibility.includeExamParam &&
+              visibility.isCourseOpen &&
+              visibility.resolution?.exam?.examCode
+                ? {
+                    examCode: visibility.resolution.exam.examCode,
+                    showExamParam: visibility.includeExamParam,
+                  }
+                : {}),
+            }
+          : undefined
       );
+      const fallbackCourseHref = visibility
+        ? attemptCourseBackHref({
+            exam: visibility.resolution?.exam?.examCode ?? 'ccar-f',
+            showExamParam: visibility.includeExamParam ?? false,
+            isCourseOpen: visibility.isCourseOpen,
+          })
+        : '/course';
       const returnUrl =
         visibility && !visibility.isCourseOpen
           ? '/course'
-          : abandoned?.returnUrl ?? '/course';
+          : abandoned?.returnUrl ?? fallbackCourseHref;
       return { kind: 'abandoned' as const, returnUrl };
     }
 
@@ -170,6 +234,10 @@ export default async function AttemptResultsPage(props: {
         fixRoundSummary={result.fixRoundSummary}
         learnerEmail={learner.email}
         hasExistingDebrief={result.hasExistingDebrief}
+        examCode={result.examCode}
+        showExamParam={result.showExamParam}
+        isCourseOpen={result.isCourseOpen}
+        openExams={result.openCourseOptions}
       />
     );
   }
@@ -181,12 +249,16 @@ export default async function AttemptResultsPage(props: {
         fixRoundSummary={result.fixRoundSummary}
         learnerEmail={learner.email}
         hasExistingDebrief={result.hasExistingDebrief}
+        examCode={result.examCode}
+        showExamParam={result.showExamParam}
+        isCourseOpen={result.isCourseOpen}
+        openExams={result.openCourseOptions}
       />
     );
   }
 
   if (result.kind === 'in_progress') {
-    redirect(`/attempts/${encodeURIComponent(attemptId)}`);
+    redirect(attemptHref(attemptId));
   }
 
   if (result.kind === 'abandoned') {

@@ -1234,6 +1234,14 @@ export async function loadContentRelease(
       }
     }
 
+    const isMultipleResponse =
+      item.pick_count !== undefined || item.answer_key.correct_option_ids !== undefined;
+    if (isMultipleResponse && examContract?.mockShape.allowsMultipleResponse !== true) {
+      crossIssues.push(
+        `Item "${item.item_id}" (${contextLabel}) uses multiple-response fields (pick_count / correct_option_ids), but Exam contract (${examCode}, ${guideVersion}) does not allow multiple-response questions (allowsMultipleResponse=${examContract ? String(examContract.mockShape.allowsMultipleResponse) : 'unregistered'})`
+      );
+    }
+
     itemHashes.set(item.item_id, computeItemContentSha256(item as Record<string, unknown>));
   };
 

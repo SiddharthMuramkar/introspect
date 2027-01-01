@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Pool } from 'pg';
@@ -649,8 +652,9 @@ async function setDemoLiveSince(pool: Pool, liveSince: Date | null): Promise<voi
   );
 }
 
-describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (legacy keys intact)', () => {
+describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (pinned to 0001–0036)', () => {
   let testDb: IsolatedTestDatabase;
+  let pre0037MigrationsDir: string;
   let prevDbUrl: string | undefined;
   let prevDbUnpooled: string | undefined;
   let prevAppOrigin: string | undefined;
@@ -660,13 +664,25 @@ describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (legacy k
     prevDbUnpooled = process.env.DATABASE_URL_UNPOOLED;
     prevAppOrigin = process.env.APP_ORIGIN;
 
+    const migrationsRoot = path.resolve(process.cwd(), 'migrations');
+    pre0037MigrationsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'introspect-209-pre-0037-'));
+    const files = (await fs.readdir(migrationsRoot)).filter(
+      (name) => name.endsWith('.sql') && name <= '0036_exam_scoped_daily_recall.sql'
+    );
+    for (const name of files) {
+      await fs.copyFile(path.join(migrationsRoot, name), path.join(pre0037MigrationsDir, name));
+    }
+
     testDb = await createIsolatedTestDatabase('recall_209_pre219');
     process.env.DATABASE_URL = testDb.connectionString;
     process.env.DATABASE_URL_UNPOOLED = testDb.connectionString;
     process.env.APP_ORIGIN = APP_ORIGIN;
 
     await closeDbPools();
-    await runMigrations({ connectionString: testDb.connectionString });
+    await runMigrations({
+      connectionString: testDb.connectionString,
+      migrationsDir: pre0037MigrationsDir,
+    });
 
     const pool = await getDbPool();
     clearImmutableReleaseCachesForTests(pool);
@@ -688,6 +704,7 @@ describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (legacy k
     process.env.DATABASE_URL_UNPOOLED = prevDbUnpooled;
     process.env.APP_ORIGIN = prevAppOrigin;
     await testDb.drop();
+    await fs.rm(pre0037MigrationsDir, { recursive: true, force: true });
   });
 
   it('rolls back cleanly with RecallDailySessionConflictError (0 orphaned rows), returns HTTP 409 from GET /api/recall/session, and renders non-crashing /questions conflict view without naming the other exam', async () => {
@@ -815,8 +832,12 @@ describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (legacy k
     expect(html).toContain('Back to course');
     expect(html).toContain('href="/course?exam=demo-f"');
     expect(html).toContain(learner.email!);
-    expect(html.toLowerCase()).not.toContain('architect');
-    expect(html.toLowerCase()).not.toContain('ccar-f');
+    // Conflict body (<main>) never names the other exam; #account-menu carries the #223 open-exam switcher.
+    const mainMatch = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/);
+    expect(mainMatch).not.toBeNull();
+    expect(mainMatch![0].toLowerCase()).not.toContain('architect');
+    expect(mainMatch![0].toLowerCase()).not.toContain('ccar-f');
+    expect(html).toContain('aria-label="Your exam"');
 
     // 4. Also verify rollback when hitting recall_daily_sessions_learner_id_local_date_key specifically
     //    (after dropping ONLY uq_tutor_sessions_learner_recall_date on this isolated pre-#219 test DB):
@@ -860,7 +881,7 @@ describe('Ticket #209 — Pre-#219 legacy constraint conflict handling (legacy k
   });
 });
 
-describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and Exam B Tutor (post-#219 isolated DB)', () => {
+describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and Exam B Tutor (migrated DB 0001–0037)', () => {
   let testDb: IsolatedTestDatabase;
   let prevDbUrl: string | undefined;
   let prevDbUnpooled: string | undefined;
@@ -881,11 +902,6 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
 
     const pool = await getDbPool();
     clearImmutableReleaseCachesForTests(pool);
-    // Drop the two legacy single-exam keys ONLY on this isolated test DB to exercise simultaneous multi-exam sets
-    await pool.query(
-      `ALTER TABLE recall_daily_sessions DROP CONSTRAINT recall_daily_sessions_learner_id_local_date_key`
-    );
-    await pool.query(`DROP INDEX uq_tutor_sessions_learner_recall_date`);
 
     await seedTwoExams(pool, { demoLive: true });
     setDeterministicShuffleForTests(true);
@@ -1490,7 +1506,8 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
       viewer,
       requestedOpenExam: true,
     });
-    expect(singleCourseRequested.primaryAction.ctaHref).toBe('/questions?exam=ccar-f');
+    // #220: with 1 open Course, emit bare /questions even on explicit ?exam= requests.
+    expect(singleCourseRequested.primaryAction.ctaHref).toBe('/questions');
 
     // Open ccar-f session, answer Q1, then corrupt stored stepHref in items_json to simulate a pre-migration row
     const ccarfSess = await getOrCreateDailyRecallSession({
@@ -2488,8 +2505,8 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
     expect(frHomeTwoOpenDemo.primaryAction.kind).not.toBe('fix_round');
     expect(frHomeTwoOpenDemo.primaryAction.fixRoundId ?? null).toBeNull();
 
-    // Hide demo-f (1 open course): bare /api/course/home emits bare /questions & bare Fix Round hrefs,
-    // explicit ?exam=ccar-f preserves ?exam=ccar-f, and closed ?exam=demo-f returns 404.
+    // Hide demo-f (1 open course): both bare and explicit ?exam=ccar-f emit bare /questions & bare Fix Round hrefs (#220),
+    // and closed ?exam=demo-f returns 404.
     try {
       await setDemoLiveSince(pool, null);
 
@@ -2503,7 +2520,7 @@ describe('Ticket #209 — Exam-scoped daily recall sets, Skip today, routes, and
         await courseHomeGet(makeAuthedRequest('/api/course/home?exam=ccar-f', ctaToken))
       ).json()) as { primaryAction: { kind: string; ctaHref: string } };
       expect(oneOpenExplicit.primaryAction.kind).toBe('recall_questions');
-      expect(oneOpenExplicit.primaryAction.ctaHref).toBe('/questions?exam=ccar-f');
+      expect(oneOpenExplicit.primaryAction.ctaHref).toBe('/questions');
 
       const oneOpenClosed = await courseHomeGet(
         makeAuthedRequest('/api/course/home?exam=demo-f', ctaToken)

@@ -2,12 +2,19 @@ import crypto from 'node:crypto';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { RefreshOnBackNavigation } from '@/components/chrome/RefreshOnBackNavigation';
+import { toTopNavExamOptions } from '@/components/chrome/top-nav-exam-options';
 import { TopicDetailView } from '@/components/course/TopicDetailView';
 import { getCurrentLearner } from '@/lib/auth/session';
-import { requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
+import { openExams, requireExam, withExamVisibilityCache } from '@/lib/content/exam-visibility';
 import { getCourseOutline } from '@/lib/content/projections';
+import {
+  shouldShowExamParam,
+  signInHref,
+  topicHref,
+} from '@/lib/course/exam-urls';
 import { getTopicDetailForLearner } from '@/lib/course/home-service';
 import { formatLearnerTitle } from '@/lib/course/learner-copy';
+import { formatExamPageTitle } from '@/lib/course/page-metadata';
 import { getDbPool } from '@/lib/db/pool';
 
 export const dynamic = 'force-dynamic';
@@ -17,13 +24,18 @@ export async function generateMetadata({
 }: {
   params: Promise<{ topicId: string }>;
 }): Promise<Metadata> {
-  const { topicId } = await params;
-
   try {
-    const learner = await getCurrentLearner().catch(() => null);
+    const { topicId } = await params;
+    const learner = await getCurrentLearner();
+    if (!learner) {
+      return { title: 'Topic' };
+    }
     const pool = await getDbPool();
     return await withExamVisibilityCache(async () => {
-      const examCtx = await requireExam(learner, { id: topicId }, pool);
+      const [examCtx, openCourses] = await Promise.all([
+        requireExam(learner, { id: topicId }, pool),
+        openExams(learner, pool),
+      ]);
       if (!examCtx) {
         return { title: 'Topic' };
       }
@@ -34,7 +46,13 @@ export async function generateMetadata({
           if (matched) {
             const formatted = formatLearnerTitle(matched.title, matched.learnerTitle);
             if (formatted) {
-              return { title: formatted };
+              return {
+                title: formatExamPageTitle(
+                  formatted,
+                  examCtx.contract.shortName,
+                  openCourses.length
+                ),
+              };
             }
           }
         }
@@ -53,23 +71,37 @@ export default async function TopicDetailPage(props: {
   const learner = await getCurrentLearner();
 
   if (!learner) {
-    const returnTo = `/topics/${encodeURIComponent(topicId)}`;
-    redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+    redirect(signInHref(topicHref(topicId)));
   }
 
   const pool = await getDbPool();
-  const detail = await withExamVisibilityCache(async () => {
-    const examCtx = await requireExam(learner, { id: topicId }, pool);
+  const resolved = await withExamVisibilityCache(async () => {
+    const [examCtx, openCourses] = await Promise.all([
+      requireExam(learner, { id: topicId }, pool),
+      openExams(learner, pool),
+    ]);
     if (!examCtx) {
       return null;
     }
-    return getTopicDetailForLearner(pool, learner.learnerId, topicId, {
+    const showExamParam = shouldShowExamParam(openCourses.length);
+    const detail = await getTopicDetailForLearner(pool, learner.learnerId, topicId, {
       releaseId: examCtx.releaseId,
       examCode: examCtx.examCode,
+      openExams: openCourses,
+      showExamParam,
     });
+    if (!detail) {
+      return null;
+    }
+    return {
+      detail,
+      examCode: examCtx.examCode,
+      showExamParam,
+      openCourseOptions: toTopNavExamOptions(openCourses),
+    };
   });
 
-  if (!detail) {
+  if (!resolved) {
     notFound();
   }
 
@@ -77,7 +109,13 @@ export default async function TopicDetailPage(props: {
   return (
     <>
       <RefreshOnBackNavigation renderId={renderId} />
-      <TopicDetailView detail={detail} learnerEmail={learner.email} />
+      <TopicDetailView
+        detail={resolved.detail}
+        learnerEmail={learner.email}
+        examCode={resolved.examCode}
+        showExamParam={resolved.showExamParam}
+        openExams={resolved.openCourseOptions}
+      />
     </>
   );
 }

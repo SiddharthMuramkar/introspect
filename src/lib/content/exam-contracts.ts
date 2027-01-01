@@ -45,6 +45,16 @@ export interface ExamContractDomain {
   readonly title: string;
   readonly weightPercent: number;
   readonly plainLabel: string;
+  /**
+   * Concise area label for the Course jump strip and Topic area pill (#224).
+   * Stored outside authored content hashes (`content_sha256`).
+   */
+  readonly shortLabel?: string;
+  /**
+   * Plain area line for Course and Mock Exams "Scores by exam area" (#224).
+   * Stored outside authored content hashes (`content_sha256`).
+   */
+  readonly plainLine?: string;
   readonly displayOrder: number;
   /**
    * Planned Topic count for this domain in the exam contract. Always present on registered contracts (`RegisteredExamContractDomain`).
@@ -55,6 +65,8 @@ export interface ExamContractDomain {
 
 export interface RegisteredExamContractDomain extends ExamContractDomain {
   readonly code: string;
+  readonly shortLabel: string;
+  readonly plainLine: string;
   readonly plannedTopicCount: number;
 }
 
@@ -202,6 +214,12 @@ export interface ExamContract {
   readonly shortName: string;
   readonly blueprintLabel: string;
   /**
+   * Single-line Home picker description for this exam (#223).
+   * Stored outside authored content hashes (`content_sha256`).
+   * Always present and non-empty on registered contracts (`RegisteredExamContract`).
+   */
+  readonly homeDescription?: string;
+  /**
    * Fallback course summary used when the release `courses.summary` is empty (#213).
    * Always present on registered contracts (`RegisteredExamContract`).
    */
@@ -224,6 +242,19 @@ export interface ExamContract {
    */
   readonly coldBaselineFormIds?: readonly string[];
   readonly feeUsd: number;
+  /**
+   * Verified official exam delivery languages (#224). Empty when unverified so the
+   * delivery language sentence is omitted on About the exam.
+   */
+  readonly verifiedLanguages?: readonly string[];
+  /**
+   * Unscored pretest questions per real exam (`0` on Architect Foundations, `10` on 70-question flat exams) (#224).
+   */
+  readonly unscoredQuestions?: number;
+  /**
+   * About-the-exam out-of-scope exclusion items (#224). Empty omits the "What isn't on the exam" accordion.
+   */
+  readonly overviewExclusions?: readonly ExamAboutExclusionItem[];
   readonly cognitiveMix: ExamCognitiveMix;
   readonly minGradedItemsPerTaskStatement: number;
   readonly guessingCap: ExamGuessingCap;
@@ -251,10 +282,14 @@ export interface ExamContract {
  * `corpusManifest` (reconciled with `allowedDocSlugs`) and `examWordPatterns`.
  */
 export interface RegisteredExamContract extends ExamContract {
+  readonly homeDescription: string;
   readonly courseSummary: string;
   readonly examDomains: readonly RegisteredExamContractDomain[];
   readonly plannedMocks: readonly ExamContractPlannedMock[];
   readonly coldBaselineFormIds: readonly string[];
+  readonly verifiedLanguages: readonly string[];
+  readonly unscoredQuestions: number;
+  readonly overviewExclusions: readonly ExamAboutExclusionItem[];
   readonly corpusManifest: readonly CuratedDocEntry[];
   readonly examWordPatterns: readonly ExamWordPatternSpec[];
 }
@@ -384,6 +419,65 @@ const DEMO_F_CORPUS_MANIFEST: readonly CuratedDocEntry[] = [
   },
 ] as const;
 
+const CCAR_F_OVERVIEW_EXCLUSIONS: readonly ExamAboutExclusionItem[] = [
+  {
+    id: 'sec17_third_party_cloud_hosts',
+    category: 'exam_guide_sec17',
+    title: 'Third-party cloud hosts (Amazon Bedrock, Google Vertex AI, Microsoft Foundry)',
+    reference: 'Not on the exam',
+    summary:
+      'Cloud-provider IAM, VPC networking, region quotas, and deployment configuration for Amazon Bedrock, Google Vertex AI, and Microsoft Foundry / Azure are excluded from the exam.',
+  },
+  {
+    id: 'sec17_api_auth_billing_admin',
+    category: 'exam_guide_sec17',
+    title: 'API auth, billing, quotas, rate limits & enterprise admin (SSO/SAML/SCIM, OAuth)',
+    reference: 'Not on the exam',
+    summary:
+      'Claude API authentication, API key rotation, account management, billing, API pricing calculations, rate limiting, quotas, organization RBAC, SSO/SAML/SCIM directory sync, and OAuth server implementation are out of scope.',
+  },
+  {
+    id: 'sec17_model_internals_training_benchmarks',
+    category: 'exam_guide_sec17',
+    title: 'Model internals, fine-tuning, safety training & benchmarking',
+    reference: 'Not on the exam',
+    summary:
+      "Fine-tuning and custom model training, Claude's internal architecture, training process, model weights, Constitutional AI, RLHF, safety training methodologies, and performance benchmarking or model comparison metrics are excluded.",
+  },
+  {
+    id: 'sec17_voice_vision_computer_use',
+    category: 'exam_guide_sec17',
+    title: 'Vision/image analysis, GUI computer use & voice features',
+    reference: 'Not on the exam',
+    summary:
+      'Computer use (GUI computer use coordinates), vision and image analysis pipelines, Files API multimodal uploads, and voice features or real-time audio are excluded.',
+  },
+  {
+    id: 'sec17_streaming_caching_tokens_embeddings',
+    category: 'exam_guide_sec17',
+    title: 'Streaming/SSE, prompt caching internals, tokenization, embeddings & vector databases',
+    reference: 'Not on the exam',
+    summary:
+      'Streaming API / SSE chunk framing, prompt caching implementation details (beyond knowing it exists), token counting algorithms or tokenization specifics, embedding models, and vector databases are excluded.',
+  },
+  {
+    id: 'sec17_frameworks_and_mcp_hosting',
+    category: 'exam_guide_sec17',
+    title: 'Language/framework implementation details & deploying/hosting MCP servers',
+    reference: 'Not on the exam',
+    summary:
+      'Detailed implementation of specific programming languages or frameworks (beyond tool and schema configuration) and deploying or hosting MCP servers in production are excluded.',
+  },
+  {
+    id: 'scope_ccar_p_and_non_v1',
+    category: 'app_v1_scope',
+    title: 'CCAR-P certification, billing/subscriptions & live container sandboxes',
+    reference: 'Not in this course',
+    summary:
+      'Claude Certified Architect – Professional (CCAR-P), paid subscriptions, live CLI/container execution sandboxes, and invasive webcam proctoring are excluded from this course.',
+  },
+] as const;
+
 const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> = {
   examCode: 'ccar-f',
   guideVersion: '1.2',
@@ -394,6 +488,7 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
   fullName: 'Claude Certified Architect – Foundations',
   shortName: 'Architect – Foundations',
   blueprintLabel: 'CCAR-F v1.2',
+  homeDescription: 'Plan how agents, tools and Claude Code fit together. Starts from zero.',
   courseSummary: 'Interactive preparation course covering all five exam areas.',
   prerequisiteExamCode: null,
   guestLessonId: 'topic-1-1-lesson-1',
@@ -410,6 +505,8 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
       title: 'Agentic Architecture & Orchestration',
       weightPercent: 27,
       plainLabel: 'How agents work, alone and in teams',
+      shortLabel: 'Agents',
+      plainLine: 'How agents work, alone and in teams',
       displayOrder: 1,
       plannedTopicCount: 4,
       taskStatementRange: '1.1–1.7',
@@ -420,6 +517,8 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
       title: 'Tool Design & MCP Integration',
       weightPercent: 18,
       plainLabel: 'Giving Claude tools it can use without mistakes',
+      shortLabel: 'Tools & MCP',
+      plainLine: 'Giving Claude tools it can use without mistakes',
       displayOrder: 2,
       plannedTopicCount: 4,
       taskStatementRange: '2.1–2.5',
@@ -430,6 +529,8 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
       title: 'Claude Code Configuration & Workflows',
       weightPercent: 20,
       plainLabel: 'Setting up Claude Code for a real project',
+      shortLabel: 'Claude Code',
+      plainLine: 'Setting up Claude Code for a real project',
       displayOrder: 3,
       plannedTopicCount: 4,
       taskStatementRange: '3.1–3.6',
@@ -440,6 +541,8 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
       title: 'Prompt Engineering & Structured Output',
       weightPercent: 20,
       plainLabel: 'Asking clearly and getting answers you can use',
+      shortLabel: 'Prompts',
+      plainLine: 'Asking clearly and getting answers you can use',
       displayOrder: 4,
       plannedTopicCount: 4,
       taskStatementRange: '4.1–4.6',
@@ -450,6 +553,8 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
       title: 'Context Management & Reliability',
       weightPercent: 15,
       plainLabel: 'Keeping long tasks on track',
+      shortLabel: 'Context',
+      plainLine: 'Keeping long tasks on track',
       displayOrder: 5,
       plannedTopicCount: 3,
       taskStatementRange: '5.1–5.6',
@@ -750,6 +855,9 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
   ],
   coldBaselineFormIds: ['mock-exam-1'],
   feeUsd: 125,
+  verifiedLanguages: ['English', 'Japanese'],
+  unscoredQuestions: 0,
+  overviewExclusions: CCAR_F_OVERVIEW_EXCLUSIONS,
   cognitiveMix: {
     foundational: 0.2,
     applied: 0.5,
@@ -861,64 +969,7 @@ const CCAR_F_V1_2_CONTRACT_BASE: Omit<RegisteredExamContract, 'corpusManifest'> 
         pattern: /(?:^|\/)(?:mcp-hosting|remote-mcp-hosting|hosting-mcp)(?:\/|\.md|$)/i,
       },
     ],
-    aboutExamExclusions: [
-      {
-        id: 'sec17_third_party_cloud_hosts',
-        category: 'exam_guide_sec17',
-        title: 'Third-party cloud hosts (Amazon Bedrock, Google Vertex AI, Microsoft Foundry)',
-        reference: 'Not on the exam',
-        summary:
-          'Cloud-provider IAM, VPC networking, region quotas, and deployment configuration for Amazon Bedrock, Google Vertex AI, and Microsoft Foundry / Azure are excluded from the exam.',
-      },
-      {
-        id: 'sec17_api_auth_billing_admin',
-        category: 'exam_guide_sec17',
-        title: 'API auth, billing, quotas, rate limits & enterprise admin (SSO/SAML/SCIM, OAuth)',
-        reference: 'Not on the exam',
-        summary:
-          'Claude API authentication, API key rotation, account management, billing, API pricing calculations, rate limiting, quotas, organization RBAC, SSO/SAML/SCIM directory sync, and OAuth server implementation are out of scope.',
-      },
-      {
-        id: 'sec17_model_internals_training_benchmarks',
-        category: 'exam_guide_sec17',
-        title: 'Model internals, fine-tuning, safety training & benchmarking',
-        reference: 'Not on the exam',
-        summary:
-          "Fine-tuning and custom model training, Claude's internal architecture, training process, model weights, Constitutional AI, RLHF, safety training methodologies, and performance benchmarking or model comparison metrics are excluded.",
-      },
-      {
-        id: 'sec17_voice_vision_computer_use',
-        category: 'exam_guide_sec17',
-        title: 'Vision/image analysis, GUI computer use & voice features',
-        reference: 'Not on the exam',
-        summary:
-          'Computer use (GUI computer use coordinates), vision and image analysis pipelines, Files API multimodal uploads, and voice features or real-time audio are excluded.',
-      },
-      {
-        id: 'sec17_streaming_caching_tokens_embeddings',
-        category: 'exam_guide_sec17',
-        title: 'Streaming/SSE, prompt caching internals, tokenization, embeddings & vector databases',
-        reference: 'Not on the exam',
-        summary:
-          'Streaming API / SSE chunk framing, prompt caching implementation details (beyond knowing it exists), token counting algorithms or tokenization specifics, embedding models, and vector databases are excluded.',
-      },
-      {
-        id: 'sec17_frameworks_and_mcp_hosting',
-        category: 'exam_guide_sec17',
-        title: 'Language/framework implementation details & deploying/hosting MCP servers',
-        reference: 'Not on the exam',
-        summary:
-          'Detailed implementation of specific programming languages or frameworks (beyond tool and schema configuration) and deploying or hosting MCP servers in production are excluded.',
-      },
-      {
-        id: 'scope_ccar_p_and_non_v1',
-        category: 'app_v1_scope',
-        title: 'CCAR-P certification, billing/subscriptions & live container sandboxes',
-        reference: 'Not in this course',
-        summary:
-          'Claude Certified Architect – Professional (CCAR-P), paid subscriptions, live CLI/container execution sandboxes, and invasive webcam proctoring are excluded from this course.',
-      },
-    ],
+    aboutExamExclusions: CCAR_F_OVERVIEW_EXCLUSIONS,
   },
   allowedDocSlugs: [
     'exam-guide/ccar-f-v1.2',
@@ -1269,6 +1320,7 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
   fullName: 'Claude Certified Demo – Foundations',
   shortName: 'Demo – Foundations',
   blueprintLabel: 'DEMO-F v1.0',
+  homeDescription: 'Build and test apps in the sample course. Starts from zero.',
   courseSummary: 'Interactive preparation course for Claude Certified Demo – Foundations.',
   prerequisiteExamCode: null,
   guestLessonId: 'topic-1-1-lesson-1',
@@ -1285,6 +1337,8 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
       title: 'Demo Foundations Core Requests',
       weightPercent: 14,
       plainLabel: 'Sending your first structured requests',
+      shortLabel: 'Requests',
+      plainLine: 'Sending your first structured requests',
       displayOrder: 1,
       plannedTopicCount: 1,
     },
@@ -1294,6 +1348,8 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
       title: 'Demo Prompt Clarity & Framing',
       weightPercent: 12,
       plainLabel: 'Writing instructions Claude follows cleanly',
+      shortLabel: 'Prompts',
+      plainLine: 'Writing instructions Claude follows cleanly',
       displayOrder: 2,
       plannedTopicCount: 1,
     },
@@ -1303,6 +1359,8 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
       title: 'Demo Tool Definitions & Results',
       weightPercent: 14,
       plainLabel: 'Defining safe tools and handling replies',
+      shortLabel: 'Tools',
+      plainLine: 'Defining safe tools and handling replies',
       displayOrder: 3,
       plannedTopicCount: 1,
     },
@@ -1312,6 +1370,8 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
       title: 'Demo Structured Output Schemas',
       weightPercent: 12,
       plainLabel: 'Getting reliable JSON back every time',
+      shortLabel: 'Schemas',
+      plainLine: 'Getting reliable JSON back every time',
       displayOrder: 4,
       plannedTopicCount: 1,
     },
@@ -1321,6 +1381,8 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
       title: 'Demo Streaming & Interactive Loops',
       weightPercent: 12,
       plainLabel: 'Handling incremental replies and events',
+      shortLabel: 'Streams',
+      plainLine: 'Handling incremental replies and events',
       displayOrder: 5,
       plannedTopicCount: 1,
     },
@@ -1330,6 +1392,8 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
       title: 'Demo Context Sizing & Caching',
       weightPercent: 12,
       plainLabel: 'Keeping long conversations fast and lean',
+      shortLabel: 'Context',
+      plainLine: 'Keeping long conversations fast and lean',
       displayOrder: 6,
       plannedTopicCount: 1,
     },
@@ -1339,6 +1403,8 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
       title: 'Demo Evaluation & Error Recovery',
       weightPercent: 12,
       plainLabel: 'Checking outputs and handling edge cases',
+      shortLabel: 'Evals',
+      plainLine: 'Checking outputs and handling edge cases',
       displayOrder: 7,
       plannedTopicCount: 1,
     },
@@ -1348,6 +1414,8 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
       title: 'Demo Deployment & Guardrails',
       weightPercent: 12,
       plainLabel: 'Running safely in production apps',
+      shortLabel: 'Deploy',
+      plainLine: 'Running safely in production apps',
       displayOrder: 8,
       plannedTopicCount: 1,
     },
@@ -1446,6 +1514,9 @@ const DEMO_F_V1_0_CONTRACT: RegisteredExamContract = {
   plannedMocks: [],
   coldBaselineFormIds: [],
   feeUsd: 125,
+  verifiedLanguages: [],
+  unscoredQuestions: 10,
+  overviewExclusions: [],
   cognitiveMix: {
     foundational: 0.2,
     applied: 0.5,
@@ -1501,6 +1572,15 @@ function contractKey(examCode: ExamCode, guideVersion: string): string {
 }
 
 function assertContractManifestReconciled(contract: RegisteredExamContract): void {
+  if (
+    typeof contract.homeDescription !== 'string' ||
+    contract.homeDescription.trim().length === 0 ||
+    /[\r\n]/.test(contract.homeDescription)
+  ) {
+    throw new Error(
+      `Exam contract (${contract.examCode}, ${contract.guideVersion}) must define a non-empty single-line homeDescription`
+    );
+  }
   const manifestSlugs = contract.corpusManifest.map((entry) => entry.docSlug);
   if (
     manifestSlugs.length !== contract.allowedDocSlugs.length ||

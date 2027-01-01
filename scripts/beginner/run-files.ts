@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
+import type { ExamCode } from '../../src/lib/content/exam-registry';
 
 /** Raw runs hold full passages and stay outside the repository. */
 export const RUNS_DIR = path.join(homedir(), '.local/state/implement-spec-ultra/spec-137/beginner-runs');
@@ -45,6 +46,7 @@ export interface RunItem {
 /** run.json. For the report only: the grader must never see it. */
 export interface RunInfo {
   runId: string;
+  exam?: ExamCode;
   startedAt: string;
   finishedAt: string | null;
   git: { commit: string; dirty: boolean; trees: Record<'src' | 'content' | 'migrations', string> };

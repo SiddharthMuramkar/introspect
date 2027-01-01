@@ -11,7 +11,11 @@ import type {
   DebriefMockSummaryDTO,
   DebriefSummaryItemChipDTO,
 } from '@/lib/debrief/types';
-import { formatExamDomainWeight, formatExamObjectiveLabel } from '@/lib/course/learner-copy';
+import {
+  formatExamDomainWeight,
+  formatTaskStatementPairedParts,
+  isArchitectFoundationsExam,
+} from '@/lib/course/learner-copy';
 import { formatAccuracyPct } from '@/lib/mastery/types';
 import {
   getScoreTextClass,
@@ -23,6 +27,7 @@ export interface MockTriagePanelProps {
   onJumpToItem: (chip: DebriefSummaryItemChipDTO) => void;
   onAskScenarioMisses: (scenario: DebriefMockScenarioOverviewDTO) => void;
   isTutorStreaming?: boolean;
+  examId?: string | null;
 }
 
 /**
@@ -40,7 +45,10 @@ export function MockTriagePanel({
   onJumpToItem,
   onAskScenarioMisses,
   isTutorStreaming = false,
+  examId = null,
 }: MockTriagePanelProps) {
+  const isAf = isArchitectFoundationsExam(examId);
+  const hasScenarios = mockSummary.scenarioBreakdown.length > 0;
   const chipByPos = new Map(allChips.map((c) => [c.itemPosition, c]));
   const cluster = mockSummary.topGapCluster;
   const clusterAccuracyPct =
@@ -50,6 +58,12 @@ export function MockTriagePanel({
   const hasBadRaisedFlag = mockSummary.reviewSuggestionsRaised.some(
     (ev) => ev.accuracyPct < 65
   );
+  const raisedCount = mockSummary.reviewSuggestionsRaised.length;
+  const raisedFlagsHeading = isAf
+    ? `Added or refreshed (${raisedCount} ${raisedCount === 1 ? 'exam objective' : 'exam objectives'} below 80%)`
+    : raisedCount === 1
+      ? 'Added or refreshed (1 exam skill below 80%)'
+      : `Added or refreshed (${raisedCount} exam skills below 80%)`;
 
   return (
     <div data-testid="debrief-mock-triage-panel" className="space-y-6">
@@ -99,33 +113,46 @@ export function MockTriagePanel({
           </div>
 
           <ul className="divide-y divide-line border-t border-line">
-            {cluster.taskStatements.map((ts) => (
-              <li
-                key={ts.taskStatementId}
-                data-testid={`debrief-cluster-ts-${ts.taskStatementId}`}
-                className="flex flex-col gap-1.5 py-2.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
-                  <span className="text-note font-medium text-ink-muted tabular-nums">
-                    {formatExamObjectiveLabel(ts.taskStatementId)}
-                  </span>{' '}
-                  <span className="text-ui text-ink break-words">{ts.title}</span>
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
-                  <span className={`font-semibold ${getScoreTextClass(ts.accuracyPct)}`}>
-                    {ts.correct}/{ts.total} ({formatAccuracyPct(ts.accuracyPct)})
-                  </span>
-                  {ts.topicHref && (
-                    <Link
-                      href={ts.topicHref}
-                      className="inline-flex min-h-11 items-center text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
-                    >
-                      Study topic
-                    </Link>
-                  )}
-                </div>
-              </li>
-            ))}
+            {cluster.taskStatements.map((ts) => {
+              const paired = formatTaskStatementPairedParts({
+                examId,
+                taskStatementId: ts.taskStatementId,
+                title: ts.title,
+                learnerLabel: ts.learnerLabel,
+              });
+              return (
+                <li
+                  key={ts.taskStatementId}
+                  data-testid={`debrief-cluster-ts-${ts.taskStatementId}`}
+                  className="flex flex-col gap-1.5 py-2.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <span className="text-note font-medium text-ink-muted tabular-nums">
+                      {paired.label}
+                    </span>
+                    {paired.description ? (
+                      <>
+                        {' '}
+                        <span className="text-ui text-ink break-words">{paired.description}</span>
+                      </>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
+                    <span className={`font-semibold ${getScoreTextClass(ts.accuracyPct)}`}>
+                      {ts.correct}/{ts.total} ({formatAccuracyPct(ts.accuracyPct)})
+                    </span>
+                    {ts.topicHref && (
+                      <Link
+                        href={ts.topicHref}
+                        className="inline-flex min-h-11 items-center text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
+                      >
+                        Study topic
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
 
           {cluster.itemPositions.length > 0 && (
@@ -145,7 +172,7 @@ export function MockTriagePanel({
                   >
                     <MessageSquare aria-hidden="true" className="size-3.5 shrink-0 text-ink-muted" />
                     <span className="font-semibold tabular-nums">Q{chip.questionNumber}</span>
-                    {chip.scenarioNumber ? (
+                    {hasScenarios && chip.scenarioNumber ? (
                       <span className="text-ink-faint">S{chip.scenarioNumber}</span>
                     ) : null}
                   </button>
@@ -219,7 +246,7 @@ export function MockTriagePanel({
       )}
 
       {/* By scenario */}
-      {mockSummary.scenarioBreakdown.length > 0 && (
+      {hasScenarios && (
         <section
           aria-label="By scenario"
           data-testid="debrief-mock-scenario-breakdown"
@@ -302,45 +329,49 @@ export function MockTriagePanel({
                     hasBadRaisedFlag ? 'text-bad' : 'text-warn'
                   }`}
                 >
-                  Added or refreshed ({mockSummary.reviewSuggestionsRaised.length}{' '}
-                  {mockSummary.reviewSuggestionsRaised.length === 1
-                    ? 'exam objective'
-                    : 'exam objectives'}{' '}
-                  below 80%)
+                  {raisedFlagsHeading}
                 </p>
                 <ul className="mt-2 divide-y divide-line border-y border-line">
-                  {mockSummary.reviewSuggestionsRaised.map((ev) => (
-                    <li
-                      key={ev.taskStatementId}
-                      data-testid={`debrief-raised-flag-${ev.taskStatementId}`}
-                      className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-ui font-medium text-ink break-words">
-                          <span className="text-note font-medium text-ink-muted tabular-nums">
-                            {formatExamObjectiveLabel(ev.taskStatementId)}
-                          </span>{' '}
-                          · {ev.title}
-                        </p>
-                        <p className="text-note text-ink-faint">{ev.topicTitle}</p>
-                      </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
-                        <span className={`font-semibold ${getScoreTextClass(ev.accuracyPct)}`}>
-                          {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
-                        </span>
-                        {ev.topicHref && (
-                          <Link
-                            href={ev.topicHref}
-                            data-testid={`debrief-raised-flag-link-${ev.taskStatementId}`}
-                            className="inline-flex min-h-11 items-center gap-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
-                          >
-                            <span>Study topic</span>
-                            <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
-                          </Link>
-                        )}
-                      </div>
-                    </li>
-                  ))}
+                  {mockSummary.reviewSuggestionsRaised.map((ev) => {
+                    const paired = formatTaskStatementPairedParts({
+                      examId,
+                      taskStatementId: ev.taskStatementId,
+                      title: ev.title,
+                      learnerLabel: ev.learnerLabel,
+                    });
+                    return (
+                      <li
+                        key={ev.taskStatementId}
+                        data-testid={`debrief-raised-flag-${ev.taskStatementId}`}
+                        className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-ui font-medium text-ink break-words">
+                            <span className="text-note font-medium text-ink-muted tabular-nums">
+                              {paired.label}
+                            </span>
+                            {paired.description ? ` · ${paired.description}` : null}
+                          </p>
+                          <p className="text-note text-ink-faint">{ev.topicTitle}</p>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap items-center gap-3 text-note tabular-nums">
+                          <span className={`font-semibold ${getScoreTextClass(ev.accuracyPct)}`}>
+                            {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
+                          </span>
+                          {ev.topicHref && (
+                            <Link
+                              href={ev.topicHref}
+                              data-testid={`debrief-raised-flag-link-${ev.taskStatementId}`}
+                              className="inline-flex min-h-11 items-center gap-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover lg:min-h-10"
+                            >
+                              <span>Study topic</span>
+                              <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
+                            </Link>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
@@ -353,23 +384,31 @@ export function MockTriagePanel({
                   at ≥ 80%)
                 </p>
                 <ul className="mt-2 divide-y divide-line border-y border-line">
-                  {mockSummary.reviewSuggestionsCleared.map((ev) => (
-                    <li
-                      key={ev.taskStatementId}
-                      data-testid={`debrief-cleared-flag-${ev.taskStatementId}`}
-                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-ui"
-                    >
-                      <span className="text-ink break-words">
-                        <span className="text-note font-medium text-ink-muted tabular-nums">
-                          {formatExamObjectiveLabel(ev.taskStatementId)}
-                        </span>{' '}
-                        · {ev.title}
-                      </span>
-                      <span className="text-note font-semibold text-ok tabular-nums">
-                        {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
-                      </span>
-                    </li>
-                  ))}
+                  {mockSummary.reviewSuggestionsCleared.map((ev) => {
+                    const paired = formatTaskStatementPairedParts({
+                      examId,
+                      taskStatementId: ev.taskStatementId,
+                      title: ev.title,
+                      learnerLabel: ev.learnerLabel,
+                    });
+                    return (
+                      <li
+                        key={ev.taskStatementId}
+                        data-testid={`debrief-cleared-flag-${ev.taskStatementId}`}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-ui"
+                      >
+                        <span className="text-ink break-words">
+                          <span className="text-note font-medium text-ink-muted tabular-nums">
+                            {paired.label}
+                          </span>
+                          {paired.description ? ` · ${paired.description}` : null}
+                        </span>
+                        <span className="text-note font-semibold text-ok tabular-nums">
+                          {ev.correct}/{ev.total} ({formatAccuracyPct(ev.accuracyPct)})
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
@@ -377,7 +416,9 @@ export function MockTriagePanel({
             {mockSummary.reviewSuggestionsRaised.length === 0 &&
               mockSummary.reviewSuggestionsCleared.length === 0 && (
                 <p className="text-note text-ok">
-                  Every exam objective reached at least 80% — no review suggestions added.
+                  {isAf
+                    ? 'Every exam objective reached at least 80% — no review suggestions added.'
+                    : 'Every exam skill reached at least 80% — no review suggestions added.'}
                 </p>
               )}
           </div>

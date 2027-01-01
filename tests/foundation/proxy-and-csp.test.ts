@@ -128,10 +128,12 @@ describe('src/proxy.ts matcher, nonce CSP, Cache-Control/Vary, and X-Robots-Tag'
     vi.unstubAllEnvs();
   });
 
-  it('excludes /api/health, public metadata routes, and exact /favicon.ico while still matching /faviconXico/anything', () => {
+  it('excludes /api/health, public metadata routes, and exact /favicon.ico while still matching /faviconXico/anything and /opengraph-image/other', () => {
     const matcherRe = new RegExp(`^${proxyConfig.matcher[0]}$`);
     expect(matcherRe.test('/api/health')).toBe(false);
     expect(matcherRe.test('/api/health/')).toBe(false);
+    expect(matcherRe.test('/opengraph-image')).toBe(false);
+    expect(matcherRe.test('/opengraph-image/other')).toBe(true);
     expect(matcherRe.test('/favicon.ico')).toBe(false);
     expect(matcherRe.test('/icon.svg')).toBe(false);
     expect(matcherRe.test('/apple-icon.png')).toBe(false);
@@ -201,6 +203,29 @@ describe('src/proxy.ts matcher, nonce CSP, Cache-Control/Vary, and X-Robots-Tag'
     expect(guestVary).toContain('authorization');
   });
 
+  it('sets private no-store Cache-Control and Vary: Cookie, Authorization on / and /course/overview when introspect-exam cookie is present (#220)', async () => {
+    vi.stubEnv('WORKOS_CLIENT_ID', '');
+    vi.stubEnv('WORKOS_API_KEY', '');
+    vi.stubEnv('WORKOS_COOKIE_PASSWORD', '');
+    vi.stubEnv('APP_ORIGIN', '');
+
+    // Bare visitor request without introspect-exam does not force private no-store
+    const bareHomeRes = await proxy(new NextRequest('https://app.example/'));
+    expect(bareHomeRes.headers.get('cache-control')).toBeNull();
+
+    for (const pathname of ['/', '/course/overview']) {
+      const res = await proxy(
+        new NextRequest(`https://app.example${pathname}`, {
+          headers: { cookie: 'introspect-exam=demo-f' },
+        })
+      );
+      expect(res.headers.get('cache-control'), pathname).toBe('private, no-store, max-age=0');
+      const vary = (res.headers.get('vary') ?? '').toLowerCase();
+      expect(vary, pathname).toContain('cookie');
+      expect(vary, pathname).toContain('authorization');
+    }
+  });
+
   it('emits X-Robots-Tag: noindex, nofollow on non-prod VERCEL_ENV and omits it in production (via real AuthKit path with CSP forwarding)', async () => {
     vi.resetModules();
     vi.stubEnv('WORKOS_CLIENT_ID', 'client_robots_proxy_fixture');
@@ -241,7 +266,7 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
     expect(getSiteUrl().href).toBe('https://custom.example.org/');
   });
 
-  it('robots.ts and sitemap.ts are force-dynamic, block previews, disallow internal/auth/lesson routes, and gate /sign-up on AUTH_SIGN_UP_ENABLED', () => {
+  it('robots.ts and sitemap.ts are force-dynamic, block previews, disallow internal/auth/lesson routes, and gate /sign-up on AUTH_SIGN_UP_ENABLED', async () => {
     expect((robotsModule as { dynamic?: string }).dynamic).toBe('force-dynamic');
     expect((sitemapModule as { dynamic?: string }).dynamic).toBe('force-dynamic');
 
@@ -250,7 +275,7 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
     // Preview blocks all indexing and emits empty sitemap
     vi.stubEnv('VERCEL_ENV', 'preview');
     expect(robots()).toEqual({ rules: { userAgent: '*', disallow: '/' } });
-    expect(sitemap()).toEqual([]);
+    expect(await sitemap()).toEqual([]);
 
     // Production disallows internal/lesson/auth paths and respects AUTH_SIGN_UP_ENABLED
     vi.stubEnv('VERCEL_ENV', 'production');
@@ -278,14 +303,14 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
       expect(disallowed).toContain(p);
     }
 
-    expect(sitemap().map((e) => e.url)).toEqual([
+    expect((await sitemap()).map((e) => e.url)).toEqual([
       'https://introspect.example/',
       'https://introspect.example/course/overview',
       'https://introspect.example/sign-in',
     ]);
 
     vi.stubEnv('AUTH_SIGN_UP_ENABLED', 'true');
-    expect(sitemap().map((e) => e.url)).toEqual([
+    expect((await sitemap()).map((e) => e.url)).toEqual([
       'https://introspect.example/',
       'https://introspect.example/course/overview',
       'https://introspect.example/sign-in',
@@ -299,11 +324,15 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
 
     vi.stubEnv('APP_ORIGIN', 'https://introclaude.online');
     vi.stubEnv('VERCEL_ENV', 'preview');
-    const previewMeta = (layoutMod as unknown as { generateMetadata: () => Record<string, unknown> }).generateMetadata();
+    const previewMeta = await (
+      layoutMod as unknown as { generateMetadata: () => Promise<Record<string, unknown>> }
+    ).generateMetadata();
     expect(previewMeta.robots).toEqual({ index: false, follow: false });
 
     vi.stubEnv('VERCEL_ENV', 'production');
-    const prodMeta = (layoutMod as unknown as { generateMetadata: () => Record<string, unknown> }).generateMetadata();
+    const prodMeta = await (
+      layoutMod as unknown as { generateMetadata: () => Promise<Record<string, unknown>> }
+    ).generateMetadata();
     expect(prodMeta.robots).toBeUndefined();
     expect(prodMeta.applicationName).toBe('Introclaude');
     expect(prodMeta.title).toEqual({
@@ -314,6 +343,25 @@ describe('site-url, robots, sitemap, layout metadata, and error/not-found/auth c
       type: 'website',
       siteName: 'Introclaude',
       title: 'Introclaude · Claude Certified Architect exam prep',
+      images: [
+        {
+          url: '/opengraph-image',
+          width: 1200,
+          height: 630,
+          alt: 'Introclaude: practice for the Claude Certified Architect exam',
+        },
+      ],
+    });
+    expect(prodMeta.twitter).toMatchObject({
+      card: 'summary_large_image',
+      images: [
+        {
+          url: '/opengraph-image',
+          width: 1200,
+          height: 630,
+          alt: 'Introclaude: practice for the Claude Certified Architect exam',
+        },
+      ],
     });
 
     const html = renderToStaticMarkup(
