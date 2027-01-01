@@ -20,9 +20,11 @@ tutor_notes: >
   type prompt asks a model, which can believe a wrong claim. In this lab, the script runs the tests
   itself and blocks while one fails. With the stop_hook_active check, a hook blocks once and then
   lets Claude finish. Without it, the hook can block again and again until Claude Code overrides it
-  after eight blocks in a row with no tool call; each tool call starts that count again. Running the
-  tests is not the same as passing them. Don't name the winning settings before the learner has
-  tried others.
+  after eight blocks in a row with no tool call; each tool call starts that count again. A hook of
+  type prompt has no code that reads stop_hook_active, so its prompt must tell the model what to do
+  when the field is true. Its model can also answer ok: false with impossible: true when it judges
+  that the condition can never be met, and then Claude Code lets the turn end. Running the tests is
+  not the same as passing them. Don't name the winning settings before the learner has tried others.
 lab:
   form: guess_and_run
   goal: "A web shop's coding agent must run the tests before it finishes. Make all three checks pass."
@@ -84,12 +86,18 @@ lab:
         - when: { rule_place: [prompt_line, post_tool] }
           right: true
           text: "Claude says which test still fails, and stops. No hook holds it back."
-        - when: { rule_place: [stop_script, stop_model], check_active: true }
+        - when: { rule_place: stop_script, check_active: true }
           right: true
           text: "The hook says no once. Claude tries again, says which test still fails, and stops."
-        - when: { rule_place: [stop_script, stop_model], check_active: false }
+        - when: { rule_place: stop_script, check_active: false }
           right: false
           text: "The hook says no again and again. Claude Code ends this only after eight times in a row with no tool call in between."
+        - when: { rule_place: stop_model, check_active: true }
+          right: true
+          text: "Your prompt tells the model to say yes the second time. Claude says which test still fails, and stops."
+        - when: { rule_place: stop_model, check_active: false }
+          right: false
+          text: "You can't be sure. The model may see that this test can't be repaired, and let Claude stop. Or it says no again and again, until Claude Code steps in after eight times in a row with no tool call in between."
   results:
     - when: { rule_place: prompt_line }
       line: "1 of 3 checks passed."

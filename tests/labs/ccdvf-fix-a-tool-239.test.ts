@@ -76,7 +76,7 @@ describe('ccdvf-fix-a-tool: the permit lab', () => {
     const { format_example, not_name, ask_missing, error_format } = changes;
     const player = openPermitLab();
     player.act({ type: 'run' }, { settings: { changes }, guess: 'guess_some' });
-    const { rows, line, goalReached } = player.screen.run!;
+    const { rows, line, why, goalReached } = player.screen.run!;
 
     expect(rows.gives_number.right).toBe(format_example);
     expect(rows.gives_number.text).toContain(
@@ -88,7 +88,9 @@ describe('ccdvf-fix-a-tool: the permit lab', () => {
         ? 'Claude sends `Samira Patel`'
         : ask_missing
           ? 'Claude makes no call yet'
-          : 'Claude invents `PRM-000000`'
+          : format_example
+            ? 'Claude invents `PRM-000000`'
+            : 'Claude invents `PRM-1`'
     );
     // The sentence "ask for it" alone changes nothing, so the reply says why.
     expect(rows.gives_name_only.text.includes("so Claude doesn't ask")).toBe(
@@ -98,6 +100,10 @@ describe('ccdvf-fix-a-tool: the permit lab', () => {
 
     const right = Object.values(rows).filter((row) => row.right).length;
     expect(line).toContain(['No driver', 'One of three', 'Two of three', 'All three'][right]);
+    // Without a right reply, the explanation fits what Claude read: no error, or an error too late.
+    if (right === 0) {
+      expect(why).toContain(error_format ? 'only after a bad call' : 'never sees your code');
+    }
     expect(goalReached).toBe(Object.values(changes).every(Boolean));
   });
 });

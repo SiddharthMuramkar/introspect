@@ -205,11 +205,11 @@ teaching_beats:
     learner:
       title: "Stack the limits, and keep the work going"
       explain: |
-        No single limit catches everything. A screen can miss an attack, and a busy person can say yes too fast. So put several limits in a row: when one fails, the next one can hold (the exam says *guardrail layering*). But each limit can also slow honest work down.
+        No single limit catches everything. A screen can miss an attack, and a busy person can say yes too fast. So put several limits in a row: when one fails, the next can hold (the exam says *guardrail layering*). But each limit can slow honest work down.
 
-        A shop's mail assistant can read the customer list. Today it has one limit: the input screen. An **open tool** runs any database command. A **narrow tool** does one thing: here it cancels one order, after your app has checked the request. A **risky call** is one that changes an order.
+        A shop's mail assistant can read the customer list. Today it has one limit: the input screen. An **open tool** runs any database command. A **narrow tool** does one thing: here it cancels one order, after your app has checked that the sender owns it. But a sender can be faked. A **risky call** is one that changes an order.
 
-        Test your limits with planted attacks and with normal requests. After launch, keep watching.
+        Test your limits with planted attacks and normal requests. After launch, keep watching.
       try_it: "Pick your guess and click Run. Then change one setting at a time and run it again, until each row has a check mark."
       opener: "Start with the two planted emails. What does each one need from the assistant to do its damage?"
       starters:

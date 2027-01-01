@@ -88,7 +88,7 @@ teaching_beats:
     title: "retry-after, exponential backoff with jitter, and one retry budget"
     target_concept: >
       Wait as long as retry-after says. Without it, wait longer after each try, with random jitter,
-      and stop after a few tries. Count the SDK's own two retries, so that loops don't multiply. A 429
+      and stop after a few tries. Turn the SDK's own two retries off, so that loops don't multiply. A 429
       from the monthly spend cap never clears by waiting a little.
     exam_traps:
       - "Wrapping a retry loop around an SDK that already retries, so that 5 tries become 15 calls"

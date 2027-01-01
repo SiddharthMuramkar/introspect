@@ -22,8 +22,8 @@ tutor_notes: >
   Three faults that look alike to the people who complain. Before each choice, ask what the
   evidence shows: did Claude finish (end_turn) or was it cut off, is the content wrong or only
   its shape, and what exactly does the program send back after a tool call? Don't name the fix
-  first. Afterwards, contrast the three fixes, and add the fourth case from the Step: something
-  that must never vary belongs in the insurer's own code. If the learner asks about thinking
+  first. Afterwards, contrast the three fixes, and add the fourth case from the Step: a value
+  that must never be wrong belongs in the insurer's own code. If the learner asks about thinking
   blocks: leaving all of them out loses the reasoning even when there's no error, and changing or
   leaving out only some of them returns status 400.
 stages:

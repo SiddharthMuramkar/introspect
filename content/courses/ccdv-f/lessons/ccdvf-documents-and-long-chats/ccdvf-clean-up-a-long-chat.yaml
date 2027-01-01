@@ -188,8 +188,9 @@ teaching_beats:
     target_concept: >
       Match the fix to the cause: clear old tool results, compact a long talk, give a wide search to a
       subagent, or start a fresh session for an unrelated job or after two failed corrections. Steps
-      that share many decisions stay in the main chat, because a subagent starts without it. A larger
-      window delays the problem and doesn't remove it. Don't name the best answer for the current facts.
+      that share many decisions stay in the main chat, because a subagent normally starts without it.
+      In Claude Code, a fork is the exception: it starts with the whole chat. A larger window delays
+      the problem and doesn't remove it. Don't name the best answer for the current facts.
     exam_traps:
       - "Splitting planning and coding of one change between subagents and writing longer briefings"
       - "Correcting the same mistake a third time in the same chat"
@@ -204,9 +205,9 @@ teaching_beats:
       explain: |
         You know two fixes for a long chat: clear old tool results, or compact the talk. Here are two more.
 
-        **Subagent isolation**: a helper reads in its own chat and sends back a short answer. What it read never reaches your main chat. But keep steps that share many decisions together in one chat, such as planning a change and then coding it. A helper starts without your chat, and even a long briefing leaves things out.
+        **Subagent isolation**: a helper reads in its own chat and sends back a short answer. What it read never reaches your main chat. But keep steps that share many decisions together in one chat, such as planning a change and then coding it. A helper normally starts without your chat, and even a long briefing leaves things out.
 
-        A **fresh session**: a new chat that starts with only what it needs. It also helps after you have corrected the same mistake twice. In the old chat, Claude keeps reading both failed tries. First save what you still need in a file.
+        A **fresh session**: a new chat that starts with only what it needs. It also helps after you've corrected the same mistake twice. In the old chat, Claude keeps reading both failed tries. First save what you still need in a file.
       try_it: "Click the sentence that decides. Then follow the task above the facts and change one fact at a time."
       opener: "Read the case about the shop's code. Which sentence tells you the most about the right fix?"
       starters:

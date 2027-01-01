@@ -48,7 +48,7 @@ lab:
   rows:
     - id: ordinary_run
       title: "Ordinary run: the agent fixes a broken test"
-      detail: "It needs about 80,000 tokens in 12 replies. The longest reply has 9,000 tokens."
+      detail: "It needs about 80,000 new tokens in 12 replies. The longest reply has 9,000 tokens."
       outcomes:
         - when: { reply_limit: low, run_budget: [no_budget, just_above] }
           right: false
@@ -67,7 +67,7 @@ lab:
           text: "Claude finishes the fix after 80,000 tokens, with 20,000 tokens left."
     - id: circling_run
       title: "Run in circles: the agent reads the same files again and again"
-      detail: "Each round uses about 3,000 tokens and finds nothing new."
+      detail: "Each round adds about 3,000 new tokens and finds nothing useful."
       outcomes:
         - when: { reply_limit: high, run_budget: no_budget }
           right: false
@@ -96,8 +96,8 @@ lab:
       why: "The budget is big enough for an ordinary run. But it doesn't change the limit on one reply, so the longest reply is still cut off."
     - when: { reply_limit: high, run_budget: too_small }
       line: "1 of 2 right: the run in circles."
-      why: "The budget is smaller than an ordinary run, so Claude stops before the job is done. Measure some normal runs before you set a budget."
+      why: "The budget is smaller than an ordinary run, so Claude stops before the job is done. Measure the new tokens of some normal runs before you set a budget."
     - when: { reply_limit: high, run_budget: just_above }
       line: "2 of 2 right."
       why: "Each reply has enough room. The budget is a little higher than an ordinary run needs, so it only matters when a run goes wrong."
-      note: "Another run could go further past the budget, because it's only advice. If a run must never cost more than a fixed sum, stop it in your own code."
+      note: "Another run could go further past the budget, because it's only advice. If a run must never cost more than a fixed sum, stop it in your own code. The budget counts only new tokens. Your bill also counts the history that you send again."

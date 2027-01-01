@@ -98,6 +98,6 @@ stages:
         consequence_markdown: >
           The auditor reads, "10:05 flood check passed. 10:31 letter 482 approved by J. Vega. 10:32
           letter 482 sent." She sees the order, the person and the time, and she is done in five minutes.
-        tradeoff_note: "The Agent SDK can report each tool call, but it doesn't know your clerks. Your program adds the clerk's name to each run, and it writes down the yes itself."
+        tradeoff_note: "The Agent SDK can report each tool call, but it doesn't know your staff. Your program adds the name of the person who started the run, and it writes down the clerk's yes itself."
         risk_level: low
         next_stage_id: null

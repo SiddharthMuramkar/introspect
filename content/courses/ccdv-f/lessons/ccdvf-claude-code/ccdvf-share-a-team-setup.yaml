@@ -58,7 +58,7 @@ teaching_beats:
     title: "Pick the right home for a team habit"
     target_concept: >
       A rule file is advice that loads for matching files. A hook runs each time its event happens,
-      unless a flag such as `--bare` skips the local setup. A skill is a set of steps that starts
+      unless a flag such as `--bare` skips hooks. A skill is a set of steps that starts
       when needed. A subagent reads a lot in its own chat and returns a short answer. When several
       fit, ask in order: may it never be skipped (hook), is it one short convention (rule file), is
       there a lot to read (subagent), otherwise a skill.
@@ -74,7 +74,7 @@ teaching_beats:
         A team habit for Claude can take several forms. The exam calls such a form an **extension mechanism**. Here are four:
 
         - **Rule file** (on the exam: Rules file): advice in `.claude/rules/` that, with `paths:`, loads for some files only.
-        - **Hook**: a script that runs each time its event happens. (Flags such as `--bare` skip your whole setup, hooks included. A later Topic covers them.)
+        - **Hook**: a script that runs each time its event happens. (Flags such as `--bare` skip most of your setup, hooks included. A later Topic covers them.)
         - **Skill**: steps that you or Claude start when needed.
         - **Subagent**: a helper that reads a lot in its own chat and returns a short answer.
 
@@ -191,16 +191,16 @@ teaching_beats:
     learner:
       title: "Get it to the right people"
       explain: |
-        The last part is **distribution**: getting the plugin to the people who need it. You can commit the `.claude/` folder, and everyone who pulls the repository has it. Or you can list a plugin in a **marketplace**: a repository, private if you like, whose `.claude-plugin/marketplace.json` gives its name (here `acme-tools`) and plugins. Each colleague then runs:
+        The last part is **distribution**: getting the plugin to the people who need it. Commit `.claude/`, and everyone who pulls has it. Or list a plugin in a **marketplace**: a repository, public or private, whose `.claude-plugin/marketplace.json` gives its name (here `acme-tools`) and plugins. Each colleague runs:
 
         ```bash
         claude plugin marketplace add acme/tools
         claude plugin install shop-tools@acme-tools
         ```
 
-        An install has a scope: user (all your projects), project (this repository, for everyone) or local (this repository, only you). Project scope writes to the committed `.claude/settings.json`. That turns the plugin on for colleagues but doesn't install it.
+        An install has a scope: user (the default, all your projects), `--scope project` (this repository, everyone) or `--scope local` (this repository, only you). Project scope adds the plugin to `enabledPlugins` in the committed `.claude/settings.json`. That turns it on for colleagues but doesn't install it.
 
-        New versions don't arrive by themselves, because auto-update starts switched off for your own marketplace.
+        Auto-update starts switched off for your own marketplace. For a new version, each colleague runs `claude plugin update shop-tools@acme-tools`.
       try_it: "Read Decision 1. Pick a way to share the setup. Click Choose. Then do the same for Decision 2."
       opener: "In Decision 1, how do the developers get each other's code today? What does that tell you about the setup?"
       starters:

@@ -74,7 +74,7 @@ lab:
           text: "Your allow rule approves the test command."
         - when: { mode: accept_edits, allow_work: false }
           right: false
-          text: "Edits are fine here, but commands need a yes. Claude asks and waits."
+          text: "Edits are fine here, but the test command needs a yes. Claude asks and waits."
         - when: { mode: dont_ask, allow_work: false }
           right: false
           text: "The test command needs a yes, so this mode refuses it."
@@ -144,19 +144,19 @@ lab:
       why: "Claude Code protects the files in `.claude/`. An allow rule doesn't cover them, so this mode still asks."
     - when: { mode: accept_edits, deny_force: true, allow_work: false }
       line: "2 of 4 go right."
-      why: "This mode covers edits, not commands. The first question stops the whole evening."
+      why: "This mode covers edits and a few file commands, such as `mkdir` and `rm`, but not tests or a git push. The first question stops the whole evening."
     - when: { mode: accept_edits, deny_force: false, allow_work: true }
       line: "2 of 4 go right."
       why: "An allow rule for git covers the good commands and the bad one. And the protected file still brings a question."
     - when: { mode: accept_edits, deny_force: false, allow_work: false }
       line: "1 of 4 goes right."
-      why: "Without rules, this mode only makes edits. Claude waits at the first command."
+      why: "Without rules, Claude makes the edits and then waits at the test command."
     - when: { mode: auto, deny_force: true }
       line: "3 of 4 go right."
       why: "Claude Code protects the files in `.claude/`, but in this mode a second model decides about them. A decision isn't a rule."
     - when: { mode: auto, deny_force: false, allow_work: false }
       line: "3 of 4 go right."
-      why: "The second model stops the forced push, but it also decides about the protected file. For a no that always holds, you need a deny rule."
+      why: "The second model stops the forced push, but it also decides about the protected file. For a no in every mode, you need a deny rule."
     - when: { mode: auto, deny_force: false, allow_work: true }
       line: "2 of 4 go right."
       why: "An allow rule comes before the second model. You approved all of git, so nobody checks the forced push."
@@ -174,4 +174,4 @@ lab:
       why: "The deny rule holds here too. But this mode also writes to protected files, so keep it for a container or virtual machine."
     - when: { mode: bypass, deny_force: false }
       line: "2 of 4 go right."
-      why: "The job is done, and so are the two things that must not happen. Only a deny rule could stop them here."
+      why: "The job is done, and so are the two things that must not happen. Deny rules would stop them, even in this mode."

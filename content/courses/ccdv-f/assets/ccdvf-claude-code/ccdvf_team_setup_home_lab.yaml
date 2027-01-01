@@ -17,7 +17,7 @@ tutor_notes: >
   (D, subagent), otherwise C (skill). At the start B is best because of the first fact alone. The
   capital letters never change the answer: `CLAUDE.md` stays advice. Do NOT name the deciding
   sentence of the current task or the fact to switch in the current round. If asked, a hook can
-  still be skipped by options that leave out the local setup, such as `--bare` or an SDK app that
+  still be skipped by options that leave out hooks, such as `--bare` or an SDK app that
   leaves out these files through `settingSources`. Later Topics teach both.
 lab:
   form: change_a_fact
@@ -59,7 +59,7 @@ lab:
   results:
     - when: { must_hold: start }
       best: hook
-      why: "The job may never be skipped, so a hook has to start it. The other facts can't change that."
+      why: "The job may never be skipped, so a hook has to start it. The other facts can't change that. If the job needs Claude, the hook can send a prompt or start a subagent instead of running a script."
     - when: { must_hold: other, shape: other }
       best: rule_file
       why: "It is advice, and it is one short convention. A rule file with `paths:` loads it when Claude opens a migration file. No list of steps has to be started."
