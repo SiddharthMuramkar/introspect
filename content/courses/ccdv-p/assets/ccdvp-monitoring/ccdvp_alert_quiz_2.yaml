@@ -43,7 +43,7 @@ server_only:
     opt_e6k2w9: "At 6 an hour, the 1,400 misses last almost ten days. That's too fast, but it can wait for the next day. Nobody has to get up."
     opt_u4n7r3: "At 30 an hour, the 1,400 misses last about two days. That's a broken chat, and it needs a person now."
     opt_a8c5h2: "The goal allows 150 in three days. With 100 bad answers a day, this rule stays silent, and all 1,400 misses are gone after 14 days."
-    opt_l3v9p6: "The goal allows 150 in three days, and this is just above it. So the answers got a little worse, and somebody can look for the cause in the next days."
+    opt_l3v9p6: "The goal allows 150 in three days, and this is just above it. At this speed, the 1,400 misses last almost four weeks, so somebody can look for the cause in the next days."
   explanation_summary: >
     Work out how long the allowed misses last at each speed. If they're gone within hours or a few
     days, somebody has to get up. If they last longer, a ticket is enough. A chat needs both rules.

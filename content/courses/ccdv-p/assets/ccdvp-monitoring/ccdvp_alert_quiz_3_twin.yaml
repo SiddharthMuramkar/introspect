@@ -37,7 +37,7 @@ server_only:
     - opt_c9v5k3
   per_option_rationales:
     opt_c9v5k3: "Each shop has its own key, so the report has one line for each shop. Compare each one with its own last week."
-    opt_b2n8w7: "All four shops use the same prompt, so the log has one line for all of them. It doesn't say which shop sent a request."
+    opt_b2n8w7: "All four shops use the same prompt, so this view has one line for all of them. It doesn't say which shop sent a request."
     opt_x7g4d5: "This shows if the rise is input, output or cache. But it mixes the four shops, so it can't name one."
     opt_h6p3t9: "The status doesn't say which shop sent a request. And most requests of all four shops are in the line for 200."
   explanation_summary: >
