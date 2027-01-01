@@ -21,7 +21,7 @@ lessons:
   # Position 3: ccarp-fix-what-fails
   - lessons/ccarp-model-and-request/ccarp-fix-what-fails.yaml
   # Position 5: ccarp-cut-what-costs-most
-  #cut-what-costs-most# - lessons/ccarp-model-and-request/ccarp-cut-what-costs-most.yaml
+  - lessons/ccarp-model-and-request/ccarp-cut-what-costs-most.yaml
   # Position 6: ccarp-keep-a-long-run-sharp
   #keep-a-long-run-sharp# - lessons/ccarp-model-and-request/ccarp-keep-a-long-run-sharp.yaml
   # END Topic 4: ccarp-model-and-request
@@ -71,16 +71,16 @@ widget_assets:
   - assets/ccarp-model-and-request/ccarp_fix_quiz_2_twin.yaml
   - assets/ccarp-model-and-request/ccarp_fix_quiz_3_twin.yaml
   # ccarp-cut-what-costs-most
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_parts_check.yaml
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_packaging_lab.yaml
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_order_lab.yaml
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_shops_lab.yaml
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_quiz_1.yaml
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_quiz_2.yaml
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_quiz_3.yaml
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_quiz_1_twin.yaml
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_quiz_2_twin.yaml
-  #cut-what-costs-most# - assets/ccarp-model-and-request/ccarp_cut_quiz_3_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_parts_check.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_packaging_lab.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_order_lab.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_shops_lab.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_1.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_2.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_3.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_1_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_2_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_3_twin.yaml
   # ccarp-keep-a-long-run-sharp
   #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_effort_check.yaml
   #keep-a-long-run-sharp# - assets/ccarp-model-and-request/ccarp_run_chat_walk.yaml

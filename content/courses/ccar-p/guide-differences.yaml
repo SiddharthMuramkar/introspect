@@ -46,20 +46,20 @@ differences:
     checked_date: "2027-01-01"
 
   # ccarp-cut-what-costs-most
-  #cut-what-costs-most# - id: ccarp-diff-automatic-caching
-  #cut-what-costs-most#   domain_id: ccarp-d2
-  #cut-what-costs-most#   exam_objective: ccarp-cache-breakpoints-and-reusable-packaging
-  #cut-what-costs-most#   situation: "Placing cache breakpoints"
-  #cut-what-costs-most#   exam_guide_says: "Put stable content before changing content."
-  #cut-what-costs-most#   today_says: "Automatic caching marks the last block. If that block changes each time, mark the last stable block yourself."
-  #cut-what-costs-most#   lesson_id: ccarp-cut-what-costs-most
-  #cut-what-costs-most#   lesson_title: "Cut the part you pay for most"
-  #cut-what-costs-most#   beat_id: beat_3_fix_block_order
-  #cut-what-costs-most#   step_number: 3
-  #cut-what-costs-most#   doc_title: "Prompt caching"
-  #cut-what-costs-most#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
-  #cut-what-costs-most#   doc_slug: platform/prompt-caching-overview
-  #cut-what-costs-most#   checked_date: "2027-01-01"
+  - id: ccarp-diff-automatic-caching
+    domain_id: ccarp-d2
+    exam_objective: ccarp-cache-breakpoints-and-reusable-packaging
+    situation: "Placing cache breakpoints"
+    exam_guide_says: "Put stable content before changing content."
+    today_says: "Automatic caching marks the last block, which suits chats. For a fixed start with a new end, mark the end of the start yourself."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_3_fix_block_order
+    step_number: 3
+    doc_title: "Prompt caching"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+    doc_slug: platform/prompt-caching-overview
+    checked_date: "2027-01-01"
 
   # ccarp-keep-a-long-run-sharp
   #keep-a-long-run-sharp# - id: ccarp-diff-compaction-first
