@@ -1,0 +1,53 @@
+asset_id: ccarp_hidden_quiz_1_twin
+lesson_id: ccarp-notice-a-hidden-failure
+widget_kind: concept_check
+title: "Twin 1: A Poster With the Wrong Date"
+check_id: chk_ccarp_hidden_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_missing_link
+twin_of_asset_id: ccarp_hidden_quiz_1
+task_statement_ids:
+  - ccarp-instrumentation-and-monitoring-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the trace is complete and joined, but it holds no text. So the option that was
+  the tempting wrong one in the quiz is right here.
+prompt_markdown: >-
+  A concert agency's app makes posters with an orchestrator, three workers and several tools. One
+  poster shows a wrong date. The team opens its trace. All calls are there under one trace ID, each
+  with its name, start, length and the status OK. But nobody can see which step first had the wrong
+  date. What should the team change?
+options:
+  - option_id: opt_r6t2h9vx
+    label: "Give each poster its own ID, and pass it on to each worker and each tool"
+  - option_id: opt_m3k7w4cz
+    label: "Add a last line with the total time and the number of calls of a poster"
+  - option_id: opt_y9b5f8qn
+    label: "Sort all the calls by start time, and open the longest one first"
+  - option_id: opt_j4d8p2gs
+    label: "Write the full prompts and tool results of each call into this record"
+server_only:
+  correct_option_ids:
+    - opt_j4d8p2gs
+  per_option_rationales:
+    opt_r6t2h9vx: "The calls already share one trace ID, so the team can follow this poster through all parts. It only can't read what the parts said."
+    opt_m3k7w4cz: "A wrong date doesn't take longer and doesn't need more calls. These two numbers would look normal."
+    opt_y9b5f8qn: "The trace already shows the order and the length. A call can be quick and still pass on a wrong date."
+    opt_j4d8p2gs: "Traces leave out prompts and tool results until you switch them on. With the text, the team can see where the date changed first. It should check before that it may store this text."
+  explanation_summary: >-
+    One fact decides: the steps are joined, but their text is missing. So an ID adds nothing, and the
+    text shows where the wrong date came in. If the steps weren't joined, you would need the shared
+    ID first.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/observability#control-sensitive-data-in-exports"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/opentelemetry#content-modes"
+      scope_constraint: standard

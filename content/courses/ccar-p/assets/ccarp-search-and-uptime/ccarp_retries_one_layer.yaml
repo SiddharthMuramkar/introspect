@@ -1,0 +1,139 @@
+asset_id: ccarp_retries_one_layer
+lesson_id: ccarp-stop-retries-piling-up
+widget_kind: scenario_walkthrough
+title: "Walkthrough: A bad day at the newspaper"
+subtitle: "Make three decisions about calls that fail."
+task_statement_ids:
+  - ccarp-production-reliability-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-webhooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/errors"
+    scope_constraint: standard
+tutor_notes: >
+  Don't tell the learner which choice is best before they choose. Decision 1: 3 x 5 x 2 = 30 calls.
+  Decision 2: waits of 2, 4 and 8 seconds put the waves at seconds 2, 6 and 14. Doubled waits put
+  them at 4, 12 and 28. Anthropic's own webhooks use jittered exponential backoff with three
+  attempts. Decision 3: the docs say that capacity is tracked per model, so another model can work
+  while the first one answers 529. Claude Code's fallback models run on an overload, but not on a
+  rate limit. The API's server-side fallback runs only after a refusal. Circuit breaker is a general
+  engineering term, and the Claude docs don't define it.
+stages:
+  - stage_id: stage_count_calls
+    beat_id: beat_3_retry_in_one_layer
+    title: "Decision 1: One Article That Always Fails"
+    prompt_markdown: >
+      For one article, every call gets a 529. The SDK makes up to 3 calls for each try of the
+      wrapper. The wrapper makes 5 tries each time the job runs. The queue runs the job 2 times.
+      How many calls go out before the newspaper gives up, and what should it change?
+    context_note: "All three numbers include the first try."
+    choices:
+      - choice_id: ten_fine
+        label: "10 calls. That is few enough, so change nothing."
+        consequence_markdown: >
+          The layers don't add up. Each one repeats everything inside it: 3 × 5 × 2 = **30 calls for
+          one article**. With 200 articles, that is 6,000 calls to an API that is already too busy.
+        tradeoff_note: "Each layer looks careful on its own. You see the real number only when you multiply."
+        risk_level: high
+        next_stage_id: stage_break_waves
+      - choice_id: thirty_one_layer
+        label: "30 calls. Let one layer retry, and give the others one try."
+        consequence_markdown: >
+          3 × 5 × 2 = 30. Now the wrapper keeps its 5 tries, and the SDK and the queue make one each.
+          **That is 5 calls for one article**, and there is one place where you set the waits and the
+          limit.
+        tradeoff_note: "If the job itself crashes, the queue doesn't start it again. So somebody has to look at the failed jobs."
+        risk_level: low
+        next_stage_id: stage_break_waves
+      - choice_id: thirty_wait
+        label: "30 calls. Keep all three layers, and make every wait longer."
+        consequence_markdown: >
+          The number is right. But longer waits don't make it smaller. **There are still 30 calls for
+          one article**, just over a longer time. And each layer waits inside another one, so nobody
+          can say when the job will end.
+        tradeoff_note: "Longer waits are kinder to a busy API. They don't help when three layers repeat each other."
+        risk_level: medium
+        next_stage_id: stage_break_waves
+
+  - stage_id: stage_break_waves
+    beat_id: beat_3_retry_in_one_layer
+    title: "Decision 2: 500 Calls in the Same Second"
+    prompt_markdown: >
+      At midnight, 500 workers start together, and nearly all get a 429 without a `retry-after`
+      header. Each worker waits 2 seconds, then 4, then 8. The log shows nearly 500 calls in second
+      2, and two more high waves in seconds 6 and 14. Between them, it's quiet. What should the
+      newspaper change?
+    context_note: "Only one layer retries now, and it stops after a few tries."
+    choices:
+      - choice_id: double_waits
+        label: "Double the waits: 4, then 8, then 16 seconds."
+        consequence_markdown: >
+          All workers still wait for the same time. **The waves now come in seconds 4, 12 and 28, and
+          each one is as high as before.** Most calls get a 429 each time.
+        tradeoff_note: "Longer waits help when a limit needs time. They don't help when everybody comes back together."
+        risk_level: medium
+        next_stage_id: stage_long_overload
+      - choice_id: more_tries
+        label: "Keep the waits, and give each worker two more tries."
+        consequence_markdown: >
+          Two more tries mean two more waves of the same kind. **The workers stay in step, so they keep
+          getting in each other's way.**
+        tradeoff_note: "More tries raise the chance for one worker alone. For 500 in step, they raise the number of calls."
+        risk_level: high
+        next_stage_id: stage_long_overload
+      - choice_id: random_extra
+        label: "Keep the waits, and add a random time for each worker."
+        consequence_markdown: >
+          Now one worker comes back after 2.3 seconds and the next one after 3.1. **The wave turns into
+          a steady stream, and more calls get through each time.** If a response has a `retry-after`
+          header, wait at least that long and put the random time on top.
+        tradeoff_note: "Some workers wait a little longer than they have to. Anthropic does the same when it sends webhooks (messages to your server)."
+        risk_level: low
+        next_stage_id: stage_long_overload
+
+  - stage_id: stage_long_overload
+    beat_id: beat_3_retry_in_one_layer
+    title: "Decision 3: Ten Minutes of Overload"
+    prompt_markdown: >
+      It's election night. For ten minutes, the model answers every call with a 529. 2,000 articles
+      wait for a summary, and readers want them now. Each article gets 5 tries. What should the
+      newspaper do?
+    context_note: "The SDK and the queue no longer retry by themselves, and every wait has its random time."
+    choices:
+      - choice_id: api_setting
+        label: "Turn on the API's own fallback setting, and keep calling."
+        consequence_markdown: >
+          That setting runs only after a refusal, so when a safety check says no. A 529 comes back to
+          your code as before. **All 2,000 articles use up their tries, and no summary appears.**
+        tradeoff_note: "The setting is useful for refusals. For an overload, your own code has to change the model."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: breaker_model
+        label: "Open the circuit breaker, and send the articles to another model."
+        consequence_markdown: >
+          After several errors in a row, the breaker stops the calls to the busy model. Each model has
+          its own capacity, so another one can still answer. **The readers get their summaries.**
+          From time to time, one test call shows if the first model is back.
+        tradeoff_note: "The summaries sound a little different tonight, so test the other model before you need it. It has a ramp limit, too: move the articles over step by step."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: no_limit
+        label: "Take away the limit of 5 tries, so that no article gets lost."
+        consequence_markdown: >
+          No article gets lost, but for ten minutes, none gets a summary either. **All workers keep
+          calling a model that is too busy.** New articles wait behind the old ones, and readers see
+          nothing.
+        tradeoff_note: "Without a limit, a short problem can fill the queue for hours."
+        risk_level: medium
+        next_stage_id: null

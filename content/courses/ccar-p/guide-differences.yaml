@@ -258,6 +258,50 @@ differences:
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
+  - id: ccarp-diff-search-for-tools
+    domain_id: ccarp-d3
+    exam_objective: ccarp-progressive-discovery-vs-monolithic-context-loading
+    situation: "Loading many tools"
+    exam_guide_says: "You choose between progressive discovery and loading everything."
+    today_says: "The Agent SDK searches for tools by default, so only a short list loads first."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_2_rank_follow_or_load
+    step_number: 2
+    doc_title: "Scale to many tools with tool search"
+    doc_url: https://code.claude.com/docs/en/agent-sdk/tool-search
+    doc_slug: agent-sdk/tool-search
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-spend-cap-429
+    domain_id: ccarp-d3
+    exam_objective: ccarp-production-reliability-controls
+    situation: "Retrying a 429"
+    exam_guide_says: "Rate-limit handling is one reliability control."
+    today_says: "A spend-cap 429 has no retry-after header. Retries fail until access resumes."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_1_which_limit_is_full
+    step_number: 1
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-fallback-after-overload
+    domain_id: ccarp-d3
+    exam_objective: ccarp-production-reliability-controls
+    situation: "Falling back after an overload"
+    exam_guide_says: "Fallback routing is one reliability control."
+    today_says: "The API's own fallback runs only after a refusal. On overload, your code must switch models."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_3_retry_in_one_layer
+    step_number: 3
+    doc_title: "Server-side fallback"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback
+    doc_slug: platform/server-side-fallback
+    checked_date: "2027-01-01"
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)

@@ -1,0 +1,59 @@
+asset_id: ccarp_search_quiz_3
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: concept_check
+title: "Quiz 3: A Ribbon for an Old Typewriter"
+check_id: chk_ccarp_search_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_degrade_safely
+task_statement_ids:
+  - ccarp-retrieval-architecture-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what the part that is down was for, and if the other part can do this job. A meaning search
+  can't replace BM25 for a code. And a part that is down isn't the same as an empty result.
+prompt_markdown: >-
+  A shop sells parts for old typewriters. Its BM25 search is down for an hour, but the meaning search
+  works. A customer asks for the price of ribbon `RB-84K`. The meaning search returns 20 chunks about
+  other ribbons, and none of them names `RB-84K`. What should the app do?
+options:
+  - option_id: opt_s6n2w7k4
+    label: "Let Claude answer from these 20 chunks, and log that BM25 is down"
+  - option_id: opt_f9x5m3r8
+    label: "Say that it can't look this up at the moment, and log that BM25 is down"
+  - option_id: opt_k4t7h2v6
+    label: "Say that the shop has nothing on this, and log that the search came back without a match"
+  - option_id: opt_p2c8j5b9
+    label: "Pause the whole chat for an hour, and log that BM25 is down"
+server_only:
+  correct_option_ids:
+    - opt_f9x5m3r8
+  per_option_rationales:
+    opt_s6n2w7k4: >-
+      These chunks are about other ribbons. At best, Claude finds no answer in them. At worst, the
+      customer gets the price of the wrong ribbon.
+    opt_f9x5m3r8: >-
+      This is true, and the customer knows that it's worth asking again later. The log tells the team
+      which part to repair.
+    opt_k4t7h2v6: >-
+      The shop may well have this ribbon. The part that could find it is down, and that isn't the same
+      as a search without a match.
+    opt_p2c8j5b9: >-
+      The meaning search still answers questions in normal words, such as how to change a ribbon. Those
+      customers would wait for nothing.
+  explanation_summary: >-
+    A fallback depends on the job of the part that is down. BM25 finds exact codes, and a meaning
+    search can't do that for it. So be honest about this one question, go on with the others, and log
+    that the part is down.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/search-results"
+      scope_constraint: standard

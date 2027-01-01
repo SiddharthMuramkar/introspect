@@ -1,0 +1,60 @@
+asset_id: ccarp_search_quiz_2
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: concept_check
+title: "Quiz 2: The Observatory's Night Tour"
+check_id: chk_ccarp_search_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_repair_each_miss
+task_statement_ids:
+  - ccarp-retrieval-architecture-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Go through the four places with the log: in the index, found, ranked, used. The chunk got through
+  the first three. Ask which place is left.
+prompt_markdown: >-
+  An observatory's assistant tells a family that children can join the night tour from age 6. The
+  right age is 8. You read the log. The chunk with the right age says that it is about the night
+  tour, and it was at place 3 of the 20 chunks that your code sent. None of the 20 chunks mentions
+  age 6. What do you change first?
+options:
+  - option_id: opt_n3v8k5r2
+    label: "Fetch 150 chunks for each question, rerank them and send the best 20"
+  - option_id: opt_x6b2w9j4
+    label: "Put a source note on each chunk, and build the index again"
+  - option_id: opt_q7m4h3c8
+    label: "Add a search for exact words (BM25), so that names and codes are found, too"
+  - option_id: opt_z9d5t2p6
+    label: "Tell Claude to answer only from the chunks and to quote the one it uses"
+server_only:
+  correct_option_ids:
+    - opt_z9d5t2p6
+  per_option_rationales:
+    opt_n3v8k5r2: >-
+      Reranking moves a chunk up that is too low to be sent. This one was at place 3, so Claude had it.
+    opt_x6b2w9j4: >-
+      A note helps a chunk that doesn't say what it is about. This one does, and the search found it.
+    opt_q7m4h3c8: >-
+      BM25 helps when a search can't find a name or a code. Here, the search found the right chunk.
+    opt_z9d5t2p6: >-
+      The search did its job. The age 6 comes from no chunk, so Claude didn't answer from what it got.
+      A rule and a quote keep it to the chunks.
+  explanation_summary: >-
+    Follow the chunk through the four places: it was in the index, it was found, and it was ranked
+    high enough. So it got lost at the last place, where Claude should have used it. That repair is
+    in the prompt and not in the search. Then ask the same question again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

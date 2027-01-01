@@ -1,0 +1,62 @@
+asset_id: ccarp_retries_quiz_1_twin
+lesson_id: ccarp-stop-retries-piling-up
+widget_kind: concept_check
+title: "Twin 1: Saturdays at the paint shop"
+check_id: chk_ccarp_retries_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_ease_the_full_limit
+twin_of_asset_id: ccarp_retries_quiz_1
+task_statement_ids:
+  - ccarp-production-reliability-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: now the input is over its limit, and the chat alone is enough for
+  that. 480 chat requests with 5,000 tokens each are 2,400,000. Ask what each request repeats.
+prompt_markdown: >-
+  A paint shop's app answers questions in a live chat. Each request has 5,000 tokens, and 4,500 of
+  them are the same price list. The app also checks old invoices in the background. Every Saturday
+  at 11 a.m., the chat gets 429 errors. These are the numbers for that minute. Which change solves
+  the problem?
+code_language: text
+code_snippet: |
+  Per minute               Sent       Limit
+  Requests                  500       4,000
+  Input, not cached   2,440,000   2,000,000
+   - chat             2,400,000
+   - invoices            40,000
+  Output                 60,000     400,000
+options:
+  - option_id: opt_g8t4n2w6
+    label: "Check the invoices in a nightly Message Batch"
+  - option_id: opt_x7d9m3k5
+    label: "Repeat the failed requests after a random wait"
+  - option_id: opt_p2v6c8j4
+    label: "Ask Claude to answer the customers in fewer words"
+  - option_id: opt_k5h3r7b9
+    label: "Let Claude read the price list from the cache"
+server_only:
+  correct_option_ids:
+    - opt_k5h3r7b9
+  per_option_rationales:
+    opt_g8t4n2w6: >
+      The invoices can wait, but they are only 40,000 tokens. Without them, the chat still sends
+      2,400,000, and the limit is 2,000,000.
+    opt_x7d9m3k5: >
+      Each new try sends the whole price list again. Next Saturday at 11 a.m., the input limit
+      is full again.
+    opt_p2v6c8j4: >
+      Shorter answers mean less output. But output is at 60,000 of 400,000, so it isn't the
+      problem.
+    opt_k5h3r7b9: >
+      Input is over its limit, and 4,500 of the 5,000 tokens in each chat request are the same list.
+      Text that is read from the cache doesn't count, so the chat needs only about 240,000.
+  explanation_summary: >
+    Here the chat alone is over the input limit, because every request repeats the same text. By
+    default, text that Claude reads from the cache doesn't count toward this limit.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/rate-limits"
+      scope_constraint: standard

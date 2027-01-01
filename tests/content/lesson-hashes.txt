@@ -4,6 +4,9 @@ e73ea911708e915cc39ba3fd98a432f8256c36f09e109a6c7a88e8b824c85b25  content/course
 1d74bc0931878ce94c94c4fe7272389de22f5473338105de5cd25f887aac9b92  content/courses/ccar-p/lessons/ccarp-model-and-request/ccarp-cut-what-costs-most.yaml
 0848a626c8065b896689b14d5202dc2699bbaf676b5b0d1760bb0e7dd6d2a327  content/courses/ccar-p/lessons/ccarp-model-and-request/ccarp-fix-what-fails.yaml
 b13135a09bda8e1024061b7401286ac40b8f4799de87b84a6504cdd9b67dd75a  content/courses/ccar-p/lessons/ccarp-model-and-request/ccarp-keep-a-long-run-sharp.yaml
+dda24a9eaf6561f319774c97ea7e77af17259936a5f370971cce4ea0833fec42  content/courses/ccar-p/lessons/ccarp-search-and-uptime/ccarp-notice-a-hidden-failure.yaml
+2ff73f08e72043c31eb59b71f2e9b383e77f12a2ffa66026f5874812fffd47d2  content/courses/ccar-p/lessons/ccarp-search-and-uptime/ccarp-pick-a-way-to-search.yaml
+e57f557d7bcc8b9f01b4f32cb881ba9d733991e24216f90b3d02ab341fd29796  content/courses/ccar-p/lessons/ccarp-search-and-uptime/ccarp-stop-retries-piling-up.yaml
 6b1ee10c4e367c99c3343c582fbc087d6d51c51a31c9cf9976ce404b3e4a2edb  content/courses/ccar-p/lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
 d63ca13313830ab996991083b8c7be9e2b6db54124bccd7287a0d8224bd9fa59  content/courses/ccar-p/lessons/ccarp-stop-misuse/ccarp-put-the-guard-in-the-way.yaml
 619a9391695a77f1f0470a753c6378e1c329918ab48db1a4b20c7fa05889cd97  content/courses/ccar-p/lessons/ccarp-test-before-launch/ccarp-check-the-judge.yaml

@@ -54,6 +54,12 @@ lessons:
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
+  # Position 2: ccarp-pick-a-way-to-search
+  - lessons/ccarp-search-and-uptime/ccarp-pick-a-way-to-search.yaml
+  # Position 4: ccarp-stop-retries-piling-up
+  - lessons/ccarp-search-and-uptime/ccarp-stop-retries-piling-up.yaml
+  # Position 5: ccarp-notice-a-hidden-failure
+  - lessons/ccarp-search-and-uptime/ccarp-notice-a-hidden-failure.yaml
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
@@ -243,6 +249,39 @@ widget_assets:
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
+  # ccarp-pick-a-way-to-search
+  - assets/ccarp-search-and-uptime/ccarp_search_index_design.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_rank_or_load.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_repair_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_degrade.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_1.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_2.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_3.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_1_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_2_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_3_twin.yaml
+  # ccarp-stop-retries-piling-up
+  - assets/ccarp-search-and-uptime/ccarp_retries_which_limit.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_ease_limit_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_one_layer.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_side_effect_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_1.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_2.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_3.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_1_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_2_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_3_twin.yaml
+  # ccarp-notice-a-hidden-failure
+  - assets/ccarp-search-and-uptime/ccarp_hidden_missing_link.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_stayed_green.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_signals_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_match_watching.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_1.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_2.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_3.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_1_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_2_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_3_twin.yaml
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)

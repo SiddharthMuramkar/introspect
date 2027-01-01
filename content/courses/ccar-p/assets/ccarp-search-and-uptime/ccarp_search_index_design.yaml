@@ -1,0 +1,65 @@
+asset_id: ccarp_search_index_design
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: concept_check
+title: "The building office's search index"
+check_id: chk_ccarp_search_index_design
+check_kind: single_choice
+covers_beat_id: beat_1_index_meaning_and_words
+task_statement_ids:
+  - ccarp-retrieval-architecture-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-contextual-embeddings-guide"
+    scope_constraint: standard
+tutor_notes: >
+  The first miss is about exact characters, the second about a chunk that lost its context. Ask what
+  each search compares, and at which moment a note could still help the search. The "garden house"
+  rules out BM25 alone. Don't say that the
+  note comes before indexing, or that both searches stay, before the learner answers. 4,000 pages
+  are about 1,600,000 tokens by Anthropic's rule of thumb (500 pages are about 200,000 tokens), so
+  they don't fit in a window of 1,000,000. If asked about cost: the article names $1.02 for each
+  million document tokens in 2024, paid once, with the document in the cache.
+prompt_markdown: >-
+  A town's building office has 4,000 pages of handbooks, too many for one request. Its index has
+  only a meaning search, and the chunks have no notes. A test shows one thing that works: people who
+  ask about a "garden house" get the pages about sheds. It also finds two misses. For permit code
+  `B-1187`, the search returns chunks about `B-1178`. And for "When does a shed permit run out?", it
+  misses "It is valid for two years", a chunk from the handbook about sheds. Which index design
+  repairs both misses and keeps what works?
+options:
+  - option_id: opt_k3w8r5n2
+    label: "Meaning search plus BM25, with a source note on each chunk that comes back"
+  - option_id: opt_z7c4m9t6
+    label: "BM25 instead of the meaning search, with a source note on each chunk before it is indexed"
+  - option_id: opt_f2x6j8q4
+    label: "Meaning search plus BM25, with a source note on each chunk before it is indexed"
+  - option_id: opt_h9p3v7d5
+    label: "Meaning search as before, with the 50 best chunks in the request and a source note on each one"
+server_only:
+  correct_option_ids:
+    - opt_f2x6j8q4
+  per_option_rationales:
+    opt_k3w8r5n2: >-
+      This finds the permit code. But nothing in the other chunk says that it's about sheds, so the
+      search still misses it. And a chunk that doesn't come back gets no note.
+    opt_z7c4m9t6: >-
+      Both misses are gone, but now the "garden house" fails. A search for exact words doesn't know
+      that it means a shed.
+    opt_f2x6j8q4: >-
+      BM25 finds `B-1187` exactly. With the note "From the handbook about sheds" in front, both
+      searches know what "it" is. And the meaning search still takes a "garden house" for a shed.
+    opt_h9p3v7d5: >-
+      More chunks help when the right one is just below the ones that you send. Here, the search
+      doesn't see that the chunk fits at all, and a later note can't change that.
+  explanation_summary: >-
+    Each search covers what the other one misses, and both can use the note. Adding such notes before
+    indexing is *contextual retrieval*. You pay for it once, when you build the index, and not for
+    each question. In Anthropic's test of 2024, failed searches fell from 5.7% to 3.7% with the notes, and to 2.9% with BM25 as well. Your numbers will
+    differ, so test with your own questions.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard

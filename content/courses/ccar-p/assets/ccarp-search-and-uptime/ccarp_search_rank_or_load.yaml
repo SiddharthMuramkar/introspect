@@ -1,0 +1,175 @@
+asset_id: ccarp_search_rank_or_load
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: scenario_walkthrough
+title: "Walkthrough: What to Send, and When"
+subtitle: "Make four decisions. In each case, one or two facts decide."
+task_statement_ids:
+  - ccarp-progressive-discovery-vs-monolithic-context-loading
+  - ccarp-retrieval-architecture-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-contextual-embeddings-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/client-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  1: two facts, place 30 and one question in five with a second lookup, so a mix wins. Sending 150
+  chunks is the tempting half answer. 2 and 3: the same set, and only the share of questions that
+  need a guide changes. The costs come from a script with Claude Sonnet 5.6 prices of 1 January 2027
+  ($2 input, $2.50 cache write, $0.10 cache read, $10 output for a million tokens), 400 tokens of
+  system prompt, 36,000 for the guides, 600 for the list, 285 that the API adds to a request with
+  tools, 3,000 for one guide, 100 for a question, 60 for a tool call and 200 for an answer. The two
+  ways cost the same at about half of the questions. That holds for 12 guides: with 40, the list is
+  cheaper at any share. At one question an hour, the 5-minute cache is empty each time. 4: the task needs the
+  whole set at once, and the time limit leaves no room for another round. The seconds are made-up
+  measurements. Let the learner choose before you name the fact that decides.
+stages:
+  - stage_id: stage_archive
+    beat_id: beat_2_rank_follow_or_load
+    title: "Decision 1: 4,000 Pages"
+    prompt_markdown: >
+      The building office's archive is too big for one request. Your code sends the first 20 chunks
+      of the search. You test 100 questions. In most misses, the right chunk is there, but at about
+      place 30. And 20 questions need a second lookup, because the first chunk only says where to
+      read on. What do you build?
+    choices:
+      - choice_id: send_150
+        label: "Send the first 150 chunks to Claude with each question"
+        consequence_markdown: >
+          Place 30 is in the request. But Claude reads 130 more chunks for each question. That costs
+          more, and the right chunk is easier to miss among so many. The 20 questions with a second
+          lookup still fail.
+        tradeoff_note: "More chunks help up to a point. In Anthropic's test, 20 were better than 5 or 10."
+        risk_level: medium
+        next_stage_id: stage_few_need_it
+      - choice_id: search_tool_alone
+        label: "Drop the first search, and let Claude look up everything with a search tool"
+        consequence_markdown: >
+          The second lookups work. But each question takes at least two requests, also the 80 that
+          need only one lookup. And the search behind the tool still puts the right chunk at place 30.
+        tradeoff_note: "Agentic search is good for a chain of lookups, or when the documents change all the time. For one lookup, it only adds a wait."
+        risk_level: medium
+        next_stage_id: stage_few_need_it
+      - choice_id: rerank_and_tool
+        label: "Rerank 150 chunks, send the best 20, and give Claude a search tool as well"
+        consequence_markdown: >
+          Reranking moves the right chunk up. Most questions get their answer with one request. For
+          the 20 others, Claude searches once more. Such a mix is called a *hybrid*. Some pages also
+          use that word for a meaning search plus BM25.
+        tradeoff_note: "The reranker adds about 0.1 to 0.2 seconds and a small fee to each question."
+        risk_level: low
+        next_stage_id: stage_few_need_it
+
+  - stage_id: stage_few_need_it
+    beat_id: beat_2_rank_follow_or_load
+    title: "Decision 2: Twelve Guides"
+    context_note: "Claude Sonnet 5.6 on 1 January 2027: a million input tokens cost $2, or $0.10 from the cache."
+    prompt_markdown: >
+      A weaving studio has 12 guides of 3,000 tokens each, 36,000 in all. They fit easily in one request. A
+      question comes every minute, so the cache doesn't run out. Only 2 in 10 questions need a guide.
+      The others are about opening hours, which are in the system prompt. What costs least?
+    choices:
+      - choice_id: all_guides
+        label: "All 12 guides with each question, read from the cache"
+        consequence_markdown: >
+          It works, and it's fast. But 8 in 10 questions pay for 12 guides that they don't need: about
+          $5.90 for 1,000 questions. A short list would cost about $3.70.
+        tradeoff_note: "Reading from the cache is cheap, but 36,000 tokens each time still add up."
+        risk_level: medium
+        next_stage_id: stage_most_need_it
+      - choice_id: list_first
+        label: "A list with one line for each guide, and a tool that opens a guide"
+        consequence_markdown: >
+          Most questions pay only for the short list. 2 in 10 take one more round to open a guide.
+          That makes about $3.70 for 1,000 questions, and about $5.90 with all guides.
+        tradeoff_note: "Tools work the same way. If 4 of 60 tools are used all the time, keep those 4 loaded and let Claude search for the others."
+        risk_level: low
+        next_stage_id: stage_most_need_it
+      - choice_id: guide_index
+        label: "A search index of the guides, and the 20 best chunks with each question"
+        consequence_markdown: >
+          You build an index for a set that fits in one request, and you have to keep it up to date.
+          Questions about opening hours get 20 chunks, too, and those can't come from the cache.
+        tradeoff_note: "An index is for a set that is too big to send, or too slow and expensive to send each time."
+        risk_level: medium
+        next_stage_id: stage_most_need_it
+
+  - stage_id: stage_most_need_it
+    beat_id: beat_2_rank_follow_or_load
+    title: "Decision 3: The Same Guides in Course Week"
+    context_note: "Same prices, and still one question every minute."
+    prompt_markdown: >
+      The studio's course for beginners starts. Now 8 in 10 questions need one of the 12 guides, and
+      each time it can be a different one. Every question must get an answer. What costs least in
+      this week?
+    choices:
+      - choice_id: keep_list
+        label: "The list with one line for each guide, and a tool that opens a guide"
+        consequence_markdown: >
+          Most questions take two rounds, and each opened guide is read at the full price. That makes
+          about $8.00 for 1,000 questions. Sending all guides would cost about $5.90.
+        tradeoff_note: "One guide at the full price costs more than all 12 from the cache. With 40 guides, it would be the other way round, and the list would win."
+        risk_level: medium
+        next_stage_id: stage_contracts
+      - choice_id: top_three_guides
+        label: "The three guides that were opened most last month, read from the cache"
+        consequence_markdown: >
+          The requests are small. But when a beginner asks about one of the other nine guides, Claude
+          has nothing to answer from.
+        tradeoff_note: "The cheapest request is no help if the answer isn't in it."
+        risk_level: high
+        next_stage_id: stage_contracts
+      - choice_id: all_guides_cached
+        label: "All 12 guides with each question, read from the cache"
+        consequence_markdown: >
+          About $5.90 for 1,000 questions, and about $8.00 with the list. One guide at the full price
+          costs more than all 12 from the cache. And nobody waits for a second round.
+        tradeoff_note: "At one question an hour, the 5-minute cache is always empty. At the full price, the guides then cost about $75, and the list about $12. So traffic can decide here. In the last Lesson it couldn't, because a short list wasn't an option."
+        risk_level: low
+        next_stage_id: stage_contracts
+
+  - stage_id: stage_contracts
+    beat_id: beat_2_rank_follow_or_load
+    title: "Decision 4: Twelve Contracts on the Phone"
+    prompt_markdown: >
+      A book fair has 12 contracts with its suppliers. They fit in one request. All day, staff on the
+      phone ask questions such as "Which contracts disagree about the delivery date?" The first word
+      must be on the screen within 2 seconds. What do you send?
+    choices:
+      - choice_id: contracts_cached
+        label: "All 12 contracts with each question, read from the cache"
+        consequence_markdown: >
+          Claude sees every delivery date at once and compares them. In a test, the first word is there
+          after 1.4 seconds.
+        tradeoff_note: "You pay for 12 contracts each time. But this question needs all 12."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: contracts_list
+        label: "A list of the contracts, and a tool that opens the ones that Claude needs"
+        consequence_markdown: >
+          To compare them, Claude has to open all 12 anyway. So the list saves nothing, and the extra
+          round brings the first word after 2.6 seconds in a test. That is too late.
+        tradeoff_note: "Progressive discovery pays when a task needs a small part of the set."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: contracts_chunks
+        label: "The 20 chunks about delivery dates that fit best, from a search index"
+        consequence_markdown: >
+          This is fast. But if the search misses the date in one contract, Claude doesn't know that it's
+          missing. The answer looks complete, and the staff member repeats it on the phone.
+        tradeoff_note: "To compare everything, you need everything. A search brings only a part of it."
+        risk_level: high
+        next_stage_id: null

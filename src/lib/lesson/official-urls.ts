@@ -260,6 +260,12 @@ export const CCAR_P_LINK_ONLY_SOURCES: readonly (ExternalSourceAttribution & {
   // END Topic 5: ccarp-connections
 
   // BEGIN Topic 6: ccarp-search-and-uptime (#262)
+  {
+    url: 'https://academy.claude.com/courses/give-claude-the-right-context/pass-retrieved-passages-as-search-results',
+    license: '© Anthropic PBC',
+    credit: 'Claude Academy',
+    linkOnly: true,
+  },
   // END Topic 6: ccarp-search-and-uptime
 
   // BEGIN Topic 7: ccarp-whole-design (#267)

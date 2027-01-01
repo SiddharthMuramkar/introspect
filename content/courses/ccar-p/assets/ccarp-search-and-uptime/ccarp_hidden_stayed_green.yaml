@@ -1,0 +1,123 @@
+asset_id: ccarp_hidden_stayed_green
+lesson_id: ccarp-notice-a-hidden-failure
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Three Complaints and a Green Page"
+subtitle: "An eyeglasses shop. Decide what to add, so that you notice the next one on the same day."
+task_statement_ids:
+  - ccarp-instrumentation-and-monitoring-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-spans"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-observability-opentelemetry-tracing"
+    scope_constraint: standard
+tutor_notes: >
+  Three failures that count as a success. 1: the letter was cut off at max_tokens, and the status was
+  200. Counting stop reasons shows it. 2: the tool caught the database's timeout and returned an empty
+  list, so its span is OK and a count of ERROR spans stays at 0. The tool must report the error
+  first. 3: all steps worked with old data, so only a check of the answer itself shows it. In each
+  decision, one choice repairs or hides the single case and tells nobody. Let the Learner say what
+  counted as a success before you explain a decision.
+stages:
+  - stage_id: stage_half_a_letter
+    beat_id: beat_2_why_it_stayed_green
+    title: "Decision 1: Half a letter"
+    prompt_markdown: >
+      A customer gets a letter about a repair. It ends with: "You can pick up your glasses at". The log
+      of this reply shows the status 200 and a time of 4 seconds. What do you add?
+    choices:
+      - choice_id: resend_short
+        label: "Send the request again when a letter has no full stop at the end"
+        consequence_markdown: >
+          The second letter stops at about the same place, because `max_tokens` is the same. You pay for two
+          requests, and nobody on the team learns how many letters end like this.
+        tradeoff_note: "A retry is a repair. It doesn't show the failure to anybody."
+        risk_level: medium
+        next_stage_id: stage_empty_list
+      - choice_id: count_stop_reasons
+        label: "Count the stop reason of each reply, and compare it with a normal week"
+        consequence_markdown: >
+          On Tuesday, 41 letters stop with `max_tokens`. In a normal week, it's one or two. Each reply
+          already said why it ended, but nobody counted it.
+        tradeoff_note: "Status 200 only says that the request worked."
+        risk_level: low
+        next_stage_id: stage_empty_list
+      - choice_id: count_http_errors
+        label: "Count the replies with a status of 400 or higher, hour by hour"
+        consequence_markdown: >
+          The count stays normal, and the page stays green. A reply that was cut off has the status
+          200, so this number never sees it. The same goes for a refusal.
+        tradeoff_note: "HTTP errors show failed requests, not unfinished letters."
+        risk_level: high
+        next_stage_id: stage_empty_list
+
+  - stage_id: stage_empty_list
+    beat_id: beat_2_why_it_stayed_green
+    title: "Decision 2: An empty list"
+    prompt_markdown: >
+      A customer asks for her open orders. Example reply: "You have no open orders." She has two. The
+      trace, with tool results switched on, shows the tool call `find_orders`: status OK, 2 seconds,
+      result `[]`. The time limit of the shop's database is 2 seconds, too. What do you add?
+    choices:
+      - choice_id: count_error_spans
+        label: "Count the tool calls whose span has the status ERROR, hour by hour"
+        consequence_markdown: >
+          The count stays at 0. The tool catches the database's timeout and returns an empty list. For the
+          trace, that's a normal result, so the span says OK.
+        tradeoff_note: "This count sees only what the tool reports."
+        risk_level: high
+        next_stage_id: stage_wrong_price
+      - choice_id: search_twice
+        label: "Tell Claude to search a second time when the list of orders is empty"
+        consequence_markdown: >
+          Claude waits 2 seconds more and gets a second empty list. Customers who really have no orders
+          wait longer, too. And nobody learns that the database is too slow.
+        tradeoff_note: "Another search is a repair. It doesn't show the failure to anybody."
+        risk_level: medium
+        next_stage_id: stage_wrong_price
+      - choice_id: report_the_timeout
+        label: "Let the tool return a timeout as an error, and count the failed calls"
+        consequence_markdown: >
+          The tool's result says `is_error: true`, and its span says ERROR. Within an hour, the count
+          goes from 0 to 60. A list that is really empty stays a success.
+        tradeoff_note: "First make the failure visible. Then you can count it."
+        risk_level: low
+        next_stage_id: stage_wrong_price
+
+  - stage_id: stage_wrong_price
+    beat_id: beat_2_why_it_stayed_green
+    title: "Decision 3: A wrong price"
+    prompt_markdown: >
+      Example reply: "These frames cost 89 euros." Since Monday, they cost 119. The price tool read a
+      page that was saved last week. Each span has the status OK, and the stop reason is `end_turn`.
+      What do you add?
+    choices:
+      - choice_id: compare_prices
+        label: "Let code compare each price in a reply with the price in the shop's database"
+        consequence_markdown: >
+          On Monday at 9:10, the code finds the first difference, and by 10:00 there are 15. The team
+          repairs the price tool, and the check stays. A price has one right answer, so code can check it
+          in each live reply.
+        tradeoff_note: "Each step worked. Only the answer shows this failure."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: count_price_tool
+        label: "Count how often the price tool fails, and compare it with a normal week"
+        consequence_markdown: >
+          The count is the same as in a normal week. The tool found a page and returned it quickly. It
+          can't know that the page is old.
+        tradeoff_note: "A tool can work well and still return old data."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: ask_for_care
+        label: "Tell Claude in the system prompt to check each price before it answers"
+        consequence_markdown: >
+          Claude reads the same old page a second time and is sure of its answer. The customer still
+          reads 89 euros, and the status page stays green.
+        tradeoff_note: "More care doesn't help when the source is old."
+        risk_level: high
+        next_stage_id: null
