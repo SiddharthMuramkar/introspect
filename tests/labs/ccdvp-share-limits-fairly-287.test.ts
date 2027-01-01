@@ -347,6 +347,24 @@ describe("The quiz", () => {
     },
   );
 
+  it("quiz 2 leaves room for the loan app only when the card app is held back", () => {
+    const [loan, others] = [60, 2 * 5];
+    // The card app takes all that its own limit and the other apps leave.
+    const left = (loanLimit: number, cardLimit: number) =>
+      Math.min(loanLimit, 100 - others - cardLimit);
+    // Half of the limits is too little for the loan app, even while the card app is quiet.
+    expect(left(50, 0)).toBeLessThan(loan);
+    expect(left(100, 90)).toBeLessThan(loan);
+    expect(left(100, 25)).toBeGreaterThanOrEqual(loan);
+    const quiz = JSON.stringify(readAsset("ccdvp_share_quiz_2"));
+    for (const part of [
+      `needs ${loan}% of the bank's tokens`,
+      `need ${loan + others}% together`,
+      "The other 75% stays free",
+    ])
+      expect(quiz).toContain(part);
+  });
+
   it("quiz 3 shows the worked-out amounts, in cents", () => {
     const { options, server_only: server } = readAsset(
       "ccdvp_share_quiz_3",
