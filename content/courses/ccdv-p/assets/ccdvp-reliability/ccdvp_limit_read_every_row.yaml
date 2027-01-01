@@ -85,8 +85,9 @@ stages:
         label: "They cost nothing, but the work on these books isn't finished"
         consequence_markdown: >
           That's right. Be careful with refused rows, though. They count as `succeeded`, and if
-          Claude declines in the middle of an answer, you pay for what it wrote so far. And read the
-          errors of the 50 rows: an invalid request fails again until you correct it.
+          Claude declines in the middle of an answer, you pay for the tokens in and for what it wrote
+          so far. And read the errors of the 50 rows: an invalid request fails again until you
+          correct it.
         tradeoff_note: "The bill is small, but 450 books still have no text."
         risk_level: low
         next_stage_id: stage_deadline
@@ -96,8 +97,8 @@ stages:
     title: "Decision 3: 400 Books and Two Hours"
     prompt_markdown: >
       It's 6:10 a.m. The 400 expired rows still need a text, and the shops load the file at 8 a.m.
-      The publisher's live chat uses the same model and is about half full at this hour. How should
-      the team get the 400 texts?
+      The publisher's live chat uses the same model and needs about half of the live limits at this
+      hour. How should the team get the 400 texts?
     choices:
       - choice_id: new_batch
         label: "As a new batch, because most batches are done within an hour"
@@ -112,8 +113,7 @@ stages:
         consequence_markdown: >
           Many of them come back with a 429. So many calls in one second can count as a jump in
           usage, and then the ramp limit stops them. The live chat gets 429s too, because it shares
-          the limits.
-          Then the team starts again, at a slower pace.
+          the limits. Then the team starts again, at a slower pace.
         tradeoff_note: "Fast is not the same as all at once. The limits count what you send per minute."
         risk_level: medium
         next_stage_id: null
