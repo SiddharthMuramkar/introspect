@@ -144,7 +144,7 @@ teaching_beats:
   - beat_id: beat_3_stop_at_budget
     title: "A budget that holds while calls run at the same time"
     target_concept: >
-      Anthropic's spend limits cover the organization or a workspace, and the usage report usually
+      Anthropic's spend limits cover the organization or a workspace, and the cost report usually
       arrives within 4 hours but can take up to 24. So a budget for one customer is kept in the
       app. A total that is updated after each answer misses the calls that are still on their way.
       So the app reserves the highest possible cost in one step before the call, and replaces it
@@ -153,7 +153,7 @@ teaching_beats:
       budget, also when Claude thinks a lot. Only this customer is stopped, after a warning and a
       simpler mode. A spend limit that the company sets itself returns a 400 for everybody in it.
     exam_traps:
-      - "Stopping a customer with a usage report that arrives hours later"
+      - "Stopping a customer with a cost report that arrives hours later"
       - "Counting the cost after each answer while many calls run at the same time"
       - "Reserving the cost for a very high `max_tokens`, so that a few calls block the budget"
       - "Setting a spend limit for the whole organization to stop one customer"
@@ -174,7 +174,7 @@ teaching_beats:
 
         - **Before the call:** the input and `max_tokens` show the most that it can cost.
         - **After the answer:** `usage` shows the real tokens.
-        - **Later:** Anthropic's usage report shows the cost of each workspace or API key.
+        - **Later:** Anthropic's cost report shows the cost of each workspace or API key.
 
         With one call at a time, this is easy. Below, a customer runs ten calls at the same time.
       try_it: "Make the three decisions. After each one, read what it costs and who feels it."
@@ -233,7 +233,7 @@ checked_facts:
       - beat_1_queue_between
       - beat_2_where_share_is_kept
   - id: report_and_spend_limit_miss_one_customer
-    wrong_belief: "Anthropic's usage report or a spend limit in the Console can stop one customer at its budget."
+    wrong_belief: "Anthropic's cost report or a spend limit in the Console can stop one customer at its budget."
     fact: "Anthropic's usage and cost data usually arrives within 4 hours and can take up to 24, and a spend limit that you set returns a 400 to everybody in that organization or workspace, so a budget for one customer has to be kept in your own code."
     sources:
       - "platform/usage-cost-analytics-api#data-freshness"

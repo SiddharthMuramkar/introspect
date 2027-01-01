@@ -214,7 +214,7 @@ lab:
       why: "The biggest gap is the 100,000 extra questions. They make the bill 1.5 times as high. The gaps also make each other bigger."
     - when: { volume: this_month, cache_share: drop, second_tries: included, token_count: new_count }
       line: "Forecast: 200,000 × 1.1 × $0.04519 = $9,942. Real bill: $14,913."
-      why: "The biggest gap is the 100,000 extra questions. They make the bill 1.5 times as high."
+      why: "One gap is open: the 100,000 extra questions. They make the bill 1.5 times as high."
     - when: { volume: planned, cache_share: steady, second_tries: left_out, token_count: old_count }
       line: "Forecast: 300,000 × $0.0199 = $5,970. Real bill: $14,913."
       why: "The biggest gap is the cache. At 60% instead of 90%, a question costs about twice as much. The gaps also make each other bigger."
@@ -226,7 +226,7 @@ lab:
       why: "The biggest gap is the cache. At 60% instead of 90%, a question costs about twice as much. The gaps also make each other bigger."
     - when: { volume: planned, cache_share: steady, second_tries: included, token_count: new_count }
       line: "Forecast: 300,000 × 1.1 × $0.021385 = $7,057. Real bill: $14,913."
-      why: "The biggest gap is the cache. At 60% instead of 90%, a question costs about twice as much."
+      why: "One gap is open: the cache. At 60% instead of 90%, a question costs about twice as much."
     - when: { volume: planned, cache_share: drop, second_tries: left_out, token_count: old_count }
       line: "Forecast: 300,000 × $0.0406 = $12,180. Real bill: $14,913."
       why: "Two gaps of about 10% each are open. With 300,000 questions, even a small gap costs more than $1,000. The gaps also make each other bigger."

@@ -203,10 +203,12 @@ describe("Step 2: forecast next month (16 combinations)", () => {
       const biggest = gaps
         .map((k) => ({ k, gap: bill({ ...settings, [k]: REAL[k] }) }))
         .sort((a, b) => b.gap - a.gap)[0]?.k;
+      const opening =
+        gaps.length === 1 ? "One gap is open: the" : "The biggest gap is the";
       if (biggest === "cache_share")
-        expect(result.why, key).toContain("The biggest gap is the cache");
+        expect(result.why, key).toContain(`${opening} cache`);
       if (biggest === "volume")
-        expect(result.why, key).toContain("The biggest gap is the 100,000");
+        expect(result.why, key).toContain(`${opening} 100,000`);
       expect(result.why.includes("make each other bigger"), key).toBe(
         gaps.length > 1,
       );

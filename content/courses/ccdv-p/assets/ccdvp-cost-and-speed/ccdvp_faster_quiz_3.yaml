@@ -20,7 +20,7 @@ tutor_notes: >
   cache, but then either the easy or the hard questions have the wrong level. Ask what the team wants
   to keep, and there are two things.
 prompt_markdown: >-
-  A music school's chat plans practice with students. A chat can have 80,000 tokens, and Claude reads
+  A gym's chat plans training with its members. A chat can have 80,000 tokens, and Claude reads
   the earlier messages from the cache. Hard questions need a high effort level. For easy ones, a low
   level is enough. So at the first easy question, your code sends `low` for the whole request. Claude
   thinks less, but it reads the 80,000 tokens again. A new question comes every minute. The model

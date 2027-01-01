@@ -17,7 +17,7 @@ tutor_notes: >
   tempting: one hour, and one letter first. The second saves money but no time, because 39 letters then
   wait for the first. Ask what is in the cache at 9 a.m.
 prompt_markdown: >-
-  A tax office answers letters with Claude. Each request has a book of rules with 120,000 tokens,
+  A pension office answers letters with Claude. Each request has a book of rules with 120,000 tokens,
   then a cache mark, then the letter. Saved text lives for five minutes. The last letter of a day
   goes out at 6 p.m. At 9 a.m. the next day, a program sends 40 letters in the same second. Claude
   reads the book 40 times, and all 40 answers start late. Which change makes all 40 start sooner?

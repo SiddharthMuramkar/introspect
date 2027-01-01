@@ -38,7 +38,7 @@ stages:
       minute. How does your app stop this customer at $50?
     choices:
       - choice_id: read_report
-        label: "Look at Anthropic's usage report, and stop the customer when it shows $50"
+        label: "Look at Anthropic's cost report, and stop the customer when it shows $50"
         consequence_markdown: >
           **The customer stops at about $290.** The report usually shows a call within 4 hours, and
           it can take up to 24. In 4 hours, 240 more minutes at $1 have passed.
