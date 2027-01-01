@@ -1,0 +1,66 @@
+asset_id: ccarp_connection_result_or_job
+lesson_id: ccarp-pick-the-connection
+widget_kind: concept_check
+title: "One message with two tasks"
+check_id: chk_ccarp_connection_result_or_job
+check_kind: single_choice
+covers_beat_id: beat_1_result_or_whole_job
+task_statement_ids:
+  - ccarp-connection-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-multiagent-orchestration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+tutor_notes: >
+  Ask for each task: how many steps, how much judgment, and what has to come back? Then ask what the
+  one who reads the lease needs to have at hand. The point that the text leaves open is that the
+  second agent can use tools too, so a handoff and tool calls can be combined. Don't name the split
+  before the learner answers.
+prompt_markdown: >-
+  A property firm rents out offices. Its assistant chats with the staff all day. This morning a
+  colleague writes: "Please check this new lease (a rental contract) of 300 pages. Compare it with
+  our standard lease in the document store, and tell me what worries you. And what's the address of
+  the owner's lawyer? It's in our address book." Who does what?
+options:
+  - option_id: opt_t6m2w9xk
+    label: "A second agent does both tasks, so that the assistant's chat stays short"
+  - option_id: opt_p4v8c3rz
+    label: "A second agent checks the lease and may use tools. The assistant looks up the address with a tool call"
+  - option_id: opt_b9h5n7qd
+    label: "A second agent checks the lease, but without tools. The assistant makes all the tool calls, for the standard lease and for the address"
+  - option_id: opt_y3k7f2js
+    label: "The assistant does both tasks with tool calls, in the chat that it already has"
+server_only:
+  correct_option_ids:
+    - opt_p4v8c3rz
+  per_option_rationales:
+    opt_t6m2w9xk: >
+      The lease is fine there. But the address is one line from the address book. For that, a handoff
+      is too much: a second agent has to start, understand the job and write a report, and the
+      assistant could have had the line after one tool call.
+    opt_p4v8c3rz: >
+      Nobody can write down the steps for "what worries you", so the lease is a whole job. The second
+      agent opens the standard lease with a tool of its own, because a handoff and tool calls can be
+      combined. The address is one result, and one tool call brings it.
+    opt_b9h5n7qd: >
+      The second agent would have to ask for each page of the standard lease and wait. Whoever gets
+      the whole job also needs the tools for it, and a second agent can have its own.
+    opt_y3k7f2js: >
+      This can work, but then 300 pages and the standard lease stay in the chat that the staff use all
+      day. They fill the context window, and the answers to other questions can get worse.
+  explanation_summary: >
+    One result is a tool call. Many steps with judgment are a whole job, and a second agent can do it
+    in a chat of its own, with its own tools. You can combine the two.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-multiagent-orchestration"
+      scope_constraint: standard

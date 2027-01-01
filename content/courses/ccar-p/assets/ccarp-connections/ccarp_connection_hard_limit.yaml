@@ -1,0 +1,149 @@
+asset_id: ccarp_connection_hard_limit
+lesson_id: ccarp-pick-the-connection
+widget_kind: scenario_walkthrough
+title: "Three jobs from three print shops"
+subtitle: "Each job has one limit that nobody can change. Find the connection that keeps it."
+task_statement_ids:
+  - ccarp-connection-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/advanced-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-that-reach-production-systems-with-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-multiagent-orchestration"
+    scope_constraint: standard
+tutor_notes: >
+  The times are invented. In Jobs 1 and 2: 1.5 seconds each time Claude runs, 0.2 seconds for a
+  call from code, 0.2 seconds more for the extra stop at an MCP server. One round trip means that
+  Claude runs twice: it asks for the tool, then it reads the result. Job 1 has nothing to decide, so
+  Claude isn't needed. Job 2 is about the number of apps that share one connection. Job 3 needs
+  judgment and has a far deadline, so 40 round trips are fine. The number of employees decides
+  nothing in any job, and it points to the wrong answer in Job 1 and Job 2. Don't say that before the
+  learner has chosen.
+stages:
+  - stage_id: stage_same_step
+    beat_id: beat_4_hard_limit_decides
+    title: "Job 1: A line in the books for every order"
+    prompt_markdown: >
+      A print shop with 4,000 employees sells business cards online. After each order, the invoice number
+      and the amount must go into the accounting system. These are always the same two fields.
+
+
+      **Hard limit:** the customer is waiting, so the order page has to be ready in 2 seconds. How does
+      the line get into the accounting system?
+    context_note: "In this example, each run of Claude takes 1.5 seconds and a call from your code 0.2 seconds."
+    choices:
+      - choice_id: own_code
+        label: "A direct API call: the shop's own code writes the line after each order"
+        consequence_markdown: >
+          **0 round trips, 0.2 of 2 seconds.** There's nothing to decide here, so Claude doesn't have to
+          run. Code also never forgets the step. It makes no difference how many people work at the shop.
+        tradeoff_note: "If the two fields change one day, a developer has to change the code."
+        risk_level: low
+        next_stage_id: stage_five_apps
+      - choice_id: narrow_tool
+        label: "A tool for Claude, `add_invoice_line`, that can do just this one thing"
+        consequence_markdown: >
+          **1 round trip, 3.2 of 2 seconds.** Too slow. Claude runs once to ask for the tool and once to
+          read the result. A narrow tool is a good idea when Claude has something to decide. Here it
+          hasn't.
+        tradeoff_note: "And some day, Claude could skip the step."
+        risk_level: high
+        next_stage_id: stage_five_apps
+      - choice_id: company_server
+        label: "An MCP server for the whole company, where Claude writes the line with a tool"
+        consequence_markdown: >
+          **1 round trip, 3.4 of 2 seconds.** Too slow. Claude still runs twice, and each call makes one
+          more stop on the way. 4,000 employees sound like a reason for a shared server, but only one
+          app writes this line.
+        tradeoff_note: "Count the apps that need the connection, not the people in the company."
+        risk_level: high
+        next_stage_id: stage_five_apps
+
+  - stage_id: stage_five_apps
+    beat_id: beat_4_hard_limit_decides
+    title: "Job 2: Paper prices for five apps"
+    prompt_markdown: >
+      Another print shop has 40 employees. Three agents, the chat on its website and a phone app all need
+      live paper stock and prices. Customers ask in their own words, so Claude decides what to look up.
+
+
+      **Hard limit:** the price system changes often, and the one developer has time to repair one
+      connection, not more. An answer may take 10 seconds. How do the five get the prices?
+    context_note: "Each run of Claude takes 1.5 seconds again, and a call from your code 0.2 seconds."
+    choices:
+      - choice_id: five_calls
+        label: "A direct API call in each app, as a tool for Claude"
+        consequence_markdown: >
+          **1 round trip, 3.2 of 10 seconds.** Fast enough. But after the next change in the price system,
+          five copies of the call are broken, and the developer has time for one. A shop can be small and
+          still have five apps.
+        tradeoff_note: "With one app, this would be the least work."
+        risk_level: high
+        next_stage_id: stage_contract
+      - choice_id: shared_program
+        label: "One CLI program that looks up the prices, for all five"
+        consequence_markdown: >
+          **1 round trip, 3.2 of 10 seconds.** It's fast, and there's one program to repair. But the phone
+          app and the website chat have no shell, so they get no prices at all.
+        tradeoff_note: "For the three agents alone, this could work, if each of them has a shell."
+        risk_level: high
+        next_stage_id: stage_contract
+      - choice_id: shared_server
+        label: "One remote MCP server that looks up the prices, for all five"
+        consequence_markdown: >
+          **1 round trip, 3.4 of 10 seconds.** That's 0.2 seconds more than a direct call, and nobody
+          notices it. All five speak MCP, so when the price system changes, the developer repairs the server,
+          and all five work again.
+        tradeoff_note: "The server is one more thing to run. If it's down, all five have no prices."
+        risk_level: low
+        next_stage_id: stage_contract
+
+  - stage_id: stage_contract
+    beat_id: beat_4_hard_limit_decides
+    title: "Job 3: 300 pages from a publisher"
+    prompt_markdown: >
+      A third print shop has 40 employees, too. A big publisher sends it a contract of 300 pages. The
+      owner wants to know which legal risks are in it. One page leads to the next, so nobody can write
+      down the steps.
+
+
+      **Hard limit:** the staff use the shop's assistant all day, so the contract must not fill its chat.
+      The owner needs the summary tomorrow at 9. Who reads the contract?
+    context_note: "It's 5 in the afternoon, so there are 16 hours left."
+    choices:
+      - choice_id: word_search
+        label: "The shop's own code: it searches the contract for 50 words such as \"penalty\""
+        consequence_markdown: >
+          **0 round trips, 2 seconds of 16 hours.** It's very fast, but nobody needs that here. The code
+          finds "penalty" 31 times and can't say which one is dangerous.
+        tradeoff_note: "What was right for Job 1 is wrong here: this job is all about judgment."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: own_chat
+        label: "The shop's assistant: it opens the contract with a tool, page by page"
+        consequence_markdown: >
+          **30 round trips, 3 minutes of 16 hours.** The summary is ready in time. But now 300 pages are
+          in the chat that the staff use. They fill the context window, and answers about paper sizes can
+          get worse.
+        tradeoff_note: "For a contract of three pages, this would be the simplest way."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: second_agent
+        label: "A second agent: it gets the contract, tools to read it, and the whole job"
+        consequence_markdown: >
+          **40 round trips, 6 minutes of 16 hours.** This is the slowest way, and it's still early. The
+          agent follows the contract from page to page in its own chat. Only the summary comes back to
+          the assistant.
+        tradeoff_note: "It costs more tokens. And it's no wall for keys: agents in one session can share the same keys."
+        risk_level: low
+        next_stage_id: null

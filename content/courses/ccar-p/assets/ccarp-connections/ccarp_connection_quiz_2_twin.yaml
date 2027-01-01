@@ -1,0 +1,62 @@
+asset_id: ccarp_connection_quiz_2_twin
+lesson_id: ccarp-pick-the-connection
+widget_kind: concept_check
+title: "Twin 2: The map that isn't there"
+check_id: chk_ccarp_connection_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_where_state_lives
+twin_of_asset_id: ccarp_connection_quiz_2
+task_statement_ids:
+  - ccarp-connection-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-basic"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is changed: here it's a command line and not an MCP server. A shell session
+  does remember its folder and its variables, as long as it's open. Ask what ends between the
+  first and the third command. Don't name the answer first.
+prompt_markdown: >-
+  An agent on a laptop prints hiking maps with a command line program. There's no server and no
+  MCP. The first command goes to the folder of the map and puts the map's number in a variable.
+  The third command reads this variable, and it answers `no map selected`. You find out that the
+  agent's app opens a new shell for each command. Which change solves this?
+options:
+  - option_id: opt_v5p8k2xg
+    label: "Save the maps in a shared database, so that each new shell can find them"
+  - option_id: opt_n4h7w3cb
+    label: "Run all commands for a map in one shell that stays open until it's printed"
+  - option_id: opt_d9s6r2mt
+    label: "Wait a few seconds after the first command of each map, until the variable is saved"
+  - option_id: opt_g2y5j8zq
+    label: "Run the first command twice, before the other commands"
+server_only:
+  correct_option_ids:
+    - opt_n4h7w3cb
+  per_option_rationales:
+    opt_v5p8k2xg: >-
+      The maps aren't lost, and the program doesn't look in a database. It reads a variable,
+      and this variable is empty in each new shell.
+    opt_n4h7w3cb: >-
+      A shell keeps its folder and its variables while it's open. With one shell for the
+      whole map, the third command finds what the first one set.
+    opt_d9s6r2mt: >-
+      A variable isn't saved anywhere. It belongs to its shell and ends with it, however
+      long you wait.
+    opt_g2y5j8zq: >-
+      Each run gets a shell of its own, and that shell closes again. The third command
+      starts in a new one, without the variable.
+  explanation_summary: >-
+    An open connection keeps nothing for you in MCP, but an open shell does keep its folder
+    and variables. So here the fix is one session for all commands. When that session ends,
+    they are gone.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-basic"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard

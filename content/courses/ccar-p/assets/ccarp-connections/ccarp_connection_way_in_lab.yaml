@@ -1,0 +1,166 @@
+asset_id: ccarp_connection_way_in_lab
+lesson_id: ccarp-pick-the-connection
+widget_kind: what_if_lab
+title: "Three ways into a bike shop's stock system"
+task_statement_ids:
+  - ccarp-connection-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-that-reach-production-systems-with-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/costs"
+    scope_constraint: standard
+tutor_notes: >
+  Three different questions are mixed in one setup: who can reach the stock, where the key is stored,
+  and what the next app costs. Let the learner find that each setting answers only some of them. The
+  first two controls are facts about the shop, the connection and the gateway are decisions. An MCP
+  server wins only because a second app is planned. For one agent and one system, a direct call is
+  less work, and on a laptop a CLI program is quick. The phone app has no shell and can speak MCP.
+  "It can" in the key line means that the key is within reach: a shell prints environment variables,
+  and a tool that opens files can read a key file. Don't name the winning settings before a run.
+lab:
+  form: guess_and_run
+  goal: "A bike shop's agent needs the numbers in the stock system. Find settings where all three lines go right."
+  controls:
+    - type: options
+      id: runtime
+      label: "Where the agent runs"
+      start: cloud
+      one_row: true
+      options:
+        - { id: laptop, label: "On a laptop, with a shell" }
+        - { id: cloud, label: "In a cloud app, without a shell" }
+    - type: options
+      id: callers
+      label: "Who needs the stock today"
+      start: one
+      one_row: true
+      options:
+        - { id: one, label: "This agent only" }
+        - { id: many, label: "Three agents and a chat app" }
+    - type: options
+      id: connection
+      label: "Connection"
+      start: cli
+      one_row: true
+      options:
+        - { id: direct, label: "Direct API call in your code" }
+        - { id: cli, label: "CLI program" }
+        - { id: mcp, label: "Remote MCP server" }
+    - type: ticks
+      id: key_place
+      joined: true
+      ticks:
+        - { id: gateway, label: "A gateway adds the key to each call", start: false }
+  guess:
+    label: "How many lines will go right?"
+    options:
+      - { id: all_three, label: "All three" }
+      - { id: some, label: "One or two" }
+      - { id: none_right, label: "None" }
+  rows:
+    - id: reach
+      title: "Today: everybody who needs the stock gets it"
+      outcomes:
+        - when: { connection: direct, callers: one }
+          right: true
+          text: "Your code calls the stock system. It needs no shell for that."
+        - when: { connection: direct, callers: many }
+          right: true
+          text: "All four get it, because you wrote the same call four times, once for each."
+        - when: { connection: cli, runtime: laptop, callers: one }
+          right: true
+          text: "The agent runs the program in the laptop's shell and reads what it prints."
+        - when: { connection: cli, runtime: laptop, callers: many }
+          right: false
+          text: "The agents on the laptop get it. The chat app has no shell, so it gets nothing."
+        - when: { connection: cli, runtime: cloud }
+          right: false
+          text: "The program doesn't even start. It needs a shell, and this cloud app has none."
+        - when: { connection: mcp, callers: one }
+          right: true
+          text: "The agent calls the server over the network. It needs no shell for that."
+        - when: { connection: mcp, callers: many }
+          right: true
+          text: "All four call the same server over the network."
+    - id: key_hidden
+      title: "The agent can't read its key"
+      outcomes:
+        - when: { gateway: true, connection: [direct, mcp] }
+          right: true
+          text: "The call leaves without a key, and the gateway adds it. There's nothing to read here."
+        - when: { gateway: true, connection: cli, runtime: laptop }
+          right: true
+          text: "The program calls without a key, and the gateway adds it. There's no key file on the laptop."
+        - when: { gateway: true, connection: cli, runtime: cloud }
+          right: true
+          text: "There's no key here. But no call ever leaves, so the gateway has nothing to do."
+        - when: { gateway: false, connection: direct, runtime: laptop }
+          right: false
+          text: "It can. The key is in an environment variable, and the command `env` prints it."
+        - when: { gateway: false, connection: direct, runtime: cloud }
+          right: false
+          text: "It can, even without a shell. The key is stored in the same app, and a tool that opens files is enough."
+        - when: { gateway: false, connection: cli }
+          right: false
+          text: "It can. CLI programs usually keep their key in a file, and a tool that opens files is enough."
+        - when: { gateway: false, connection: mcp }
+          right: false
+          text: "It can. The key of the stock system is on the server now. But the server wants a key too, and the agent has that one."
+    - id: next_app
+      title: "Next month: a phone app needs the stock too, with little new work"
+      outcomes:
+        - when: { connection: direct, callers: one }
+          right: false
+          text: "You write the call again for the phone app. From then on, you repair two copies."
+        - when: { connection: direct, callers: many }
+          right: false
+          text: "You write the call a fifth time. When the stock system changes, you repair five copies."
+        - when: { connection: cli }
+          right: false
+          text: "The program is no help, because a phone app has no shell. You build a new connection."
+        - when: { connection: mcp }
+          right: true
+          text: "The phone app speaks MCP and connects to the same server. You write no new call."
+  results:
+    - when: { connection: cli, runtime: cloud, gateway: false }
+      line: "None of the three goes right."
+      why: "The program can't start without a shell. Its key file is in the app all the same, where it helps nobody and can leak."
+    - when: { connection: cli, runtime: cloud, gateway: true }
+      line: "One of the three goes right."
+      why: "The gateway protects the key of a program that can't start. Hiding a key and reaching a system are two different things."
+    - when: { connection: cli, runtime: laptop, callers: one, gateway: false }
+      line: "One of the three goes right."
+      why: "On one laptop, a ready CLI program is the quickest way in. But its key file is beside the agent, and a phone app can't run it."
+    - when: { connection: cli, runtime: laptop, callers: one, gateway: true }
+      line: "Two of the three go right."
+      why: "For one agent on one laptop, this is quick and safe. But it works only where there's a shell, and a phone app has none."
+    - when: { connection: cli, runtime: laptop, callers: many, gateway: false }
+      line: "None of the three goes right."
+      why: "A CLI program helps only where there's a shell. The chat app and the phone app have none, and the key file is beside the agents."
+    - when: { connection: cli, runtime: laptop, callers: many, gateway: true }
+      line: "One of the three goes right."
+      why: "The key is safe. But a CLI program helps only where there's a shell, and the chat app and the phone app have none."
+    - when: { connection: direct, callers: one, gateway: false }
+      line: "One of the three goes right."
+      why: "The call works with and without a shell. But the key is stored beside the agent, and the call is written for this one agent."
+    - when: { connection: direct, callers: one, gateway: true }
+      line: "Two of the three go right."
+      why: "For one agent and one system, this is a good choice. But the call is written for this one agent, and the next app needs its own."
+    - when: { connection: direct, callers: many, gateway: false }
+      line: "One of the three goes right."
+      why: "You have four copies of the same call, and each copy needs the key. Every new app adds one more."
+    - when: { connection: direct, callers: many, gateway: true }
+      line: "Two of the three go right."
+      why: "The key is safe, but the four have nothing in common. You write and repair the same call once for each app."
+    - when: { connection: mcp, gateway: false }
+      line: "Two of the three go right."
+      why: "An MCP server makes the stock easy to reach from any app. Where the agent's own key is stored is still your decision."
+    - when: { connection: mcp, gateway: true }
+      line: "All three go right."
+      why: "One server works for every app that speaks MCP, and the gateway keeps the key away from the agent."
+      note: "You pay for this at the start, because somebody has to build and run the server. With one agent and no second app, a direct call would be less work."
