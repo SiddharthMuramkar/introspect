@@ -32,7 +32,7 @@ entries:
     lesson_title: "Move to a new model before the old one stops"
     beat_id: beat_2_compare_by_group
     step_number: 2
-    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_url: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide
 
   #make-slow-answers-faster# - id: ccarp-word-binding-constraint
   #make-slow-answers-faster#   word: "binding constraint"

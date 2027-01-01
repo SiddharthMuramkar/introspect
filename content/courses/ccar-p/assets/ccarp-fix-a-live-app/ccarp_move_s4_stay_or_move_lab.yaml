@@ -57,7 +57,7 @@ lab:
       text: "Put the move off"
       fits: "No last day is announced."
     - id: baseline_first
-      text: "Re-baseline the test first"
+      text: "Change the test and re-baseline first"
       fits: "A last day is set, the pages are good, and the test marks them wrong."
   results:
     - when: { no_end_date: start, warning_missing: start }
@@ -77,7 +77,7 @@ lab:
       why: "The shop has four months, but pages without the age warning must not go live. The test marks good pages right, so after the change it shows if the prompt works."
     - when: { no_end_date: other, warning_missing: other, wrong_marks: start }
       best: baseline_first
-      why: "The pages are good, but the score doesn't say so. Correct the test and measure again. Without a number that you can trust, you wouldn't see a problem during the move."
+      why: "The pages are good, but the score doesn't say so. Change the test and measure again. Without a number that you can trust, you wouldn't see a problem during the move."
     - when: { no_end_date: other, warning_missing: other, wrong_marks: other }
       best: move_now
       why: "The pages are good, the test shows it, and the last day is set. Start with a few users. The shop can change back only while the old model runs."

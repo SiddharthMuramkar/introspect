@@ -74,7 +74,7 @@ differences:
     domain_id: ccarp-d4
     exam_objective: ccarp-model-version-migration
     situation: "Repairing a failed migration test"
-    exam_guide_says: "Re-tune prompts, re-baseline or wait."
+    exam_guide_says: "Pin, re-tune prompts, re-baseline or defer."
     today_says: "A new model can refuse old settings with a 400 error. Then change the request."
     lesson_id: ccarp-move-to-a-new-model
     lesson_title: "Move to a new model before the old one stops"

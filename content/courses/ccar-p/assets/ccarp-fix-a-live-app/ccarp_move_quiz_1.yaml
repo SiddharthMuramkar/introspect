@@ -46,8 +46,8 @@ server_only:
       The first half is right. But 'not sooner than 1 September' is only the earliest possible
       day. The model can run longer, and no real last day is announced.
     opt_g3p5y7dj: >
-      The app names a full model ID, and such an ID stays on its model. Only a short alias can
-      move by itself, and nobody moves the app for the museum.
+      The app names a full model ID, and such an ID stays on its model. When the model stops, the
+      requests fail. They don't go to a newer model.
   explanation_summary: >
     First find the page that counts for the place where the app runs. Then look at the day: 'not
     sooner than' gives the earliest possible day, and a deprecated model has an end in sight.

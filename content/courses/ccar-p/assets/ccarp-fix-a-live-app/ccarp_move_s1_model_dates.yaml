@@ -18,8 +18,9 @@ tutor_notes: >
   The models and dates are invented. For each app, ask two questions: whose page counts for the
   place where it runs, and is the day fixed? Microsoft Foundry has no row of its own in the table,
   because it follows Anthropic's page. "Not sooner than" is no fixed day, and Anthropic gives at
-  least 60 days' notice for publicly released models, so Maple 3 can't stop in March. Don't name the
-  app before the learner answers.
+  least 60 days' notice for publicly released models, so Maple 3 can't stop before 30 April. Amazon's
+  own page says "Legacy" for a model whose end is scheduled, and Anthropic's pages say "deprecated".
+  Don't name the app before the learner answers.
 prompt_markdown: >-
   Today is 1 March. The first table shows the dates on three pages, and the second one shows four
   live apps. Each app names a full model ID. Which app has to move first? (The models and dates are
@@ -52,16 +53,16 @@ server_only:
   per_option_rationales:
     opt_b5k8r2wd: >
       20 March is the earliest day in the list for a working app, but it isn't a fixed one. Maple 3 is
-      active, and no last day is announced. Anthropic gives at least 60 days' notice, so the model
-      can't stop in March.
+      active, and no last day is announced. Anthropic gives at least 60 days' notice, so even
+      an announcement today would let Maple 3 run until 30 April.
     opt_h9t3n6qz: >
       Birch 1 is retired on Anthropic's page, but this app runs on Amazon Bedrock. Bedrock sets its
       own dates, and there the model answers until 30 June.
     opt_m4x7c2vj: >
       Microsoft Foundry has no row of its own, because it follows Anthropic's page. There, Cedar 2
       stops on 12 April. That's the first fixed day for these four apps. The app names a full model
-      ID, and such an ID stays on its model. So nobody moves the app for you. Only a short alias can
-      move by itself.
+      ID, and such an ID stays on its model. So nobody moves the app for you. A short alias can
+      move, but only to a newer version of the same model.
     opt_s6p3f9gy: >
       This app uses Cedar 2 too, but Google Cloud managed by Google sets its own dates. Here, the
       model stops on 31 May, seven weeks after 12 April.

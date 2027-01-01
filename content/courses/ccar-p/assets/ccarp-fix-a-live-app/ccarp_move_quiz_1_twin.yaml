@@ -29,7 +29,7 @@ options:
   - option_id: opt_h6v3q9tm
     label: "It needs no change, because its requests go to the newest Elm model."
   - option_id: opt_b2k7j4zf
-    label: "It has to leave Elm 2 by 1 March, or its requests fail after that."
+    label: "It has to leave Elm 2 before 1 March, or its requests fail after that."
   - option_id: opt_x9y4m6pc
     label: "It can stay on Elm 2 in March, because its last day isn't announced yet."
 server_only:

@@ -27,8 +27,9 @@ stages:
       - choice_id: ready_now
         label: "Yes, it picks the right team more often"
         consequence_markdown: >
-          The insurer moves. Two weeks later, people with broken bones wait for a call that never
-          comes. **The average was true, but it counts a lost umbrella as much as a broken leg.**
+          The insurer moves. Two weeks later, 1 of 10 claims has gone to the wrong team, and nobody
+          knows which kind. **The average was true, but it counts a lost umbrella as much as a broken
+          leg.**
         tradeoff_note: "Most customers get the right team sooner. Nobody checked who doesn't."
         risk_level: high
         next_stage_id: stage_small_group
@@ -44,7 +45,7 @@ stages:
         label: "Nobody can tell from this one number"
         consequence_markdown: >
           The insurer sorts the 400 claims by kind: luggage, canceled trips and injuries. Then it
-          counts the right answers in each group. **Two groups got better, and one got much worse.**
+          counts the right answers in each group. **Now it can see if the average hides something.**
         tradeoff_note: "Sorting takes an afternoon. It needs no new run."
         risk_level: low
         next_stage_id: stage_small_group
@@ -61,7 +62,7 @@ stages:
         consequence_markdown: >
           12 claims are too few for an exact number. But a fall from 10 to 3 is very unlikely to be
           luck. **With 10 and 9, this answer would be right.**
-        tradeoff_note: "More injury claims make the test better. The warning is already clear."
+        tradeoff_note: "More injury claims and more runs make the test better. The warning is already clear."
         risk_level: medium
         next_stage_id: stage_shaky_case
       - choice_id: not_ready

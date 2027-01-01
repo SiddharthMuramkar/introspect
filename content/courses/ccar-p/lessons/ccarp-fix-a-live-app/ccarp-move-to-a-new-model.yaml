@@ -58,14 +58,16 @@ teaching_beats:
   - beat_id: beat_1_read_model_dates
     title: "Model States, Last Days and Who Sets Them"
     target_concept: >
-      A model is active, then deprecated, then retired. A deprecated model still answers. Requests to
-      a retired one fail; on the Claude API the error is 404 `not_found_error`. "Not sooner than" is
-      the earliest possible day, not an announced one, and for publicly released models Anthropic
+      A model is active, then deprecated, then retired. (Anthropic's page also defines a state
+      "legacy": no more updates, and perhaps deprecated later.) A deprecated model still answers. It
+      stops on its retirement date, so finish the move before that day. Requests to a retired model
+      fail; on the Claude API the error is 404 `not_found_error`. "Not sooner than" is the earliest possible day, not an announced one, and for publicly released models Anthropic
       gives at least 60 days' notice. Anthropic's dates apply to the Claude API, Claude Platform on
       AWS, Microsoft Foundry and Google Cloud managed by Anthropic. Amazon Bedrock and Google Cloud
       managed by Google set their own dates. Every full model ID is already pinned. Only the short
-      aliases of Claude 4.5 models on the Claude API can move. If an exam question offers to pin the
-      model, it most likely means: stay on the current exact version.
+      aliases of Claude 4.5 models on the Claude API can move, and only to a newer dated version of the
+      same model. An alias never leads to the next model, and it stops together with its model. If an
+      exam question offers to pin the model, it most likely means: stay on the current exact version.
     exam_traps:
       - "Reading 'not sooner than' as an announced last day"
       - "Thinking that a deprecated model no longer answers"
@@ -83,15 +85,15 @@ teaching_beats:
     learner:
       title: "Read the dates of a model"
       explain: |
-        Every model stops one day. Anthropic's page of model dates gives each one a state:
+        No model runs forever. Anthropic's page of model dates gives each one a state:
 
-        - **Active:** fully supported. "Not sooner than 1 June" is the earliest possible last day. No real one is announced.
+        - **Active:** fully supported. "Not sooner than 1 June" is the earliest possible last day (retirement date). The real one isn't announced yet.
         - **Deprecated:** still running, but with an end in sight.
         - **Retired:** switched off. Each request fails.
 
         The Claude API and Microsoft Foundry follow this page. Amazon Bedrock and Google Cloud managed by Google set their own dates.
 
-        Until the last day, you can **pin** your model: name the exact version, so that the model doesn't change by itself. Every full model ID does that. On the Claude API, a short name (alias) such as `claude-haiku-4-5` can move to a newer version.
+        You can **pin** a model: name its exact version (full ID), so that it doesn't change by itself. On the Claude API, only Claude 4.5 models have a second, short name (alias): `claude-haiku-4-5` can move to a newer Haiku 4.5, never to Haiku 5.5.
       try_it: "Read both tables. Then pick the app that has to move first."
       opener: "Look at the last column of the first table. Which of these days are fixed?"
       starters:
@@ -108,7 +110,9 @@ teaching_beats:
       gives no exact number, but a very large fall in it is still a warning. Each case has its own
       success rate, so run it several times on both models. A case that passes equally rarely on
       both was shaky before, and the new model isn't the cause. Small differences can also appear
-      under the same model ID, because the systems around the model change.
+      under the same model ID, because the systems around the model change. Comparing groups is this
+      Course's own advice. The article on evals says to run several trials, without a fixed number, and
+      to read some of the replies before you trust a score.
     exam_traps:
       - "Moving because the average went up"
       - "Ignoring a large fall because the group is small"
@@ -174,7 +178,7 @@ teaching_beats:
 
         If the test is out of date, correct it and **re-baseline**: measure again and use the new numbers for comparison.
 
-        Token numbers need this too. The same text counts about 30% more tokens on Claude Haiku 5.5 than on Claude Haiku 4.5, so a reply reaches an old `max_tokens` limit sooner.
+        Measure token counts again too. The same text counts about 30% more tokens on Claude Haiku 5.5 than on Claude Haiku 4.5, so old cost estimates don't fit any more.
       try_it: "Guess how many groups will be repaired, and click **Run**. Then change one repair and run again."
       opener: "Take one group and picture one failed case. Where would you look first: the request, the prompt or the test?"
       starters:
@@ -185,13 +189,15 @@ teaching_beats:
   - beat_id: beat_4_stay_repair_or_move
     title: "Time Left and Test Results Decide Together"
     target_concept: >
-      Four responses fit a new model: put the move off, change the prompt first, re-baseline the test
-      first, or move now in small steps. Putting it off is sound only while no last day forces the
+      Four responses fit a new model: put the move off, change the prompt first, change the test and
+      re-baseline first, or move now in small steps. Putting it off is sound only while no last day forces the
       move. With a last day set, a real fault in the replies comes before a new baseline, because a
       baseline that is measured now would count the fault as normal. An even newer model changes
       nothing until it has passed the same cases. Staying on the exact model buys time, and that time
       ends on the day the model stops. Going back also works only until that day. The docs push
-      towards an early move to the recommended replacement. Don't name the deciding sentence or the
+      towards an early move to the recommended replacement, and they say that deprecated models are
+      likely to be less reliable than active ones. Sending a few users first is this Course's own
+      advice, and the docs don't say how long a move takes. Don't name the deciding sentence or the
       order of the facts before the learner has played the rounds.
     exam_traps:
       - "Putting the move off although a last day is set"
@@ -212,11 +218,11 @@ teaching_beats:
       explain: |
         Your app names the exact model, so it stays on that model while you prepare. This buys time, and the time ends on the model's last day.
 
-        Two things decide what you do now: the time left, and what your saved cases show. You have four answers:
+        You have four answers:
 
         - put the move off,
         - change the prompt first,
-        - re-baseline the test first,
+        - change the test and re-baseline first,
         - move now in small steps.
 
         **Small steps** means that a few users get the new model first. You watch their replies, and then you send more users. If the replies go wrong, you change back to the old model ID. That works only while the old model still runs.

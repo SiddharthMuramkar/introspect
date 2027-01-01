@@ -19,9 +19,10 @@ tutor_notes: >
   twin, the ads really lack something, and the test is right to complain.
 prompt_markdown: >-
   A job site's app writes job ads. Its current model stops in three months. The team ran 200 saved
-  cases on the new model, and 30 fail. The team reads the 30 ads, and every fact in them is right.
-  But the test looks for the heading 'Your tasks', and the new model writes 'What you will do'. No
-  customer and no other program needs the old heading. What should the team do first?
+  cases on the new model, and 30 fail. The team reads the 30 ads. Every fact is right, and
+  nothing is missing. But the test looks for the heading 'Your tasks', and the new model writes
+  'What you will do'. No customer and no other program needs the old heading. What should the team
+  do first?
 options:
   - option_id: opt_y2g7m9wd
     label: "Tell Claude in the prompt what an ad must contain, and run all cases again"
@@ -36,8 +37,8 @@ server_only:
     - opt_p6t4k3xh
   per_option_rationales:
     opt_y2g7m9wd: >
-      This would bring the old heading back, and the score would go up. But no customer needs that
-      heading, and the test would still reject the next good ad with other words.
+      Nothing is missing from the ads, so Claude needs no new instructions. Even with the old heading
+      in the prompt, the test would still reject the next good ad with other words.
     opt_p6t4k3xh: >
       The ads are right, and only the mark is wrong. After the correction, the team measures
       again. Then it has numbers that it can trust for the move.
