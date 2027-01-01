@@ -18,8 +18,8 @@ tutor_notes: >
 prompt_markdown: >-
   An animal clinic's app calls Claude's API through a gateway, which passes on all fields. Claude uses
   the clinic's own MCP server through the MCP connector. In a test, the gateway sent the requests to
-  Amazon Bedrock. Questions that need no tools got good answers from the right model. But the tools of
-  the MCP server never worked there. What repairs the cause?
+  Amazon Bedrock. Requests without tools got good answers from the right model. But requests that need
+  the tools of the MCP server never worked there. What repairs the cause?
 options:
   - option_id: opt_p5t8w3jb
     label: "Let the gateway pass on all fields that it doesn't know"

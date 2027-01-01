@@ -13,14 +13,14 @@ source_refs:
     ref_value: "platform/claude-models-on-google-cloud-google-managed"
     scope_constraint: standard
 tutor_notes: >
-  The deciding facts have changed: the whole address for the EU fails, the letters must stay in the
-  EU, and the second platform has no contract yet. So each other place is closed, and the bank gives
-  less and says so.
+  The deciding facts have changed: all models fail in each region of the EU, the letters must stay in
+  the EU, and the second platform has no contract yet. So each other place is closed, and the bank
+  gives less and says so.
 prompt_markdown: >-
-  A bank's app writes letters with Claude on Google Cloud, at the address for the EU. Today all models
-  at this address fail, but other regions of the platform work. No limit is full. The letters must be
-  processed in the EU. The bank talks with a second platform, but nothing is signed. What should the
-  bank do today?
+  A bank's app writes letters with Claude on Google Cloud, at the address for the EU. Today all Claude
+  models there fail, in each region of the EU. Outside the EU, the platform works. No limit is full.
+  The letters must be processed in the EU. The bank talks with a second platform, but nothing is
+  signed. What should the bank do today?
 options:
   - option_id: opt_e5k9v3rw
     label: "Send the rest of the requests to the second platform"
@@ -37,11 +37,11 @@ server_only:
     opt_e5k9v3rw: >
       Without a contract, the bank must not send its letters there, and it has no login.
     opt_t8c2n6jh: >
-      The other regions work, but then the letters could be processed outside the EU. That isn't
+      The regions outside the EU work, but then the letters could be processed there. That isn't
       allowed.
     opt_w7q4z9mf: >
-      All models at the address for the EU fail. Another model there shares the failure, and another
-      address is closed for these letters.
+      All models fail in each region of the EU, so another model there shares the failure. And the
+      letters must not leave the EU.
     opt_b3x6d8gy: >
       Every other place shares the failure or isn't allowed today. So the bank can, for example, send a
       short standard letter and say when the full one follows.
