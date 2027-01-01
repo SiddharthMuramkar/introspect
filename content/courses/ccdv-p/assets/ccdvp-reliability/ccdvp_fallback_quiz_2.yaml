@@ -12,17 +12,20 @@ source_refs:
     ref_value: "platform/rate-limits"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/claude-models-on-google-cloud-google-managed"
+    ref_value: "platform/claude-in-amazon-bedrock"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact is the 429 on Claude's API. All its regions share the limit, and the bank wants one
-  model for all letters, so just the other platform doesn't need the part that is full.
+  Two facts decide: one model's limit is full, and just Anthropic may process the letters. All
+  regions of Claude's API share the full limit, and Amazon Bedrock belongs to another company. The
+  second model has a limit of its own. That isn't true for each pair of models: Claude Opus 5.6 and
+  Claude Opus 5.5 share one. So the bank looked it up in the Claude Console.
 prompt_markdown: >-
   A bank's app writes letters through Claude's API, with the region set to the US. Today there are many
-  more letters than usual, and many requests get a 429, because the bank's limit for input tokens per
-  minute is full. The letters may be processed in any country, but the same model must write all of
-  them. The bank also has a contract with Google Cloud, and the request was tested with this model
-  there. What gets all of today's letters out?
+  more letters than usual, and many requests get a 429, because this model's limit for input tokens per
+  minute is full. The bank has also tested a second Claude model for its letters. In the Claude
+  Console, this second model's own limit is almost unused. Anthropic may process the letters in any
+  country, but no other company may do that. For other work, the bank has a contract for Amazon
+  Bedrock. What gets all of today's letters out?
 options:
   - option_id: opt_n4w8c2kt
     label: "Let the requests run in all regions of the same platform"
@@ -34,27 +37,28 @@ options:
     label: "Offer a simpler service for now and tell people why"
 server_only:
   correct_option_ids:
-    - opt_q6m3j8vz
+    - opt_h9r5x7bq
   per_option_rationales:
     opt_n4w8c2kt: >
-      All regions of Claude's API share the bank's rate limits. The limit is full, so it's full for
-      each region.
+      All regions of Claude's API share this model's limit. It's full, so it's full for each region.
     opt_h9r5x7bq: >
-      Another model can have a limit of its own, but the bank wants the same model for all letters.
+      The second model has a limit of its own, the bank has tested it, and the letters stay with
+      Anthropic. The app should move the letters over little by little, because a sudden jump can also
+      give a 429.
     opt_q6m3j8vz: >
-      Google Cloud has limits of its own, so it doesn't share the part that is full. The contract is
-      there, and the request was tested.
+      Amazon Bedrock has limits of its own, but it runs on Amazon's computers. So another company would
+      process the letters, and the bank doesn't allow that.
     opt_x2g7t4pd: >
-      That's honest when every other way is closed. But here the second platform is ready, and it can
-      write the letters today.
+      That's honest when every other way is closed. But here the second model is ready, and it can write
+      the letters today.
   explanation_summary: >
     Ask what the fallback has in common with the place that failed. All regions of Claude's API share
-    one limit. Another platform has its own, if you have a contract and your request works there.
+    one limit, but this second model has its own. Then ask if your data may go there. Another platform
+    can mean another company.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/rate-limits#limits-by-model-and-tier"
       scope_constraint: standard
-    # The page's short "Rate limits" section is stored with the section before it.
-    - ref_type: section_key
-      ref_value: "platform/claude-models-on-google-cloud-google-managed#context-window"
+    - ref_type: doc_slug
+      ref_value: "platform/claude-in-amazon-bedrock"
       scope_constraint: standard

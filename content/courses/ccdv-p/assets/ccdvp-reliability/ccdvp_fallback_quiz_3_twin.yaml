@@ -23,26 +23,26 @@ prompt_markdown: >-
 options:
   - option_id: opt_p5t8w3jb
     label: "Let the gateway pass on all fields that it doesn't know"
-  - option_id: opt_y2n6k9hz
-    label: "Let the app's own code call the clinic's MCP server"
   - option_id: opt_c7d4q8xs
-    label: "Let the gateway send Bedrock its own form of the model ID"
+    label: "Let the app's own code send the platform's form of the model ID"
+  - option_id: opt_y2n6k9hz
+    label: "Let the app's own code call the tools that Claude asks for"
   - option_id: opt_m3g9v5rf
-    label: "Open the MCP server for calls from Bedrock"
+    label: "Let the gateway add the platform's own login to each request"
 server_only:
   correct_option_ids:
     - opt_y2n6k9hz
   per_option_rationales:
     opt_p5t8w3jb: >
       It does that already. Nothing gets lost on the way, but the feature is missing at the other end.
-    opt_y2n6k9hz: >
-      Bedrock has no MCP connector, so nothing there calls the server. Bedrock does support tools that
-      the app's own code runs.
     opt_c7d4q8xs: >
       The right model answered, so Bedrock knows the ID that it gets.
+    opt_y2n6k9hz: >
+      Bedrock has no MCP connector, so nothing there calls the clinic's server. Bedrock does support
+      tools that the app's own code runs. So the code calls the server and sends Claude the result.
     opt_m3g9v5rf: >
-      That would help if something at Bedrock called the server. But without an MCP connector, no call
-      comes from there.
+      That helps when no request gets into the platform. But here the requests without tools got good
+      answers, so the login works.
   explanation_summary: >
     First ask if something gets lost on the way, then if the platform has the feature at all. A
     gateway can pass everything on, but it can't add a feature that the platform doesn't have.

@@ -16,7 +16,7 @@ source_refs:
     ref_value: "platform/server-side-fallback"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact has changed: the failure is the same, but now Claude Code sends the requests, not
+  The deciding facts have changed: now the model is overloaded, and Claude Code sends the requests, not
   the app. Claude Code has its own list, and it reacts to an overload. It wouldn't react to a 429.
 prompt_markdown: >-
   A language school lets Claude Code test its homework app every night, when nobody is there. Last
