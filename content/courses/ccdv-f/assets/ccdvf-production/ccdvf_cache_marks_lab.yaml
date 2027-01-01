@@ -56,7 +56,7 @@ lab:
           text: "Reused: 0. Saved: 6,000. Normal price: 4,100. The rules are saved for later."
     - id: same_customer
       title: "2. The same customer asks again"
-      detail: "Contract A again, with a new question."
+      detail: "Contract A again, with a new question. The old question isn't sent again."
       outcomes:
         - when: { mark_rules: false, mark_contract: false, mark_question: false }
           right: false

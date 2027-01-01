@@ -35,7 +35,7 @@ server_only:
     opt_z5m8d3kv: "Text after the mark can change each time. It has no effect on what comes before the mark."
     opt_f9q2t6wj: "Claude Opus 5.6 needs at least 512 tokens before the mark. With 300, Claude answers normally and saves nothing, without an error."
     opt_c7x4n8rb: "Questions come in every few seconds, and saved text lasts five minutes. Also, `cache_creation_input_tokens` would show that something was saved."
-    opt_j3h9p5gs: "Then Claude would save the text again each time, and `cache_creation_input_tokens` would be about 300. Here, nothing is saved at all."
+    opt_j3h9p5gs: "With a changing value in a long text, Claude would save it again each time, and `cache_creation_input_tokens` wouldn't be 0. These 300 tokens are too few to be saved at all, changed or not."
   explanation_summary: >-
     Both numbers are 0, so Claude never saved anything. Each model needs a minimum length before
     the mark: 512 tokens on Claude Opus 5.6. The API doesn't send an error for shorter text, so
