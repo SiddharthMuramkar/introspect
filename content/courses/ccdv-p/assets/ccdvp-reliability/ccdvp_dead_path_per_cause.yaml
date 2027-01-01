@@ -27,13 +27,18 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Don't name the winning rules before the learner reaches the goal. While the code checks only the
-  HTTP status, the rules for stop_reason never run, so changing them changes nothing. Say that if the
-  learner is stuck. The spend cap of the tier returns a 429 with the code enforced_spend_limit_reached
-  and no retry-after. A spend limit that the organization sets itself returns a 400 instead. The last
-  row isn't a refusal: Claude said no in its own words, so the API's fallback doesn't run either.
-  Better wording of the prompt or a tool can help there. When a traveler has a wish that the app can't
-  fulfill, a person has to take over. Making the history shorter when the window is full is general
-  practice: the page on stop reasons says only that the reply was cut off and must be treated so.
+  HTTP status, the rules for stop_reason never run, so changing them changes nothing. Say that if
+  the learner is stuck. The spend cap of the tier returns a 429 with the code
+  enforced_spend_limit_reached and no retry-after. A spend limit that the organization sets itself
+  returns a 400 instead. Most other 429s are rate limits: there, it is right to wait as long as
+  retry-after says. The SDK's own retries come on top of the 5 tries in this lab, and Step 2 counts
+  them. An API error in the middle of a stream also comes after a status 200, but as an error event,
+  not as a stop_reason. A refusal with the category reasoning_extraction in stop_details needs a
+  different prompt, not another model. The last row isn't a refusal: Claude said no in its own
+  words, so the API's fallback doesn't run either. Better wording of the prompt or a tool can help
+  there. When a traveler has a wish that the app can't fulfill, a person has to take over. For long
+  chats, Anthropic recommends server-side compaction, which makes the history shorter. The page on
+  stop reasons says only that a reply from a full window was cut off and must be treated so.
 lab:
   form: guess_and_run
   goal: "Give each of the four cases an ending that fits its cause."
@@ -79,10 +84,10 @@ lab:
       outcomes:
         - when: { after_429: wait_longer }
           right: false
-          text: "5 tries, 5 errors. The traveler waits more than a minute for nothing."
+          text: "All 5 tries fail, and the traveler waits for nothing."
         - when: { after_429: read_code }
           right: true
-          text: "1 call. The code names the spend cap, so your code stops and tells the team."
+          text: "Your code finds the spend cap in the error. It doesn't try again, and it tells the team."
     - id: full_window
       title: "Status 200: the answer in a very long chat is cut off"
       outcomes:
@@ -109,16 +114,16 @@ lab:
           text: "Half an answer stays on the page, and a stopped reply books a hotel."
         - when: { checks: status_and_reason, after_refusal: drop_reply }
           right: true
-          text: "The text goes, no hotel is booked, and another model answers the traveler."
+          text: "The text goes, no hotel is booked, and a model with other safety checks answers."
     - id: polite_no
       title: "Status 200: Claude writes that it can't change a plane ticket"
       outcomes:
         - when: { checks: status_only }
           right: false
-          text: "Your log shows a 200, the same as for the refusal. Nobody can tell them apart."
+          text: "Your log shows the same 200 as for the refusal, so the team looks for the wrong cause."
         - when: { checks: status_and_reason }
           right: true
-          text: "`end_turn`: no safety check stopped it. The traveler reads Claude's answer."
+          text: "`end_turn`: no safety check stopped it, so the team looks at the prompt and the tools."
   results:
     - when: { checks: status_only, spend_cap: false }
       line: "None of the four ends well."
@@ -147,4 +152,4 @@ lab:
     - when: { checks: status_and_reason, spend_cap: true, full_window: true, refused: true }
       line: "All four end well."
       why: "Each cause has its own path."
-      note: "Two more habits: count refusals apart from outages, and take a refused question out of the history before the first model sees it again. If Claude often says no in normal words, improve the prompt or offer a person."
+      note: "Two more habits: count refusals apart from outages, and take a refused question out of the history before the first model sees it again. If Claude often says no in normal words, improve the prompt or the tools, or offer a person."

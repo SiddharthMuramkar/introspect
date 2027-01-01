@@ -61,7 +61,7 @@ teaching_beats:
   - beat_id: beat_1_path_per_cause
     title: "Spend cap, full context window, refusal and polite decline"
     target_concept: >
-      The HTTP status alone misses many failures. A spend-cap 429 doesn't clear with retries. A full
+      The HTTP status alone misses some failures. A spend-cap 429 doesn't clear with retries. A full
       context window and a refusal both arrive with status 200, and only stop_reason shows them. A
       reply that says no in normal words ends with end_turn and is no refusal. Nothing from a refused
       reply may be used, and refusals are counted apart from outages.
@@ -80,7 +80,7 @@ teaching_beats:
     learner:
       title: "Give each cause its own path"
       explain: |
-        You know how to treat an API error. But in a live app, many failures arrive with HTTP status 200, and only `stop_reason` shows the cause:
+        You know how to treat an API error. But in a live app, some failures arrive with HTTP status 200. Two of them show only in `stop_reason`:
 
         - `model_context_window_exceeded`: Claude stopped because the context window was full, a **context-window stop**.
         - `refusal`: a safety check stopped the reply. In a stream, this can come late, after some text or even a whole tool call.
@@ -94,7 +94,7 @@ teaching_beats:
       opener: "Pick your guess and click **Run** with the starting rules. Which cases end badly, and what do they have in common?"
       starters:
         - "Where does `stop_reason` arrive in a stream?"
-        - "What is in `stop_details`?"
+        - "How do I find out why a reply was refused?"
         - "When does our spend cap start again?"
 
   - beat_id: beat_2_count_real_calls
@@ -128,7 +128,7 @@ teaching_beats:
 
         None of them knows about the others.
 
-        The waits matter, too. With **exponential backoff**, each wait is longer than the last. Jitter adds a little chance to it, so that many jobs don't all come back at the same moment.
+        The waits matter, too. With **exponential backoff**, each wait is longer than the last. Jitter adds a small random extra time, so that many jobs don't all come back at the same moment.
       try_it: "Read the queue job. Count the calls for one email, pick the change that fits and click Check answer."
       opener: "Read the job and count the calls for one email. Which three numbers did you use?"
       starters:
@@ -157,15 +157,15 @@ teaching_beats:
     learner:
       title: "Cut off calls until the service recovers"
       explain: |
-        A retry rule looks at one request. But in an outage, every guest starts a new one, and each one waits and fails.
+        In an outage, each guest starts a new request, waits and fails.
 
-        A **circuit breaker** is a switch that all requests share. It counts failures for everybody, and it has three states:
+        A **circuit breaker** is a switch that all requests share. It counts everybody's failures and has three states:
 
         - **Closed**: calls go through.
         - **Open**: nobody calls. People get another answer at once, and their questions wait.
-        - **Half open**: after some time, the breaker tests if the service is back.
+        - **Half open**: after a time, here 2 minutes, it tests if the service is back.
 
-        Below is one evening of a cinema's chat. At 19:00, one call gets a short 529. At 19:30, one guest gets five refusals in a row. From 20:00 to 20:10, every call gets a 529.
+        Below is one evening of a cinema's chat (invented numbers). A guest asks every 10 seconds, and each question gets up to 4 tries (the SDK's retries are off). At 19:00, one call gets a 529. At 19:30, one guest gets five refusals in a row. From 20:00 to 20:10, every call gets a 529.
       try_it: "Pick your guess and click **Run**. Then change the breaker until all four rows go well."
       opener: "Pick your guess and click **Run** with the starting settings. What happens to a guest who asks at 20:05?"
       starters:
@@ -201,7 +201,7 @@ teaching_beats:
         2. Which work can wait, and until when?
         3. What do people have to know?
 
-        At the cinema, people come to book seats. Claude does two other jobs there: it writes a film tip for each guest, and it answers complaint letters. Now Claude is down, and nobody knows for how long.
+        At the cinema, people come to book seats. Besides the chat, Claude does two jobs there: it writes a film tip for each guest, and it answers complaint letters. Now Claude is down, and nobody knows for how long.
       try_it: "Decide for the cinema, one step after the other. After each choice, read what it costs."
       opener: "Make the first decision for the booking page. Which part of that page needs Claude?"
       starters:

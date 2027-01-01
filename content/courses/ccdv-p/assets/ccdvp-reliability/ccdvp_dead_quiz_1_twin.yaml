@@ -1,7 +1,7 @@
 asset_id: ccdvp_dead_quiz_1_twin
 lesson_id: ccdvp-stop-calling-a-dead-service
 widget_kind: concept_check
-title: "Twin 1: Roses for the flower shop"
+title: "Twin 1: Old weapons at the museum"
 check_id: chk_ccdvp_dead_quiz_1_twin
 check_kind: single_choice
 covers_beat_id: beat_1_path_per_cause
@@ -11,50 +11,51 @@ task_statement_ids:
   - ccdvp-runtime-guardrail-systems
 source_refs:
   - ref_type: doc_slug
-    ref_value: "platform/handling-stop-reasons"
-    scope_constraint: standard
-  - ref_type: doc_slug
     ref_value: "platform/refusals-and-fallback-responses"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
 tutor_notes: >
-  The deciding fact has changed: this reply ends with stop_reason tool_use, so the tool call is
-  the normal next step.
+  The deciding fact has changed: these replies end with stop_reason refusal, so a safety
+  check stopped them.
 prompt_markdown: >-
-  A flower shop streams Claude's replies. One reply brings two sentences and a complete `tool_use`
-  block for the tool `order_roses`. Then the stream ends with `stop_reason: "tool_use"`. The HTTP
-  status is 200. What should the code do next?
+  A museum's chat answers questions from visitors. Some harmless questions about old weapons
+  stop after a few words, even as the first question in a chat. The log shows status 200 and
+  `stop_reason: "refusal"` each time. What helps these visitors?
 options:
   - option_id: opt_v8f2k6s4
-    label: "Remove the two sentences and the tool call, and ask a fallback model"
-  - option_id: opt_p3j7t5x9
-    label: "Wait a few seconds, and then send the same request to the same model"
+    label: "Shorten the history before each question"
   - option_id: opt_c6m4h8w2
-    label: "Keep the two sentences, and ask the same model to go on from there"
+    label: "Give Claude the tool or the data that it lacks"
+  - option_id: opt_p3j7t5x9
+    label: "Wait a little longer each time before a new attempt"
   - option_id: opt_y9q5r3n7
-    label: "Run the tool and send its result back, so that Claude can go on"
+    label: "Send each of these questions to another model"
 server_only:
   correct_option_ids:
     - opt_y9q5r3n7
   per_option_rationales:
     opt_v8f2k6s4: >
-      This is right after a refusal. Here, no safety check stopped the reply. Claude just
-      waits for the result of its tool.
-    opt_p3j7t5x9: >
-      Nothing failed here, so there is nothing to wait for. Claude has done its part, and now
-      your code has to run the tool.
+      This helps when the context window is full. Then the `stop_reason` is
+      `model_context_window_exceeded`. And a first question has no history.
     opt_c6m4h8w2: >
-      Claude can't go on without the result of its tool. Nobody has ordered the roses yet, and Claude
-      waits for your code to do it.
+      This is right when Claude says no in its own words, with `end_turn`. Here, a safety
+      check stopped the reply, and a new tool doesn't change that.
+    opt_p3j7t5x9: >
+      Waiting helps when the service is busy. Here, it works, and the same model usually
+      refuses the same question again.
     opt_y9q5r3n7: >
-      `stop_reason: "tool_use"` means that Claude asks for the tool and waits for its result.
-      With the result, it can finish the reply.
+      Each model has its own safety checks, so another one can often answer. Throw the few
+      words of the first reply away.
   explanation_summary: >
-    The `stop_reason` decides, not the look of the block. With `tool_use`, your code runs the
-    tool and sends the result back. With `refusal`, the same block must not run.
+    A `refusal` comes from a safety check. Use nothing from that reply, also no tool call.
+    Then ask another model, or change the question. A polite no with `end_turn` needs a
+    better prompt or a tool.
   grading_source_refs:
     - ref_type: doc_slug
-      ref_value: "platform/handling-stop-reasons"
+      ref_value: "platform/refusals-and-fallback-responses"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "platform/refusals-and-fallback-responses"
+      ref_value: "platform/refusals-and-fallback"
       scope_constraint: standard

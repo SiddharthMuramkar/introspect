@@ -14,16 +14,21 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/refusals-and-fallback"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
 tutor_notes: >
   Don't name the winning settings before the learner reaches the goal. All numbers are invented. How
-  they come about: one guest asks every 10 seconds, so 60 guests ask in the ten minutes. Each guest's
-  question gets 4 tries with waits of 5, 10 and 20 seconds, and the SDK's own retries are off. Without
-  a breaker, that makes about 240 failed calls. The breaker stays open for 2 minutes, then it tests,
-  so 4 tests fall into the outage. If each test sends all waiting questions, about 130 calls fail in
-  all. The AWS page describes a threshold, the open state and a test from time to time. It doesn't use
-  the words "half open". A single test before the rest, and letting the others follow step by step, is
-  general practice: many callers at once can push a service down that has just come back, also because
-  its caches are empty then. A good number of failures depends on the app.
+  they come about: one guest asks every 10 seconds, so 60 guests ask in the ten minutes. Each
+  guest's question gets 4 tries with waits of 5, 10 and 20 seconds, and the SDK's own retries are
+  off. Without a breaker, that makes about 240 failed calls. The breaker stays open for 2 minutes,
+  then it tests, so 4 tests fall into the outage, and the fifth at 20:10 works. If each test sends
+  all waiting questions, about 130 calls fail in all. The AWS page describes a threshold, the open
+  state and a test from time to time. It doesn't use the words "half open". A single test before the
+  rest, and letting the others follow step by step, is general practice: short bursts can go over
+  the rate limit, and many callers at once can push a service down that has just come back. The
+  saved answers are texts that Claude wrote earlier that evening, so they can be out of date. A good
+  number of failures depends on the app.
 lab:
   form: guess_and_run
   goal: "In the outage: few failed calls, no long wait, an honest page. At any other time: an open chat."
@@ -54,8 +59,8 @@ lab:
       start: error_page
       options:
         - { id: error_page, label: "An error page" }
-        - { id: saved_list, label: "The saved film list" }
-        - { id: saved_with_time, label: "That list and its time" }
+        - { id: saved_answers, label: "Saved answers from today" }
+        - { id: saved_with_time, label: "Those answers and their time" }
   guess:
     label: "What do you think will happen?"
     options:
@@ -71,19 +76,19 @@ lab:
           text: "About 240: 60 guests ask, and nearly all of them use up their 4 tries."
         - when: { opens_after: [one, five], test_with: all_waiting }
           right: false
-          text: "About 130. Each test sends all waiting questions, and all of them fail."
+          text: "About 130. Each test sends all waiting questions, about 50 of them at 20:08."
         - when: { opens_after: one, test_with: one_waiting }
           right: true
-          text: "5: one before the breaker opens, then 4 tests."
+          text: "5: one before the breaker opens, then tests at 20:02, 20:04, 20:06 and 20:08."
         - when: { opens_after: five, test_with: one_waiting }
           right: true
-          text: "9: five before the breaker opens, then 4 tests."
+          text: "9: five before the breaker opens, then tests at 20:02, 20:04, 20:06 and 20:08."
     - id: guest_wait
       title: "How long guests wait in the outage"
       outcomes:
         - when: { opens_after: never }
           right: false
-          text: "Most guests wait 35 seconds between their 4 tries, and then get an error."
+          text: "Most guests wait 35 seconds (5 + 10 + 20) for their 4 tries, and then get an error."
         - when: { opens_after: one }
           right: true
           text: "No wait. The breaker opens at the first 529, and the page answers at once."
@@ -98,20 +103,23 @@ lab:
           text: "A loading sign, then an error. The breaker never opens, so no page comes."
         - when: { opens_after: [one, five], open_page: error_page }
           right: false
-          text: "An error page. Guests leave, although the cinema has a list that could help."
-        - when: { opens_after: [one, five], open_page: saved_list }
+          text: "An error page. Guests leave, although the saved answers could help many of them."
+        - when: { opens_after: [one, five], open_page: saved_answers }
           right: false
-          text: "A list from 18:00 that looks new. Some guests choose a film that is sold out."
+          text: "Answers from 18:00 that look new. Some guests come for a film that is sold out by now."
         - when: { opens_after: [one, five], open_page: saved_with_time }
           right: true
-          text: "\"Films and free seats at 18:00.\" Guests know that seats can be gone by now."
+          text: "\"Answers from 18:00.\" Guests know that a film can be sold out by now."
     - id: other_times
       title: "The chat before and after the outage"
       outcomes:
         - when: { opens_after: never }
           right: true
           text: "Open. Nothing shuts it by mistake, and after 20:10 the answers come back."
-        - when: { opens_after: one }
+        - when: { opens_after: one, count_refusals: true }
+          right: false
+          text: "One 529 at 19:00 shuts it for 2 minutes, and so does the first refusal at 19:30."
+        - when: { opens_after: one, count_refusals: false }
           right: false
           text: "The single 529 at 19:00 shuts it for 2 minutes. The next call would have worked."
         - when: { opens_after: five, count_refusals: true }
@@ -119,7 +127,7 @@ lab:
           text: "The five refusals at 19:30 shut it for 2 minutes, although Claude works."
         - when: { opens_after: five, count_refusals: false, test_with: all_waiting }
           right: false
-          text: "After 20:10, 60 questions go out at once. Claude is too busy, and the chat shuts."
+          text: "After 20:10, 60 questions go out at once. Many get a 429 (rate limit), so the chat shuts."
         - when: { opens_after: five, count_refusals: false, test_with: one_waiting }
           right: true
           text: "After 20:10, one question works. The others follow step by step, and the chat is open."
@@ -134,16 +142,16 @@ lab:
         - { opens_after: one, failed_calls: true, shown_page: false }
         - { opens_after: one, failed_calls: false, shown_page: true }
       line: "Two of four go well."
-      why: "The breaker reacts fast. But one error alone is no outage: short 529s come and go on any normal day."
+      why: "The breaker reacts fast. But one error alone is no outage: single 529s come and go on a normal day."
     - when: { opens_after: one, failed_calls: true, shown_page: true }
       line: "Three of four go well."
-      why: "In the outage, all is well. But one error alone is no outage: short 529s come and go on any normal day."
+      why: "In the outage, all is well. But one error alone is no outage: single 529s come and go on a normal day."
     - when: { opens_after: five, test_with: all_waiting, shown_page: false }
       line: "One of four goes well."
-      why: "The breaker opens in time. But a service that is weak or has just come back can't take all guests at the same moment."
+      why: "The breaker opens in time. But its tests send all waiting questions at the same moment: first into the outage, and later over your rate limit."
     - when: { opens_after: five, test_with: all_waiting, shown_page: true }
       line: "Two of four go well."
-      why: "The breaker opens in time, and the page is honest. But a service that is weak or has just come back can't take all guests at the same moment."
+      why: "The breaker opens in time, and the page is honest. But its tests send all waiting questions at the same moment: first into the outage, and later over your rate limit."
     - when: { opens_after: five, test_with: one_waiting, shown_page: false, other_times: false }
       line: "Two of four go well."
       why: "The breaker opens in time and tests with care. Look at what it counts, and at what guests read."

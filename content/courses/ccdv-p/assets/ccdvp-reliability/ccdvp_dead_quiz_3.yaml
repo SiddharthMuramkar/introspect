@@ -1,7 +1,7 @@
 asset_id: ccdvp_dead_quiz_3
 lesson_id: ccdvp-stop-calling-a-dead-service
 widget_kind: concept_check
-title: "Quiz 3: The hotel chat is shut"
+title: "Quiz 3: The chat of a hotel group"
 check_id: chk_ccdvp_dead_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_circuit_breaker
@@ -11,48 +11,43 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "aws/circuit-breaker"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "platform/refusals-and-fallback"
-    scope_constraint: standard
 tutor_notes: >
-  The deciding fact is what the breaker counted. Refusals are replies with status 200 from a
-  service that works.
+  The deciding fact is that each server counts alone. A circuit breaker is a switch that all
+  requests share.
 prompt_markdown: >-
-  A hotel's chat has a circuit breaker that opens after 5 failures in a row. At noon it
-  opened, and the chat was shut for 2 minutes. The log shows 5 replies just before that, each
-  with status 200 and `stop_reason: "refusal"`. Which change keeps this from happening again?
+  A hotel group's chat runs on 20 servers. Each server has its own circuit breaker, which
+  opens after 5 failures in a row. Last night, Claude was down for ten minutes. The log
+  shows 100 calls with a 529 before the last of these breakers was open. Which change makes
+  this number much smaller?
 options:
   - option_id: opt_h8r3w5b9
-    label: "Count the failures of all guests together in one number"
+    label: "Count the failures of all servers together"
   - option_id: opt_s6p9f4k2
-    label: "Open the breaker after a higher number of failures in a row"
-  - option_id: opt_c3v7n2x8
-    label: "Test with a single question each time the breaker is half open"
+    label: "Open it only after more failures in a row"
   - option_id: opt_w9d5j6t4
-    label: "Count outage errors such as a 529 and leave out the refusals"
+    label: "Leave refusals out of the count of failures"
+  - option_id: opt_c3v7n2x8
+    label: "Send one test call when it is half open"
 server_only:
   correct_option_ids:
-    - opt_w9d5j6t4
+    - opt_h8r3w5b9
   per_option_rationales:
     opt_h8r3w5b9: >
-      It does that already, because the chat was shut for everybody. The question is what it
-      counts.
+      With one count for all, in a place such as a shared database, the first 5 failures
+      stop all 20 servers. Alone, each server has to find out for itself: 20 x 5 = 100.
     opt_s6p9f4k2: >
-      That only moves the problem. One guest who asks 10 times gets 10 refusals, and the chat
-      shuts again.
-    opt_c3v7n2x8: >
-      This is a good rule for the end of an outage. But here, there was no outage. The mistake
-      happened when the breaker opened.
+      This makes the number bigger. With 10 failures for each server, 200 calls fail. It
+      helps when one short error opens a breaker too early.
     opt_w9d5j6t4: >
-      A refusal is a reply from a service that works, so it says nothing about an outage.
-      Count refusals for themselves, and give them a path of their own.
+      This helps when a breaker opens although Claude works. Here, each failure was a 529,
+      so the breakers were right to open.
+    opt_c3v7n2x8: >
+      This helps later, when a breaker tests if Claude is back. These 100 calls failed
+      before the breakers were open.
   explanation_summary: >
-    A breaker is for a service that is down. Errors such as a 529 or a timeout count. A refusal
-    has status 200: the service worked, and a safety check said no.
+    A circuit breaker is a switch that all requests share. If each server counts alone, each
+    one has to run into the same outage before it stops.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "aws/circuit-breaker"
-      scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "platform/refusals-and-fallback"
       scope_constraint: standard

@@ -47,7 +47,7 @@ options:
   - option_id: opt_h5d2r8c4
     label: "9 calls. Turn off the SDK's retries, and leave the loop and the queue as they are"
   - option_id: opt_z6v9j3p7
-    label: "27 calls. Remove the loop, let the queue wait longer each time and limit all attempts"
+    label: "27 calls. Remove the loop, and let the queue wait longer each time with some jitter"
 server_only:
   correct_option_ids:
     - opt_z6v9j3p7
@@ -64,8 +64,8 @@ server_only:
       over in less than half a minute.
     opt_z6v9j3p7: >
       3 runs, 3 rounds and 3 attempts of the SDK make 27. After the change, the SDK helps with a
-      problem of a second or two, and the queue helps with a long outage. One limit for both keeps
-      the number of calls small.
+      problem of a second or two, and the long waits of the queue outlast the outage. Jitter keeps
+      the emails from coming back all at once.
   explanation_summary: >
     Layers that retry multiply: 3 x 3 x 3 = 27. Two plans work. Retry in one layer only. Or use quick
     retries for short problems and the queue for long ones. Then both need one shared number of

@@ -84,7 +84,7 @@ entries:
 
   - id: ccdvp-word-exponential-backoff
     word: "exponential backoff"
-    plain_sentence: "Each wait is longer than the last, with a little chance in it."
+    plain_sentence: "Each wait is longer than the last."
     lesson_id: ccdvp-stop-calling-a-dead-service
     lesson_title: "Stop calling a service that is down"
     beat_id: beat_2_count_real_calls

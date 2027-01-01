@@ -146,30 +146,33 @@ describe('ccdvp_dead_circuit_breaker: 3 x 2 x 2 x 3 = 36 combinations', () => {
       .filter(({ at }) => at < OUTAGE_SECONDS)
       .sort((a, b) => a.at - b.at || a.guest - b.guest);
     if (tries.length < threshold) {
-      return { failed: tries.length, tests: 0, openedAt: null, waits: [] as number[] };
+      return { failed: tries.length, testedAt: [] as string[], lastTest: 0, waits: [] as number[] };
     }
     const openedAt = tries[threshold - 1].at;
     // Everybody who was trying gets the page at the moment the breaker opens
     const waits = GUESTS.filter((guest) => guest < openedAt).map((guest) => openedAt - guest);
     let failed = threshold;
-    let tests = 0;
+    let lastTest = 0;
+    const testedAt: string[] = [];
     for (let at = openedAt + OPEN_SECONDS; at < OUTAGE_SECONDS; at += OPEN_SECONDS) {
-      tests += 1;
-      failed += testWithAll ? GUESTS.filter((guest) => guest <= at).length : 1;
+      testedAt.push(`20:0${Math.floor(at / 60)}`);
+      lastTest = testWithAll ? GUESTS.filter((guest) => guest <= at).length : 1;
+      failed += lastTest;
     }
-    return { failed, tests, openedAt, waits };
+    return { failed, testedAt, lastTest, waits };
   }
 
   /** Before 20:00: one 529 at 19:00 between good answers, five refusals in a row at 19:30. */
   function shutsByMistake(threshold: number, countRefusals: boolean) {
+    const mistakes = new Set<string>();
     const evening = ['ok', '529', 'ok', ...Array<string>(5).fill('refusal'), 'ok'];
     let inARow = 0;
     for (const reply of evening) {
       const fails = reply === '529' || (reply === 'refusal' && countRefusals);
       inARow = fails ? inARow + 1 : 0;
-      if (inARow >= threshold) return reply;
+      if (inARow >= threshold) mistakes.add(reply);
     }
-    return null;
+    return mistakes;
   }
 
   it('opens without a working breaker, so that guests run into the outage', () => {
@@ -198,7 +201,7 @@ describe('ccdvp_dead_circuit_breaker: 3 x 2 x 2 x 3 = 36 combinations', () => {
     for (const opens_after of ['never', 'one', 'five']) {
       for (const count_refusals of [true, false]) {
         for (const test_with of ['all_waiting', 'one_waiting']) {
-          for (const open_page of ['error_page', 'saved_list', 'saved_with_time']) {
+          for (const open_page of ['error_page', 'saved_answers', 'saved_with_time']) {
             count += 1;
             const settings = {
               opens_after,
@@ -211,7 +214,7 @@ describe('ccdvp_dead_circuit_breaker: 3 x 2 x 2 x 3 = 36 combinations', () => {
             const threshold = { never: Infinity, one: 1, five: 5 }[opens_after]!;
             const opens = Number.isFinite(threshold);
             const outage = simulateOutage(threshold, test_with === 'all_waiting');
-            const mistake = shutsByMistake(threshold, count_refusals);
+            const mistakes = shutsByMistake(threshold, count_refusals);
 
             // Failed calls: the number in the text is the simulated one
             expect(rows.failed_calls.right, label).toBe(outage.failed < 10);
@@ -219,16 +222,24 @@ describe('ccdvp_dead_circuit_breaker: 3 x 2 x 2 x 3 = 36 combinations', () => {
             const exact = /^(\d+):/.exec(rows.failed_calls.text);
             if (about) {
               expect(Math.abs(Number(about[1]) - outage.failed), label).toBeLessThanOrEqual(5);
+              if (opens) {
+                expect(rows.failed_calls.text, label).toContain('about 50 of them at 20:08');
+                expect(outage.testedAt.at(-1), label).toBe('20:08');
+                expect(Math.abs(50 - outage.lastTest), label).toBeLessThanOrEqual(1);
+              }
             } else {
               expect(Number(exact![1]), label).toBe(outage.failed);
-              expect(rows.failed_calls.text, label).toContain(`then ${outage.tests} tests`);
+              const times = outage.testedAt.join(', ').replace(/, ([^,]+)$/, ' and $1');
+              expect(rows.failed_calls.text, label).toContain(`then tests at ${times}.`);
             }
 
             // Waiting: 35 seconds of pauses, or only until the breaker opens
             expect(rows.guest_wait.right, label).toBe(opens);
             if (!opens) {
-              expect(TRY_AFTER.at(-1)).toBe(35);
-              expect(rows.guest_wait.text, label).toContain('35 seconds');
+              const pauses = TRY_AFTER.slice(1).map((after, n) => after - TRY_AFTER[n]);
+              expect(rows.guest_wait.text, label).toContain(
+                `${TRY_AFTER.at(-1)} seconds (${pauses.join(' + ')})`
+              );
             } else if (opens_after === 'five') {
               expect(outage.waits, label).toHaveLength(2);
               expect(Math.max(...outage.waits), label).toBe(15);
@@ -242,11 +253,11 @@ describe('ccdvp_dead_circuit_breaker: 3 x 2 x 2 x 3 = 36 combinations', () => {
 
             // Other times: a mistake before the outage comes first, then the return at 20:10
             expect(rows.other_times.right, label).toBe(
-              !opens || (mistake === null && test_with === 'one_waiting')
+              !opens || (mistakes.size === 0 && test_with === 'one_waiting')
             );
-            expect(/19:00/.test(rows.other_times.text), label).toBe(mistake === '529');
-            expect(/19:30/.test(rows.other_times.text), label).toBe(mistake === 'refusal');
-            if (opens && mistake === null && test_with === 'all_waiting') {
+            expect(/19:00/.test(rows.other_times.text), label).toBe(mistakes.has('529'));
+            expect(/19:30/.test(rows.other_times.text), label).toBe(mistakes.has('refusal'));
+            if (opens && mistakes.size === 0 && test_with === 'all_waiting') {
               expect(rows.other_times.text, label).toContain(`${GUESTS.length} questions`);
             }
 

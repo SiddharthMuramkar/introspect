@@ -15,35 +15,37 @@ source_refs:
 tutor_notes: >
   The deciding fact has changed: maxRetries is 0, so the SDK sends each request once.
 prompt_markdown: >-
-  A swimming club writes reminders with Claude. Each reminder is one job in a queue, and the queue
-  runs a failed job up to 3 times. The job calls Claude once, through the SDK with `maxRetries:
-  0`. Today, each request gets a 529. How many requests does the API get for one reminder?
+  A swimming club writes reminders with Claude. Each reminder is one job in a queue. The job
+  calls Claude once, through the SDK with its own retries turned off (`maxRetries: 0`). In
+  an outage, the API should get no more than 6 requests for one reminder. How many runs may
+  the queue give one job at most, with the first run included?
 options:
   - option_id: opt_f9k3s6m5
-    label: "6 requests, 2 from the SDK in each run of the job"
-  - option_id: opt_b5t8x2v7
-    label: "3 requests, 1 from the SDK in each run of the job"
+    label: "2 runs"
   - option_id: opt_q7g4j9c3
-    label: "9 requests, 3 from the SDK in each run of the job"
+    label: "4 runs"
   - option_id: opt_n2z6d8h4
-    label: "5 requests, 3 from the job and 2 from the SDK"
+    label: "3 runs"
+  - option_id: opt_b5t8x2v7
+    label: "6 runs"
 server_only:
   correct_option_ids:
     - opt_b5t8x2v7
   per_option_rationales:
     opt_f9k3s6m5: >
-      Two retries are the default, and the first call would come on top. This client has no
-      retries at all.
-    opt_b5t8x2v7: >
-      With `maxRetries: 0`, the SDK doesn't send a failed request again. So each run sends 1
-      request, and the queue runs the job 3 times.
+      This is right with the SDK's default settings, when each run can send 3 requests.
+      Here, its retries are off.
     opt_q7g4j9c3: >
-      This is right with default settings. Here, the SDK's retries are turned off.
+      4 runs send only 4 requests here. The SDK adds none, so two more runs are possible.
     opt_n2z6d8h4: >
-      The SDK adds none here. And where two layers retry, their numbers multiply.
+      3 runs send only 3 requests here. Each run sends 1 request, so the queue may run the
+      job more often.
+    opt_b5t8x2v7: >
+      With `maxRetries: 0`, the SDK doesn't send a failed request again. 6 runs x 1 attempt
+      = 6 requests.
   explanation_summary: >
-    `maxRetries: 0` turns the SDK's retries off. Then one layer retries, the queue, and its
-    number is the number of requests.
+    `maxRetries: 0` turns the SDK's retries off. Then only the queue retries, and its number
+    of runs is the number of requests.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/errors"

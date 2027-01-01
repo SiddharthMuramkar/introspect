@@ -1,7 +1,7 @@
 asset_id: ccdvp_dead_quiz_1
 lesson_id: ccdvp-stop-calling-a-dead-service
 widget_kind: concept_check
-title: "Quiz 1: A letter from the law office"
+title: "Quiz 1: Loans at the library"
 check_id: chk_ccdvp_dead_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_path_per_cause
@@ -13,48 +13,48 @@ source_refs:
     ref_value: "platform/refusals-and-fallback-responses"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/refusals-and-fallback"
+    ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact is the stop_reason. A complete tool_use block doesn't make a refused reply
-  safe.
+  The deciding fact is the stop_reason. With end_turn, no safety check stopped the reply:
+  Claude said no in its own words.
 prompt_markdown: >-
-  A law office streams Claude's replies. One reply brings two sentences and a complete `tool_use`
-  block for the tool `send_letter`. Then the stream ends with `stop_reason: "refusal"`. The HTTP
-  status is 200. What should the code do next?
+  A library's chat can search the catalog. Every day, some readers ask it to extend a loan,
+  and Claude answers: "I'm sorry, I can't do that here." The log shows status 200 and
+  `stop_reason: "end_turn"` each time. What helps these readers?
 options:
   - option_id: opt_k3n8v5q2
-    label: "Keep the two sentences, and ask the same model to go on from there"
-  - option_id: opt_d7x4m9t6
-    label: "Remove the two sentences and the tool call, and ask a fallback model"
-  - option_id: opt_r2w6c8h9
-    label: "Run the tool and send its result back, so that Claude can go on"
+    label: "Send each of these questions to another model"
   - option_id: opt_g5z9b3j7
-    label: "Wait a few seconds, and then send the same request to the same model"
+    label: "Wait a little longer each time before a new attempt"
+  - option_id: opt_d7x4m9t6
+    label: "Give Claude the tool or the data that it lacks"
+  - option_id: opt_r2w6c8h9
+    label: "Shorten the history before each question"
 server_only:
   correct_option_ids:
     - opt_d7x4m9t6
   per_option_rationales:
     opt_k3n8v5q2: >
-      The sentences come from a reply that a safety check stopped, so the page must not keep
-      them. And the same model usually refuses again while the refused question is in the
-      history.
-    opt_d7x4m9t6: >
-      A refusal stops the whole reply, also a tool call that looks complete. Each model has
-      its own safety checks, so another one can often answer the same request.
-    opt_r2w6c8h9: >
-      This is right after `stop_reason: "tool_use"`. Here, the refusal came after the block.
-      The letter would go out from a reply that a safety check stopped.
+      This is right after `stop_reason: "refusal"`. Here, no safety check stopped the reply.
+      Another model in this chat can't extend a loan either.
     opt_g5z9b3j7: >
-      Waiting helps when the service is busy. Here, the service works and the answer was no.
-      The same request to the same model usually gets the same no.
+      Waiting helps when the service is busy. Here, each call worked, and the next one
+      brings the same answer.
+    opt_d7x4m9t6: >
+      `end_turn` means that Claude finished its answer. It said no in its own words, because
+      this chat can only search. With a tool for loans or the phone number of the desk,
+      readers get help.
+    opt_r2w6c8h9: >
+      This helps when the context window is full, and then the answer is cut off. These
+      answers are complete.
   explanation_summary: >
-    Read `stop_reason` before you use anything from a reply. After a refusal, throw the text and
-    the tool call away. Then send the request to another model, or change what you ask.
+    A polite no is no refusal. After `end_turn`, look at the prompt and the tools. After
+    `refusal`, a safety check said no, and another model can often answer.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/refusals-and-fallback-responses"
       scope_constraint: standard
     - ref_type: doc_slug
-      ref_value: "platform/refusals-and-fallback"
+      ref_value: "platform/handling-stop-reasons"
       scope_constraint: standard
