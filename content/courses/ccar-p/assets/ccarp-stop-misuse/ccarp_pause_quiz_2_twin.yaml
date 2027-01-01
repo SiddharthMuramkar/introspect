@@ -1,0 +1,57 @@
+asset_id: ccarp_pause_quiz_2_twin
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Twin 2: The waiting list"
+check_id: chk_ccarp_pause_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_lighter_than_a_pause
+twin_of_asset_id: ccarp_pause_quiz_2
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  The four answers are the same as at the city market. But here the free place is gone at once,
+  for the whole summer. So knowing the old place doesn't help anymore. That turns the clerk's yes
+  to every move, wrong at the city market, into the right answer. Three moves a week are few
+  enough for it.
+prompt_markdown: >-
+  At a beach market, an agent moves a stall when its seller writes in for another place. There are
+  about three moves a week, and sellers can wait a day. As soon as the old place is free, the next
+  seller on the waiting list gets it, with a contract for the whole summer. Today each move runs
+  at once, without a log. Last month, the agent misread three letters, and three sellers lost
+  their place. Which setup should the market use?
+options:
+  - option_id: opt_s5v2j9r8
+    label: "Ask a clerk about every move, and hold it for her answer"
+  - option_id: opt_g7x3k8c5
+    label: "Ask a clerk about long moves, and let the short ones run"
+  - option_id: opt_t4b9f6m2
+    label: "Log where each stall stood before, and let every move run"
+  - option_id: opt_a9p6d3w4
+    label: "Refuse a taken place in code, and let the other moves run"
+server_only:
+  correct_option_ids:
+    - opt_s5v2j9r8
+  per_option_rationales:
+    opt_s5v2j9r8: >
+      No move can be undone here, so a person has to see each one before it runs. With three moves
+      a week and a day of time, that costs little. A mistake costs a seller the whole summer.
+    opt_g7x3k8c5: >
+      A short move gives the old place away just like a long one. So the clerk has to see the
+      short ones too.
+    opt_t4b9f6m2: >
+      The log shows where the stall stood. But by then, somebody else has a contract for that
+      place, so nobody can put the stall back.
+    opt_a9p6d3w4: >
+      The code sees only if the new place is taken. When the agent misreads a letter and picks a
+      free place, the move runs, and the seller's old place is gone.
+  explanation_summary: >
+    A log of the old place makes a step acceptable if somebody can go back to it. When the old
+    place is gone at once, the step is irreversible, and a person belongs before it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions"
+      scope_constraint: standard

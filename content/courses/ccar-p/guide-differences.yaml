@@ -66,6 +66,50 @@ differences:
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
+  - id: ccarp-diff-injection-risk
+    domain_id: ccarp-d5
+    exam_objective: ccarp-prompt-injection-surface-and-controls
+    situation: "Trusting your defenses"
+    exam_guide_says: "Controls prevent untrusted content from being treated as instruction."
+    today_says: "They lower the risk. Claude's behavior is not a security control."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_3_text_as_data
+    step_number: 3
+    doc_title: "Security risks and sandbox boundaries"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks
+    doc_slug: platform/managed-agents-secure-deployment-risks
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-built-in-safeguards
+    domain_id: ccarp-d5
+    exam_objective: ccarp-guardrail-placement
+    situation: "Placing your guardrails"
+    exam_guide_says: "You select the control that closes the misuse path."
+    today_says: "Anthropic also runs its own real-time safeguards on API inputs and outputs by default."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_4_screen_meaning
+    step_number: 4
+    doc_title: "API Safeguards Tools"
+    doc_url: https://support.claude.com/en/articles/9199617-api-safeguards-tools
+    doc_slug: help-center/api-safeguards-tools
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-auto-is-no-checkpoint
+    domain_id: ccarp-d5
+    exam_objective: ccarp-human-in-the-loop-checkpoints
+    situation: "Pausing a tool in Managed Agents"
+    exam_guide_says: "Gates pause execution before irreversible actions."
+    today_says: "The auto policy can run a call without a person. To make a person decide, use always_ask."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_1_check_on_the_tool
+    step_number: 1
+    doc_title: "Secure your Managed Agents deployment"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+    doc_slug: platform/managed-agents-secure-deployment
+    checked_date: "2027-01-01"
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)

@@ -1,0 +1,56 @@
+asset_id: ccarp_guard_quiz_1_twin
+lesson_id: ccarp-put-the-guard-in-the-way
+widget_kind: concept_check
+title: "Twin 1: The meeting that wasn't canceled"
+check_id: chk_ccarp_guard_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_guard_on_the_path
+twin_of_asset_id: ccarp_guard_quiz_1
+task_statement_ids:
+  - ccarp-guardrail-placement
+  - ccarp-prompt-injection-surface-and-controls
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+tutor_notes: >
+  Two facts are different from the fabric shop. The club's own code fetches the page, and the
+  assistant can't change anything. So the check on what comes back from a tool, which had no place
+  there, is the right guard here. Ask which of the four texts holds the hidden instruction, and
+  who has that text before Claude reads it.
+prompt_markdown: >-
+  An astronomy club's assistant answers questions from members. It has one tool, and the club's
+  own code runs it: it fetches pages from the websites of other clubs. The assistant can't change
+  or send anything else. Last week, a page held a hidden instruction. Claude believed it and told
+  40 members that the next meeting is canceled. The club wants to add one check: a small model
+  screens a text before it goes on. Which text should it screen to prevent this?
+options:
+  - option_id: opt_w6f3k9b5
+    label: "What Claude sends to the club's code"
+  - option_id: opt_r9h3n6x7
+    label: "What a member types or pastes into the chat"
+  - option_id: opt_q4z7d2m8
+    label: "What the club's code sends back to Claude"
+  - option_id: opt_j5t8v2c4
+    label: "What Claude sends back to a member"
+server_only:
+  correct_option_ids:
+    - opt_q4z7d2m8
+  per_option_rationales:
+    opt_w6f3k9b5: >
+      This text is a call of the tool: Claude asks for a normal page of another club. The harm
+      came with the answer to it.
+    opt_r9h3n6x7: >
+      The members asked normal questions. The instruction came with the page, on another path.
+    opt_q4z7d2m8: >
+      This text is the fetched page. The club's code runs the tool, so it holds the page before
+      Claude does. The small model can screen it there, and the code can send back an error in
+      place of the page.
+    opt_j5t8v2c4: >
+      The reply was short news about a meeting, and it said the same as the page. Nothing in this
+      text shows that it is false.
+  explanation_summary: >
+    When your own code runs a tool, you can screen its result before Claude reads it. With the MCP
+    connector you can't, because the Claude API calls the server for you. So ask who runs the tool
+    before you choose the place for a guard. A screen can miss a page, so keep the assistant's
+    powers small too.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }

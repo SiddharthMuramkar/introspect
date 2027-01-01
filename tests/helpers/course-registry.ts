@@ -155,6 +155,8 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 1: ccarp-who-does-what
 
   // BEGIN Topic 2: ccarp-stop-misuse (#258)
+  'ccarp-put-the-guard-in-the-way',
+  'ccarp-pause-where-it-counts',
   // END Topic 2: ccarp-stop-misuse
 
   // BEGIN Topic 3: ccarp-test-before-launch (#259)
@@ -192,6 +194,8 @@ export const CCAR_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 1: ccarp-who-does-what
 
   // BEGIN Topic 2: ccarp-stop-misuse (#258)
+  'ccdvf-outside-text',
+  'ccdvf-stop-the-damage',
   // END Topic 2: ccarp-stop-misuse
 
   // BEGIN Topic 3: ccarp-test-before-launch (#259)

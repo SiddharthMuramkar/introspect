@@ -1,0 +1,56 @@
+asset_id: ccarp_pause_quiz_1
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Quiz 1: The wrong pallet"
+check_id: chk_ccarp_pause_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_place_the_pause
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+tutor_notes: >
+  The plan was right when she approved it, and the agent left it later. Go through the three calls:
+  which one can nobody take back, and how many questions would it mean?
+prompt_markdown: >-
+  A furniture shop's agent clears out old stock. In the morning, the manager approves its plan. Then
+  the agent makes three kinds of call. Call 1 marks a pallet as old, about 60 times a day. Call 2
+  gives a pallet to a charity, which picks it up within the hour, about 5 times a day. Call 3 then
+  takes the pallet out of the accounts. Yesterday the planned pallet was empty, so the agent gave
+  away the next one: 30 new chairs. The manager can answer ten questions a day. Where does her yes
+  belong?
+options:
+  - option_id: opt_k4s8w2f9
+    label: "On the plan, with the number of each pallet in it"
+  - option_id: opt_r7d3m6x2
+    label: "On call 1, with the number of the pallet in it"
+  - option_id: opt_b9q5t3n8
+    label: "On call 2, with the number of the pallet in it"
+  - option_id: opt_y2g6v9c4
+    label: "On call 3, with the number of the pallet in it"
+server_only:
+  correct_option_ids:
+    - opt_b9q5t3n8
+  per_option_rationales:
+    opt_k4s8w2f9: >
+      Yesterday's plan had the right number in it. Later the agent took another pallet, and a yes to
+      the plan doesn't hold that call back.
+    opt_r7d3m6x2: >
+      A wrong mark can be taken away again. And 60 questions a day are more than she can answer.
+    opt_b9q5t3n8: >
+      This is the step that nobody can take back. The call has the real number in it, whatever the
+      plan said, and five questions a day are few enough to read.
+    opt_y2g6v9c4: >
+      When this call runs, the charity has already been there. A check after the step can't stop it.
+  explanation_summary: >
+    Put the checkpoint right before the call that can't be undone, in the code that runs it. There a
+    person sees the values that count. A yes to the plan isn't a yes to the call.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#put-an-approval-on-the-action-itself"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#approvals-hold-one-call"
+      scope_constraint: standard

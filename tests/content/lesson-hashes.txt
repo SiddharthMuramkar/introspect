@@ -1,3 +1,5 @@
+6b1ee10c4e367c99c3343c582fbc087d6d51c51a31c9cf9976ce404b3e4a2edb  content/courses/ccar-p/lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
+d63ca13313830ab996991083b8c7be9e2b6db54124bccd7287a0d8224bd9fa59  content/courses/ccar-p/lessons/ccarp-stop-misuse/ccarp-put-the-guard-in-the-way.yaml
 c653d0922fbe2392b58457a0a1f7deaf85603a304ffa20f2b300407a367a7500  content/courses/ccar-p/lessons/ccarp-who-does-what/ccarp-check-a-team-of-agents.yaml
 6d2639863d4fbcb3e587718eb03aab0ad3aed98d91ff287871a16028aa5a3d78  content/courses/ccar-p/lessons/ccarp-who-does-what/ccarp-one-skill-many-teams.yaml
 35deea53f8b95bd7371fff69e5f84b853c59bad449c2e06ad8a265b863d16f6a  content/courses/ccar-p/lessons/ccarp-who-does-what/ccarp-who-does-each-part.yaml
