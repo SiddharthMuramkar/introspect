@@ -1197,13 +1197,20 @@ describe('Multi-exam Postgres drift checks: shared URLs, hidden vs live visibili
     // 5. With demo-f HIDDEN: targeting --exam demo-f or --release-id <demo> under --public-safe-only or --create-issue REJECTS!
     await expect(
       runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, exam: 'demo-f', publicSafeOnly: true })
-    ).rejects.toThrow(/hidden exam "demo-f"/i);
+    ).rejects.toThrow('The public drift monitor requires a live active release for exam "demo-f".');
+    // The job's log is public: an exam with no release at all must read exactly the same.
+    await expect(
+      runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, exam: 'ccdv-p', publicSafeOnly: true })
+    ).rejects.toThrow('The public drift monitor requires a live active release for exam "ccdv-p".');
     await expect(
       runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, exam: 'demo-f', createIssue: true, issueCreator })
     ).rejects.toThrow(/hidden exam "demo-f"/i);
     await expect(
       runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, releaseId: DEMO_RELEASE_ID, publicSafeOnly: true })
-    ).rejects.toThrow(/hidden release/i);
+    ).rejects.toThrow(`The public drift monitor requires a live active release for release "${DEMO_RELEASE_ID}".`);
+    await expect(
+      runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, releaseId: 'no-such-release', publicSafeOnly: true })
+    ).rejects.toThrow('The public drift monitor requires a live active release for release "no-such-release".');
     await expect(
       runDriftMonitor({ baselines, db: pool, fetcher: driftingFetcher, releaseId: DEMO_RELEASE_ID, createIssue: true, issueCreator })
     ).rejects.toThrow(/hidden release/i);
