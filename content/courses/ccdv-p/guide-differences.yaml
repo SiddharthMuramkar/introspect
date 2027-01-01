@@ -1,9 +1,53 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
+  - id: ccdvp-diff-zero-data-retention
+    domain_id: ccdvp-d3
+    exam_objective: ccdvp-telemetry-and-instrumentation
+    situation: "Recording text under zero data retention"
+    exam_guide_says: "Content capture follows privacy rules such as zero data retention."
+    today_says: "It limits what Anthropic stores, not your own logs. Message Batches, the Files API and Managed Agents hosted by Anthropic are outside it."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_title: "API and data retention"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+    doc_slug: platform/api-and-data-retention
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-thinking-text
+    domain_id: ccdvp-d3
+    exam_objective: ccdvp-telemetry-and-instrumentation
+    situation: "Reading Claude's reasoning"
+    exam_guide_says: "Reasoning must be traceable."
+    today_says: 'Newer models return empty thinking text. Set display: "summarized" to get a summary.'
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_title: "Thinking configuration"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+    doc_slug: platform/thinking-configuration
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-model-drift
+    domain_id: ccdvp-d3
+    exam_objective: ccdvp-production-monitoring-and-alerting
+    situation: "Drift after a model update"
+    exam_guide_says: "Quality can drift after model updates."
+    today_says: "A model ID keeps its weights. Look for a new ID, your own changes or an infrastructure update."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_3_quiet_decline
+    step_number: 3
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)

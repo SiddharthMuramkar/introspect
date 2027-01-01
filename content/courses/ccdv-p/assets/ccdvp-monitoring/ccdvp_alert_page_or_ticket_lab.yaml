@@ -1,0 +1,114 @@
+asset_id: ccdvp_alert_page_or_ticket_lab
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: what_if_lab
+title: "Two alert rules for the hotel chat (example numbers)"
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+tutor_notes: >
+  The story is invented. 1,000 chats a day at 98% over 28 days allow 560 bad chats, or 20 a day. 12
+  in one hour is a burn rate of 14.4. 60 in three days is a burn rate of 1. Broken evening: 42 an
+  hour for three hours is 126, and the 12th comes after 17 minutes. Slow decline: 14 bad chats on
+  day 1, then 4 more each day up to 50 on day 10, 320 in all. On day 4, the last three days hold 18
+  + 22 + 26 = 66, and 80 of the 560 are used up. Don't name the winning rules before the learner
+  finds them. Ask how many bad chats each case has in one hour, and how many in three days.
+lab:
+  form: guess_and_run
+  goal: "Nobody gets up for nothing, a broken chat gets help at once, and a slow decline doesn't stay hidden."
+  controls:
+    - type: options
+      id: wake_rule
+      label: "Wake somebody"
+      start: each_chat
+      options:
+        - { id: each_chat, label: "For each bad chat" }
+        - { id: one_hour, label: "At 12 bad chats within one hour" }
+        - { id: no_wake, label: "Never" }
+    - type: options
+      id: ticket_rule
+      label: "Write a ticket"
+      start: no_ticket
+      options:
+        - { id: no_ticket, label: "Never" }
+        - { id: three_days, label: "At more than 60 bad chats within three days" }
+  guess:
+    label: "How many of the three cases go right?"
+    options:
+      - { id: all_three, label: "All three" }
+      - { id: one_or_two, label: "One or two" }
+      - { id: none_right, label: "None" }
+  rows:
+    - id: one_refusal
+      title: "Tuesday, 3:10 at night: one chat ends with a refusal"
+      detail: "All the other chats of that night are good."
+      outcomes:
+        - when: { wake_rule: each_chat }
+          right: false
+          text: "A developer gets up at 3:10 and finds nothing to repair. This happens about four times a day."
+        - when: { wake_rule: [one_hour, no_wake] }
+          right: true
+          text: "Everybody sleeps. One bad chat is one of the 560 allowed misses."
+    - id: broken_evening
+      title: "Friday, 18:00: a new prompt makes the answers too long"
+      detail: "From now on, 42 chats an hour are cut off at `max_tokens`, without an HTTP error."
+      outcomes:
+        - when: { wake_rule: one_hour }
+          right: true
+          text: "The alert rings after 17 minutes, at the 12th bad chat. A developer brings the old prompt back."
+        - when: { wake_rule: each_chat, ticket_rule: no_ticket }
+          right: false
+          text: "It rings 126 times. But after weeks of alerts for single chats, the phone is on silent. At 21:00, a hotel calls."
+        - when: { wake_rule: each_chat, ticket_rule: three_days }
+          right: false
+          text: "It rings 126 times, but the phone is on silent after weeks of alerts for single chats. The ticket waits until Monday."
+        - when: { wake_rule: no_wake, ticket_rule: no_ticket }
+          right: false
+          text: "Nothing rings, and the HTTP error rate looks perfect. At 21:00, after 126 half answers, a hotel calls."
+        - when: { wake_rule: no_wake, ticket_rule: three_days }
+          right: false
+          text: "A ticket is written the same evening, but nobody reads it before Monday. At 21:00, after 126 half answers, a hotel calls."
+    - id: slow_decline
+      title: "Ten days: the refusals grow a little every day"
+      detail: "From 14 bad chats on the first day to 50 on the tenth, and never more than 5 in one hour."
+      outcomes:
+        - when: { ticket_rule: three_days }
+          right: true
+          text: "On day 4, the last three days have 66 bad chats. Somebody reads the ticket and finds the cause. 480 misses are left."
+        - when: { wake_rule: each_chat, ticket_rule: no_ticket }
+          right: false
+          text: "It rings 320 times, one chat at a time. Each alert looks like the one before, so nobody sees that the number grows."
+        - when: { wake_rule: one_hour, ticket_rule: no_ticket }
+          right: false
+          text: "No hour comes near 12, so nothing rings. After ten days, 320 of the 560 misses are gone, and nobody knows."
+        - when: { wake_rule: no_wake, ticket_rule: no_ticket }
+          right: false
+          text: "Nothing rings. After ten days, 320 of the 560 misses are gone, and nobody knows."
+  results:
+    - when: { wake_rule: each_chat, ticket_rule: no_ticket }
+      line: "0 of 3 right."
+      why: "An alert for each bad chat sounds careful. But it treats one chat, a broken evening and a slow decline the same way, and soon nobody listens."
+    - when: { wake_rule: each_chat, ticket_rule: three_days }
+      line: "1 of 3 right: the slow decline."
+      why: "The ticket adds up three days, so it shows that the number grows. But people who are woken for single chats stop listening, and then they miss the evening that matters."
+    - when: { wake_rule: one_hour, ticket_rule: no_ticket }
+      line: "2 of 3 right."
+      why: "The rule sees when many misses are used up within one hour. In a slow decline, each single hour looks fine, so this rule can't see it."
+    - when: { wake_rule: one_hour, ticket_rule: three_days }
+      line: "3 of 3 right."
+      why: "Both rules count the same bad chats, but over different times. One hour shows what needs a person now. Three days show what needs work this week."
+      note: "12 an hour would be 288 a day. That's a burn rate of about 14, and the 560 misses last two days. At 60 in three days, it's 1. Your own app needs its own numbers."
+    - when: { wake_rule: no_wake, ticket_rule: no_ticket }
+      line: "1 of 3 right: the quiet night."
+      why: "Nobody gets up for nothing. But nobody hears about the broken evening and the slow decline either, until somebody complains."
+    - when: { wake_rule: no_wake, ticket_rule: three_days }
+      line: "2 of 3 right."
+      why: "The ticket finds the slow decline in time. But a ticket waits for the next working day, and the guests of Friday evening can't."

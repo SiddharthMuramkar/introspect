@@ -1,0 +1,62 @@
+asset_id: ccdvp_record_log_line_check
+lesson_id: ccdvp-record-a-run
+widget_kind: concept_check
+title: "Quick check: Empty Chats at a Hotel"
+check_id: chk_ccdvp_record_log_line_check
+check_kind: single_choice
+covers_beat_id: beat_2_searchable_log
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. All four endings are true for the same empty chat, so the question isn't which one
+  is correct but which one leads to other chats like it. Let the Learner try each ending as a
+  search: what else would it find? Don't say that Claude refused, or that a refusal arrives with
+  HTTP 200, before they answer. Afterwards, name the job of each record: a metric tells how many, a
+  trace tells where in a run, a log event tells what happened at one step.
+prompt_markdown: >-
+  A hotel has a guest chat with Claude. The dashboard shows no errors, but some guests say that the
+  chat stays empty. Your app writes one line for each model call. The code shows how the line of one
+  empty chat starts. Here are four ways to end it, and all four are true. Which one lets you find
+  other chats like this one with one search?
+code_language: text
+code_snippet: |
+  time=21:40:02 run_id=run_881 request_id=req_52
+  model=claude-sonnet-5-6 duration_ms=900
+options:
+  - option_id: opt_h4t9w2mc
+    label: "`http_status=200 error_type=none`"
+  - option_id: opt_z7k3r8vp
+    label: "`stop_reason=refusal error_type=none`"
+  - option_id: opt_d5n6x1qb
+    label: "`message=\"Guest in room 214 got no text, maybe a long question?\"`"
+  - option_id: opt_u8f2j9sg
+    label: "`http_errors_last_hour=0`"
+server_only:
+  correct_option_ids:
+    - opt_z7k3r8vp
+  per_option_rationales:
+    opt_h4t9w2mc: "Each good chat has this ending too. A refusal arrives with HTTP 200 and without an error, so this search finds all chats of the night."
+    opt_z7k3r8vp: "Claude refused. A refusal arrives like a success, with HTTP 200, and its text can be empty. Just the stop reason shows it, with the same word each time. So one search finds all refusals."
+    opt_d5n6x1qb: "A person understands this line. But the next one has another room and another guess, so the same search doesn't find it."
+    opt_u8f2j9sg: "This is a metric. It tells how many requests failed, not which chat stayed empty. And a refusal isn't a failed request, so the number stays at 0."
+  explanation_summary: >
+    Each record has its own job. A metric tells how many. A log event tells what happened at one
+    step. Its run ID then opens the trace, and the trace tells where in the run it happened. Save the
+    stop reason of each model call: a refusal looks like a success everywhere else.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback#what-refusals-and-fallback-do"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback#what-youll-see"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/observability#how-telemetry-flows-from-the-sdk"
+      scope_constraint: standard

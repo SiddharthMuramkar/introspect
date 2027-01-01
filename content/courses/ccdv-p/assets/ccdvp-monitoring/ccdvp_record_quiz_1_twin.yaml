@@ -1,0 +1,52 @@
+asset_id: ccdvp_record_quiz_1_twin
+lesson_id: ccdvp-record-a-run
+widget_kind: concept_check
+title: "Twin 1: One Customer's Trips at a Boat Rental"
+check_id: chk_ccdvp_record_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_one_run_id
+twin_of_asset_id: ccdvp_record_quiz_1
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-api"
+    scope_constraint: standard
+tutor_notes: >-
+  Here each booking is already one trace. The question is how to find the traces of one person,
+  without personal data in them. Support can look up the UUID in the company's own database.
+prompt_markdown: >-
+  A boat rental's agent takes bookings. Each booking is one complete trace, with the spans of the app
+  and of the API in it. A customer asks support about her three bookings in June. Support can't find
+  her traces among thousands. Names and email addresses must not be in the traces. What must the app add,
+  so that support finds such traces next time?
+options:
+  - option_id: opt_k2x7f4bn
+    label: "The `traceparent` header on every request to the API"
+  - option_id: opt_r5t9m6jd
+    label: "The user's UUID in a field on each span of the app"
+  - option_id: opt_y1h8c3vg
+    label: "The request ID of each API call in a log line of its own"
+  - option_id: opt_q4w6p2sz
+    label: "The full prompts in the spans of the app"
+server_only:
+  correct_option_ids:
+    - opt_r5t9m6jd
+  per_option_rationales:
+    opt_k2x7f4bn: "The header joins the API's spans to the app's run. Each booking is one trace already, so nothing is missing there."
+    opt_r5t9m6jd: "Support looks up her UUID in the company's database and searches the traces for it. To everybody else, the UUID says nothing."
+    opt_y1h8c3vg: "A request ID names one API call, not a customer. Support would have to know the call before it can search for it."
+    opt_q4w6p2sz: "Prompts can hold her name or email address, and that isn't allowed here. And a prompt without them doesn't lead to her."
+  explanation_summary: >-
+    One ID joins the steps of a run. Another ID tells whose run it was. For the user, take an opaque
+    ID, such as a UUID: you can search for it, and it tells outsiders nothing.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/observability#attribute-actions-to-your-end-users"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/opentelemetry-api#4-connect-api-spans-to-your-own-traces"
+      scope_constraint: standard

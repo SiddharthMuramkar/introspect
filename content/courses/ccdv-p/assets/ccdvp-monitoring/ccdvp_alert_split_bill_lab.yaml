@@ -1,0 +1,148 @@
+asset_id: ccdvp_alert_split_bill_lab
+lesson_id: ccdvp-alert-on-what-users-feel
+widget_kind: what_if_lab
+title: "Three surprises in one bill of a ticket shop (example numbers)"
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+tutor_notes: >
+  The shop and all numbers are invented, for 30 days. Website key, search chat: 10,000 requests a
+  day become 20,000 at $0.010 each, so $3,000 becomes $6,000 (+100%). Mail key, mail replies: 1,000
+  a day, each with 20,000 cached tokens, 520 uncached input tokens and 1,200 output tokens at the
+  prices of Claude Sonnet 5.6. Without the cache read, one costs $0.063 and not $0.015, so $451
+  becomes $1,891 (+319%). Partner key, also the search chat: 1,000 a day, 10 of them at night, then
+  100 at night, so $300 becomes $327 (+9%). Total: $3,751 becomes $8,218. Split by feature, the
+  partner disappears in the search chat. More requests at night on one key are a strong hint of a
+  leak, not a proof. Don't name the winning chart before the learner finds it. Ask what each row
+  would look like in the chart that they chose.
+lab:
+  form: guess_and_run
+  goal: "Find a chart that points to the cause of each of the three surprises."
+  controls:
+    - type: options
+      id: split_by
+      label: "How the chart is split"
+      start: no_split
+      options:
+        - { id: no_split, label: "Not at all" }
+        - { id: by_feature, label: "By feature" }
+        - { id: by_key, label: "By API key" }
+    - type: options
+      id: chart_shows
+      label: "What the chart shows, this month and last month"
+      start: cost_total
+      options:
+        - { id: cost_total, label: "Cost of the month" }
+        - { id: per_request, label: "Requests by hour, and the cost of one request" }
+        - { id: token_kinds, label: "Requests by hour, the cost of one request, and the kinds of tokens" }
+  guess:
+    label: "How many causes does this chart show?"
+    options:
+      - { id: all_three, label: "All three" }
+      - { id: one_or_two, label: "One or two" }
+      - { id: none_shown, label: "None" }
+  rows:
+    - id: campaign
+      title: "A campaign doubles the visitors of the website"
+      detail: "They use the search chat."
+      outcomes:
+        - when: { split_by: no_split, chart_shows: cost_total }
+          right: false
+          text: "The bill went from $3,751 to $8,218. The chart doesn't say where the money went."
+        - when: { split_by: no_split, chart_shows: [per_request, token_kinds] }
+          right: false
+          text: "The shop sends 22,090 requests a day instead of 12,000. The chart doesn't say which part of the shop sends them."
+        - when: { split_by: by_feature, chart_shows: cost_total }
+          right: false
+          text: "The search chat costs $6,327 instead of $3,300. More questions, or more expensive ones?"
+        - when: { split_by: by_feature, chart_shows: [per_request, token_kinds] }
+          right: true
+          text: "The search chat gets almost twice as many questions, and one costs $0.010 as before. So more people are asking."
+        - when: { split_by: by_key, chart_shows: cost_total }
+          right: false
+          text: "The website's key costs $6,000 instead of $3,000. More questions, or more expensive ones?"
+        - when: { split_by: by_key, chart_shows: [per_request, token_kinds] }
+          right: true
+          text: "The website's key sends twice as many questions, and one costs $0.010 as before. So more people are asking."
+    - id: broken_cache
+      title: "A changing line at the top of a prompt breaks the cache"
+      detail: "It's the prompt that answers mails. This job has its own key."
+      outcomes:
+        - when: { split_by: no_split, chart_shows: cost_total }
+          right: false
+          text: "Nothing in the total points to the mails."
+        - when: { split_by: no_split, chart_shows: per_request }
+          right: false
+          text: "On average, one request costs $0.012 instead of $0.010. That looks harmless, and nothing points to the mails."
+        - when: { split_by: no_split, chart_shows: token_kinds }
+          right: false
+          text: "The shop writes much more to the cache and reads much less. Somewhere a cache broke, but the chart doesn't say where."
+        - when: { split_by: [by_feature, by_key], chart_shows: cost_total }
+          right: false
+          text: "The mails cost $1,891 instead of $451. More mails, longer answers or a broken cache?"
+        - when: { split_by: [by_feature, by_key], chart_shows: per_request }
+          right: false
+          text: "There are as many mails as before, but one costs $0.063 instead of $0.015. Longer answers or a broken cache?"
+        - when: { split_by: [by_feature, by_key], chart_shows: token_kinds }
+          right: true
+          text: "For each mail, 20,000 tokens are written to the cache and none are read. Last month, they were read. So the cache broke."
+    - id: stolen_key
+      title: "At night, a stranger uses the key of a partner site"
+      detail: "The partner site has the same search chat."
+      outcomes:
+        - when: { split_by: no_split, chart_shows: cost_total }
+          right: false
+          text: "Nothing in the total points to a key."
+        - when: { split_by: no_split, chart_shows: [per_request, token_kinds] }
+          right: false
+          text: "There are more requests at night, and the campaign seems to explain them. Nobody thinks of a key."
+        - when: { split_by: by_feature, chart_shows: cost_total }
+          right: false
+          text: "The stranger costs $27. In the $6,327 of the search chat, nobody sees that."
+        - when: { split_by: by_feature, chart_shows: [per_request, token_kinds] }
+          right: false
+          text: "The search chat has more questions at night, and the campaign seems to explain them. The partner's key has no line of its own."
+        - when: { split_by: by_key, chart_shows: cost_total }
+          right: false
+          text: "The partner's key costs $327 instead of $300. A rise of 9% looks harmless."
+        - when: { split_by: by_key, chart_shows: [per_request, token_kinds] }
+          right: true
+          text: "The partner's key sends 100 questions a night instead of 10. By day, nothing changed. So somebody else probably uses it at night."
+  results:
+    - when: { split_by: no_split, chart_shows: cost_total }
+      line: "0 of 3 causes."
+      why: "The bill is twice as high, and one number can't say which of the three things did it."
+    - when: { split_by: no_split, chart_shows: per_request }
+      line: "0 of 3 causes."
+      why: "You see more requests and a slightly higher cost for each one. But all parts of the shop are mixed, so you don't know where to look."
+    - when: { split_by: no_split, chart_shows: token_kinds }
+      line: "0 of 3 causes."
+      why: "More numbers don't help much while all parts of the shop are mixed. You see that a cache broke, but not in which prompt."
+    - when: { split_by: by_feature, chart_shows: cost_total }
+      line: "0 of 3 causes."
+      why: "You know which feature costs more. But a cost can rise for two reasons: more requests, or more expensive ones."
+    - when: { split_by: by_feature, chart_shows: per_request }
+      line: "1 of 3 causes: the campaign."
+      why: "Twice as many requests at the same cost means more visitors. A mail costs four times as much, but this chart can't say why. And the partner's key is hidden in the search chat."
+    - when: { split_by: by_feature, chart_shows: token_kinds }
+      line: "2 of 3 causes."
+      why: "You see the campaign and the broken cache. But the stranger uses the same feature as everybody else, so a split by feature hides the key."
+    - when: { split_by: by_key, chart_shows: cost_total }
+      line: "0 of 3 causes."
+      why: "Each key has its own line, but you can't tell more requests from more expensive ones. And the rise that a stranger caused is the smallest of the three."
+    - when: { split_by: by_key, chart_shows: per_request }
+      line: "2 of 3 causes."
+      why: "You see the campaign and the stranger. A mail costs four times as much, but longer answers and a broken cache look the same in this chart."
+    - when: { split_by: by_key, chart_shows: token_kinds }
+      line: "3 of 3 causes."
+      why: "Each cause changes another number: more requests all day, more requests just at night, or cache writes in place of cache reads."
+      note: "The smallest rise is the most urgent one. Disable or delete the partner's key first, and then give the partner a new one."

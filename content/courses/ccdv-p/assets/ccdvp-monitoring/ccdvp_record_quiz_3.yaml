@@ -1,0 +1,52 @@
+asset_id: ccdvp_record_quiz_3
+lesson_id: ccdvp-record-a-run
+widget_kind: concept_check
+title: "Quiz 3: Client Names at a Law Firm"
+check_id: chk_ccdvp_record_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_keep_enough_text
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+tutor_notes: >-
+  Follow one client name on its way: the tool returns it, the trace records it, the hook replaces it,
+  then Claude reads the result. Everything after the hook has no name in it.
+prompt_markdown: >-
+  A law firm's agent runs on the Agent SDK. A zero data retention agreement covers its requests.
+  Client names come only from the results of one tool, and a `PostToolUse` hook replaces each name
+  before Claude reads the result. The agent's traces record all content: prompts, replies and tool
+  output. Where can an auditor find client names?
+options:
+  - option_id: opt_x7p2k9dv
+    label: "At Anthropic, with the stored requests"
+  - option_id: opt_h1z6w3cs
+    label: "In the firm's traces, with the tool output"
+  - option_id: opt_e9b3m7fq
+    label: "In the firm's traces, with Claude's replies"
+  - option_id: opt_j4r8t5ng
+    label: "In none of these places"
+server_only:
+  correct_option_ids:
+    - opt_h1z6w3cs
+  per_option_rationales:
+    opt_x7p2k9dv: "The agreement covers these requests, so Anthropic normally doesn't store them after the reply. And the hook had replaced the names before Claude got them."
+    opt_h1z6w3cs: "The trace records what the tool returned, before the hook changes it. The hook changes just what Claude sees."
+    opt_e9b3m7fq: "Claude got the result without the names. So its replies can't hold them."
+    opt_j4r8t5ng: "The hook hides the names from Claude, not from the traces. They had already recorded what the tool returned."
+  explanation_summary: >-
+    A hook that changes a tool result protects what Claude reads, not what the trace records. And the
+    agreement limits what Anthropic stores, not what the firm stores. So the firm has to protect its
+    own traces.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#posttooluse-decision-control"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+      scope_constraint: standard
