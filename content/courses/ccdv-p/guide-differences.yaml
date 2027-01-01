@@ -43,20 +43,20 @@ differences:
     doc_slug: claude-code/sandboxing
     checked_date: "2027-01-01"
 
-  #attack-your-own-agent# - id: ccdvp-diff-owasp-year
-  #attack-your-own-agent#   domain_id: ccdvp-d7
-  #attack-your-own-agent#   exam_objective: ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
-  #attack-your-own-agent#   situation: "Naming an OWASP risk"
-  #attack-your-own-agent#   exam_guide_says: "Draw on the OWASP Top 10 for LLM Applications."
-  #attack-your-own-agent#   today_says: "OWASP now also has a 2026 list with other numbers. Say the year: Excessive Agency is LLM06:2025."
-  #attack-your-own-agent#   lesson_id: ccdvp-attack-your-own-agent
-  #attack-your-own-agent#   lesson_title: "Attack your own agent before a stranger does"
-  #attack-your-own-agent#   beat_id: beat_4_test_attack
-  #attack-your-own-agent#   step_number: 4
-  #attack-your-own-agent#   doc_title: "OWASP 2025 Top 10 for LLMs"
-  #attack-your-own-agent#   doc_url: https://genai.owasp.org/llm-top-10/
-  #attack-your-own-agent#   doc_slug: owasp/llm-top-10
-  #attack-your-own-agent#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-owasp-year
+    domain_id: ccdvp-d7
+    exam_objective: ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+    situation: "Naming an OWASP risk"
+    exam_guide_says: "Draw on the OWASP Top 10 for LLM Applications."
+    today_says: "OWASP now also has a 2026 list with other numbers. Say the year: Excessive Agency is LLM06:2025."
+    lesson_id: ccdvp-attack-your-own-agent
+    lesson_title: "Attack your own agent before a stranger does"
+    beat_id: beat_4_test_attack
+    step_number: 4
+    doc_title: "OWASP 2025 Top 10 for LLMs"
+    doc_url: https://genai.owasp.org/llm-top-10/
+    doc_slug: owasp/llm-top-10
+    checked_date: "2027-01-01"
 
   #give-agents-an-identity# - id: ccdvp-diff-leftover-key
   #give-agents-an-identity#   domain_id: ccdvp-d7
