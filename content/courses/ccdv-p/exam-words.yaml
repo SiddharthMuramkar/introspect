@@ -855,6 +855,131 @@ entries:
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  - id: ccdvp-word-backpressure
+    word: "backpressure"
+    plain_sentence: "A full queue tells the sender to slow down."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_1_queue_between
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+
+  - id: ccdvp-word-batch-versus-realtime
+    word: "batch versus realtime"
+    plain_sentence: "Half the price later, or the full price now."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_4_share_cache_and_batch
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
+
+  - id: ccdvp-word-cache-checkpoint
+    word: "cache checkpoint"
+    plain_sentence: "The guide's word for the mark up to which a start is saved."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_3_place_cache_marks
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  - id: ccdvp-word-capacity-planning
+    word: "capacity planning"
+    plain_sentence: "Compare the busiest minute with the limits before launch."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_4_busiest_minute
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
+
+  - id: ccdvp-word-cost-modeling
+    word: "cost modeling"
+    plain_sentence: "Tasks times cost per task, for each kind of token."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_2_forecast_from_tasks
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  - id: ccdvp-word-effort-level-tuning
+    word: "effort-level tuning"
+    plain_sentence: "Less work per answer where tests still pass."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_4_one_change_that_fits
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+
+  - id: ccdvp-word-model-cascade
+    word: "model cascade"
+    plain_sentence: "The cheap model tries first, failures go up."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_3_cheap_model_first
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task
+
+  - id: ccdvp-word-model-routing
+    word: "model routing"
+    plain_sentence: "Each request is sent to the model that fits it."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_3_cheap_model_first
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvp-word-multi-tenant-quota
+    word: "multi-tenant quota"
+    plain_sentence: "A fixed share for each customer."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_2_where_share_is_kept
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+
+  - id: ccdvp-word-parallel-tool-execution
+    word: "parallel tool execution"
+    plain_sentence: "Your code runs independent tools at the same time."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_2_side_by_side
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+
+  - id: ccdvp-word-per-tenant-budget
+    word: "per-tenant budget"
+    plain_sentence: "A money limit for each customer that holds."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_3_stop_at_budget
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+
+  - id: ccdvp-word-tenant-isolation
+    word: "tenant isolation"
+    plain_sentence: "One customer's rush doesn't touch the others."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_2_where_share_is_kept
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+
+  - id: ccdvp-word-time-to-first-token
+    word: "time to first token"
+    plain_sentence: "The wait until the first piece of the answer."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_1_read_the_waits
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/glossary#ttft-time-to-first-token
+
+  - id: ccdvp-word-total-latency
+    word: "total latency"
+    plain_sentence: "The wait until the answer is complete."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_1_read_the_waits
+    step_number: 1
+    doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization#measuring-latency
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)

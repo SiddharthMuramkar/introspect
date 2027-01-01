@@ -1,0 +1,167 @@
+asset_id: ccdvp_share_s1_queue_lab
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: what_if_lab
+title: "One evening rush at a translation service (example numbers)"
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+tutor_notes: >
+  All numbers are invented. Don't name a winning setting before the learner reaches the goal. How
+  the times come about: 200 documents arrive per minute and 50 leave, so at 18:10 the queue holds
+  1,500 documents of the publisher, or 1,750 when it gets 25 per minute. Then 200 documents of
+  small shops arrive, the 10 of the bakery last, and right after them the question in the chat.
+  Without a share: 1,700 documents at 50 per minute are 34 minutes, so 18:44. With a share: 200
+  documents at 25 per minute are 8 minutes, so 18:18. The publisher is done after 4,200 / 50 = 84
+  minutes (19:24), after 4,000 / 50 = 80 minutes (19:20) when the full queue keeps the shops out,
+  or after 4,000 / 25 = 160 minutes (20:40). These sums count documents, without the one question in the chat. The share counts twice: for the calls of each minute
+  and for the places in the queue with a maximum (250 of 500). The line for people who wait isn't
+  part of these 500. In practice, the "full" answer of an app is often a 429 of its own with a
+  `retry-after` header. The official pages describe the limits. The queue, its order and its
+  maximum are general engineering practice.
+lab:
+  form: guess_and_run
+  goal: "From 18:00 to 18:20, a publisher sends 200 documents per minute. At 18:10, small shops send 200 more. Your limits let 50 per minute through. Get all four results right."
+  controls:
+    - type: options
+      id: above_limit
+      label: "When more comes in than the limits let through"
+      start: again
+      options:
+        - { id: again, label: "Send it again at once, up to 5 times" }
+        - { id: capped, label: "Put it in a queue for 500. After that, answer \"full\"" }
+        - { id: endless, label: "Put it in a queue that has no end" }
+    - type: options
+      id: goes_first
+      label: "Who goes first"
+      start: arrival
+      options:
+        - { id: waiting, label: "People in the chat, in a line of their own" }
+        - { id: arrival, label: "Whoever came first" }
+    - type: options
+      id: share
+      label: "A share for each customer"
+      start: "no_share"
+      options:
+        - { id: no_share, label: "No share: one customer can use all the room" }
+        - { id: half, label: "At most half of the room for one customer" }
+  guess:
+    label: "How many of the four go right?"
+    options:
+      - { id: all_four, label: "All four" }
+      - { id: some, label: "One to three" }
+      - { id: none_right, label: "None" }
+  rows:
+    - id: chat
+      title: "Chat: a shoe shop asks for one sentence at 18:10 and waits for a minute at most"
+      outcomes:
+        - when: { above_limit: again, goes_first: arrival }
+          right: false
+          text: "No answer. All 5 tries are over in two seconds, and other requests take each place that gets free."
+        - when: { above_limit: again, goes_first: waiting }
+          right: false
+          text: "No answer. Without a queue there is no line, so nobody can go first. All 5 tries meet a full limit."
+        - when: { above_limit: endless, goes_first: arrival, share: no_share }
+          right: false
+          text: "The answer comes at 18:44, behind 1,700 documents. The person left the chat long ago."
+        - when: { above_limit: capped, goes_first: arrival, share: no_share }
+          right: false
+          text: "No answer. The publisher's documents fill the queue, so the chat says: \"Please try again later.\""
+        - when: { above_limit: [endless, capped], goes_first: arrival, share: half }
+          right: false
+          text: "The answer comes at 18:18, behind 200 documents of small shops. The person has left the chat."
+        - when: { above_limit: [endless, capped], goes_first: waiting }
+          right: true
+          text: "An answer after a few seconds. The question leaves before the next document does."
+    - id: small_shop
+      title: "Small shop: a bakery sends 10 price lists at 18:10 and closes at 18:30"
+      outcomes:
+        - when: { above_limit: again, share: no_share }
+          right: false
+          text: "Most of the 10 lists fail after 5 tries. The publisher's requests fill the limit in each minute."
+        - when: { above_limit: again, share: half }
+          right: false
+          text: "Most of the 10 lists fail after 5 tries. The publisher leaves half of the limit free, but 200 documents of small shops want it in the same second."
+        - when: { above_limit: endless, share: no_share }
+          right: false
+          text: "The lists are done at 18:44, because the publisher's documents came first. The bakery is closed."
+        - when: { above_limit: capped, share: no_share }
+          right: false
+          text: "The bakery gets \"full\" each time it tries. The publisher's program takes each free place at once."
+        - when: { above_limit: endless, share: half }
+          right: true
+          text: "All 10 lists are done at 18:18. The publisher gets half of each minute, and small shops use the other half."
+        - when: { above_limit: capped, share: half }
+          right: true
+          text: "All 10 lists are done at 18:18. The publisher gets half of each minute and half of the queue, so small shops find room in both."
+    - id: publisher
+      title: "Publisher: 4,000 documents, needed by 8:00 tomorrow"
+      outcomes:
+        - when: { above_limit: again, share: no_share }
+          right: false
+          text: "About 3,000 documents fail after 5 tries. 200 arrive per minute, and 50 get through."
+        - when: { above_limit: again, share: half }
+          right: false
+          text: "About 3,500 documents fail after 5 tries. 200 arrive per minute, and the publisher's half lets 25 through."
+        - when: { above_limit: endless, share: no_share }
+          right: true
+          text: "All 4,000 are done at 19:24."
+        - when: { above_limit: capped, share: no_share }
+          right: true
+          text: "All 4,000 are done at 19:20. The publisher's program waits at \"full\" and sends the rest when there is room."
+        - when: { above_limit: [endless, capped], share: half }
+          right: true
+          text: "All 4,000 are done at 20:40. Half of the room is enough, because nobody needs them before the morning."
+    - id: warning
+      title: "Warning: nobody's work gets lost or stuck without a word"
+      outcomes:
+        - when: { above_limit: again }
+          right: false
+          text: "Thousands of requests fail. Each one is a line in an error log that nobody reads tonight."
+        - when: { above_limit: endless }
+          right: false
+          text: "More than 3,000 documents wait at 18:20. The queue takes them all, and nobody hears how long the line is."
+        - when: { above_limit: capped, share: no_share }
+          right: true
+          text: "From 500 documents on, the sender hears \"full\". It knows that it has to slow down or come back later."
+        - when: { above_limit: capped, share: half }
+          right: true
+          text: "From 250 of its own documents on, the publisher hears \"full\". It knows that it has to slow down or come back later."
+  results:
+    - when: { above_limit: again, goes_first: arrival, share: no_share }
+      line: "0 of 4 right."
+      why: "One more try doesn't make more room. 200 documents per minute meet a limit of 50, and all of them try 5 times."
+    - when:
+        - { above_limit: again, goes_first: waiting }
+        - { above_limit: again, goes_first: arrival, share: half }
+      line: "0 of 4 right."
+      why: "An order or a share can't help a request that has no place to wait. After two seconds, all its tries are used up."
+    - when: { above_limit: endless, goes_first: arrival, share: no_share }
+      line: "1 of 4 right: the publisher."
+      why: "No request fails, so it looks good in the log. But the biggest job stands in front of everybody else."
+    - when: { above_limit: endless, goes_first: arrival, share: half }
+      line: "2 of 4 right: the small shop and the publisher."
+      why: "The share separates customers. It doesn't separate a short question from long documents."
+    - when: { above_limit: endless, goes_first: waiting, share: no_share }
+      line: "2 of 4 right: the chat and the publisher."
+      why: "The order separates a person who waits from documents. Among the documents, the biggest customer is in front."
+    - when: { above_limit: endless, goes_first: waiting, share: half }
+      line: "3 of 4 right. Nobody gets a warning."
+      why: "Tonight the work gets done. But if 40,000 documents come tomorrow, this queue takes them too, and nobody notices until it's too late."
+    - when: { above_limit: capped, goes_first: arrival, share: no_share }
+      line: "2 of 4 right: the publisher and the warning."
+      why: "The sender hears that the queue is full. But one customer has filled it, and all the others stay outside."
+    - when: { above_limit: capped, goes_first: arrival, share: half }
+      line: "3 of 4 right. The chat comes too late."
+      why: "The share keeps room for other customers. It doesn't separate a short question from long documents."
+    - when: { above_limit: capped, goes_first: waiting, share: no_share }
+      line: "3 of 4 right. The small shop is shut out."
+      why: "The chat has a line of its own. Among the documents, one customer takes all the places."
+    - when: { above_limit: capped, goes_first: waiting, share: half }
+      line: "4 of 4 right, with the same limit of 50 per minute."
+      why: "Each setting has its own job: the order helps the person who waits, the share helps the small customer, and \"full\" makes the sender slow down."

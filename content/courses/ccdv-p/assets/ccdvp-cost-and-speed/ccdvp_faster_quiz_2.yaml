@@ -1,0 +1,59 @@
+asset_id: ccdvp_faster_quiz_2
+lesson_id: ccdvp-make-it-faster
+widget_kind: concept_check
+title: "Quiz 2: Forty letters from the morning post"
+check_id: chk_ccdvp_faster_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_place_cache_marks
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The saved book has to be ready and still there at 9:20. It lives until 7:05 p.m., 8:50 a.m., 9:03
+  or 9:23, in the order of the answers. 8:58 is the tempting wrong answer, because the office opens
+  at nine. The 40 requests start together, so none of them can read what another one saves. Let the
+  Learner write down until what time each saved book lives.
+prompt_markdown: >-
+  A pension office answers letters with Claude. Each request has a book of rules with 120,000 tokens,
+  then a cache mark, then the letter. The last letter of a day goes out at 6 p.m. The office opens at
+  9 a.m. At 9:20, when the morning post is scanned, a program sends the first 40 letters of the day
+  in the same second. Claude reads the book 40 times, and all 40 answers start late. You want to save
+  the book earlier, with a request that has no letter and asks for no answer. Which plan makes all 40
+  start sooner?
+options:
+  - option_id: opt_j3w8t5mq
+    label: "Save the book at 6:05 p.m., and keep it for one hour"
+  - option_id: opt_c9r4k7xb
+    label: "Save the book at 7:50 a.m., and keep it for one hour"
+  - option_id: opt_v6n2h8ds
+    label: "Save the book at 8:58 a.m., and keep it for five minutes"
+  - option_id: opt_p5y7g3fk
+    label: "Save the book at 9:18 a.m., and keep it for five minutes"
+server_only:
+  correct_option_ids:
+    - opt_p5y7g3fk
+  per_option_rationales:
+    opt_j3w8t5mq: "The saved book is gone at 7:05 p.m. One hour isn't long enough for a night."
+    opt_c9r4k7xb: "The saved book is gone at 8:50, and the letters come half an hour later."
+    opt_v6n2h8ds: "This is just in time for the office, but not for the letters. They come at 9:20, and the saved book is gone at 9:03."
+    opt_p5y7g3fk: "With `max_tokens: 0`, Claude reads and saves the book and writes no answer. Two minutes later, the saved book is ready and still there, so all 40 requests use it."
+  explanation_summary: >-
+    A saved start can be read only after the first reply has started. 40 requests in the same second
+    are all too early for that. So save the book shortly before they come, and work out until when it
+    lives. The request at 9:18 is billed, mostly for saving the book once.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#pre-warming-the-cache"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#1-hour-cache-duration"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#prompts-below-the-minimum"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#how-prompt-caching-works"
+      scope_constraint: standard

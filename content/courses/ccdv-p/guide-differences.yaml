@@ -348,6 +348,65 @@ differences:
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  - id: ccdvp-diff-effort-before-cascade
+    domain_id: ccdvp-d6
+    exam_objective: ccdvp-cost-architecture-at-scale
+    situation: "Adding a cheaper model"
+    exam_guide_says: "Use model routing and cascades."
+    today_says: "First test one model at lower effort, and re-run only failures at higher effort."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_3_cheap_model_first
+    step_number: 3
+    doc_title: "Optimizing for cost and intelligence"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort
+    doc_slug: platform/optimizing-for-cost-and-intelligence
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-customer-budget-in-code
+    domain_id: ccdvp-d6
+    exam_objective: ccdvp-cost-architecture-at-scale
+    situation: "Stopping one customer's spending"
+    exam_guide_says: "Enforce a budget per tenant."
+    today_says: "API spend limits cover an organization or workspace. Count each customer's spending in your own code."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_3_stop_at_budget
+    step_number: 3
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-ramp-limit
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-scale-and-throughput-management
+    situation: "Planning for a rush"
+    exam_guide_says: "Plan capacity against rate limits."
+    today_says: "Fast growth can return 429 even under your limits. Raise traffic step by step."
+    lesson_id: ccdvp-share-limits-fairly
+    lesson_title: "Keep one customer from using everyone's share"
+    beat_id: beat_4_busiest_minute
+    step_number: 4
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#ramp-limits
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-effort-keeps-cache
+    domain_id: ccdvp-d6
+    exam_objective: ccdvp-latency-engineering
+    situation: "Lowering effort during a chat"
+    exam_guide_says: "Tune the effort level."
+    today_says: "A new top-level effort can break the cache. Per-message effort keeps it on models that support it."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_4_one_change_that_fits
+    step_number: 4
+    doc_title: "Effort"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort#changing-effort-mid-conversation
+    doc_slug: platform/effort
+    checked_date: "2027-01-01"
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)

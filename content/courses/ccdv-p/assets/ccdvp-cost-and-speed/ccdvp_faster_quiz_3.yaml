@@ -1,0 +1,59 @@
+asset_id: ccdvp_faster_quiz_3
+lesson_id: ccdvp-make-it-faster
+widget_kind: concept_check
+title: "Quiz 3: The first hard question in a long chat"
+check_id: chk_ccdvp_faster_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_one_change_that_fits
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts decide. This chat has run with `low` for the whole request so far, and the model supports
+  per-message effort. So the whole request keeps `low`, and a message sets `high`. The tempting wrong
+  answer has the two levels the other way round. It would be right in a chat that started with
+  `high`. Ask which answers change the level of the whole request now.
+prompt_markdown: >-
+  A gym's chat plans training with its members. Most questions are easy, and for these, `low` is
+  enough. Hard questions need `high`. One chat has 80,000 tokens by now. It has run with `low` for
+  the whole request so far, and Claude reads the earlier messages from the cache. A new question
+  comes every minute. Now the first hard one comes. It should get `high`, but Claude shouldn't read
+  the 80,000 tokens again. The model supports per-message effort. What should your code send from now
+  on?
+options:
+  - option_id: opt_b5x9f2nt
+    label: '`high` for the whole request, and `low` in a message before easy questions'
+  - option_id: opt_w3h7c8qk
+    label: '`medium` for the whole request, and no other level in any of the messages'
+  - option_id: opt_s8d4m6vz
+    label: '`low` for the whole request, and `high` in a message before hard questions'
+  - option_id: opt_k6r2y9pg
+    label: '`medium` for the whole request, and `high` in a message before hard questions'
+server_only:
+  correct_option_ids:
+    - opt_s8d4m6vz
+  per_option_rationales:
+    opt_b5x9f2nt: "This works in a chat that starts with `high`. But this one has run with `low`. The level of the whole request would change now, and Claude would read the 80,000 tokens again."
+    opt_w3h7c8qk: "Hard questions need `high`, so `medium` is too weak. And the level of the whole request would change, so Claude would read the 80,000 tokens again."
+    opt_s8d4m6vz: "The level of the whole request stays as it is, so the saved messages still match. A small message in `messages` sets `high` before a hard question and `low` again before the next easy one."
+    opt_k6r2y9pg: "The hard question gets `high`. But the level of the whole request would change from `low` to `medium`, so Claude would read the 80,000 tokens again."
+  explanation_summary: >-
+    A new effort level for the whole request can cost you saved text. A level inside `messages`
+    doesn't. So keep the level that the chat started with, and change it in a message. This form is
+    in beta and needs a beta header, and only some models support it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#per-turn-effort"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/effort#top-level-effort-on-the-next-request"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#what-invalidates-the-cache"
+      scope_constraint: standard

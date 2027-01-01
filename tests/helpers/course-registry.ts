@@ -369,6 +369,12 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 7: ccdvp-incidents
 
   // BEGIN Topic 8: ccdvp-cost-and-speed (#287)
+  // Position 1
+  'ccdvp-forecast-the-bill',
+  // Position 2
+  'ccdvp-share-limits-fairly',
+  // Position 3
+  'ccdvp-make-it-faster',
   // END Topic 8: ccdvp-cost-and-speed
 
   // BEGIN Topic 9: ccdvp-security (#288)

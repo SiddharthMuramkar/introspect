@@ -1,0 +1,56 @@
+asset_id: ccdvp_share_quiz_3_twin
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Twin 3: Six apps of a city"
+check_id: chk_ccdvp_share_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_stop_at_budget
+twin_of_asset_id: ccdvp_share_quiz_3
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: nobody has to be stopped, and the numbers are needed days
+  later. So the report, which comes too late in the parent, is right here. The apps can't be
+  changed, which rules out a total in their code. Ask what the numbers are for and when they are
+  needed.
+prompt_markdown: >
+  A city runs six apps on the Claude API, each one with its own API key. Six different companies
+  built them and don't want to change them. On the fifth day of each month, the finance office wants
+  to know what each app cost in the month before. What should the office use?
+options:
+  - option_id: opt_w7j3s9
+    label: "A total in the app, with the highest cost added before each call"
+  - option_id: opt_a4r8m2
+    label: "Anthropic's spend limit, with one amount for the whole workspace"
+  - option_id: opt_f9y5k6
+    label: "A total in the app, with the real cost added after each answer"
+  - option_id: opt_q2v6c7
+    label: "Anthropic's cost report, with the real cost of each API key"
+server_only:
+  correct_option_ids:
+    - opt_q2v6c7
+  per_option_rationales:
+    opt_w7j3s9: "This total needs new code in all six apps. It's built to stop somebody in time. For a look back, the office needs the real cost and not the highest one."
+    opt_a4r8m2: "A spend limit stops calls at an amount. It doesn't show what each of the six apps cost."
+    opt_f9y5k6: "This total needs new code in all six apps, and the companies don't want to change them. Anthropic has the real cost of each key already."
+    opt_q2v6c7: "The report can show the cost of each API key, and no app has to change. Its data can be up to 24 hours late, which doesn't matter on the fifth day. A number can still change later, so the office should note the day."
+  explanation_summary: >
+    To look back, a report that is a few hours late is good enough and needs no code in the apps.
+    To stop somebody in time, it comes too late.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/usage-cost-analytics-api#data-freshness"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/usage-cost-analytics-api#cost-endpoint"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#setting-your-own-spend-limit"
+      scope_constraint: standard

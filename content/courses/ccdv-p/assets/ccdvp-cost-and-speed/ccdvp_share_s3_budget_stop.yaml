@@ -1,0 +1,130 @@
+asset_id: ccdvp_share_s3_budget_stop
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: scenario_walkthrough
+title: "A customer with $50 to spend (example numbers)"
+subtitle: "Tonight, a customer's jobs run in circles. Make three decisions for the translation service."
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+tutor_notes: >
+  The customer and its costs are invented. Ten calls at a time, $0.50 and 5 minutes each, are $1 per
+  minute. The report: $50 + 240 minutes x $1 = $290 when the data is 4 hours late. Counting after
+  each answer: when the total reaches $50, nine more calls are on their way, so $50 + 9 x $0.50 =
+  $54.50; with 200 calls it would be $50 + 199 x $0.50 = $149.50. Reserving: if each call reserves
+  $1, the last call starts while $1 is free, and the customer ends at $49.50. The check and the
+  reservation must be one step (atomic), for example one SQL update with a condition. Instead of
+  the highest possible cost, a team can also reserve a high estimate from real calls, such as the
+  cost that 95 of 100 calls stay below, and correct it quickly; then a long call can go slightly
+  over. A high `max_tokens` doesn't use up Anthropic's limit for tokens out. It matters just for
+  the app's own reservation. Thinking counts toward `max_tokens`. The input tokens that the app
+  counts before a call are an estimate, and web searches cost extra. Don't name the best choice
+  before the learner picks one.
+stages:
+  - stage_id: stage_stop_in_time
+    beat_id: beat_3_stop_at_budget
+    title: "Decision 1: How do you stop in time?"
+    prompt_markdown: >
+      A customer can spend $50 this month. Tonight its program has a bug, and its jobs run in
+      circles: ten calls at the same time, each about $0.50 and 5 minutes long. That is $1 per
+      minute. How does your app stop this customer at $50?
+    choices:
+      - choice_id: read_report
+        label: "Look at Anthropic's cost report, and stop the customer when it shows $50"
+        consequence_markdown: >
+          **The customer stops at about $290.** The report usually shows a call within 4 hours, and
+          it can take up to 24. In 4 hours, 240 more minutes at $1 have passed.
+        tradeoff_note: "Good for a look back at the month. Too late for a stop."
+        risk_level: high
+        next_stage_id: stage_who_is_stopped
+      - choice_id: count_after
+        label: "Add the cost to a total after each answer, and start no new call at $50"
+        consequence_markdown: >
+          **The customer stops at $54.50.** When the total reaches $50, nine other calls are on
+          their way. They cost $0.50 each, and your total didn't know about them.
+        tradeoff_note: "Easy to build. But with 200 calls at the same time, this customer would end almost $100 over its budget."
+        risk_level: medium
+        next_stage_id: stage_who_is_stopped
+      - choice_id: reserve_before
+        label: "Reserve the highest possible cost before each call, and correct it after the answer"
+        consequence_markdown: >
+          **The customer stops just below $50.** Your code checks the total and adds the
+          reservation in one step, so two calls can't take the same dollar. After each answer, the
+          real cost from `usage` takes its place.
+        tradeoff_note: "If `max_tokens` is very high, for example to leave room for thinking, a few calls reserve the whole budget, and normal jobs have to wait. So choose a `max_tokens` that fits each plan, or reserve a high estimate from real calls."
+        risk_level: low
+        next_stage_id: stage_who_is_stopped
+
+  - stage_id: stage_who_is_stopped
+    beat_id: beat_3_stop_at_budget
+    title: "Decision 2: Who is stopped?"
+    prompt_markdown: >
+      Say that your app knows it in time: this customer has used its $50. It's 11 p.m., and its
+      program sends the next request. What does your app do?
+    context_note: "4,999 other customers use the same organization."
+    choices:
+      - choice_id: back_of_queue
+        label: "Put this request at the end of the queue, behind those of all the others"
+        consequence_markdown: >
+          At 11 p.m., hardly anybody else sends something. So the request leaves after a few
+          seconds, and the bill grows by $1 per minute again.
+        tradeoff_note: "A place in the queue decides when a call runs. It doesn't decide if it runs."
+        risk_level: high
+        next_stage_id: stage_what_it_sees
+      - choice_id: company_limit
+        label: "Lower the monthly spend limit of the organization to what is used today"
+        consequence_markdown: >
+          It stops the jobs, and all the rest too. When you reach a spend limit that you set
+          yourself, the API answers with a 400 (the cap of your usage tier gives a 429). All 5,000
+          customers get errors.
+        tradeoff_note: "Useful as a last net under the whole company, with a much higher amount."
+        risk_level: high
+        next_stage_id: stage_what_it_sees
+      - choice_id: this_customer
+        label: "Refuse the request in your app, and let those of all the others through"
+        consequence_markdown: >
+          The bill of this customer stops growing. The others notice nothing, because Claude never
+          gets the refused request.
+        tradeoff_note: "Each request needs the customer's ID, also the requests of background jobs."
+        risk_level: low
+        next_stage_id: stage_what_it_sees
+
+  - stage_id: stage_what_it_sees
+    beat_id: beat_3_stop_at_budget
+    title: "Decision 3: What does this customer see?"
+    prompt_markdown: >
+      The customer doesn't know that its program has a bug. What does it see on the way to $50?
+    choices:
+      - choice_id: sudden_error
+        label: "Normal work up to $50, and then the message \"Something went wrong\""
+        consequence_markdown: >
+          The customer thinks that your app is broken. It sends all its jobs again and calls your
+          support. Nobody looks for the bug in its program.
+        tradeoff_note: "The budget holds, but your support team pays for it."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: warn_then_stop
+        label: "An e-mail at $40, a cheaper model from $45, and a clear stop at $50"
+        consequence_markdown: >
+          The e-mail comes while $10 are left, so the customer can look for the bug. From $45, the
+          rest of the money lasts longer, and the page says why the model changed. At $50, it says
+          what happened and who can raise the budget.
+        tradeoff_note: "The cheaper model has to be good enough for a while."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: silent_switch
+        label: "Normal work up to $50, and then a cheaper model without a message"
+        consequence_markdown: >
+          The bill grows more slowly, but it grows past $50. And the customer wonders why the
+          translations are worse today.
+        tradeoff_note: "A cheaper mode helps before the budget is used up. After that, it just costs less over the limit."
+        risk_level: high
+        next_stage_id: null

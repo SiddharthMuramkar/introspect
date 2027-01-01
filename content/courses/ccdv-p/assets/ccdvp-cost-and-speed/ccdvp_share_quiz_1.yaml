@@ -1,0 +1,50 @@
+asset_id: ccdvp_share_quiz_1
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "Quiz 1: Subtitles on a Friday"
+check_id: chk_ccdvp_share_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_queue_between
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  One big customer fills the queue, and a share solves it. There are only uploaded files, so the
+  rule that puts questions first changes nothing. That rule is the tempting wrong answer. The
+  maximum is exactly as big as the station's upload, so the station alone fills it. Ask who stands
+  in front of the small studios, and what kind of work is in this queue.
+prompt_markdown: >
+  A subtitle service puts all its jobs into one queue, first come, first served. Its workers send as
+  fast as the limits allow. On Friday at noon, a TV station uploads 20,000 videos. Small studios
+  upload a few videos each during the afternoon and need them on Saturday morning. They get them on
+  Sunday. Which new rule helps the small studios?
+options:
+  - option_id: opt_q6n2w8
+    label: "A person's question goes ahead of all the uploaded files."
+  - option_id: opt_b9x4k7
+    label: "One customer gets at most half of the calls in each minute."
+  - option_id: opt_m3r8t5
+    label: "Each refused call waits as long as `retry-after` says."
+  - option_id: opt_v7c5h2
+    label: "The queue takes at most 20,000 files and then says \"full\"."
+server_only:
+  correct_option_ids:
+    - opt_b9x4k7
+  per_option_rationales:
+    opt_q6n2w8: "There are only uploaded videos here, and nobody asks a question. So the 20,000 videos of the station stay in front."
+    opt_b9x4k7: "The station can then use just half of each minute. The other half is free for the small studios, so their few videos are done long before Saturday morning."
+    opt_m3r8t5: "A good rule for refused calls. But the workers stay within the limits, so hardly any call is refused. The videos of the studios wait in the queue, behind those of the station."
+    opt_v7c5h2: "The station alone fills all 20,000 places. A studio then hears \"full\", or it gets a free place at the end and waits until Sunday as before."
+  explanation_summary: >
+    Ask who blocks whom. Here, one customer blocks other customers, so each customer needs a share.
+    An order with questions first helps when a person waits behind files, and here nobody does.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#about-rate-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#response-headers"
+      scope_constraint: standard

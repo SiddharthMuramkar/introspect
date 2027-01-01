@@ -1,0 +1,61 @@
+asset_id: ccdvp_share_s2_where_share_is_kept
+lesson_id: ccdvp-share-limits-fairly
+widget_kind: concept_check
+title: "One of 5,000 customers"
+check_id: chk_ccdvp_share_s2_where_share_is_kept
+check_kind: single_choice
+covers_beat_id: beat_2_where_share_is_kept
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  The service is invented. The workspace is the tempting wrong answer, because it can have a limit
+  of its own. By default, an organization can have 1,000 workspaces, and the account team can allow
+  more. On the Claude API, each workspace also has its own cache. Before the learner answers, ask
+  who knows which customer a request comes from, and how many customers there are. Don't name the
+  maximum of workspaces first. If the learner asks about Agent SDK apps: there, each customer also
+  needs its own folder and settings, so that files of one customer don't reach another one.
+prompt_markdown: >
+  The translation service has 5,000 small customers. Their requests all run through one app and one
+  workspace. At noon, one customer starts a script that sends as fast as it can. It uses up the
+  tokens of each minute, and the other 4,999 customers get errors. Which change stops this?
+options:
+  - option_id: opt_r5m9w3
+    label: "Give each customer a separate API key, so that each of them has room of its own."
+  - option_id: opt_k2v7d8
+    label: "Give each customer a separate workspace, and set a low limit for each one."
+  - option_id: opt_t8c4q6
+    label: "Count the tokens of each customer in the app, and check the count before each call."
+  - option_id: opt_h3x6n9
+    label: "Ask Anthropic for twice as much room, so that one script can't use up the whole minute."
+server_only:
+  correct_option_ids:
+    - opt_t8c4q6
+  per_option_rationales:
+    opt_r5m9w3: "The limits belong to the organization and its workspaces, not to a key. All 5,000 keys would use the same minute, and the script would fill it again. Keys only show who used how much."
+    opt_k2v7d8: "An organization can have 1,000 workspaces by default, not 5,000. And on the Claude API, each workspace has its own cache, so each customer pays to write the same start. For a few big teams, this works well."
+    opt_t8c4q6: "The app knows which customer sends a request. When the script has used its share, the app makes this one customer wait. The other 4,999 notice nothing."
+    opt_h3x6n9: "More room for all is also more room for the script. It sends as fast as it can, so it fills the new limit too."
+  explanation_summary: >
+    The API knows your organization and its workspaces. Just your app knows all 5,000 customers, so
+    the count belongs there. A workspace limit is right for a few big teams, and it can also hold
+    this whole app below the limits of your organization.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/workspaces#how-workspaces-work"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/workspaces#setting-workspace-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/workspaces#api-keys-and-resource-scoping"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#about-rate-limits"
+      scope_constraint: standard

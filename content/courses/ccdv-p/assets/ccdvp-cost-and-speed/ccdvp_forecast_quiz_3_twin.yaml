@@ -1,0 +1,58 @@
+asset_id: ccdvp_forecast_quiz_3_twin
+lesson_id: ccdvp-forecast-the-bill
+widget_kind: concept_check
+title: "Twin 3: Fifteen tax offices and one prompt"
+check_id: chk_ccdvp_forecast_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_share_cache_and_batch
+twin_of_asset_id: ccdvp_forecast_quiz_3
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact from the parent quiz: the pace. Together, the offices ask about every 20 minutes,
+  so the five-minute cache of the parent is too short, and one workspace with a one-hour cache is
+  right. A one-hour cache in each office's own workspace is wrong again: five hours pass there.
+prompt_markdown: >
+  A company runs a chat for 15 tax offices through Claude's API. Each request starts with the same
+  12,000 tokens. Today each office has a workspace, and the start is saved for five minutes, but
+  almost nothing is read from the cache. The workspaces only show what each office costs, and the
+  app could count that too. Each office sends a question about every five hours. All of them
+  together send one about every 20 minutes. Which setup makes the start cheapest?
+options:
+  - option_id: opt_u5f8m1
+    label: "One workspace for all offices, and a cache for five minutes"
+  - option_id: opt_c4w9x2
+    label: "One workspace for all offices, and a cache for one hour"
+  - option_id: opt_s3q6h9
+    label: "A workspace for each office, and a cache for five minutes"
+  - option_id: opt_a7k1y4
+    label: "A workspace for each office, and a cache for one hour"
+server_only:
+  correct_option_ids:
+    - opt_c4w9x2
+  per_option_rationales:
+    opt_u5f8m1: "All offices can read this copy. But the next question comes after about 20 minutes, and by then a five-minute cache is gone."
+    opt_c4w9x2: "The next question comes after about 20 minutes, so the saved copy is still there, and each read starts the hour again. The more expensive write pays off after two reads."
+    opt_s3q6h9: "That's today's setup. In one workspace, five hours pass between questions, so each question pays for a new write."
+    opt_a7k1y4: "In one workspace, five hours pass between questions. So this cache expires too, and its writes cost more than today's."
+  explanation_summary: >
+    Two things must fit: who can read the cache, and how long it lives. One office alone asks too
+    rarely, even for one hour. Together, the offices ask too rarely for five minutes, but often
+    enough for one hour.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#cache-storage-and-sharing"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/pricing#prompt-caching"
+      scope_constraint: standard
