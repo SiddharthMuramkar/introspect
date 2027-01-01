@@ -1,0 +1,257 @@
+lesson_id: ccarp-package-and-lock-claude-code
+topic_id: ccarp-claude-code-for-teams
+title: "Topic 10 · Lesson 4: Repository files, plugins and managed settings for many teams"
+learner_title: "Roll out and lock a Claude Code setup across teams"
+slug: ccarp-package-and-lock-claude-code
+display_order: 4
+is_lab: false
+learning_goal: >
+  Decide for each part of a Claude Code setup whether it stays in one repository, travels as a
+  plugin or belongs in managed settings, find what a plugin ignores, lock only what no team may
+  switch off, and keep a plugin's updates and its own programs under control.
+summary: >
+  One repository's habits stay in its `.claude/` folder, shared workflows travel as a plugin with a
+  version, and rules for the whole company go into managed settings. Some managed keys are only
+  start values, some locks stop jobs that should run, and a plugin's hooks and local servers run
+  outside the permission rules.
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+  - ccarp-agent-sdk-and-claude-code-configuration
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-create"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-components"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-publish"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-host-marketplace"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/admin-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings-reference"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_team_rollout_package_walk
+  - ccarp_team_rollout_plugin_bug_check
+  - ccarp_team_rollout_lock_lab
+  - ccarp_team_rollout_update_check
+
+quiz_asset_ids:
+  - ccarp_team_rollout_quiz_1
+  - ccarp_team_rollout_quiz_2
+  - ccarp_team_rollout_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_pick_the_package
+    title: "Pick the repository, a plugin, or managed settings"
+    target_concept: >
+      Ask two questions about each part of a setup: who needs it, and may a team switch it off? What
+      one repository needs stays in its `.claude/` folder. What several teams share becomes a plugin
+      with a version in a marketplace. What no team may switch off goes into managed settings, which
+      an administrator delivers through the admin console, device management or a system file. A
+      plugin isn't a lock, because a team can leave it out or turn it off.
+    exam_traps:
+      - "Copying the `.claude/` folder into each repository, so that every fix needs one change per copy"
+      - "Keeping a team's setup in `~/.claude/`, where CI doesn't have it and nobody sees old copies"
+      - "Counting a plugin, a CLAUDE.md line or a committed settings file as a company-wide lock"
+    check_goal: >
+      Learner gives three parts of one company's setup three different homes, and sees why the home
+      that suits a helper doesn't suit a safety rule.
+    asset_ids:
+      - ccarp_team_rollout_package_walk
+    pinned_source_refs:
+      - "claude-code/settings-reference#strictknownmarketplaces"
+      - "claude-code/plugins-org#require-a-marketplace-and-its-plugins"
+      - "claude-code/managed-settings#what-a-developer-can-change"
+      - "claude-code/settings-reference#allowmanagedpermissionrulesonly"
+    learner:
+      title: "Pick a home for each part of the setup"
+      explain: |
+        A Claude Code setup that works for one team often has to reach other teams. Each part of it needs a home:
+
+        - **The repository's `.claude/` folder.** It travels with the code, and the team can change it at any time.
+        - **A plugin.** It travels from repository to repository through a **marketplace**: a catalog file, `.claude-plugin/marketplace.json`, that lists plugins.
+        - **Managed settings.** An administrator writes them for the whole company. They come from the admin console on claude.ai, from a program that manages company devices (MDM), or from a file in a system folder. They rank above a developer's own settings.
+
+        For each part, ask: Who needs it? And may a team switch it off?
+      try_it: "Make the three decisions below. After each choice, read what happens to the six teams."
+      opener: "Take the first part at the tram company. Who works with it today, and what would change for the others?"
+      starters:
+        - "What is the difference between a plugin and a marketplace?"
+        - "Who can write managed settings?"
+        - "Where do cloud sessions get their policy from?"
+
+  - beat_id: beat_2_what_plugins_ignore
+    title: "Spot what changes or gets ignored inside a plugin"
+    target_concept: >
+      In a plugin, skills and subagents get the plugin's name in front, hooks live in
+      `hooks/hooks.json`, and a hook that also stays in `.claude/settings.json` runs twice. A
+      subagent's `permissionMode`, `hooks` and `mcpServers` are ignored, while `tools` and
+      `disallowedTools` count. A `CLAUDE.md` at the plugin's root doesn't load. Scripts are found
+      through `${CLAUDE_PLUGIN_ROOT}`. Old `commands/` files still work, but new ones should be skills.
+    exam_traps:
+      - "Trusting a hook or a permission mode in the header of a plugin's subagent"
+      - "Packing team advice as a CLAUDE.md inside the plugin"
+      - "Leaving the old hook in `.claude/settings.json` after the plugin is installed"
+    check_goal: >
+      Learner finds the one part of a converted reviewer that still works, and says where the three
+      ignored parts belong.
+    asset_ids:
+      - ccarp_team_rollout_plugin_bug_check
+    pinned_source_refs:
+      - "claude-code/plugins-components#frontmatter-fields-in-plugin-agents"
+      - "claude-code/plugins-components#skills"
+      - "claude-code/plugins-create#convert-an-existing-claude-setup"
+    learner:
+      title: "Find what a plugin ignores"
+      explain: |
+        A working `.claude/` folder can move into a plugin almost as it is. But check three things:
+
+        - **Names change.** The skill `/review` becomes `/review-kit:review`, and the subagent `reviewer` becomes `review-kit:reviewer`.
+        - **Hooks move.** A plugin keeps them in `hooks/hooks.json`. If the old hook also stays in `.claude/settings.json`, it runs twice.
+        - **Some parts are ignored.** Claude Code skips them and starts as usual, so a lost guard is easy to overlook. Test each guard again after the move.
+
+        And your old **commands**, the Markdown files in `commands/`? They work in a plugin too. But commands are the older format, so write new ones as skills.
+      try_it: "Read the two files from the plugin. Pick the one part that still works. Click Check answer."
+      opener: "Read the reviewer's header line by line. What did each line do before the move?"
+      starters:
+        - "How do I find a hook that runs twice?"
+        - "Where does a plugin keep its MCP servers?"
+        - "How can I see what an installed plugin contains?"
+
+  - beat_id: beat_3_lock_the_least
+    title: "Lock only what no team may turn off"
+    target_concept: >
+      Some managed keys are start values and some are locks. `strictKnownMarketplaces` limits sources
+      but registers nothing, so a required plugin also needs `extraKnownMarketplaces` and
+      `enabledPlugins`. `defaultMode` is a start value, and `disableBypassPermissionsMode` is the lock
+      for that mode. `allowManagedPermissionRulesOnly` drops all other permission rules, also those
+      from `--allowedTools`, so a job in CI needs a managed allow rule.
+    exam_traps:
+      - "Believing that an allowed marketplace is also a registered one"
+      - "Treating a managed `defaultMode` as a lock"
+      - "Locking permission rules without checking which rules the CI jobs bring along"
+    check_goal: >
+      Learner finds the keys that deliver a plugin and close both ways around the rules, and repairs
+      the job that one of the locks stops.
+    asset_ids:
+      - ccarp_team_rollout_lock_lab
+    pinned_source_refs:
+      - "claude-code/settings-reference#strictknownmarketplaces"
+      - "claude-code/plugins-org#require-a-marketplace-and-its-plugins"
+      - "claude-code/managed-settings#what-a-developer-can-change"
+      - "claude-code/settings-reference#allowmanagedpermissionrulesonly"
+    learner:
+      title: "Lock only what no team may switch off"
+      explain: |
+        Managed settings can hold two kinds of keys. Some set a **start value**, which a developer can still change. Others are **locks**. The names don't always tell you which is which:
+
+        - `strictKnownMarketplaces` lists the marketplaces that plugins may come from.
+        - `extraKnownMarketplaces` adds a marketplace on each computer. `enabledPlugins` turns a plugin on, and in managed settings it also installs it.
+        - `defaultMode` is the permission mode of a new session.
+        - `disableBypassPermissionsMode` takes the mode `bypassPermissions` away.
+        - `allowManagedPermissionRulesOnly` drops the permission rules in all other settings files.
+
+        A lock hits everybody, also a job that nobody thought of. And no lock is perfect: a developer with admin rights on the computer can edit the file.
+      try_it: "Guess how many of the four rows work at the start. Click Run. Then change the settings until all four work."
+      opener: "Look at the two keys that are already set. What does each one do, and what does it leave open?"
+      starters:
+        - "Which managed settings can a developer still change?"
+        - "How does a managed settings file get onto a computer?"
+        - "How do I check that a policy reached my computer?"
+
+  - beat_id: beat_4_pin_plugin_updates
+    title: "Pin marketplace updates and bound plugin risk"
+    target_concept: >
+      Your own marketplace starts with auto-update off, and users get a new copy only when the
+      plugin's version changes. Two marketplaces that point to different versions give two release
+      channels, and `sha` holds everybody on one commit. A plugin's hooks and local server processes
+      run with the user's rights, outside the permission rules and the sandbox, while Claude's calls
+      to its MCP tools are covered. So read a plugin before you allow its marketplace.
+    exam_traps:
+      - "Pushing a fix without a new version and expecting auto-update to deliver it"
+      - "Believing that deny rules or the sandbox hold back a plugin's hook or local server"
+      - "Allowing a marketplace from outside without reading what its plugins run"
+    check_goal: >
+      Learner finds the plan that gets a fix to every computer and that checks an outside plugin
+      where a check still helps.
+    asset_ids:
+      - ccarp_team_rollout_update_check
+    pinned_source_refs:
+      - "claude-code/plugins-host-marketplace#turn-on-auto-update"
+      - "claude-code/plugins-host-marketplace#release-a-new-version"
+      - "claude-code/plugins-security#understand-what-a-plugin-can-do"
+    learner:
+      title: "Control updates, and what a plugin runs"
+      explain: |
+        Your plugin is in the company's marketplace. Two questions are left.
+
+        **Who gets a new copy, and when?** Your own marketplace starts without automatic updates. An administrator can turn them on with `autoUpdate`. To let one group test first, offer two **release channels**: two marketplaces, such as `stable-tools` and `latest-tools`, that point to different versions of the same plugin. To hold everybody on one commit, name it with `sha` in the marketplace file.
+
+        **What can the plugin do?** When Claude calls one of its tools, your permission rules decide, as always. But a plugin also brings programs that start by themselves: its hooks, and servers on the user's computer. Who checks those?
+      try_it: "Read the report from the telescope shop. Pick the plan that closes both gaps. Click Check answer."
+      opener: "Take the two plugins in the report one at a time. What does each team believe about its plugin?"
+      starters:
+        - "When should I leave the version number out?"
+        - "How do I read what a plugin's hook does?"
+        - "Who should get the stable channel, and who the latest?"
+
+checked_facts:
+  - id: managed_start_values_and_locks
+    wrong_belief: "An allowed marketplace is installed by itself, a managed `defaultMode` is a lock, and a CI job keeps the rules that it passes with `--allowedTools`."
+    fact: "`strictKnownMarketplaces` works only in managed settings and only limits where plugins come from, `extraKnownMarketplaces` and `enabledPlugins` together install one, a developer can still change the start value `defaultMode`, and `allowManagedPermissionRulesOnly` also drops the allow rules from `--allowedTools`."
+    sources:
+      - "claude-code/settings-reference#strictknownmarketplaces"
+      - "claude-code/plugins-org#require-a-marketplace-and-its-plugins"
+      - "claude-code/managed-settings#what-a-developer-can-change"
+      - "claude-code/settings-reference#allowmanagedpermissionrulesonly"
+    official_url: "https://code.claude.com/docs/en/managed-settings#what-a-developer-can-change"
+    steps:
+      - beat_1_pick_the_package
+      - beat_3_lock_the_least
+  - id: plugin_ignored_parts
+    wrong_belief: "A subagent keeps its own hooks and permission mode when its file moves into a plugin, and a plugin can carry a CLAUDE.md."
+    fact: "Claude Code ignores `permissionMode`, `hooks` and `mcpServers` in the header of a plugin's subagent but not `tools` or `disallowedTools`, doesn't load a `CLAUDE.md` at the plugin's root, and runs a hook twice if it is in both the settings file and the plugin's `hooks/hooks.json`."
+    sources:
+      - "claude-code/plugins-components#frontmatter-fields-in-plugin-agents"
+      - "claude-code/plugins-components#skills"
+      - "claude-code/plugins-create#convert-an-existing-claude-setup"
+    official_url: "https://code.claude.com/docs/en/plugins/components#frontmatter-fields-in-plugin-agents"
+    steps:
+      - beat_2_what_plugins_ignore
+  - id: plugin_updates_and_own_programs
+    wrong_belief: "Each pushed commit reaches the teams by itself, and permission rules and the sandbox also hold back what a plugin runs."
+    fact: "Auto-update is off by default for your own marketplace and brings a new copy only when the plugin's version changes, and a plugin's hooks and local server processes run with the user's rights outside the permission rules and the sandbox, while Claude's calls to its MCP tools follow the permission rules."
+    sources:
+      - "claude-code/plugins-host-marketplace#turn-on-auto-update"
+      - "claude-code/plugins-host-marketplace#release-a-new-version"
+      - "claude-code/plugins-security#understand-what-a-plugin-can-do"
+    official_url: "https://code.claude.com/docs/en/plugins/security#understand-what-a-plugin-can-do"
+    steps:
+      - beat_4_pin_plugin_updates

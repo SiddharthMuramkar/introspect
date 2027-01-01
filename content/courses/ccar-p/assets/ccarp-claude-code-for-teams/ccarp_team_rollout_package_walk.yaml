@@ -1,0 +1,132 @@
+asset_id: ccarp_team_rollout_package_walk
+lesson_id: ccarp-package-and-lock-claude-code
+widget_kind: scenario_walkthrough
+title: "Six teams at a tram company"
+subtitle: "Find a home for three parts of their Claude Code setup"
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-create"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: the ticket database concerns one repository, so its skill stays there. Decision 2: six
+  teams share the review setup, on laptops and in CI, so it becomes a plugin with a version in the
+  company's marketplace. Decision 3: nobody may switch the two rules off, so they go into managed
+  settings. Before the Learner decides, ask only who needs the part and who may switch it off.
+  `disableBypassPermissionsMode` works in any settings file, `strictKnownMarketplaces` only in
+  managed settings.
+stages:
+  - stage_id: stage_1_ticket_rules
+    beat_id: beat_1_pick_the_package
+    title: "Decision 1: How to change the ticket database"
+    prompt_markdown: >
+      The ticket team keeps a skill in its repository's `.claude/` folder. It says how to change the
+      ticket database without losing open payments. No other team works with this database. Now the
+      platform team builds a plugin for all six teams and asks: what about this skill?
+    context_note: "The steps change about once a month, together with the ticket code."
+    choices:
+      - choice_id: choice_rules_in_plugin
+        label: "Put it into the new plugin, so that all skills are in one place"
+        consequence_markdown: >
+          Each monthly change needs a new version of the plugin and an update on each computer. And
+          in the other five teams, Claude sees the description of a skill that they can't use.
+        tradeoff_note: "One place for everything sounds tidy, but five teams get something they don't need."
+        risk_level: medium
+        next_stage_id: stage_2_review_setup
+      - choice_id: choice_rules_stay
+        label: "Leave it in the ticket team's repository, next to the code"
+        consequence_markdown: >
+          The skill changes in the same pull request as the code that it describes. A new colleague
+          has it as soon as she pulls the repository. The other five teams never see it.
+        tradeoff_note: "If a second team starts to work with this database, decide again."
+        risk_level: low
+        next_stage_id: stage_2_review_setup
+      - choice_id: choice_rules_managed
+        label: "Put the steps into managed settings, so that nobody can leave them out"
+        consequence_markdown: >
+          Managed settings reach every developer in the company. So an administrator has to make each
+          monthly change, and five teams get steps for a database that they never open.
+        tradeoff_note: "Managed settings are for rules that are the same for everybody."
+        risk_level: high
+        next_stage_id: stage_2_review_setup
+
+  - stage_id: stage_2_review_setup
+    beat_id: beat_1_pick_the_package
+    title: "Decision 2: The review setup that everybody wants"
+    prompt_markdown: >
+      The ticket team also has a good review setup: a skill, a hook that runs the code checks, and an
+      MCP server for the company's list of tasks. All six teams want it, on their laptops and in CI.
+      A fix should be made once. How should the setup travel?
+    context_note: "A team that doesn't like the setup may leave it out."
+    choices:
+      - choice_id: choice_review_plugin
+        label: "Pack it as a plugin with a version, and list it in a company marketplace"
+        consequence_markdown: >
+          The skill, the hook and the server travel together. A fix is made once, gets a new version
+          number and goes out through the marketplace. Each team can say which version it has.
+        tradeoff_note: "A team can also turn the plugin off. That is fine for a helper. Is it fine for every rule?"
+        risk_level: low
+        next_stage_id: stage_3_company_rules
+      - choice_id: choice_review_copies
+        label: "Copy the files into the `.claude/` folder of all six repositories"
+        consequence_markdown: >
+          It works on the first day, also in CI. But the first fix needs six pull requests. After some
+          months the six copies differ, and nobody knows which one is right.
+        tradeoff_note: "The start is cheap, but you pay again for each fix."
+        risk_level: medium
+        next_stage_id: stage_3_company_rules
+      - choice_id: choice_review_home
+        label: "Write a script that copies the files to `~/.claude/` on each laptop"
+        consequence_markdown: >
+          The setup is in each developer's home folder, so it also runs in their private projects. The
+          CI computers have no such folder, so nothing is reviewed there. And nobody can see who has
+          an old copy.
+        tradeoff_note: "The home folder is for one person's habits, not for a team's."
+        risk_level: high
+        next_stage_id: stage_3_company_rules
+
+  - stage_id: stage_3_company_rules
+    beat_id: beat_1_pick_the_package
+    title: "Decision 3: Two rules for the whole company"
+    prompt_markdown: >
+      After an accident, the company wants two rules. Nobody may use the mode `bypassPermissions`. And
+      plugins may come only from the company's own marketplace. Both rules must hold in every
+      repository, also in those that don't exist yet. Who should hold them?
+    context_note: "There is a settings key for each rule: `disableBypassPermissionsMode` and `strictKnownMarketplaces`."
+    choices:
+      - choice_id: choice_keys_in_repos
+        label: "The repositories: commit both keys to each `.claude/settings.json`"
+        consequence_markdown: >
+          Only half of it works. The first key counts in any settings file, until somebody deletes the
+          line. The second has no effect outside managed settings. And a new repository starts without
+          both.
+        tradeoff_note: "Whoever can change the file can remove the rule."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_rule_hook
+        label: "The plugin: add a hook that looks for the forbidden mode and for other plugins"
+        consequence_markdown: >
+          A team that turns the plugin off, or never installed it, has no rule at all. A run with
+          `--bare` skips the hook too. A plugin is a good way to share help, but it isn't a lock.
+        tradeoff_note: "The rule is gone as soon as the plugin is gone."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_admin_keys
+        label: "The administrator: set both keys in managed settings"
+        consequence_markdown: >
+          The keys count on each computer, whatever repository is open, and they rank above all other
+          settings. Cloud sessions that Anthropic hosts read only the policy from the admin console. So
+          a company that uses them sets the keys there.
+        tradeoff_note: "Keep this list short: each change needs an administrator, and it hits all six teams."
+        risk_level: low
+        next_stage_id: null

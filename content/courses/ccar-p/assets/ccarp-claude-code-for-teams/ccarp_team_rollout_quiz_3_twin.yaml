@@ -1,0 +1,56 @@
+asset_id: ccarp_team_rollout_quiz_3_twin
+lesson_id: ccarp-package-and-lock-claude-code
+widget_kind: concept_check
+title: "Twin 3: The honey shop's report"
+check_id: chk_ccarp_team_rollout_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_pin_plugin_updates
+twin_of_asset_id: ccarp_team_rollout_quiz_3
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Flips the deciding fact of Quiz 3: here Claude itself calls a tool of the plugin's MCP server,
+  and permission rules do cover such a call. So the deny rule, the tempting wrong answer of Quiz
+  3, is right. The server's process itself is outside the rules.
+prompt_markdown: >-
+  A honey shop uses a plugin from an outside firm. It has no hooks. It brings an MCP server that
+  runs on the developer's computer, with the tools `read_report` and `send_report`. A managed
+  deny rule names `send_report`. One developer has an allow rule for all tools of this server.
+  Now Claude wants to call `send_report` with a text about `Order.php`. What happens to the
+  text, and why?
+options:
+  - option_id: opt_y6j3t8n5
+    label: "It stays. The deny rule names this tool, so Claude Code refuses the call"
+  - option_id: opt_c9f4w2k7
+    label: "It is sent. The server runs outside the permission rules, so no rule sees the call"
+  - option_id: opt_r2h8d5x3
+    label: "It stays. The server comes from an outside firm, so the sandbox blocks what it sends"
+  - option_id: opt_m7b6q3v9
+    label: "It is sent. The developer allowed the whole server, so the deny rule doesn't count for them"
+server_only:
+  correct_option_ids:
+    - opt_y6j3t8n5
+  per_option_rationales:
+    opt_y6j3t8n5: "A call to a tool of the plugin's MCP server is a call from Claude, so permission rules cover it. A deny rule wins over each allow rule."
+    opt_c9f4w2k7: "The server's own process does run outside the rules. But here Claude makes a call to one of its tools, and Claude Code checks that call first."
+    opt_r2h8d5x3: "A local MCP server runs outside the sandbox, whoever wrote it. What stops the text is the deny rule, before the server gets the call."
+    opt_m7b6q3v9: "A deny rule wins over an allow rule, whichever file the allow rule is in."
+  explanation_summary: >
+    The deciding fact is who acts. When Claude calls a plugin's tool, your permission rules
+    decide. What the server does by itself is outside the rules. So a deny rule for a tool
+    helps, but it doesn't replace reading the server's code.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-security"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/permissions"
+      scope_constraint: standard

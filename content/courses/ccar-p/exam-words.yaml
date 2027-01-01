@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -50,23 +50,23 @@ entries: []
   #run-with-nobody-watching#   step_number: 4
   #run-with-nobody-watching#   doc_url: https://code.claude.com/docs/en/headless
   # managed settings
-  #package-and-lock-claude-code# - id: ccarp-word-managed-settings
-  #package-and-lock-claude-code#   word: "managed settings"
-  #package-and-lock-claude-code#   plain_sentence: "Central administrator policies delivered via admin console, MDM, or system file (cloud sessions hosted by Anthropic read admin console only)."
-  #package-and-lock-claude-code#   lesson_id: ccarp-package-and-lock-claude-code
-  #package-and-lock-claude-code#   lesson_title: "Roll out and lock a Claude Code setup across teams"
-  #package-and-lock-claude-code#   beat_id: beat_1_pick_the_package
-  #package-and-lock-claude-code#   step_number: 1
-  #package-and-lock-claude-code#   doc_url: https://code.claude.com/docs/en/managed-settings
+  - id: ccarp-word-managed-settings
+    word: "managed settings"
+    plain_sentence: "Central administrator policies delivered via admin console, MDM, or system file (cloud sessions hosted by Anthropic read admin console only)."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_1_pick_the_package
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/managed-settings
   # marketplace
-  #package-and-lock-claude-code# - id: ccarp-word-marketplace
-  #package-and-lock-claude-code#   word: "marketplace"
-  #package-and-lock-claude-code#   plain_sentence: "A catalog file (.claude-plugin/marketplace.json) listing plugins teams can install or receive centrally."
-  #package-and-lock-claude-code#   lesson_id: ccarp-package-and-lock-claude-code
-  #package-and-lock-claude-code#   lesson_title: "Roll out and lock a Claude Code setup across teams"
-  #package-and-lock-claude-code#   beat_id: beat_1_pick_the_package
-  #package-and-lock-claude-code#   step_number: 1
-  #package-and-lock-claude-code#   doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
+  - id: ccarp-word-marketplace
+    word: "marketplace"
+    plain_sentence: "A catalog file (.claude-plugin/marketplace.json) listing plugins teams can install or receive centrally."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_1_pick_the_package
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
   # permission mode
   #run-with-nobody-watching# - id: ccarp-word-permission-mode
   #run-with-nobody-watching#   word: "permission mode"
@@ -77,14 +77,14 @@ entries: []
   #run-with-nobody-watching#   step_number: 1
   #run-with-nobody-watching#   doc_url: https://code.claude.com/docs/en/permission-modes
   # release channel
-  #package-and-lock-claude-code# - id: ccarp-word-release-channel
-  #package-and-lock-claude-code#   word: "release channel"
-  #package-and-lock-claude-code#   plain_sentence: "One of two marketplaces, such as stable and latest, that point to different versions of the same plugin."
-  #package-and-lock-claude-code#   lesson_id: ccarp-package-and-lock-claude-code
-  #package-and-lock-claude-code#   lesson_title: "Roll out and lock a Claude Code setup across teams"
-  #package-and-lock-claude-code#   beat_id: beat_4_pin_plugin_updates
-  #package-and-lock-claude-code#   step_number: 4
-  #package-and-lock-claude-code#   doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
+  - id: ccarp-word-release-channel
+    word: "release channel"
+    plain_sentence: "One of two marketplaces, such as stable and latest, that point to different versions of the same plugin."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_4_pin_plugin_updates
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
   # required review
   #keep-code-owned# - id: ccarp-word-required-review
   #keep-code-owned#   word: "required review"

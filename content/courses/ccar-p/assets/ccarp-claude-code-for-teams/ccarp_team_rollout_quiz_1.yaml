@@ -1,0 +1,54 @@
+asset_id: ccarp_team_rollout_quiz_1
+lesson_id: ccarp-package-and-lock-claude-code
+widget_kind: concept_check
+title: "Quiz 1: The passwords of the escape rooms"
+check_id: chk_ccarp_team_rollout_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_pick_the_package
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/admin-setup"
+    scope_constraint: standard
+tutor_notes: >
+  No team may change the rule, and it must hold in repositories that don't exist yet, so it
+  belongs in managed settings. The plugin's hook is the tempting answer: it stops the call too,
+  but only where a team keeps the plugin on. Ask who can remove the rule in each of the four
+  places.
+prompt_markdown: >-
+  A chain of escape rooms has nine repositories and four teams. Each repository has a `.env`
+  file with passwords, and Claude's Read tool must never open it. No team may change this rule,
+  and a tenth repository comes next month. The company also has a plugin that the teams install
+  themselves. Where should the rule go?
+options:
+  - option_id: opt_h6t2k9r4
+    label: "Into the managed settings, as a deny rule that the administrator writes once"
+  - option_id: opt_w3n7c5x8
+    label: "Into the company's plugin, as a hook that stops a call for a `.env` file"
+  - option_id: opt_b8q4m2v6
+    label: "Into `.claude/settings.json` in each repository, as a deny rule that the team commits"
+  - option_id: opt_p5d9j3f7
+    label: "Into a `CLAUDE.md` that the administrator sends to the developers, as a clear order"
+server_only:
+  correct_option_ids:
+    - opt_h6t2k9r4
+  per_option_rationales:
+    opt_h6t2k9r4: "No settings file below can take a managed deny rule away. It counts in all nine repositories, and in the tenth from its first day."
+    opt_w3n7c5x8: "The hook stops the call where the plugin is on. But a team can turn the plugin off or never install it, and then nothing stops Claude."
+    opt_b8q4m2v6: "This works until a team edits its file, and each team may do that. The tenth repository starts without the rule."
+    opt_p5d9j3f7: "An administrator can send a `CLAUDE.md` to all computers. But it is advice: Claude reads it, and nothing stops a call that goes against it."
+  explanation_summary: >
+    A rule that no team may switch off needs a place that no team can change: managed
+    settings. This deny rule covers Claude's own file tools and commands such as `cat`. A
+    script that opens the file itself needs the sandbox as well.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/managed-settings"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/admin-setup"
+      scope_constraint: standard

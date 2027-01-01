@@ -1,0 +1,61 @@
+asset_id: ccarp_team_rollout_update_check
+lesson_id: ccarp-package-and-lock-claude-code
+widget_kind: concept_check
+title: "Two plugins at a telescope shop"
+check_id: chk_ccarp_team_rollout_update
+check_kind: single_choice
+covers_beat_id: beat_4_pin_plugin_updates
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-host-marketplace"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+tutor_notes: >
+  Two gaps. The fix was pushed with the same `version`, so neither `claude plugin update` nor
+  auto-update brings a new copy. And a plugin's hook and its local server process run outside the
+  permission rules and the sandbox, so the check has to come before the install. Don't name either
+  gap before the Learner answers. Ask what an update compares, and whose tool call a deny rule looks
+  at. A call that Claude makes to one of the server's tools does follow the permission rules.
+prompt_markdown: >-
+  A telescope shop gives two plugins to its six teams. The first is its own. On Monday the platform
+  team closed a security hole in it and pushed the commit. Its `plugin.json` says version 2.4.0, as
+  before. Each night, a script runs `claude plugin update` on every computer. The second plugin comes
+  from an outside firm and has a hook and a local MCP server. The security team says: "Our deny rules
+  and the sandbox hold them back." Which plan closes both gaps?
+options:
+  - option_id: opt_k3t7m9w4
+    label: "Turn on `autoUpdate`. Read what the hook and the server do, and allow only marketplaces that you checked"
+  - option_id: opt_x8f2b6n5
+    label: "Raise `version`. Write more deny rules for the hook and the server, and turn on the sandbox for each team"
+  - option_id: opt_c5r9h4v8
+    label: "Turn on `autoUpdate`. Write more deny rules for the hook and the server, and turn on the sandbox for each team"
+  - option_id: opt_q6d2j7p3
+    label: "Raise `version`. Read what the hook and the server do, and allow only marketplaces that you checked"
+server_only:
+  correct_option_ids:
+    - opt_q6d2j7p3
+  per_option_rationales:
+    opt_k3t7m9w4: "Reading the second plugin first is right. But an automatic update compares version numbers too. As long as it finds 2.4.0, each computer keeps the copy with the hole."
+    opt_x8f2b6n5: "The new number brings the fix to every computer. But deny rules look at the calls that Claude makes, and the sandbox holds Claude's shell commands. The hook and the server are started by Claude Code itself, outside both."
+    opt_c5r9h4v8: "This closes no gap. An automatic update finds the same number and keeps the old copy. And the hook and the local server run outside the permission rules and the sandbox."
+    opt_q6d2j7p3: "The new number tells each computer that there is a new copy. And a hook or a local server has the same rights as the user, so the check has to come before the install: read `hooks/hooks.json` and `.mcp.json`, and list the good marketplaces in `strictKnownMarketplaces`."
+  explanation_summary: >
+    An update needs a new version number. If you leave `version` out, each commit counts as new. To
+    keep an outside plugin as you read it, list it in your own marketplace with the `sha` of that
+    commit. In managed settings, `allowManagedHooksOnly` also blocks the hooks of each plugin that the
+    managed settings don't turn on.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-host-marketplace"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-security"
+      scope_constraint: standard

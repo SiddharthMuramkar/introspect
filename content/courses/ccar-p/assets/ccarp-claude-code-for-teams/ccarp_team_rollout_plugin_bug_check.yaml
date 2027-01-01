@@ -1,0 +1,72 @@
+asset_id: ccarp_team_rollout_plugin_bug_check
+lesson_id: ccarp-package-and-lock-claude-code
+widget_kind: concept_check
+title: "Three parts that stopped working"
+check_id: chk_ccarp_team_rollout_plugin_bug
+check_kind: spot_the_bug
+covers_beat_id: beat_2_what_plugins_ignore
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-components"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-create"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  In a plugin's subagent, `tools` is a supported field, while `permissionMode`, `hooks` and
+  `mcpServers` are ignored. A `CLAUDE.md` at the plugin's root doesn't load. Don't say which part
+  works before the Learner answers. Ask what each part did in `.claude/`, and who would notice if it
+  were gone. The hook belongs in `hooks/hooks.json`. There it sees the whole session, and its input
+  field `agent_type` names the subagent. The old hook in the settings file has to go, or it runs twice.
+prompt_markdown: >-
+  A publisher of hiking maps had a reviewer in `.claude/`, and all four parts below worked. Then it
+  became the plugin `review-kit`, and six teams installed it. Nobody saw an error, but three of the
+  four parts do nothing in the plugin. Which one still works?
+code_language: yaml
+code_snippet: |
+  # review-kit/CLAUDE.md
+  Write each finding as one sentence with a file name.
+
+  # review-kit/agents/reviewer.md, only the header
+  name: reviewer
+  description: Reviews a pull request for risky changes.
+  tools: Read, Grep, Bash
+  permissionMode: dontAsk
+  hooks:
+    PreToolUse: [...]  # check-command.sh runs before Bash
+options:
+  - option_id: opt_v4n8q2t6
+    label: "`permissionMode`: a command runs if a rule allows it, and the rest is refused"
+  - option_id: opt_d7h3w9k5
+    label: "`hooks`: a script looks at each command before it runs, and can stop it"
+  - option_id: opt_m2c6x8r3
+    label: "`tools`: the reviewer can search files and run commands but has no `Edit` or `Write`"
+  - option_id: opt_j9b5f4p7
+    label: "`CLAUDE.md`: Claude knows that a finding is one sentence with a file name"
+server_only:
+  correct_option_ids:
+    - opt_m2c6x8r3
+  per_option_rationales:
+    opt_v4n8q2t6: "Claude Code ignores `permissionMode` in a plugin's subagent, so the reviewer works in the mode of the session. If it needs its own mode, keep its file in `.claude/agents/`."
+    opt_d7h3w9k5: "This is the dangerous loss. In the header of a plugin's subagent, `hooks` is ignored, so the script never starts. Move the hook to the plugin's `hooks/hooks.json`, with `${CLAUDE_PLUGIN_ROOT}` in the script's path. There it checks the whole session, not only the reviewer."
+    opt_m2c6x8r3: "`tools` counts in a plugin too: the reviewer has these three tools and no others. But `Bash` is one of them, so without the hook nothing checks its commands first except the session's own rules."
+    opt_j9b5f4p7: "Claude Code doesn't load a `CLAUDE.md` from a plugin. Write this advice in the reviewer's own text, below the header, or as a skill."
+  explanation_summary: >
+    For security, a plugin's subagent can't bring its own `permissionMode`, `hooks` or `mcpServers`.
+    Put hooks into `hooks/hooks.json`, servers into `.mcp.json` and advice into a skill. Then delete
+    the old hook from `.claude/settings.json`, or it runs twice.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-components"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-create"
+      scope_constraint: standard
