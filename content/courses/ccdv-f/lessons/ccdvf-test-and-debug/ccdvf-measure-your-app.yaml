@@ -158,7 +158,6 @@ teaching_beats:
       - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
       - "claude-code/plugin-evals#grader-types"
       - "platform/develop-tests#grade-your-evaluations"
-      - "platform/develop-tests#tips-for-llm-based-grading"
     learner:
       title: "Choose who marks the answers"
       explain: |
@@ -196,7 +195,6 @@ teaching_beats:
       - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
       - "claude-code/plugin-evals#grader-types"
       - "platform/develop-tests#grade-your-evaluations"
-      - "platform/develop-tests#tips-for-llm-based-grading"
     learner:
       title: "Check the judge before you trust it"
       explain: |
@@ -243,7 +241,6 @@ checked_facts:
     sources:
       - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
       - "platform/develop-tests#grade-your-evaluations"
-      - "platform/develop-tests#tips-for-llm-based-grading"
     official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
     steps:
       - beat_3_who_marks

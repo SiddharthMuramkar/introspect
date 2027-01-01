@@ -19,7 +19,7 @@ task_statement_ids:
 v1_2_flags: []
 
 core_source_refs:
-  - { ref_type: section_key, ref_value: "exam-guide/ccdv-f-v1.1#page-5-prompt-injection-and-jailbreak-defense", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "exam-guide/ccdv-f-v1.1#page-7-prompt-injection-and-jailbreak-defense", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "platform/mitigate-jailbreaks", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "platform/managed-agents-secure-deployment", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "platform/managed-agents-secure-deployment-risks", scope_constraint: standard }

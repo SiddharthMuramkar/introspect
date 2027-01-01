@@ -41,9 +41,9 @@ server_only:
   per_option_rationales:
     opt_g6w2z9kt: "Claude doesn't plan its text around `max_tokens`. The limit cuts the text off, often in the middle of a sentence."
     opt_n3q8f5vx: "Claude hasn't been told about the 60 words, so there is nothing to count. More effort brings more thinking, not a shorter text."
-    opt_y7d4s1mb: "Effort barely changes how long a reply is. The prompt does, so tell Claude the length you need."
+    opt_y7d4s1mb: "Lower effort didn't make these texts shorter, and on some models it hardly ever does. So tell Claude the length you need."
     opt_k8h5r3cj: "`budget_tokens` was about thinking, not the answer, and newer models refuse it with status 400."
-  explanation_summary: "Effort steers how much work Claude puts in, not how long the reply is. Ask for the length in the prompt. `max_tokens` only cuts the text off, so keep it as a safety limit."
+  explanation_summary: "Effort steers how much work Claude puts in, so it isn't the way to set a length. Ask for the length in the prompt. `max_tokens` only cuts the text off, so keep it as a safety limit."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/effort"

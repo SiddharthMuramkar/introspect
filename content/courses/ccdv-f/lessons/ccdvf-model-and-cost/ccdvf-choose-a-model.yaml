@@ -120,7 +120,7 @@ teaching_beats:
       - ccdvf_model_limits_walk
     pinned_source_refs:
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
-      - "platform/api-and-data-retention#feature-eligibility"
+      - "platform/batch-processing#data-handling"
     learner:
       title: "Rule out what breaks a limit"
       explain: |
@@ -199,9 +199,7 @@ teaching_beats:
       - "platform/choosing-a-model#establish-key-criteria"
       - "platform/optimizing-for-cost-and-intelligence#start-here"
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
-      - "platform/api-and-data-retention#feature-eligibility"
-      - "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
-      - "platform/pricing#model-pricing"
+      - "platform/batch-processing#data-handling"
     learner:
       title: "Defend your choice"
       explain: |
@@ -238,7 +236,7 @@ checked_facts:
     fact: "Claude Opus 5.6 and the current Claude Fable and Claude Mythos models require 30-day data retention unless the organization qualifies to use them with zero data retention, while Claude Sonnet 5.6 and Claude Haiku 5.5 have no such rule, and Message Batches isn't covered by zero data retention on any model, because it stores data for 29 days."
     sources:
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
-      - "platform/api-and-data-retention#feature-eligibility"
+      - "platform/batch-processing#data-handling"
     official_url: "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements"
     steps:
       - beat_2_rule_out_limits
@@ -252,4 +250,3 @@ checked_facts:
     official_url: "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
     steps:
       - beat_3_cost_per_finished_job
-      - beat_4_defend_model_choice

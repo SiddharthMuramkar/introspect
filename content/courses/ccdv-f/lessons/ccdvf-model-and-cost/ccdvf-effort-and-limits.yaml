@@ -110,8 +110,9 @@ teaching_beats:
       medium, high, xhigh and max. Effort is a signal, not a hard limit, so the same level can use
       a different number of tokens from one run to the next. The default is medium on Opus 5.6,
       Opus 5.5, Sonnet 5.6 and Haiku 5.5, and high on every other model that supports effort.
-      Effort barely changes how long the reply is; the prompt does that. No level is best for
-      every job, so compare two or three levels on your own work.
+      On some models, such as Fable 5.2 and Opus 5, effort barely changes how long the reply is,
+      so ask for the length in the prompt. No level is best for every job, so compare two or
+      three levels on your own work.
     exam_traps:
       - "Treating an effort level as a fixed number of tokens"
       - "Using the highest level for every request, although a simple job gains nothing from it"
@@ -132,9 +133,9 @@ teaching_beats:
 
         `output_config: { effort: "medium" }`
 
-        The level changes how much Claude thinks, how much it explains along the way and how often it uses tools. It hardly changes the length of the answer: the prompt sets that. More effort can give a better result, but takes longer and uses more tokens.
+        The level changes how much Claude thinks, how much it explains along the way and how often it uses tools. On some models it hardly changes the answer's length, so set that in the prompt. More effort can give a better result, but takes longer and uses more tokens.
 
-        Effort is a signal, not a hard limit. Claude still decides, so the same level can use more tokens in one run than in the next. If you don't send a level, the model uses its default: `medium` on Opus 5.6, for example.
+        Effort is a signal, not a hard limit. Claude still decides, so one run can use more tokens than the next. If you don't send a level, the model uses its default: `medium` on Opus 5.6, for example.
       try_it: "Two jobs, two effort levels. Pick a guess, run it, then change the levels until both jobs meet the goal."
       opener: "Look at the two jobs first. How much work does each one really need? Pick a guess and run it."
       starters:

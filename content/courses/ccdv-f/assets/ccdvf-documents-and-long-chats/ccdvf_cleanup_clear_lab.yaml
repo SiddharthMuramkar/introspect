@@ -96,11 +96,11 @@ lab:
       when: { cleanup: clear_old, keep_policy: false }
       adds_parts:
         - id: policy_call
-          name: "Claude asks for the policy again"
+          name: "Claude asks again"
           code: '{ "type": "tool_use", "name": "get_refund_policy", "input": {} }'
           tokens: 500
         - id: policy_again
-          name: "Your program runs the tool again"
+          name: "The tool runs again"
           code: '{ "type": "tool_result", "content": "Damage: full refund in 14 days. …" }'
           tokens: 6500
       code: |
@@ -108,7 +108,7 @@ lab:
           "role": "assistant",
           "content": [{ "type": "text", "text": "For the maker: 'The left door is split from the hinge to the handle.' And yes, you get a full refund." }]
         }
-      why: "The request is small and the customer's words are exact. But the API cleared the policy too, so Claude had to look it up again."
+      why: "The request is small, with the exact words. But the policy went too, so Claude looked it up again."
     - id: clear_protected
       when: { cleanup: clear_old, keep_policy: true }
       code: |
