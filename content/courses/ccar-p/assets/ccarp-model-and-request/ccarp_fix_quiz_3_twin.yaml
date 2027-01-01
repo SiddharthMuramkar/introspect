@@ -1,0 +1,63 @@
+asset_id: ccarp_fix_quiz_3_twin
+lesson_id: ccarp-fix-what-fails
+widget_kind: concept_check
+title: "Twin 3: The Fee for an Old Sofa"
+check_id: chk_ccarp_fix_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_match_fix_to_mistake
+twin_of_asset_id: ccarp_fix_quiz_3
+task_statement_ids:
+  - ccarp-prompting-technique-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed. In the quiz, a rule is missing, so more effort doesn't help.
+  Here, all rules are in the prompt, and Claude makes mistakes on the way to the result. So more
+  effort is the right first step. If asked: when the rules are fixed, the center's own code can
+  also work out the fee.
+prompt_markdown: >-
+  A recycling center lets Claude work out the fee for large things. It depends on the weight, the
+  kind of waste and a discount for people from the town. The prompt explains all of this, and the
+  effort is `low`. In 200 tests, 38 fees are wrong. In each of them, Claude knew the right prices
+  and made a mistake in one of the steps. What should the team try first?
+options:
+  - option_id: opt_g5fnmiwv
+    label: "Add a rule to the prompt that says who gets the discount"
+  - option_id: opt_q42q1adh
+    label: "Put the fee into a schema as a number, so that the result is right"
+  - option_id: opt_7rkj502e
+    label: "Add three examples that show how a good reply to a visitor looks"
+  - option_id: opt_qmtw3rp6
+    label: "Raise the effort, so that Claude thinks longer about each fee"
+server_only:
+  correct_option_ids:
+    - opt_qmtw3rp6
+  per_option_rationales:
+    opt_g5fnmiwv: >-
+      The prompt says that already. If you write a rule twice, the input gets longer, and the
+      steps stay as difficult as before.
+    opt_q42q1adh: >-
+      Then the fee is a number, and it can be the wrong number. A schema sets the form of an
+      answer and doesn't check the calculation.
+    opt_7rkj502e: >-
+      Examples like these help with the tone and the layout. Here, the replies look fine, and
+      the fees in them are wrong.
+    opt_qmtw3rp6: >-
+      No fact is missing here. The work has several steps, and the effort is low. With more
+      effort, Claude can work them out and check them.
+  explanation_summary: >-
+    More effort helps when Claude has all the facts and the work takes several steps. Then run
+    the same 200 tests again, because thinking is billed as output. The center should see
+    whether the better fees are worth the price.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking"
+      scope_constraint: standard

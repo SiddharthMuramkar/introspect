@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -64,14 +64,14 @@ entries: []
   #keep-a-long-run-sharp#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
 
   # few-shot
-  #fix-what-fails# - id: ccarp-word-few-shot
-  #fix-what-fails#   word: "few-shot"
-  #fix-what-fails#   plain_sentence: "Instructions with a few worked examples to steer tone, layout, or close calls."
-  #fix-what-fails#   lesson_id: ccarp-fix-what-fails
-  #fix-what-fails#   lesson_title: "Let the mistakes tell you what to add"
-  #fix-what-fails#   beat_id: beat_3_match_fix_to_mistake
-  #fix-what-fails#   step_number: 3
-  #fix-what-fails#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+  - id: ccarp-word-few-shot
+    word: "few-shot"
+    plain_sentence: "Instructions with a few worked examples to steer tone, layout, or close calls."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_3_match_fix_to_mistake
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
   # memory tool
   #keep-a-long-run-sharp# - id: ccarp-word-memory-tool
@@ -84,24 +84,24 @@ entries: []
   #keep-a-long-run-sharp#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
 
   # native thinking
-  #fix-what-fails# - id: ccarp-word-native-thinking
-  #fix-what-fails#   word: "native thinking"
-  #fix-what-fails#   plain_sentence: "Built-in model reasoning steered by adaptive thinking and effort."
-  #fix-what-fails#   lesson_id: ccarp-fix-what-fails
-  #fix-what-fails#   lesson_title: "Let the mistakes tell you what to add"
-  #fix-what-fails#   beat_id: beat_4_examples_or_thinking
-  #fix-what-fails#   step_number: 4
-  #fix-what-fails#   doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
+  - id: ccarp-word-native-thinking
+    word: "native thinking"
+    plain_sentence: "Built-in model reasoning (adaptive thinking), steered by effort."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
 
   # prompted reasoning
-  #fix-what-fails# - id: ccarp-word-prompted-reasoning
-  #fix-what-fails#   word: "prompted reasoning"
-  #fix-what-fails#   plain_sentence: "Asking Claude to work out steps in scratchpad tags when native thinking is off."
-  #fix-what-fails#   lesson_id: ccarp-fix-what-fails
-  #fix-what-fails#   lesson_title: "Let the mistakes tell you what to add"
-  #fix-what-fails#   beat_id: beat_4_examples_or_thinking
-  #fix-what-fails#   step_number: 4
-  #fix-what-fails#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+  - id: ccarp-word-prompted-reasoning
+    word: "prompted reasoning"
+    plain_sentence: "Asking Claude to work out steps in scratchpad tags when native thinking is off."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
   # token budget
   #cut-what-costs-most# - id: ccarp-word-token-budget
@@ -114,24 +114,24 @@ entries: []
   #cut-what-costs-most#   doc_url: https://platform.claude.com/docs/en/build-with-claude/token-counting
 
   # underspecification
-  #fix-what-fails# - id: ccarp-word-underspecification
-  #fix-what-fails#   word: "underspecification"
-  #fix-what-fails#   plain_sentence: "The prompt leaves something open that Claude has to guess."
-  #fix-what-fails#   lesson_id: ccarp-fix-what-fails
-  #fix-what-fails#   lesson_title: "Let the mistakes tell you what to add"
-  #fix-what-fails#   beat_id: beat_1_open_or_contradicting
-  #fix-what-fails#   step_number: 1
-  #fix-what-fails#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+  - id: ccarp-word-underspecification
+    word: "underspecification"
+    plain_sentence: "The prompt leaves something open that Claude has to guess."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_1_open_or_contradicting
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
   # zero-shot
-  #fix-what-fails# - id: ccarp-word-zero-shot
-  #fix-what-fails#   word: "zero-shot"
-  #fix-what-fails#   plain_sentence: "Clear instructions without examples."
-  #fix-what-fails#   lesson_id: ccarp-fix-what-fails
-  #fix-what-fails#   lesson_title: "Let the mistakes tell you what to add"
-  #fix-what-fails#   beat_id: beat_4_examples_or_thinking
-  #fix-what-fails#   step_number: 4
-  #fix-what-fails#   doc_url: https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
+  - id: ccarp-word-zero-shot
+    word: "zero-shot"
+    plain_sentence: "Clear instructions without examples."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)

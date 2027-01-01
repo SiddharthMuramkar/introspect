@@ -576,6 +576,7 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
           'ccarp-reasoning-effort-and-context-lifecycle',
         ],
       },
+      { docSlug: 'claude-code/memory', taskStatements: ['ccarp-system-prompt-diagnosis-and-revision'] },
       {
         docSlug: 'platform/prompting-claude-sonnet-5-6',
         taskStatements: ['ccarp-system-prompt-diagnosis-and-revision'],

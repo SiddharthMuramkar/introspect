@@ -1,0 +1,61 @@
+asset_id: ccarp_fix_quiz_2
+lesson_id: ccarp-fix-what-fails
+widget_kind: concept_check
+title: "Quiz 2: A Move to Another Country"
+check_id: chk_ccarp_fix_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_settle_enough
+task_statement_ids:
+  - ccarp-system-prompt-diagnosis-and-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-opus-4-8"
+    scope_constraint: standard
+tutor_notes: >-
+  One reply is bad, and three kinds of replies are good. The right text settles the open case and
+  leaves the good replies alone. One option is too tight, one puts the border in the wrong place,
+  and one is too vague.
+prompt_markdown: >-
+  A moving company's assistant promised a customer a move to another country. The company doesn't
+  do such moves, but its partner Atlas does. The prompt says, "Help our customers with their
+  move." The replies about packing, insurance and dates are good, and they should stay that way.
+  Which text should the company add to the prompt?
+options:
+  - option_id: opt_0odzyng3
+    label: "Answer questions about prices and dates. Send all the others to our office."
+  - option_id: opt_aadt6kht
+    label: "Send customers with a long move to Atlas, and help with all the others."
+  - option_id: opt_0t2x1blr
+    label: "You MUST NOT promise a customer a service that we don't offer."
+  - option_id: opt_f9lc6il4
+    label: "Help with moves in this country. For moves abroad, send people to Atlas."
+server_only:
+  correct_option_ids:
+    - opt_f9lc6il4
+  per_option_rationales:
+    opt_0odzyng3: >-
+      This stops the wrong promise. But it also stops the good replies about packing and
+      insurance. The rule is too tight for this company.
+    opt_aadt6kht: >-
+      Long isn't the same as abroad. Claude would send away people who move inside the country,
+      and it could still promise a short move across the border.
+    opt_0t2x1blr: >-
+      That sounds strict, but it doesn't say which services the company offers. So Claude
+      still has to guess.
+    opt_f9lc6il4: >-
+      This says where the job ends and what happens after that. Questions about packing,
+      insurance and dates get the same good replies as before.
+  explanation_summary: >-
+    Settle what was open: which moves the company does, and where it sends the other customers.
+    Then check that the good replies are still good. A tighter text repairs the same mistake,
+    but it breaks replies that the company wants to keep.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompting-claude-opus-4-8"
+      scope_constraint: standard

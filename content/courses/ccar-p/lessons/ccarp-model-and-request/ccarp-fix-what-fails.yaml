@@ -1,0 +1,262 @@
+lesson_id: ccarp-fix-what-fails
+topic_id: ccarp-model-and-request
+title: "Topic 4 · Lesson 3: System Prompt Diagnosis and Prompting Technique Selection"
+learner_title: "Let the mistakes tell you what to add"
+slug: ccarp-fix-what-fails
+display_order: 3
+is_lab: false
+learning_goal: >
+  Start with a clear prompt alone, look at what goes wrong, and add only the one thing that fixes
+  that mistake: a missing fact or rule, examples, a schema or more effort.
+summary: >
+  Find what a prompt leaves open or contradicts, settle enough without breaking good replies, match
+  each fix to its mistake, and decide when a job needs more thinking.
+task_statement_ids:
+  - ccarp-system-prompt-diagnosis-and-revision
+  - ccarp-prompting-technique-selection
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-opus-4-8"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-opus-5"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-sonnet-5-6"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-adaptive"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_fix_prompt_walk
+  - ccarp_fix_settle_lab
+  - ccarp_fix_match_lab
+  - ccarp_fix_technique_check
+
+quiz_asset_ids:
+  - ccarp_fix_quiz_1
+  - ccarp_fix_quiz_2
+  - ccarp_fix_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_open_or_contradicting
+    title: "Underspecification and rules that clash"
+    target_concept: >
+      A prompt fails in two ways. It leaves something open (underspecification): a fact that Claude
+      never got, a word with more than one meaning, or a case that no rule covers. Or it gives two
+      wanted rules that clash, without saying where each one holds and which one goes first. Stronger
+      wording repairs neither. Don't say which of the four replies has which cause.
+    exam_traps:
+      - "Writing the same rule in capital letters instead of saying what it means"
+      - "Deleting a wanted rule because it clashes with another one"
+      - "Asking for more thinking although a fact is missing from the request"
+    check_goal: >
+      Learner reads four bad replies of a bike repair shop next to the prompt and picks one change for
+      each. Don't name the gap or the clash before they choose.
+    asset_ids:
+      - ccarp_fix_prompt_walk
+    pinned_source_refs:
+      - "anthropic-articles/effective-context-engineering#the-anatomy-of-effective-context"
+      - "platform/prompting-claude-opus-4-8#more-literal-instruction-following"
+      - "platform/prompting-claude-sonnet-5-6#review-formatting-instructions"
+    learner:
+      title: "Find the gap or the clash"
+      explain: |
+        An assistant gives a customer a bad answer. Before you change anything, put the prompt and the reply side by side. What did Claude have to guess?
+
+        A prompt can fail in two ways:
+
+        - **It leaves something open.** That can be a fact that Claude never got, a word with more than one meaning, or a case that no rule covers. This is called **underspecification**. Claude fills the gap with a guess, and a guess can sound just like a fact.
+        - **It has two rules that clash.** Each rule is fine alone. But for some questions, Claude can follow only one.
+
+        A bike repair shop has an assistant on its website. Here are four of its bad replies.
+      try_it: "Read each reply next to its prompt, and ask what Claude had to guess. Pick a change and click **Choose**. Then read what it does."
+      opener: "Look at the first reply. If you worked in this shop and knew only this prompt, what would you tell the customer?"
+      starters:
+        - "Does Claude tell me when it guesses?"
+        - "How do I find gaps before my customers do?"
+        - "What if two teams want different rules?"
+
+  - beat_id: beat_2_settle_enough
+    title: "Scope, format and behavior without over-constraining"
+    target_concept: >
+      Settle three things: scope (what the assistant covers and what happens with the rest), format
+      (how it answers) and behavior (what it does with an unusual request). Too little makes Claude
+      guess. Too much breaks replies that were good. Leave open what can differ from guest to guest.
+      Don't name the setting that wins for any control.
+    exam_traps:
+      - "Choosing the strictest revision because it repairs the reported reply"
+      - "Checking only the bad reply and not the good ones after a change"
+      - "Writing a format rule for one kind of question and letting it hold for all"
+    check_goal: >
+      Learner finds the three settings that repair a pool's bad replies and keep its good ones. One of
+      27 combinations does it. Don't say which settings are too tight before the first run.
+    asset_ids:
+      - ccarp_fix_settle_lab
+    pinned_source_refs:
+      - "anthropic-articles/effective-context-engineering#the-anatomy-of-effective-context"
+      - "platform/prompting-claude-opus-4-8#more-literal-instruction-following"
+      - "platform/prompting-claude-sonnet-5-6#review-formatting-instructions"
+    learner:
+      title: "Settle enough, but not too much"
+      explain: |
+        An assistant's prompt has to settle three things:
+
+        - **Scope**: what the whole assistant covers, and what happens with the rest.
+        - **Format**: how it answers, for example how long.
+        - **Behavior**: what it does when someone asks for something unusual.
+
+        If you settle too little, Claude guesses. If you settle too much, good replies get worse. Some models, such as Sonnet 5.6, follow a format rule very closely. So a rule for one reply can change the others, too.
+
+        After each change, also look at the replies that were fine.
+
+        A swimming pool has an assistant on its website. Each request holds the pool's hours, prices and courses, and a short prompt: "Answer the guests of our pool."
+      try_it: "Pick a guess and click **Run**. Read the five replies. Then change the prompt until all five are good."
+      opener: "Read the five questions. Which of them could you answer well with just this prompt and the pool's hours, prices and courses?"
+      starters:
+        - "What if I can't think of every unusual case?"
+        - "Where do I find good replies to test with?"
+        - "How long should a system prompt be?"
+
+  - beat_id: beat_3_match_fix_to_mistake
+    title: "Rule, few-shot examples, effort or schema"
+    target_concept: >
+      Four mistakes have four fixes. A reply that a program can't read needs a schema. An undefined
+      word needs a written rule. Wrong results in work with several steps need more effort. Drifting
+      tone and layout in text for people need a few examples (few-shot). With several mistakes, begin
+      with the one that spoils the most orders. Don't tell the Learner this order or the deciding
+      sentence.
+    exam_traps:
+      - "Using a schema to repair tone, a wrong label or a wrong sum"
+      - "Raising the effort although the prompt never says what a word means"
+      - "Adding capital letters or \"be accurate\" and calling it a fix"
+    check_goal: >
+      Learner finds the sentence that decides, then changes one fact at a time until each of the four
+      fixes has been the best answer, with one trick round about capital letters.
+    asset_ids:
+      - ccarp_fix_match_lab
+    pinned_source_refs:
+      - "platform/claude-prompting-best-practices#use-examples-effectively"
+      - "platform/structured-outputs#when-to-use-structured-outputs"
+      - "platform/thinking#what-thinking-does"
+    learner:
+      title: "Match the fix to the mistake"
+      explain: |
+        You can add four kinds of help to a request. Each one changes something else:
+
+        - **A rule** says what a word means or what to do.
+        - **A few examples** show what good work looks like. This is called **few-shot**.
+        - **More effort** lets Claude think longer.
+        - **A JSON schema** sets the form of a reply that a program reads.
+
+        With the wrong one, you pay more, and the mistake stays. If several things go wrong, begin with the one that does the most harm.
+
+        For each email order, a bakery sends Claude two requests. The first turns the email into JSON: a total and a label, `urgent` or `normal`. The second writes the customer a short note.
+      try_it: "Click the sentence that decides. Then follow the task above the facts and change one fact at a time."
+      opener: "Read the case about the bakery. Which of these sentences describe a mistake, and who notices it?"
+      starters:
+        - "How many examples should I add?"
+        - "Can I use a schema and examples together?"
+        - "What if two fixes both seem right?"
+
+  - beat_id: beat_4_examples_or_thinking
+    title: "Zero-shot, prompted reasoning or native thinking"
+    target_concept: >
+      Zero-shot is enough when a test shows no mistake worth fixing. Use native thinking, steered by
+      effort, for work with several steps. Prompted reasoning in tags is for requests with thinking
+      turned off, and some models can decline it even then. Opus 5.6, Sonnet 5.6 and Fable 5.2 can't
+      turn thinking off. Examples and schemas add input. Thinking and written steps add output, at
+      about five times the price. Forced tool use returns a 400 error on Opus 5.6. Don't name the best
+      option before the Learner answers.
+    exam_traps:
+      - "Adding examples, a schema and \"think step by step\" to a job that works without them"
+      - "Forcing a tool call to get JSON on a model that refuses forced tool use"
+      - "Asking for written steps in tags on a model that can't turn thinking off"
+    check_goal: >
+      Learner reads test results of two bakery jobs and picks the change that fits both. Don't say
+      which of the two jobs needs help.
+    asset_ids:
+      - ccarp_fix_technique_check
+    pinned_source_refs:
+      - "platform/claude-prompting-best-practices#prompt-for-better-reasoning"
+      - "platform/thinking-pricing#how-usage-is-counted"
+      - "platform/thinking-configuration#thinking-types-by-model"
+    learner:
+      title: "Choose how much help a job gets"
+      explain: |
+        A prompt with clear instructions and no examples is **zero-shot**. For work with several steps, there are two ways to let Claude think first:
+
+        - **Native thinking** is adaptive thinking, built into the model. You steer it with the effort level.
+        - **Prompted reasoning** is a request in your prompt: write your steps in tags such as `<scratchpad>`, then answer. It's for requests with native thinking turned off, and even then, some models can decline it. On Opus 5.6 and Sonnet 5.6, you can't turn thinking off.
+
+        Examples and schemas make the input longer. Thinking and written steps are output, and output tokens cost about five times as much as input tokens.
+
+        The bakery from Step 3 tests two jobs.
+      try_it: "Compare the test results of the two jobs. Pick the change that fits, and click **Check answer**."
+      opener: "Take the two jobs in the table one at a time. What goes wrong in each of them, and how often?"
+      starters:
+        - "On which models can I turn thinking off?"
+        - "Can examples and thinking work together?"
+        - "How do I see what thinking costs me?"
+
+checked_facts:
+  - id: specific_but_flexible
+    wrong_belief: "The stricter and louder a prompt is, the better its replies get."
+    fact: "A good system prompt is specific enough to guide Claude and flexible enough for cases that it doesn't name, and it says how far a rule reaches, because Claude Opus 4.8 takes your words literally and Claude Sonnet 5.6 follows format rules very closely."
+    sources:
+      - "anthropic-articles/effective-context-engineering#the-anatomy-of-effective-context"
+      - "platform/prompting-claude-opus-4-8#more-literal-instruction-following"
+      - "platform/prompting-claude-sonnet-5-6#review-formatting-instructions"
+    official_url: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents"
+    steps:
+      - beat_1_open_or_contradicting
+      - beat_2_settle_enough
+  - id: each_fix_has_its_mistake
+    wrong_belief: "When a reply is wrong, more thinking or a schema repairs it."
+    fact: "Examples steer format, tone and structure, a JSON schema fixes the form that your code reads, and thinking gives Claude room to test and check its work but adds no facts."
+    sources:
+      - "platform/claude-prompting-best-practices#use-examples-effectively"
+      - "platform/structured-outputs#when-to-use-structured-outputs"
+      - "platform/thinking#what-thinking-does"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/thinking#how-thinking-works"
+    steps:
+      - beat_3_match_fix_to_mistake
+  - id: written_steps_only_without_thinking
+    wrong_belief: "Asking Claude to write its steps in tags helps on every model."
+    fact: "Asking Claude to write out its steps is only a fallback for requests with thinking off: Claude Opus 5.6, Sonnet 5.6 and Fable 5.2 can't turn thinking off, some models can decline such a prompt even with thinking off, and native thinking is billed as output tokens."
+    sources:
+      - "platform/claude-prompting-best-practices#prompt-for-better-reasoning"
+      - "platform/thinking-pricing#how-usage-is-counted"
+      - "platform/thinking-configuration#thinking-types-by-model"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#prompt-for-better-reasoning"
+    steps:
+      - beat_4_examples_or_thinking

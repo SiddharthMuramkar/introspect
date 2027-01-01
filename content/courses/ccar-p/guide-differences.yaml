@@ -30,20 +30,20 @@ differences:
     checked_date: "2027-01-01"
 
   # ccarp-fix-what-fails
-  #fix-what-fails# - id: ccarp-diff-thinking-always-on
-  #fix-what-fails#   domain_id: ccarp-d2
-  #fix-what-fails#   exam_objective: ccarp-prompting-technique-selection
-  #fix-what-fails#   situation: "Prompted reasoning or native thinking"
-  #fix-what-fails#   exam_guide_says: "Choose between the two."
-  #fix-what-fails#   today_says: "Opus 5.6, Sonnet 5.6 and Fable 5.2 can't switch thinking off. Pick an effort level."
-  #fix-what-fails#   lesson_id: ccarp-fix-what-fails
-  #fix-what-fails#   lesson_title: "Let the mistakes tell you what to add"
-  #fix-what-fails#   beat_id: beat_4_examples_or_thinking
-  #fix-what-fails#   step_number: 4
-  #fix-what-fails#   doc_title: "Thinking configuration"
-  #fix-what-fails#   doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
-  #fix-what-fails#   doc_slug: platform/thinking-configuration
-  #fix-what-fails#   checked_date: "2027-01-01"
+  - id: ccarp-diff-thinking-always-on
+    domain_id: ccarp-d2
+    exam_objective: ccarp-prompting-technique-selection
+    situation: "Prompted reasoning or native thinking"
+    exam_guide_says: "Choose between the two."
+    today_says: "Opus 5.6, Sonnet 5.6 and Fable 5.2 can't switch thinking off. Pick an effort level."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_title: "Thinking configuration"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+    doc_slug: platform/thinking-configuration
+    checked_date: "2027-01-01"
 
   # ccarp-cut-what-costs-most
   #cut-what-costs-most# - id: ccarp-diff-automatic-caching
