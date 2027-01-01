@@ -46,7 +46,7 @@ server_only:
     opt_k8d3t6wy: "The worker never saw hours of the ice rink. It handed back all that the tool returned."
     opt_p1m7c4zj: "The task names three places, and the brief names two. This is the first output that doesn't fit its input."
     opt_v5h9q2nr: "The supervisor got hours for two places and listed two. It had lost the third one much earlier, in its own brief."
-    opt_s2x6g8fb: "Nobody asked the tool for the ice rink. It returned the hours of both places in the brief."
+    opt_s2x6g8fb: "The worker had never heard of the ice rink, so it had no reason to ask for it. The tool returned the hours of both places in the brief."
   explanation_summary: >-
     One fact decides: the brief is shorter than the task. A worker knows only what its brief says, so
     each later step looks fine. If the brief had named the ice rink, you would go on to the next step.

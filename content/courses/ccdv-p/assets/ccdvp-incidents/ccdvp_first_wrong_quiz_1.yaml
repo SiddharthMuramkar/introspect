@@ -43,12 +43,13 @@ server_only:
     - opt_z6c1p5hq
   per_option_rationales:
     opt_r7k2v9mb: "The brief asks for lines 1 to 5, and the worker received exactly that. Line 4 is part of it."
-    opt_g4w8n3xt: "The tool returned `40 min` for line 4. Its output fits the question that it got."
+    opt_g4w8n3xt: "The tool returned `40 min` for line 4, so the delay was still there at this step."
     opt_z6c1p5hq: "The worker read `40 min` and handed back \"no delays\". This is the first output that doesn't fit its input."
     opt_b3j9f7sd: "The supervisor got the words \"no delays\", and its report fits them. It only passed the mistake on."
   explanation_summary: >-
     The report is wrong too, but it isn't the first wrong step. Go down the trace and compare each
-    output with its input. Without the worker's child spans, you would blame the supervisor.
+    output with its input. Without the worker's child spans, you wouldn't know that the tool
+    had returned the delay.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/multi-agent-research-system"

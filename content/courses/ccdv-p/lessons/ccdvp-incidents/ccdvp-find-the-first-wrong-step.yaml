@@ -72,7 +72,7 @@ teaching_beats:
       something else), in the harness (your own code changes or loses the result) or in the model.
       Read the trace from the top down and stop at the first step whose output doesn't fit its input.
       Repair that step, run the case again, and go on with the next one. A `tool_result` that is
-      missing next to its `tool_use` is another kind of fault: the API answers it with a 400 error.
+      missing next to its `tool_use` is another kind of fault: the API refuses that request.
     exam_traps:
       - "Changing the prompt because the last line of the trace is wrong"
       - "Reading a tool status of `ok` as proof that the result is complete"
@@ -128,14 +128,14 @@ teaching_beats:
     learner:
       title: "Go back to the turn where it began"
       explain: |
-        In a long chat, the damage often shows late. The exam calls this a *multi-turn failure*: the fault began many turns before anyone saw it. So go back to the turn where the trouble began.
+        In a long chat, the fault often begins many turns before anyone sees it. The exam calls this a *multi-turn failure*.
 
-        A refusal is easy to miss: the status is 200 and the error log stays empty, but the user gets nothing. The exam treats a *refusal as a failure class* of its own. The stop reason tells you who declined:
+        A refusal is easy to miss: the status is 200 and the error log stays empty, but the user gets no full answer. The exam treats a *refusal as a failure class* of its own. The stop reason tells you who declined:
 
         - `refusal`: a safety check stopped the answer.
         - `end_turn`: if Claude declined, it did so in its own words.
 
-        Then ask what set off the refusal: the new message, an older turn, or your own words in a prompt or a tool description.
+        Ask what set it off: the new message, an older turn, or your own words in a prompt or a tool description. A harmless message can be declined by mistake. Another Claude model may answer it.
       try_it: "Read both logs. In each one, look for what set off the first refusal. Then pick two changes and click **Check answer**."
       opener: "Two logs, and both are full of refusals. What is different about the way they begin?"
       starters:
@@ -147,10 +147,11 @@ teaching_beats:
     title: "Multi-agent failure: the worker's child spans"
     target_concept: >
       In a team of agents, the supervisor's log can look healthy while a hand-off lost something. The
-      worker's own steps are recorded elsewhere: in the Agent SDK its spans nest under the tool call
-      that started it, and in Managed Agents each agent has its own session thread, while the primary
-      thread is a condensed view. Use the run ID to open them, and compare what the worker received,
-      found and handed back with what the supervisor made of it.
+      worker's own steps stand in its own spans or thread. In the Agent SDK, its spans nest under the
+      tool call that started it, in the same trace. Tracing is in beta there, and you have to turn on
+      the content too. In Managed Agents, each agent has its own session thread, which you open with
+      the session ID and the thread ID, while the primary thread is a condensed view. Compare what the
+      worker received, found and handed back with what the supervisor made of it.
     exam_traps:
       - "Trusting a supervisor span with status ok"
       - "Rewriting the worker's brief before reading what the worker received"
@@ -167,10 +168,10 @@ teaching_beats:
     learner:
       title: "When the supervisor's log looks healthy"
       explain: |
-        In a team of agents, the fault can lie with one agent or between two. The exam calls this a *multi-agent failure*. The supervisor's log often looks healthy even then. It says that a worker started, that it finished, and that a report came back. What the worker did in between is recorded in another place:
+        In a team of agents, a supervisor gives the work to workers. The fault can lie with one agent or between two. The exam calls this a *multi-agent failure*. The supervisor's log often looks healthy even then: a worker started, it finished, and a report came back. You find the worker's own steps here:
 
-        - In the Agent SDK, the worker's spans stand below the tool call that started it. They are its *child spans*.
-        - In Managed Agents, each worker has its own *session thread*. The main view shows only a short version of it.
+        - In the Agent SDK, its *child spans* stand below the tool call that started it. They hold the content only if you turn that on.
+        - In Managed Agents, each worker has its own *session thread*. The main view shows only a short version.
 
         Each hand-off can lose something: the job on its way to the worker, or the result on its way back.
       try_it: "Make the two decisions below. Each time, pick one answer and click **Choose**. Then read what you find out."
@@ -185,10 +186,11 @@ teaching_beats:
     target_concept: >
       A fault that comes and goes needs many runs of the same case: same input, same version, clean
       start. Then compare the failed runs with the good ones. A difference that only the failed runs
-      have points to the cause. If they share nothing, it is ordinary variation, and a clearer rule or
-      a check in code helps. Leftover data can make several runs fail for one reason that has nothing
-      to do with the agent. A real example: in 2025, a small share of Claude requests went to the wrong
-      servers, and it looked like random trouble.
+      have points to the cause. If you find nothing that they share, treat it as ordinary variation: a
+      clearer rule or a check in code helps. Leftover data can make several runs fail for one reason
+      that has nothing to do with the agent. A real example: in 2025, three bugs in the systems that serve Claude
+      overlapped, and together they looked like random trouble. One of them sent some requests to the
+      wrong servers.
     exam_traps:
       - "Closing the ticket after one good run"
       - "Studying one failed run without any good run beside it"
@@ -209,7 +211,7 @@ teaching_beats:
         Two very different things can be behind it:
 
         - **A hidden difference.** The failed runs share something, such as a version or leftover data. That leads you to the cause.
-        - **Ordinary variation.** The failed runs share nothing. Claude picks its words with some chance, so a hard case sometimes goes wrong. A clearer rule or a check in your code helps.
+        - **Ordinary variation.** You find nothing that the failed runs share. Claude picks its words with some chance, so a hard case sometimes goes wrong. A clearer rule or a check in your code helps.
 
         You need to know which one it is before you repair anything. So plan your test with care.
       try_it: "Pick your guess and click **Run**. Read all three rows. Then change one setting at a time until each row is right."
@@ -222,7 +224,7 @@ teaching_beats:
 checked_facts:
   - id: final_status_hides_the_first_fault
     wrong_belief: "If the supervisor's log ends with status ok, each step of the run went well."
-    fact: "The last status doesn't show where a run went wrong: full tracing shows if an agent used a bad query, a poor source or a failing tool, and a worker's full activity stands in its own spans or session thread, not in the supervisor's view."
+    fact: "The last status doesn't show where a run went wrong: full tracing shows if an agent used a bad query, a poor source or a failing tool, and a worker's own steps stand in its own spans or session thread, not in the supervisor's view."
     sources:
       - "anthropic-research/multi-agent-research-system#production-reliability-and-engineering-challenges"
       - "platform/managed-agents-session-threads#primary-thread-and-session-threads"

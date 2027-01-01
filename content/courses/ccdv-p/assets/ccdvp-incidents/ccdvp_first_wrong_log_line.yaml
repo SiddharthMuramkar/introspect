@@ -17,27 +17,27 @@ source_refs:
 tutor_notes: >
   One case, four log lines, and at the start each of them is wrong. The first wrong line decides:
   price table, then tool, then harness, and only then the prompt. Opening: A is best, and line 1
-  decides, because a table from early 2024 can't hold a price from October 2026. Round 1 (to B) needs
-  line 1, round 2 is the trick (a larger model changes nothing), round 3 (to C) needs line 2, and
-  round 4 (to D) needs line 3. In the old table and in the September result, Zone C costs $4. Without
-  Zone C in the tool result, Claude took the price of another zone. Don't name the deciding line or
-  the line to repair before the Learner has tried. If the harness had left out only the tool_result
-  and kept the tool_use block, the API would answer with status 400, so this harness sends an old
-  result instead.
+  decides, because a table from early 2024 can't hold a price from October 2026. Round 1 (to B)
+  needs line 1, round 2 is the trick (a larger model changes nothing), round 3 (to C) needs line 2,
+  and round 4 (to D) needs line 3. In the old table and in the September result, Zone C costs $4.
+  Zones A and B cost $4 too. Without Zone C in the tool result, Claude took the price of another
+  zone. Don't name the deciding line or the line to repair before the Learner has tried. If the
+  harness had left out only the tool_result and kept the tool_use block, the API would refuse the
+  request, so this harness sends an old result instead.
 lab:
   form: change_a_fact
-  first_task: "In which line did the fault begin? Click it."
+  first_task: "Which line makes A the best answer now? Click it."
   sentences:
     - id: sign
       text: "Since October 2026, the street sign in Zone C says $6. In December, the app told a driver $4. Here is its log."
       reply: "This is the damage. It shows that something went wrong, but not where it began."
     - id: table
-      text: "1. Price table: version 2024-Q1, read without an error."
-      other: "1. Price table: version 2026-Q4, read without an error."
+      text: "1. Table `zones`: version 2024-Q1, read without an error."
+      other: "1. Table `zones`: version 2026-Q4, read without an error."
       decides: true
-      reply: "Right. This table is from early 2024, so the new price isn't in it. No later step can find $6 there. The line has no error, and it's still the first wrong one."
+      reply: "This table is from early 2024, so the new price isn't in it. No later step can find $6 there. The line has no error, and it's still the first wrong one."
     - id: tool
-      text: "2. Tool `get_prices`: status ok, page 1 of 3, Zones A and B."
+      text: "2. Tool `get_prices`: status ok, page 1 of 3, Zones A and B, $4 each."
       other: "2. Tool `get_prices`: status ok, all 3 pages, Zones A to F."
       reply: "Zone C is missing, so this line is wrong too. But is it the first wrong line?"
     - id: harness
@@ -50,7 +50,7 @@ lab:
       reply: "The driver saw this line, so it looks guilty. But Claude can only use what the steps before it sent."
   answers:
     - id: new_table
-      text: "Load the newest price table"
+      text: "Correct the price source"
       fits: "The price table is older than the sign. It's the first line, so the others can wait."
     - id: repair_tool
       text: "Repair the tool `get_prices`"
@@ -93,7 +93,7 @@ lab:
       replies:
         table: "Now the old table is back, and it's the first line. A becomes the best answer."
         tool: "Now the tool returns Zone C with $6. But your harness sends the saved result from September, so C is best."
-        harness: "Now Claude gets the result of this run, but Zone C isn't in it. The tool comes first, so B stays the best answer."
+        harness: "Now Claude gets the result of this run, but Zone C isn't in it, so Claude took the price of another zone. The tool comes first, so B stays the best answer."
         claude: "Claude Haiku 5.5 is back, and the tool still stops after page 1. B stays the best answer."
     - type: switch
       task: "Repair one line so that D becomes the best answer."

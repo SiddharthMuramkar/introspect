@@ -14,11 +14,11 @@ source_refs:
 tutor_notes: >
   All numbers are invented. The app runs on ten servers, and each new run goes to the next one. Server
   7 still has the price table of 2024, so this case fails about one time in ten: 2 of 20 runs. The
-  opening run is right, and that is the trap. With changed questions and versions, 5 of 20 runs fail
-  for several reasons. Only 20 equal runs, with the failed ones next to the good ones, show server 7.
+  opening run is right, and that is the trap. With changed wording and versions, 5 of 20 runs fail for
+  several reasons. Only 20 equal runs, with the failed ones next to the good ones, show server 7.
   Don't name the server, or the setting that is missing, before the Learner has found it. If the
-  failed runs shared nothing, it would be ordinary variation, and a clearer rule or a check in code
-  would help.
+  Learner had found nothing that the failed runs share, it would count as ordinary variation, and a
+  clearer rule or a check in code would help.
 lab:
   form: guess_and_run
   goal: "Find out how often the price is wrong and what the failed runs share. Then make a repair that holds."
@@ -35,7 +35,7 @@ lab:
       label: "What you keep the same"
       start: nothing
       options:
-        - { id: nothing, label: "Nothing: you test between other jobs" }
+        - { id: nothing, label: "Nothing: wording, version and leftover data may change" }
         - { id: fixed, label: "Question, version and a clean start (no leftover data)" }
     - type: options
       id: compare
@@ -60,7 +60,7 @@ lab:
           text: "1 run, and it says $6. It looks as if nothing is wrong."
         - when: { runs: twenty, same: nothing }
           right: false
-          text: "5 of 20 prices are wrong. But the question and the version changed between the runs, so this number mixes several faults."
+          text: "5 of 20 prices are wrong. But the wording and the version changed between the runs, so this number mixes several faults."
         - when: { runs: twenty, same: fixed }
           right: true
           text: "2 of 20 runs say $4. So this case fails about one time in ten."
@@ -78,7 +78,7 @@ lab:
           text: "You pick one of the 5 failed runs. It shows a long question, an old version and server 4. Each of these could be the cause."
         - when: { runs: twenty, same: nothing, compare: side_by_side }
           right: false
-          text: "The 5 failed runs differ in question, version and server. So do the 15 good runs. Nothing stands out."
+          text: "The 5 failed runs differ in wording, version and server. So do the 15 good runs. Nothing stands out."
         - when: { runs: twenty, same: fixed, compare: one_failed }
           right: false
           text: "You pick one of the 2 failed runs. It shows server 7 and a slow answer. You can't tell if good runs show the same."
@@ -116,4 +116,4 @@ lab:
     - when: { runs: twenty, same: fixed, compare: side_by_side }
       line: "All three rows are right."
       why: "The app runs on ten servers, and each new run goes to the next one. Server 7 still had the price table of 2024. You kept the rest the same, so this one difference stood out."
-      note: "If the failed runs had shared nothing, it would be ordinary variation. Then a clearer rule or a check in your code helps. A fault that is rarer than this one needs more than 20 runs."
+      note: "If you had found nothing that the failed runs share, you would treat it as ordinary variation. Then a clearer rule or a check in your code helps. A fault that is rarer than this one needs more than 20 runs."

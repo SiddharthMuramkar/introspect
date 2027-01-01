@@ -32,9 +32,9 @@ differences:
     lesson_title: "Find the first step that went wrong"
     beat_id: beat_2_turn_it_began
     step_number: 2
-    doc_title: "Refusal responses"
-    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
-    doc_slug: platform/refusals-and-fallback-responses
+    doc_title: "Refusals and fallback troubleshooting"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting
+    doc_slug: platform/refusals-and-fallback-troubleshooting
     checked_date: "2027-01-01"
 
   #contain-and-roll-back# - id: ccdvp-diff-incidents-same-model-id

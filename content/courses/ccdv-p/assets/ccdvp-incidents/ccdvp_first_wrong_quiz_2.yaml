@@ -16,32 +16,34 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   Ask what was different yesterday, and what each new chat carries before the customer writes a word.
-  Don't name the sentence in the system prompt before they answer.
+  Don't name the part of the release that did it before they answer.
 prompt_markdown: >-
   An art supply shop has a chat for its customers. Since this morning, most new chats fail at the
   first message, even "When do you open?" The log shows status 200, `stop_reason: refusal` and the
-  category `reasoning_extraction`. Last night's release added a sentence to the system prompt:
-  "Before each answer, write down all your private thoughts." What do you do?
+  category `reasoning_extraction`. Last night's release added two things: a long list of
+  paints in the system prompt, and a JSON field `notes`, where Claude writes down each thought before
+  its answer. What do you do?
 options:
   - option_id: opt_w3f8r5kc
-    label: "Send each declined message to another Claude model and keep the chat there"
+    label: "Send the declined messages to another Claude model, and keep the chats there"
   - option_id: opt_m9b2y7vp
-    label: "Take the sentence about private thoughts out of the system prompt"
+    label: "Take the new field out of the JSON, and send the message again"
   - option_id: opt_d6q4h1tz
-    label: "Take the declined message out of the history and ask for a new one"
+    label: "Take the first message out of the history, and go on"
   - option_id: opt_j1n7x3gs
-    label: "Send the same request again, and wait longer before each try"
+    label: "Take the new list out of the system prompt, and send the message again"
 server_only:
   correct_option_ids:
     - opt_m9b2y7vp
   per_option_rationales:
-    opt_w3f8r5kc: "This helps with other refusals. But for `reasoning_extraction`, the docs say to change the prompt, and they recommend no other model. The sentence would go along to each model."
-    opt_m9b2y7vp: "The sentence asks Claude to write out its private reasoning. That usually sets off this category, and each new chat carries it. If you need a reason in the answer, ask for a short explanation."
-    opt_d6q4h1tz: "This helps when one turn set off the refusal. \"When do you open?\" is harmless, and the customer's next message meets the same system prompt."
-    opt_j1n7x3gs: "Waiting helps when Claude is overloaded. A refusal is an answer, and the same request usually gets the same one."
+    opt_w3f8r5kc: "This helps with many other refusals. But a `reasoning_extraction` refusal needs other words, not another model. The field would go along to each model."
+    opt_m9b2y7vp: "The field asks Claude to write out its reasoning. A refusal of this category usually comes from such a request, and each new chat carries it. If you need a reason in the answer, ask for a short explanation."
+    opt_d6q4h1tz: "This helps when one turn set off the refusal. \"When do you open?\" is harmless, and the customer's next message meets the same field."
+    opt_j1n7x3gs: "The list is new too, but it only names paints. This category is about Claude's reasoning, and the list doesn't ask for any."
   explanation_summary: >-
     New chats fail at the first message, so no old turn can be the cause. What they share is your own
-    system prompt. A refusal can begin in your words, even if the customer's question is harmless.
+    words, and the category says which ones to look for: those that ask for Claude's reasoning. They can
+    stand in a prompt, in a tool description or in a field of the answer.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/refusals-and-fallback-troubleshooting"

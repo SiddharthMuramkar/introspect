@@ -26,21 +26,21 @@ prompt_markdown: >-
   medicine, and it hasn't changed for months. What do you do for this customer?
 options:
   - option_id: opt_t8g5k2xd
-    label: "Take the rules about fish medicine out of the system prompt"
+    label: "Take the rules about fish medicine out of the system prompt, and send the question again"
   - option_id: opt_c4v1z9jm
-    label: "Keep the question in the chat and wait for the customer's next one"
+    label: "Show the customer a friendly message, and let the same model go on with the chat"
   - option_id: opt_q7s3w6bh
-    label: "Send the question to another Claude model and keep the chat there"
+    label: "Send the question to another Claude model, and keep the chat there"
   - option_id: opt_f2p8n4ry
-    label: "Send the same question to the same model again, a little later each time"
+    label: "Wait a moment, and send the same question again"
 server_only:
   correct_option_ids:
     - opt_q7s3w6bh
   per_option_rationales:
     opt_t8g5k2xd: "These rules work in all the other chats, and they don't ask for Claude's reasoning. Without them, each customer gets worse answers."
-    opt_c4v1z9jm: "The chat would still hold the declined question. Then the same model usually declines the next question too."
+    opt_c4v1z9jm: "The customer still has no answer. And the chat holds the declined question, so the same model usually declines the next one too."
     opt_q7s3w6bh: "The question is harmless, and a safety check declined it by mistake. Another model may well answer it. Then the chat stays there, because the first model would decline it again."
-    opt_f2p8n4ry: "The same request to the same model usually gets another refusal. Time changes nothing."
+    opt_f2p8n4ry: "Waiting helps when Claude is overloaded. A refusal is an answer, and the same request to the same model usually gets another one."
   explanation_summary: >-
     One fact decides: the category. For `bio`, another model is a good way out, although it can decline
     too. For `reasoning_extraction`, it isn't: there you have to change your own words.

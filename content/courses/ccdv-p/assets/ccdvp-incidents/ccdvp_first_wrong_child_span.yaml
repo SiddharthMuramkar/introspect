@@ -2,7 +2,7 @@ asset_id: ccdvp_first_wrong_child_span
 lesson_id: ccdvp-find-the-first-wrong-step
 widget_kind: scenario_walkthrough
 title: "Walkthrough: A Report without Zone C"
-subtitle: "Two agents count free parking spaces, and one zone gets lost."
+subtitle: "Two agents make a report on free parking spaces, and one zone gets lost."
 task_statement_ids:
   - ccdvp-complex-failure-diagnosis
 source_refs:
@@ -17,11 +17,11 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Two decisions. 1: the supervisor's log says only that the worker started, finished and reported.
-  What the worker received, found and handed back stands in its own spans, and the run ID joins them
-  with the supervisor's log. 2: the worker received three zones, found three and handed back three,
-  so the supervisor lost Zone C when it wrote the report. The span lines are short, invented examples
-  and not the exact format of a product. Let the Learner choose before you name the worker's spans or
-  the supervisor's last step.
+  What the worker received, found and handed back stands in its own spans. In this story, the run ID
+  joins them with the supervisor's log. 2: the worker received three zones, found three and handed
+  back three, so the supervisor lost Zone C when it wrote the report. The span
+  lines are short, invented examples and not the exact format of a product. Let the Learner choose
+  before you name the worker's spans or the supervisor's last step.
 stages:
   - stage_id: stage_open_first
     beat_id: beat_3_follow_child_span
@@ -30,14 +30,13 @@ stages:
       Each morning, a supervisor sends out a worker to count the free parking spaces. Then the
       supervisor writes a report. Today, Zone C is missing. The supervisor's log says:
       `worker started`, `worker finished: ok`, `report written: ok`. What do you open first?
-    context_note: "All log lines of this run carry the same run ID."
     choices:
-      - choice_id: final_report
-        label: "The full text of the report, to see how the supervisor explains it"
+      - choice_id: supervisor_prompt
+        label: "The supervisor's prompt, to see if it names all three zones"
         consequence_markdown: >
-          You read `Zone A: 120 free. Zone B: 80 free.` It's well written, and it doesn't say that a
-          zone is missing. You know the damage now, but not who lost Zone C.
-        tradeoff_note: "The last text shows what is wrong. It rarely shows where that began."
+          You read `Write a report on Zones A, B and C.` So the supervisor knew about Zone C. But you
+          still don't know what it asked the worker for, or what came back.
+        tradeoff_note: "The prompt is the same each morning. It can't explain why only today's report lost a zone."
         risk_level: medium
         next_stage_id: stage_repair
       - choice_id: new_run
@@ -49,12 +48,12 @@ stages:
         risk_level: medium
         next_stage_id: stage_repair
       - choice_id: worker_spans
-        label: "The child spans of the worker, found with the run ID"
+        label: "The worker's own steps in this run, to see what went in and what came out"
         consequence_markdown: >
-          You see three lines: `received: count A, B and C`, `found: 3 zones`, `handed back:
-          {"A": 120, "B": 80, "C": 45}`. Two questions are answered at once: the supervisor asked for
-          Zone C, and the worker didn't skip it.
-        tradeoff_note: "The supervisor's log said `ok` for the same worker, but it couldn't show you this."
+          You search for the run ID and find the worker's child spans: `received: count A, B and C`,
+          `found: 3 zones`, `handed back: {"A": 120, "B": 80, "C": 45}`. Two questions
+          are answered at once: the supervisor asked for Zone C, and the worker didn't skip it.
+        tradeoff_note: "The supervisor's log said `ok` for the same worker, but it didn't show you this."
         risk_level: low
         next_stage_id: stage_repair
 

@@ -13,38 +13,38 @@ source_refs:
     ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
     scope_constraint: standard
 tutor_notes: >-
-  The deciding fact: one line of the table splits the failed runs from the good ones, the app version.
+  The deciding fact: the version splits the failed runs from the good ones.
 prompt_markdown: >-
   A seed company's app reads orders from mails. One mail says "twelve bags, please", and in some runs
   the app orders 120. A release is going on, so two versions are live. The team runs the mail 20
   times, each time with a clean start. What should it do next?
 code_language: text
 code_snippet: |
-  20 runs         5 failed           15 good
-  app version     31                 30
-  server          1, 3, 4 and 5      1, 2, 3, 4 and 5
-  hour            14, 15 and 16      14, 15 and 16
-  leftover data   none               none
+  20 runs          5 failed          15 good
+  version 30       0                 15
+  version 31       5                 0
+  servers 1 to 5   1, 0, 2, 1, 1     3, 4, 2, 3, 3
+  leftover data    none              none
 options:
   - option_id: opt_y4w7j9cn
     label: "Give Claude a clearer rule for such mails, and run the test again"
   - option_id: opt_b6p1v3tg
-    label: "Take server 3 out of service, and run the test again on the others"
+    label: "Switch off server 3, and run the test again"
   - option_id: opt_k2m8q5rx
-    label: "Let the release go on, and run the test again next week"
+    label: "Delete leftover data before each run, and run the test again"
   - option_id: opt_d9h3f6zs
-    label: "Stop the release, and look for what has changed in version 31"
+    label: "Go back to version 30, and run the test again"
 server_only:
   correct_option_ids:
     - opt_d9h3f6zs
   per_option_rationales:
     opt_y4w7j9cn: "A rule could hide the fault for this one mail. But version 30 reads it right without such a rule, so the cause is a change in version 31."
-    opt_b6p1v3tg: "Server 3 has good runs too. Each server with failed runs has good ones."
-    opt_k2m8q5rx: "Most runs were right because most of them went to version 30. When the release goes on, more orders go wrong."
-    opt_d9h3f6zs: "All 5 failed runs used version 31, and all 15 good runs used version 30. So the cause is in what changed. Stop the release first, so that no more orders go wrong."
+    opt_b6p1v3tg: "Server 3 has the most failed runs, but it has good runs too. So does each other server."
+    opt_k2m8q5rx: "Each run had a clean start already, and the table shows no leftover data. You would repeat the same test."
+    opt_d9h3f6zs: "All 5 failed runs used version 31, and all 15 good runs used version 30. So the cause is in what changed. Go back first, so that no more orders go wrong. If the new test is fine, look for the change in version 31."
   explanation_summary: >-
-    One line sets the failed runs apart: the version. That is a hidden difference, and it leads you to
-    the cause. If both versions had failed and good runs, it would be ordinary variation.
+    One thing sets the failed runs apart: the version. That is a hidden difference, and it leads you to
+    the cause. If both versions had failed equally often, you would treat it as ordinary variation.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
