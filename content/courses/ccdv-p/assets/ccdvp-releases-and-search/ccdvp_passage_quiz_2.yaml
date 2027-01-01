@@ -12,39 +12,42 @@ source_refs:
     ref_value: "anthropic-research/contextual-retrieval"
     scope_constraint: standard
 tutor_notes: >-
-  Ask if the right passage is in the list that the reranker gets. It isn't. So nothing that comes
-  after the search can help. The number in the question is the hint for which search is missing.
+  Ask if the right text is in the list that the reranker gets. It isn't, and a longer list doesn't
+  help either. So nothing that comes after the search can help. The name in the question is the hint
+  for which search is missing.
 prompt_markdown: >-
   A bike shop's app searches 60,000 product texts by meaning. A reranker sorts the best 150, and the
-  best 20 go to Claude. A customer asks which chain fits the gear set KX-940. One product text says,
-  "Fits KX-940." But it isn't among the 150. What do you change first?
+  best 20 go to Claude. A customer asks, "Which chain fits a Zephyr?" That's a gear set, and one
+  product text says, "Fits Zephyr." In a test, this text isn't even among the best 1,000 of the
+  search. What do you change first?
 options:
   - option_id: opt_k4w9z3c7
-    label: "Add a search for exact words, and merge both lists before the reranker"
+    label: "Add a search for exact words, and merge the two lists before the reranker"
   - option_id: opt_r2f6x8m5
-    label: "Use a stronger reranker that knows the names of bike parts"
+    label: "Switch to a stronger reranker that was trained on the words of bike shops and their parts"
   - option_id: opt_d7q3j5v9
-    label: "Tell Claude to look for the exact number in the passages, and to say so if it's missing"
+    label: "Let the reranker sort the best 300 texts of the search instead of the best 150"
   - option_id: opt_n5b8t2h4
-    label: "Send the best 60 passages after the reranker instead of 20"
+    label: "Send Claude the best 40 texts after the reranker instead of the best 20"
 server_only:
   correct_option_ids:
     - opt_k4w9z3c7
   per_option_rationales:
     opt_k4w9z3c7: >-
-      A search for exact words looks for "KX-940" as it is written. It finds the product text and puts
+      A search for exact words looks for "Zephyr" as it is written. It finds the product text and puts
       it into the list. Only then can the reranker sort it.
     opt_r2f6x8m5: >-
-      The reranker gets 150 passages, and the right one isn't among them. A stronger one sorts the
-      same 150 better, but it can't add one.
+      The reranker gets 150 texts, and the right one isn't among them. A stronger one sorts the same
+      150 better, but it can't add one.
     opt_d7q3j5v9: >-
-      Then the customer reads an honest "not found". That's better than a guess, but the shop has the
-      chain, and the answer is in its texts.
+      This helps when the right text is just below place 150. Here it isn't even among the best 1,000,
+      so the reranker still doesn't get it.
     opt_n5b8t2h4: >-
-      These 60 come from the same 150. The right passage isn't there, in any place.
+      These 40 come from the same 150. The right text isn't there, in any place.
   explanation_summary: >-
-    Look at the first list. If the right passage isn't in it, repair the search. A reranker helps when
-    the passage is there but stands too low. For codes and part numbers, add a search for exact words.
+    Look at the list of the search first. If the right text isn't in it, repair the search. To a search
+    by meaning, one name or code can look like another. So for names, codes and part numbers, add a
+    search for exact words.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases"

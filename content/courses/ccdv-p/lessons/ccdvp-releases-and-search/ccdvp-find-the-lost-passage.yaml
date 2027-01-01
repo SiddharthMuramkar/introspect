@@ -60,8 +60,8 @@ teaching_beats:
       the fastest way (RAG). If some answers need a second clue, search the index first and give
       Claude a tool to search it again, which Anthropic's article calls a hybrid strategy. The
       number of documents decides nothing once they don't fit in one request. Anthropic's advice for
-      agents is to start with agentic search and to add a prepared index when you need faster
-      results.
+      agents is to start with agentic search and to add a prepared index only when you need faster
+      results or more variations.
     exam_traps:
       - "Answering from an index that is rebuilt at night although the documents change all day"
       - "Sending more passages when the second clue is in a document that the question doesn't name"
@@ -76,10 +76,10 @@ teaching_beats:
     learner:
       title: "Prepared index, live search, or both"
       explain: |
-        A machinery supplier has 40,000 help articles. They don't fit in one request, so something has to search. There are three ways:
+        A machinery supplier has 40,000 help articles. They don't fit in one request, so there are three ways to search:
 
         - **RAG:** your code searches a prepared index once and sends the best passages with the question. You know this from Developer – Foundations.
-        - **Agentic search:** Claude gets search tools and looks through the articles itself, step by step. Each step is one more round, so the customer waits longer.
+        - **Agentic search**, or live search: Claude gets search tools and looks through the articles itself, step by step. Each step is one more round, so the customer waits longer.
         - **Both:** your code searches the index first. If something is missing, Claude searches the index again with a tool.
 
         The index is a copy. It holds what the articles said when your code last built it. In agentic search, the tools read the articles themselves.
@@ -98,15 +98,17 @@ teaching_beats:
       product or year it's about, so no search finds it. Contextual Retrieval puts a short note with
       that context in front of each passage before the index is built. Claude writes the notes once,
       and prompt caching keeps the cost low. Anthropic has no embedding model of its own, so compare
-      several vendors on your own questions: fit with your field, speed and cost. Some embedding
-      models take in the context of the whole document themselves.
+      several vendors on your own questions: fit with your field, speed, cost, and whether the model
+      can be trained on your own data. Some embedding models take in the context of the whole document
+      themselves.
     exam_traps:
       - "Looking for an embedding endpoint in the Claude API"
       - "Adding the missing context after the search, when the passage is already lost"
       - "Putting whole manuals into the index as single passages"
     check_goal: >
       Learner reads a passage that no search finds and picks the change to the index that helps. Ask
-      what the search can compare. Don't say what the passage lacks before they answer.
+      what the search can compare. Before they answer, don't say what the passage lacks, or that
+      Anthropic has no embedding model.
     asset_ids:
       - ccdvp_passage_split_and_embed
     pinned_source_refs:
@@ -120,15 +122,13 @@ teaching_beats:
 
         **Embedding** turns each passage into a list of numbers that stands for its meaning. An *embedding model* does this. Texts with a similar meaning get similar numbers, so a search for "engine too hot" also finds a passage about overheating.
 
-        Anthropic has no embedding model of its own. You choose one from another company.
-
         The supplier's index is ready, but one passage never comes up. You see it below.
       try_it: "Read the question and the lost passage. Pick the change that helps the search find it, and click **Check answer**."
       opener: "Put yourself in the place of the search: you have the mechanic's question and this one passage. What can you compare?"
       starters:
         - "How do I cut articles that have no headings?"
         - "How do I compare two embedding models?"
-        - "What happens to my index when I change the embedding model?"
+        - "How long should a passage be?"
 
   - beat_id: beat_3_combine_and_rerank
     title: "Hybrid search and reranking"
@@ -154,13 +154,13 @@ teaching_beats:
     learner:
       title: "Choose what goes into the best 20"
       explain: |
-        A question comes in, and your code picks the 20 passages that Claude gets. Three helpers are there for this:
+        A question comes in, and your code picks the best passages for Claude. The docs call their number *top K*. Here it's 20. Three helpers can do this:
 
         - **Search by meaning** compares embeddings.
-        - **Search by exact words** looks for the words of the question as they are written. Its best-known formula is *BM25*.
+        - **Search by exact words** looks for the words of the question as they are written. A widely used formula for it is *BM25*.
         - **Reranking:** a second model, the *reranker*, reads the question with each passage that a search found. It gives points, and your code sorts by them.
 
-        **Hybrid search** means both searches together. Your code merges their lists, and a passage that stands high in either list gets a good place. (The docs also call the third way in Step 1 "hybrid".)
+        **Hybrid search** means both searches together. Your code merges their lists by place, which is called *rank fusion*. A passage that stands high in either list gets a good place.
 
         Each helper also costs something.
       try_it: "Make three decisions for the supplier. After each one, read what the customer gets."
@@ -204,7 +204,7 @@ teaching_beats:
         Go through the stages in this order and stop at the first "no". Repair that stage and nothing else. Then ask the same questions again and compare.
 
         The lab below starts with the supplier's old settings. All places and numbers in it are invented.
-      try_it: "Make a guess and click **Run**. Read where each right passage got lost. Then change the settings until all four answers are right."
+      try_it: "Make the one change that you would try first. Guess how many answers will be right, and click **Run**. Go on until all four are right."
       opener: "Pick one of the four questions. At which stage was the right passage last seen?"
       starters:
         - "How do I see which passages a search found?"

@@ -21,7 +21,7 @@ prompt_markdown: >-
   seconds more are fine. Which way to search fits best?
 options:
   - option_id: opt_t5n8w2k6
-    label: "Search the index once and send the best 20 passages"
+    label: "Search the index once, and send the best 20 passages with each question"
   - option_id: opt_h3v7c9r4
     label: "Search the index first, and let Claude search it again when a clue is missing"
   - option_id: opt_q8d4m6x2

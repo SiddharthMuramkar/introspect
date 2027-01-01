@@ -17,9 +17,9 @@ source_refs:
     ref_value: "anthropic-research/contextual-retrieval"
     scope_constraint: standard
 tutor_notes: >-
-  Flipped fact from the parent quiz: the right passage reached Claude. So the rule in the prompt, the
-  tempting wrong answer of the parent, is the repair here. Ask at which stage the passage was last
-  seen.
+  Flipped fact from the parent quiz: the index is up to date, and the passage that reached Claude is
+  right. So the rule in the prompt, the tempting wrong answer of the parent, is the repair here. Ask
+  at which stage the right passage was last seen.
 prompt_markdown: >-
   A hotel logs each question to its chat. A guest reads that she must leave by 11 am on Sunday. In
   fact, she can stay until 2 pm. This is the log. Which repair fits best?
@@ -38,9 +38,9 @@ options:
   - option_id: opt_m9g5t3k7
     label: "Tell Claude to answer only from the passages that it gets"
   - option_id: opt_h6x2w7n4
-    label: "Use a reranker, so that the right passage moves from place 4 to place 1"
+    label: "Let a reranker sort the 150 passages before the best 20 go to Claude"
   - option_id: opt_q3d7v9j5
-    label: "Add a search for exact words, and merge the two lists"
+    label: "Build the index again each time the hotel changes a text"
 server_only:
   correct_option_ids:
     - opt_m9g5t3k7
@@ -55,12 +55,12 @@ server_only:
       Place 4 is among the best 20, so Claude got the passage. A better place doesn't forbid an answer
       from memory.
     opt_q3d7v9j5: >-
-      The search has found the right passage already. A second list adds nothing that is missing here.
+      The index was updated today, and its passage has the right time. A newer copy would say the same.
   explanation_summary: >-
     The passage was in the index, found and sent. It got lost at the last stage: Claude didn't use it.
     There, a rule in the prompt is the right repair. If the passage hadn't reached Claude, the same
     rule would just give an honest "not found".
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+      ref_value: "platform/reduce-hallucinations#advanced-techniques"
       scope_constraint: standard

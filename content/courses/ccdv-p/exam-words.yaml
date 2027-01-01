@@ -65,7 +65,7 @@ entries:
     lesson_title: "Find the stage that lost the right passage"
     beat_id: beat_3_combine_and_rerank
     step_number: 3
-    doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
+    doc_url: https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide#contextual-bm25-hybrid-search
 
   #release-and-roll-back# - id: ccdvp-word-model-version-migration
   #release-and-roll-back#   word: "model version migration"

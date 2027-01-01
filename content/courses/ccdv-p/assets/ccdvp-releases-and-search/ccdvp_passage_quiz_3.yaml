@@ -10,26 +10,28 @@ task_statement_ids:
   - ccdvp-complex-failure-diagnosis
 source_refs:
   - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-research/contextual-retrieval"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "platform/reduce-hallucinations"
     scope_constraint: standard
 tutor_notes: >-
-  Go through the log from top to bottom. The passage is in the index, but it names no machine, so no
-  search brings it back. The prompt is weak too, and that is the tempting answer. But a better prompt
-  only turns the wrong answer into "not found".
+  Go through the log from top to bottom. The index holds an old copy: it says two years, and the
+  article says five. The prompt is weak too, and that is the tempting answer. But Claude did answer
+  from the passage, so a stricter prompt gives the same "two years".
 prompt_markdown: >-
   A shop for coffee machines logs each question. A customer reads that her machine has a guarantee of
-  two years. In fact, it's five. Both searches worked, and this is the log. Which repair brings her
-  the right answer?
+  two years. In fact, it's five. This is the log. Which repair brings her the right answer?
 code_language: text
 code_snippet: |
   Question:       How long is the guarantee of the Aroma 7 from 2024?
-  Right passage:  "The guarantee is five years."
-  In the index:   yes, updated today
-  Found:          no, not among the 150 of the merged list
-  Sent:           20 passages about other machines
+  The article:    "Aroma 7, 2024: The guarantee is five years."
+  In the index:   "Aroma 7, 2024: The guarantee is two years."
+  Found:          yes, in place 2 of 150
+  Sent:           yes, with 19 other passages
   Prompt:         "Answer as well as you can."
   Answer:         "Two years."
 options:
@@ -38,33 +40,29 @@ options:
   - option_id: opt_v2n6w8h5
     label: "Tell Claude to answer only from the passages that it gets"
   - option_id: opt_s8j3q5m2
-    label: "Build the index again tonight, so that no passage in it is old"
+    label: "Build the index again each time the team changes an article"
   - option_id: opt_b6r9f4d7
     label: "Write the machine and the year into each passage in the index"
 server_only:
   correct_option_ids:
-    - opt_b6r9f4d7
+    - opt_s8j3q5m2
   per_option_rationales:
     opt_c9t4k7x3: >-
-      The right passage isn't among the 150, so the reranker never sees it. It would sort passages
-      about other machines.
+      The passage is in place 2, so Claude gets it already. In place 1, it would still say two years.
     opt_v2n6w8h5: >-
-      This is a good rule, and it stops the guess. But then she reads that nothing was found, because
-      the right passage doesn't reach Claude.
+      This is a good rule, but Claude's answer does come from a passage. That passage says two years,
+      so she reads the same again.
     opt_s8j3q5m2: >-
-      The passage was updated today, so its age isn't the problem. The same text goes into the index
-      again, and no search finds it.
+      The index holds a copy from before the last change, and everything after it worked with the old
+      number. With a new copy, the same search brings "five years".
     opt_b6r9f4d7: >-
-      "The guarantee is five years" could be about any machine in the shop. With "Aroma 7, 2024" in
-      front of it, both searches have something to find.
+      This helps when a passage doesn't say what it's about. This one names the Aroma 7 and the year,
+      and the search finds it.
   explanation_summary: >-
-    Follow the stages and stop at the first one that fails. The passage is in the index, but it
-    doesn't say what it's about, so it isn't found. Repair that first. Then ask the same question
-    again, and look at the prompt next.
+    Follow the stages and stop at the first one that fails. Here it's the first stage: the passage is
+    in the index, but it's out of date. Repair that first. Then ask the same question again, and look
+    at the prompt next.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "anthropic-research/contextual-retrieval#the-context-conundrum-in-traditional-rag"
-      scope_constraint: standard
-    - ref_type: section_key
-      ref_value: "anthropic-research/contextual-retrieval#introducing-contextual-retrieval"
+      ref_value: "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
       scope_constraint: standard

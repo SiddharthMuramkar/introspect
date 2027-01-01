@@ -75,7 +75,7 @@ stages:
         consequence_markdown: >
           The reranker reads the customer's question with each of the 150 passages. The right one gets
           many points and moves to place 3. **The customer reads what to do with a cold engine.**
-        tradeoff_note: "Every question now waits a little longer and costs a little more. Measure both on your own questions."
+        tradeoff_note: "Every question now waits a little longer and costs a little more. With fewer than 150, the reranker is faster and cheaper, but it can miss the right passage. Measure it on your own questions."
         risk_level: low
         next_stage_id: stage_slow_reranker
       - choice_id: seventy_passages
@@ -84,14 +84,14 @@ stages:
           This customer gets the right answer. **But now every question sends more than three times as
           much text**, and most of it has nothing to do with the question. Tomorrow, a right passage
           is in place 90.
-        tradeoff_note: "More passages can help, but they also distract Claude. In Anthropic's tests, 20 worked better than 5 or 10. Test your own number."
+        tradeoff_note: "With more passages, the right one is there more often, but the others distract Claude. Anthropic tested 5, 10 and 20, and 20 worked best. Test it before you send 70."
         risk_level: medium
         next_stage_id: stage_slow_reranker
       - choice_id: words_only
         label: "Turn off the search by meaning, and keep the one for exact words"
         consequence_markdown: >
-          The customer wrote "hardly starts in the morning". The passage says "cold engine that
-          doesn't run". **They have no important word in common, so the passage isn't found at all.**
+          The customer wrote "hardly starts". The passage says "cold engine that doesn't run". **They
+          have no important word in common, so the passage isn't found at all.**
         tradeoff_note: "Customers often use other words than your articles. The search by meaning is there for them."
         risk_level: high
         next_stage_id: stage_slow_reranker
@@ -113,15 +113,15 @@ stages:
       desk?
     choices:
       - choice_id: wait_for_it
-        label: "Ask the reranker again until it answers, because its order is better"
+        label: "Ask the reranker a second time, because many failures are over in a moment"
         consequence_markdown: >
-          Each try can take 20 seconds. **The line gets longer**, and every new question asks the slow
-          service once more.
-        tradeoff_note: "A better order is worth a short wait. It isn't worth this one."
+          The second try reaches the same slow service. **The answer comes too late, and the line gets
+          longer.**
+        tradeoff_note: "A second try helps after a short failure. This one has lasted for ten minutes."
         risk_level: medium
         next_stage_id: null
       - choice_id: no_passages
-        label: "Let Claude answer without passages until the reranker is back"
+        label: "Let Claude answer without passages for now, and log each of these answers"
         consequence_markdown: >
           The answers come fast, but from general knowledge. **A customer fills in the wrong oil.**
         tradeoff_note: "The reranker is down, but the right passages are there. Claude just doesn't get them."
