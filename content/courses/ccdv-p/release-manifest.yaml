@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -40,12 +40,12 @@ lessons: []
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # Position 1: ccdvp-leave-a-run-alone
-  #leave-a-run-alone# - lessons/ccdvp-unattended-and-company/ccdvp-leave-a-run-alone.yaml
+  - lessons/ccdvp-unattended-and-company/ccdvp-leave-a-run-alone.yaml
   # Position 2: ccdvp-set-rules-for-the-company
   #set-rules-for-the-company# - lessons/ccdvp-unattended-and-company/ccdvp-set-rules-for-the-company.yaml
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -79,16 +79,16 @@ widget_assets: []
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # Position 1: ccdvp-leave-a-run-alone
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_what_starts_it.yaml
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_provable_finish.yaml
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_night_limits.yaml
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_who_gets_called.yaml
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_1.yaml
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_2.yaml
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_3.yaml
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_1_twin.yaml
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_2_twin.yaml
-  #leave-a-run-alone# - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_3_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_what_starts_it.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_provable_finish.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_night_limits.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_who_gets_called.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_1.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_2.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_3.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_1_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_2_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_3_twin.yaml
   # Position 2: ccdvp-set-rules-for-the-company
   #set-rules-for-the-company# - assets/ccdvp-unattended-and-company/ccdvp_company_rule_arrived.yaml
   #set-rules-for-the-company# - assets/ccdvp-unattended-and-company/ccdvp_company_close_the_holes.yaml

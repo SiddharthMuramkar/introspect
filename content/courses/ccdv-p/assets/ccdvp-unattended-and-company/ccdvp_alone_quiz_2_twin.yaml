@@ -1,0 +1,60 @@
+asset_id: ccdvp_alone_quiz_2_twin
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: concept_check
+title: "Twin 2: 60 recipes of a bakery"
+check_id: chk_ccdvp_alone_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_provable_finish
+twin_of_asset_id: ccdvp_alone_quiz_2
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/goal"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: here, the proof is in the conversation, and the judge says no for
+  a good reason. One recipe can't be finished. The judge can end a goal that it finds impossible,
+  but it reads only the conversation, and there, Claude promises to try again. So the team can count
+  only on a limit. Reaching the limit isn't reaching the goal.
+prompt_markdown: >-
+  A bakery's night run should turn 60 recipes into web pages. The goal says that 60 pages are
+  ready, and that Claude shows their number after each turn. At 7 a.m., the run is in turn 310,
+  and the number is 59. The last recipe is a photo that nobody can read, but after each turn,
+  Claude writes only, "59. I'll try the last one again." What should the team add to the goal?
+options:
+  - option_id: opt_r6m2x9w5
+    label: "The second model counts the new pages itself"
+  - option_id: opt_v4k8d3n7
+    label: "Claude works for up to 60 turns and then stops"
+  - option_id: opt_b9c5t7h2
+    label: "Claude changes none of the old recipe files"
+  - option_id: opt_z3q7j4y6
+    label: "Claude shows the number of old recipes, too"
+server_only:
+  correct_option_ids:
+    - opt_v4k8d3n7
+  per_option_rationales:
+    opt_r6m2x9w5: >
+      It can't open the folder. And the number that it reads is right: 59 pages are ready.
+    opt_v4k8d3n7: >
+      The last page can't be made tonight, and the second model hasn't noticed that. The limit
+      ends the run anyway, and the team sees that one page is open.
+    opt_b9c5t7h2: >
+      This protects the old files, and that's often a good idea. But the run would still be in
+      turn 310.
+    opt_z3q7j4y6: >
+      Then the second model reads two numbers, 60 and 59, and says no again. The run goes on.
+  explanation_summary: >
+    A finish line that can be proved isn't always a finish line that can be reached. So each run
+    that nobody watches needs a limit, too.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/goal#write-an-effective-condition"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/goal#how-evaluation-works"
+      scope_constraint: standard

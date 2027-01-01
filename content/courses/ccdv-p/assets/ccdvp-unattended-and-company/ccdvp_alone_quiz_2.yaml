@@ -1,0 +1,59 @@
+asset_id: ccdvp_alone_quiz_2
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: concept_check
+title: "Quiz 2: 40 reports of a bike courier"
+check_id: chk_ccdvp_alone_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_provable_finish
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/goal"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  The judge of `/goal` reads the conversation and opens nothing. So the proof has to be there. Ask
+  what the second model had in front of it when it said yes, and what it would need to say no.
+prompt_markdown: >-
+  A bike courier's team starts a night run: `/goal All 40 reports are in the new format, or stop
+  after 30 turns`. In turn 12, Claude writes, "All 40 are done," and the goal is marked as
+  achieved. In the morning, only 34 new files are in the folder. What should the team add to the
+  goal?
+options:
+  - option_id: opt_w3h6r9c4
+    label: "The second model counts the new files itself"
+  - option_id: opt_d5n8k2x7
+    label: "Claude works for up to 60 turns and then stops"
+  - option_id: opt_j2b9y6q8
+    label: "Claude changes none of the old report files"
+  - option_id: opt_g7t4v5m2
+    label: "Claude shows the number of new files at the end"
+server_only:
+  correct_option_ids:
+    - opt_g7t4v5m2
+  per_option_rationales:
+    opt_w3h6r9c4: >
+      The second model of `/goal` runs no commands and opens no files. It can't count them,
+      whatever the goal says.
+    opt_d5n8k2x7: >
+      The run ended in turn 12, so the limit didn't stop it. With 60 turns, the same sentence
+      ends it at the same moment.
+    opt_j2b9y6q8: >
+      This protects the old files. But nobody said that they were changed. Six new ones are
+      missing.
+    opt_g7t4v5m2: >
+      The number is then in the conversation, and that's what the second model reads. With 34
+      files, it says no.
+  explanation_summary: >
+    With `/goal`, a second model judges what is in the conversation. So say in the goal how
+    Claude should show the proof.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/goal#write-an-effective-condition"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/goal#how-evaluation-works"
+      scope_constraint: standard
