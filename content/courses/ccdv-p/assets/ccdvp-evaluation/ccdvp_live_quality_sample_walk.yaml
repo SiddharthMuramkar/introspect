@@ -1,0 +1,92 @@
+asset_id: ccdvp_live_quality_sample_walk
+lesson_id: ccdvp-measure-live-quality
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Which 400 of 40,000 Chats?"
+subtitle: "Two decisions. The same work can give you a true number or a useless one."
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+tutor_notes: >
+  Two decisions. 1: reserve a fixed random part first, then fill the 400 with flagged chats. With
+  1,100 flagged chats, "flagged first" leaves nothing for random chats. Keep the two parts apart in
+  the report, because only the random part stands for all chats. This is normal sampling practice,
+  not a rule from Anthropic. 2: 95% of 9,000 is 8,550 and 60% of 1,000 is 600, together 9,150 of
+  10,000, so 91.5%. The plain count, 155 of 200, gives 77.5%, because cancellations are half of the
+  sample but a tenth of the traffic. All numbers are examples. Let the Learner choose before you
+  explain.
+stages:
+  - stage_id: stage_spend_places
+    beat_id: beat_2_grade_a_sample
+    title: "Decision 1: Which 400 chats?"
+    prompt_markdown: >
+      This week, 1,100 of the 40,000 chats got a thumbs-down. The team wants to know two things: what
+      share of all answers was good, and which bad answers it should repair first. It can grade 400
+      chats. How should it pick them?
+    choices:
+      - choice_id: flagged_first
+        label: "First the chats with a thumbs-down, then random chats until the 400 are full"
+        consequence_markdown: >
+          There's no room for random chats. All 400 have a thumbs-down, and 300 of them got a bad
+          answer. That helps with the repairs. But what share of all 40,000 answers was good? These
+          chats can't tell you.
+        tradeoff_note: "If the random part comes last, it gets what is left. In a bad week, that's nothing."
+        risk_level: high
+        next_stage_id: stage_one_rate
+      - choice_id: fixed_random
+        label: "First 200 random chats, then 200 chats with a thumbs-down"
+        consequence_markdown: >
+          Of the random chats, 184 got a good answer, so about 92% of all answers are good. The other
+          200 chats show 150 bad answers to repair. The team reports the two parts separately, because
+          only the random one stands for all chats.
+        tradeoff_note: "Keep a fixed random part, whatever else happens. That's normal in statistics, not a rule from Anthropic."
+        risk_level: low
+        next_stage_id: stage_one_rate
+      - choice_id: all_random
+        label: "400 random chats, because a thumbs-down is only an opinion"
+        consequence_markdown: >
+          Now the share is clear: 368 of 400 answers are good, so 92%. But only about 11 of these
+          chats have a thumbs-down, and the team finds just 32 bad answers to repair.
+        tradeoff_note: "A random sample gives you an honest share. It finds few of the bad answers."
+        risk_level: medium
+        next_stage_id: stage_one_rate
+
+  - stage_id: stage_one_rate
+    beat_id: beat_2_grade_a_sample
+    title: "Decision 2: One number for the director"
+    prompt_markdown: >
+      Next, the director asks about two kinds of chats. Payments come up in 9,000 chats a week, and
+      cancellations in 1,000. The team picks 100 random chats of each kind. For payments, 95 of 100
+      answers are good. For cancellations, 60 of 100 are good. What share of these 10,000 answers is
+      good?
+    choices:
+      - choice_id: plain_count
+        label: "77.5%, because 155 of the 200 graded answers are good"
+        consequence_markdown: >
+          The number is far too low. In the sample, every second chat is a cancellation. In real life,
+          it's only every tenth. So the weak kind counts five times too much.
+        tradeoff_note: "Equal groups are good for comparing kinds. They don't look like your real traffic."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: biggest_kind
+        label: "95%, because most of these chats are about payments"
+        consequence_markdown: >
+          That's the score of one kind only. Each week, about 400 customers with a cancellation get a
+          bad answer, and the director doesn't hear about them.
+        tradeoff_note: "The biggest kind isn't the whole. Small kinds are often the hard ones."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: weighted
+        label: "91.5%, because payments come up nine times as often as cancellations"
+        consequence_markdown: >
+          For payments, 95% of 9,000 is 8,550. For cancellations, 60% of 1,000 is 600. Together,
+          that's 9,150 of 10,000. Each kind counts as much as in real life. This is called a
+          **weighted** rate.
+        tradeoff_note: "Report the two kinds too. The 91.5% hides that 4 of 10 cancellations go wrong."
+        risk_level: low
+        next_stage_id: null

@@ -15,7 +15,7 @@ lessons:
   # Position 1: ccdvp-write-the-release-rule
   - lessons/ccdvp-evaluation/ccdvp-write-the-release-rule.yaml
   # Position 4: ccdvp-measure-live-quality
-  #measure-live-quality# - lessons/ccdvp-evaluation/ccdvp-measure-live-quality.yaml
+  - lessons/ccdvp-evaluation/ccdvp-measure-live-quality.yaml
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
@@ -63,16 +63,16 @@ widget_assets:
   - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_2_twin.yaml
   - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_3_twin.yaml
   # ccdvp-measure-live-quality
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_method_check.yaml
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_sample_walk.yaml
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_split_lab.yaml
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_job_walk.yaml
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_1.yaml
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_2.yaml
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_3.yaml
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_1_twin.yaml
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_2_twin.yaml
-  #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_3_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_method_check.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_sample_walk.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_split_lab.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_job_walk.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_1.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_2.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_3.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_1_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_2_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_live_quality_quiz_3_twin.yaml
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)

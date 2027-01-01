@@ -7,14 +7,14 @@ entries:
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
-  #measure-live-quality# - id: ccdvp-word-a-b-test
-  #measure-live-quality#   word: "A/B test"
-  #measure-live-quality#   plain_sentence: "Two versions at the same time, customers split by chance."
-  #measure-live-quality#   lesson_id: ccdvp-measure-live-quality
-  #measure-live-quality#   lesson_title: "Measure if live answers really got better"
-  #measure-live-quality#   beat_id: beat_3_split_by_chance
-  #measure-live-quality#   step_number: 3
-  #measure-live-quality#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvp-word-a-b-test
+    word: "A/B test"
+    plain_sentence: "Two versions at the same time, customers split by chance."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_3_split_by_chance
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   - id: ccdvp-word-behavioral-check
     word: "behavioral check"
@@ -52,32 +52,32 @@ entries:
     step_number: 3
     doc_url: https://code.claude.com/docs/en/plugin-evals
 
-  #measure-live-quality# - id: ccdvp-word-feedback-loop
-  #measure-live-quality#   word: "feedback loop"
-  #measure-live-quality#   plain_sentence: "From a complaint to a fix, a saved case and a new look."
-  #measure-live-quality#   lesson_id: ccdvp-measure-live-quality
-  #measure-live-quality#   lesson_title: "Measure if live answers really got better"
-  #measure-live-quality#   beat_id: beat_4_measure_by_job
-  #measure-live-quality#   step_number: 4
-  #measure-live-quality#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvp-word-feedback-loop
+    word: "feedback loop"
+    plain_sentence: "From a complaint to a fix, a saved case and a new look."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_4_measure_by_job
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #measure-live-quality# - id: ccdvp-word-live-traffic-sampling
-  #measure-live-quality#   word: "live-traffic sampling"
-  #measure-live-quality#   plain_sentence: "Grading some live answers that were picked by a rule."
-  #measure-live-quality#   lesson_id: ccdvp-measure-live-quality
-  #measure-live-quality#   lesson_title: "Measure if live answers really got better"
-  #measure-live-quality#   beat_id: beat_2_grade_a_sample
-  #measure-live-quality#   step_number: 2
-  #measure-live-quality#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvp-word-live-traffic-sampling
+    word: "live-traffic sampling"
+    plain_sentence: "Grading some live answers that were picked by a rule."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_2_grade_a_sample
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #measure-live-quality# - id: ccdvp-word-online-evaluation
-  #measure-live-quality#   word: "online evaluation"
-  #measure-live-quality#   plain_sentence: "Measuring quality on live traffic, not on saved cases."
-  #measure-live-quality#   lesson_id: ccdvp-measure-live-quality
-  #measure-live-quality#   lesson_title: "Measure if live answers really got better"
-  #measure-live-quality#   beat_id: beat_1_pick_the_method
-  #measure-live-quality#   step_number: 1
-  #measure-live-quality#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+  - id: ccdvp-word-online-evaluation
+    word: "online evaluation"
+    plain_sentence: "Measuring quality on live traffic, not on saved cases."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_1_pick_the_method
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   - id: ccdvp-word-regression-suite
     word: "regression suite"

@@ -1,0 +1,52 @@
+asset_id: ccdvp_live_quality_quiz_2_twin
+lesson_id: ccdvp-measure-live-quality
+widget_kind: concept_check
+title: "Twin 2: Twelve Photo Studios"
+check_id: chk_ccdvp_live_quality_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_split_by_chance
+twin_of_asset_id: ccdvp_live_quality_quiz_2
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding facts: each caption stands alone, and there are only 12 studios with very different
+  habits. So the split by caption is fair and has thousands of captions on each side.
+prompt_markdown: >-
+  An app writes one caption for each photo. 12 studios in 3 countries use it, and each one sends
+  thousands of photos a week. Some studios rewrite nearly all captions, others almost none. A
+  caption has nothing to do with the one before it. Will studios rewrite fewer captions with a new
+  prompt? The test takes two weeks. Which split of the old and the new prompt shows this best?
+options:
+  - option_id: opt_h3w8k5cn
+    label: "Each caption comes from one of the two prompts by chance"
+  - option_id: opt_z7d2v9mb
+    label: "Each studio gets one of the two prompts by chance"
+  - option_id: opt_p4x6j8rt
+    label: "Each day uses one of the two prompts by chance"
+  - option_id: opt_f9g3q5ys
+    label: "Each country gets one of the two prompts by chance"
+server_only:
+  correct_option_ids:
+    - opt_h3w8k5cn
+  per_option_rationales:
+    opt_h3w8k5cn: "Each caption belongs to one prompt. Each studio gets both, so the strict studios count for both sides. And with thousands of captions, luck is small."
+    opt_z7d2v9mb: "That's about six studios for each prompt. If more of the strict ones land on one side, this prompt looks bad, whatever it writes."
+    opt_p4x6j8rt: "That's only about seven days for each prompt. One day with thousands of wedding photos can decide the result."
+    opt_f9g3q5ys: "With three countries, you compare one country with two others. Then you learn about countries, not about prompts."
+  explanation_summary: >-
+    Two facts decide: a caption stands alone, and there are only 12 very different studios. So split
+    by caption. In a chat with several messages for one case, this split would mix the two prompts.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard
