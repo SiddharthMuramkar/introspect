@@ -1,7 +1,7 @@
 09d4eaad877e0510a48e5dc5763801c63332608a4accaf5f87ac05e4cbe8e254  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
-fc83863d01a5e967698456c46859504bc37530c8153a423ee1e469762e9bb25f  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-make-a-rule-hold.yaml
+923a0fcd5252fb33962e4e0f75958325e36bdcb2101c8b7e0ba465fdf5b273b2  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-make-a-rule-hold.yaml
 7aafbf73e484c3b262e2432092f9c79d517bc1052881469bdd982275f9c66f73  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-share-a-team-setup.yaml
 a4b687f763420153f80c18f31395e6582bc858097101091995242a98e710dda2  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-where-claude-code-runs.yaml
 7f9d45d63c15da609a5c522cf8faa5cf611c39fba6b165d12016c5a36c7ac00c  content/courses/ccdv-f/lessons/ccdvf-documents-and-long-chats/ccdvf-answer-from-documents.yaml
@@ -17,7 +17,7 @@ a4b687f763420153f80c18f31395e6582bc858097101091995242a98e710dda2  content/course
 1dd9f50d7a38ec9264e68603e2ff7a735f70921b00f63bfed13e9e34bf8bb42f  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml
 3984ff0dbc3593a7e9a44963e7a1fccbf69b5d49462d8b617ac2a54b29165c26  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-read-a-stream.yaml
 fcbc2ccb004f6aab246d1a4cf767607ad469d92619404bbc75c1649c13f78d0a  content/courses/ccdv-f/lessons/ccdvf-security/ccdvf-keep-keys-safe.yaml
-294a29be1c54dfe9c98d18f3cce84976e6ac582d8467539d61861ea458df8e22  content/courses/ccdv-f/lessons/ccdvf-security/ccdvf-outside-text.yaml
+874a916933ecfc4e4c614bb8867f2e67ac64371d551f2b0eb8917f77a062e9a9  content/courses/ccdv-f/lessons/ccdvf-security/ccdvf-outside-text.yaml
 d3e374bb50481f2e70ac472e94dbf751f5dfc9e0f601b35bc99727013e2d6721  content/courses/ccdv-f/lessons/ccdvf-security/ccdvf-stop-the-damage.yaml
 6c16c567c612f31d2970649e895950cc6c54bcfd3e969003d9456078e61fa466  content/courses/ccdv-f/lessons/ccdvf-test-and-debug/ccdvf-fix-a-prompt.yaml
 183b5c3ceb9825b0342c1d5cb545367b4df1d8d723bbf702ac63407105dbbcf8  content/courses/ccdv-f/lessons/ccdvf-test-and-debug/ccdvf-measure-your-app.yaml
