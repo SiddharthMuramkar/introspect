@@ -110,7 +110,7 @@ teaching_beats:
       - ccdvf_request_photo_lab
     pinned_source_refs:
       - "platform/vision#send-images-to-claude"
-      - "platform/messages-create#body-parameters"
+      - "platform/working-with-messages#vision"
     learner:
       title: "Send a picture with the question"
       explain: |
@@ -216,7 +216,7 @@ checked_facts:
     fact: "The API takes a picture in an `image` block whose `source` is `base64` data with a `media_type`, a `url`, or the `file_id` of an uploaded file, so a web address typed as text gives Claude no picture to look at."
     sources:
       - "platform/vision#send-images-to-claude"
-      - "platform/messages-create#body-parameters"
+      - "platform/working-with-messages#vision"
     official_url: "https://platform.claude.com/docs/en/build-with-claude/vision#send-images-to-claude"
     steps:
       - beat_2_image_block

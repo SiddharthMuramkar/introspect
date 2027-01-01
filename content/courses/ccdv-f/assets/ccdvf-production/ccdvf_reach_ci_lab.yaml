@@ -21,10 +21,12 @@ tutor_notes: >
   folder that nobody trusted, so the repo's allow rules don't count, but its deny rules hold and
   `claude -p` runs its hooks. `--bare` skips hooks, MCP servers and CLAUDE.md, and still reads the
   permission rules. `acceptEdits` stays in the CI command in all six runs, so Claude can edit files
-  there. Don't name the winning settings before the learner has run some of their own.
+  there. Both laptops use `default` mode. In `auto` mode, where a new terminal session often starts,
+  a second model checks the test command and can let it run without a rule. Don't name the winning
+  settings before the learner has run some of their own.
 lab:
   form: guess_and_run
-  goal: "Claude may run the tests in all three places, and the repo's hook formats each file that Claude edits in CI."
+  goal: "Claude may run the tests without a question in all three places, and the repo's hook formats each file that Claude edits in CI."
   controls:
     - type: options
       id: where_allowed
@@ -51,6 +53,7 @@ lab:
   rows:
     - id: laptop_tests
       title: "Tests on your laptop, in a trusted folder"
+      detail: "Claude Code is in `default` mode here, so it asks before it runs tests that no rule allows."
       outcomes:
         - when: { where_allowed: personal }
           right: true
@@ -60,10 +63,11 @@ lab:
           text: "The repo's file allows them, because you trusted this folder."
     - id: colleague_tests
       title: "Tests on a colleague's laptop, in a trusted folder"
+      detail: "Claude Code is in `default` mode here too."
       outcomes:
         - when: { where_allowed: personal }
           right: false
-          text: "Your own file isn't on this laptop, so no rule here allows them."
+          text: "Your own file isn't on this laptop, so Claude Code stops and asks your colleague."
         - when: { where_allowed: [shared, shared_plus_flag] }
           right: true
           text: "The repo's file allows them, because your colleague trusted this folder."

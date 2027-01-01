@@ -75,12 +75,16 @@ describe('ccdvf_keys_scope_lab', () => {
     expectOneMatchEach(lab);
   });
 
-  it('marks each event by the rule of the ticket, and the line names the right count', () => {
+  // The laptop also holds the shared key while any place uses it, so then a stolen laptop is never harmless.
+  it('marks each event by its rule, and the line names the right count', () => {
     for (const { values, run } of runs) {
       const { live_site, test_script, report } = values;
       const expected = {
         loop_night: test_script === 'own_workspace_key',
-        stolen_laptop: test_script === 'own_workspace_key' && live_site !== 'shared_key',
+        stolen_laptop:
+          test_script === 'own_workspace_key' &&
+          live_site !== 'shared_key' &&
+          report !== 'shared_key',
         usage_report: report === 'admin_key',
         live_morning: live_site === 'own_workspace_key' && test_script !== 'shared_key',
       };

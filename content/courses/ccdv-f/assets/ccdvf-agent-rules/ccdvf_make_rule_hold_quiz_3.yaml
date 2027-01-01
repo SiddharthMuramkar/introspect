@@ -13,8 +13,8 @@ source_refs:
     ref_value: "platform/tool-runner"
     scope_constraint: standard
 tutor_notes: >
-  The tool runner runs each tool by itself. Ask at which moment the owner could still stop the
-  order, and whose code runs at that moment.
+  The tool runner runs each tool without asking anyone. Ask at which moment the owner could
+  still stop the order, and whose code runs at that moment.
 prompt_markdown: >-
   A vineyard's assistant orders bottles over the Messages API. It uses the tool runner, the beta
   helper of the Claude SDK. Orders above 2,000 euros should wait for the owner's yes. In a test,

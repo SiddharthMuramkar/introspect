@@ -15,7 +15,9 @@ tutor_notes: >
   All results are made-up examples. The shop has 200 saved cases: 190 everyday questions and 10
   refund cases. Old model: 171 and 9 right, so 90% in total. New model: 185 and 4 right, so 94.5%
   in total. One everyday case passes 3 of 5 runs, so with five runs the numbers are 923 of 950 and
-  20 of 50, and 94.3% in total. A row is OK when the request works or when the test shows how that
+  20 of 50, and 94.3% in total. That setting also lists the cases that pass only sometimes, so this
+  case shows up even next to one overall average. Each refund case gets the same result in all five
+  runs, so none of them is in the list. A row is OK when the request works or when the test shows how that
   group did. All four OK doesn't mean that the shop can move: the refund cases still need a fix.
   Sonnet 5.6 answers HTTP 400 when a request sets `temperature` to 0.2. Before the learner finds the
   settings, don't name them: ask which row fails and which control could change that row.
@@ -41,7 +43,7 @@ lab:
       id: runs
       label: "How often does each case run?"
       ticks:
-        - { id: repeat_5, label: "Run each case five times", start: false }
+        - { id: repeat_5, label: "Run each case five times, and list the cases that pass only sometimes", start: false }
   guess:
     label: "How many of the four rows will be OK?"
     options:
@@ -109,7 +111,7 @@ lab:
           text: "You miss it: the case passed its only run, so it looks fine."
         - when: { change: id_and_migration, repeat_5: true }
           right: true
-          text: "You see it: the case passed only 3 of its 5 runs."
+          text: "You see it in the list: the case passed only 3 of its 5 runs."
   results:
     - when: { change: id_only, compare: overall, repeat_5: false }
       line: "None of the 4 rows is OK."

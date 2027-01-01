@@ -44,7 +44,7 @@ server_only:
     opt_m8t3k6zc: "More words describe the plan at greater length. They don't make Claude compare more shifts with the rules."
     opt_w5f9q2dn: "Checking 12 rules against a month of shifts is hard work, and `low` tells Claude to do little of it. The length was never the fault."
     opt_h2v7j4rx: "Claude used 500 of 8,000 tokens and stopped because it had finished. It didn't run out of room."
-    opt_p6s8b3gy: "Newer models refuse this field with status 400. Even on older ones it was a limit, not an order to think that long."
+    opt_p6s8b3gy: "Newer models refuse this field with status 400. Even on older ones it was only a target: Claude could stop well before it."
   explanation_summary: "A finished reply that misses things is shallow, so raise the effort. Use the prompt when only the length is wrong, and `max_tokens` when the reply was cut off."
   grading_source_refs:
     - ref_type: doc_slug

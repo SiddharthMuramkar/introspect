@@ -238,7 +238,7 @@ teaching_beats:
 
         `--bare` makes `claude -p` start faster, because Claude Code loads less.
 
-        **Headless and streaming modes** are `claude -p` and its live output. A script that waits reads `json`. A live progress page reads `stream-json`: one JSON object per line, the answer in `type: "result"`.
+        **Headless and streaming modes** are `claude -p` and its live output. A script that waits reads `json`. A live progress page reads `stream-json` (add `--verbose`): one JSON object per line, the answer in `type: "result"`.
       try_it: "Guess how many of the four go right, and click **Run**. Then change one setting and run again."
       opener: "The CI job has the same repo as your laptop. What is still missing there?"
       starters:

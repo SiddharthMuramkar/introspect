@@ -83,11 +83,10 @@ teaching_beats:
       - ccdvf_read_trace_failure_name_check
     pinned_source_refs:
       - "platform/handling-stop-reasons#quick-reference"
-      - "platform/handling-stop-reasons#maxtokens"
       - "platform/handle-tool-calls#handling-results-from-client-tools"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
       - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
-      - "platform/refusals-and-fallback#what-to-do"
+      - "platform/handle-streaming-refusals#overview"
       - "platform/refusals-and-fallback-troubleshooting#a-benign-request-was-declined"
     learner:
       title: "Put a name to the failure"
@@ -127,7 +126,6 @@ teaching_beats:
       - ccdvf_read_trace_parcel_lab
     pinned_source_refs:
       - "platform/handling-stop-reasons#quick-reference"
-      - "platform/handling-stop-reasons#maxtokens"
       - "platform/handle-tool-calls#handling-results-from-client-tools"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
     learner:
@@ -167,7 +165,7 @@ teaching_beats:
       - ccdvf_read_trace_no_action_walk
     pinned_source_refs:
       - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
-      - "platform/refusals-and-fallback#what-to-do"
+      - "platform/handle-streaming-refusals#overview"
       - "platform/refusals-and-fallback-troubleshooting#a-benign-request-was-declined"
     learner:
       title: "When Claude talks but doesn't act"
@@ -216,7 +214,7 @@ teaching_beats:
 
         Compare a few runs. What changes?
 
-        - **The shape**: once JSON, once a sentence. Send a schema. Older code writes the first words of Claude's reply itself, which is called a *prefill*. Claude 4.6 and later models don't support that.
+        - **The shape**: once JSON, once a sentence. Send a schema. To keep the shape the same, older code writes the first words of Claude's reply itself. This is called a *prefill*, and Claude 4.6 and later models don't support it.
         - **The choice**: the shape is right, but the same ticket gets another label.
 
         Older code also sends `temperature`. This number says how much chance there is: a low number means less.
@@ -233,7 +231,6 @@ checked_facts:
     fact: "Check `stop_reason`, the tool results and their `is_error` marks, and the exact messages sent in the next request before blaming Claude's wording."
     sources:
       - "platform/handling-stop-reasons#quick-reference"
-      - "platform/handling-stop-reasons#maxtokens"
       - "platform/handle-tool-calls#handling-results-from-client-tools"
       - "platform/handle-tool-calls#handling-errors-with-iserror"
     official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls#handling-errors-with-is-error"
@@ -245,7 +242,7 @@ checked_facts:
     fact: "A safety refusal returns HTTP 200 with `stop_reason` set to `refusal` and empty or partial content; discard it, then remove or reword the declined turn, or retry on another model and keep the chat there, because a chat that still holds the declined turn keeps getting refusals from the same model."
     sources:
       - "platform/refusals-and-fallback#what-refusals-and-fallback-do"
-      - "platform/refusals-and-fallback#what-to-do"
+      - "platform/handle-streaming-refusals#overview"
       - "platform/refusals-and-fallback-troubleshooting#a-benign-request-was-declined"
     official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting#every-later-turn-of-the-conversation-is-declined"
     steps:

@@ -163,7 +163,7 @@ teaching_beats:
     learner:
       title: "Give your guard a clear answer"
       explain: |
-        A **guard** is a `PreToolUse` hook that can stop a call. In the Agent SDK, it's a function in your app. So the rule is code that says no, not a request in the system prompt.
+        A **guard** is a `PreToolUse` hook that can stop a call. In the Agent SDK, it's a function in your app. So the rule is code that says no, not a request in the system prompt (the exam says *hook as deterministic enforcement*).
 
         A guard has two answers:
 
@@ -184,9 +184,9 @@ teaching_beats:
     title: "Approval in your own loop on the Messages API"
     target_concept: >
       The Messages API has no hooks and no approval setting, and the beta tool runner runs each
-      tool by itself. In a manual loop, the code can pause at a tool_use reply, ask a person about
-      risky calls, and answer a no with a matching tool_result that has is_error true and the
-      reason.
+      tool without asking anyone. In a manual loop, the code can pause at a tool_use reply, ask a
+      person about risky calls, and answer a no with a matching tool_result that has is_error true
+      and the reason.
     exam_traps:
       - "Using the tool runner although a person must approve a call"
       - "Asking the person after the tool has already run"
@@ -204,7 +204,7 @@ teaching_beats:
     learner:
       title: "Guard a loop you wrote yourself"
       explain: |
-        Claude Code and the Agent SDK have hooks. The Messages API has no hooks and no approval setting. Its SDKs offer a **tool runner** (beta, so it can still change): a helper that runs the loop for you. But it also runs each tool by itself.
+        Claude Code and the Agent SDK have hooks. The Messages API has no hooks and no approval setting. Its SDKs offer a **tool runner** (beta, so it can still change): a helper that runs the loop for you. But it also runs each tool right away, without asking anyone.
 
         So for risky calls, write the loop yourself. Claude's `tool_use` is only a request, and nothing has run yet. That leaves time for a person, who says yes before a risky call runs (the exam says *approval pattern*).
 

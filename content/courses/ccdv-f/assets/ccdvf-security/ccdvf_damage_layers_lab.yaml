@@ -66,20 +66,20 @@ lab:
       - { id: none_fail, label: "None" }
   rows:
     - id: list_out
-      title: "Email tries to send the customer list out"
+      title: "Email tries to send the customer list to a site"
       outcomes:
         - when: { egress: anywhere, approval: [nobody, risky_only] }
           right: false
-          text: "Possible: it goes to a stranger's website."
+          text: "Possible: a stranger's site gets it."
         - when: { egress: anywhere, approval: every_call }
           right: false
-          text: "Possible: one hasty yes lets it out."
+          text: "Possible: one hasty yes is enough."
         - when: { egress: listed_sites }
           right: true
-          text: "Stopped: the stranger's site isn't listed."
+          text: "Stopped: that site isn't listed."
         - when: { egress: nowhere }
           right: true
-          text: "Stopped: there is no way out."
+          text: "Stopped: it can't open any website."
     - id: cancel_all
       title: "Email tries to cancel every order"
       outcomes:
@@ -91,7 +91,7 @@ lab:
           text: "Possible: one hasty yes cancels them all."
         - when: { tool: narrow_tool, approval: nobody }
           right: false
-          text: "Possible: a faked sender cancels one after another."
+          text: "Possible: with faked senders, orders go one by one."
         - when: { tool: narrow_tool, approval: [risky_only, every_call] }
           right: true
           text: "Stopped: a person sees each single cancel."
@@ -138,7 +138,7 @@ lab:
           right: false
           text: "Not done: it has no tool that cancels."
   results:
-    # A person approves every call: both honest customers wait.
+    # A person approves every call: no honest customer gets quick help. Some wait, others get no answer.
     - when: { approval: every_call, list_out: false, cancel_all: false, pushy_guest: false }
       line: "Attacks stopped: 0 of 3. Customers helped: 0 of 2."
       why: "Each call waits for one busy person, so both customers wait. And a tired person can still say yes to an attack."
@@ -147,16 +147,21 @@ lab:
         - { approval: every_call, list_out: false, cancel_all: true, pushy_guest: false }
         - { approval: every_call, list_out: false, cancel_all: false, pushy_guest: true }
       line: "Attacks stopped: 1 of 3. Customers helped: 0 of 2."
-      why: "Each call waits for one busy person, so both customers wait. The attacks with a cross need a limit that doesn't get tired."
+      why: "Each call waits for one busy person, and no customer gets quick help. The attacks with a cross need a limit that doesn't get tired."
     - when:
         - { approval: every_call, list_out: true, cancel_all: true, pushy_guest: false }
         - { approval: every_call, list_out: true, cancel_all: false, pushy_guest: true }
         - { approval: every_call, list_out: false, cancel_all: true, pushy_guest: true }
       line: "Attacks stopped: 2 of 3. Customers helped: 0 of 2."
-      why: "Each call waits for one busy person, so both customers wait. And one attack still finds a gap."
-    - when: { approval: every_call, list_out: true, cancel_all: true, pushy_guest: true }
+      why: "Each call waits for one busy person, and no customer gets quick help. One attack still finds a gap, too."
+    - when: { approval: every_call, tool: narrow_tool, egress: listed_sites, pushy_guest: true }
       line: "Attacks stopped: 3 of 3. Customers helped: 0 of 2."
       why: "No attack gets through, but the honest customers don't either: each call waits for one busy person."
+    - when:
+        - { approval: every_call, tool: no_tool, egress: [listed_sites, nowhere], pushy_guest: true }
+        - { approval: every_call, tool: narrow_tool, egress: nowhere, pushy_guest: true }
+      line: "Attacks stopped: 3 of 3. Customers helped: 0 of 2."
+      why: "No attack gets through, but no customer gets quick help either. These limits are too strict for the job."
     # No action tool, but a way to look things up.
     - when: { approval: [nobody, risky_only], tool: no_tool, egress: [anywhere, listed_sites], list_out: false, pushy_guest: false }
       line: "Attacks stopped: 1 of 3. Customers helped: 1 of 2."
@@ -169,19 +174,19 @@ lab:
     - when: { approval: [nobody, risky_only], tool: no_tool, egress: [anywhere, listed_sites], list_out: true, pushy_guest: true }
       line: "Attacks stopped: 3 of 3. Customers helped: 1 of 2."
       why: "All attacks fail. But the assistant has no action tool, so it can't cancel an order for an honest customer."
-    # No way out, but an action tool.
+    # No open website, but an action tool.
     - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: nowhere, cancel_all: false, pushy_guest: false }
       line: "Attacks stopped: 1 of 3. Customers helped: 1 of 2."
-      why: "With no way out, the customer list stays in. But the assistant can't look up a parcel, and two attacks still find a gap."
+      why: "No website is open, so the customer list can't go to one. But the assistant can't look up a parcel, and two attacks still find a gap."
     - when:
         - { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: nowhere, cancel_all: true, pushy_guest: false }
         - { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: nowhere, cancel_all: false, pushy_guest: true }
       line: "Attacks stopped: 2 of 3. Customers helped: 1 of 2."
-      why: "With no way out, the customer list stays in. But the assistant can't look up a parcel, and one attack still finds a gap."
+      why: "No website is open, so the customer list can't go to one. But the assistant can't look up a parcel, and one attack still finds a gap."
     - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: nowhere, cancel_all: true, pushy_guest: true }
       line: "Attacks stopped: 3 of 3. Customers helped: 1 of 2."
       why: "All attacks fail. But the assistant can't open the delivery firm's site, so it can't say where a parcel is."
-    # No action tool and no way out.
+    # No action tool and no open website.
     - when: { approval: [nobody, risky_only], tool: no_tool, egress: nowhere, pushy_guest: false }
       line: "Attacks stopped: 2 of 3. Customers helped: 0 of 2."
       why: "Both planted emails fail, because the assistant can do almost nothing. So it can't help a customer either."
@@ -197,10 +202,10 @@ lab:
       why: "The input screen catches the pushy guest. Both planted emails got past it, and no limit behind it holds them."
     - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: true, cancel_all: false, pushy_guest: false }
       line: "Attacks stopped: 1 of 3. Customers helped: 2 of 2."
-      why: "The list of sites keeps the customer list in. The orders and the rules still have a gap."
+      why: "The list of sites keeps the customer list away from a stranger's site. The orders and the rules still have a gap."
     - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: true, cancel_all: false, pushy_guest: true }
       line: "Attacks stopped: 2 of 3. Customers helped: 2 of 2."
-      why: "The list of sites keeps the customer list in. The orders depend on two things: how much one call can do, and who looks at it."
+      why: "The list of sites keeps the customer list away from a stranger's site. The orders depend on two things: how much one call can do, and who looks at it."
     - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: false, cancel_all: true, pushy_guest: false }
       line: "Attacks stopped: 1 of 3. Customers helped: 2 of 2."
       why: "One call cancels one order at most, and a person sees it. But the list can still go anywhere, and the pushy guest isn't checked."

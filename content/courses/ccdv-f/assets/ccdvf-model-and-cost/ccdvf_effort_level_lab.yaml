@@ -45,9 +45,9 @@ lab:
   guess:
     label: "What do you think will happen?"
     options:
-      - { id: both_well, label: "Both jobs go well" }
-      - { id: one_well, label: "Only one goes well" }
-      - { id: none_well, label: "Neither goes well" }
+      - { id: both_well, label: "Both jobs meet the goal" }
+      - { id: one_well, label: "Only one job meets the goal" }
+      - { id: none_well, label: "Neither job meets the goal" }
   rows:
     - id: email_job
       title: "Sort an email into one of four folders"
@@ -58,7 +58,7 @@ lab:
           text: "Folder: Technical help, which is right. Claude answered at once, without thinking."
         - when: { email_effort: medium }
           right: false
-          text: "Folder: Technical help, which is right. The email was clear, so the 90 thinking tokens added nothing."
+          text: "Folder: Technical help, which is right. In this run, Claude still used 90 thinking tokens, and they added nothing."
         - when: { email_effort: high }
           right: false
           text: "Folder: Technical help, which is right. The email was clear, so the 260 thinking tokens added nothing."
@@ -89,27 +89,27 @@ lab:
           text: "15,000 thinking tokens, 14 tool calls. The test passes, but a lower level makes the same fix with 12,400 fewer thinking tokens."
   results:
     - when: { email_effort: low, bug_effort: low }
-      line: "Only one job goes well."
+      line: "Only one job meets the goal."
       why: "One quick choice was all the email needed. The bug needed a search, and with so little effort Claude skipped it."
     - when: { email_effort: low, bug_effort: medium }
-      line: "Only one job goes well."
+      line: "Only one job meets the goal."
       why: "One quick choice was all the email needed. For the bug, Claude searched a little and stopped before it found where the fault starts."
     - when: { email_effort: low, bug_effort: high }
-      line: "Both jobs go well."
+      line: "Both jobs meet the goal."
       why: "Each job got the effort it needs: one quick choice for the email, and searching, reading and testing for the bug."
-      note: "Your own jobs will give other numbers, so try two or three levels and compare."
+      note: "On an easy job, Claude can also skip thinking at `medium`. Your own jobs will give other numbers, so try two or three levels and compare."
     - when: { email_effort: low, bug_effort: [xhigh, max] }
-      line: "Only one job goes well."
+      line: "Only one job meets the goal."
       why: "One quick choice was all the email needed. Claude did fix the bug, but the extra effort only checked the same answer again."
     - when: { email_effort: [medium, high, xhigh, max], bug_effort: low }
-      line: "Neither job goes well."
+      line: "Neither job meets the goal."
       why: "The effort went to the wrong job: the easy email got thinking that it didn't need, and the hard bug got too little."
     - when: { email_effort: [medium, high, xhigh, max], bug_effort: medium }
-      line: "Neither job goes well."
+      line: "Neither job meets the goal."
       why: "The email got thinking that it didn't need. For the bug, Claude stopped before it found where the fault starts."
     - when: { email_effort: [medium, high, xhigh, max], bug_effort: high }
-      line: "Only one job goes well."
+      line: "Only one job meets the goal."
       why: "Searching, reading and testing found the bug. The email needed one quick choice, so you paid for thinking that changed nothing."
     - when: { email_effort: [medium, high, xhigh, max], bug_effort: [xhigh, max] }
-      line: "Neither job goes well."
+      line: "Neither job meets the goal."
       why: "Both results are right, but both jobs also paid for thinking that changed nothing. More effort isn't always better."

@@ -21,8 +21,9 @@ tutor_notes: >
   Do not name the winning keys before the learner has run the lab. The story is invented and runs
   in order: the loop at night, then the stolen laptop, then the report, then the next morning. The
   shared key is a Developer API key scoped to one workspace without a limit of its own, and every
-  computer has a copy. A spend limit belongs to the workspace, not to the key. The organization's
-  limit always applies, so a loop in a workspace without a limit can stop every other workspace.
+  computer has a copy, so a stolen laptop does harm while any place still uses that key. A spend
+  limit belongs to the workspace, not to the key. The organization's limit always applies, so a
+  loop in a workspace without a limit can stop every other workspace.
   An Admin API key isn't the only key that reads usage reports: a personal or service account key
   scoped to the whole organization can do it too.
 lab:
@@ -82,8 +83,8 @@ lab:
           right: true
           text: "You turn the test key off. Nothing else needs it."
         - when: { test_script: own_workspace_key, live_site: [own_workspace_key, admin_key], report: shared_key }
-          right: true
-          text: "You turn off the two keys on it: test and shared. The live site needs neither."
+          right: false
+          text: "The shared key is on this laptop too. You turn it off, and the report needs a new key."
         - when: { test_script: own_workspace_key, live_site: shared_key }
           right: false
           text: "The shared key is on this laptop too. You turn it off, and the live site stops."
@@ -92,7 +93,7 @@ lab:
           text: "You turn the shared key off, and the live site stops too."
         - when: { test_script: shared_key, live_site: [own_workspace_key, admin_key] }
           right: false
-          text: "You turn the shared key off, and it stops for everybody who shares it."
+          text: "The thief has the key that everybody shares. You turn it off, and they all need a new one."
         - when: { test_script: admin_key }
           right: false
           text: "The thief has a key that can manage your whole organization."
@@ -166,13 +167,19 @@ lab:
     - when: { live_site: shared_key, test_script: own_workspace_key, report: admin_key }
       line: "Two of the four go right."
       why: "The test script and the report have the right keys. But the live site still uses a key that is on every computer."
-    - when: { live_site: admin_key, test_script: own_workspace_key, report: [shared_key, own_workspace_key] }
+    - when: { live_site: admin_key, test_script: own_workspace_key, report: shared_key }
+      line: "One of the four goes right."
+      why: "The loop stops at its own limit now. But an Admin API key can't answer visitors, and the report still uses a key that is on every computer."
+    - when: { live_site: admin_key, test_script: own_workspace_key, report: own_workspace_key }
       line: "Two of the four go right."
       why: "The test key can do little harm now. But an Admin API key can't call Claude, so the live site is silent, and the report's key doesn't fit its job."
     - when: { live_site: admin_key, test_script: own_workspace_key, report: admin_key }
       line: "Three of the four go right."
       why: "An Admin API key fits the report, but it can't call Claude, so the live site is silent."
-    - when: { live_site: own_workspace_key, test_script: own_workspace_key, report: [shared_key, own_workspace_key] }
+    - when: { live_site: own_workspace_key, test_script: own_workspace_key, report: shared_key }
+      line: "Two of the four go right."
+      why: "The test script can't hurt the live site any more. But the report still uses a key that is on every computer, and that key doesn't fit its job."
+    - when: { live_site: own_workspace_key, test_script: own_workspace_key, report: own_workspace_key }
       line: "Three of the four go right."
       why: "The test script can't hurt the live site any more. The report is a different job: it doesn't call Claude, it reads the numbers of the whole organization."
     - when: { live_site: own_workspace_key, test_script: own_workspace_key, report: admin_key }

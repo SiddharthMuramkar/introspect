@@ -16,7 +16,7 @@ tutor_notes: >
   request itself takes almost no time here. The rate limit stays full for 60 seconds, and so does the
   overload. The SDK obeys retry-after by itself; without the header it waits about 0.5 and 1 second.
   With the SDK's retries left on, each try of the outer loop is up to 3 calls, so 5 tries can be 15
-  calls. To count the SDK's retries in the outer loop, turn them off in the SDK (`maxRetries: 0` in PHP).
+  calls. With the SDK's retries turned off (`maxRetries: 0` in PHP), every call is a try of the outer loop.
   The growing waits are about 5, 10, 20 and 40 seconds, so call 5 comes after about 75 seconds.
   Jitter is general engineering practice: the official pages name exponential backoff, not jitter.
 lab:
@@ -43,7 +43,7 @@ lab:
       start: left_on
       options:
         - { id: left_on, label: "Left on, inside each try of your loop" }
-        - { id: one_budget, label: "Counted as tries of your loop" }
+        - { id: one_budget, label: "Turned off, so only your loop retries" }
   guess:
     label: "What do you think will happen?"
     options:
@@ -126,8 +126,8 @@ lab:
   results:
     - when: { limited: true, busy: true, spend_cap: true }
       line: "All three go well."
-      why: "Each pause fits its error, and one limit counts every call, the SDK's calls too."
-      note: "For the spend cap, even 5 calls are too many. Check for the code `enforced_spend_limit_reached` first. If you see it, don't retry: ask Anthropic for a higher limit, or wait for the next month."
+      why: "Each pause fits its error. Only your loop retries, so its limit counts every call."
+      note: "In PHP, `maxRetries: 0` turns the SDK's retries off. For the spend cap, even 5 calls are too many. Check for the code `enforced_spend_limit_reached` first. If you see it, don't retry: ask Anthropic for a higher limit, or wait for the next month."
     - when: { limited: true, busy: true, spend_cap: false }
       line: "Two of three go well."
       why: "The pauses fit the first two errors. But some errors don't go away, and nothing tells your loop to give up."
@@ -145,4 +145,4 @@ lab:
       why: "Two loops now retry, one inside the other. Yours comes back too early, and nothing tells it to give up."
     - when: { limited: false, busy: false, spend_cap: false, sdk: one_budget }
       line: "None goes well."
-      why: "Every call is counted now, but nobody uses the count to stop. And your loop comes back too early."
+      why: "Only your loop retries now, but nothing tells it to give up. And it comes back too early."

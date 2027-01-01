@@ -34,9 +34,9 @@ lab:
       other: "Round 2: The coordinator put 'no flights' at the top of the booking helper's brief."
       reply: "The brief does leave the note out. But did the coordinator have the note at all? Look further up."
     - id: full_chat
-      text: "Round 3: Huge raw flight tables filled the chat and pushed 'no flights' out of sight."
-      other: "Round 3: Old tool output was pruned so 'no flights' stayed visible in the chat."
-      reply: "The chat is too full. But something went wrong before the tables came. Look further up."
+      text: "Round 3: Huge raw flight tables filled the helper's chat and pushed the brief out of sight."
+      other: "Round 3: Old tool output was pruned so the brief stayed visible in the helper's chat."
+      reply: "The helper's chat is too full. But something went wrong before the tables came. Look further up."
     - id: capitals
       text: "Round 4: The guest wrote 'no flights' in ordinary lowercase letters."
       other: "Round 4: The guest wrote 'NO FLIGHTS' in all capitals."
@@ -77,7 +77,7 @@ lab:
       replies:
         last_week: "The coordinator has the note now. The next broken line is Round 2: the note doesn't reach the helper."
         helper_brief: "This brief is good now, but the note still isn't in the guest's file. The next chat starts without it, so A stays the best answer."
-        full_chat: "The chat is tidy now, but last week's note was never in it. Round 1 is still broken, so A stays the best answer."
+        full_chat: "The helper's chat is tidy now, but last week's note was never in it. Round 1 is still broken, so A stays the best answer."
         capitals: "Capitals don't bring back last week's note. Round 1 is still broken, so A stays the best answer."
     - type: switch
       task: "Repair one more line so that C becomes the best answer."
@@ -86,7 +86,7 @@ lab:
         last_week: "Now the note is missing from the guest's file again, so A is the best answer."
         helper_brief: "The helper starts with the note now. The next broken line is Round 3: flight tables push the note out of sight."
         full_chat: "The helper's chat is tidy now, but the note never got into it. Round 2 is still broken, so B stays the best answer."
-        capitals: "The helper doesn't see what the guest writes. It sees its brief, and the note isn't there. B stays the best answer."
+        capitals: "The helper doesn't see what the guest writes. It only gets its brief, and the note isn't there. B stays the best answer."
     - type: trick
       task: "The guest now writes 'NO FLIGHTS' in all capitals. Which answer is best now?"
       switches: capitals

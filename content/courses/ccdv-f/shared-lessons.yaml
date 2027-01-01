@@ -102,7 +102,7 @@ shared_lessons:
         home_says: "**Other non-zero (`1`)**: non-blocking error; normal checks continue."
         this_exam_says: "**Other non-zero (`1`)**: by default a non-blocking error; normal checks continue."
       - fact: failed_hook_lets_the_call_go_on
-        this_exam_says: "By default, a PreToolUse hook that exits with code 1 or omits hookEventName in JSON fails non-blockingly and lets the call go on, while exit code 2 or JSON with hookEventName blocks it."
+        this_exam_says: "By default, a PreToolUse hook that exits with code 1 or omits hookEventName in JSON fails non-blockingly and lets the call go on, while exit code 2, or JSON with hookEventName and permissionDecision set to deny, blocks it."
   - lesson_id: topic-3-2-lesson-1
     topic_id: ccdvf-claude-code
     display_order: 5
@@ -340,6 +340,10 @@ shared_lessons:
         field: target_concept
         home_says: "The exam guide describes a sliding window that keeps the latest turns while older turns roll off—fine for standalone questions, but harmful on long tasks because it silently drops early rules; on newer models, cutting old turns while sending back Claude's earlier thinking can also be refused. Compaction summarizes older turns while keeping recent turns,"
         this_exam_says: "A sliding window keeps the latest turns while older turns roll off—fine for standalone questions, but harmful on long tasks because it silently drops early rules; on newer models, cutting old turns while sending back Claude's earlier thinking can also be refused. Compaction replaces older turns with a summary (on the API, an on-demand request summarizes every message you send it, so your code must leave out recent turns you want kept word for word),"
+      - step: beat_4_exploration_scratchpads
+        field: target_concept
+        home_says: "link to Lesson 1.4.2 step 4 (topic-1-4-lesson-2)"
+        this_exam_says: "link to step 4 of the Lesson on resuming sessions (topic-1-4-lesson-2)"
       - fact: changing_earlier_turns_can_end_in_400
         this_exam_says: "A sliding window keeps only the latest turns and drops older ones, and on newer Claude models cutting old turns or changing the request prefix while sending back Claude's earlier thinking can be refused with a 400 error."
   # Topic 6: ccdvf-agent-design (Planning an agent)

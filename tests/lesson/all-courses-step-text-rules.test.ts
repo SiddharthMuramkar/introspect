@@ -124,11 +124,13 @@ describe('General Step-text & widget rules across all registered courses (#210)'
           ).toBe(true);
         }
 
-        // Banned terms scanner (including #104 exam-word rule, #202 API-economics rule, and the
-        // #250 exemption that the exam contract sets)
-        const scan = scanLessonYamlForBannedTerms(repoRelPath, rawYaml, {
-          tokenPolicy: resolveCourseCopyRules(course).tokenPolicy,
-        });
+        // Banned terms scanner (#104 exam-word rule, #202 API-economics rule), with the exam words
+        // and the token policy that the course's own exam contract sets
+        const scan = scanLessonYamlForBannedTerms(
+          repoRelPath,
+          rawYaml,
+          resolveCourseCopyRules(course)
+        );
         expect(
           scan.violations,
           `${course.examCode}:${lesson.lesson_id} banned-term violations`

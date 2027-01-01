@@ -42,6 +42,19 @@ async function setAttemptExpiresRelativeSeconds(
   }
 }
 
+async function readSavedOptionId(attemptId: string, itemPosition: number): Promise<string | null> {
+  const pool = new Pool({ connectionString: TEST_DB_URL });
+  try {
+    const res = await pool.query<{ selected_option_id: string | null }>(
+      `SELECT selected_option_id FROM responses WHERE attempt_id = $1 AND item_position = $2`,
+      [attemptId, itemPosition]
+    );
+    return res.rows[0]?.selected_option_id ?? null;
+  } finally {
+    await pool.end();
+  }
+}
+
 test.describe('Ticket #150 — Save every test answer, even on a bad connection', () => {
   test.beforeAll(async () => {
     await seedFullMockExamCourseRelease({
@@ -334,6 +347,66 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
     await expect(page.getByTestId('mock-results-unsaved-note')).toHaveText(
       "Questions 1 to 10 weren't saved in time and count as blank. For question 11, your earlier answer counts."
     );
+  });
+
+  test('grades the answer on screen after a lost save reply and an offline return to the earlier answer (both tests)', async ({
+    page,
+    context,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    await signInLearner(page, `wos_lost_reply_${testInfo.project.name}_${Date.now()}`);
+
+    for (const start of [
+      { path: '/topics/topic-1-1/tests/tt-1-1-end', button: 'start-assessment-button' },
+      { path: '/mocks/mock-exam-1', button: 'start-mock-button' },
+    ]) {
+      await page.goto(start.path);
+      await page.getByTestId(start.button).click();
+      await expect(page).toHaveURL(/\/attempts\/att_/, { timeout: 20_000 });
+      const attemptId = page.url().split('/attempts/')[1].split(/[/?#]/)[0];
+      const optionIdOf = (letter: string) =>
+        page.getByTestId(`option-${letter}`).getAttribute('data-option-id');
+      const answerA = await optionIdOf('A');
+      const answerB = await optionIdOf('B');
+
+      await page.getByTestId('option-A').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+
+      // The server saves B, but its reply never comes back.
+      let forwarded = false;
+      await page.route('**/api/attempts/*/responses/0', async (route) => {
+        if (!forwarded) {
+          forwarded = true;
+          await route.fetch();
+        }
+        await route.abort('failed');
+      });
+      await page.getByTestId('option-B').click();
+      await expect(page.getByTestId('save-status')).toHaveText('Not saved yet. Trying again.', {
+        timeout: 10_000,
+      });
+      expect(await readSavedOptionId(attemptId, 0)).toBe(answerB);
+
+      await context.setOffline(true);
+      await page.getByTestId('option-A').click();
+      await expect(page.getByTestId('save-status')).toHaveText(
+        "You're offline. 1 answer is waiting on this device."
+      );
+
+      await page.unroute('**/api/attempts/*/responses/0');
+      await context.setOffline(false);
+      await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 10_000 });
+      await expect(page.getByTestId('option-A').locator('input')).toBeChecked();
+
+      await page.getByTestId('review-submit-button').click();
+      await expect(page.getByTestId('review-before-submit')).toBeVisible();
+      await page.waitForTimeout(550);
+      await page.getByTestId('confirm-submit-button').click();
+      await expect(page).toHaveURL(new RegExp(`/attempts/${attemptId}/results$`), {
+        timeout: 15_000,
+      });
+      expect(await readSavedOptionId(attemptId, 0)).toBe(answerA);
+    }
   });
 
   test('AC #5 & zero Failed to fetch: lost Start reply opens running test within 15s, non-started shows retry message, Abandon no-reply shows plain message, lost Submit reply opens results', async ({

@@ -188,16 +188,16 @@ teaching_beats:
     learner:
       title: "Recover when the stream breaks"
       explain: |
-        Status 200 only says that the stream has started. It can still break later. This is a **stream interruption**:
+        Status 200 only says that the stream started. It can break later. This is a **stream interruption**:
 
-        - An `error` event comes, such as `overloaded_error`: the API has too much work right now.
+        - An `error` event comes, such as `overloaded_error`: the API is too busy. Anthropic's PHP library (SDK) turns it into an exception.
         - The connection is lost. In PHP, this can happen without any error.
 
         You can continue half a text. Send the same messages plus a new `user` message: put the half text in it and ask Claude to go on. Don't send it as the last `assistant` message. From Claude 4.6 on, that returns a 400 error.
 
         You can't continue half a tool request or half a JSON reply.
 
-        **Resumable Messages**, still in beta, is another way to finish an answer that stopped at `max_tokens`.
+        **Resumable Messages** (beta) can also finish an answer that stopped at `max_tokens`.
       try_it: "Check the settings and the three broken streams below. Guess how many go right. Click **Run**. Change one setting at a time until all three go right."
       opener: "Three streams break in three different ways. Guess how many the starting settings handle, then click **Run**. What did the visitor see each time?"
       starters:

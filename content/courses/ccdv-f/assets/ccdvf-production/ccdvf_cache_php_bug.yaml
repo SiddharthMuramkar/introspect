@@ -56,7 +56,7 @@ server_only:
   per_option_rationales:
     opt_t4m9x2hc: "The next question comes after ten seconds, so five minutes are enough. One hour can't help here: the saved text never matches the next request, however long it stays."
     opt_k8w3r7vn: "The question comes after the mark. It may change each time, and the text before the mark can still be reused."
-    opt_f6b2j9qp: "The time with its seconds comes first, so the text before the mark is new in every request. Claude saves it each time and never reuses it. Put the time in the user message, after the mark."
+    opt_f6b2j9qp: "The time comes first, so the text before the mark is new in every request. Claude saves it each time and never reuses it. Put the time in the user message, after the mark."
     opt_z3y7c5dg: "The tools don't need their own mark here. They come before the system prompt, so the mark on the system prompt saves them too."
   explanation_summary: >
     Claude reuses saved text only if everything up to the mark is exactly the same. The time at the

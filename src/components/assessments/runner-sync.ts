@@ -7,9 +7,13 @@ import {
   sameOptionIdSelection,
 } from '@/lib/assessments/multi-response';
 import {
+  getEntryServerAnswerMs,
+  getEntryUncertainAnswerSentAtMs,
   isEntryAnswerConfirmed,
   isEntryFlagConfirmed,
   markAttemptOfflineEntryConfirmed,
+  readAttemptOfflineBuffer,
+  setAttemptOfflineUncertainAnswer,
   writeAttemptOfflineEntry,
   type AttemptOfflineBuffer,
   type AttemptOfflineEntry,
@@ -21,6 +25,118 @@ import type {
 } from '@/lib/assessments/types';
 
 export type LocalResponseMap = Record<number, AttemptResponseStateDTO>;
+
+/**
+ * Per question, the click time of the newest answer sent without a settled outcome.
+ *
+ * A save whose reply is lost may or may not have reached the server. Saves are ordered by
+ * click time there, so the question is settled only once the server reports an answer at
+ * least as new as the newest one sent. Until then a learner who goes back to the last
+ * confirmed answer still has an unsaved change. Mirrored in the offline buffer so it
+ * survives a reload; this copy covers browsers that block device storage.
+ */
+export type UncertainAnswerSaves = Map<number, number>;
+
+/** Call right before sending an answer, so even a reload mid-request remembers it. */
+export function trackSentAnswer(
+  uncertainSaves: UncertainAnswerSaves,
+  learnerId: string,
+  attemptId: string,
+  itemPosition: number,
+  sentAtMs: number
+): void {
+  const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
+  const newest = Math.max(
+    sentAtMs,
+    getUncertainAnswerSentAtMs(uncertainSaves, itemPosition, buffered) ?? sentAtMs
+  );
+  uncertainSaves.set(itemPosition, newest);
+  setAttemptOfflineUncertainAnswer(learnerId, attemptId, itemPosition, newest);
+}
+
+function getUncertainAnswerSentAtMs(
+  uncertainSaves: UncertainAnswerSaves | undefined,
+  itemPosition: number,
+  buffered: AttemptOfflineEntry | undefined
+): number | null {
+  const inTab = uncertainSaves?.get(itemPosition) ?? null;
+  const onDevice = getEntryUncertainAnswerSentAtMs(buffered);
+  if (inTab === null || onDevice === null) return inTab ?? onDevice;
+  return Math.max(inTab, onDevice);
+}
+
+/** True while the server may hold an answer other than the last one it confirmed. */
+export function hasUncertainAnswerSave(
+  uncertainSaves: UncertainAnswerSaves,
+  itemPosition: number,
+  buffered?: AttemptOfflineEntry
+): boolean {
+  return getUncertainAnswerSentAtMs(uncertainSaves, itemPosition, buffered) !== null;
+}
+
+/**
+ * Settles sent answers against the click time of the answer the server now holds.
+ * Returns true when no outcome is left unknown for this question.
+ */
+function settleSentAnswers(
+  uncertainSaves: UncertainAnswerSaves | undefined,
+  learnerId: string,
+  attemptId: string,
+  itemPosition: number,
+  buffered: AttemptOfflineEntry | undefined,
+  serverAnswerMs: number | null
+): boolean {
+  const sentAtMs = getUncertainAnswerSentAtMs(uncertainSaves, itemPosition, buffered);
+  if (sentAtMs === null) return true;
+  if (serverAnswerMs === null || serverAnswerMs < sentAtMs) return false;
+  uncertainSaves?.delete(itemPosition);
+  setAttemptOfflineUncertainAnswer(learnerId, attemptId, itemPosition, null);
+  return true;
+}
+
+/** Per question, the click time of the newest answer the server has reported. */
+export type ServerAnswerTimes = Map<number, number>;
+
+/**
+ * Records the click time of an answer the server reported. Returns false for a late reply
+ * whose answer the server has since replaced with a newer one.
+ */
+function noteServerAnswer(
+  serverAnswerTimes: ServerAnswerTimes | undefined,
+  itemPosition: number,
+  buffered: AttemptOfflineEntry | undefined,
+  answer: string[] | null,
+  answerMs: number | null
+): boolean {
+  const bufferedMs = getEntryServerAnswerMs(buffered) ?? -Infinity;
+  const knownMs = Math.max(serverAnswerTimes?.get(itemPosition) ?? -Infinity, bufferedMs);
+  const reportedMs = answerMs ?? -Infinity;
+  const newestMs = Math.max(knownMs, reportedMs);
+  if (newestMs > -Infinity) serverAnswerTimes?.set(itemPosition, newestMs);
+  if (reportedMs >= knownMs) return true;
+  const knownAnswer = normalizeSelectedOptionIds(
+    buffered?.serverConfirmedOptionIds,
+    buffered?.serverConfirmedOptionId
+  );
+  return bufferedMs === knownMs && sameAnswer(answer, knownAnswer);
+}
+
+/**
+ * Questions whose answer on screen was clicked after the newest one the server reported.
+ * An offline return to the last confirmed answer is one: it reads as saved, but another
+ * device may have replaced that answer since. Submit sends these first.
+ */
+export function getAnswersNewerThanServer(
+  responses: LocalResponseMap,
+  serverAnswerTimes: ServerAnswerTimes
+): number[] {
+  return Object.keys(responses)
+    .map(Number)
+    .filter((pos) => {
+      const localMs = getAnswerTs(responses[pos]);
+      return localMs !== null && localMs > (serverAnswerTimes.get(pos) ?? -Infinity);
+    });
+}
 
 /**
  * Builds the exact JSON body for `PUT /api/attempts/[attemptId]/responses/[itemPosition]`.
@@ -121,12 +237,16 @@ export function mergeServerItemsIntoResponses(
   prev: LocalResponseMap,
   freshItems: readonly AttemptItemDTO[],
   learnerId: string,
-  attemptId: string
+  attemptId: string,
+  uncertainSaves?: UncertainAnswerSaves,
+  serverAnswerTimes?: ServerAnswerTimes
 ): {
   next: LocalResponseMap;
   confirmedPositions: number[];
   confirmedAnswerPositions: number[];
   confirmedFlagPositions: number[];
+  /** Questions whose newer answer on this device differs from the one the server holds. */
+  unsavedAnswerPositions: number[];
   serverConfirmedOptions: Record<number, string | null>;
   serverConfirmedOptionIds: Record<number, string[] | null>;
   changed: boolean;
@@ -136,8 +256,11 @@ export function mergeServerItemsIntoResponses(
   const confirmedPositions: number[] = [];
   const confirmedAnswerPositions: number[] = [];
   const confirmedFlagPositions: number[] = [];
+  const unsavedAnswerPositions: number[] = [];
   const serverConfirmedOptions: Record<number, string | null> = {};
   const serverConfirmedOptionIds: Record<number, string[] | null> = {};
+
+  const buffer = readAttemptOfflineBuffer(learnerId, attemptId);
 
   for (const item of freshItems) {
     const pos = item.itemPosition;
@@ -149,13 +272,34 @@ export function mergeServerItemsIntoResponses(
     const serverSel = getResponseSelection(serverResp, orderedOptionIds);
     const localSel = getResponseSelection(localResp, orderedOptionIds);
 
-    serverConfirmedOptions[pos] = serverSel?.[0] ?? null;
-    serverConfirmedOptionIds[pos] = serverSel;
-
     const serverAnsTs = getAnswerTs(serverResp);
     const localAnsTs = getAnswerTs(localResp);
     const serverFlagTs = getFlagTs(serverResp);
     const localFlagTs = getFlagTs(localResp);
+
+    const isNewest = noteServerAnswer(
+      serverAnswerTimes,
+      pos,
+      buffer[String(pos)],
+      serverSel,
+      serverAnsTs
+    );
+    if (isNewest) {
+      serverConfirmedOptions[pos] = serverSel?.[0] ?? null;
+      serverConfirmedOptionIds[pos] = serverSel;
+    }
+
+    const serverHoldsLocalAnswer =
+      settleSentAnswers(
+        uncertainSaves,
+        learnerId,
+        attemptId,
+        pos,
+        buffer[String(pos)],
+        serverAnsTs
+      ) &&
+      isNewest &&
+      sameAnswer(serverSel, localSel);
 
     const useAnswerTs = serverAnsTs !== null || localAnsTs !== null;
     const useFlagTs = serverFlagTs !== null || localFlagTs !== null;
@@ -183,7 +327,7 @@ export function mergeServerItemsIntoResponses(
         nextSel = serverSel;
         nextAnsTs = serverAnsTs;
         answerConfirmedByServer = true;
-      } else if (sameAnswer(serverSel, localSel)) {
+      } else if (serverHoldsLocalAnswer) {
         if (storedSelectionOrderDiffers(localResp?.selectedOptionIds, serverSel)) {
           answerChanged = true;
         }
@@ -200,11 +344,8 @@ export function mergeServerItemsIntoResponses(
       answerConfirmedByServer = true;
       answerChanged = true;
     } else if (
-      (serverResp.sequenceRev > 0 &&
-        serverResp.sequenceRev === localRev &&
-        sameAnswer(serverSel, localSel)) ||
       (serverResp.sequenceRev === 0 && localRev === 0) ||
-      sameAnswer(serverSel, localSel)
+      serverHoldsLocalAnswer
     ) {
       if (storedSelectionOrderDiffers(localResp?.selectedOptionIds, serverSel)) {
         answerChanged = true;
@@ -272,6 +413,8 @@ export function mergeServerItemsIntoResponses(
 
     if (answerConfirmedByServer) {
       confirmedAnswerPositions.push(pos);
+    } else if (useAnswerTs && isNewest && !sameAnswer(serverSel, localSel)) {
+      unsavedAnswerPositions.push(pos);
     }
     if (flagConfirmedByServer) {
       confirmedFlagPositions.push(pos);
@@ -295,6 +438,7 @@ export function mergeServerItemsIntoResponses(
         flagConfirmed: flagConfirmedByServer,
         serverConfirmedOptionId: serverSel?.[0] ?? null,
         serverConfirmedOptionIds: serverSel,
+        serverConfirmedAnswerMs: serverAnsTs,
       });
     } else if (answerConfirmedByServer && flagConfirmedByServer && serverResp.sequenceRev > 0) {
       markAttemptOfflineEntryConfirmed(learnerId, attemptId, pos, serverResp.sequenceRev, {
@@ -310,6 +454,7 @@ export function mergeServerItemsIntoResponses(
     confirmedPositions,
     confirmedAnswerPositions,
     confirmedFlagPositions,
+    unsavedAnswerPositions,
     serverConfirmedOptions,
     serverConfirmedOptionIds,
     changed,
@@ -323,7 +468,9 @@ export function mergeServerItemsIntoResponses(
 export function mergeStorageBufferIntoResponses(
   prev: LocalResponseMap,
   buffer: AttemptOfflineBuffer,
-  items?: readonly AttemptItemDTO[]
+  items?: readonly AttemptItemDTO[],
+  uncertainSaves?: UncertainAnswerSaves,
+  serverAnswerTimes?: ServerAnswerTimes
 ): {
   next: LocalResponseMap;
   confirmedPositions: number[];
@@ -371,8 +518,11 @@ export function mergeStorageBufferIntoResponses(
         entry.serverConfirmedOptionId,
         orderedOptionIds
       );
-      serverConfirmedOptions[pos] = confirmedSel?.[0] ?? null;
-      serverConfirmedOptionIds[pos] = confirmedSel;
+      const confirmedAtMs = getEntryServerAnswerMs(entry);
+      if (noteServerAnswer(serverAnswerTimes, pos, entry, confirmedSel, confirmedAtMs)) {
+        serverConfirmedOptions[pos] = confirmedSel?.[0] ?? null;
+        serverConfirmedOptionIds[pos] = confirmedSel;
+      }
     }
 
     const entryAnsTs = getAnswerTs(entry);
@@ -416,6 +566,17 @@ export function mergeStorageBufferIntoResponses(
     const entryAnsConfirmed = isEntryAnswerConfirmed(entry);
     const entryFlagConfirmed = isEntryFlagConfirmed(entry);
 
+    // Another tab shares its sent answers, and settles this tab's once it confirms a newer one.
+    const sentAtMs = getUncertainAnswerSentAtMs(uncertainSaves, pos, entry);
+    const settledByOtherTab =
+      sentAtMs === null ||
+      (entryAnsConfirmed &&
+        getEntryUncertainAnswerSentAtMs(entry) === null &&
+        entryAnsTs !== null &&
+        entryAnsTs >= sentAtMs);
+    if (settledByOtherTab) uncertainSaves?.delete(pos);
+    else uncertainSaves?.set(pos, sentAtMs);
+
     if (
       entryAnsTs !== null &&
       (localAnsTs === null ||
@@ -437,7 +598,7 @@ export function mergeStorageBufferIntoResponses(
       entryAnsConfirmed &&
       (localAnsTs === null ||
         (entryAnsTs !== null && entryAnsTs >= localAnsTs) ||
-        sameAnswer(entrySel, localSel))
+        (settledByOtherTab && sameAnswer(entrySel, localSel)))
     ) {
       confirmedAnswerPositions.push(pos);
     }
@@ -507,11 +668,15 @@ export function reconcileSavedResponse(params: {
   sentAnswerUpdatedAtMs?: number | null;
   sentFlagUpdatedAtMs?: number | null;
   orderedOptionIds?: readonly string[];
+  uncertainSaves?: UncertainAnswerSaves;
+  serverAnswerTimes?: ServerAnswerTimes;
 }): {
   shouldUpdateState: boolean;
   shouldClearUnconfirmed: boolean;
   shouldClearAnswerUnconfirmed: boolean;
   shouldClearFlagUnconfirmed: boolean;
+  /** False when a newer server answer is already known, so the one in this reply is outdated. */
+  serverAnswerIsNewest: boolean;
   nextEntry: AttemptResponseStateDTO;
 } {
   const {
@@ -525,6 +690,8 @@ export function reconcileSavedResponse(params: {
     sentAnswerUpdatedAtMs = null,
     sentFlagUpdatedAtMs = null,
     orderedOptionIds,
+    uncertainSaves,
+    serverAnswerTimes,
   } = params;
 
   const savedSel = getResponseSelection(saved, orderedOptionIds);
@@ -579,15 +746,35 @@ export function reconcileSavedResponse(params: {
       shouldClearUnconfirmed: serverCoversLocal,
       shouldClearAnswerUnconfirmed: serverCoversLocal,
       shouldClearFlagUnconfirmed: serverCoversLocal,
+      serverAnswerIsNewest: true,
       nextEntry,
     };
   }
 
   // Independent answer reconciliation:
   // Server covers local answer iff server's answerUpdatedAtMs >= local's answerUpdatedAtMs,
-  // or local has no answer timestamp yet, or the server already holds the exact same answer set.
+  // or local has no answer timestamp yet, or the server already holds the exact same answer set
+  // and no other sent answer can still replace it.
   const effectiveSavedAnsTs = savedAnsTs ?? (kind === 'answer' ? sentAnswerUpdatedAtMs : null);
-  const serverMatchesLocalAnswer = sameAnswer(savedSel, localSel);
+  const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
+  const isNewest = noteServerAnswer(
+    serverAnswerTimes,
+    itemPosition,
+    buffered,
+    savedSel,
+    effectiveSavedAnsTs
+  );
+  const serverMatchesLocalAnswer =
+    settleSentAnswers(
+      uncertainSaves,
+      learnerId,
+      attemptId,
+      itemPosition,
+      buffered,
+      effectiveSavedAnsTs
+    ) &&
+    isNewest &&
+    sameAnswer(savedSel, localSel);
   const serverCoversLocalAnswer =
     localAnsTs === null
       ? true
@@ -633,6 +820,7 @@ export function reconcileSavedResponse(params: {
         flagConfirmed: serverCoversLocalFlag,
         serverConfirmedOptionId: savedSel?.[0] ?? null,
         serverConfirmedOptionIds: savedSel,
+        serverConfirmedAnswerMs: effectiveSavedAnsTs,
       });
     } else {
       markAttemptOfflineEntryConfirmed(learnerId, attemptId, itemPosition, nextRev, {
@@ -658,6 +846,7 @@ export function reconcileSavedResponse(params: {
         flagConfirmed: true,
         serverConfirmedOptionId: savedSel?.[0] ?? null,
         serverConfirmedOptionIds: savedSel,
+        serverConfirmedAnswerMs: effectiveSavedAnsTs,
       });
     } else {
       markAttemptOfflineEntryConfirmed(learnerId, attemptId, itemPosition, nextRev, {
@@ -682,6 +871,7 @@ export function reconcileSavedResponse(params: {
       flagConfirmed: serverCoversLocalFlag,
       serverConfirmedOptionId: savedSel?.[0] ?? null,
       serverConfirmedOptionIds: savedSel,
+      serverConfirmedAnswerMs: effectiveSavedAnsTs,
     });
   }
 
@@ -700,6 +890,7 @@ export function reconcileSavedResponse(params: {
     shouldClearUnconfirmed: serverCoversLocalAnswer && serverCoversLocalFlag,
     shouldClearAnswerUnconfirmed: serverCoversLocalAnswer,
     shouldClearFlagUnconfirmed: serverCoversLocalFlag,
+    serverAnswerIsNewest: isNewest,
     nextEntry,
   };
 }
@@ -792,7 +983,9 @@ export function resolveBaseResponseForMutation(
 export function hydrateResponsesFromDeviceBuffer(
   prev: LocalResponseMap,
   items: readonly AttemptItemDTO[],
-  buffer: AttemptOfflineBuffer
+  buffer: AttemptOfflineBuffer,
+  uncertainSaves?: UncertainAnswerSaves,
+  serverAnswerTimes?: ServerAnswerTimes
 ): {
   next: LocalResponseMap;
   unconfirmedPositions: number[];
@@ -818,6 +1011,15 @@ export function hydrateResponsesFromDeviceBuffer(
     serverConfirmedOptionIds[pos] = itemServerSel;
 
     const buffered = buffer[String(pos)];
+    const itemServerAnsTs = getAnswerTs(item.response);
+    const bufServerAnsTs = getEntryServerAnswerMs(buffered);
+    const pageIsNewest = noteServerAnswer(
+      serverAnswerTimes,
+      pos,
+      buffered,
+      itemServerSel,
+      itemServerAnsTs
+    );
     if (
       !buffered ||
       typeof buffered.sequenceRev !== 'number' ||
@@ -827,7 +1029,6 @@ export function hydrateResponsesFromDeviceBuffer(
     }
 
     const bufAnsTs = getAnswerTs(buffered);
-    const itemServerAnsTs = getAnswerTs(item.response);
     if (
       buffered.serverConfirmedOptionIds !== undefined ||
       buffered.serverConfirmedOptionId !== undefined
@@ -838,15 +1039,20 @@ export function hydrateResponsesFromDeviceBuffer(
         orderedOptionIds
       );
       if (
-        bufServerConfirmed !== null ||
-        (isEntryAnswerConfirmed(buffered) &&
-          bufAnsTs !== null &&
-          (itemServerAnsTs === null || bufAnsTs > itemServerAnsTs))
+        bufServerAnsTs !== null
+          ? !pageIsNewest
+          : bufServerConfirmed !== null ||
+            (isEntryAnswerConfirmed(buffered) &&
+              bufAnsTs !== null &&
+              (itemServerAnsTs === null || bufAnsTs > itemServerAnsTs))
       ) {
         serverConfirmedOptions[pos] = bufServerConfirmed?.[0] ?? null;
         serverConfirmedOptionIds[pos] = bufServerConfirmed;
       }
     }
+
+    const sentAtMs = getUncertainAnswerSentAtMs(uncertainSaves, pos, buffered);
+    if (sentAtMs !== null) uncertainSaves?.set(pos, sentAtMs);
 
     const current = prev[pos] ?? item.response;
     const currentRev = current?.sequenceRev ?? 0;
@@ -860,7 +1066,8 @@ export function hydrateResponsesFromDeviceBuffer(
       bufAnsTs !== null || curAnsTs !== null || bufFlagTs !== null || curFlagTs !== null;
 
     if (!useTs) {
-      const hasAnswerDiff = !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
+      const hasAnswerDiff =
+        sentAtMs !== null || !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
       if (
         buffered.sequenceRev > currentRev ||
         (buffered.sequenceRev === currentRev &&
@@ -909,7 +1116,8 @@ export function hydrateResponsesFromDeviceBuffer(
       nextAnsTs = bufAnsTs;
       itemChanged = true;
     }
-    const hasAnswerDiff = !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
+    const hasAnswerDiff =
+      sentAtMs !== null || !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
     if (
       !bufAnsConfirmed &&
       hasAnswerDiff &&

@@ -68,7 +68,7 @@ lab:
           text: "His chat starts with Nora's address in it. Claude may repeat it to him."
         - when: { storage: per_customer }
           right: true
-          text: "His chat opens his own file. Nora's address isn't in it."
+          text: "His chat can open only his own file. Nora's address isn't in it."
     - id: after_move
       title: "Nora orders after her move to 9 Hill Road"
       outcomes:

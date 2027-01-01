@@ -23,7 +23,8 @@ tutor_notes: >
   the line and without it. If the learner deletes it, that's fine. Ask what the app has to do
   with a title of 90 characters in both cases. The room types stay an `enum`; on Claude 5.5 and
   earlier the capital letters can differ, so the app compares them without looking at upper
-  and lower case.
+  and lower case. The finished example is a different form, for grooming visits, with the same
+  kinds of rules.
 tabs:
   - id: stay_review_schema
     label: "submit_stay_review.schema.json"
@@ -89,27 +90,27 @@ tabs:
         }
       }
 finished_example:
-  company_line: "The same review form, finished. Click a marked line to see what it does."
-  path: "tools/submit_stay_review.schema.json"
+  company_line: "A finished form for grooming visits. Click a marked line to see what it does."
+  path: "tools/submit_grooming_visit.schema.json"
   file_kind: tool_schema_json
   language: json
   content: |
     {
-      "name": "submit_stay_review",
-      "description": "Saves one guest review of a stay at the pet hotel.",
+      "name": "submit_grooming_visit",
+      "description": "Saves one grooming visit at the pet hotel.",
       "strict": true,
       "input_schema": {
         "type": "object",
         "properties": {
-          "stars": {"type": "integer", "enum": [1, 2, 3, 4, 5],
-            "description": "Whole stars, from 1 (bad) to 5 (great)."},
-          "room_type": {"type": "string",
-            "enum": ["suite", "kennel", "cat_condo"],
-            "description": "The room the pet stayed in."},
-          "title": {"type": "string", "maxLength": 60,
-            "description": "Short title, at most 60 characters."}
+          "dog_size": {"type": "integer", "enum": [1, 2, 3],
+            "description": "Size of the dog, from 1 (small) to 3 (large)."},
+          "service": {"type": "string",
+            "enum": ["bath", "haircut", "nail_trim"],
+            "description": "What the groomer has to do."},
+          "note": {"type": "string", "maxLength": 80,
+            "description": "Note for the groomer, at most 80 characters."}
         },
-        "required": ["stars", "room_type", "title"],
+        "required": ["dog_size", "service", "note"],
         "additionalProperties": false
       }
     }
@@ -117,11 +118,11 @@ finished_example:
     - line: 4
       note: "Turns strict schema validation on. Without this line, Claude can leave a field out or send the wrong type."
     - line: 8
-      note: "Five whole numbers fit in a list. With `minimum` and `maximum` instead, the API returns a `400` error."
+      note: "Three whole numbers fit in a list. With `minimum` and `maximum` instead, the API returns a `400` error."
     - line: 11
-      note: "Only these rooms fit. Claude 5.5 and earlier can change the capital letters, so your code ignores upper and lower case."
+      note: "Only these services fit. Claude 5.5 and earlier can change the capital letters, so your code ignores upper and lower case."
     - line: 13
-      note: "The API accepts `maxLength` and doesn't enforce it. Your code has to count the characters before it saves the title."
+      note: "The API accepts `maxLength` and doesn't enforce it. Your code has to count the characters before it saves the note."
     - line: 17
       note: "Closes the form, so Claude can't add fields of its own. A strict tool needs this line."
 steps:

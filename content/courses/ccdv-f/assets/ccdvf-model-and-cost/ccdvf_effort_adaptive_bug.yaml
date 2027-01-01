@@ -37,7 +37,7 @@ options:
   - option_id: opt_w4k8r2nz
     label: "`max_tokens` is twice as large as `budget_tokens`, and the two numbers have to be the same"
   - option_id: opt_h7c3v9qe
-    label: "The `thinking` line sets a fixed limit, and this model no longer accepts one"
+    label: "The `thinking` line sets a fixed thinking budget, and this model no longer accepts one"
   - option_id: opt_m2x6t5bj
     label: "The question is so easy that Claude doesn't need to think, and a reply without a thinking block is an error"
   - option_id: opt_p9d4y8sf
@@ -50,7 +50,7 @@ server_only:
     opt_h7c3v9qe: "From Claude 4.7 on, `type: \"enabled\"` with `budget_tokens` returns status 400. Send `thinking: { type: \"adaptive\" }`, or leave the line out on this model, and use the effort level to steer how much Claude thinks."
     opt_m2x6t5bj: "Claude may well skip thinking here. That gives a normal reply with an answer and no thinking block, not an error."
     opt_p9d4y8sf: "Showing the thinking is a separate choice. The newest models leave its text out by default, and you still pay for it as output tokens."
-  explanation_summary: "The request sets a fixed limit with `budget_tokens`, which models from Claude 4.7 on refuse. Adaptive thinking takes its place: Claude decides if it thinks, so an easy question may bring no thinking block. When Claude does think, you pay for it as output, shown or not."
+  explanation_summary: "The request sets a fixed thinking budget with `budget_tokens`, which models from Claude 4.7 on refuse. Adaptive thinking takes its place: Claude decides if it thinks, so an easy question may bring no thinking block. When Claude does think, you pay for it as output, shown or not."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/thinking-configuration"

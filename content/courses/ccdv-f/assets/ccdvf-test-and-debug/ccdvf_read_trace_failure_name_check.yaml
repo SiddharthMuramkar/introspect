@@ -34,7 +34,7 @@ code_snippet: |
                        (no tool call)
 options:
   - option_id: opt_k4v8t2mq
-    label: "Under-acting: Claude could book the delivery, but it only talked about it"
+    label: "Under-acting: Claude only talked about the booking and didn't make it"
   - option_id: opt_w9c3h6zp
     label: "Hallucination: Claude used an address that nobody gave it"
   - option_id: opt_e5r7j1nx
@@ -45,7 +45,7 @@ server_only:
   correct_option_ids:
     - opt_e5r7j1nx
   per_option_rationales:
-    opt_k4v8t2mq: "It looks like that, because Claude asks and books nothing. But it can't book without an address, so the question is right. Look for what took the address away."
+    opt_k4v8t2mq: "It looks like that, because Claude asks and books nothing. But Claude doesn't only talk about the job here. It asks for a fact that it needs and doesn't have. Look for what took the address away."
     opt_w9c3h6zp: "A hallucination is an invented fact. Claude invented nothing here. It says openly that it has no address."
     opt_e5r7j1nx: "The address was there in turn 1. Your code then replaced the old turns with a summary, and the summary doesn't hold the address. In turn 42, Claude can't know it anymore."
     opt_b2y6s8fd: "The customer asked for the booking only once. To see this failure, compare several runs of the same request."

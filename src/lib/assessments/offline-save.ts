@@ -219,14 +219,16 @@ export function formatTimeUpBannerText(
  * - `'none'` when both represent the same set (including both empty or reordered)
  * - `'blank'` when the server has no picks and local has picks
  * - `'earlier'` when the server has non-empty picks that differ from local (including
- *   swapping one of several picks or unticking all checkboxes offline).
+ *   swapping one of several picks or unticking all checkboxes offline), or when they
+ *   match but an earlier save with an unknown outcome may have replaced the server's.
  */
 export function classifyUnsavedAnswerForPosition(params: {
   localSelection: AnswerSelectionInput;
   serverConfirmedSelection: AnswerSelectionInput;
+  hasUncertainSave?: boolean;
 }): 'none' | 'blank' | 'earlier' {
   if (sameAnswer(params.localSelection, params.serverConfirmedSelection)) {
-    return 'none';
+    return params.hasUncertainSave ? 'earlier' : 'none';
   }
   return sameAnswer(params.serverConfirmedSelection, null) ? 'blank' : 'earlier';
 }

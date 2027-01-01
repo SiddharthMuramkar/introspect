@@ -37,7 +37,7 @@ server_only:
     opt_c8n4x7wm: "The system prompt already says that. Claude can't follow it, because no tool in the list renews a book."
     opt_h5t1q9kb: "Claude can call only the tools in the request. Neither of the two can renew a book, so it could only describe the step."
     opt_r3d7v2yf: "That is a way out of a refusal. Here the stop reason is `end_turn`, and Claude sounds willing."
-    opt_z6j8m4pc: "`end_turn` means that Claude finished its answer. With more room, it would only write a longer promise."
+    opt_z6j8m4pc: "`end_turn` means that Claude finished its answer. Nothing was cut off, so more room changes nothing."
   explanation_summary: >-
     Claude talks and doesn't act: that is under-acting. The instruction was clear, so look at the
     `tools` list next. When a tool is missing, no wording and no other model can replace it.

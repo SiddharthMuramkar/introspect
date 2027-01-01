@@ -19,7 +19,7 @@ task_statement_ids:
 v1_2_flags: []
 
 core_source_refs:
-  - { ref_type: section_key, ref_value: "exam-guide/ccdv-f-v1.1#page-5-prompt-injection-and-jailbreak-defense", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "exam-guide/ccdv-f-v1.1#page-7-prompt-injection-and-jailbreak-defense", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "platform/mitigate-jailbreaks", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "platform/managed-agents-secure-deployment", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "platform/managed-agents-secure-deployment-risks", scope_constraint: standard }
@@ -122,7 +122,7 @@ teaching_beats:
       - "Pasting retrieved documents into the system prompt because they come from your own search index"
       - "Relying on XML tags alone, although an attacker can type the closing tag"
       - "Putting your own new instruction inside a tool_result, where it may be ignored or flagged"
-    check_goal: "Learner finds the one combination of place and markings in which all three emails look like a stranger's words. The rows say what the request looks like, never what Claude will do."
+    check_goal: "Learner finds the one combination of place and markings in which no email looks like a shop rule or an order for Claude. The rows say what the request looks like, never what Claude will do."
     asset_ids:
       - ccdvf_outside_data_lab
     pinned_source_refs:
@@ -173,11 +173,11 @@ teaching_beats:
       explain: |
         You can check a stranger's text before the main call. Start in your code: is the text empty, too long or in the wrong format?
 
-        Then a small, fast Claude model answers one question: does this text try to give orders? A yes is a **hit**. Structured outputs fix the answer's shape, such as `{"attack": true}`. The exam calls this **input sanitization**. The docs say *validation* and *screening*.
+        Then a small, fast Claude model answers one question: does this text try to get around your app's rules? A yes is a **hit**. Structured outputs fix the answer's shape, such as `{"attack": true}`. The exam calls this **input sanitization**. The docs say *validation* and *screening*.
 
         When Claude declines a request, it returns a normal HTTP 200 reply with `stop_reason: "refusal"`. On a checking call, treat that as a hit.
 
-        A check can still miss an attack or flag an honest message. If one user keeps trying, your code can slow them down or block them.
+        A check can miss an attack or flag an honest message. If one user keeps trying, your code can slow them down or block them.
       try_it: "Four texts go through the check below. Guess which harmful text still gets to Claude, and click **Run**. Then change one setting at a time until all four rows go right."
       opener: "Look at the starting settings. Which of the four texts below would worry you most?"
       starters:

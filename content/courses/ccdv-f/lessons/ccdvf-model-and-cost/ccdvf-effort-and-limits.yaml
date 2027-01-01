@@ -63,16 +63,16 @@ quiz_asset_ids:
 
 teaching_beats:
   - beat_id: beat_1_adaptive_thinking
-    title: "Adaptive thinking and the older fixed limit"
+    title: "Adaptive thinking and the older fixed budget"
     target_concept: >
       Thinking is text Claude writes for itself before the answer. With adaptive thinking
       (thinking.type "adaptive") Claude decides for each request whether it thinks first. The
       newest models, such as Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2, do this when the
       request has no thinking field. Opus 4.8, 4.7 and 4.6 and Sonnet 4.6 wait until the request
-      asks for it. A fixed limit (thinking.type "enabled" with budget_tokens) returns status 400
-      from Claude 4.7 on, with Claude Mythos Preview as the exception. A reply without a thinking
-      block is normal on an easy question. The newest models leave the thinking text out of the
-      reply by default, and it is still billed as output.
+      asks for it. A fixed thinking budget (thinking.type "enabled" with budget_tokens) is a target
+      and not a hard limit. It returns status 400 from Claude 4.7 on, with Claude Mythos Preview
+      as the exception. A reply without a thinking block is normal on an easy question. The newest
+      models leave the thinking text out of the reply by default, and it is still billed as output.
     exam_traps:
       - "Sending a fixed budget_tokens to a newer model, which returns status 400"
       - "Treating a reply without a thinking block as an error, when an easy question may need no thinking"
@@ -94,7 +94,7 @@ teaching_beats:
 
         `thinking: { type: "adaptive" }`
 
-        You may also meet `budget_tokens`, an older field that sets a fixed limit on thinking tokens and that `thinking: { type: "adaptive" }` replaces on newer models.
+        You may also meet `budget_tokens`, an older field that sets a fixed budget for thinking tokens and that `thinking: { type: "adaptive" }` replaces on newer models.
       try_it: "A developer copied this request from an old blog post, and the API refuses it. Find the part that causes the error."
       opener: "Read the request from top to bottom, then look at the status it got back. What does each line ask Claude to do?"
       starters:
@@ -110,8 +110,9 @@ teaching_beats:
       medium, high, xhigh and max. Effort is a signal, not a hard limit, so the same level can use
       a different number of tokens from one run to the next. The default is medium on Opus 5.6,
       Opus 5.5, Sonnet 5.6 and Haiku 5.5, and high on every other model that supports effort.
-      Effort barely changes how long the reply is; the prompt does that. No level is best for
-      every job, so compare two or three levels on your own work.
+      On some models, such as Fable 5.2 and Opus 5, effort barely changes how long the reply is,
+      so ask for the length in the prompt. No level is best for every job, so compare two or
+      three levels on your own work.
     exam_traps:
       - "Treating an effort level as a fixed number of tokens"
       - "Using the highest level for every request, although a simple job gains nothing from it"
@@ -132,10 +133,10 @@ teaching_beats:
 
         `output_config: { effort: "medium" }`
 
-        The level changes how much Claude thinks, how much it explains along the way and how often it uses tools. It hardly changes the length of the answer: the prompt sets that. More effort can give a better result, but takes longer and uses more tokens.
+        The level changes how much Claude thinks, how much it explains along the way and how often it uses tools. On some models it hardly changes the answer's length, so set that in the prompt. More effort can give a better result, but takes longer and uses more tokens.
 
-        Effort is a signal, not a hard limit. Claude still decides, so the same level can use more tokens in one run than in the next. If you don't send a level, the model uses its default: `medium` on Opus 5.6, for example.
-      try_it: "Two jobs, two effort levels. Pick a guess, run it, then change the levels until both jobs go well."
+        Effort is a signal, not a hard limit. Claude still decides, so one run can use more tokens than the next. If you don't send a level, the model uses its default: `medium` on Opus 5.6, for example.
+      try_it: "Two jobs, two effort levels. Pick a guess, run it, then change the levels until both jobs meet the goal."
       opener: "Look at the two jobs first. How much work does each one really need? Pick a guess and run it."
       starters:
         - "Which level should I try first?"
@@ -172,7 +173,7 @@ teaching_beats:
         `max_tokens` is one limit for both together. Say you send `max_tokens: 2000` and Claude uses 1,900 tokens to think. Only 100 are left for the answer.
 
         Unlike effort, this limit is hard. When Claude reaches it, the text stops, sometimes before the answer has even begun, and `stop_reason` is `max_tokens`. When Claude finishes by itself, `stop_reason` is `end_turn`.
-      try_it: "A tax office answers two questions, each on its own page. Pick a guess, run it, then change the settings until both pages are good."
+      try_it: "A tax office answers two questions, each on its own page. Pick a guess, run it, then change the settings until both pages meet the goal."
       opener: "Both questions share one `max_tokens`. What do you think Claude writes first, and how much room does that leave? Pick a guess and run it."
       starters:
         - "How do I see how many tokens went on thinking?"
@@ -184,8 +185,8 @@ teaching_beats:
     target_concept: >
       Model options are the settings that change how Claude answers. Name the fault first, then
       pick the fix: a finished but shallow answer needs more effort, a cut-off answer needs more
-      room, a changing format needs a JSON schema through structured outputs, and anything that
-      must never vary belongs in your own code. In a tool loop, send Claude's whole message back
+      room, a changing format needs a JSON schema through structured outputs, and a value that must
+      never be wrong belongs in your own code. In a tool loop, send Claude's whole message back
       with the tool result, thinking blocks unchanged. If some of those blocks are edited, moved
       or missing, the API returns status 400. If all of them are missing, Claude loses that
       reasoning even when there's no error.
@@ -193,7 +194,7 @@ teaching_beats:
       - "Raising max_tokens for a shallow answer that had already finished"
       - "Raising effort to stop the format from changing"
       - "Sending back only the tool_use block and leaving out the thinking blocks"
-      - "Relying on a model option for a result that must be the same every time"
+      - "Relying on a model option for a value that must be right every time"
     check_goal: >
       Learner hears three complaints about one app and picks one change for each, using the
       settings and the stop_reason shown. Don't say which fix belongs to which complaint first.
@@ -210,7 +211,7 @@ teaching_beats:
 
         - **Did Claude finish?** `stop_reason` is `end_turn` if it did, and `max_tokens` if it was cut off.
         - **What is wrong?** It can be the content, or only the shape, such as the field names.
-        - **May it ever vary?** No model option can promise the same result every time. If it must never vary, use your own code.
+        - **Must a value always be right?** No model option can promise that. If it must, use your own code.
 
         Then choose what to change: the effort, `max_tokens`, the prompt, a JSON schema or your code.
 

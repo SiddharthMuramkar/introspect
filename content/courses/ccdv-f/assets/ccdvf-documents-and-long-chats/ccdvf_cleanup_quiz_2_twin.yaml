@@ -15,6 +15,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/context-editing"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
 tutor_notes: >
   Two facts have changed: now the talk fills the request, and one early rule has to hold until the
   end. Ask for a fix for each of them.
@@ -43,7 +46,8 @@ server_only:
       rule, but the talk keeps growing.
     opt_h4q8m2j6: >
       The summary shortens what fills the request. The system prompt isn't summarized, so the
-      rule goes along word for word each time.
+      rule goes along word for word each time. Compact the whole talk first and change the system
+      prompt in the next request. Before that, the change can cause a 400 error.
     opt_b7n3d9v5: >
       The rule is safe there. But there is almost nothing to clear, so the request stays full.
   explanation_summary: >
@@ -55,4 +59,7 @@ server_only:
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/context-editing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/preserved-thinking-prefix-checks"
       scope_constraint: standard

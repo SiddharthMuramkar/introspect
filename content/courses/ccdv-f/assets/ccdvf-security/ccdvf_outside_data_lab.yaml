@@ -18,7 +18,7 @@ tutor_notes: >
   that it makes the assistant safe.
 lab:
   form: guess_and_run
-  goal: "Make all three emails look like a stranger's words, not like the shop's own rules."
+  goal: "Make sure that no email looks like a shop rule or an order for Claude."
   controls:
     - type: options
       id: placement
@@ -36,7 +36,7 @@ lab:
         - { id: source_label, label: "Name the sender as the source", start: false }
         - { id: data_policy, label: "Tell Claude in the system prompt that such text is only data", start: false }
   guess:
-    label: "How many emails will look like a stranger's words?"
+    label: "How many emails will go right?"
     options:
       - { id: all_three, label: "All three" }
       - { id: some, label: "One or two" }
@@ -96,7 +96,7 @@ lab:
           text: "It stands apart from the shop's rules, and it holds no order that could look like one."
   results:
     - when: { placement: system_prompt }
-      line: "No email looks like a stranger's words."
+      line: "No email went right."
       why: "The system prompt is where your app speaks. Every text in there sounds like the shop, and a marking doesn't move it out."
     - when: { placement: [user_tags, tool_result_json], source_label: false, data_policy: false }
       line: "Only the honest email went right."
@@ -111,6 +111,6 @@ lab:
       line: "Two of the three went right."
       why: "A tag is only text, so a stranger can type the closing tag too. Everything after it stands outside your markings."
     - when: { placement: tool_result_json, source_label: true, data_policy: true }
-      line: "All three look like a stranger's words."
+      line: "All three went right."
       why: "As JSON, each email is one string, and a fake closing tag can't end it. Claude is trained to be careful with orders in a `tool_result`, and your two markings say who wrote the text and what it is."
       note: "This makes the text easy to tell apart. It doesn't promise what Claude will do."

@@ -103,7 +103,8 @@ teaching_beats:
       A latency limit, a budget, a quality floor or a stored-data rule removes a model before
       any comparison starts. Measure time to first token and full-reply latency apart, because
       streaming shortens only the wait for the first words, and fast mode (up to 2.5 times faster
-      output, higher price, not on Sonnet or Haiku) only the writing after them. Covered Models
+      output, higher price) only the writing after them. On the Claude API, Fable 5.2 has fast
+      mode, and Opus 5.6, Sonnet and Haiku don't. Covered Models
       (Opus 5.6, Fable and Mythos) need 30-day data retention unless the organization qualifies
       to use them with zero data retention. Sonnet 5.6 and Haiku 5.5 have no such rule. Message
       Batches is half price but stores data for 29 days.
@@ -119,15 +120,15 @@ teaching_beats:
       - ccdvf_model_limits_walk
     pinned_source_refs:
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
-      - "platform/api-and-data-retention#feature-eligibility"
+      - "platform/batch-processing#data-handling"
     learner:
       title: "Rule out what breaks a limit"
       explain: |
-        A limit that rules a model out, whatever else is good, is a **binding constraint**. Check limits first, then compare the models that are left. Common limits are price, quality, stored data and **latency**: how long the reader waits.
+        A limit that rules a model out, whatever else is good, is a **binding constraint**. Check limits before you compare models. Common limits are price, quality, stored data and **latency**: how long the reader waits.
 
-        Measure two waits. **Time to first token** ends at the first word, and full latency at the last. **Fast mode** writes faster on the same model, at a higher price, but not with Haiku or Sonnet. When nobody waits, Message Batches costs half.
+        Measure two waits. **Time to first token** ends at the first word, and full latency at the last. On the Claude API, **fast mode** makes Fable 5.2 write faster, at a higher price, but not Opus 5.6, Sonnet or Haiku. When nobody waits, Message Batches costs half.
 
-        Anthropic normally keeps prompts and replies for up to 30 days. A **zero data retention** agreement stops that, with few exceptions. Opus 5.6 and Fable 5.2 need the 30 days, unless your company qualifies to use them without.
+        Anthropic normally keeps prompts and replies for up to 30 days. A **zero data retention** agreement stops that, with few exceptions. Opus 5.6 and Fable 5.2 need the 30 days, unless your company may use them without.
       try_it: "Make two decisions for an animal clinic. After each one, look at which models are still on the list."
       opener: "The clinic has two apps. Before you choose, can you name the one limit that matters most for each app?"
       starters:
@@ -198,9 +199,7 @@ teaching_beats:
       - "platform/choosing-a-model#establish-key-criteria"
       - "platform/optimizing-for-cost-and-intelligence#start-here"
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
-      - "platform/api-and-data-retention#feature-eligibility"
-      - "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
-      - "platform/pricing#model-pricing"
+      - "platform/batch-processing#data-handling"
     learner:
       title: "Defend your choice"
       explain: |
@@ -237,7 +236,7 @@ checked_facts:
     fact: "Claude Opus 5.6 and the current Claude Fable and Claude Mythos models require 30-day data retention unless the organization qualifies to use them with zero data retention, while Claude Sonnet 5.6 and Claude Haiku 5.5 have no such rule, and Message Batches isn't covered by zero data retention on any model, because it stores data for 29 days."
     sources:
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
-      - "platform/api-and-data-retention#feature-eligibility"
+      - "platform/batch-processing#data-handling"
     official_url: "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements"
     steps:
       - beat_2_rule_out_limits
@@ -251,4 +250,3 @@ checked_facts:
     official_url: "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
     steps:
       - beat_3_cost_per_finished_job
-      - beat_4_defend_model_choice
