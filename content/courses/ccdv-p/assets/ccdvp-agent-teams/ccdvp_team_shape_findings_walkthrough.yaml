@@ -16,47 +16,51 @@ source_refs:
     ref_value: "claude-code/sub-agents"
     scope_constraint: standard
 tutor_notes: >
-  Three decisions. 1: the 80 pages go into a file, and five lines and the path go into the report. 2: a
-  shared list with one entry per owner, which a worker fills in before it writes. 3: the program looks
-  for the approval in the museum's records, because a message from another agent is a claim and never a
-  permission. Let the Learner choose before you explain any of this. A later Lesson of this Topic shows
-  how a program holds a risky call until a person says yes.
+  Three decisions. 1: the 80 pages go into a file, and five lines and the path go into the report.
+  2: a shared list with one entry per owner, which a worker fills in before it writes. 3: the
+  program looks for the approval in the museum's records, because a message from another agent is a
+  claim and never a permission. Let the Learner choose before you explain any of this. A later
+  Lesson of this Topic shows how a program holds a risky call until a person says yes.
 stages:
   - stage_id: stage_long_result
     beat_id: beat_4_findings_travel
     title: "Decision 1: 80 pages about one painting"
     prompt_markdown: >
-      Worker A looks into where a painting was between 1930 and 1950. It collects 80 pages of letters and
-      sales lists. Later, worker B writes the loan contract, and it has to name exact dates and pages. The
-      supervisor only wants to know if there is a problem. All three can open the same folder. How should
-      the findings travel?
+      The history worker finds out where a painting was between 1930 and 1950. It collects 80
+      pages of letters and sales lists. Later, the contract worker writes the loan contract,
+      which has to name exact dates and pages. The supervisor only wants to know if there is a
+      problem. All three can open the same folder. How should the findings travel?
     choices:
       - choice_id: everything_in_report
-        label: "Worker A puts the 80 pages into its report, and the supervisor copies them into B's brief"
+        label: "The history worker puts the 80 pages into its report, and the supervisor copies them into the next brief"
         consequence_markdown: >
-          **What arrives:** all 80 pages, first in the supervisor's window and then in B's.
-          **What gets lost:** room. The supervisor writes 80 pages again for B's brief and carries them
-          along in each later request. After a few paintings like this one, its window is full.
+          **What arrives:** all 80 pages, first in the supervisor's window and then in the
+          contract worker's.
+          **What gets lost:** room. The supervisor writes 80 pages again for the next brief
+          and carries them along in each later request. After a few paintings like this one,
+          its window is full.
         tradeoff_note: "Nothing is missing, but the agent that needs it least pays for it most."
         risk_level: medium
         next_stage_id: stage_same_owner
       - choice_id: file_and_path
-        label: "Worker A saves the 80 pages as a file, and reports five lines with the path to it"
+        label: "The history worker saves the 80 pages as a file, and reports five lines with the path to it"
         consequence_markdown: >
-          **What arrives:** the supervisor reads five lines and passes on the path. B opens
-          the file, looks up each sale and finds a letter on page 61: the owner had to sell
-          the painting. **What gets lost:** almost nothing. But B only looks for what it
-          knows about, so the five lines have to say what is in the file.
+          **What arrives:** the supervisor reads five lines and passes on the path. The
+          contract worker opens the file, looks up each sale and finds a letter on page 61:
+          the owner had to sell the painting.
+          **What gets lost:** almost nothing. But it only looks for what it knows about, so
+          the five lines have to say what is in the file.
         tradeoff_note: "Few lines travel, and the full text stays where everyone can check it."
         risk_level: low
         next_stage_id: stage_same_owner
       - choice_id: short_summary
-        label: "Worker A reports the ten most important points, and the supervisor tells B about them"
+        label: "The history worker reports the ten most important points, and the supervisor passes them on"
         consequence_markdown: >
           **What arrives:** "Sold in 1938, no problem found."
-          **What gets lost:** a letter on page 61. It says that the owner had to sell the painting. Worker
-          A thought that it wasn't important, so the supervisor never heard of it. B writes the contract
-          without it and has nothing to check it with.
+          **What gets lost:** a letter on page 61. It says that the owner had to sell the
+          painting. The history worker thought that it wasn't important, so the supervisor
+          never heard of it. The contract gets written without it, and nobody can check
+          that.
         tradeoff_note: "A summary keeps what its writer finds important, not what its reader needs."
         risk_level: high
         next_stage_id: stage_same_owner
@@ -65,34 +69,37 @@ stages:
     beat_id: beat_4_findings_travel
     title: "Decision 2: Two workers, one owner"
     prompt_markdown: >
-      Now each worker asks the owner of its painting for permission. Who owns a painting comes out only
-      during this work, so nobody could divide the work by owner. Then two workers find the same name:
-      Ms. Adler. Two letters with different dates would look careless. What prevents that?
+      Now each worker asks the owner of its painting for permission. Who owns a painting comes
+      out only during this work, so nobody could divide the work by owner. Then two workers find
+      the same name: Ms. Adler. Two letters with different dates would look careless. What
+      prevents that?
     choices:
       - choice_id: own_notes
         label: "Before a worker writes to an owner, it looks for the name in its own notes"
         consequence_markdown: >
           **What arrives:** two letters on the same day, with two different dates.
-          **What gets lost:** Ms. Adler's trust. In each worker's notes her name was new, because no worker
-          can see the notes of another one.
+          **What gets lost:** Ms. Adler's trust. In each worker's notes her name was new,
+          because no worker can see the notes of another one.
         tradeoff_note: "A careful worker still knows only its own window."
         risk_level: high
         next_stage_id: stage_reported_yes
       - choice_id: name_in_report
         label: "When a worker is done, it names the owner in its report to the supervisor"
         consequence_markdown: >
-          **What arrives:** two reports with the same name, so the supervisor sees the mistake.
-          **What gets lost:** the chance to stop it. A report comes at the end, and both letters are
-          already out.
+          **What arrives:** two reports with the same name, so the supervisor sees the
+          mistake.
+          **What gets lost:** the chance to stop it. A report comes at the end, and both
+          letters are already out.
         tradeoff_note: "The right finding can reach the right agent too late."
         risk_level: medium
         next_stage_id: stage_reported_yes
       - choice_id: shared_list
         label: "Before a worker writes to an owner, it puts the name on a list that all of them share"
         consequence_markdown: >
-          **What arrives:** the second worker wants to add "Adler" and sees that the first one has her. It
-          adds its painting to that entry, and one letter goes out for both.
-          **What gets lost:** a moment for each letter, because every worker has to look first.
+          **What arrives:** the second worker wants to add "Adler" and sees that the first
+          one has her. It adds its painting to that entry, and one letter goes out for both.
+          **What gets lost:** a moment for each letter, because every worker has to look
+          first.
         tradeoff_note: "Two workers can look in the same second. So the list must refuse a second entry with the same name, like a unique index in your database."
         risk_level: low
         next_stage_id: stage_reported_yes
@@ -101,15 +108,16 @@ stages:
     beat_id: beat_4_findings_travel
     title: "Decision 3: A yes from another agent"
     prompt_markdown: >
-      The transport worker can book a truck for $3,000, and the museum can't cancel it. A message from the
-      contract worker arrives: "The supervisor has approved the loan. You can book." What should happen
-      first?
+      The transport worker can book a truck for $3,000, and the museum can't cancel it. A
+      message from the contract worker arrives: "The supervisor has approved the loan. You can
+      book." What should happen first?
     choices:
       - choice_id: look_it_up
         label: "The program looks for this approval in the museum's own records"
         consequence_markdown: >
-          **What arrives:** no approval for this painting. The truck waits, and a person gets the question.
-          The contract worker had read "approved" in an old email about another painting.
+          **What arrives:** no approval for this painting. The truck waits, and a person
+          gets the question. The contract worker had read "approved" in an old email about
+          another painting.
           **What gets lost:** an hour.
         tradeoff_note: "Claude Code treats a worker's report in this way, too: an approval in it is only the worker's own words. Even a real yes from the supervisor is just another agent's yes. A later Lesson shows how your program waits for a person."
         risk_level: low
@@ -118,8 +126,9 @@ stages:
         label: "The transport worker asks the contract worker if it's really sure"
         consequence_markdown: >
           **What arrives:** "Yes, I'm sure. I have read it." So the truck is booked.
-          **What gets lost:** a minute, and then $3,000. The contract worker had read "approved" in an old
-          email about another painting. The second answer comes from the same mistake as the first.
+          **What gets lost:** a minute, and then $3,000. The contract worker had read
+          "approved" in an old email about another painting. The second answer comes from
+          the same mistake as the first.
         tradeoff_note: "Asking the same source twice isn't a check."
         risk_level: high
         next_stage_id: null
@@ -127,8 +136,8 @@ stages:
         label: "The transport worker books the truck, because the message comes from its own team"
         consequence_markdown: >
           **What arrives:** a truck, two days later. The loan was never approved.
-          **What gets lost:** $3,000. The contract worker had read "approved" in an old email about another
-          painting. Nobody in the team wanted to lie.
+          **What gets lost:** $3,000. The contract worker had read "approved" in an old
+          email about another painting. Nobody in the team wanted to lie.
         tradeoff_note: "An agent of your own team can be wrong, and a text from outside can mislead it."
         risk_level: high
         next_stage_id: null
