@@ -1016,21 +1016,469 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 3: ccdvp-reliability (#278)
   {
     topicId: 'ccdvp-reliability',
-    // The golden query needs `external/aws-circuit-breaker` in `docs`. It is new, so give it a `page`: an
-    // `html_article` of `aws_docs` with the license, credit and license URL from `APPROVED_EXTERNAL_SOURCES`.
-    docs: [],
+    docs: [
+      // What failed, and when to stop calling: ccdvp-stop-calling-a-dead-service
+      {
+        docSlug: 'platform/errors',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+        ],
+      },
+      {
+        docSlug: 'platform/handling-stop-reasons',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-scale-and-throughput-management',
+          'ccdvp-runtime-guardrail-systems',
+        ],
+      },
+      {
+        docSlug: 'platform/refusals-and-fallback',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-scale-and-throughput-management',
+          'ccdvp-runtime-guardrail-systems',
+        ],
+      },
+      {
+        docSlug: 'platform/refusals-and-fallback-responses',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-scale-and-throughput-management',
+          'ccdvp-runtime-guardrail-systems',
+        ],
+        page: {
+          docTitle: 'Claude API — Refusal Responses',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/handle-streaming-refusals',
+        taskStatements: [
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-runtime-guardrail-systems',
+        ],
+      },
+      {
+        docSlug: 'platform/refusals-and-fallback-troubleshooting',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+        ],
+      },
+      {
+        docSlug: 'aws/circuit-breaker',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+        page: {
+          docTitle: 'AWS Prescriptive Guidance — Circuit Breaker Pattern',
+          sourceUrl:
+            'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html',
+          canonicalUrl:
+            'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html',
+          sourcePortal: 'aws_docs',
+          productArea: 'reliability-resilience',
+          kind: 'html_article',
+          license: 'CC BY-SA 4.0 (docs) / MIT-0 (code)',
+          credit: 'Amazon Web Services',
+          licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+        },
+      },
+      // Where else a call can go: ccdvp-pick-a-fallback
+      {
+        docSlug: 'platform/server-side-fallback',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        docSlug: 'platform/refusals-and-fallback-fallback-models',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+        page: {
+          docTitle: 'Claude API — Permitted Fallback Models',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/fallback-models.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/fallback-models',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/client-side-fallback',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+        page: {
+          docTitle: 'Claude API — Client-Side Fallback',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/client-side-fallback.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/client-side-fallback',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/model-config',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        docSlug: 'platform/claude-in-amazon-bedrock',
+        taskStatements: [
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-production-mcp-and-change-management',
+        ],
+        page: {
+          docTitle: 'Claude API — Claude in Amazon Bedrock',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/claude-platform-on-aws',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+        page: {
+          docTitle: 'Claude API — Claude Platform on AWS',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/claude-models-on-google-cloud-google-managed',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+        page: {
+          docTitle: 'Claude API — Claude Models on Google Cloud (Google Managed)',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/claude-in-microsoft-foundry',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+        page: {
+          docTitle: 'Claude API — Claude in Microsoft Foundry',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/opus-5-6-migration-guide',
+        taskStatements: [
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-production-mcp-and-change-management',
+        ],
+        page: {
+          docTitle: 'Claude API — Claude Opus 5.6 Migration Guide',
+          sourceUrl: 'https://platform.claude.com/docs/en/models/opus-5-6/migration-guide.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/models/opus-5-6/migration-guide',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/claude-apps-gateway-config',
+        taskStatements: [
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-production-mcp-and-change-management',
+        ],
+        page: {
+          docTitle: 'Claude Code — Claude Apps Gateway Configuration',
+          sourceUrl: 'https://code.claude.com/docs/en/claude-apps-gateway-config.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/claude-apps-gateway-config',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-code/llm-gateway-protocol',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+        page: {
+          docTitle: 'Claude Code — Gateway Compatibility Guide',
+          sourceUrl: 'https://code.claude.com/docs/en/llm-gateway-protocol.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/llm-gateway-protocol',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      // Which limit is full: ccdvp-find-the-full-limit
+      {
+        docSlug: 'platform/rate-limits',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-scale-and-throughput-management',
+        ],
+      },
+      {
+        docSlug: 'platform/batch-processing',
+        taskStatements: ['ccdvp-scale-and-throughput-management'],
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccdvp_q03_stop_retrying',
         query: 'When should an app stop retrying a degraded downstream service?',
         category: 'ccdvp_reliability',
-        expectedDocSlugs: ['external/aws-circuit-breaker'],
+        expectedDocSlugs: ['aws/circuit-breaker'],
         expectedSectionKeys: [
-          'external/aws-circuit-breaker#circuit-breaker-motivation',
-          'external/aws-circuit-breaker#circuit-breaker-applicability',
+          'aws/circuit-breaker#circuit-breaker-motivation',
+          'aws/circuit-breaker#circuit-breaker-applicability',
         ],
         expectedTerm: 'circuit breaker',
         taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        id: 'ccdvp_q03_sdk_retries',
+        query: 'Which failed requests do the SDKs retry, and how long do they wait?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/errors'],
+        expectedSectionKeys: ['platform/errors#retries'],
+        expectedTerm: 'retry-after',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_window_full',
+        query: 'What should my app do when Claude stops because the context window is full?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/handling-stop-reasons'],
+        expectedSectionKeys: ['platform/handling-stop-reasons#modelcontextwindowexceeded'],
+        expectedTerm: 'context window',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_refusal_not_caught',
+        query: "Why don't error handlers and automatic retries catch a refusal?",
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/refusals-and-fallback'],
+        expectedSectionKeys: ['platform/refusals-and-fallback#what-refusals-and-fallback-do'],
+        expectedTerm: 'automatic retries',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-runtime-guardrail-systems',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_refusal_category',
+        query: 'Which field of a refused response names the policy area?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/refusals-and-fallback-responses'],
+        expectedSectionKeys: ['platform/refusals-and-fallback-responses#stop-details'],
+        expectedTerm: 'category',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-runtime-guardrail-systems',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_refused_stream',
+        query: 'What do I do with the partial output when a stream ends in a refusal?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/handle-streaming-refusals'],
+        expectedSectionKeys: ['platform/handle-streaming-refusals#what-to-do'],
+        expectedTerm: 'partial',
+        taskStatements: [
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-runtime-guardrail-systems',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_refusal_despite_fallback',
+        query: 'Why did a refusal come back although fallback is set up?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/refusals-and-fallback-troubleshooting'],
+        expectedSectionKeys: [
+          'platform/refusals-and-fallback-troubleshooting#fallback-is-set-up-and-a-refusal-still-came-back',
+        ],
+        expectedTerm: 'refusal',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_overload_has_no_fallback',
+        query: 'Does the fallbacks field switch models after an overload or a rate limit?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/server-side-fallback'],
+        expectedSectionKeys: ['platform/server-side-fallback#what-server-side-fallback-does'],
+        expectedTerm: 'overload',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        id: 'ccdvp_q03_permitted_fallback_models',
+        query: 'Which models may I name as fallback for a requested model?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/refusals-and-fallback-fallback-models'],
+        expectedSectionKeys: [
+          'platform/refusals-and-fallback-fallback-models#permitted-fallback-models',
+        ],
+        expectedTerm: 'fallback',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        id: 'ccdvp_q03_fallback_in_the_sdk',
+        query: 'What does the SDK middleware send to the next model after a refusal?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/client-side-fallback'],
+        expectedSectionKeys: ['platform/client-side-fallback#what-client-side-fallback-does'],
+        expectedTerm: 'middleware',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        id: 'ccdvp_q03_claude_code_chain',
+        query: 'When does Claude Code switch to a model of its own fallback chain?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['claude-code/model-config'],
+        expectedSectionKeys: ['claude-code/model-config#fallback-model-chains'],
+        expectedTerm: 'overloaded',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        id: 'ccdvp_q03_bedrock_gaps',
+        query: 'Which features of the Claude API are missing in Amazon Bedrock?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/claude-in-amazon-bedrock'],
+        expectedSectionKeys: ['platform/claude-in-amazon-bedrock#features-not-supported'],
+        expectedTerm: 'MCP connector',
+        taskStatements: [
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-production-mcp-and-change-management',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_claude_platform_on_aws_gaps',
+        query: 'Which capabilities are not available on Claude Platform on AWS?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/claude-platform-on-aws'],
+        expectedSectionKeys: ['platform/claude-platform-on-aws#features-not-supported'],
+        expectedTerm: 'Fast mode',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        id: 'ccdvp_q03_any_region_endpoint',
+        query: 'Which Google Cloud endpoint type sends a request to any region with free capacity?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/claude-models-on-google-cloud-google-managed'],
+        expectedSectionKeys: [
+          'platform/claude-models-on-google-cloud-google-managed#global-multi-region-and-regional-endpoints',
+        ],
+        expectedTerm: 'data residency',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        id: 'ccdvp_q03_foundry_on_azure_gaps',
+        query: 'Which features are missing in Microsoft Foundry when the model is hosted on Azure?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/claude-in-microsoft-foundry'],
+        expectedSectionKeys: [
+          'platform/claude-in-microsoft-foundry#additional-features-not-supported-when-hosted-on-azure',
+        ],
+        expectedTerm: 'Files API',
+        taskStatements: ['ccdvp-reliability-engineering-for-claude-services'],
+      },
+      {
+        id: 'ccdvp_q03_model_id_per_platform',
+        query: 'Which model ID does each cloud platform expect for Claude Opus 5.6?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/opus-5-6-migration-guide'],
+        expectedSectionKeys: ['platform/opus-5-6-migration-guide#update-the-model-id'],
+        expectedTerm: 'claude-opus-5-6',
+        taskStatements: [
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-production-mcp-and-change-management',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_gateway_failover',
+        query: 'On which responses does the gateway fail over to the next upstream?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['claude-code/claude-apps-gateway-config'],
+        expectedSectionKeys: ['claude-code/claude-apps-gateway-config#upstreams'],
+        expectedTerm: 'fails over',
+        taskStatements: [
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-production-mcp-and-change-management',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_gateway_drops_cache_marks',
+        query: 'What happens when a gateway strips the cache_control markers?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['claude-code/llm-gateway-protocol'],
+        expectedSectionKeys: ['claude-code/llm-gateway-protocol#beta-header-and-body-field-pairs'],
+        expectedTerm: 'uncached input',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q03_full_limit',
+        query: 'Which per-minute limits can return a 429, and which one is full?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/rate-limits'],
+        expectedSectionKeys: ['platform/rate-limits#rate-limits'],
+        expectedTerm: 'OTPM',
+        taskStatements: [
+          'ccdvp-complex-failure-diagnosis',
+          'ccdvp-reliability-engineering-for-claude-services',
+          'ccdvp-scale-and-throughput-management',
+        ],
+      },
+      {
+        id: 'ccdvp_q03_ramp_limit',
+        query:
+          'Why do requests fail with a 429 after a sharp increase while I am under my rate limits?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/rate-limits'],
+        expectedSectionKeys: ['platform/rate-limits#ramp-limits'],
+        expectedTerm: 'ramp limit',
+        taskStatements: ['ccdvp-scale-and-throughput-management'],
+      },
+      {
+        id: 'ccdvp_q03_expired_batch_rows',
+        query: 'What happens to batch requests that are not finished after 24 hours?',
+        category: 'ccdvp_reliability',
+        expectedDocSlugs: ['platform/batch-processing'],
+        expectedSectionKeys: ['platform/batch-processing#batch-limitations'],
+        expectedTerm: '24 hours',
+        taskStatements: ['ccdvp-scale-and-throughput-management'],
       },
     ],
   },

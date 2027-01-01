@@ -326,6 +326,12 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 2: ccdvp-evaluation
 
   // BEGIN Topic 3: ccdvp-reliability (#278)
+  // Position 1
+  'ccdvp-stop-calling-a-dead-service',
+  // Position 2
+  'ccdvp-pick-a-fallback',
+  // Position 3
+  'ccdvp-find-the-full-limit',
   // END Topic 3: ccdvp-reliability
 
   // BEGIN Topic 4: ccdvp-releases-and-search (#279)

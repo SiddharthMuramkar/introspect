@@ -1,0 +1,64 @@
+asset_id: ccdvp_fallback_quiz_2
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Quiz 2: Letters at the End of the Month"
+check_id: chk_ccdvp_fallback_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_what_they_share
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts decide: one model's limit is full, and just Anthropic may process the letters. All
+  regions of Claude's API share the full limit, and Amazon Bedrock belongs to another company. The
+  second model has a limit of its own. That isn't true for each pair of models: Claude Opus 5.6 and
+  Claude Opus 5.5 share one. So the bank looked it up in the Claude Console.
+prompt_markdown: >-
+  A bank's app writes letters through Claude's API, with the region set to the US. Today there are many
+  more letters than usual, and many requests get a 429, because this model's limit for input tokens per
+  minute is full. The bank has also tested a second Claude model for its letters. In the Claude
+  Console, this second model's own limit is almost unused. Anthropic may process the letters in any
+  country, but no other company may do that. For other work, the bank has a contract for Amazon
+  Bedrock. What gets all of today's letters out?
+options:
+  - option_id: opt_n4w8c2kt
+    label: "Let the requests run in all regions of the same platform"
+  - option_id: opt_h9r5x7bq
+    label: "Use another Claude model on the same platform"
+  - option_id: opt_q6m3j8vz
+    label: "Send the rest of the requests to the second platform"
+  - option_id: opt_x2g7t4pd
+    label: "Offer a simpler service for now and tell people why"
+server_only:
+  correct_option_ids:
+    - opt_h9r5x7bq
+  per_option_rationales:
+    opt_n4w8c2kt: >
+      All regions of Claude's API share this model's limit. It's full, so it's full for each region.
+    opt_h9r5x7bq: >
+      The second model has a limit of its own, the bank has tested it, and the letters stay with
+      Anthropic. The app should move the letters over little by little, because a sudden jump can also
+      give a 429.
+    opt_q6m3j8vz: >
+      Amazon Bedrock has limits of its own, but it runs on Amazon's computers. So another company would
+      process the letters, and the bank doesn't allow that.
+    opt_x2g7t4pd: >
+      That's honest when every other way is closed. But here the second model is ready, and it can write
+      the letters today.
+  explanation_summary: >
+    Ask what the fallback has in common with the place that failed. All regions of Claude's API share
+    one limit, but this second model has its own. Then ask if your data may go there. Another platform
+    can mean another company.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#limits-by-model-and-tier"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-in-amazon-bedrock"
+      scope_constraint: standard

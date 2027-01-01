@@ -1,0 +1,55 @@
+asset_id: ccdvp_limit_quiz_2
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "Quiz 2: 600,000 subtitles"
+check_id: chk_ccdvp_limit_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_batch_limits
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  600,000 / 50,000 = 12 days, and there are 21. The queue limit (200,000 in the Start tier) counts
+  the rows of all batches. The docs say that high demand and the company's own volume can slow
+  processing down and that more rows may then expire. So the archive's own numbers are the best
+  guide, but no promise. 100,000 a day is the tempting wrong answer. Ask what happened to that
+  number last month.
+prompt_markdown: >
+  A film archive wants 600,000 subtitles translated in batches. It needs them in three weeks, and
+  its queue takes up to 200,000 rows. Last month, the archive sent 100,000 rows at once, and 15,000
+  of them expired. Then it sent 50,000 rows at once, and all of them were done after 20 hours. Which
+  plan has the best chance that every row is done in time on its first try?
+options:
+  - option_id: opt_v3r7n6tj
+    label: "50,000 rows a day, so that the job takes twelve days"
+  - option_id: opt_p8f5k2wc
+    label: "100,000 rows a day, so that the job takes six days"
+  - option_id: opt_z2m6g8ds
+    label: "200,000 rows a day, so that the job takes three days"
+  - option_id: opt_b5q9x4hy
+    label: "600,000 rows on the first day, cut into 600 small batches"
+server_only:
+  correct_option_ids:
+    - opt_v3r7n6tj
+  per_option_rationales:
+    opt_v3r7n6tj: "With 50,000 rows at once, everything was done within a day. Twelve days are enough, because the archive has three weeks."
+    opt_p8f5k2wc: "That's fast enough, but 100,000 rows at once were too many last month. Rows that expire need a second try."
+    opt_z2m6g8ds: "These rows fit into the queue. But that doesn't mean that they are done within 24 hours: 100,000 at once were already too many."
+    opt_b5q9x4hy: "All batches share one queue, and it takes 200,000 rows. However small you cut the batches, 600,000 rows don't fit."
+  explanation_summary: >
+    Plan two things: how many rows wait at the same time, and how many days the whole job needs. The
+    archive has a lot of time, so it can take the number that worked. That's no promise, because
+    the demand can change from day to day.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#batch-limitations"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#message-batches-api"
+      scope_constraint: standard

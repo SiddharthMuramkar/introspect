@@ -1,0 +1,53 @@
+asset_id: ccdvp_dead_quiz_2
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Quiz 2: The newspaper at night"
+check_id: chk_ccdvp_dead_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_count_real_calls
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  The SDK with default settings makes up to 3 attempts for each call in the code. So 2 runs
+  of the job make up to 6 requests.
+prompt_markdown: >-
+  A newspaper translates its articles at night. Each article is one job in a queue. The job
+  calls Claude once, through the SDK with its default settings. In an outage, the API should
+  get no more than 6 requests for one article. How many runs may the queue give one job at
+  most, with the first run included?
+options:
+  - option_id: opt_t6b2n9k4
+    label: "3 runs"
+  - option_id: opt_x4c9q7d2
+    label: "2 runs"
+  - option_id: opt_m8h5v3z7
+    label: "6 runs"
+  - option_id: opt_j2w7r5g8
+    label: "4 runs"
+server_only:
+  correct_option_ids:
+    - opt_x4c9q7d2
+  per_option_rationales:
+    opt_t6b2n9k4: >
+      3 runs can send 9 requests. The SDK makes two retries by default, and the first call
+      comes on top.
+    opt_x4c9q7d2: >
+      The first call and two retries make 3 attempts in each run. 2 runs x 3 attempts = 6
+      requests.
+    opt_m8h5v3z7: >
+      This leaves out the SDK. It sends a failed request again by itself, so 6 runs can send
+      18 requests.
+    opt_j2w7r5g8: >
+      4 runs and 2 retries make 6 only if you add them. But layers multiply: 4 runs x 3
+      attempts = 12 requests.
+  explanation_summary: >
+    Count attempts, not retries: two retries by default mean three attempts. Then multiply
+    by the runs of the queue. Here, 2 runs x 3 attempts = 6 requests.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

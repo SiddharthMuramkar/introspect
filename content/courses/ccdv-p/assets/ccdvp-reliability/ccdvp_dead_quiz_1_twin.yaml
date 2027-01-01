@@ -1,0 +1,61 @@
+asset_id: ccdvp_dead_quiz_1_twin
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Twin 1: Old weapons at the museum"
+check_id: chk_ccdvp_dead_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_path_per_cause
+twin_of_asset_id: ccdvp_dead_quiz_1
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: these replies end with stop_reason refusal, so a safety
+  check stopped them.
+prompt_markdown: >-
+  A museum's chat answers questions from visitors. Some harmless questions about old weapons
+  stop after a few words, even as the first question in a chat. The log shows status 200 and
+  `stop_reason: "refusal"` each time. What helps these visitors?
+options:
+  - option_id: opt_v8f2k6s4
+    label: "Shorten the history before each question"
+  - option_id: opt_c6m4h8w2
+    label: "Give Claude the tool or the data that it lacks"
+  - option_id: opt_p3j7t5x9
+    label: "Wait a little longer each time before a new attempt"
+  - option_id: opt_y9q5r3n7
+    label: "Send each of these questions to another model"
+server_only:
+  correct_option_ids:
+    - opt_y9q5r3n7
+  per_option_rationales:
+    opt_v8f2k6s4: >
+      This helps when the context window is full. Then the `stop_reason` is
+      `model_context_window_exceeded`. And a first question has no history.
+    opt_c6m4h8w2: >
+      This is right when Claude says no in its own words, with `end_turn`. Here, a safety
+      check stopped the reply, and a new tool doesn't change that.
+    opt_p3j7t5x9: >
+      Waiting helps when the service is busy. Here, it works, and the same model usually
+      refuses the same question again.
+    opt_y9q5r3n7: >
+      Each model has its own safety checks, so another one can often answer. Throw the few
+      words of the first reply away.
+  explanation_summary: >
+    A `refusal` comes from a safety check. Use nothing from that reply, also no tool call.
+    Then ask another model, or change the question. A polite no with `end_turn` needs a
+    better prompt or a tool.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback-responses"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback"
+      scope_constraint: standard

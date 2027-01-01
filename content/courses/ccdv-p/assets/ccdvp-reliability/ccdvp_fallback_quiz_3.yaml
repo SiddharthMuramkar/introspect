@@ -1,0 +1,65 @@
+asset_id: ccdvp_fallback_quiz_3
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Quiz 3: A Higher Bill at the Animal Clinic"
+check_id: chk_ccdvp_fallback_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_gateway_drops
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/llm-gateway-protocol"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is that `cache_control` never reaches Claude's API. Without the mark, nothing is
+  written to the cache and nothing is read from it, so all 9,000 tokens count as `input_tokens`. No
+  error tells the clinic. In each option, the three numbers add up to 9,000. Ask what happens to the
+  fixed text if nobody marks it.
+prompt_markdown: >-
+  An animal clinic's app calls Claude's API many times a minute. Each request has 9,000 tokens: first
+  8,000 of fixed text with a cache mark at the end, then 1,000 that change. Last week, Claude's API read
+  the fixed text from the cache. Now the requests go through a gateway. It passes on just the fields
+  that it knows, and `cache_control` isn't one of them. The answers are good, and no error appears. What
+  does `usage` show now for most requests?
+options:
+  - option_id: opt_j8b5s2tq
+    label: "1,000 input tokens, none written to the cache, 8,000 read from it"
+  - option_id: opt_z9f3m6dk
+    label: "200 input tokens, 800 written to the cache, 8,000 read from it"
+  - option_id: opt_r6h2y9xn
+    label: "1,000 input tokens, 8,000 written to the cache, none read from it"
+  - option_id: opt_k4v7p3cw
+    label: "9,000 input tokens, none written to the cache, none read from it"
+server_only:
+  correct_option_ids:
+    - opt_k4v7p3cw
+  per_option_rationales:
+    opt_j8b5s2tq: >
+      That was last week. But each request needs the mark, also to read a text that is already in the
+      cache.
+    opt_z9f3m6dk: >
+      That fits a chat that grows: the old part is read, and the newest part is written for the next
+      turn. Without a mark, neither happens.
+    opt_r6h2y9xn: >
+      That's what you see when the mark arrives and the fixed text isn't in the cache yet, for example
+      in the first request. Here the mark never arrives, so nothing is written.
+    opt_k4v7p3cw: >
+      The gateway drops the cache mark. Without it, Claude's API doesn't write or read the fixed text.
+      So the clinic pays the full input price for all 9,000 tokens.
+  explanation_summary: >
+    A gateway that drops a field can change the bill without an error. After each change in the
+    middle, compare the cache numbers in `usage`, and let the gateway pass on what it doesn't know.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/llm-gateway-protocol#beta-header-and-body-field-pairs"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/llm-gateway-protocol#forward-as-open-lists"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#cache-aware-itpm"
+      scope_constraint: standard

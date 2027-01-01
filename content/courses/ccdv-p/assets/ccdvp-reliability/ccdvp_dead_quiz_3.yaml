@@ -1,0 +1,53 @@
+asset_id: ccdvp_dead_quiz_3
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Quiz 3: The chat of a hotel group"
+check_id: chk_ccdvp_dead_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_circuit_breaker
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "aws/circuit-breaker"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is that each server counts alone. A circuit breaker is a switch that all
+  requests share.
+prompt_markdown: >-
+  A hotel group's chat runs on 20 servers. Each server has its own circuit breaker, which
+  opens after 5 failures in a row. Last night, Claude was down for ten minutes. The log
+  shows 100 calls with a 529 before the last of these breakers was open. Which change makes
+  this number much smaller?
+options:
+  - option_id: opt_h8r3w5b9
+    label: "Count the failures of all servers together"
+  - option_id: opt_s6p9f4k2
+    label: "Open it only after more failures in a row"
+  - option_id: opt_w9d5j6t4
+    label: "Leave refusals out of the count of failures"
+  - option_id: opt_c3v7n2x8
+    label: "Send one test call when it is half open"
+server_only:
+  correct_option_ids:
+    - opt_h8r3w5b9
+  per_option_rationales:
+    opt_h8r3w5b9: >
+      With one count for all, in a place such as a shared database, the first 5 failures
+      stop all 20 servers. Alone, each server has to find out for itself: 20 x 5 = 100.
+    opt_s6p9f4k2: >
+      This makes the number bigger. With 10 failures for each server, 200 calls fail. It
+      helps when one short error opens a breaker too early.
+    opt_w9d5j6t4: >
+      This helps when a breaker opens although Claude works. Here, each failure was a 529,
+      so the breakers were right to open.
+    opt_c3v7n2x8: >
+      This helps later, when a breaker tests if Claude is back. These 100 calls failed
+      before the breakers were open.
+  explanation_summary: >
+    A circuit breaker is a switch that all requests share. If each server counts alone, each
+    one has to run into the same outage before it stops.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "aws/circuit-breaker"
+      scope_constraint: standard
