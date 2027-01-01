@@ -62,6 +62,34 @@ function createMockFetcher(overrides?: Record<string, string>): CorpusFetcher {
 }
 
 describe('Pinecone Corpus Ingestion Pipeline & CLI (deterministic transport seams)', () => {
+  it('reads an approved outside page without an article from its own content element only (#275)', async () => {
+    const url =
+      'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html';
+    const entry = { ...CURATED_CORPUS_MANIFEST[1], kind: 'html_article' as const };
+    const fetchPage = (html: string, sourceUrl: string) =>
+      createHttpCorpusFetcher(async () => new Response(html)).fetchMarkdown({
+        ...entry,
+        sourceUrl,
+      });
+    const html = `
+      <div>Site menu</div>
+      <div class="a" id="main-col-body">
+        <h2 id="intent">Intent</h2>
+        <div><div>Nested text</div></div>
+        <script>const broken = "</div></div></div>";</script>
+        <p>Last line</p>
+      </div>
+      <div>Other pages</div>`;
+    expect(await fetchPage(html, url)).toBe('## Intent {#intent}\n\nNested text\n\nLast line');
+    // Without the element, or with two of them, the page has changed and nobody should trust it.
+    await expect(fetchPage('<article>Text</article>', url)).rejects.toThrow(/article body/);
+    await expect(fetchPage(html + html, url)).rejects.toThrow(/article body/);
+    // Every other page still needs its one article.
+    await expect(fetchPage(html, 'https://www.anthropic.com/research/bloom')).rejects.toThrow(
+      /article body/
+    );
+  });
+
   it('indexes only the official research article body and preserves published heading anchors', async () => {
     const entry = CURATED_CORPUS_MANIFEST.find(
       (doc) => doc.docSlug === 'anthropic-articles/effective-context-engineering'
