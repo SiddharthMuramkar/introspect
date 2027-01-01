@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -31,7 +31,7 @@ lessons: []
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
   # Position 1: ccdvp-forecast-the-bill
-  #forecast-the-bill# - lessons/ccdvp-cost-and-speed/ccdvp-forecast-the-bill.yaml
+  - lessons/ccdvp-cost-and-speed/ccdvp-forecast-the-bill.yaml
   # Position 2: ccdvp-share-limits-fairly
   #share-limits-fairly# - lessons/ccdvp-cost-and-speed/ccdvp-share-limits-fairly.yaml
   # Position 3: ccdvp-make-it-faster
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -72,16 +72,16 @@ widget_assets: []
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
   # Position 1: ccdvp-forecast-the-bill
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_s1_biggest_line.yaml
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_s2_bill_lab.yaml
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_s3_cascade_lab.yaml
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_s4_shared_cache.yaml
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_1.yaml
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_1_twin.yaml
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_2.yaml
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_2_twin.yaml
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_3.yaml
-  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_3_twin.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_s1_biggest_line.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_s2_bill_lab.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_s3_cascade_lab.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_s4_shared_cache.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_1.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_1_twin.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_2.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_2_twin.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_3.yaml
+  - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_3_twin.yaml
   # Position 2: ccdvp-share-limits-fairly
   #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_s1_queue_lab.yaml
   #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_s2_where_share_is_kept.yaml

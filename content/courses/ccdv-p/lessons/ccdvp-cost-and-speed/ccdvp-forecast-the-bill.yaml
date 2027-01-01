@@ -1,0 +1,234 @@
+lesson_id: ccdvp-forecast-the-bill
+topic_id: ccdvp-cost-and-speed
+title: "Cost at scale: the biggest line, a forecast, model cascades, shared caches and batches"
+learner_title: "Work out next month's bill before it comes"
+slug: ccdvp-forecast-the-bill
+display_order: 1
+is_lab: false
+learning_goal: >
+  Find the line that costs most across several apps, forecast a bill from measured tasks, decide
+  when a small model may try first, and decide who shares a cache and what moves to a batch.
+summary: >
+  A bill is the number of tasks times the cost of one finished task. Put growth, cache reads,
+  second tries and each saving into that sum before you build anything.
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/token-counting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cache-diagnostics"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_forecast_s1_biggest_line
+  - ccdvp_forecast_s2_bill_lab
+  - ccdvp_forecast_s3_cascade_lab
+  - ccdvp_forecast_s4_shared_cache
+
+quiz_asset_ids:
+  - ccdvp_forecast_quiz_1
+  - ccdvp_forecast_quiz_2
+  - ccdvp_forecast_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_biggest_line
+    title: "The biggest line across several apps, and the change to try first"
+    target_concept: >
+      Split the bill by app, model and kind of token. The cost report of the Usage and Cost
+      Analytics API groups cost by workspace, API key, model and token type, but it doesn't know the
+      tasks, so each app has to count them. The cost of one finished task, tries included, times
+      the number of tasks is the cost of the app. Shrink the biggest product first. Caching and
+      batches leave the answers as they are; a smaller model has to pass a test first.
+    exam_traps:
+      - "Starting with the most expensive single task, or with the app that runs most often, without multiplying"
+      - "Changing to a smaller model before a test shows that the answers stay good"
+    check_goal: "Learner multiplies cost per task by tasks for four apps, and picks the app and the change to try first."
+    asset_ids:
+      - ccdvp_forecast_s1_biggest_line
+    learner:
+      title: "Find the line that costs most"
+      explain: |
+        Your company runs several apps with Claude, and the bill is too high. Where do you start?
+
+        Split the bill by app, by model and by kind of token. Anthropic's cost report can do that if each app has its own workspace or API key. But it doesn't know what a task is in your app, so count the tasks yourself. Then multiply:
+
+        ```
+        cost of one finished task × tasks per month
+        ```
+
+        Remember that a finished task includes all its tries.
+
+        Shrink the biggest line first. A cache or a batch makes tokens cheaper, and the answers stay as they are. A smaller model can make more mistakes, so it has to pass your test first.
+      try_it: "Work out what each app costs per month. Then pick the change that the shop should try first."
+      opener: "Four apps share one bill. Which two numbers do you need for each app before you can compare them?"
+      starters:
+        - "How can I see the cost of each app in the cost report?"
+        - "How do I count the cost of a task that needed three tries?"
+        - "What should I do after the biggest line is smaller?"
+
+  - beat_id: beat_2_forecast_from_tasks
+    title: "A forecast from measured tasks and written assumptions"
+    target_concept: >
+      Cost modeling means: measure real tasks, price each kind of token, multiply by the expected
+      number of tasks, and write down the assumptions. Growth, the share of input read from the
+      cache, second tries and the token count of the model all multiply each other. With long
+      inputs, a lower cache share can move the sum more than growth. Claude 4.7 and later count
+      about 30% more tokens for the same text than earlier models, depending on the text, so
+      count again on the model you plan to use. A new model also has its own prices, and its answers
+      can need more tokens too.
+    exam_traps:
+      - "Multiplying this month's bill by the growth and leaving everything else as it is"
+      - "Using token counts from an older model to forecast the cost of a newer one"
+      - "Leaving second tries out of the cost of a finished task"
+    check_goal: "Learner finds the forecast that covers growth, fewer cache reads, second tries and the new token count."
+    asset_ids:
+      - ccdvp_forecast_s2_bill_lab
+    pinned_source_refs:
+      - "platform/token-counting#supported-models"
+    learner:
+      title: "Forecast from measured tasks"
+      explain: |
+        A forecast is a sum that you write before the bill comes. The exam calls this work **cost modeling**.
+
+        Measure some real tasks first. Their `usage` shows how many tokens of each kind they need. Work out what one task costs, then multiply:
+
+        ```
+        tasks × cost of one task = bill
+        ```
+
+        Next month won't be like this month, so write down what you assume. How many tasks will come? How much input is read from the cache? How many tasks need a second try?
+
+        A new model has its own prices. And Claude models since 4.7 count about 30% more tokens for the same text than older ones. The exact number depends on your text.
+      try_it: "Make a guess and click Run. Then change one setting at a time, and watch how much each line adds."
+      opener: "This month's bill is known, and next month will be different. What would you ask the shop before you write down a number?"
+      starters:
+        - "How many real tasks should I measure for a forecast?"
+        - "How do I count the tokens of my prompt on a new model?"
+        - "How do I explain an uncertain forecast to my boss?"
+
+  - beat_id: beat_3_cheap_model_first
+    title: "Model cascades and model routing, and when they pay"
+    target_concept: >
+      In a cascade, a small model tries first, a check looks at the result, and only failures go
+      to a bigger model. It pays when the small model is much cheaper, few first tries fail and the
+      check finds the failures: each failure costs two tries and twice the time, and each failure
+      that the check misses goes out to the customer. Routing sends each request to one fitting model from the start. Before
+      adding a second model, sweep effort on the first one, and consider re-running failures of
+      the same model at higher effort.
+    exam_traps:
+      - "Judging a cascade by its bill and not by the mistakes that its check misses"
+      - "Sending tasks through a cascade although almost every first try fails"
+      - "Adding a second model before testing lower effort on the first one"
+    check_goal: "Learner finds the small model, the check and the way for hard tickets that reach all three goals."
+    asset_ids:
+      - ccdvp_forecast_s3_cascade_lab
+    pinned_source_refs:
+      - "platform/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort"
+      - "platform/optimizing-for-cost-and-intelligence#combine-models"
+    learner:
+      title: "Let the small model try first"
+      explain: |
+        Two models can share one job.
+
+        In a **model cascade**, the small model tries first. Then a check looks at the result. If it finds a mistake, the big model does the task again. You pay for both tries, and the person waits twice.
+
+        With **model routing**, your code sorts the tasks first. Each task then goes straight to the model that fits it.
+
+        Three numbers decide if a cascade is worth it: how cheap the small model is, how often it's wrong, and how many of its mistakes the check finds.
+
+        Before you build either of them, test a lower effort on the model you have. That's one setting, not a second model.
+      try_it: "Make a guess and click Run. Then change one setting at a time until all three goals are reached."
+      opener: "A small model can try a ticket before the big one. What could go wrong, and who would notice it?"
+      starters:
+        - "What makes a good check in code?"
+        - "How does my code know which tickets are hard?"
+        - "How do I test a lower effort on my own tasks?"
+
+  - beat_id: beat_4_share_cache_and_batch
+    title: "Who can read a cache, how long it lives, and what a batch does to it"
+    target_concept: >
+      On the Claude API, Claude Platform on AWS and Microsoft Foundry, each workspace has its own
+      prompt cache, and a cache belongs to one model. On Amazon Bedrock and Google-managed
+      Claude, the organization shares it. One workspace per customer therefore means one cache
+      write per customer. The lifetime must be longer than the time between two requests. A batch
+      halves every token price, but its requests can run at the same time and in any order, so
+      cache reads are best effort. When reads drop, read the cache diagnostics before changing
+      the prompt.
+    exam_traps:
+      - "Giving each customer a workspace to see its cost, and paying for the same cache write again and again"
+      - "Expecting half the bill from a batch without checking the cache reads"
+      - "Searching the prompt for a change although diagnostics show that the requests match"
+    check_goal: "Learner decides who shares a cache, how long it lives and how to test a batch for a job with a long shared start."
+    asset_ids:
+      - ccdvp_forecast_s4_shared_cache
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#cache-storage-and-sharing"
+      - "platform/cache-diagnostics#cache-miss-reason-types"
+      - "platform/batch-processing#faq"
+    learner:
+      title: "Share the cache, and ask what can wait"
+      explain: |
+        A cache saves money when later requests read it. So ask first who can read it. On Claude's API, each workspace has its own cache, and so does each model.
+
+        Then ask who is waiting. The exam calls this choice **batch versus realtime**. In a batch, each token costs half, but the results can take up to 24 hours. The requests can run at the same time and in any order. So a request can start before the shared text is in the cache, and cache reads aren't certain.
+
+        If the reads drop, look at the cache diagnostics first. They compare a request with an earlier one and show where the two differ.
+      try_it: "Choose one answer for each of the three decisions. Then compare the sums of all three answers."
+      opener: "Thirty shops use the same app and the same long prompt. Who do you think can read the saved copy?"
+      starters:
+        - "How do I know what each customer costs in one workspace?"
+        - "Why do cache reads fail in a batch?"
+        - "Is the cache shared between workspaces on Amazon Bedrock?"
+
+checked_facts:
+  - id: count_again_on_the_new_model
+    wrong_belief: "The same text has the same number of tokens on each Claude model, so old token counts work for a forecast."
+    fact: "Claude 4.7 and later models count about 30% more tokens for the same text than earlier models, and the exact increase depends on the text, so count your prompts again on the model that you plan to use."
+    sources:
+      - "platform/token-counting#supported-models"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/token-counting#supported-models"
+    steps:
+      - beat_2_forecast_from_tasks
+  - id: second_try_needs_a_check
+    wrong_belief: "Letting a cheap setup try first always saves money."
+    fact: "Running tasks cheaply first and only the failures again needs a check that finds the failures, because mistakes that pass the check go out and each failed task takes the time of two runs, and Anthropic advises tuning the effort of one model before you add a second one."
+    sources:
+      - "platform/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort"
+      - "platform/optimizing-for-cost-and-intelligence#combine-models"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort"
+    steps:
+      - beat_3_cheap_model_first
+  - id: who_can_read_a_cache
+    wrong_belief: "All requests of a company can read the same cache, in each workspace, on each model and in each batch."
+    fact: "On the Claude API, Claude Platform on AWS and Microsoft Foundry each workspace has its own cache, a cache belongs to one model, and in a batch the cache reads are best effort because the requests can run at the same time and in any order."
+    sources:
+      - "platform/prompt-caching-overview#cache-storage-and-sharing"
+      - "platform/cache-diagnostics#cache-miss-reason-types"
+      - "platform/batch-processing#faq"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-storage-and-sharing"
+    steps:
+      - beat_4_share_cache_and_batch

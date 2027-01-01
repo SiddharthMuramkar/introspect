@@ -1,0 +1,58 @@
+asset_id: ccdvp_forecast_quiz_1
+lesson_id: ccdvp-forecast-the-bill
+widget_kind: concept_check
+title: "Quiz 1: Next month at the cinema"
+check_id: chk_ccdvp_forecast_quiz_1
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_2_forecast_from_tasks
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Two changes are planned: the name of the cinema comes first in the prompt, and a check in code
+  sends some answers back. Ask which number each change touches. The number of questions is a
+  tempting wrong choice, because it feels like the biggest risk. The input tokens are tempting
+  too, because the prompt gets a new first line.
+prompt_markdown: >
+  A cinema chain forecasts the cost of its chat for next month. It keeps its model and expects as
+  many questions as this month. Today, the prompt of all 60 cinemas starts with the same long
+  rules. From next month, it starts with the name of the cinema, and the rules follow. A new check
+  in code will also read each answer. If an answer names a film that isn't running, the app asks
+  Claude again. Which two numbers must the chain measure again before it can trust the forecast?
+  Choose two.
+options:
+  - option_id: opt_c9f5t3
+    label: "How many input tokens one question has"
+  - option_id: opt_h6b2w9
+    label: "How much of the input is read from the cache"
+  - option_id: opt_q3v8k5
+    label: "How many questions customers send in a month"
+  - option_id: opt_z4n7r1
+    label: "How many answers need a second try"
+server_only:
+  correct_option_ids:
+    - opt_h6b2w9
+    - opt_z4n7r1
+  per_option_rationales:
+    opt_c9f5t3: "The name adds a few words to a long prompt, and the same model counts tokens in the same way. So this number stays almost the same."
+    opt_h6b2w9: "A cache read needs the same text from the start. With the name first, each cinema needs its own saved copy of the rules. So more is written to the cache, and less is read."
+    opt_q3v8k5: "The chain expects the same number. It's an assumption, so write it down. But neither of the two changes touches it."
+    opt_z4n7r1: "The check will send some answers back, and each of these questions then costs two tries. Nobody knows yet how many."
+  explanation_summary: >
+    Ask for each planned change which number in the forecast it touches. The name at the start
+    changes the share from the cache, and the new check adds second tries. The other two numbers
+    can stay as they are.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#cache-storage-and-sharing"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+      scope_constraint: standard

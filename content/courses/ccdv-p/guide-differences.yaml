@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -25,20 +25,20 @@ differences: []
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
-  #forecast-the-bill# - id: ccdvp-diff-effort-before-cascade
-  #forecast-the-bill#   domain_id: ccdvp-d6
-  #forecast-the-bill#   exam_objective: ccdvp-cost-architecture-at-scale
-  #forecast-the-bill#   situation: "Adding a cheaper model"
-  #forecast-the-bill#   exam_guide_says: "Use model routing and cascades."
-  #forecast-the-bill#   today_says: "First test one model at lower effort, and re-run only failures at higher effort."
-  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
-  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
-  #forecast-the-bill#   beat_id: beat_3_cheap_model_first
-  #forecast-the-bill#   step_number: 3
-  #forecast-the-bill#   doc_title: "Optimizing for cost and intelligence"
-  #forecast-the-bill#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort
-  #forecast-the-bill#   doc_slug: platform/optimizing-for-cost-and-intelligence
-  #forecast-the-bill#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-effort-before-cascade
+    domain_id: ccdvp-d6
+    exam_objective: ccdvp-cost-architecture-at-scale
+    situation: "Adding a cheaper model"
+    exam_guide_says: "Use model routing and cascades."
+    today_says: "First test one model at lower effort, and re-run only failures at higher effort."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_3_cheap_model_first
+    step_number: 3
+    doc_title: "Optimizing for cost and intelligence"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort
+    doc_slug: platform/optimizing-for-cost-and-intelligence
+    checked_date: "2027-01-01"
 
   #share-limits-fairly# - id: ccdvp-diff-customer-budget-in-code
   #share-limits-fairly#   domain_id: ccdvp-d6
