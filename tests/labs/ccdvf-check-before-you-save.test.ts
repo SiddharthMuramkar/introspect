@@ -100,6 +100,18 @@ describe('ccdvf_check_parser_lab', () => {
     }
   });
 
+  it('treats reply 2 like reply 5 when the JSON stays in its sentence', () => {
+    const missed = runs.filter(
+      ({ values }) => values.extract_json === 'false' && values.catch_parse_error === 'true'
+    );
+    expect(missed).toHaveLength(4);
+    for (const { values, run } of missed) {
+      const savesEmpty = values.no_booking === 'save_empty';
+      expect(run.rows.chatty_json.text).toContain(savesEmpty ? 'saves an empty one' : 'asks the guest again');
+      expect(run.why.includes('replies 2 and 5')).toBe(savesEmpty);
+    }
+  });
+
   it('starts with nothing ticked, so reply 2 stops the job', () => {
     const start = runWith(lab, startSettings(lab.controls));
     expect(startSettings(lab.controls)).toEqual({
@@ -209,12 +221,13 @@ describe('ccdvf_check_schema_rules', () => {
     expect(check(changed((stars) => delete stars.enum)).passed).toBe(false);
   });
 
-  it('shows a finished form that holds the same rules, with a note on each deciding line', () => {
+  it('shows another finished form with the same kinds of rules, and a note on each deciding line', () => {
     const example = asset.finished_example!;
-    expect(JSON.parse(example.content)).toEqual(JSON.parse(reference));
+    expect(JSON.parse(example.content).name).not.toBe(JSON.parse(reference).name);
+    expect(example.content).not.toContain('[1, 2, 3, 4, 5]');
     const lines = example.content.split('\n');
     const noted = example.annotations.map((a) => lines[a.line - 1]);
-    ['"strict": true', '"enum": [1, 2, 3, 4, 5]', '"cat_condo"', '"maxLength": 60', '"additionalProperties": false'].forEach(
+    ['"strict": true', '"enum": [1, 2, 3]', '"nail_trim"', '"maxLength": 80', '"additionalProperties": false'].forEach(
       (text, i) => expect(noted[i]).toContain(text)
     );
   });

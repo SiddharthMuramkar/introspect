@@ -21,10 +21,11 @@ tutor_notes: >
   before the learner has run the lab. After a run, ask about one reply that failed: was the data
   missing, hard to find, or wrong? "3" as text is valid JSON, and so is a booking without a
   date, so only a check of the fields and their types can stop them. A question holds no booking,
-  so there is nothing to save.
+  so there is nothing to save. If the code doesn't take the JSON out of its sentence, it can't
+  tell reply 2 from reply 5: both look like a reply with no booking.
 lab:
   form: guess_and_run
-  goal: "Save every valid pet-hotel booking, stop bad types or missing dates from entering the database, and never crash the batch or write an empty booking."
+  goal: "Find the settings that handle all five replies safely."
   controls:
     - type: ticks
       id: parser
@@ -58,9 +59,12 @@ lab:
         - when: { extract_json: true }
           right: true
           text: "The JSON comes out of the sentence and is saved."
-        - when: { extract_json: false, catch_parse_error: true }
+        - when: { extract_json: false, catch_parse_error: true, no_booking: save_empty }
           right: false
-          text: "The error is caught, but a real booking is lost."
+          text: "The error is caught, but your code finds no booking, so it saves an empty one."
+        - when: { extract_json: false, catch_parse_error: true, no_booking: skip_and_ask }
+          right: false
+          text: "The error is caught, but your code finds no booking, so it asks the guest again."
         - when: { extract_json: false, catch_parse_error: false }
           right: false
           text: "The parser throws an error, and the whole job stops here."
@@ -135,13 +139,13 @@ lab:
       why: "Each safeguard stops a different problem: words around the JSON, no JSON at all, and JSON with bad or missing values. What is missing stays missing."
     - when: { extract_json: false, catch_parse_error: true, check_fields_types: false, no_booking: save_empty }
       line: "1 of 5 is handled safely."
-      why: "Nothing stops the job now. But it loses a real booking, saves two with bad data, and writes an empty one."
+      why: "Nothing stops the job now. But it saves two bookings with bad data, and it writes empty ones for replies 2 and 5. Reply 2 held a real booking."
     - when: { extract_json: false, catch_parse_error: true, check_fields_types: false, no_booking: skip_and_ask }
       line: "2 of 5 are handled safely."
       why: "Nothing stops the job now. But it loses a real booking, because polite words stand around the JSON, and it saves two with bad data."
     - when: { extract_json: false, catch_parse_error: true, check_fields_types: true, no_booking: save_empty }
       line: "3 of 5 are handled safely."
-      why: "The bad values are held back. But a real booking is still lost in its polite sentence, and a question still becomes an empty booking."
+      why: "The bad values are held back. But your code finds no booking in replies 2 and 5, so it writes an empty one for each. Reply 2 held a real booking."
     - when: { extract_json: false, catch_parse_error: true, check_fields_types: true, no_booking: skip_and_ask }
       line: "4 of 5 are handled safely."
       why: "One reply is still lost. It holds a real booking, but polite words stand around the JSON."
