@@ -26,7 +26,7 @@ tutor_notes: >
   schedule.
 lab:
   form: guess_and_run
-  goal: "It's 3 a.m. The ferry company's assistant tells guests that lost things are kept for 90 days, but the rule is 30. On Friday, the app got a new prompt and a new model. Jonas is on call. Change his card until all four rows are OK."
+  goal: "The assistant tells guests that lost things are kept for 90 days, but the rule is 30. On Friday, it got a new prompt and model. Jonas is on call. Change his card until all rows are OK."
   controls:
     - type: options
       id: stop_line
@@ -40,8 +40,8 @@ lab:
       label: "To go back to the version that worked"
       start: prompt_only
       options:
-        - { id: prompt_only, label: "Bring back the prompt from Thursday" }
-        - { id: prompt_and_model, label: "Bring back prompt and model from Thursday" }
+        - { id: prompt_only, label: "Bring back Thursday's prompt" }
+        - { id: prompt_and_model, label: "Bring back Thursday's prompt and model" }
     - type: options
       id: help_line
       label: "If Jonas is stuck"
