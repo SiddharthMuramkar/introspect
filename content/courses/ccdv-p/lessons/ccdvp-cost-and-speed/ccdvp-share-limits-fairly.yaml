@@ -36,6 +36,15 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/hosting"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/token-counting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
 
 out_of_scope_guardrails: []
 
@@ -122,9 +131,9 @@ teaching_beats:
         - **Multi-tenant quota:** a fixed share for each customer.
         - **Tenant isolation:** one customer's rush doesn't touch the others.
 
-        You can keep a share in two places. One is a **workspace**, a part of your organization. Say your organization can use 2,000,000 tokens in per minute, and you limit one workspace to 1,500,000. Then 500,000 stay free for the other workspaces. Such a limit can be lower than your organization's limit, never higher.
+        You can keep a share in two places. One is a **workspace**, a part of your organization. Say your organization can use 2,000,000 tokens in per minute, and you limit one workspace to 1,500,000. Then 500,000 stay free for the other workspaces. Such a limit can't give a workspace more than your organization has.
 
-        The other place is your own app. It sees each request before Claude does, so it can count and say no.
+        The other place is the code of your own app. Which one is better depends on your customers.
       try_it: "Read what happens to the translation service at noon. Pick the change that stops it and click **Check answer**."
       opener: "One small customer uses up the minute for all the others. What do you want to know about this service before you pick a change?"
       starters:
@@ -203,7 +212,7 @@ teaching_beats:
 
         - Your limits count **per minute**. Tokens that Claude reads from the cache don't count as tokens in.
         - How much you get depends on your usage tier. On the Start tier, Claude Sonnet 5.6 can take 2,000,000 tokens in per minute.
-        - A **ramp limit** stops usage that grows too fast. Each minute, you can go one step above your highest minute of the recent past. If you jump higher, you can get a 429, even below your other limits.
+        - A **ramp limit** stops usage that grows too fast. Each minute, you can go one step above your highest minute of the recent past. How big a step is depends on the model. If you jump higher, you can get a 429, even below your other limits.
         - You can ask for higher limits in the Claude Console.
       try_it: "Read the launch plan and do the sums. Then choose the two changes that it needs and click **Check answer**."
       opener: "The plan says that the launch needs just 10% of the limit. Would you go live with it on Monday?"

@@ -12,6 +12,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/rate-limits"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
 tutor_notes: >
   The customer and its costs are invented. Ten calls at a time, $0.50 and 5 minutes each, are $1 per
   minute. The report: $50 + 240 minutes x $1 = $290 when the data is 4 hours late. Counting after
@@ -22,7 +25,9 @@ tutor_notes: >
   the highest possible cost, a team can also reserve a high estimate from real calls, such as the
   cost that 95 of 100 calls stay below, and correct it quickly; then a long call can go slightly
   over. A high `max_tokens` doesn't use up Anthropic's limit for tokens out. It matters just for
-  the app's own reservation. Don't name the best choice before the learner picks one.
+  the app's own reservation. Thinking counts toward `max_tokens`. The input tokens that the app
+  counts before a call are an estimate, and web searches cost extra. Don't name the best choice
+  before the learner picks one.
 stages:
   - stage_id: stage_stop_in_time
     beat_id: beat_3_stop_at_budget
@@ -54,7 +59,7 @@ stages:
           **The customer stops just below $50.** Your code checks the total and adds the
           reservation in one step, so two calls can't take the same dollar. After each answer, the
           real cost from `usage` takes its place.
-        tradeoff_note: "Choose a `max_tokens` that fits each plan. If it's very high, a few calls reserve the whole budget, and normal jobs have to wait."
+        tradeoff_note: "If `max_tokens` is very high, for example to leave room for thinking, a few calls reserve the whole budget, and normal jobs have to wait. So choose a `max_tokens` that fits each plan, or reserve a high estimate from real calls."
         risk_level: low
         next_stage_id: stage_who_is_stopped
 
@@ -78,7 +83,8 @@ stages:
         label: "Lower the monthly spend limit of the organization to what is used today"
         consequence_markdown: >
           It stops the jobs, and all the rest too. When you reach a spend limit that you set
-          yourself, the API answers with a 400. All 5,000 customers get errors.
+          yourself, the API answers with a 400 (the cap of your usage tier gives a 429). All 5,000
+          customers get errors.
         tradeoff_note: "Useful as a last net under the whole company, with a much higher amount."
         risk_level: high
         next_stage_id: stage_what_it_sees
@@ -106,16 +112,16 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: warn_then_stop
-        label: "An e-mail at $40, shorter answers from $45, and a clear stop at $50"
+        label: "An e-mail at $40, a cheaper model from $45, and a clear stop at $50"
         consequence_markdown: >
-          The customer reads the e-mail, finds the bug and stops its jobs at $43. Without the
-          e-mail, shorter answers would make the last dollars last longer. And at $50, the page
-          would say what happened and who can raise the budget.
-        tradeoff_note: "You need a simpler mode that is good enough for a while."
+          The e-mail comes while $10 are left, so the customer can look for the bug. From $45, the
+          rest of the money lasts longer, and the page says why the model changed. At $50, it says
+          what happened and who can raise the budget.
+        tradeoff_note: "The cheaper model has to be good enough for a while."
         risk_level: low
         next_stage_id: null
       - choice_id: silent_switch
-        label: "Normal work up to $50, and then a smaller model without a message"
+        label: "Normal work up to $50, and then a cheaper model without a message"
         consequence_markdown: >
           The bill grows more slowly, but it grows past $50. And the customer wonders why the
           translations are worse today.

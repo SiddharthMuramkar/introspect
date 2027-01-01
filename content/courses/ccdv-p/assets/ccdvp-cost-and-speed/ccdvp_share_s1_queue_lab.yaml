@@ -34,15 +34,15 @@ lab:
       start: again
       options:
         - { id: again, label: "Send it again at once, up to 5 times" }
-        - { id: endless, label: "Put it in a queue that has no end" }
         - { id: capped, label: "Put it in a queue for 500. After that, answer \"full\"" }
+        - { id: endless, label: "Put it in a queue that has no end" }
     - type: options
       id: goes_first
       label: "Who goes first"
       start: arrival
       options:
-        - { id: arrival, label: "Whoever came first" }
         - { id: waiting, label: "People in the chat, in a line of their own" }
+        - { id: arrival, label: "Whoever came first" }
     - type: options
       id: share
       label: "A share for each customer"
@@ -62,7 +62,7 @@ lab:
       outcomes:
         - when: { above_limit: again, goes_first: arrival }
           right: false
-          text: "No answer. All 5 tries are over in two seconds, and the limit is full all that time."
+          text: "No answer. All 5 tries are over in two seconds, and other requests take each place that gets free."
         - when: { above_limit: again, goes_first: waiting }
           right: false
           text: "No answer. Without a queue there is no line, so nobody can go first. All 5 tries meet a full limit."
@@ -126,9 +126,12 @@ lab:
         - when: { above_limit: endless }
           right: false
           text: "More than 3,000 documents wait at 18:20. The queue takes them all, and nobody hears how long the line is."
-        - when: { above_limit: capped }
+        - when: { above_limit: capped, share: no_share }
           right: true
           text: "From 500 documents on, the sender hears \"full\". It knows that it has to slow down or come back later."
+        - when: { above_limit: capped, share: half }
+          right: true
+          text: "From 250 of its own documents on, the publisher hears \"full\". It knows that it has to slow down or come back later."
   results:
     - when: { above_limit: again, goes_first: arrival, share: no_share }
       line: "0 of 4 right."

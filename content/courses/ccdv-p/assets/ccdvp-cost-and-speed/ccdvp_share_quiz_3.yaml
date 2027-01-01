@@ -15,32 +15,31 @@ source_refs:
     ref_value: "platform/rate-limits"
     scope_constraint: standard
 tutor_notes: >
-  28 more calls of $0.50 were on their way when the total reached $200, so the school ended at
-  $214. The total knows about a call just after its answer. The usage report is the tempting wrong
-  answer: it shows each key apart, but hours later. Ask what the total knows while 30 calls
-  are running.
+  If the total gets its costs after each answer and shows $199, all 30 calls of $0.50 start, and the
+  school ends at $214. Two of them would fit. The usage report is a tempting wrong answer: it shows
+  each key apart, but hours later. Ask what each number knows while 30 calls are running, and whom
+  a spend limit stops.
 prompt_markdown: >
-  A homework app gives each school its own API key and a budget of $200 a month. When a lesson
-  begins, 30 students press the button in the same second. The app checks the school's total before
-  each call, and it adds the cost when the answer arrives. Last month, a school ended at $214.
-  Where should the app get the number that stops a school in time?
+  All the schools that use a homework app share one workspace. Each school has its own API key and a
+  budget of $200 a month. When a lesson begins, 30 students press the button in the same second.
+  Last month, a school ended at $214. What should the app use to stop a school at $200?
 options:
   - option_id: opt_k5w9t3
-    label: "From Anthropic's report on usage and cost, which shows the dollars for each key."
+    label: "Anthropic's cost report, with the real cost of each API key"
   - option_id: opt_p8d2v6
-    label: "From the same total, if the app checks it twice with a short break in between."
+    label: "A total in the app, with the real cost added after each answer"
   - option_id: opt_e3n7h4
-    label: "From a total that also holds the highest cost of each call that is on its way."
+    label: "A total in the app, with the highest cost added before each call"
   - option_id: opt_u6x4q8
-    label: "From the headers of each answer, which show how many tokens are left this minute."
+    label: "Anthropic's spend limit, with one amount for the whole workspace"
 server_only:
   correct_option_ids:
     - opt_e3n7h4
   per_option_rationales:
     opt_k5w9t3: "It shows what each key cost, but usually hours later: within 4 hours, and it can take up to 24. By then, the lesson is over and the money is spent."
-    opt_p8d2v6: "Both checks see the same old total, because the other calls are still running. Their cost is missing until their answers arrive."
-    opt_e3n7h4: "Each call reserves its highest cost before it leaves. So the 30 calls see each other, and the app refuses the one that doesn't fit. After the answer, the real cost takes the place of the reservation."
-    opt_u6x4q8: "These headers show the room in the limits per minute for the whole organization or workspace. They know nothing about one school's money."
+    opt_p8d2v6: "When 30 calls start in the same second, their costs aren't in this total yet. So all 30 start, also when there is money for just two of them."
+    opt_e3n7h4: "Each call adds its highest cost before it leaves. So the 30 calls see each other, and the app refuses those that don't fit. After the answer, the real cost takes the place of the highest one."
+    opt_u6x4q8: "All the schools share this workspace. At this amount, each call in it gets a 400, also the calls of schools that have money left."
   explanation_summary: >
     A stop needs a number that includes the calls on their way. So reserve before the call, and
     correct after the answer. A report is for looking back.
@@ -49,5 +48,5 @@ server_only:
       ref_value: "platform/usage-cost-analytics-api#data-freshness"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/rate-limits#response-headers"
+      ref_value: "platform/rate-limits#setting-your-own-spend-limit"
       scope_constraint: standard

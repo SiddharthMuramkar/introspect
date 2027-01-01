@@ -13,30 +13,30 @@ source_refs:
     ref_value: "platform/rate-limits"
     scope_constraint: standard
 tutor_notes: >
-  Flipped facts from the parent quiz: there is one customer, and people wait at the screen. So the
-  line for people who wait, the tempting wrong answer of the parent, is right here, and a share for
-  each customer separates nothing. Ask who waits, and whose work stands in front.
+  Flipped facts from the parent quiz: there is one customer, and people ask questions. So the rule
+  that puts questions first, the tempting wrong answer of the parent, is right here, and a share for
+  each customer separates nothing. Ask how many customers there are, and whose work stands in front.
 prompt_markdown: >
-  One law firm runs an app for its own lawyers. At 6 p.m., the app puts 8,000 old contracts into its
-  queue, first come, first served. The summaries are needed next week. The workers already use the
-  full limit. Some lawyers work late and ask the app a question. They look at the screen for 40
-  minutes until the answer comes. Which change helps them?
+  An app for contracts has one customer so far, a law firm. At 6 p.m., the firm uploads 8,000 old
+  contracts, and it needs the summaries next week. The app puts all its jobs into one queue, first
+  come, first served, and its workers send as fast as the limits allow. Some lawyers work late and
+  ask the app about a clause. The answer comes an hour later. Which new rule helps them?
 options:
   - option_id: opt_z4d7p3
-    label: "A share for each customer, so that a firm gets at most half of each minute."
+    label: "One customer gets at most half of the calls in each minute."
   - option_id: opt_g8w5j9
-    label: "Twice as many workers, so that more of the contracts leave for Claude in each minute."
+    label: "Each refused call waits as long as `retry-after` says."
   - option_id: opt_s2k6v4
-    label: "A bigger queue, with enough places for all the contracts and all the questions."
+    label: "The queue takes at most 20,000 files and then says \"full\"."
   - option_id: opt_n9f3y6
-    label: "A line of its own for people who wait at the screen, in front of all the contracts."
+    label: "A person's question goes ahead of all the uploaded files."
 server_only:
   correct_option_ids:
     - opt_n9f3y6
   per_option_rationales:
-    opt_z4d7p3: "There is one firm, so the contracts and the questions share the same half. The lawyers stand behind the contracts as before, and the queue gets twice as slow."
-    opt_g8w5j9: "The workers already use the full limit. More workers don't add room at Claude. They just get more 429s."
-    opt_s2k6v4: "The queue has room for all the contracts and questions. Its order is the problem: a question stands behind thousands of contracts."
+    opt_z4d7p3: "The firm is the only customer, so its contracts and its questions share the same half. The lawyers stand behind the contracts as before, and the queue gets twice as slow."
+    opt_g8w5j9: "A good rule for refused calls. But the workers stay within the limits, so hardly any call is refused. A question waits in the queue, behind thousands of contracts."
+    opt_s2k6v4: "8,000 contracts don't fill 20,000 places, so this rule changes nothing. A question gets the last place in the queue, as before."
     opt_n9f3y6: "A question then leaves before the next contract does. The contracts are done a few minutes later, and nobody needs them before next week."
   explanation_summary: >
     Ask who blocks whom. Here, work that can wait blocks people who can't. So the order has to
@@ -44,4 +44,7 @@ server_only:
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/rate-limits#about-rate-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#response-headers"
       scope_constraint: standard

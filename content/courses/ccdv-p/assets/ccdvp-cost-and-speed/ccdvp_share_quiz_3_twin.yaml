@@ -17,31 +17,30 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Flipped facts from the parent quiz: nobody has to be stopped, and the numbers are needed days
-  later. So the report, the tempting wrong answer of the parent, is right here. The apps can't be
+  later. So the report, a tempting wrong answer of the parent, is right here. The apps can't be
   changed, which rules out a total in their code. Ask what the numbers are for and when they are
   needed.
 prompt_markdown: >
-  A city runs six apps on the Claude API, each one with its own key. On the fifth day of each month,
-  the finance office wants to know what each app cost in the month before. There is no budget, so
-  nobody has to be stopped. The companies that built the apps don't want to change them. Where
-  should the office get its numbers?
+  A city runs six apps on the Claude API, each one with its own API key. Six different companies
+  built them and don't want to change them. On the fifth day of each month, the finance office wants
+  to know what each app cost in the month before. What should the office use?
 options:
   - option_id: opt_w7j3s9
-    label: "From a total that also holds the highest cost of each call that is on its way."
+    label: "A total in the app, with the highest cost added before each call"
   - option_id: opt_a4r8m2
-    label: "From the headers of each answer, which show how many tokens are left this minute."
+    label: "Anthropic's spend limit, with one amount for the whole workspace"
   - option_id: opt_f9y5k6
-    label: "From the total on the monthly bill, divided by the number of the apps."
+    label: "A total in the app, with the real cost added after each answer"
   - option_id: opt_q2v6c7
-    label: "From Anthropic's report on usage and cost, which shows the dollars for each key."
+    label: "Anthropic's cost report, with the real cost of each API key"
 server_only:
   correct_option_ids:
     - opt_q2v6c7
   per_option_rationales:
-    opt_w7j3s9: "Such a total needs new code in six apps. It's built to stop somebody in time, and here nobody has to be stopped."
-    opt_a4r8m2: "These headers show the room in the limits per minute. They don't show dollars, and the apps would have to save them."
-    opt_f9y5k6: "That gives six times the same number. An app with many users then looks as cheap as an app that hardly anybody opens."
-    opt_q2v6c7: "The report can show the cost of each API key, and no app has to change. Its data can be up to 24 hours late, which doesn't matter on the fifth day."
+    opt_w7j3s9: "This total needs new code in all six apps. It's built to stop somebody in time. For a look back, the office needs the real cost and not the highest one."
+    opt_a4r8m2: "A spend limit stops calls at an amount. It doesn't show what each of the six apps cost."
+    opt_f9y5k6: "This total needs new code in all six apps, and the companies don't want to change them. Anthropic has the real cost of each key already."
+    opt_q2v6c7: "The report can show the cost of each API key, and no app has to change. Its data can be up to 24 hours late, which doesn't matter on the fifth day. A number can still change later, so the office should note the day."
   explanation_summary: >
     To look back, a report that is a few hours late is good enough and needs no code in the apps.
     To stop somebody in time, it comes too late.
@@ -51,4 +50,7 @@ server_only:
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/usage-cost-analytics-api#cost-endpoint"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#setting-your-own-spend-limit"
       scope_constraint: standard

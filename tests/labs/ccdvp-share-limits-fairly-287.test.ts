@@ -70,6 +70,7 @@ function evening({ above_limit, goes_first, share }: Settings) {
   let unsent = 0; // documents that the publisher's program still holds back
   let publisherDone = 0;
   let peak = 0;
+  let publisherPeak = 0; // from here on, the publisher hears "full"
   const count = (test: (job: Job) => boolean) => queue.filter(test).length;
   const result: {
     chat?: number;
@@ -113,6 +114,10 @@ function evening({ above_limit, goes_first, share }: Settings) {
     if (minute < LAST_UPLOAD) unsent += 200;
     upload();
     peak = Math.max(peak, queue.length);
+    publisherPeak = Math.max(
+      publisherPeak,
+      count((job) => job === "publisher"),
+    );
 
     const room = {
       publisher: half ? PER_MINUTE / 2 : PER_MINUTE,
@@ -136,7 +141,7 @@ function evening({ above_limit, goes_first, share }: Settings) {
     upload();
     if (publisherDone === 4_000) result.publisher = minute + 1;
   }
-  return { ...result, peak };
+  return { ...result, peak, publisherPeak };
 }
 
 describe("Keep one customer from using everyone's share: QA dry runs", () => {
@@ -219,7 +224,12 @@ describe("Step 1: one evening rush (12 combinations)", () => {
 
       if (settings.above_limit === "endless")
         expect(played.peak).toBeGreaterThan(3_000);
-      else expect(played.peak).toBeLessThanOrEqual(QUEUE_MAX);
+      else {
+        expect(played.peak).toBeLessThanOrEqual(QUEUE_MAX);
+        expect(rows.warning.text).toMatch(
+          new RegExp(`^From ${played.publisherPeak} .*"full"`),
+        );
+      }
     },
   );
 
@@ -299,6 +309,8 @@ describe("Step 4: the launch plan", () => {
     const counted = 10_000 - 8_000;
     expect(((144_000 / 1_440) * counted) / limit).toBe(0.1);
     expect((1_200 * counted) / limit).toBe(1.2);
+    // The tempting plan, "five times the average minute", isn't even half of the first minute.
+    expect(5 * (144_000 / 1_440) * counted).toBe(1_000_000);
     const { server_only: server } = readAsset(LAUNCH) as unknown as {
       server_only: {
         correct_option_ids: string[];
@@ -310,4 +322,30 @@ describe("Step 4: the launch plan", () => {
       /2,400,000.*2,000,000.*120%.*10%/,
     );
   });
+});
+
+describe("The quiz", () => {
+  it.each([1, 2, 3])(
+    "quiz %i and its twin have the same four options and another right answer",
+    (number) => {
+      type Check = {
+        options: { option_id: string; label: string }[];
+        server_only: { correct_option_ids: string[] };
+      };
+      const read = (assetId: string) => {
+        const check = readAsset(assetId) as unknown as Check;
+        return {
+          labels: check.options.map(({ label }) => label).sort(),
+          right: check.options.find(
+            ({ option_id }) =>
+              option_id === check.server_only.correct_option_ids[0],
+          )!.label,
+        };
+      };
+      const quiz = read(`ccdvp_share_quiz_${number}`);
+      const twin = read(`ccdvp_share_quiz_${number}_twin`);
+      expect(twin.labels).toEqual(quiz.labels);
+      expect(twin.right).not.toBe(quiz.right);
+    },
+  );
 });

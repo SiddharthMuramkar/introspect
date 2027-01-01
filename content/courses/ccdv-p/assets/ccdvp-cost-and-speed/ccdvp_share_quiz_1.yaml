@@ -12,35 +12,39 @@ source_refs:
     ref_value: "platform/rate-limits"
     scope_constraint: standard
 tutor_notes: >
-  Nobody waits at the screen, so an order with people first changes nothing. The one big customer
-  is the problem, and a share solves it. The separate line for people who wait is the tempting
-  wrong answer. Ask who stands in front of the small studios, and if anybody waits at a screen.
+  One big customer fills the queue, and a share solves it. There are only uploaded files, so the
+  rule that puts questions first changes nothing. That rule is the tempting wrong answer. The
+  maximum is exactly as big as the station's upload, so the station alone fills it. Ask who stands
+  in front of the small studios, and what kind of work is in this queue.
 prompt_markdown: >
-  A subtitle service puts all its jobs into one queue, first come, first served. The workers
-  already use the full limit. On Friday at noon, a TV station sends 20,000 videos. Small studios
-  send a few videos each during the afternoon and need them on Saturday morning. Nobody waits at
-  the screen for a result. The small studios get their videos on Sunday. Which change helps them?
+  A subtitle service puts all its jobs into one queue, first come, first served. Its workers send as
+  fast as the limits allow. On Friday at noon, a TV station uploads 20,000 videos. Small studios
+  upload a few videos each during the afternoon and need them on Saturday morning. They get them on
+  Sunday. Which new rule helps the small studios?
 options:
   - option_id: opt_q6n2w8
-    label: "A line of its own for people who wait at the screen, in front of all the videos."
+    label: "A person's question goes ahead of all the uploaded files."
   - option_id: opt_b9x4k7
-    label: "A share for each customer, so that the station gets at most half of each minute."
+    label: "One customer gets at most half of the calls in each minute."
   - option_id: opt_m3r8t5
-    label: "Twice as many workers, so that more of the videos leave for Claude in each minute."
+    label: "Each refused call waits as long as `retry-after` says."
   - option_id: opt_v7c5h2
-    label: "A bigger queue, with enough places for the videos of all the customers."
+    label: "The queue takes at most 20,000 files and then says \"full\"."
 server_only:
   correct_option_ids:
     - opt_b9x4k7
   per_option_rationales:
-    opt_q6n2w8: "Nobody waits at the screen, so this line stays empty. Among the videos, the 20,000 of the station are in front."
-    opt_b9x4k7: "The station can then fill just half of each minute. The other half is free for the small studios, so their few videos are done long before Saturday morning."
-    opt_m3r8t5: "The workers already use the full limit. More workers don't add room at Claude. They just get more 429s."
-    opt_v7c5h2: "The queue has room for all the videos. Its order is the problem: the small studios stand behind 20,000 others."
+    opt_q6n2w8: "There are only uploaded videos here, and nobody asks a question. So the 20,000 videos of the station stay in front."
+    opt_b9x4k7: "The station can then use just half of each minute. The other half is free for the small studios, so their few videos are done long before Saturday morning."
+    opt_m3r8t5: "A good rule for refused calls. But the workers stay within the limits, so hardly any call is refused. The videos of the studios wait in the queue, behind those of the station."
+    opt_v7c5h2: "The station alone fills all 20,000 places. A studio then hears \"full\", or it gets a free place at the end and waits until Sunday as before."
   explanation_summary: >
     Ask who blocks whom. Here, one customer blocks other customers, so each customer needs a share.
-    An order with people first helps when somebody waits for an answer, and here nobody does.
+    An order with questions first helps when a person waits behind files, and here nobody does.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/rate-limits#about-rate-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#response-headers"
       scope_constraint: standard

@@ -18,9 +18,10 @@ source_refs:
 tutor_notes: >
   The launch is invented. The limit is real: 2,000,000 tokens in per minute for Claude Sonnet 5.6 on
   the Start tier. The sums: 144,000 requests / 1,440 minutes = 100 per minute, and 100 x 2,000 new
-  tokens = 200,000, or 10% of the limit. The first minute: 1,200 x 2,000 = 2,400,000, or 120%. With
-  all tokens, the average is 100 x 10,000 = 1,000,000. The limit for requests (4,000 per minute)
-  has room. Both right answers are needed. Before the learner answers, ask in which minute the
+  tokens = 200,000, or 10% of the limit. The first minute: 1,200 x 2,000 = 2,400,000, or 120%. Five
+  times the average is 1,000,000, or 50%. The limit for requests (4,000 per minute) has room. The
+  size of a step of the ramp limit varies by model and can change, and the error message usually
+  states it. Both right answers are needed. Before the learner answers, ask in which minute the
   customers arrive and which tokens count. Don't do the sum for them. The form for higher limits on
   Claude Platform on AWS asks for the peak per minute without cache reads, and not for daily totals.
 prompt_markdown: >
@@ -31,26 +32,29 @@ prompt_markdown: >
   first minute. Which two changes does the plan need?
 options:
   - option_id: opt_w4n8k2
-    label: "Plan for all the tokens of the day, also those from the cache, divided by 1,440 minutes."
+    label: "Plan for five times the average minute, so that a rush at 9:00 fits in too."
   - option_id: opt_c7t3v9
-    label: "Plan for the tokens at 9:00 that don't come from the cache, with some extra room."
+    label: "Plan for the tokens at 9:00 that don't come from the cache, and some more."
   - option_id: opt_f5z9m4
     label: "Create a new API key for the country, so that it starts with a full limit."
   - option_id: opt_p2h6x8
-    label: "Ask for higher limits this week, and let the offices in one group after the other on Monday."
+    label: "Ask for higher limits now, and let the offices in group by group on Monday."
 server_only:
   correct_option_ids:
     - opt_c7t3v9
     - opt_p2h6x8
   per_option_rationales:
-    opt_w4n8k2: "An average mixes the quiet night with 9:00, so it can't show the first minute. This sum also counts the 8,000 tokens from the cache, which your limit doesn't count."
-    opt_c7t3v9: "Right: 1,200 requests with 2,000 new tokens each are 2,400,000 tokens in one minute. The limit is 2,000,000, so the plan needs 120% of it, not 10%. The extra room is for your other customers, and for a launch that goes better than planned."
+    opt_w4n8k2: "Five times 200,000 tokens are 1,000,000, and the first minute needs more than twice as many. An average mixes the quiet night with 9:00, so it can't show how big the rush is."
+    opt_c7t3v9: "Right: 1,200 requests with 2,000 new tokens each are 2,400,000 tokens in one minute. The limit is 2,000,000, so the plan needs 120% of it, not 10%. The extra room is for your other customers and for bursts, because the API can also apply a limit per minute to a shorter time."
     opt_f5z9m4: "Limits belong to the organization. The new key uses the same 2,000,000 tokens as all the others."
-    opt_p2h6x8: "Right: after the first 429, customers are already waiting. And higher limits alone aren't enough, because a sudden jump can meet the ramp limit. Group by group, the usage grows step by step."
+    opt_p2h6x8: "Right: after the first 429, customers are already waiting. Higher limits alone aren't enough, because a sudden jump can meet the ramp limit. And groups alone aren't enough: when all the offices are in, 9:00 needs more than today's limit."
   explanation_summary: >
     Compare the busiest minute with the limit, not the average of the day, and count just what the
     limit counts. Then make the room before the launch and grow into it step by step.
   grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#about-rate-limits"
+      scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/rate-limits#cache-aware-itpm"
       scope_constraint: standard
