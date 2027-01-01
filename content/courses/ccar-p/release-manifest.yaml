@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -25,7 +25,7 @@ lessons: []
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
   # Position 2: ccarp-pick-a-way-to-search
-  #pick-a-way-to-search# - lessons/ccarp-search-and-uptime/ccarp-pick-a-way-to-search.yaml
+  - lessons/ccarp-search-and-uptime/ccarp-pick-a-way-to-search.yaml
   # Position 4: ccarp-stop-retries-piling-up
   #stop-retries-piling-up# - lessons/ccarp-search-and-uptime/ccarp-stop-retries-piling-up.yaml
   # Position 5: ccarp-notice-a-hidden-failure
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -66,16 +66,16 @@ widget_assets: []
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
   # ccarp-pick-a-way-to-search
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_index_design.yaml
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_rank_or_load.yaml
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_repair_lab.yaml
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_degrade.yaml
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_quiz_1.yaml
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_quiz_2.yaml
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_quiz_3.yaml
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_quiz_1_twin.yaml
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_quiz_2_twin.yaml
-  #pick-a-way-to-search# - assets/ccarp-search-and-uptime/ccarp_search_quiz_3_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_index_design.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_rank_or_load.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_repair_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_degrade.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_1.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_2.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_3.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_1_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_2_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_3_twin.yaml
   # ccarp-stop-retries-piling-up
   #stop-retries-piling-up# - assets/ccarp-search-and-uptime/ccarp_retries_which_limit.yaml
   #stop-retries-piling-up# - assets/ccarp-search-and-uptime/ccarp_retries_ease_limit_lab.yaml

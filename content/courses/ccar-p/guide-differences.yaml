@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -19,20 +19,20 @@ differences: []
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
-  #pick-a-way-to-search# - id: ccarp-diff-search-for-tools
-  #pick-a-way-to-search#   domain_id: ccarp-d3
-  #pick-a-way-to-search#   exam_objective: ccarp-progressive-discovery-vs-monolithic-context-loading
-  #pick-a-way-to-search#   situation: "Loading many tools"
-  #pick-a-way-to-search#   exam_guide_says: "You choose between progressive discovery and loading everything."
-  #pick-a-way-to-search#   today_says: "The Agent SDK searches for tools by default, so only a short list loads first."
-  #pick-a-way-to-search#   lesson_id: ccarp-pick-a-way-to-search
-  #pick-a-way-to-search#   lesson_title: "Choose how Claude finds the right page"
-  #pick-a-way-to-search#   beat_id: beat_2_rank_follow_or_load
-  #pick-a-way-to-search#   step_number: 2
-  #pick-a-way-to-search#   doc_title: "Scale to many tools with tool search"
-  #pick-a-way-to-search#   doc_url: https://code.claude.com/docs/en/agent-sdk/tool-search
-  #pick-a-way-to-search#   doc_slug: agent-sdk/tool-search
-  #pick-a-way-to-search#   checked_date: "2027-01-01"
+  - id: ccarp-diff-search-for-tools
+    domain_id: ccarp-d3
+    exam_objective: ccarp-progressive-discovery-vs-monolithic-context-loading
+    situation: "Loading many tools"
+    exam_guide_says: "You choose between progressive discovery and loading everything."
+    today_says: "The Agent SDK searches for tools by default, so only a short list loads first."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_2_rank_follow_or_load
+    step_number: 2
+    doc_title: "Scale to many tools with tool search"
+    doc_url: https://code.claude.com/docs/en/agent-sdk/tool-search
+    doc_slug: agent-sdk/tool-search
+    checked_date: "2027-01-01"
 
   #stop-retries-piling-up# - id: ccarp-diff-spend-cap-429
   #stop-retries-piling-up#   domain_id: ccarp-d3

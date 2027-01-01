@@ -1,0 +1,59 @@
+asset_id: ccarp_search_quiz_3_twin
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: concept_check
+title: "Twin 3: A Sewing Machine After the Winter"
+check_id: chk_ccarp_search_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_degrade_safely
+twin_of_asset_id: ccarp_search_quiz_3
+task_statement_ids:
+  - ccarp-retrieval-architecture-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: this question has no code in it, and the part that still works has
+  found the answer. Ask what the customer would lose if the app said no.
+prompt_markdown: >-
+  A shop sells parts for sewing machines. Its BM25 search is down for an hour, but the meaning search
+  works. A customer asks, "How do I clean my machine after the winter?" The meaning search returns 20
+  chunks, and the first three explain the cleaning step by step. What should the app do?
+options:
+  - option_id: opt_m7r4b9t2
+    label: "Pause the whole chat for an hour, and log that BM25 is down"
+  - option_id: opt_w5h8k3x6
+    label: "Say that it can't look this up at the moment, and log that BM25 is down"
+  - option_id: opt_d3q6v7n4
+    label: "Let Claude answer from these 20 chunks, and log that BM25 is down"
+  - option_id: opt_j8z2c5p9
+    label: "Say that the shop has nothing on this, and log that the search came back without a match"
+server_only:
+  correct_option_ids:
+    - opt_d3q6v7n4
+  per_option_rationales:
+    opt_m7r4b9t2: >-
+      The customer's answer is already there. Waiting for a part that this question doesn't need helps
+      nobody.
+    opt_w5h8k3x6: >-
+      This isn't true. The app has looked it up, and the steps are in the first three chunks.
+    opt_d3q6v7n4: >-
+      The question is in normal words, and the meaning search found the steps in the shop's own pages.
+      The log still tells the team that BM25 is down.
+    opt_j8z2c5p9: >-
+      The search did find a match. And the log would hide the real problem, so nobody would repair
+      BM25.
+  explanation_summary: >-
+    Ask if the parts that still work can answer this question from your own documents. Here they can,
+    so the app goes on without BM25 and logs that it's down. For a question with an exact code, it
+    would have to say that it can't look it up at the moment.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+      scope_constraint: standard

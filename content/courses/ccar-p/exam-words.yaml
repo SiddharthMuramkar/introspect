@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -19,14 +19,14 @@ entries: []
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
-  #pick-a-way-to-search# - id: ccarp-word-agentic-search
-  #pick-a-way-to-search#   word: "agentic search"
-  #pick-a-way-to-search#   plain_sentence: "Claude calls search tools itself and decides what to look up next."
-  #pick-a-way-to-search#   lesson_id: ccarp-pick-a-way-to-search
-  #pick-a-way-to-search#   lesson_title: "Choose how Claude finds the right page"
-  #pick-a-way-to-search#   beat_id: beat_2_rank_follow_or_load
-  #pick-a-way-to-search#   step_number: 2
-  #pick-a-way-to-search#   doc_url: https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
+  - id: ccarp-word-agentic-search
+    word: "agentic search"
+    plain_sentence: "Claude calls search tools itself and decides what to look up next."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_2_rank_follow_or_load
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
 
   #notice-a-hidden-failure# - id: ccarp-word-alert
   #notice-a-hidden-failure#   word: "alert"
@@ -37,14 +37,14 @@ entries: []
   #notice-a-hidden-failure#   step_number: 3
   #notice-a-hidden-failure#   doc_url: https://code.claude.com/docs/en/monitoring-usage
 
-  #pick-a-way-to-search# - id: ccarp-word-bm25
-  #pick-a-way-to-search#   word: "BM25"
-  #pick-a-way-to-search#   plain_sentence: "Exact-word lexical search that catches part numbers, IDs, and literal terms."
-  #pick-a-way-to-search#   lesson_id: ccarp-pick-a-way-to-search
-  #pick-a-way-to-search#   lesson_title: "Choose how Claude finds the right page"
-  #pick-a-way-to-search#   beat_id: beat_1_index_meaning_and_words
-  #pick-a-way-to-search#   step_number: 1
-  #pick-a-way-to-search#   doc_url: https://www.anthropic.com/research/contextual-retrieval
+  - id: ccarp-word-bm25
+    word: "BM25"
+    plain_sentence: "Exact-word lexical search that catches part numbers, IDs, and literal terms."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_1_index_meaning_and_words
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
 
   #stop-retries-piling-up# - id: ccarp-word-circuit-breaker
   #stop-retries-piling-up#   word: "circuit breaker"
@@ -55,23 +55,23 @@ entries: []
   #stop-retries-piling-up#   step_number: 3
   #stop-retries-piling-up#   doc_url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html
 
-  #pick-a-way-to-search# - id: ccarp-word-contextual-retrieval
-  #pick-a-way-to-search#   word: "contextual retrieval"
-  #pick-a-way-to-search#   plain_sentence: "Prepending a short source note to each chunk at index time so passages keep their context."
-  #pick-a-way-to-search#   lesson_id: ccarp-pick-a-way-to-search
-  #pick-a-way-to-search#   lesson_title: "Choose how Claude finds the right page"
-  #pick-a-way-to-search#   beat_id: beat_1_index_meaning_and_words
-  #pick-a-way-to-search#   step_number: 1
-  #pick-a-way-to-search#   doc_url: https://www.anthropic.com/research/contextual-retrieval
+  - id: ccarp-word-contextual-retrieval
+    word: "contextual retrieval"
+    plain_sentence: "Prepending a short source note to each chunk at index time so passages keep their context."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_1_index_meaning_and_words
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
 
-  #pick-a-way-to-search# - id: ccarp-word-fallback
-  #pick-a-way-to-search#   word: "fallback"
-  #pick-a-way-to-search#   plain_sentence: "What the app does when a retrieval stage fails or returns nothing."
-  #pick-a-way-to-search#   lesson_id: ccarp-pick-a-way-to-search
-  #pick-a-way-to-search#   lesson_title: "Choose how Claude finds the right page"
-  #pick-a-way-to-search#   beat_id: beat_4_degrade_safely
-  #pick-a-way-to-search#   step_number: 4
-  #pick-a-way-to-search#   doc_url: https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide
+  - id: ccarp-word-fallback
+    word: "fallback"
+    plain_sentence: "What the app does when a retrieval stage fails or returns nothing."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_4_degrade_safely
+    step_number: 4
+    doc_url: https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide
 
   #stop-retries-piling-up# - id: ccarp-word-idempotency-key
   #stop-retries-piling-up#   word: "idempotency key"
@@ -100,23 +100,23 @@ entries: []
   #stop-retries-piling-up#   step_number: 3
   #stop-retries-piling-up#   doc_url: https://platform.claude.com/docs/en/managed-agents/webhooks
 
-  #pick-a-way-to-search# - id: ccarp-word-progressive-discovery
-  #pick-a-way-to-search#   word: "progressive discovery"
-  #pick-a-way-to-search#   plain_sentence: "Showing a short index or list first and loading full details only when needed."
-  #pick-a-way-to-search#   lesson_id: ccarp-pick-a-way-to-search
-  #pick-a-way-to-search#   lesson_title: "Choose how Claude finds the right page"
-  #pick-a-way-to-search#   beat_id: beat_2_rank_follow_or_load
-  #pick-a-way-to-search#   step_number: 2
-  #pick-a-way-to-search#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices
+  - id: ccarp-word-progressive-discovery
+    word: "progressive discovery"
+    plain_sentence: "Showing a short index or list first and loading full details only when needed."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_2_rank_follow_or_load
+    step_number: 2
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices
 
-  #pick-a-way-to-search# - id: ccarp-word-rag-pipeline
-  #pick-a-way-to-search#   word: "RAG pipeline"
-  #pick-a-way-to-search#   plain_sentence: "Code searches an index first and passes the retrieved passages to Claude."
-  #pick-a-way-to-search#   lesson_id: ccarp-pick-a-way-to-search
-  #pick-a-way-to-search#   lesson_title: "Choose how Claude finds the right page"
-  #pick-a-way-to-search#   beat_id: beat_1_index_meaning_and_words
-  #pick-a-way-to-search#   step_number: 1
-  #pick-a-way-to-search#   doc_url: https://www.anthropic.com/research/contextual-retrieval
+  - id: ccarp-word-rag-pipeline
+    word: "RAG pipeline"
+    plain_sentence: "Code searches an index first and passes the retrieved passages to Claude."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_1_index_meaning_and_words
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
 
   #stop-retries-piling-up# - id: ccarp-word-rate-limit
   #stop-retries-piling-up#   word: "rate limit"
@@ -127,14 +127,14 @@ entries: []
   #stop-retries-piling-up#   step_number: 1
   #stop-retries-piling-up#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
 
-  #pick-a-way-to-search# - id: ccarp-word-reranking
-  #pick-a-way-to-search#   word: "reranking"
-  #pick-a-way-to-search#   plain_sentence: "Fetching a wider candidate pool and using a second model to reorder the best hits."
-  #pick-a-way-to-search#   lesson_id: ccarp-pick-a-way-to-search
-  #pick-a-way-to-search#   lesson_title: "Choose how Claude finds the right page"
-  #pick-a-way-to-search#   beat_id: beat_2_rank_follow_or_load
-  #pick-a-way-to-search#   step_number: 2
-  #pick-a-way-to-search#   doc_url: https://www.anthropic.com/research/contextual-retrieval
+  - id: ccarp-word-reranking
+    word: "reranking"
+    plain_sentence: "Fetching a wider candidate pool and using a second model to reorder the best hits."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_2_rank_follow_or_load
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
 
   #notice-a-hidden-failure# - id: ccarp-word-span
   #notice-a-hidden-failure#   word: "span"
