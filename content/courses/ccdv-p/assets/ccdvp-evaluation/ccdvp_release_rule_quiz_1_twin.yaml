@@ -1,0 +1,48 @@
+asset_id: ccdvp_release_rule_quiz_1_twin
+lesson_id: ccdvp-write-the-release-rule
+widget_kind: concept_check
+title: "Twin 1: Electric Bikes"
+check_id: chk_ccdvp_release_rule_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_two_case_lists
+twin_of_asset_id: ccdvp_release_rule_quiz_1
+task_statement_ids:
+  - ccdvp-evaluation-system-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the 20 cases now pass in each run, week after week, and the new prompt can
+  break them. So they have become cases that must go on passing.
+prompt_markdown: >-
+  A bike shop's assistant answers questions about repairs. In spring, the team wrote 20 cases
+  about electric bikes, and 3 of them passed. After months of work, all 20 have passed in each of
+  five runs for six weeks, and this work is finished. Next, the team changes the prompt for brakes
+  and tires. The advice about electric bikes must not get worse. Where do the 20 cases belong from
+  now on?
+options:
+  - option_id: opt_k3w7f9tb
+    label: "The regression suite"
+  - option_id: opt_x6p2c8mv
+    label: "The examples in the prompt"
+  - option_id: opt_n4h9r5jd
+    label: "The held-out cases"
+  - option_id: opt_g7z3t6ks
+    label: "The capability list"
+server_only:
+  correct_option_ids:
+    - opt_k3w7f9tb
+  per_option_rationales:
+    opt_k3w7f9tb: "They pass reliably now, so a failure means that a change broke something. Here, such a failure stops the release, and that's what the shop needs."
+    opt_x6p2c8mv: "These cases pass without that. With their answers in the prompt, they would only test copying, and damage to electric bikes would stay hidden."
+    opt_n4h9r5jd: "The team worked with these 20 for months, so they can't show anymore how the assistant handles something new. Held-out cases are ones that nobody has used."
+    opt_g7z3t6ks: "There, they were useful while most of them failed. Now they all pass, so they show no progress. And a failure in this list doesn't stop a release."
+  explanation_summary: >-
+    The question has changed. In spring it was, "Do we get better at this?" Now it is, "Can we
+    still do this?" Hard cases that have become reliable move to the regression suite, where they
+    guard the work.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

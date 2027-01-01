@@ -1,0 +1,130 @@
+asset_id: ccdvp_release_rule_case_lists_walk
+lesson_id: ccdvp-write-the-release-rule
+widget_kind: scenario_walkthrough
+title: "Walkthrough: A Case at the Clinic"
+subtitle: "Three decisions. Each one changes what next week's score can tell the team."
+task_statement_ids:
+  - ccdvp-evaluation-system-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions about a clinic's booking agent. 1: a case that passes in 2 of 5 runs goes to the
+  capability list, because in the regression suite a failure should mean that something broke. 2:
+  the case became reliable and moved to the regression suite (Anthropic's article says that such
+  evals can "graduate"), but its answer now stands in the prompt, so a fresh case for the same job
+  takes its place. The example may stay in the prompt. 3: a change of one line runs the whole
+  regression suite. The capability list runs too, but it doesn't block. Anthropic's story is from
+  the April 2026 postmortem: one evaluation in a broader set showed a 3% drop. Let the Learner
+  choose before you explain.
+stages:
+  - stage_id: stage_two_of_five
+    beat_id: beat_1_two_case_lists
+    title: "Decision 1: A message with two wishes"
+    prompt_markdown: >
+      A mother writes one message: she wants to move her own appointment and cancel her son's. The
+      agent gets this right in 2 of 5 runs. It has never done better. Where does this case go?
+    choices:
+      - choice_id: regression_suite
+        label: "Into the regression suite, so that nobody forgets it"
+        consequence_markdown: >
+          Next week, a colleague corrects the opening hours. The suite turns red, because the
+          mother's case fails again, as it did before. The score says, "You broke something." That's
+          false. After a few false alarms, nobody looks when it turns red.
+        tradeoff_note: "In this list, a failure should mean one thing: something broke."
+        risk_level: high
+        next_stage_id: stage_answer_in_prompt
+      - choice_id: capability_list
+        label: "Into the capability list, where it may fail for now"
+        consequence_markdown: >
+          Next week, the case passes in 3 of 5 runs, and a week later in 4. One better week can be
+          luck, but over many weeks, this score shows if the team's work helps. It can't say if
+          something else broke. That's the job of the other list.
+        tradeoff_note: "A low score is fine here. It leaves room to get better."
+        risk_level: low
+        next_stage_id: stage_answer_in_prompt
+      - choice_id: no_list
+        label: "Into no list, until the agent gets it right each time"
+        consequence_markdown: >
+          Next week, the team tries a new prompt for such messages. Did it help? No score can say,
+          because no list has this case.
+        tradeoff_note: "A hard case that nobody counts is a problem that nobody sees."
+        risk_level: medium
+        next_stage_id: stage_answer_in_prompt
+
+  - stage_id: stage_answer_in_prompt
+    beat_id: beat_1_two_case_lists
+    title: "Decision 2: The case has become easy"
+    prompt_markdown: >
+      Three months later, the mother's case passes in each run, week after week. A hard case that
+      has become reliable moves to the regression suite, so this one did too. But look at what
+      helped: the team put an example into the prompt. It's the mother's message, word for word,
+      with the right answer. What should happen to the case?
+    choices:
+      - choice_id: keep_case
+        label: "It stays in the suite, because it passes each time"
+        consequence_markdown: >
+          Next week, the case passes, and it will pass the week after too. Claude reads the answer
+          in each request. The score can say that Claude repeats an example. It can't say what
+          happens when a father wants to move two visits.
+        tradeoff_note: "If the answer stands in the prompt, the test only checks copying."
+        risk_level: high
+        next_stage_id: stage_one_line
+      - choice_id: drop_case
+        label: "It leaves the suite, because Claude knows the answer"
+        consequence_markdown: >
+          The score no longer counts a copied answer. But now it says nothing about messages with
+          two wishes. If a change breaks them next month, the suite stays green.
+        tradeoff_note: "This case is used up, but its job still needs a guard."
+        risk_level: medium
+        next_stage_id: stage_one_line
+      - choice_id: swap_case
+        label: "Another message with two wishes takes its place"
+        consequence_markdown: >
+          The example stays in the prompt, because it helps patients. In the suite, a father now
+          wants to move two visits. Next week's score can say if Claude learned the idea, or only
+          the example.
+        tradeoff_note: "Examples go into the prompt. Test cases stay out of it."
+        risk_level: low
+        next_stage_id: stage_one_line
+
+  - stage_id: stage_one_line
+    beat_id: beat_1_two_case_lists
+    title: "Decision 3: Only one line"
+    prompt_markdown: >
+      It's Friday. A colleague has added one line to the prompt: "Keep each answer under 30 words."
+      He wants it to go live today. What must pass first?
+    choices:
+      - choice_id: whole_suite
+        label: "The whole regression suite"
+        consequence_markdown: >
+          Two emergency cases fail: to stay under 30 words, the answer leaves out "Call an
+          ambulance". So the line waits. But a whole suite can also be too narrow. In April 2026,
+          Anthropic added a line for shorter answers to the prompt of Claude Code, after weeks of
+          tests that showed no damage. Later, one test in a broader set showed a drop of 3%, and the
+          line was taken out.
+        tradeoff_note: "One line can change answers that it doesn't mention. So keep the suite broad, and run all of it."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: long_answers
+        label: "The cases with long answers, because the line is about those"
+        consequence_markdown: >
+          They pass, and the line goes live. Next week, a patient with chest pain gets a short,
+          friendly answer without "Call an ambulance". The score was true, but it only spoke about
+          the cases that ran.
+        tradeoff_note: "You can't know in advance which answers a line will change."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: both_lists
+        label: "Each case of both lists, to be on the safe side"
+        consequence_markdown: >
+          The capability list holds cases that don't pass yet. So this line can't go live today, and
+          neither can the next change. In a month, somebody deletes the hard cases to get a green
+          light.
+        tradeoff_note: "Run the capability list too, but only watch its score."
+        risk_level: medium
+        next_stage_id: null

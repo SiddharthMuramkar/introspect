@@ -707,7 +707,177 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 2: ccdvp-evaluation (#277)
   {
     topicId: 'ccdvp-evaluation',
-    docs: [],
+    docs: [
+      // Both new Lessons. Most of these pages serve the two Shared Lessons too.
+      {
+        docSlug: 'platform/develop-tests',
+        taskStatements: [
+          'ccdvp-evaluation-system-design',
+          'ccdvp-llm-as-judge-engineering',
+          'ccdvp-online-quality-measurement',
+        ],
+      },
+      {
+        docSlug: 'anthropic-research/demystifying-evals-for-ai-agents',
+        taskStatements: [
+          'ccdvp-evaluation-system-design',
+          'ccdvp-llm-as-judge-engineering',
+          'ccdvp-online-quality-measurement',
+        ],
+      },
+      {
+        docSlug: 'anthropic-research/statistical-approach-to-model-evals',
+        taskStatements: ['ccdvp-evaluation-system-design', 'ccdvp-online-quality-measurement'],
+      },
+      {
+        docSlug: 'anthropic-research/multi-agent-research-system',
+        taskStatements: ['ccdvp-evaluation-system-design', 'ccdvp-online-quality-measurement'],
+      },
+      // ccdvp-write-the-release-rule
+      {
+        docSlug: 'claude-code/plugin-evals',
+        taskStatements: ['ccdvp-evaluation-system-design', 'ccdvp-llm-as-judge-engineering'],
+      },
+      {
+        docSlug: 'platform/choosing-a-model',
+        taskStatements: ['ccdvp-evaluation-system-design'],
+      },
+      {
+        docSlug: 'anthropic-research/april-23-postmortem',
+        taskStatements: ['ccdvp-evaluation-system-design'],
+        page: {
+          docTitle: 'Anthropic Research — An Update on Recent Claude Code Quality Reports',
+          sourceUrl: 'https://www.anthropic.com/research/april-23-postmortem',
+          canonicalUrl: 'https://www.anthropic.com/research/april-23-postmortem',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/cookbook-misc-building-evals',
+        taskStatements: ['ccdvp-evaluation-system-design'],
+        page: {
+          docTitle: 'Claude Cookbook — Building Evals',
+          sourceUrl: 'https://platform.claude.com/cookbook/misc-building-evals',
+          canonicalUrl: 'https://platform.claude.com/cookbook/misc-building-evals',
+          sourcePortal: 'platform_docs',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/eval-awareness-browsecomp',
+        taskStatements: ['ccdvp-evaluation-system-design'],
+        page: {
+          docTitle: 'Anthropic Research — Eval Awareness in Claude Opus 4.6’s BrowseComp Performance',
+          sourceUrl: 'https://www.anthropic.com/research/eval-awareness-browsecomp',
+          canonicalUrl: 'https://www.anthropic.com/research/eval-awareness-browsecomp',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      // Shared Lesson topic-5-3-lesson-1
+      {
+        docSlug: 'platform/reduce-hallucinations',
+        taskStatements: ['ccdvp-online-quality-measurement', 'ccdvp-runtime-guardrail-systems'],
+      },
+      {
+        docSlug: 'anthropic-research/building-effective-agents',
+        taskStatements: ['ccdvp-online-quality-measurement', 'ccdvp-runtime-guardrail-systems'],
+      },
+      // Shared Lesson ccarp-check-the-judge
+      {
+        docSlug: 'platform/model-ids-and-versions',
+        taskStatements: ['ccdvp-llm-as-judge-engineering'],
+      },
+      {
+        docSlug: 'anthropic-research/building-strong-safety-evaluations',
+        taskStatements: ['ccdvp-evaluation-system-design', 'ccdvp-llm-as-judge-engineering'],
+        page: {
+          docTitle: 'Anthropic Research — Building Strong Safety Evaluations',
+          sourceUrl: 'https://www.anthropic.com/research/building-strong-safety-evaluations',
+          canonicalUrl: 'https://www.anthropic.com/research/building-strong-safety-evaluations',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/managed-agents-define-outcomes',
+        taskStatements: ['ccdvp-llm-as-judge-engineering'],
+        page: {
+          docTitle: 'Claude Managed Agents — Define Outcomes',
+          sourceUrl: 'https://platform.claude.com/docs/en/managed-agents/define-outcomes.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/managed-agents/define-outcomes',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'anthropic-alignment/bloom-auto-evals',
+        taskStatements: ['ccdvp-llm-as-judge-engineering'],
+        page: {
+          docTitle: 'Anthropic Alignment — Bloom: Automated Behavioral Evaluations',
+          sourceUrl: 'https://alignment.anthropic.com/2025/bloom-auto-evals/',
+          canonicalUrl: 'https://alignment.anthropic.com/2025/bloom-auto-evals/',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      // ccdvp-measure-live-quality
+      {
+        docSlug: 'anthropic-research/a-postmortem-of-three-recent-issues',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+        page: {
+          docTitle: 'Anthropic Research — A Postmortem of Three Recent Issues',
+          sourceUrl: 'https://www.anthropic.com/research/a-postmortem-of-three-recent-issues',
+          canonicalUrl: 'https://www.anthropic.com/research/a-postmortem-of-three-recent-issues',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/optimizing-for-cost-and-intelligence',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+      },
+      {
+        docSlug: 'platform/managed-agents-secure-deployment-monitoring',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+      },
+      {
+        docSlug: 'platform/customer-support-chat',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+      },
+      {
+        docSlug: 'platform/legal-summarization',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+        page: {
+          docTitle: 'Claude API — Legal Summarization',
+          sourceUrl: 'https://platform.claude.com/docs/en/about-claude/use-case-guides/legal-summarization.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/about-claude/use-case-guides/legal-summarization',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/cache-diagnostics',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+        page: {
+          docTitle: 'Claude API — Cache Diagnostics',
+          sourceUrl: 'https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccdvp_q02_threshold_before_scores',
@@ -720,6 +890,124 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         ],
         expectedTerm: 'criteria',
         taskStatements: ['ccdvp-evaluation-system-design'],
+      },
+      {
+        id: 'ccdvp_t2_q01_live_quality_methods',
+        query: 'When does A/B testing fit better than production monitoring or user feedback?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['anthropic-research/demystifying-evals-for-ai-agents'],
+        expectedSectionKeys: [
+          'anthropic-research/demystifying-evals-for-ai-agents#an-overview-of-approaches-for-understanding-ai-agent-performance',
+          'anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understanding-of-agents',
+        ],
+        expectedTerm: 'A/B testing',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+      },
+      {
+        id: 'ccdvp_t2_q02_graduate_to_regression_suite',
+        query: 'When can a hard eval case graduate to the regression suite?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['anthropic-research/demystifying-evals-for-ai-agents'],
+        expectedSectionKeys: [
+          'anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals',
+        ],
+        expectedTerm: 'regression suite',
+        taskStatements: ['ccdvp-evaluation-system-design'],
+      },
+      {
+        id: 'ccdvp_t2_q03_missed_prompt_regression',
+        query: 'How did a system prompt change pass weeks of internal testing and still lower quality?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['anthropic-research/april-23-postmortem'],
+        expectedSectionKeys: [
+          'anthropic-research/april-23-postmortem#a-system-prompt-change-to-reduce-verbosity',
+        ],
+        expectedTerm: 'broader set of evaluations',
+        taskStatements: ['ccdvp-evaluation-system-design'],
+      },
+      {
+        id: 'ccdvp_t2_q04_parts_of_an_eval',
+        query: 'Which parts does an eval have besides the input prompt and the output?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['platform/cookbook-misc-building-evals'],
+        expectedTerm: 'golden answer',
+        taskStatements: ['ccdvp-evaluation-system-design'],
+      },
+      {
+        id: 'ccdvp_t2_q05_leaked_answers',
+        query: 'How do benchmark answers leak onto the public web and contaminate an eval?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['anthropic-research/eval-awareness-browsecomp'],
+        expectedTerm: 'contamination',
+        taskStatements: ['ccdvp-evaluation-system-design'],
+      },
+      {
+        id: 'ccdvp_t2_q06_saturated_tasks',
+        query: 'What are saturated eval tasks still useful for?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['anthropic-research/building-strong-safety-evaluations'],
+        expectedSectionKeys: [
+          'anthropic-research/building-strong-safety-evaluations#dont-make-it-too-easy-or-too-hard-for-models-to-pass',
+        ],
+        expectedTerm: 'saturated',
+        taskStatements: ['ccdvp-evaluation-system-design'],
+      },
+      {
+        id: 'ccdvp_t2_q07_vague_criteria',
+        query: 'Why do vague rubric criteria produce noisy evaluations by the grader?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['platform/managed-agents-define-outcomes'],
+        expectedSectionKeys: ['platform/managed-agents-define-outcomes#create-a-rubric'],
+        expectedTerm: 'vague criteria',
+        taskStatements: ['ccdvp-llm-as-judge-engineering'],
+      },
+      {
+        id: 'ccdvp_t2_q08_judge_against_human_labels',
+        query: 'How well do the scores of a judge model agree with human labels?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['anthropic-alignment/bloom-auto-evals'],
+        expectedSectionKeys: ['anthropic-alignment/bloom-auto-evals#judge-trust-and-calibration'],
+        expectedTerm: 'human',
+        taskStatements: ['ccdvp-llm-as-judge-engineering'],
+      },
+      {
+        id: 'ccdvp_t2_q09_evaluate_live_systems',
+        query: 'Why run quality evaluations continuously on production systems?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['anthropic-research/a-postmortem-of-three-recent-issues'],
+        expectedSectionKeys: [
+          'anthropic-research/a-postmortem-of-three-recent-issues#what-were-changing',
+        ],
+        expectedTerm: 'production systems',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+      },
+      {
+        id: 'ccdvp_t2_q10_no_single_right_answer',
+        query: 'How do I evaluate summaries when there are no clear-cut, objective metrics?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['platform/legal-summarization'],
+        expectedSectionKeys: ['platform/legal-summarization#establish-success-criteria'],
+        expectedTerm: 'objective metrics',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+      },
+      {
+        id: 'ccdvp_t2_q11_cache_reads_stopped',
+        query: 'How do I find out why cache reads dropped to zero after a release?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['platform/cache-diagnostics'],
+        expectedTerm: 'previous_message_id',
+        taskStatements: ['ccdvp-online-quality-measurement'],
+      },
+      {
+        id: 'ccdvp_t2_q12_enough_questions',
+        query: 'How many questions does an eval need to detect a small difference between two versions?',
+        category: 'ccdvp_evaluation',
+        expectedDocSlugs: ['anthropic-research/statistical-approach-to-model-evals'],
+        expectedSectionKeys: [
+          'anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis',
+        ],
+        expectedTerm: 'power analysis',
+        taskStatements: ['ccdvp-online-quality-measurement'],
       },
     ],
   },

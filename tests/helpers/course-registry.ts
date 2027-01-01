@@ -319,6 +319,10 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 1: ccdvp-monitoring
 
   // BEGIN Topic 2: ccdvp-evaluation (#277)
+  // Topic 2, position 1
+  'ccdvp-write-the-release-rule',
+  // Topic 2, position 4
+  'ccdvp-measure-live-quality',
   // END Topic 2: ccdvp-evaluation
 
   // BEGIN Topic 3: ccdvp-reliability (#278)
@@ -355,6 +359,8 @@ export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 1: ccdvp-monitoring
 
   // BEGIN Topic 2: ccdvp-evaluation (#277)
+  'topic-5-3-lesson-1',
+  //#check-the-judge# 'ccarp-check-the-judge',
   // END Topic 2: ccdvp-evaluation
 
   // BEGIN Topic 3: ccdvp-reliability (#278)
