@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -35,7 +35,7 @@ lessons: []
   # Position 2: ccarp-find-the-real-cause
   #find-the-real-cause# - lessons/ccarp-fix-a-live-app/ccarp-find-the-real-cause.yaml
   # Position 3: ccarp-move-to-a-new-model
-  #move-to-a-new-model# - lessons/ccarp-fix-a-live-app/ccarp-move-to-a-new-model.yaml
+  - lessons/ccarp-fix-a-live-app/ccarp-move-to-a-new-model.yaml
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -94,16 +94,16 @@ widget_assets: []
   #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_2_twin.yaml
   #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_3_twin.yaml
   # ccarp-move-to-a-new-model
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_s1_model_dates.yaml
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_s2_by_group.yaml
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_s3_repair_lab.yaml
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_s4_stay_or_move_lab.yaml
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_1.yaml
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_2.yaml
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_3.yaml
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_1_twin.yaml
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_2_twin.yaml
-  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_3_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_s1_model_dates.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_s2_by_group.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_s3_repair_lab.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_s4_stay_or_move_lab.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_1.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_2.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_3.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_1_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_2_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_3_twin.yaml
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)

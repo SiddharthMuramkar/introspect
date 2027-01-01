@@ -1,0 +1,122 @@
+asset_id: ccarp_move_s3_repair_lab
+lesson_id: ccarp-move-to-a-new-model
+widget_kind: what_if_lab
+title: "Three groups fail on the new model"
+task_statement_ids:
+  - ccarp-model-version-migration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opus-5-6-migration-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-opus-5-6"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >
+  An invented example. Each row depends only on its own control. The price questions need a new
+  request, the claim letters a new prompt, and the opening hours a corrected test with a new baseline.
+  Re-baselining the letters is the trap: the score looks perfect, and customers don't get the
+  deadline. The refused setting is a fixed thinking budget (`budget_tokens`). Claude 4.7 and later
+  answer it with a 400 error; adaptive thinking with an effort level replaces it. Before the learner
+  has found the repairs, don't name them. Ask what a customer of that group gets to see.
+lab:
+  form: guess_and_run
+  goal: "An insurance office ran 300 saved cases on a new model, and three groups fail. Give each group the repair that helps its customers."
+  controls:
+    - type: options
+      id: fix_prices
+      label: "Price questions: the API answers with error 400"
+      start: change_prompt
+      options:
+        - { id: change_request, label: "Change the request" }
+        - { id: change_prompt, label: "Change the prompt" }
+        - { id: new_baseline, label: "Re-baseline the test" }
+    - type: options
+      id: fix_letters
+      label: "Claim letters: the deadline that the law requires is missing"
+      joined: true
+      start: change_prompt
+      options:
+        - { id: change_request, label: "Change the request" }
+        - { id: change_prompt, label: "Change the prompt" }
+        - { id: new_baseline, label: "Re-baseline the test" }
+    - type: options
+      id: fix_hours
+      label: "Opening hours: Claude writes 6 pm, and the saved answer says 18:00"
+      joined: true
+      start: change_prompt
+      options:
+        - { id: change_request, label: "Change the request" }
+        - { id: change_prompt, label: "Change the prompt" }
+        - { id: new_baseline, label: "Re-baseline the test" }
+  guess:
+    label: "How many of the three groups will be repaired?"
+    options:
+      - { id: all_three, label: "All three" }
+      - { id: one_or_two, label: "One or two" }
+      - { id: none_of_them, label: "None" }
+  rows:
+    - id: prices
+      title: "Price questions"
+      outcomes:
+        - when: { fix_prices: change_request }
+          right: true
+          text: "The new model refuses a setting that the old one took: a fixed budget for thinking. Your code sends an effort level instead, and customers get their price."
+        - when: { fix_prices: change_prompt }
+          right: false
+          text: "The API refuses the request before Claude reads a word of the prompt. Customers get an error and no price."
+        - when: { fix_prices: new_baseline }
+          right: false
+          text: "The test now expects an error, and the score looks fine. Customers get an error and no price."
+    - id: letters
+      title: "Claim letters"
+      outcomes:
+        - when: { fix_letters: change_request }
+          right: false
+          text: "No setting knows what the law requires. The letters go out without the deadline."
+        - when: { fix_letters: change_prompt }
+          right: true
+          text: "The prompt now says that each letter must name the deadline. Customers know how long they have to answer."
+        - when: { fix_letters: new_baseline }
+          right: false
+          text: "The score goes up to 100%. Customers get letters without the deadline, and some of them answer too late."
+    - id: hours
+      title: "Opening hours"
+      outcomes:
+        - when: { fix_hours: change_request }
+          right: false
+          text: "No setting changes what the test looks for. It marks a right answer as wrong."
+        - when: { fix_hours: change_prompt }
+          right: false
+          text: "Claude writes 18:00, and the score goes up. Customers win nothing, and the next right answer in other words fails."
+        - when: { fix_hours: new_baseline }
+          right: true
+          text: "The test accepts both ways to write the time. You measure again, and the new numbers are your comparison."
+  results:
+    - when: { prices: false, letters: false, hours: false }
+      line: "None of the 3 groups is repaired."
+      why: "For each group, ask what went wrong: did no reply come back, is the reply bad, or is the mark wrong?"
+    - when: { prices: true, letters: false, hours: false }
+      line: "1 of 3 groups is repaired."
+      why: "The price questions work. Look at the letters and the opening hours again: in which of the two is the reply itself bad?"
+    - when: { prices: false, letters: true, hours: false }
+      line: "1 of 3 groups is repaired."
+      why: "The letters needed better instructions. In the other two groups, Claude's instructions aren't the problem."
+    - when: { prices: false, letters: false, hours: true }
+      line: "1 of 3 groups is repaired."
+      why: "The opening hours were right all the time, and only the mark was wrong. In the other two groups, customers really get something worse."
+    - when: { prices: true, letters: true, hours: false }
+      line: "2 of 3 groups are repaired."
+      why: "Only the opening hours are left. Would a customer notice a difference between 6 pm and 18:00?"
+    - when: { prices: true, letters: false, hours: true }
+      line: "2 of 3 groups are repaired."
+      why: "Only the letters are left. Something that customers need isn't in them, and your repair has to put it there."
+    - when: { prices: false, letters: true, hours: true }
+      line: "2 of 3 groups are repaired."
+      why: "Only the price questions are left. There is no reply at all, so start where the request goes out."
+    - when: { prices: true, letters: true, hours: true }
+      line: "All 3 groups are repaired."
+      why: "An error points to the request, a worse reply to the prompt, and a right reply with a wrong mark to the test."
+      note: "Run all 300 cases again before the move, because one repair can break another group. If a deadline must never be missing, check it in your code too."

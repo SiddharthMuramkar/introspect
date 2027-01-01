@@ -1,0 +1,78 @@
+asset_id: ccarp_move_s1_model_dates
+lesson_id: ccarp-move-to-a-new-model
+widget_kind: concept_check
+title: "Quick Check: Four Apps and Three Pages of Dates"
+check_id: chk_ccarp_move_s1_model_dates
+check_kind: single_choice
+covers_beat_id: beat_1_read_model_dates
+task_statement_ids:
+  - ccarp-model-version-migration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >
+  The models and dates are invented. For each app, ask two questions: whose page counts for the
+  place where it runs, and is the day fixed? Microsoft Foundry has no row of its own in the table,
+  because it follows Anthropic's page. "Not sooner than" is no fixed day, and Anthropic gives at
+  least 60 days' notice for publicly released models, so Maple 3 can't stop in March. Don't name the
+  app before the learner answers.
+prompt_markdown: >-
+  Today is 1 March. The first table shows the dates on three pages, and the second one shows four
+  live apps. Each app names a full model ID. Which app has to move first? (The models and dates are
+  invented.)
+code_language: text
+code_snippet: |
+  Whose page     Model     State        Last day
+  Anthropic      Birch 1   retired      1 February
+  Anthropic      Cedar 2   deprecated   12 April
+  Anthropic      Maple 3   active       not sooner than 20 March
+  Bedrock        Birch 1   deprecated   30 June
+  Google         Cedar 2   deprecated   31 May
+
+  Booking assistant   Maple 3   Claude API
+  Review finder       Birch 1   Amazon Bedrock
+  Invoice reader      Cedar 2   Microsoft Foundry
+  Phone notes         Cedar 2   Google Cloud (managed by Google)
+options:
+  - option_id: opt_b5k8r2wd
+    label: "Booking assistant"
+  - option_id: opt_h9t3n6qz
+    label: "Review finder"
+  - option_id: opt_m4x7c2vj
+    label: "Invoice reader"
+  - option_id: opt_s6p3f9gy
+    label: "Phone notes"
+server_only:
+  correct_option_ids:
+    - opt_m4x7c2vj
+  per_option_rationales:
+    opt_b5k8r2wd: >
+      20 March is the earliest day in the list for a working app, but it isn't a fixed one. Maple 3 is
+      active, and no last day is announced. Anthropic gives at least 60 days' notice, so the model
+      can't stop in March.
+    opt_h9t3n6qz: >
+      Birch 1 is retired on Anthropic's page, but this app runs on Amazon Bedrock. Bedrock sets its
+      own dates, and there the model answers until 30 June.
+    opt_m4x7c2vj: >
+      Microsoft Foundry has no row of its own, because it follows Anthropic's page. There, Cedar 2
+      stops on 12 April. That's the first fixed day for these four apps. The app names a full model
+      ID, and such an ID stays on its model. So nobody moves the app for you. Only a short alias can
+      move by itself.
+    opt_s6p3f9gy: >
+      This app uses Cedar 2 too, but Google Cloud managed by Google sets its own dates. Here, the
+      model stops on 31 May, seven weeks after 12 April.
+  explanation_summary: >
+    First ask whose page counts for the place where the app runs. Then ask if the day is fixed.
+    "Not sooner than" is only the earliest possible day. Real dates change often, so check the live
+    page of your platform.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -55,35 +55,35 @@ differences: []
   #find-the-real-cause#   doc_slug: platform/opentelemetry
   #find-the-real-cause#   checked_date: "2027-01-01"
 
-  #move-to-a-new-model# - id: ccarp-diff-model-id-pinned
-  #move-to-a-new-model#   domain_id: ccarp-d4
-  #move-to-a-new-model#   exam_objective: ccarp-model-version-migration
-  #move-to-a-new-model#   situation: "Pinning a model"
-  #move-to-a-new-model#   exam_guide_says: "Pinning is one response to a migration."
-  #move-to-a-new-model#   today_says: "Every model ID is pinned already. Only short aliases can move."
-  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
-  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
-  #move-to-a-new-model#   beat_id: beat_1_read_model_dates
-  #move-to-a-new-model#   step_number: 1
-  #move-to-a-new-model#   doc_title: "Model IDs and versioning"
-  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
-  #move-to-a-new-model#   doc_slug: platform/model-ids-and-versions
-  #move-to-a-new-model#   checked_date: "2027-01-01"
+  - id: ccarp-diff-model-id-pinned
+    domain_id: ccarp-d4
+    exam_objective: ccarp-model-version-migration
+    situation: "Pinning a model"
+    exam_guide_says: "Pinning is one response to a migration."
+    today_says: "Every model ID is pinned already. Only short aliases can move."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
 
-  #move-to-a-new-model# - id: ccarp-diff-change-the-request
-  #move-to-a-new-model#   domain_id: ccarp-d4
-  #move-to-a-new-model#   exam_objective: ccarp-model-version-migration
-  #move-to-a-new-model#   situation: "Repairing a failed migration test"
-  #move-to-a-new-model#   exam_guide_says: "Re-tune prompts, re-baseline or wait."
-  #move-to-a-new-model#   today_says: "A new model can refuse old settings with a 400 error. Then change the request."
-  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
-  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
-  #move-to-a-new-model#   beat_id: beat_3_repair_each_failure
-  #move-to-a-new-model#   step_number: 3
-  #move-to-a-new-model#   doc_title: "Claude Opus 5.6 migration guide"
-  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide
-  #move-to-a-new-model#   doc_slug: platform/opus-5-6-migration-guide
-  #move-to-a-new-model#   checked_date: "2027-01-01"
+  - id: ccarp-diff-change-the-request
+    domain_id: ccarp-d4
+    exam_objective: ccarp-model-version-migration
+    situation: "Repairing a failed migration test"
+    exam_guide_says: "Re-tune prompts, re-baseline or wait."
+    today_says: "A new model can refuse old settings with a 400 error. Then change the request."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_3_repair_each_failure
+    step_number: 3
+    doc_title: "Claude Opus 5.6 migration guide"
+    doc_url: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide
+    doc_slug: platform/opus-5-6-migration-guide
+    checked_date: "2027-01-01"
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
