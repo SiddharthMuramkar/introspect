@@ -20,13 +20,14 @@ source_refs:
 tutor_notes: >
   A city's parking chat with one tool, `check_permit`. Its text says only "Looks up a PRM permit."
   Driver 1 gives six digits without the prefix, driver 2 gives only a name, driver 3 leaves out two
-  digits. Driver 1 needs the format in the description: without it, an error only makes the driver
-  type the number again. Driver 2 needs two sentences together: a name is no permit number, and ask
-  when the number is missing. With only the first one, Claude invents a number that fits the format,
-  so no check stops it. With only the second one, Claude takes the name as good enough and sends it.
-  Driver 3 needs the format and an error from the tool that names the format. The replies are
-  examples: a real model may recover more often, or fail in another way. Do not say which boxes help
-  before the learner has run them.
+  digits. Driver 1 needs the format in the description: without it, Claude sends a bad value first.
+  After the error, Claude may add the prefix itself, but it may also ask the driver to type the
+  number again, as in this example. Driver 2 needs two sentences together: a name is no permit
+  number, and ask when the number is missing. With only the first one, Claude invents a number. If
+  the text shows the format, that number fits it, so no check stops it. With only the second one,
+  Claude takes the name as good enough and sends it. Driver 3 needs the format and an error from the
+  tool that names the format. The replies are examples: a real model may recover more often, or fail
+  in another way. Do not say which boxes help before the learner has run them.
 lab:
   form: guess_and_run
   goal: "All three drivers get the right reply."
@@ -57,7 +58,7 @@ lab:
           text: "Claude sends `482910` and the tool finds nothing. The driver reads: \"This permit doesn't exist.\""
         - when: { format_example: false, error_format: true }
           right: false
-          text: "Claude sends `482910` and gets the error. The driver gave all six digits, but reads: \"Please type your number as `PRM-######`.\""
+          text: "Claude sends `482910` and gets the error. It could add `PRM-` itself, but this time the driver reads: \"Please type your number as `PRM-######`.\""
     - id: gives_name_only
       title: "Example reply to \"Check Samira Patel's permit\""
       outcomes:
@@ -73,7 +74,13 @@ lab:
         - when: { not_name: false, ask_missing: true, error_format: true }
           right: false
           text: "The name looks good enough, so Claude doesn't ask. Claude sends `Samira Patel`, gets the error, and the driver reads: \"Samira Patel is not a valid permit.\""
-        - when: { not_name: true, ask_missing: false }
+        - when: { not_name: true, ask_missing: false, format_example: false, error_format: false }
+          right: false
+          text: "Claude invents `PRM-1` and sends it. The driver reads: \"This permit doesn't exist.\""
+        - when: { not_name: true, ask_missing: false, format_example: false, error_format: true }
+          right: false
+          text: "Claude invents `PRM-1` and gets the error. The driver reads: \"PRM-1 is not a valid permit.\""
+        - when: { not_name: true, ask_missing: false, format_example: true }
           right: false
           text: "Claude invents `PRM-000000` and sends it. The driver reads: \"This permit doesn't exist.\""
         - when: { not_name: true, ask_missing: true }
@@ -92,9 +99,12 @@ lab:
           right: true
           text: "The tool returns the error. The driver reads: \"Two digits are missing. Can you check the number?\""
   results:
-    - when: { gives_number: false, gives_name_only: false }
+    - when: { gives_number: false, gives_name_only: false, error_format: false }
       line: "No driver got the right reply."
       why: "Claude never sees your code. If the text doesn't say what a permit number looks like, Claude passes on what the driver typed or guesses."
+    - when: { gives_number: false, gives_name_only: false, error_format: true }
+      line: "No driver got the right reply."
+      why: "The error names the format, but only after a bad call. Then Claude may correct the call, ask the driver or guess. Text that shows the format helps before the first call."
     - when: { gives_number: true, gives_name_only: false, mistypes_number: false }
       line: "One of three got the right reply."
       why: "The example taught Claude to add the prefix. The other two drivers didn't give a full number, and your changes don't cover that yet."
