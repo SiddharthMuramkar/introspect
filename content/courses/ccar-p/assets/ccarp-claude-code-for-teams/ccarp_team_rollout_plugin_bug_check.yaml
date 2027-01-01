@@ -19,20 +19,23 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   In a plugin's subagent, `tools` is a supported field, while `permissionMode`, `hooks` and
-  `mcpServers` are ignored. A `CLAUDE.md` at the plugin's root doesn't load. Don't say which part
+  `mcpServers` are ignored. A `CLAUDE.md` at the plugin's root doesn't load. `plugin.json`,
+  `.mcp.json` and `commands/` are in the right place. Don't say which part
   works before the Learner answers. Ask what each part did in `.claude/`, and who would notice if it
   were gone. The hook belongs in `hooks/hooks.json`. There it sees the whole session, and its input
   field `agent_type` names the subagent. The old hook in the settings file has to go, or it runs twice.
 prompt_markdown: >-
-  A publisher of hiking maps had a reviewer in `.claude/`, and all four parts below worked. Then it
-  became the plugin `review-kit`, and six teams installed it. Nobody saw an error, but three of the
-  four parts do nothing in the plugin. Which one still works?
+  A publisher of hiking maps had a reviewer in `.claude/`, and everything in it worked. Then it
+  became the plugin `review-kit`, and the other teams installed it. Nobody saw an error, but three of
+  the four parts in the answers do nothing in the plugin. Which one still works?
 code_language: yaml
 code_snippet: |
-  # review-kit/CLAUDE.md
-  Write each finding as one sentence with a file name.
-
-  # review-kit/agents/reviewer.md, only the header
+  # The folder review-kit/
+  #   .claude-plugin/plugin.json
+  #   .mcp.json
+  #   CLAUDE.md: "Write each finding as one sentence with a file name."
+  #   commands/review.md
+  #   agents/reviewer.md, with this header:
   name: reviewer
   description: Reviews a pull request for risky changes.
   tools: Read, Grep, Bash

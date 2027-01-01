@@ -27,7 +27,7 @@ options:
   - option_id: opt_z7f3r8k2
     label: "Into the managed settings, so that they reach all nine repositories on the same day"
   - option_id: opt_g4x9d6t5
-    label: "Into a plugin in the company's marketplace, so that a team can install it when it wants"
+    label: "Into a plugin in the company's marketplace, so that the two parts travel together"
   - option_id: opt_n2v5h8q3
     label: "Into the `.claude/` folder of each repository, so that they travel with the code"
   - option_id: opt_c6m3w7b9

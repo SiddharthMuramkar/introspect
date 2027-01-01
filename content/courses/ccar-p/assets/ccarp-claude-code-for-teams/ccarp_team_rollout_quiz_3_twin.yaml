@@ -23,8 +23,8 @@ tutor_notes: >
 prompt_markdown: >-
   A honey shop uses a plugin from an outside firm. It has no hooks. It brings an MCP server that
   runs on the developer's computer, with the tools `read_report` and `send_report`. A managed
-  deny rule names `send_report`. One developer has an allow rule for all tools of this server.
-  Now Claude wants to call `send_report` with a text about `Order.php`. What happens to the
+  deny rule has the full name of `send_report`. One developer has an allow rule for all tools of
+  this server. Now Claude wants to call `send_report` with a text about `Order.php`. What happens to the
   text, and why?
 options:
   - option_id: opt_y6j3t8n5

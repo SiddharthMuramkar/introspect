@@ -19,9 +19,9 @@ tutor_notes: >
   Flips the deciding fact of Quiz 2: there is no lock on permission rules here, and only one job
   may get the permission. So `--allowedTools`, the tempting wrong answer of Quiz 2, is right.
 prompt_markdown: >-
-  A cable car company has one key in its managed settings: `"defaultMode": "dontAsk"`. Rules
-  from other places count too. Now one team adds a nightly job. It runs `claude -p` in a fresh
-  copy of the repository and needs `php artisan test`. Only this job should get the new
+  A cable car company has one key in its managed settings: `permissions.defaultMode` is
+  `dontAsk`. Rules from other places count too. Now one team adds a nightly job. It runs
+  `claude -p` in a fresh copy of the repository and needs `php artisan test`. Only this job should get the new
   permission: no developer and no other job. How should the team allow the command?
 options:
   - option_id: opt_m8v3k6d5

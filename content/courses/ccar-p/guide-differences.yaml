@@ -72,7 +72,7 @@ differences:
     lesson_title: "Roll out and lock a Claude Code setup across teams"
     beat_id: beat_2_what_plugins_ignore
     step_number: 2
-    doc_title: "Plugin components"
+    doc_title: "Add components to a plugin"
     doc_url: https://code.claude.com/docs/en/plugins/components
     doc_slug: claude-code/plugins-components
     checked_date: "2027-01-01"

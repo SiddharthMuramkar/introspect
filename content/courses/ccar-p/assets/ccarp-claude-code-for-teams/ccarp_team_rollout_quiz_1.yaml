@@ -26,13 +26,13 @@ prompt_markdown: >-
   themselves. Where should the rule go?
 options:
   - option_id: opt_h6t2k9r4
-    label: "Into the managed settings, as a deny rule that the administrator writes once"
+    label: "Into the managed settings that the administrator writes, as a deny rule for `.env` files"
   - option_id: opt_w3n7c5x8
-    label: "Into the company's plugin, as a hook that stops a call for a `.env` file"
+    label: "Into the company's plugin, as a hook that stops each call for a `.env` file"
   - option_id: opt_b8q4m2v6
-    label: "Into `.claude/settings.json` in each repository, as a deny rule that the team commits"
+    label: "Into `.claude/settings.json` in each repository, as a deny rule for `.env` files"
   - option_id: opt_p5d9j3f7
-    label: "Into a `CLAUDE.md` that the administrator sends to the developers, as a clear order"
+    label: "Into a `CLAUDE.md` that the administrator sends to all developers, as an order about `.env` files"
 server_only:
   correct_option_ids:
     - opt_h6t2k9r4

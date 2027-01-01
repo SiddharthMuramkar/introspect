@@ -105,7 +105,7 @@ teaching_beats:
       starters:
         - "What is the difference between a plugin and a marketplace?"
         - "Who can write managed settings?"
-        - "Where do cloud sessions get their policy from?"
+        - "How do managed settings reach Claude Code in the cloud?"
 
   - beat_id: beat_2_what_plugins_ignore
     title: "Spot what changes or gets ignored inside a plugin"
@@ -134,11 +134,11 @@ teaching_beats:
         A working `.claude/` folder can move into a plugin almost as it is. But check three things:
 
         - **Names change.** The skill `/review` becomes `/review-kit:review`, and the subagent `reviewer` becomes `review-kit:reviewer`.
-        - **Hooks move.** A plugin keeps them in `hooks/hooks.json`. If the old hook also stays in `.claude/settings.json`, it runs twice.
+        - **Hooks move.** A plugin keeps them in `hooks/hooks.json`, and they find their scripts through `${CLAUDE_PLUGIN_ROOT}`. If the old hook also stays in `.claude/settings.json`, it runs twice.
         - **Some parts are ignored.** Claude Code skips them and starts as usual, so a lost guard is easy to overlook. Test each guard again after the move.
 
         And your old **commands**, the Markdown files in `commands/`? They work in a plugin too. But commands are the older format, so write new ones as skills.
-      try_it: "Read the two files from the plugin. Pick the one part that still works. Click Check answer."
+      try_it: "Read the plugin's folder and the reviewer's header. Pick the one part that still works. Click Check answer."
       opener: "Read the reviewer's header line by line. What did each line do before the move?"
       starters:
         - "How do I find a hook that runs twice?"
@@ -151,15 +151,16 @@ teaching_beats:
       Some managed keys are start values and some are locks. `strictKnownMarketplaces` limits sources
       but registers nothing, so a required plugin also needs `extraKnownMarketplaces` and
       `enabledPlugins`. `defaultMode` is a start value, and `disableBypassPermissionsMode` is the lock
-      for that mode. `allowManagedPermissionRulesOnly` drops all other permission rules, also those
-      from `--allowedTools`, so a job in CI needs a managed allow rule.
+      for that mode, while `auto` has its own lock. `allowManagedPermissionRulesOnly` drops the
+      permission rules from other settings files and from `--allowedTools`, so a job in CI needs a
+      managed allow rule.
     exam_traps:
       - "Believing that an allowed marketplace is also a registered one"
       - "Treating a managed `defaultMode` as a lock"
       - "Locking permission rules without checking which rules the CI jobs bring along"
     check_goal: >
-      Learner finds the keys that deliver a plugin and close both ways around the rules, and repairs
-      the job that one of the locks stops.
+      Learner finds the keys that deliver a plugin, block `bypassPermissions` and drop private allow
+      rules, and repairs the job that one of the locks stops.
     asset_ids:
       - ccarp_team_rollout_lock_lab
     pinned_source_refs:
@@ -170,15 +171,15 @@ teaching_beats:
     learner:
       title: "Lock only what no team may switch off"
       explain: |
-        Managed settings can hold two kinds of keys. Some set a **start value**, which a developer can still change. Others are **locks**. The names don't always tell you which is which:
+        Some managed keys set a **start value**, which a developer can still change. Others are **locks**. The names don't always tell you which is which:
 
         - `strictKnownMarketplaces` lists the marketplaces that plugins may come from.
         - `extraKnownMarketplaces` adds a marketplace on each computer. `enabledPlugins` turns a plugin on, and in managed settings it also installs it.
-        - `defaultMode` is the permission mode of a new session.
-        - `disableBypassPermissionsMode` takes the mode `bypassPermissions` away.
+        - `permissions.defaultMode` is the permission mode of a new session.
+        - `permissions.disableBypassPermissionsMode` takes the mode `bypassPermissions` away.
         - `allowManagedPermissionRulesOnly` drops the permission rules in all other settings files.
 
-        A lock hits everybody, also a job that nobody thought of. And no lock is perfect: a developer with admin rights on the computer can edit the file.
+        A lock hits everybody, also a job that nobody thought of. And no lock is perfect: if the policy is a file, a developer with admin rights on the computer can edit the file.
       try_it: "Guess how many of the four rows work at the start. Click Run. Then change the settings until all four work."
       opener: "Look at the two keys that are already set. What does each one do, and what does it leave open?"
       starters:
@@ -210,11 +211,11 @@ teaching_beats:
     learner:
       title: "Control updates, and what a plugin runs"
       explain: |
-        Your plugin is in the company's marketplace. Two questions are left.
+        Your plugin is in the company's marketplace. What is left?
 
-        **Who gets a new copy, and when?** Your own marketplace starts without automatic updates. An administrator can turn them on with `autoUpdate`. To let one group test first, offer two **release channels**: two marketplaces, such as `stable-tools` and `latest-tools`, that point to different versions of the same plugin. To hold everybody on one commit, name it with `sha` in the marketplace file.
+        **Who gets a new copy, and when?** Your own marketplace starts without automatic updates. `autoUpdate` turns them on. To let one group test first, offer two **release channels**: two marketplaces, such as `stable-tools` and `latest-tools`, that point to different versions of one plugin. To hold everybody on one commit, name it with `sha` in the marketplace file.
 
-        **What can the plugin do?** When Claude calls one of its tools, your permission rules decide, as always. But a plugin also brings programs that start by themselves: its hooks, and servers on the user's computer. Who checks those?
+        **What can the plugin do?** When Claude calls one of its tools, your permission rules decide. The **sandbox**, if it is on, limits what Claude's shell commands can change and reach. But a plugin also brings programs that start by themselves: its hooks, and servers on the user's computer. Who checks those?
       try_it: "Read the report from the telescope shop. Pick the plan that closes both gaps. Click Check answer."
       opener: "Take the two plugins in the report one at a time. What does each team believe about its plugin?"
       starters:
@@ -225,7 +226,7 @@ teaching_beats:
 checked_facts:
   - id: managed_start_values_and_locks
     wrong_belief: "An allowed marketplace is installed by itself, a managed `defaultMode` is a lock, and a CI job keeps the rules that it passes with `--allowedTools`."
-    fact: "`strictKnownMarketplaces` works only in managed settings and only limits where plugins come from, `extraKnownMarketplaces` and `enabledPlugins` together install one, a developer can still change the start value `defaultMode`, and `allowManagedPermissionRulesOnly` also drops the allow rules from `--allowedTools`."
+    fact: "`strictKnownMarketplaces` works only in managed settings and only limits where plugins come from, `extraKnownMarketplaces` and `enabledPlugins` in managed settings together install a plugin, a developer can still change the start value `defaultMode`, and `allowManagedPermissionRulesOnly` also drops the allow rules from `--allowedTools`."
     sources:
       - "claude-code/settings-reference#strictknownmarketplaces"
       - "claude-code/plugins-org#require-a-marketplace-and-its-plugins"

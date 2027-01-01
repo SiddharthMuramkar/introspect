@@ -25,11 +25,12 @@ tutor_notes: >
   gap before the Learner answers. Ask what an update compares, and whose tool call a deny rule looks
   at. A call that Claude makes to one of the server's tools does follow the permission rules.
 prompt_markdown: >-
-  A telescope shop gives two plugins to its six teams. The first is its own. On Monday the platform
-  team closed a security hole in it and pushed the commit. Its `plugin.json` says version 2.4.0, as
-  before. Each night, a script runs `claude plugin update` on every computer. The second plugin comes
-  from an outside firm and has a hook and a local MCP server. The security team says: "Our deny rules
-  and the sandbox hold them back." Which plan closes both gaps?
+  A telescope shop has two plugins for its teams. The first is its own, and every team uses it. On
+  Monday the platform team closed a security hole in it and pushed the commit. Its `plugin.json` says
+  version 2.4.0, as before. Each night, a script runs `claude plugin update` with the plugin's name on
+  every computer. The second plugin comes from an outside firm, and nobody has installed it yet. It
+  has a hook and a local MCP server. The security team says: "Our deny rules and the sandbox will hold
+  them back." Which plan closes both gaps?
 options:
   - option_id: opt_k3t7m9w4
     label: "Turn on `autoUpdate`. Read what the hook and the server do, and allow only marketplaces that you checked"

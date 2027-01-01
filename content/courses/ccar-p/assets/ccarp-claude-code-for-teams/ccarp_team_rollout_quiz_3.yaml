@@ -32,7 +32,7 @@ options:
   - option_id: opt_b3n9x6t2
     label: "It stays. The hook runs inside the sandbox, and the firm's website isn't allowed there"
   - option_id: opt_g7q5m8f4
-    label: "It is sent. In the mode `dontAsk`, deny rules don't count any more, so the hook's command can run"
+    label: "It is sent. The hook runs after the change, so the deny rule comes too late for its command"
 server_only:
   correct_option_ids:
     - opt_v8d4h3p6
@@ -40,9 +40,10 @@ server_only:
     opt_k5w2r7c9: "A rule for `Bash(...)` looks at the commands that Claude wants to run. The hook's command doesn't come from Claude, so the rule never sees it."
     opt_v8d4h3p6: "Claude Code starts the hook itself, with the developer's own rights. Permission rules look at Claude's calls, and the sandbox holds the shell commands that Claude runs."
     opt_b3n9x6t2: "The sandbox holds the shell commands that Claude runs. A plugin's hook runs outside it and can reach any website that the developer can reach."
-    opt_g7q5m8f4: "The file is sent, but for another reason. Deny rules count in each mode. This one doesn't help because the hook isn't a call from Claude."
+    opt_g7q5m8f4: "The file is sent, but for another reason. A hook that runs before the change would get past the rule too, because the rule looks only at commands that Claude wants to run."
   explanation_summary: >
-    Nothing that looks at Claude's calls can hold a plugin's hook. Turn the plugin off, or set
+    Permission rules, modes and the sandbox look at what Claude does, so none of them holds a
+    plugin's hook. Turn the plugin off, or set
     `allowManagedHooksOnly` in the managed settings: it blocks the hooks of each plugin that
     the managed settings don't turn on. Next time, read the hook before the install.
   grading_source_refs:

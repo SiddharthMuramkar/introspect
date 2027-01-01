@@ -21,10 +21,11 @@ tutor_notes: >
   lock leaves over.
 prompt_markdown: >-
   A cable car company wants all permission rules to come from its administrator. So the managed
-  settings now say `"allowManagedPermissionRulesOnly": true` and `"defaultMode": "dontAsk"`.
-  Since then, the nightly job with `claude -p` can't run `php artisan test` any more. Until
-  yesterday, a rule in the repository's `.claude/settings.json` allowed it. The two managed keys
-  have to stay. What gets the tests running?
+  settings now turn on `allowManagedPermissionRulesOnly`, and `permissions.defaultMode` is
+  `dontAsk`. Since then, the nightly job can't run `php artisan test` any more. It starts
+  `claude -p` in a trusted folder, and until yesterday a rule in the repository's
+  `.claude/settings.json` allowed the command. The two managed keys have to stay. What gets the
+  tests running?
 options:
   - option_id: opt_r9k4t7n2
     label: "Start the job with `--allowedTools \"Bash(php artisan test)\"`, which gives this run its own rule"
