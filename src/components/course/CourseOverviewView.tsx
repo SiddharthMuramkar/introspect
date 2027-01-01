@@ -194,7 +194,7 @@ function buildWhatsInItDetail(info: CourseOverviewExamInfo): string {
 }
 
 function buildLogisticsItems(info: CourseOverviewExamInfo) {
-  const feesDetails = `${info.fullName} costs $${info.feeUsd} USD before partner-tier discounts. Select, Preferred, and Global Premier tiers receive 50% off (Global Premier receives 100% off through December 31, 2026). Registered and Certified tiers pay full price.`;
+  const feesDetails = `${info.fullName} costs $${info.feeUsd} USD before partner-tier discounts. Select, Preferred, and Global Premier tiers receive 50% off. Registered and Certified tiers pay full price.`;
 
   const deliveryFormatSentence = info.scenariosEnabled
     ? `It has ${info.questionsPerMock} multiple-choice questions across ${info.scenariosPerMock ?? 4} scenarios in ${info.timeLimitMinutes} minutes (plan about 135 minutes total seat time).`

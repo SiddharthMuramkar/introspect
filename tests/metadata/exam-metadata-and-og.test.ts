@@ -6,16 +6,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AuthenticatedLearner } from '@/lib/auth/session';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools } from '@/lib/db/pool';
-import { renderOpenGraphImage } from '@/lib/og/opengraph-card';
+import { MULTI_EXAM_CARD, renderOpenGraphImage } from '@/lib/og/opengraph-card';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const MULTI_EXAM_PNG_PATH = path.join(
-  REPO_ROOT,
-  'src/lib/og/assets/opengraph-multi-exam.png'
-);
-const EXPECTED_MULTI_EXAM_SHA256 =
-  '39ddb38f6279db2e12978c7a0e9ca8de6c65befb6a9ca5be887fd63ae9d7ba8d';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -144,10 +138,6 @@ import { examOfAttempt, openExams } from '@/lib/content/exam-visibility';
 function renderTabTitle(meta: { title?: unknown }, template = '%s · Introclaude'): string {
   const raw = typeof meta.title === 'string' ? meta.title : '';
   return template.replace('%s', raw);
-}
-
-function sha256Hex(buf: Buffer): string {
-  return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
 function readPngDimensions(buf: Buffer): { width: number; height: number } {
@@ -591,16 +581,16 @@ describe('Issue #227 — Exam browser tabs, About description, visitor-only root
     hoisted.extraActiveReleaseRows = null;
   });
 
-  describe('Static share image removal, server-only PNG assets, proxy bypass, and robots rules', () => {
-    it('deletes old static root share assets and pairs the single-course OG card renderer with the verified multi-exam 1200x630 PNG asset', async () => {
+  describe('Static share image removal, drawn share cards, proxy bypass, and robots rules', () => {
+    it('deletes old static root share assets and draws the single-course and the multi-exam 1200x630 card with one renderer', async () => {
       expect(fs.existsSync(path.join(REPO_ROOT, 'src/app/opengraph-image.png'))).toBe(false);
       expect(fs.existsSync(path.join(REPO_ROOT, 'src/app/opengraph-image.alt.txt'))).toBe(false);
       expect(fs.existsSync(path.join(REPO_ROOT, 'src/app/opengraph-image.tsx'))).toBe(false);
+      expect(fs.existsSync(path.join(REPO_ROOT, 'src/lib/og/assets'))).toBe(false);
 
       const singleBuf = Buffer.from(await renderOpenGraphImage().arrayBuffer());
-      const multiBuf = fs.readFileSync(MULTI_EXAM_PNG_PATH);
+      const multiBuf = Buffer.from(await renderOpenGraphImage(MULTI_EXAM_CARD).arrayBuffer());
 
-      expect(sha256Hex(multiBuf)).toBe(EXPECTED_MULTI_EXAM_SHA256);
       expect(readPngDimensions(singleBuf)).toEqual({ width: 1200, height: 630 });
       expect(readPngDimensions(multiBuf)).toEqual({ width: 1200, height: 630 });
       expect(singleBuf.equals(multiBuf)).toBe(false);
@@ -631,7 +621,7 @@ describe('Issue #227 — Exam browser tabs, About description, visitor-only root
       expect(sitemapModule.dynamic).toBe('force-dynamic');
 
       const singleAssetBuf = Buffer.from(await renderOpenGraphImage().arrayBuffer());
-      const multiAssetBuf = fs.readFileSync(MULTI_EXAM_PNG_PATH);
+      const multiAssetBuf = Buffer.from(await renderOpenGraphImage(MULTI_EXAM_CARD).arrayBuffer());
 
       // Even when a preview learner with can_open_hidden_courses = TRUE is signed in,
       // root metadata, /opengraph-image, and sitemap MUST remain strictly visitor-only (single-course).
