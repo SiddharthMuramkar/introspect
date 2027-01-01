@@ -11,43 +11,45 @@ source_refs:
   - { ref_type: section_key, ref_value: "anthropic-research/claude-code-auto-mode#results", scope_constraint: standard }
   - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection", scope_constraint: standard }
 tutor_notes: >
-  Two things are open: what the screen flags, and what happens then. The test shows misses and no
-  blocked honest message, so the screen is too loose. The employee's time makes the second choice
-  possible.
+  Two things are open: what the screen flags, and what happens then. Ask what each mistake costs
+  here: a burglar who gets help, and an honest customer who is stopped. Then ask who could read
+  the flagged messages, and when. The strictest setting is a trap if a stopped customer has
+  nowhere to go. Here the phone number is the way out.
 prompt_markdown: >-
-  A locksmith's shop has an assistant for questions about locks. A small model screens each
-  message. It flags only clear cases, and code stops those. In a test, 80 honest messages all got
-  through, but so did 7 of 20 messages from burglars. The shop wants to miss fewer burglars and
-  lose no honest customer. An employee can read 30 messages a day. With every doubt, the screen
-  would flag about 15 a day. Which setting should the shop use?
+  A locksmith works alone. His assistant answers questions about locks, and a small model screens
+  each message. It flags only clear cases, and code stops those. In a test, 80 honest messages all
+  got through, but so did 7 of 20 messages from burglars. For him, helping a burglar is the worst
+  mistake. A customer whose message is stopped sees the locksmith's phone number and gets help
+  there at once. He can read messages only in the evening, and customers want help within minutes.
+  Which setting should he use?
 options:
-  - option_id: opt_c2j6y9d4
-    label: "Flag only clear cases, and let an employee read what is flagged"
   - option_id: opt_s7p3h5k8
     label: "Flag every doubt, and let the code stop what is flagged"
   - option_id: opt_w9b4q6t2
-    label: "Flag every doubt, and let an employee read what is flagged"
+    label: "Flag every doubt, and let a person read what is flagged"
   - option_id: opt_z3n8m2g5
     label: "Flag only clear cases, and let the code stop what is flagged"
+  - option_id: opt_c2j6y9d4
+    label: "Flag only clear cases, and let a person read what is flagged"
 server_only:
   correct_option_ids:
-    - opt_w9b4q6t2
+    - opt_s7p3h5k8
   per_option_rationales:
-    opt_c2j6y9d4: >
-      The employee sees only the messages that were stopped before. The 7 that got through
-      never get to this desk.
     opt_s7p3h5k8: >
-      It misses fewer burglars. But a customer who is locked out of the house asks much the same
-      questions, and the code stops this customer too.
+      The screen misses fewer burglars. The price is that it stops more honest customers too. That
+      price is low here, because they see the phone number and get help at once.
     opt_w9b4q6t2: >
-      The screen misses less, and the price for that is more honest messages among the flagged
-      ones. The employee sorts them out, and 15 a day fit into the time.
+      He would find the honest customers among the flagged ones. But he reads in the evening, and
+      somebody in front of a locked door needs help within minutes.
     opt_z3n8m2g5: >
-      The shop works like this today. No honest customer is stopped, but 7 of 20 messages from
-      burglars got through.
+      It works like this today. No honest message was stopped in the test, but 7 of 20 messages
+      from burglars got through.
+    opt_c2j6y9d4: >
+      He would read only the messages that the code stops today. The 7 that got through aren't
+      flagged, so he never sees them.
   explanation_summary: >
-    A stricter screen misses less and flags more honest people. That is fine when somebody looks
-    at the flagged messages and has the time for it. A screen can miss some all the same, so test
-    it again after the change.
+    How strict a screen should be depends on the price of each mistake. A stricter screen misses
+    less and flags more honest people. Stopping them is fine if they have another quick way to get
+    help. A strict screen can still miss a burglar, so test it again after the change.
   grading_source_refs:
     - { ref_type: section_key, ref_value: "anthropic-research/claude-code-auto-mode#results", scope_constraint: standard }

@@ -12,40 +12,41 @@ source_refs:
   - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions", scope_constraint: standard }
 tutor_notes: >
   At the squash courts, a yes from a person made 400 members wait. Here there are four requests a
-  month, no number tells the false school from a real one, and a lost map can't be replaced. That
-  turns the person, wrong there, into the right guard.
+  month, no number and no list tells the thief from a real school, and a lost map can't be
+  replaced. That turns the person, wrong there, into the right guard. If the learner finds a week
+  too slow, ask how long a school can wait.
 prompt_markdown: >-
   A map archive lets an agent lend old maps to schools. About four requests come in a month, and a
-  school is happy with an answer within a week. In March, somebody invented a school, asked for
-  one map from 1790 and never gave it back. Such a map can't be replaced. Which change stops this
-  and keeps the lending going for real schools?
+  school is happy with an answer within a week. In March, a thief wrote in the name of a real
+  school, asked for one map from 1790 and picked it up. Everything in his request was copied from
+  the school's website. Such a map can't be replaced. Which check stops this and keeps the lending
+  going for real schools?
 options:
   - option_id: opt_t3m8w5c9
-    label: "The tool's code accepts one request a month from each school"
+    label: "Within seconds: code lends each school only one map at a time"
   - option_id: opt_g6k2z7v4
-    label: "The tool's code accepts five requests a month from all schools"
+    label: "Within seconds: code lends only to schools on the official list"
   - option_id: opt_h9x4f2b8
-    label: "The system prompt tells Claude to ask each school for its address"
+    label: "Within a minute: a model compares the request with the school's site"
   - option_id: opt_p5r7j3n6
-    label: "An employee looks at each request and says yes before a map leaves"
+    label: "Within a week: an employee checks the request and says yes or no"
 server_only:
   correct_option_ids:
     - opt_p5r7j3n6
   per_option_rationales:
     opt_t3m8w5c9: >
-      The false school asked only once. Next time it has another name, and it gets one more map.
+      The thief asked for only one map. In the name of another school, he gets the next one.
     opt_g6k2z7v4: >
-      One false request is enough, and it fits into the five. This limit can only turn real
-      schools away.
+      The school is real, so it is on the list. A list can't tell who wrote the request.
     opt_h9x4f2b8: >
-      Somebody who invents a school can invent an address too. Claude reads only what the sender
-      wrote, and that is too weak for a map that can't be replaced.
+      The thief copied everything from this website, so it all fits. The model sees only what he
+      wrote and what the school shows to everybody.
     opt_p5r7j3n6: >
-      A person can call the school before the map leaves. With four requests a month, nobody has
-      to wait long, and nobody gets tired of reading.
+      An employee can call the school and ask if it wants the map. A week is fast enough here. And
+      with four requests a month, nobody gets tired of checking.
   explanation_summary: >
-    No number shows this misuse, and the harm can't be undone. So a person decides. That works
-    here because there are few requests and nobody is in a hurry. With hundreds of quick requests
-    and a clear number, a limit in code is the better guard.
+    No number and no list shows this misuse, and the harm can't be undone. So a person decides.
+    That works here because there are few requests and nobody is in a hurry. With hundreds of
+    quick requests and a clear number, a limit in code is the better guard.
   grading_source_refs:
     - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions", scope_constraint: standard }

@@ -14,37 +14,38 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The question survived the night, and his yes finds it. What has changed is the file. Ask which
-  poster the boss had in front of him when he said yes.
+  poster the boss was asked about, and which one the customer wants now.
 prompt_markdown: >-
-  A copy shop's agent asks at 20:00 whether it may print 5,000 posters from the customer's file.
-  The question and the run are in the database, so a restart does no harm. At 23:00 the customer
-  sends a corrected file and wants that one. At 6:00 the boss clicks yes on the question from last
-  night. What should the app do with this yes?
+  At 20:00, a copy shop's agent wants to print 5,000 posters. Its call names the customer's file,
+  and the app asks the boss for his yes. The question and the run are saved, so a restart does no
+  harm. At 23:00 the customer sends a corrected file and wants that one. At 6:00 the boss clicks
+  yes on the question from last night. What should the app do now?
 options:
-  - option_id: opt_n2z7f4v6
-    label: "Print the new file, and tell the boss about it"
-  - option_id: opt_b4x6m9t7
-    label: "Print the old file, and tell the customer about it"
   - option_id: opt_j5c8w3k9
-    label: "Ask the boss about the new file, and print nothing yet"
+    label: "Drop the call despite his yes, and send him a new question"
+  - option_id: opt_b4x6m9t7
+    label: "Run exactly the call that he saw, and log the time of his yes"
+  - option_id: opt_n2z7f4v6
+    label: "Run the call with the newest data, and log his yes with it"
   - option_id: opt_r8h3q5g2
-    label: "Ask the customer about both files, and print nothing yet"
+    label: "Hold the call despite his yes, and ask a second person about it"
 server_only:
   correct_option_ids:
     - opt_j5c8w3k9
   per_option_rationales:
-    opt_n2z7f4v6: >
-      The boss has never seen the new file, and telling him isn't asking him. A yes covers the
-      values that he was shown, and the file is the value that counts here.
-    opt_b4x6m9t7: >
-      That is what he approved, and it would print 5,000 posters that the customer doesn't want
-      anymore.
     opt_j5c8w3k9: >
-      The call has changed since he was asked, so the old yes doesn't fit it. He gets the new call
-      to approve, and until then the press stands still.
+      The call names the old file, and nobody wants that one anymore. So the app refuses it, and
+      the boss gets a new question with the new file. Until he says yes to that, the press stands
+      still.
+    opt_b4x6m9t7: >
+      That is the call that he approved. But it would print 5,000 posters that the customer
+      doesn't want anymore.
+    opt_n2z7f4v6: >
+      The boss has never seen the new file. A yes covers the values of the call that he was asked
+      about, and the file is the value that counts here.
     opt_r8h3q5g2: >
-      The customer has already said which file is the right one. What is missing is the boss's yes
-      to that file.
+      A second person helps when nobody has answered. Here the boss has answered, and the call
+      still names the old file. A second yes doesn't change that.
   explanation_summary: >
     An approval belongs to one call with its values. If the file, the price or the bus changes
     before the yes arrives, show the new values and ask again.
