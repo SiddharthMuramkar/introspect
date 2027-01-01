@@ -2,7 +2,7 @@
 
 import type React from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronDown, Layers } from 'lucide-react';
+import { ChevronDown, CornerDownLeft, Layers } from 'lucide-react';
 import type { UIMessage } from 'ai';
 
 // Mirrors `STEP_OPENER_MESSAGE_ID_PREFIX` from `@/lib/lesson/step-openers` locally
@@ -71,7 +71,7 @@ export interface TutorStartersContent {
 }
 
 const STARTER_BUTTON_CLASS =
-  'group -mx-2 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-10';
+  'group flex min-h-11 w-full items-center justify-between gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left text-ui text-ink-body transition-colors hover:bg-raised-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-10';
 
 const TUTOR_ACTION_CLASS = 'btn-quiet min-h-11 gap-1 px-1.5 text-note leading-tight lg:min-h-10';
 
@@ -208,18 +208,18 @@ export function TutorStartersPanel({
       id={startersRegionId}
       hidden={!showStarters}
       className={hasAskedOnStep
-        ? 'max-h-[min(12rem,30dvh)] overflow-y-auto overscroll-contain px-2'
+        ? 'max-h-[min(12rem,30dvh)] overflow-y-auto overscroll-contain'
         : undefined}
     >
       {showStarters && (
         <>
-          <p className="mb-0.5 text-note text-ink-faint">Try asking</p>
+          <p className="mb-1.5 text-note text-ink-faint">Try asking</p>
           <div
             ref={startersContainerRef}
             role="region"
             aria-label="Suggested questions"
             data-testid="tutor-starters"
-            className="flex flex-col"
+            className="flex flex-col gap-1.5"
             onFocus={() => {
               focusWasInStartersRef.current = true;
             }}
@@ -251,7 +251,7 @@ export function TutorStartersPanel({
                 className={STARTER_BUTTON_CLASS}
               >
                 <span className="min-w-0 flex-1 break-words">{prompt}</span>
-                <ArrowUpRight
+                <CornerDownLeft
                   aria-hidden="true"
                   className="size-4 shrink-0 text-ink-faint transition-colors group-hover:text-ink"
                 />

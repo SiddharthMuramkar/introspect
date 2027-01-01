@@ -996,7 +996,10 @@ function getTestOrigin(page: Page): string {
   if (url.startsWith('http://') || url.startsWith('https://')) {
     return new URL(url).origin;
   }
-  return `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3251}`;
+  return (
+    process.env.PLAYWRIGHT_BASE_URL ||
+    `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 3199}`
+  );
 }
 
 async function configureOfflineTutorAdapter(

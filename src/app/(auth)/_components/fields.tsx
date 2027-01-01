@@ -31,8 +31,8 @@ export function Alert({
       tabIndex={message ? tabIndex : undefined}
       className={
         message
-          ? `border-l-2 bg-surface px-3 py-2.5 text-ui text-ink ${
-              isSuccess ? 'border-l-ok' : 'border-l-bad'
+          ? `rounded-xl border px-3.5 py-2.5 text-ui text-ink ${
+              isSuccess ? 'border-ok/30 bg-ok-soft' : 'border-bad/30 bg-bad-soft'
             }`
           : 'sr-only'
       }
@@ -106,6 +106,7 @@ export function PasswordField({
   autoComplete,
   action,
   hint,
+  hintPosition = 'above',
   error,
   errorId,
   ...props
@@ -114,6 +115,7 @@ export function PasswordField({
   autoComplete: 'current-password' | 'new-password';
   action?: React.ReactNode;
   hint?: string;
+  hintPosition?: 'above' | 'below';
   error?: string;
   errorId?: string;
 }) {
@@ -121,16 +123,18 @@ export function PasswordField({
   const fieldId = props.id ?? autoComplete;
   const hintId = hint ? `${fieldId}-hint` : undefined;
   const describedBy = [props['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined;
+  const hintNode = hint ? (
+    <p id={hintId} className="text-note text-pretty text-ink-muted">
+      {hint}
+    </p>
+  ) : null;
+
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={fieldId} className="text-ui font-medium text-ink">
         {label}
       </label>
-      {hint && (
-        <p id={hintId} className="text-note text-pretty text-ink-muted">
-          {hint}
-        </p>
-      )}
+      {hintPosition === 'above' && hintNode}
       <div className="relative">
         <input
           name="password"
@@ -140,7 +144,7 @@ export function PasswordField({
           autoCorrect="off"
           spellCheck={false}
           required
-          className="field min-h-11 w-full pr-16"
+          className="field min-h-11 w-full pe-16"
           {...props}
           id={fieldId}
           aria-describedby={describedBy}
@@ -151,13 +155,16 @@ export function PasswordField({
           aria-pressed={visible}
           aria-label={visible ? 'Hide password' : 'Show password'}
           onClick={() => setVisible((value) => !value)}
-          className="absolute inset-y-0 right-0 inline-flex min-h-11 min-w-11 items-center justify-center rounded-r-lg px-3 text-note font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-offset-[-2px]"
+          className="group absolute inset-y-0 end-0 inline-flex min-h-11 min-w-11 items-center justify-center rounded-e-lg px-2 text-note font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-offset-[-2px]"
         >
-          {visible ? 'Hide' : 'Show'}
+          <span className="rounded-md px-2 py-1 transition-colors group-hover:bg-raised-hover group-active:bg-raised-pressed">
+            {visible ? 'Hide' : 'Show'}
+          </span>
         </button>
       </div>
+      {hintPosition === 'below' && hintNode}
       {errorId && <FieldError id={errorId} message={error} />}
-      {action && <div className="flex justify-end">{action}</div>}
+      {action && <div className="-mt-0.5 flex justify-end">{action}</div>}
     </div>
   );
 }

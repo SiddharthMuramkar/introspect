@@ -236,7 +236,7 @@ function buildDemoFLookLockChunks(): RetrievedChunk[] {
  */
 export async function seedLookLockDemoFCourse(
   dbUrl: string = resolveVisualDbUrl()
-): Promise<void> {
+): Promise<Awaited<ReturnType<typeof loadContentRelease>>> {
   const prevTestAdapters = process.env.INTROSPECT_TEST_ADAPTERS;
   process.env.INTROSPECT_TEST_ADAPTERS = '1';
   const pool = new Pool({ connectionString: dbUrl });
@@ -287,6 +287,7 @@ export async function seedLookLockDemoFCourse(
         WHERE singleton_id = 90`,
       [LOOK_LOCK_FIXED_NOW_ISO]
     );
+    return loaded;
   } finally {
     await pool.end();
     if (prevTestAdapters === undefined) {

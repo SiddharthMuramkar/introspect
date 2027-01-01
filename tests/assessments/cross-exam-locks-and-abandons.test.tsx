@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Pool, type PoolClient } from 'pg';
+import { runMigrations } from '@/lib/db/migrate';
+import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -669,25 +671,33 @@ describe('#224 — All 6 cross-exam running test labels and all 3 abandon confir
   });
 });
 
-const DB_URL = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
-
 function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-describe.skipIf(!DB_URL)(
+describe(
   '#224 Row 6 — Target exam resolution on lock-checked API requests (transactional real Postgres)',
   () => {
-    const pool = DB_URL ? new Pool({ connectionString: DB_URL }) : null;
+    let testDb: IsolatedTestDatabase;
+    let pool: Pool;
+
+    beforeAll(async () => {
+      testDb = await createIsolatedTestDatabase('cross_exam_locks');
+      await runMigrations({ connectionString: testDb.connectionString });
+      pool = new Pool({ connectionString: testDb.connectionString });
+    });
 
     afterAll(async () => {
       if (pool) {
         await pool.end();
       }
+      if (testDb) {
+        await testDb.drop();
+      }
     });
 
     it('resolves target exam via (a) body/query exam, (b) attemptId, (c) recall/debrief session exam_id, and (d) ccar-f default (never chosen_exam_id), and leaves 1-open-Course viewers unsuffixed', async () => {
-      const client: PoolClient = await pool!.connect();
+      const client: PoolClient = await pool.connect();
 
       const suffix = crypto.randomUUID().slice(0, 8);
       const relAf = `rel_224_af_${suffix}`;

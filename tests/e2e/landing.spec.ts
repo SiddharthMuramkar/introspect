@@ -202,11 +202,11 @@ test.describe('Issue #86 — Home page (/) product preview, layout budget, zero-
     }
     expect(previewRequests).toEqual([]);
 
-    // Copy hygiene across full page: CCAR-F v1.2 exactly once, zero domain weights or objective ranges
+    // Copy hygiene across full page: CCAR-F v1.2 exactly once, domain weights surfaced cleanly, zero objective ranges
     const bodyText = (await page.locator('body').innerText()) ?? '';
     expect((bodyText.match(/CCAR-F v1\.2/gi) ?? []).length).toBe(1);
     expect(bodyText).not.toContain("You don't need any background in agents.");
-    expect(bodyText).not.toContain('% of the exam');
+    expect(bodyText).toContain('% of the exam');
     expect(bodyText).not.toContain('Exam objectives');
     expect(bodyText).not.toMatch(/introspect/i);
 

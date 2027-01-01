@@ -1481,21 +1481,20 @@ describe('Issue #226 Part B1 — MockExamRunner multiple-response UI, cap, Revie
         )
       ).toBe('Submit with 3 unanswered');
 
-      // Q1 partial pick-2: dashed warn unanswered style, NO letter, NO dot
+      // Q1 partial pick-2: warn-ring unanswered style, NO letter, NO dot
       const jump0 = findElements(reviewSection, (el) => el.props['data-testid'] === 'review-jump-0')[0];
-      expect(String(jump0.props.className)).toContain('border-dashed');
-      expect(String(jump0.props.className)).toContain('border-warn');
-      expect(String(jump0.props.className)).toContain('bg-canvas');
+      expect(String(jump0.props.className)).toContain('bg-raised');
+      expect(String(jump0.props.className)).toContain('ring-warn');
       expect(jump0.props['aria-label']).toBe('Question 1, unanswered (1 of 2 selected)');
       expect(extractTreeText(jump0)).toBe('1');
       expect(
         findElements(jump0, (el) => String(el.props.className ?? '').includes('rounded-full'))
       ).toHaveLength(0);
 
-      // Q2 partial pick-3: dashed warn unanswered style, NO letter, NO dot
+      // Q2 partial pick-3: warn-ring unanswered style, NO letter, NO dot
       const jump1 = findElements(reviewSection, (el) => el.props['data-testid'] === 'review-jump-1')[0];
-      expect(String(jump1.props.className)).toContain('border-dashed');
-      expect(String(jump1.props.className)).toContain('border-warn');
+      expect(String(jump1.props.className)).toContain('bg-raised');
+      expect(String(jump1.props.className)).toContain('ring-warn');
       expect(jump1.props['aria-label']).toBe('Question 2, unanswered (2 of 3 selected)');
       expect(extractTreeText(jump1)).toBe('2');
       expect(
@@ -1504,9 +1503,9 @@ describe('Issue #226 Part B1 — MockExamRunner multiple-response UI, cap, Revie
 
       // Q3 complete pick-2: answered style + compact letters "B, D" + prose aria-label "B and D"
       const jump2 = findElements(reviewSection, (el) => el.props['data-testid'] === 'review-jump-2')[0];
-      expect(String(jump2.props.className)).toContain('border-line-strong');
-      expect(String(jump2.props.className)).toContain('bg-raised');
-      expect(String(jump2.props.className)).not.toContain('border-dashed');
+      expect(String(jump2.props.className)).toContain('bg-selection');
+      expect(String(jump2.props.className)).toContain('text-accent');
+      expect(String(jump2.props.className)).not.toContain('ring-warn');
       expect(jump2.props['aria-label']).toBe('Question 3, answered, selected B and D');
       expect(extractTreeText(jump2)).toBe('3 B, D');
 
@@ -1515,10 +1514,10 @@ describe('Issue #226 Part B1 — MockExamRunner multiple-response UI, cap, Revie
       expect(jump3.props['aria-label']).toBe('Question 4, answered, selected A, C, and D');
       expect(extractTreeText(jump3)).toBe('4 A, C, D');
 
-      // Q5 zero-picked pick-2: dashed default unanswered style
+      // Q5 zero-picked pick-2: default unanswered style (no warn ring)
       const jump4 = findElements(reviewSection, (el) => el.props['data-testid'] === 'review-jump-4')[0];
-      expect(String(jump4.props.className)).toContain('border-dashed');
-      expect(String(jump4.props.className)).toContain('border-line-strong');
+      expect(String(jump4.props.className)).toContain('bg-raised');
+      expect(String(jump4.props.className)).not.toContain('ring-warn');
       expect(jump4.props['aria-label']).toBe('Question 5, unanswered');
       expect(extractTreeText(jump4)).toBe('5');
 

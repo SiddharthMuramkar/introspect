@@ -160,12 +160,13 @@ test.describe('Our own auth pages, home page routing & site metadata files', () 
     await expect(primary).toHaveAttribute('href', '/course');
   });
 
-  test('serves icons, social image, robots.txt and sitemap.xml', async ({ request }) => {
+  test('serves icons, social image, manifest, robots.txt and sitemap.xml', async ({ request }) => {
     for (const path of [
       '/favicon.ico',
       '/icon.svg',
       '/apple-icon.png',
       '/opengraph-image',
+      '/manifest.webmanifest',
       '/robots.txt',
       '/sitemap.xml',
     ]) {

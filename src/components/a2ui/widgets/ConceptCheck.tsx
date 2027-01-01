@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ComponentContext } from '@a2ui/web_core/v1_0';
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, MessageSquare, X, XCircle } from 'lucide-react';
 import type {
   ConceptCheckFirstAttempt,
   ConceptCheckGradingResult,
@@ -31,6 +31,7 @@ import {
   TutorNote,
   useDataModelSlice,
   useWidgetCallbacks,
+  WIDGET_SHELL_CLASS,
   WidgetError,
 } from './shared';
 
@@ -590,7 +591,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       data-surface-id={surfaceId}
       data-check-kind={checkKind}
       data-attempt-state={isFinished ? 'finished' : isBetweenTries ? 'second_try' : 'unanswered'}
-      className="teaching-widget min-w-0 border-t border-line bg-surface p-3 sm:px-4"
+      className={`${WIDGET_SHELL_CLASS} min-w-0`}
       onSubmit={(e) => {
         e.preventDefault();
         if (!isFinished && !isBusy) void handleSubmit();
@@ -629,9 +630,9 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
       {codeSnippet && codeLanguageMeta && (
         <div
           id={codeSnippetId}
-          className={`${showHeaderRow ? 'mt-3 ' : ''}overflow-hidden rounded-md bg-canvas`}
+          className={`${showHeaderRow ? 'mt-3 ' : ''}overflow-hidden rounded-lg border border-code-line bg-code-bg`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-note">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-code-line bg-raised px-3 py-1.5 text-note">
             <span className="font-medium text-ink-muted">
               {codeLanguageMeta.label}
             </span>
@@ -657,7 +658,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                   >
                     {lineIdx + 1}
                   </span>
-                  <code className="min-w-0 flex-1 whitespace-pre text-ink">
+                  <code className="min-w-0 flex-1 whitespace-pre text-code-ink">
                     {highlightCodeLine(line, codeLanguageMeta.lang)}
                   </code>
                 </div>
@@ -675,7 +676,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         <legend className="text-body leading-snug font-medium break-words text-ink">
           <InlineText text={prompt} />
         </legend>
-        <div className="mt-2 flex min-w-0 flex-col">
+        <div className="mt-2.5 flex min-w-0 flex-col gap-2">
           {options.map((opt, idx) => {
             const isChecked = selectedIds.includes(opt.id);
             const isCorrectOpt = Boolean(grading && correctSet.has(opt.id));
@@ -687,7 +688,12 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             const isSingleTriedLocked = isTriedBetween && checkKind !== 'multi_select';
             const letterBadge = String.fromCharCode(65 + idx);
             // SECURITY INVARIANT: Never expose opt.detail or any unsubmitted rationale before grading exists.
-            const optionRationale = grading ? grading.perOptionRationales?.[opt.id] : undefined;
+            const rawOptionRationale = grading ? grading.perOptionRationales?.[opt.id] : undefined;
+            const optionRationale =
+              rawOptionRationale &&
+              rawOptionRationale.trim() !== (grading?.rationale ?? '').trim()
+                ? rawOptionRationale
+                : undefined;
 
             const resultAttr = isRightPicked
               ? 'right'
@@ -698,6 +704,15 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                   : isSingleTriedLocked
                     ? 'tried'
                     : undefined;
+
+            const letterBadgeClass =
+              isRightPicked || isMissedCorrect
+                ? 'border-ok bg-ok-soft text-ok'
+                : isWrongPick || isSingleTriedLocked
+                  ? 'border-bad bg-bad-soft text-bad'
+                  : isChecked
+                    ? 'border-accent bg-surface text-accent'
+                    : 'border-line bg-surface text-ink-muted';
 
             return (
               <label
@@ -722,7 +737,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 />
                 <span
                   aria-hidden="true"
-                  className="shrink-0 text-note font-semibold text-ink-muted"
+                  className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md border text-note font-semibold ${letterBadgeClass}`}
                 >
                   {letterBadge}
                 </span>
@@ -731,47 +746,47 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                     <span className="sr-only">Option {letterBadge}: </span>
                     <InlineText text={opt.label} />
                   </span>
-                  {isRightPicked && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 text-note leading-snug font-medium text-ok">
-                      <CheckCircle2 aria-hidden="true" className="size-3.5" />
-                      Correct
-                    </span>
-                  )}
-                  {isMissedCorrect && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 text-note leading-snug font-medium text-ok">
-                      <CheckCircle2 aria-hidden="true" className="size-3.5" />
-                      {checkKind === 'multi_select' ? 'Missed correct option' : 'Correct answer'}
-                    </span>
-                  )}
-                  {isWrongPick && (
-                    <span className="mt-1.5 inline-flex items-center gap-1 text-note leading-snug font-medium text-bad">
-                      <XCircle aria-hidden="true" className="size-3.5" />
-                      Your selection
-                    </span>
-                  )}
                   {isSingleTriedLocked && (
                     <span
                       data-testid={`concept-check-tried-badge-${opt.id}`}
-                      className="mt-1.5 inline-flex items-center gap-1 text-note leading-snug font-medium text-bad"
+                      className="mt-1 inline-flex items-center gap-1 text-note leading-snug font-medium text-bad"
                     >
-                      <XCircle aria-hidden="true" className="size-3.5" />
+                      <X aria-hidden="true" className="size-3.5 shrink-0" />
                       Tried
                     </span>
                   )}
                   {isTriedBetween && checkKind === 'multi_select' && (
                     <span
                       data-testid={`concept-check-tried-badge-${opt.id}`}
-                      className="mt-1.5 inline-flex items-center text-note leading-snug font-medium text-ink-muted"
+                      className="mt-1 inline-flex items-center text-note leading-snug font-medium text-ink-muted"
                     >
                       Tried
                     </span>
                   )}
                   {optionRationale && (
-                    <span className="mt-1 block text-ui text-ink-muted">
+                    <span className="mt-1 block text-note text-ink-muted">
                       <InlineText text={optionRationale} />
                     </span>
                   )}
                 </span>
+                {(isRightPicked || isMissedCorrect) && (
+                  <span className="mt-0.5 inline-flex shrink-0 items-center text-ok">
+                    <Check aria-hidden="true" className="size-4" />
+                    <span className="sr-only">
+                      {isRightPicked
+                        ? 'Correct'
+                        : checkKind === 'multi_select'
+                          ? 'Missed correct option'
+                          : 'Correct answer'}
+                    </span>
+                  </span>
+                )}
+                {isWrongPick && (
+                  <span className="mt-0.5 inline-flex shrink-0 items-center text-bad">
+                    <X aria-hidden="true" className="size-4" />
+                    <span className="sr-only">Your selection (incorrect)</span>
+                  </span>
+                )}
               </label>
             );
           })}
@@ -788,10 +803,10 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         {isBetweenTries && firstAttempt && (
-          <div className="mt-3 flex items-start gap-2.5 border-s-2 border-bad bg-raised px-3 py-2">
-            <XCircle className="mt-0.5 size-5 shrink-0 text-bad" aria-hidden="true" />
+          <div className="mt-3 flex items-start gap-2.5 border-t border-line pt-3">
+            <XCircle className="mt-0.5 size-4 shrink-0 text-bad" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <p className="text-body font-semibold text-bad">
+              <p className="text-ui font-semibold text-bad">
                 Not quite — try once more.
               </p>
               <p className="mt-1 max-w-[68ch] text-ui break-words text-ink-muted">
@@ -802,19 +817,15 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
         )}
 
         {grading && (
-          <div
-            className={`mt-3 flex items-start gap-2.5 border-s-2 bg-raised px-3 py-2 ${
-              grading.isCorrect ? 'border-ok' : 'border-bad'
-            }`}
-          >
+          <div className="mt-3 flex items-start gap-2.5 border-t border-line pt-3">
             {grading.isCorrect ? (
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-ok" aria-hidden="true" />
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden="true" />
             ) : (
-              <XCircle className="mt-0.5 size-5 shrink-0 text-bad" aria-hidden="true" />
+              <XCircle className="mt-0.5 size-4 shrink-0 text-bad" aria-hidden="true" />
             )}
             <div className="min-w-0 flex-1">
               <p
-                className={`text-body font-semibold ${
+                className={`text-ui font-semibold ${
                   grading.isCorrect ? 'text-ok' : 'text-bad'
                 }`}
               >
@@ -828,7 +839,7 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
                 <InlineText text={grading.rationale} />
               </p>
               {!isLessonQuiz && (
-                <p className="mt-2 text-note text-ink-faint">
+                <p className="mt-1.5 text-note text-ink-faint">
                   Practice only — doesn&apos;t count towards your score.
                 </p>
               )}
@@ -875,8 +886,9 @@ export function ConceptCheckView({ context }: { context: ComponentContext }) {
             type="button"
             onClick={handleDiscuss}
             aria-disabled={callbacks.isTutorStreaming || undefined}
-            className={`teaching-target btn-quiet ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
+            className={`teaching-target btn-quiet inline-flex items-center gap-1.5 ${ASK_TUTOR_QUIET_ARIA_DISABLED_CLASS}`}
           >
+            <MessageSquare aria-hidden="true" className="size-3.5 shrink-0" />
             Discuss with tutor
           </button>
         ) : (

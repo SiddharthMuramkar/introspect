@@ -619,9 +619,7 @@ describe('migration 0037: drop legacy single-exam unique keys (#219)', () => {
 
   it('keeps pre-0037 application services working unchanged on the migrated database across simultaneous Fix Rounds and Daily Questions', async () => {
     await apply0037();
-    // Today's services read columns from later migrations (0038 adds items.pick_count), so bring the
-    // database up to date after 0037, in the same order as a deploy.
-    await runMigrations({ connectionString: db.connectionString, migrationsDir: MIGRATIONS_DIR });
+    await runMigrations({ connectionString: db.connectionString });
 
     // Seed minimal published course, lesson, concept_check + recall twin, and topic_test for BOTH ccar-f and demo-f.
     async function seedMinimalExam(params: {

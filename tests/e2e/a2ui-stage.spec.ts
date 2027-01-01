@@ -823,6 +823,7 @@ test.describe('Ticket #31 Stage Widgets: ConfigInspector & ScenarioWalkthrough (
     await expect(simPanel.getByTestId('simulation-event-legend')).toHaveCount(0);
 
     // 5. Notes & Review with tutor remain unchanged and functional
+    await simPanel.getByTestId('learner-notes-toggle').click();
     const notesSaved = page.waitForResponse(
       (r) =>
         r.url().includes('/api/a2ui/surfaces/stage_sim_loop_choices_e2e/state') &&

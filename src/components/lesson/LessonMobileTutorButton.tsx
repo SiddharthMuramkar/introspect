@@ -30,7 +30,9 @@ export function LessonMobileTutorButton({
       onClick={onOpen}
       aria-label={label}
       data-testid="open-tutor-sheet-button"
-      className={`lesson-mobile-tutor-button btn-secondary gap-1.5 lg:hidden ${fullWidth ? 'min-h-11 w-full' : ''}`}
+      className={`lesson-mobile-tutor-button btn-secondary min-h-11 min-w-11 gap-1.5 leading-tight lg:hidden ${
+        fullWidth ? 'w-full' : 'justify-self-center px-3 py-0.5'
+      }`}
     >
       <span>Ask the Tutor</span>
       {paused ? (
@@ -41,13 +43,13 @@ export function LessonMobileTutorButton({
         <span
           aria-hidden="true"
           data-testid="tutor-mobile-status-badge"
-          className="inline-block h-2 w-2 shrink-0 rounded-full bg-accent"
+          className="inline-block h-2 w-2 shrink-0 rounded-full bg-accent-fill"
         />
       ) : unreadCount > 0 ? (
         <span
           aria-hidden="true"
           data-testid="tutor-mobile-unread-badge"
-          className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-note font-semibold text-canvas tabular-nums"
+          className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-accent-fill px-1.5 text-note font-semibold text-accent-ink tabular-nums"
         >
           {unreadCount > 9 ? '9+' : unreadCount}
         </span>

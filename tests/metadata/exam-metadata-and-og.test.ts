@@ -6,19 +6,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AuthenticatedLearner } from '@/lib/auth/session';
 import { runMigrations } from '@/lib/db/migrate';
 import { closeDbPools } from '@/lib/db/pool';
+import { renderOpenGraphImage } from '@/lib/og/opengraph-card';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const SINGLE_COURSE_PNG_PATH = path.join(
-  REPO_ROOT,
-  'src/lib/og/assets/opengraph-single-course.png'
-);
 const MULTI_EXAM_PNG_PATH = path.join(
   REPO_ROOT,
   'src/lib/og/assets/opengraph-multi-exam.png'
 );
-const EXPECTED_SINGLE_COURSE_SHA256 =
-  'fa9d4000cb57d0a383f69b9bb0ab6196ce3d2584d7f1cb1e754483290446efcc';
 const EXPECTED_MULTI_EXAM_SHA256 =
   '39ddb38f6279db2e12978c7a0e9ca8de6c65befb6a9ca5be887fd63ae9d7ba8d';
 
@@ -597,14 +592,14 @@ describe('Issue #227 — Exam browser tabs, About description, visitor-only root
   });
 
   describe('Static share image removal, server-only PNG assets, proxy bypass, and robots rules', () => {
-    it('deletes old static root share assets and stores both verified 1200x630 PNG assets in src/lib/og/assets/', () => {
+    it('deletes old static root share assets and pairs the single-course OG card renderer with the verified multi-exam 1200x630 PNG asset', async () => {
       expect(fs.existsSync(path.join(REPO_ROOT, 'src/app/opengraph-image.png'))).toBe(false);
       expect(fs.existsSync(path.join(REPO_ROOT, 'src/app/opengraph-image.alt.txt'))).toBe(false);
+      expect(fs.existsSync(path.join(REPO_ROOT, 'src/app/opengraph-image.tsx'))).toBe(false);
 
-      const singleBuf = fs.readFileSync(SINGLE_COURSE_PNG_PATH);
+      const singleBuf = Buffer.from(await renderOpenGraphImage().arrayBuffer());
       const multiBuf = fs.readFileSync(MULTI_EXAM_PNG_PATH);
 
-      expect(sha256Hex(singleBuf)).toBe(EXPECTED_SINGLE_COURSE_SHA256);
       expect(sha256Hex(multiBuf)).toBe(EXPECTED_MULTI_EXAM_SHA256);
       expect(readPngDimensions(singleBuf)).toEqual({ width: 1200, height: 630 });
       expect(readPngDimensions(multiBuf)).toEqual({ width: 1200, height: 630 });
@@ -635,7 +630,7 @@ describe('Issue #227 — Exam browser tabs, About description, visitor-only root
       expect(ogImageModule.dynamic).toBe('force-dynamic');
       expect(sitemapModule.dynamic).toBe('force-dynamic');
 
-      const singleAssetBuf = fs.readFileSync(SINGLE_COURSE_PNG_PATH);
+      const singleAssetBuf = Buffer.from(await renderOpenGraphImage().arrayBuffer());
       const multiAssetBuf = fs.readFileSync(MULTI_EXAM_PNG_PATH);
 
       // Even when a preview learner with can_open_hidden_courses = TRUE is signed in,
@@ -1359,7 +1354,7 @@ describe('Issue #227 — Exam browser tabs, About description, visitor-only root
   describe('Database outage resilience during metadata, /opengraph-image, sitemap, About, and Lesson generation', () => {
     it('falls back cleanly without throwing when Postgres is unavailable (including inside getCurrentLearner)', async () => {
       await setDemoLiveSince(new Date('2026-12-20T00:00:00Z'));
-      const singleAssetBuf = fs.readFileSync(SINGLE_COURSE_PNG_PATH);
+      const singleAssetBuf = Buffer.from(await renderOpenGraphImage().arrayBuffer());
 
       const neonOutage = Object.assign(new Error('connection terminated unexpectedly'), {
         code: '57P01',

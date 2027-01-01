@@ -3,7 +3,7 @@
  * Topics, Assessments, Mocks, Results, Debrief, and Lesson Quiz views.
  *
  * Contract:
- * - Outcomes use ok (>=80% / strong), warn (65-79% / developing), bad (<65% / needs_review).
+ * - Outcomes use ok (>=80% / mastered), warn (65-79% / developing), bad (<65% / needs_review).
  * - Never use `--color-accent` for score/mastery status tiers.
  * - Status `.tag` chips carry colour via text utility only (no full-box tinted washes).
  */
@@ -79,8 +79,17 @@ export function getMasteryTagClass(band: MasteryBandKey | null | undefined): str
   return `tag ${getMasteryTextClass(band)}`;
 }
 
-export function getScoreBandLabel(pct: number): 'Strong' | 'Almost there' | 'Needs review' {
-  if (pct >= 80) return 'Strong';
+export function getScoreChipClass(pct: number | null | undefined): string {
+  if (pct === null || pct === undefined || Number.isNaN(pct)) {
+    return 'bg-raised text-ink-muted';
+  }
+  if (pct >= 80) return 'bg-ok-soft text-ok';
+  if (pct >= 65) return 'bg-warn-soft text-warn';
+  return 'bg-bad-soft text-bad';
+}
+
+export function getScoreBandLabel(pct: number): 'Mastered' | 'Almost there' | 'Needs review' {
+  if (pct >= 80) return 'Mastered';
   if (pct >= 65) return 'Almost there';
   return 'Needs review';
 }

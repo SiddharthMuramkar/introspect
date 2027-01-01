@@ -178,19 +178,19 @@ const DEFAULT_CCAR_F_OVERVIEW_EXAM_INFO: CourseOverviewExamInfo = {
   usesExamObjectives: true,
 };
 
-function buildWhatsInItAnswer(info: CourseOverviewExamInfo): string {
+function buildWhatsInItDetail(info: CourseOverviewExamInfo): string {
   if (info.scenariosEnabled) {
     const scenarioWord = numberToWord(info.scenariosPerMock ?? 4, { capitalize: false });
-    return `${info.questionsPerMock} multiple-choice questions across ${scenarioWord} scenarios`;
+    return `multiple-choice questions across ${scenarioWord} scenarios`;
   }
   const unscoredPart =
     info.unscoredQuestions > 0
       ? ` ${numberToWord(info.unscoredQuestions, { capitalize: true })} of them don't count, and nobody tells you which.`
       : '';
   if (info.allowsMultipleResponse) {
-    return `${info.questionsPerMock} questions.${unscoredPart} Some have several right answers and say how many to pick.`;
+    return `questions.${unscoredPart} Some have several right answers and say how many to pick.`;
   }
-  return `${info.questionsPerMock} multiple-choice questions.${unscoredPart}`;
+  return `multiple-choice questions.${unscoredPart}`;
 }
 
 function buildLogisticsItems(info: CourseOverviewExamInfo) {
@@ -201,9 +201,7 @@ function buildLogisticsItems(info: CourseOverviewExamInfo) {
     : `It has ${info.questionsPerMock} questions, ${info.scoredQuestionsPerMock} of them scored, in ${info.timeLimitMinutes} minutes (plan about 135 minutes total seat time).`;
 
   const verifiedLanguagesSentence = formatVerifiedLanguagesSentence(info.verifiedLanguages);
-  const deliveryLanguagesPart = verifiedLanguagesSentence
-    ? ` The exam is available in ${verifiedLanguagesSentence}`
-    : '';
+  const deliveryLanguagesPart = verifiedLanguagesSentence ? ` ${verifiedLanguagesSentence}` : '';
 
   const deliveryDetails = `Anthropic delivers the exam through Pearson VUE via either online proctoring (OnVUE, requiring a private workspace, webcam, microphone, and pre-exam system test) or an authorized in-person test center. ${deliveryFormatSentence} Scores use a 100–1,000 scale with 720 out of 1000 to pass. Passing issues a Credly digital badge valid for 12 months.${deliveryLanguagesPart} It is closed book: no notes, documentation, translation tools, or AI assistants are allowed. If English is your second language, you can request a time extension through Pearson VUE before scheduling (processing takes 3 to 5 business days; extra time cannot be added to an already-scheduled exam).`;
 
@@ -222,8 +220,13 @@ function buildLogisticsItems(info: CourseOverviewExamInfo) {
   ] as const;
 }
 
+const DISCLOSURE_CARD_CLASS =
+  'group overflow-hidden rounded-xl border border-line bg-surface shadow-card';
+
 const SUMMARY_CLASS =
-  'flex min-h-11 list-none items-center justify-between gap-4 px-2 py-2 text-ui font-medium text-ink transition-colors hover:bg-raised group-open:bg-surface focus-visible:outline-offset-[-2px] sm:min-h-10 sm:px-3 sm:text-body [&::-webkit-details-marker]:hidden';
+  'flex min-h-11 list-none items-center justify-between gap-4 px-5 py-4 text-ui font-medium text-ink transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 sm:text-body [&::-webkit-details-marker]:hidden';
+
+const DISCLOSURE_BODY_CLASS = 'border-t border-line px-5 py-4';
 
 const INLINE_LINK_CLASS =
   'inline-flex min-h-11 min-w-11 items-center py-1 text-accent underline underline-offset-4 transition-colors hover:text-accent-hover sm:min-h-10 sm:min-w-10';
@@ -313,27 +316,34 @@ export function CourseOverviewView({
 
   const examGuideVersion =
     info.guideVersion.trim().replace(/^[vV]/, '') || info.guideVersion.trim();
-  const subtitleText = info.prerequisiteShortName
-    ? `The official ${info.fullName} (${info.referenceCode} v${examGuideVersion}) certification exam. Assumes ${info.prerequisiteShortName}. You can switch courses anytime in your account menu.`
-    : `The official ${info.fullName} (${info.referenceCode} v${examGuideVersion}) certification exam.`;
+  const prerequisiteSuffix = info.prerequisiteShortName
+    ? ` Assumes ${info.prerequisiteShortName}. You can switch courses anytime in your account menu.`
+    : null;
 
   const examQa = [
     {
       question: "What's in it?",
-      answer: buildWhatsInItAnswer(info),
+      stat: String(info.questionsPerMock),
+      detail: buildWhatsInItDetail(info),
+      isNumericStat: true,
     },
     {
       question: 'How long is it?',
-      answer: `${info.timeLimitMinutes} minutes`,
+      stat: String(info.timeLimitMinutes),
+      detail: 'minutes',
+      isNumericStat: true,
     },
     {
       question: 'What score passes?',
-      answer: '720 out of 1000',
+      stat: '720',
+      detail: 'out of 1000',
+      isNumericStat: true,
     },
     {
       question: 'Who can take it?',
-      answer:
-        'People who work at a company in the Claude Partner Network, using their work email. Anyone can take this course.',
+      stat: 'People who work at a company in the Claude Partner Network, using their work email.',
+      detail: 'Anyone can take this course.',
+      isNumericStat: false,
     },
   ] as const;
 
@@ -348,7 +358,7 @@ export function CourseOverviewView({
     0
   );
   const skillsAccordionHeading = info.usesExamObjectives
-    ? `All ${totalListedSkills > 0 ? totalListedSkills : CCAR_F_EXAM_FORMAT.totalTaskStatements} exam objectives`
+    ? `All ${CCAR_F_EXAM_FORMAT.totalTaskStatements} exam objectives`
     : `All ${totalListedSkills} exam skills`;
 
   const visibleSkillDomains = domains
@@ -384,7 +394,6 @@ export function CourseOverviewView({
         <section
           aria-labelledby="course-overview-headline"
           data-testid="course-overview-hero"
-          className="max-w-3xl"
         >
           <h1
             id="course-overview-headline"
@@ -393,17 +402,34 @@ export function CourseOverviewView({
             About the exam
           </h1>
           <p className="mt-2 max-w-[62ch] text-ui sm:text-lead text-ink-muted">
-            {subtitleText}
+            The official {info.fullName} ({info.referenceCode} v{examGuideVersion}) certification
+            exam.{prerequisiteSuffix}
           </p>
 
           <dl
             data-testid="overview-exam-qa"
-            className="mt-5 grid grid-cols-2 border-y border-line"
+            className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4"
           >
             {examQa.map((item) => (
-              <div key={item.question} className="min-w-0 border-line px-2 py-2.5 odd:border-r nth-[-n+2]:border-b sm:px-3 sm:py-3">
+              <div
+                key={item.question}
+                className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4 shadow-card"
+              >
                 <dt className="text-note font-medium text-ink-faint">{item.question}</dt>
-                <dd className="mt-1 break-words text-ui font-medium tabular-nums text-ink">{item.answer}</dd>
+                <dd className="mt-1.5 min-w-0 break-words">
+                  <span
+                    className={`block tracking-tight text-ink tabular-nums ${
+                      item.isNumericStat
+                        ? 'font-semibold text-title'
+                        : 'text-ui font-medium leading-snug'
+                    }`}
+                  >
+                    {item.stat}
+                  </span>{' '}
+                  <span className="mt-1 block text-note leading-snug text-ink-muted tabular-nums">
+                    {item.detail}
+                  </span>
+                </dd>
               </div>
             ))}
           </dl>
@@ -430,14 +456,14 @@ export function CourseOverviewView({
         <section
           aria-labelledby="overview-details-heading"
           data-testid="overview-details-list"
-          className="mt-7 max-w-3xl divide-y divide-line border-y border-line"
+          className="mt-7 space-y-2.5"
         >
           <h2 id="overview-details-heading" className="sr-only">
             Exam details
           </h2>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-areas"
           >
             <summary className={SUMMARY_CLASS}>
@@ -448,7 +474,7 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
+              className={DISCLOSURE_BODY_CLASS}
               data-testid="overview-exam-format"
             >
               <p className="text-ui text-ink-muted">
@@ -528,7 +554,7 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-objectives"
           >
             <summary className={SUMMARY_CLASS}>
@@ -538,7 +564,7 @@ export function CourseOverviewView({
                 className="size-4 shrink-0 text-ink-faint group-open:rotate-180 motion-safe:transition-transform"
               />
             </summary>
-            <div className="space-y-5 border-t border-line px-2 pt-3 pb-4 sm:px-3">
+            <div className={`${DISCLOSURE_BODY_CLASS} space-y-5`}>
               {visibleSkillDomains.map(({ domain, index, objectives }) => {
                 const accent = getDomainTheme(
                   domain.domainId,
@@ -548,7 +574,11 @@ export function CourseOverviewView({
                 );
                 return (
                   <div key={domain.domainId}>
-                    <h3 className="flex flex-wrap items-baseline gap-2 text-ui font-semibold text-ink">
+                    <h3 className="flex flex-wrap items-center gap-2 text-ui font-semibold text-ink">
+                      <span
+                        aria-hidden="true"
+                        className={`size-1.5 shrink-0 rounded-full ${accent.dotBg}`}
+                      />
                       <span className="text-note font-medium text-ink-faint tabular-nums">
                         {accent.number}
                       </span>
@@ -594,7 +624,7 @@ export function CourseOverviewView({
 
           {info.exclusions.length > 0 && (
             <details
-              className="group"
+              className={DISCLOSURE_CARD_CLASS}
               data-testid="overview-section-exclusions"
             >
               <summary className={SUMMARY_CLASS}>
@@ -605,19 +635,23 @@ export function CourseOverviewView({
                 />
               </summary>
               <div
-                className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
+                className={DISCLOSURE_BODY_CLASS}
                 data-testid="overview-exclusions"
               >
                 <p className="text-ui text-ink-muted">
-                  These subjects are outside the exam scope. If you ask the Tutor about them during a
+                  None of these subjects are on the exam. If you ask the Tutor about them during a
                   lesson, it notes the boundary and points you to the closest exam concept.
                 </p>
                 <ul className="mt-3 divide-y divide-line border-t border-line">
                   {info.exclusions.map((item) => (
                     <li key={item.id} className="py-3 last:pb-0">
-                      <div className="flex flex-wrap items-center justify-between gap-x-4">
+                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                         <h3 className="text-ui font-medium text-ink">{item.title}</h3>
-                        <span className="text-note text-ink-faint">{item.reference}</span>
+                        {item.category !== 'exam_guide_sec17' && (
+                          <span className="inline-flex items-center rounded-full bg-raised px-2 py-0.5 text-note text-ink-muted">
+                            {item.reference}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 text-ui text-ink-muted">{item.summary}</p>
                     </li>
@@ -628,7 +662,7 @@ export function CourseOverviewView({
           )}
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-scoring"
           >
             <summary className={SUMMARY_CLASS}>
@@ -639,7 +673,7 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="space-y-4 border-t border-line px-4 pt-3.5 pb-5 text-ui text-ink-muted sm:px-5"
+              className={`${DISCLOSURE_BODY_CLASS} space-y-4 text-ui text-ink-muted`}
               data-testid="overview-scoring-vs-mastery"
             >
               <p>
@@ -686,7 +720,7 @@ export function CourseOverviewView({
           </details>
 
           <details
-            className="group"
+            className={DISCLOSURE_CARD_CLASS}
             data-testid="overview-section-logistics"
           >
             <summary className={SUMMARY_CLASS}>
@@ -697,7 +731,7 @@ export function CourseOverviewView({
               />
             </summary>
             <div
-              className="space-y-4 border-t border-line px-2 pt-3 pb-4 sm:px-3"
+              className={`${DISCLOSURE_BODY_CLASS} space-y-4`}
               data-testid="overview-cpn-pearson"
             >
               <dl className="divide-y divide-line">
@@ -734,7 +768,7 @@ export function CourseOverviewView({
 
           {examWords.length > 0 && (
             <details
-              className="group"
+              className={DISCLOSURE_CARD_CLASS}
               data-testid="overview-section-words"
             >
               <summary className={SUMMARY_CLASS}>
@@ -745,7 +779,7 @@ export function CourseOverviewView({
                 />
               </summary>
               <div
-                className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
+                className={DISCLOSURE_BODY_CLASS}
                 data-testid="overview-exam-words"
               >
                 <ul className="divide-y divide-line">
@@ -790,7 +824,7 @@ export function CourseOverviewView({
 
           {guideDifferences.length > 0 && (
             <details
-              className="group"
+              className={DISCLOSURE_CARD_CLASS}
               data-testid="overview-section-differences"
             >
               <summary className={SUMMARY_CLASS}>
@@ -801,7 +835,7 @@ export function CourseOverviewView({
                 />
               </summary>
               <div
-                className="border-t border-line px-2 pt-3 pb-4 sm:px-3"
+                className={DISCLOSURE_BODY_CLASS}
                 data-testid="overview-guide-differences"
               >
                 <p className="text-ui text-ink-muted">
@@ -819,13 +853,17 @@ export function CourseOverviewView({
                       );
                       return (
                         <div key={domain.domainId} data-testid={`guide-diff-domain-${domain.domainId}`}>
-                          <h3 className="flex flex-wrap items-baseline gap-2 text-ui font-semibold text-ink">
+                          <h3 className="flex flex-wrap items-center gap-2 text-ui font-semibold text-ink">
+                            <span
+                              aria-hidden="true"
+                              className={`size-1.5 shrink-0 rounded-full ${accent.dotBg}`}
+                            />
                             <span className="text-note font-medium text-ink-faint tabular-nums">
                               {accent.number}
                             </span>
                             <span>{domain.title}</span>
                           </h3>
-                          <div className="mt-2 divide-y divide-line border-y border-line">
+                          <div className="mt-2.5 overflow-hidden rounded-lg border border-line bg-canvas divide-y divide-line">
                             {entries.map((diff) => {
                               const canLink = isSignedIn || diff.lessonId === effectiveGuestLessonId;
                               const learnLabel = `Learn it in ${diff.lessonTitle}, Step ${diff.stepNumber}`;
@@ -835,14 +873,14 @@ export function CourseOverviewView({
                                   className="group/diff"
                                   data-testid={`guide-diff-item-${diff.diffId}`}
                                 >
-                                  <summary className="flex min-h-11 list-none items-center justify-between gap-4 px-2 py-2 text-ui text-ink transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 [&::-webkit-details-marker]:hidden">
+                                  <summary className="flex min-h-11 list-none items-center justify-between gap-4 px-4 py-3 text-ui text-ink transition-colors hover:bg-raised focus-visible:outline-offset-[-2px] sm:min-h-10 [&::-webkit-details-marker]:hidden">
                                     <span>{diff.situation}</span>
                                     <ChevronDown
                                       aria-hidden="true"
                                       className="size-3.5 shrink-0 text-ink-faint group-open/diff:rotate-180 motion-safe:transition-transform"
                                     />
                                   </summary>
-                                  <div className="space-y-2 px-2 pt-1 pb-2 text-ui text-ink-muted">
+                                  <div className="space-y-2 border-t border-line bg-surface px-4 py-3 text-ui text-ink-muted">
                                     <p>
                                       <span className="font-medium text-ink">Exam guide:</span>{' '}
                                       {diff.examGuideSays}

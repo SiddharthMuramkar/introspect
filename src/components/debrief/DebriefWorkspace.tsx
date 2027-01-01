@@ -10,7 +10,7 @@ import React, {
 } from 'react';
 import Link from 'next/link';
 import type { UIMessage } from 'ai';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Square } from 'lucide-react';
 import type {
   CitationRecord,
   DataA2uiPayload,
@@ -95,11 +95,6 @@ import { TopNav, type TopNavExamOption } from '@/components/chrome/TopNav';
 import { AssessmentLockBanner } from '@/components/lesson/AssessmentLockBanner';
 import { CitationText } from '@/components/lesson/CitationText';
 import { DegradationNotice } from '@/components/lesson/DegradationNotice';
-import {
-  TUTOR_COMPOSER_ACTION_CLASS,
-  TUTOR_COMPOSER_SHELL_CLASS,
-  TUTOR_COMPOSER_TEXTAREA_CLASS,
-} from '@/components/lesson/lesson-chrome-styles';
 import { SOURCE_CARD_ID, SourceCard } from '@/components/lesson/SourceCard';
 import {
   clearComposerDraft,
@@ -2782,11 +2777,14 @@ export function DebriefWorkspace({
           {/* Conversation & Inline Extra Practice */}
           <section aria-label="Tutor conversation" className="flex min-w-0 flex-col gap-5 pb-4 max-lg:[&_.citation-pill]:min-h-11 max-lg:[&_.citation-pill]:min-w-11">
             {orderedTranscript.length === 0 && !tutorBusy && (
-              <div>
-                <p className="text-ui text-ink-muted">
+              <div className="rounded-2xl border border-line bg-surface p-5">
+                <p className="text-ui font-medium text-ink">
+                  Ready to review your attempt
+                </p>
+                <p className="mt-1 text-ui text-ink-muted">
                   Ask about any missed or flagged question, or ask for extra practice.
                 </p>
-                <div className="mt-2 flex flex-col">
+                <div className="mt-3.5 divide-y divide-line border-t border-line">
                   {starterPrompts.map((prompt) => (
                     <button
                       key={prompt}
@@ -2796,7 +2794,7 @@ export function DebriefWorkspace({
                         handleSendMessage(prompt);
                         composerRef.current?.focus();
                       }}
-                      className="-mx-2 flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-ui text-ink-body transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-10"
+                      className="flex min-h-11 w-full items-center justify-between gap-3 py-2.5 text-left text-ui text-ink-body transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-10"
                     >
                       <span>{prompt}</span>
                       <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-ink-faint" />
@@ -3186,7 +3184,7 @@ export function DebriefWorkspace({
       </div>
 
       {/* Focused Question Context Strip + Bottom Composer */}
-      <div className="shrink-0 border-t border-line bg-canvas px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] sm:px-6">
+      <div className="shrink-0 border-t border-line bg-surface-pane px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] sm:px-6">
         <div className={`mx-auto w-full space-y-2 ${hasStage ? 'max-w-2xl' : 'max-w-4xl'}`}>
           {focusedItem && (
             <FocusedQuestion
@@ -3210,7 +3208,7 @@ export function DebriefWorkspace({
               e.preventDefault();
               handleSendMessage();
             }}
-            className={`w-full ${TUTOR_COMPOSER_SHELL_CLASS}`}
+            className="flex w-full items-end gap-2 rounded-2xl border border-line bg-surface p-1.5 transition-colors focus-within:border-accent has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent forced-colors:has-[textarea:focus-visible]:outline-[Highlight]"
           >
             <label htmlFor="debrief-tutor-composer" className="sr-only">
               Message the Tutor
@@ -3230,16 +3228,18 @@ export function DebriefWorkspace({
                 }
               }}
               placeholder="Ask about a question"
-              className={`${TUTOR_COMPOSER_TEXTAREA_CLASS} [field-sizing:content]`}
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2.5 py-2 text-body leading-normal text-ink outline-none placeholder:text-ink-faint lg:min-h-10 lg:text-ui [field-sizing:content]"
             />
             {showLiveThinking ? (
               <button
                 type="button"
+                aria-label="Stop"
                 onClick={() => void handleStopTurn()}
-                className={`btn-secondary ${TUTOR_COMPOSER_ACTION_CLASS}`}
+                className="inline-grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full border border-line-strong bg-raised text-ink transition-colors hover:bg-raised-hover active:bg-raised-pressed lg:min-h-10 lg:min-w-10"
                 data-testid="tutor-stop-button"
               >
-                Stop
+                <Square aria-hidden="true" className="size-3.5 fill-current" />
+                <span className="sr-only">Stop</span>
               </button>
             ) : (() => {
               const activeStageSurface =
@@ -3255,10 +3255,14 @@ export function DebriefWorkspace({
                 <button
                   type="submit"
                   disabled={!sendReady}
-                  className={`${hasActiveInteractiveDrill ? 'btn-secondary' : 'btn-primary'} ${TUTOR_COMPOSER_ACTION_CLASS}`}
+                  aria-label="Send"
+                  className={`${
+                    hasActiveInteractiveDrill ? 'btn-secondary' : 'btn-primary'
+                  } inline-grid min-h-11 min-w-11 shrink-0 place-items-center rounded-full p-0 lg:min-h-10 lg:min-w-10`}
                   data-testid="tutor-send-button"
                 >
-                  Send
+                  <ArrowUp aria-hidden="true" className="size-4" />
+                  <span className="sr-only">Send</span>
                 </button>
               );
             })()}
