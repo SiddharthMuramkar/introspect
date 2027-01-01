@@ -15,10 +15,11 @@ source_refs:
     ref_value: "claude-code/eval-builder"
     scope_constraint: standard
 tutor_notes: >-
-  The numbers are made up. Real bugs are the first two columns together: 18, 20 and 12. Caught: 16 of
-  18 (89%), 5 of 20 (25%), 11 of 12 (92%). Alarms: 2 of 18 false (11%), 1 of 6 (17%), 30 of 41 (73%).
-  Only logins pass both parts of the bar. Against the reviews alone, discounts would be 5 of 6. Let
-  the Learner work out one row at a time.
+  The numbers are made up. Real bugs are the first two columns together: 12, 20 and 18. Caught: 11 of
+  12 (92%), 5 of 20 (25%), 16 of 18 (89%). Alarms: 30 of 41 false (73%), 1 of 6 (17%), 2 of 18 (11%).
+  Only slow queries pass both parts of the bar. Against the reviews alone, discounts would be 5 of 6.
+  A missing login can cost more than a slow query, but the bar asks how well the reviewer finds each
+  kind. Let the Learner work out one row at a time.
 prompt_markdown: >-
   A concert hall set a bar for its AI reviewer before the test. For a kind of bug, it must catch at
   least 8 in 10 real bugs, and at most 2 in 10 of its alarms may be false. The table shows two
@@ -28,9 +29,9 @@ code_language: markdown
 code_snippet: |
   | Kind of bug    | In reviews | Came out later | AI caught | False alarms |
   | -------------- | ---------- | -------------- | --------- | ------------ |
-  | Missing login  | 9          | 9              | 16        | 2            |
+  | Missing login  | 10         | 2              | 11        | 30           |
   | Wrong discount | 6          | 14             | 5         | 1            |
-  | Slow query     | 10         | 2              | 11        | 30           |
+  | Slow query     | 9          | 9              | 16        | 2            |
 options:
   - option_id: opt_m9r4t7xc
     label: "For missing logins and wrong discounts"
@@ -42,15 +43,15 @@ options:
     label: "Only for missing logins"
 server_only:
   correct_option_ids:
-    - opt_q8x7d4gy
+    - opt_f2v6k8wq
   per_option_rationales:
-    opt_m9r4t7xc: "5 of 6 discounts looks good. But 14 more came out later, so it caught 5 of 20."
-    opt_f2v6k8wq: "It caught 11 of 12 slow queries. But it raised 41 alarms for them, and 30 were false. This gate would mostly block good changes."
-    opt_t5j3h9nb: "It caught only 5 of 20 wrong discounts. And for slow queries, 30 of its 41 alarms were false. Neither kind reaches the bar."
-    opt_q8x7d4gy: "9 + 9 makes 18 real bugs, and it caught 16. Of its 18 alarms, 2 were false. Both numbers reach the bar."
+    opt_m9r4t7xc: "For logins, 30 of its 41 alarms were false. And it caught only 5 of 20 wrong discounts. Neither kind reaches the bar."
+    opt_f2v6k8wq: "9 + 9 makes 18 real bugs, and it caught 16. Of its 18 alarms, 2 were false. Both numbers reach the bar."
+    opt_t5j3h9nb: "Slow queries reach the bar. For discounts, 5 of 6 looks good. But 14 more came out later, so it caught 5 of 20."
+    opt_q8x7d4gy: "It caught 11 of 12 missing logins. But it raised 41 alarms for them, and 30 were false. This gate would mostly block good changes."
   explanation_summary: >-
     Add the bugs from the reviews and the ones that came out later. Then check both parts of the bar
-    for each kind. Discounts fail because of missed bugs, and slow queries fail because of false
+    for each kind. Discounts fail because of missed bugs, and logins fail because of false
     alarms. For both, the reviewer only comments.
   grading_source_refs:
     - ref_type: section_key

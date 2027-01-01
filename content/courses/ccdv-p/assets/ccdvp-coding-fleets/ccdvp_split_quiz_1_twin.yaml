@@ -30,7 +30,7 @@ options:
   - option_id: opt_p6s2h8nc
     label: "Change one controller first, and then start 10 agents"
   - option_id: opt_y4f9t3wx
-    label: "Start a team of 10 agents that write to each other"
+    label: "Merge the new class into `main` first, and then start 10 agents"
   - option_id: opt_b8m5q7zr
     label: "Give all 50 controllers to one agent, in one branch"
   - option_id: opt_g2v7k6je
@@ -40,7 +40,7 @@ server_only:
     - opt_g2v7k6je
   per_option_rationales:
     opt_p6s2h8nc: "Such a trial is a good idea with a new class. But here it is done: three other controllers use the class without problems."
-    opt_y4f9t3wx: "No agent needs another one's findings, so there is nothing to write about. The messages only cost time and tokens."
+    opt_y4f9t3wx: "That comes first when the shared class is missing. Here it is in `main` already, so each new branch has it."
     opt_b8m5q7zr: "That is safe, but it takes 50 hours. The controllers must be done tomorrow, and nothing forces them into one step."
     opt_g2v7k6je: "The mobile app reads both formats, so each agent can finish and test its five controllers alone. 10 agents need about five hours."
   explanation_summary: >-

@@ -352,7 +352,7 @@ describe('ccdvp-let-a-reviewer-earn-the-gate: the Lesson, its quiz and its recal
   });
 
   it.each([
-    ['ccdvp_reviewer_quiz_2', ['Missing login'], 'Only for missing logins'],
+    ['ccdvp_reviewer_quiz_2', ['Slow query'], 'Only for slow queries'],
     [
       'ccdvp_reviewer_quiz_2_twin',
       ['Missing login', 'Wrong discount'],
@@ -373,17 +373,23 @@ describe('ccdvp-let-a-reviewer-earn-the-gate: the Lesson, its quiz and its recal
   });
 
   it.each(['ccdvp_reviewer_quiz_1', 'ccdvp_reviewer_quiz_2'])(
-    '%s: same options in the twin, and another one is right',
+    '%s: the right answer is wrong in the twin, and the other way round',
     (id) => {
-      const labels = (assetId: string) =>
-        check(assetId)
-          .options.map((o) => o.label)
-          .sort();
+      const labels = (assetId: string) => check(assetId).options.map((o) => o.label);
       expect(check(`${id}_twin`).twin_of_asset_id).toBe(id);
-      expect(labels(`${id}_twin`)).toEqual(labels(id));
       expect(rightLabels(`${id}_twin`)).not.toEqual(rightLabels(id));
+      expect(labels(`${id}_twin`)).toEqual(expect.arrayContaining(rightLabels(id)));
+      expect(labels(id)).toEqual(expect.arrayContaining(rightLabels(`${id}_twin`)));
     }
   );
+
+  it('offers the same four answers in Quiz 2 and its twin', () => {
+    const labels = (id: string) =>
+      check(id)
+        .options.map((o) => o.label)
+        .sort();
+    expect(labels('ccdvp_reviewer_quiz_2_twin')).toEqual(labels('ccdvp_reviewer_quiz_2'));
+  });
 
   it('opens the gate by hand in Quiz 3, where the verdict is missing, but not in its twin', () => {
     const quiz = check('ccdvp_reviewer_quiz_3');

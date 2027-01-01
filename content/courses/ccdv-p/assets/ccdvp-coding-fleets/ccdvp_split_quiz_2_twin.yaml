@@ -16,36 +16,37 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Three facts are different from the first question: the .env file is missing, the last commit must
-  stay out, and the agents install the packages themselves. Ask what the setting "head" would bring
-  into each new folder, and whether .env is part of any commit.
+  A class is missing here too, as in the first question. But this one is a colleague's, and it is in
+  main on the server. New worktrees start from the copy of that main that your folder got last.
+  Claude Code gets a new one by itself only when the last time was more than 24 hours ago. Ask where
+  the missing commit is, and what the setting "head" would bring into each new folder.
 prompt_markdown: >-
-  Four agents build a shop for a brewery. Claude Code makes a new worktree for each one, and each
-  agent installs the packages itself. After a minute, all four stop and write: "`APP_KEY` isn't
-  set." This secret key is in your `.env` file, and git ignores that file. Your last commit is a
-  half-finished idea. You haven't pushed it, and no agent should build on it. You delete the
-  worktrees and start again. What do you do first?
+  Four agents build a brewery's shop. Claude Code makes a new worktree for each one. All four stop
+  and write: "We have `.env` and all packages, but no class `BeerBox`." A colleague merged it into
+  `main` on the server an hour ago. You got the newest `main` this morning, and Claude Code itself
+  gets it at most once a day. Your last commit is half-finished, and no agent should build on it.
+  You delete the worktrees. What do you do next?
 options:
   - option_id: opt_m7d3b6xw
     label: "Tell each agent to run `composer install` at the start"
   - option_id: opt_q2k9v4hz
-    label: "Push your last commit to the server before they start"
+    label: "Run `git fetch` in your folder before they start"
   - option_id: opt_s8n5t7cy
     label: "Set `worktree.baseRef` to `\"head\"` in the settings"
   - option_id: opt_x4g6j2rp
     label: "List the `.env` file in `.worktreeinclude`"
 server_only:
   correct_option_ids:
-    - opt_x4g6j2rp
+    - opt_q2k9v4hz
   per_option_rationales:
-    opt_m7d3b6xw: "Each agent installs the packages already. Your secret key isn't in a package."
-    opt_q2k9v4hz: "The worktrees would then start with the half-finished idea. And git ignores `.env`, so the file isn't in the commit."
-    opt_s8n5t7cy: "The worktrees would start from your last commit, with the half-finished idea in it. And `.env` isn't part of any commit."
-    opt_x4g6j2rp: "Claude Code then copies the `.env` file into each worktree that it makes. The file stays out of git."
+    opt_m7d3b6xw: "The agents have all packages already. Your colleague's class is part of the app, not of a package."
+    opt_q2k9v4hz: "This brings your colleague's commit into your repository. The new worktrees then start from the newest `main`, and the class `BeerBox` is in it."
+    opt_s8n5t7cy: "The worktrees would start from your last commit, with the half-finished idea in it. And your colleague's class isn't in that commit."
+    opt_x4g6j2rp: "The agents have the `.env` file already. It holds settings, and what is missing is a class."
   explanation_summary: >-
-    A new worktree holds only files that git tracks, so an ignored `.env` file is missing.
-    `.worktreeinclude` lists the ignored files that Claude Code copies. The start point is right as
-    it is, because your last commit must stay out.
+    By default, a new worktree starts from `main` as your repository last got it from the server.
+    Here that was this morning, and the class is newer. So get the new commits first. The setting
+    `"head"` helps when the missing commit is your own and you haven't pushed it.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "claude-code/worktrees#copy-gitignored-files-into-worktrees"

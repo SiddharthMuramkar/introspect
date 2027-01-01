@@ -17,33 +17,35 @@ source_refs:
 tutor_notes: >-
   The numbers are made up. The team knows 51 caught bugs and 9 false alarms, and it knows nothing
   about the 340 changes that the reviewer called fine. Ask which of the three results from Step 3 is
-  missing here.
+  missing here. Two other answers would show missed bugs in another situation. Reports from
+  customers need an app that is open, and new verdicts need a reviewer that still runs.
 prompt_markdown: >-
-  A ferry company tests a new AI reviewer. For six weeks, people read only the 60 changes where it
-  had said "bug". It was right about 51 of them. It called the other 340 changes fine, and nobody
-  read those. Now the manager asks, "How good is our reviewer?" What does the team have to do before
-  it can answer?
+  A ferry company builds a new booking app, which opens in May. For six weeks, it tried out an AI
+  reviewer. People read only the 60 changes where it had said "bug". It was right about 51 of them.
+  It called the other 340 changes fine, and nobody read those. Now the free trial is over, so the
+  reviewer gives no new verdicts. In February, the manager decides if the company buys it. She asks,
+  "How good is this reviewer?" What does the team have to do before it can answer?
 options:
   - option_id: opt_h3q7v9bw
     label: "Read its false alarms, and write new review rules that could prevent them"
   - option_id: opt_x6k2r8mf
-    label: "Run it again on the same changes, and compare the two sets of verdicts"
+    label: "Collect the bugs that customers report, and look up its verdict on each change"
   - option_id: opt_d5t9c4zj
     label: "Let people read the changes that it called fine, and save what they find"
   - option_id: opt_s8w4n7gp
-    label: "Let it block the kind of bug that it finds best, and comment on the rest"
+    label: "Let people judge the next changes before they see its verdict, and compare both"
 server_only:
   correct_option_ids:
     - opt_d5t9c4zj
   per_option_rationales:
-    opt_h3q7v9bw: "That can remove some of the 9 false alarms. But the team already knows about these. It knows nothing about the other 340 changes."
-    opt_x6k2r8mf: "That shows if its verdicts stay the same. But nobody has read the 340 changes that it called fine, so its missed bugs stay unknown."
+    opt_h3q7v9bw: "That could help against false alarms like these 9. But the team already knows about them. It knows nothing about the other 340 changes."
+    opt_x6k2r8mf: "Bugs that come out later do belong in the count. But no customer uses the app before May, and the manager decides in February."
     opt_d5t9c4zj: "51 of 60 says how often an alarm is right. It doesn't say how many bugs the reviewer missed. They are in the 340 changes that nobody read."
-    opt_s8w4n7gp: "The team can't know yet what it finds best. It knows 51 good alarms, but not how many bugs of each kind the reviewer missed."
+    opt_s8w4n7gp: "That is a good plan for the start of a trial. But this trial is over, so the next changes get no verdict, and there is nothing to compare."
   explanation_summary: >-
-    The team can count caught bugs and false alarms, but not missed bugs. So in shadow mode, people
-    read every change, also the ones that the reviewer calls fine. Bugs that come out after the merge
-    belong in the count too.
+    The team can count caught bugs and false alarms, but not missed bugs. Those are in the changes
+    that the reviewer called fine. So in shadow mode, people read every change, also these ones. Here
+    nobody did, so the team has to do it now.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#run-the-change"
