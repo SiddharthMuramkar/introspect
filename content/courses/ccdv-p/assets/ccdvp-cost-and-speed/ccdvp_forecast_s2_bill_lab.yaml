@@ -98,7 +98,7 @@ lab:
           text: "Customers asked 300,000 questions, as you planned."
     - id: cache_row
       title: "Input read from the cache"
-      detail: "A million tokens cost $0.10 from the cache. The rest costs $2.40 on average: 80% of it is written to the cache for $2.50, and 20% is normal input for $2.00."
+      detail: "From the cache, a million tokens cost $0.10. The rest costs $2.40 on average: 80% is written to the cache for $2.50, and 20% is normal input for $2.00."
       outcomes:
         - when: { volume: this_month, cache_share: steady, second_tries: left_out, token_count: old_count }
           right: false
@@ -162,31 +162,31 @@ lab:
       outcomes:
         - when: { volume: this_month, cache_share: steady, second_tries: left_out, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for the same input. That alone adds $297."
+          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $297."
         - when: { volume: this_month, cache_share: steady, second_tries: included, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for the same input. That alone adds $327."
+          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $327."
         - when: { volume: this_month, cache_share: drop, second_tries: left_out, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for the same input. That alone adds $918."
+          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $918."
         - when: { volume: this_month, cache_share: drop, second_tries: included, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for the same input. That alone adds $1,010."
+          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $1,010."
         - when: { volume: planned, cache_share: steady, second_tries: left_out, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for the same input. That alone adds $446."
+          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $446."
         - when: { volume: planned, cache_share: steady, second_tries: included, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for the same input. That alone adds $490."
+          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $490."
         - when: { volume: planned, cache_share: drop, second_tries: left_out, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for the same input. That alone adds $1,377."
+          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $1,377."
         - when: { volume: planned, cache_share: drop, second_tries: included, token_count: old_count }
           right: false
-          text: "The new model counted 15% more tokens for the same input. That alone adds $1,515."
+          text: "The new model counted 15% more tokens for this shop's texts. That alone adds $1,515."
         - when: { token_count: new_count }
           right: true
-          text: "The new model counted 15% more tokens for the same input. Your forecast covers it."
+          text: "The new model counted 15% more tokens for this shop's texts. Your forecast covers it."
   results:
     - when: { volume: this_month, cache_share: steady, second_tries: left_out, token_count: old_count }
       line: "Forecast: $3,980. Real bill: $14,913."

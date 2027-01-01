@@ -20,7 +20,7 @@ tutor_notes: >
   cache: 120 in one workspace, 3 with all dentists together.
 prompt_markdown: >
   A software company runs a chat for 40 dentists through Claude's API. Each dentist has a
-  workspace, and all of them use the same 12,000-token start with a five-minute cache. One
+  workspace, and all of them use the same 12,000-token start with a five-minute cache. Each
   dentist sends a question about every two hours. All of them together send one about every three
   minutes, and people wait for the answers. Almost no request reads from the cache. Which change
   makes the start cheapest for this chat?
