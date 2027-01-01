@@ -392,7 +392,7 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         docSlug: 'anthropic-research/april-23-postmortem',
         taskStatements: ['ccdvp-evaluation-system-design'],
         page: {
-          docTitle: 'Anthropic Research — An Update on Claude Code Quality Reports',
+          docTitle: 'Anthropic Research — An Update on Recent Claude Code Quality Reports',
           sourceUrl: 'https://www.anthropic.com/research/april-23-postmortem',
           canonicalUrl: 'https://www.anthropic.com/research/april-23-postmortem',
           sourcePortal: 'anthropic_research',
