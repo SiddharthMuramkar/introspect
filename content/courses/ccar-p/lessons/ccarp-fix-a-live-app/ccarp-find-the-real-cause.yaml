@@ -30,6 +30,9 @@ core_source_refs:
     ref_value: "platform/handle-tool-calls"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-research/contextual-retrieval"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -101,7 +104,7 @@ teaching_beats:
 
         The first step that fails question 2 is the **root cause**: the first thing that went wrong, from which the rest follows.
 
-        For this, you have to see what each step got. By default, exported traces leave out prompts and answers. Turn on **full content** to see them.
+        For this, you have to see what each step got. The Claude API can send traces to your monitoring tool, but it leaves out prompts and answers by default. Turn on **full content** and run the case again.
       try_it: "Read the trace from the top. Compare each result with what the step was given. Pick a step and click **Check answer**."
       opener: "Take the van's trace one step at a time. What did each step get, and does its result fit?"
       starters:
@@ -115,10 +118,13 @@ teaching_beats:
       Four kinds of steps can go wrong first. Prompt failure: the input is complete, and the same
       mistake comes back because a rule is missing, vague or contradicts another one; fix the prompt.
       Retrieval failure: the search returned the wrong, an old or no passage; fix the search or the
-      index and test it apart from the answer. Tool error: an error flag, or a timeout that looks like
-      an empty result; return it with `is_error: true` and a reason. Hallucination: no text that Claude
-      had supports the answer; ask for exact quotes and allow "I don't know". The docs define
-      hallucination more widely, so ask first if the right passage reached Claude.
+      index and test it apart from the answer. Tool error: a missing tool, bad input, an error flag, or
+      a timeout that looks like an empty result; return a failure with `is_error: true` and a reason.
+      Hallucination: no text that Claude had supports the answer; ask for quotes that support it and
+      allow "I don't know" or an empty field. This repair goes into the prompt, too, but it changes how
+      Claude answers. First ask what Claude had in front of it. If something was missing, look at the
+      search and the tools, and if not, at the prompt and the answer. The docs define hallucination
+      more widely: there, each wrong statement counts.
     exam_traps:
       - "Rewriting the prompt when the passage with the answer never reached Claude"
       - "Calling every wrong answer a hallucination"
@@ -136,17 +142,22 @@ teaching_beats:
       explain: |
         Four kinds of steps can go wrong first. For the customer, all four look the same: a polite, wrong answer.
 
-        - **The prompt**: a rule is missing or unclear.
-        - **The search**: the text with the answer never reached Claude. This is a **retrieval failure**.
-        - **A tool**: a call failed, or its result hides the failure.
-        - **The answer**: Claude had the right text, but the answer says something that no source supports. This is a **hallucination**.
+        First ask: what did Claude have in front of it? If something was missing or wrong, look at these two:
 
-        Check them in this order. Ask each time: what did Claude have in front of it? Then pick the repair for that kind, because a repair for one kind often changes nothing for another.
+        - **The search**: the text with the answer never reached Claude. This is a **retrieval failure**.
+        - **A tool**: it was missing, got bad input or failed, sometimes without an error message.
+
+        If Claude had everything, look at these two:
+
+        - **The prompt**: a rule is missing, unclear or contradicts another one.
+        - **The answer**: it says something that no source supports. This is a **hallucination**.
+
+        Pick the repair for that kind. It often changes nothing for another kind.
       try_it: "Read the four traces. Each time, pick what to change and click **Choose**. Then read what happens next."
       opener: "Four customers read the same wrong hours. What did Claude have in front of it each time?"
       starters:
         - "How do I test a search without Claude?"
-        - "Can one trace show two of these failures?"
+        - "How do I spot an answer that Claude invented?"
         - "How do I find an unclear rule in a long prompt?"
 
   - beat_id: beat_3_prove_model_mismatch
@@ -154,10 +165,12 @@ teaching_beats:
     target_concept: >
       Model mismatch means that the task is too hard for the model or the effort in use. Prove it only
       after the prompt, the passages and the tools check out. Then run the same cases at a higher
-      effort, and after that on the next stronger model, one change at a time. No model and no effort
-      can replace a passage that never arrived. When a stronger model passes, test it at a lower
-      effort too: it can cost about as much as a smaller model at high effort. The docs don't use the
-      term "model mismatch", and they say that tuning effort often works better than switching models.
+      effort, and after that on the next stronger model, one change at a time. The docs say to restore
+      effort that you lowered, and otherwise to try the next stronger model at its default effort. So
+      at the default effort, both are a fair next test. No model and no effort can replace a passage
+      that never arrived. When a stronger model passes, test it at a lower effort too: it can cost about
+      as much as a smaller model at high effort. The docs don't use the term "model mismatch", and they
+      say that tuning effort often works better than switching models.
     exam_traps:
       - "Paying for a stronger model while a passage is missing"
       - "Changing the model and the effort in the same test run"
@@ -173,9 +186,9 @@ teaching_beats:
     learner:
       title: "Clean up first, then blame the model"
       explain: |
-        Sometimes the prompt is clear, the right text arrives and the tools work, but the answer is still wrong. Then the task may be too hard for the model or the effort in use. This is a **model mismatch**. (Effort is the setting for how much Claude thinks and checks.)
+        Sometimes the prompt is clear, the right text arrives and the tools work, but the answer is still wrong. Then the task may be too hard for the model or the effort in use. This is a **model mismatch**. (Effort is the setting for how much Claude thinks, uses tools and checks its work.)
 
-        A stronger model costs more, so prove it first:
+        A stronger model costs more per token, so first prove that you need it:
 
         1. Repair every earlier step.
         2. Run the same test cases with more effort.
@@ -183,7 +196,7 @@ teaching_beats:
 
         Change one thing at a time. If you change two things and a case passes, you don't know which one helped.
       try_it: "Guess what will happen and click **Run**. Then change one setting, run again and compare the rows. Go on until you reach the goal."
-      opener: "All three test cases fail at first. Do they fail for the same reason? How could you find out?"
+      opener: "Look at the settings before you run. Which of the three cases could pass with them, and why?"
       starters:
         - "What does effort change in Claude's work?"
         - "How many test cases do I need to compare two models?"
@@ -194,9 +207,10 @@ teaching_beats:
     target_concept: >
       Put the corrective action where the cause sits. Turn down a fix that acts at a later step or
       only makes the failure rarer. Then run the failed case again, several times, and keep it as a
-      regression test. A subagent without the tool or the fact that it needs still gives an answer and
-      raises no error, so look at its task and its tools. A check of the final answer is a good second
-      layer, but it isn't the fix.
+      regression test. A subagent gets its task, its own instructions and its tools, and it doesn't see
+      the main agent's conversation. Without the tool or the fact that it needs, it can still give an
+      answer, and no step reports an error. So look at its task and its tools. A check of the final
+      answer is a good second layer, but it isn't the fix.
     exam_traps:
       - "Correcting the final answer while the same wrong result is made each time"
       - "Using a stronger model when a subagent is missing a tool or a fact"
@@ -220,7 +234,7 @@ teaching_beats:
 
         In the run below, a main agent gives a part of its work to a helper agent (a *subagent*). Nobody saw an error message.
       try_it: "Read the run and find where the wrong price began. Pick the repair for that place and click **Check answer**."
-      opener: "The family got a wrong price. In which step does that number appear for the first time?"
+      opener: "Four people suggest four repairs. What would each one change in this run?"
       starters:
         - "What belongs in a saved test case?"
         - "How often should I run a failed case again?"
@@ -238,8 +252,8 @@ checked_facts:
       - beat_1_read_from_the_top
       - beat_2_first_wrong_step
   - id: effort_before_stronger_model
-    wrong_belief: "When Claude gets a hard case wrong, the first thing to try is a stronger model."
-    fact: "When the prompt, the passages and the tools are fine, test a higher effort on the same model before a stronger model, because tuning effort often works better than switching models."
+    wrong_belief: "When Claude gets a hard case wrong at low effort, the first thing to try is a stronger model."
+    fact: "When the prompt, the passages and the tools are fine and effort is below the model's default, raise the effort on the same model before you try a stronger model, because tuning effort often works better than switching models."
     sources:
       - "platform/choosing-a-model#establish-key-criteria"
       - "platform/optimizing-for-cost-and-intelligence#tune-effort"

@@ -45,8 +45,8 @@ server_only:
     opt_z8m2g5sp: "The right rules reached Claude each time. More rules are more to read, and they don't make this task easier."
   explanation_summary: >
     The input is clean, and effort doesn't help. Now test the next stronger model with the same cases
-    and the same prompt. If the cases pass, the task was too hard for Claude Haiku 5.5. Then you can
-    also test if Claude Sonnet 5.6 gets them right at a lower effort, because that costs less.
+    and the same prompt. If the cases pass, the task was too hard for Claude Haiku 5.5. If they pass at
+    `high` effort, for example, also test a lower level, because that costs less.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/choosing-a-model"

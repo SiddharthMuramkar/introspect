@@ -668,6 +668,10 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
       },
       {
+        docSlug: 'agent-sdk/subagents',
+        taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
+      },
+      {
         docSlug: 'platform/troubleshooting-tool-use',
         taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
       },

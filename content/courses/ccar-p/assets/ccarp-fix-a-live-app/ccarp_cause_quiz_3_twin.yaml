@@ -40,7 +40,7 @@ server_only:
     - opt_v6y3p9dm
   per_option_rationales:
     opt_f2k8c4zh: "This may help, but each token costs more there. You don't know yet if more effort on Claude Haiku 5.5 is enough, so test that first."
-    opt_v6y3p9dm: "Only the lowest level was tested. At `low`, Claude thinks and checks less. Often, more effort works better than a change of model."
+    opt_v6y3p9dm: "Only the lowest level was tested. At `low`, Claude thinks and checks less. Tuning the effort often works better than a change of model."
     opt_j1s7t5wb: "If more cases pass, you don't know if the model or the new prompt helped. Change one thing at a time."
     opt_n9x4q6ga: "You read the traces, and the prompt is clear. A new text for the same rules doesn't touch the cause."
   explanation_summary: >

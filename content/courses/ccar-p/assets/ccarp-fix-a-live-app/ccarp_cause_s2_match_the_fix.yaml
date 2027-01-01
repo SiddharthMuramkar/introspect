@@ -26,9 +26,10 @@ tutor_notes: >
   reached Claude, and no rule says which one counts, so the prompt needs a rule. 2: the notice never
   reached Claude, so it is a retrieval failure: test the search on its own. 3: a timeout came back as
   an empty list: return it with `is_error: true` and a reason. 4: no text in the request says 9 to 5,
-  so it is a hallucination: ask for the exact words first and allow "I don't know". This lowers the
-  risk and doesn't remove it. Each wrong choice is a good repair for another cause. Let the learner
-  choose before you name the cause.
+  so it is a hallucination: ask for the words that support the answer and allow "I don't know". You
+  write this into the prompt, too, but it changes how Claude answers. It lowers the risk and doesn't
+  remove it. Each wrong choice is a good repair for another cause. Let the learner choose before you
+  name the cause.
 stages:
   - stage_id: stage_may_day
     beat_id: beat_2_first_wrong_step
@@ -135,9 +136,9 @@ stages:
     beat_id: beat_2_first_wrong_step
     title: "Decision 4: Easter Monday"
     prompt_markdown: >
-      The tool works. For Easter Monday, it returns "open from 10 to 12". You read the whole request, and
-      no other text in it has opening hours. Example reply: "On Easter Monday, we're open from 9 to 5."
-      What do you change?
+      Questions about holidays now go only to the tool, and it works. For Easter Monday, it returns "open
+      from 10 to 12". You read the whole request, and no other text in it has opening hours. Example
+      reply: "On Easter Monday, we're open from 9 to 5." What do you change?
     choices:
       - choice_id: repeat_rule
         label: "The prompt: repeat the rule that a holiday notice comes first"
@@ -148,15 +149,16 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: quote_first
-        label: "The answer: copy the exact words first, or say \"I don't know\""
+        label: "The answer: quote the words that support it, or say \"I don't know\""
         consequence_markdown: >
-          Claude first copies "open from 10 to 12" and then answers with these hours. No text in the
-          request said 9 to 5, so the old answer was a hallucination.
+          This goes into the prompt, too, but it isn't a rule about holidays: it changes how Claude
+          answers. Claude quotes "open from 10 to 12" and uses these hours. No text in the request said 9
+          to 5, so the old answer was a hallucination.
         tradeoff_note: "This makes invented answers rarer. It can't rule them out, so still check what matters most."
         risk_level: low
         next_stage_id: null
       - choice_id: add_normal_hours
-        label: "The search: send the page with the normal hours, too"
+        label: "The tool: let it return the normal hours, too"
         consequence_markdown: >
           Now a text in the request really says 9 to 5. Claude has a second text that it can mix up with
           the holiday hours, and the right one was there all the time.

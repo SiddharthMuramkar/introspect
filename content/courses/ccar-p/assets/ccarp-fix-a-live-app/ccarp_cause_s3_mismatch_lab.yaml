@@ -18,22 +18,23 @@ tutor_notes: >
   Case 1 needs its page and nothing else. Case 2 needs care: high effort on Claude Sonnet 5.6, or
   Claude Opus 5.6 at any effort. Case 3 needs Claude Opus 5.6. Only the repaired search, low effort
   and Opus reach the goal: high effort on Opus costs more than the limit. The path of the Step still
-  holds: repair the page, raise the effort, then change the model. After that, test if the stronger
-  model needs the high effort. The costs are examples: 5,000 input tokens for each answer, with 500
-  output tokens at low and 2,500 at high effort, at the prices of January 1, 2027. Real cases decide
-  which model and effort a task needs. Don't name the winning settings before the learner has run the
-  lab.
+  holds: repair the search, raise the effort, then change the model. After that, test if the stronger
+  model needs the high effort. A learner can also jump to Opus and win. Then ask how they know that
+  Claude Sonnet 5.6 isn't enough: only its run with high effort shows that. The costs are examples:
+  5,000 input tokens for each answer, with 500 output tokens at low and 2,500 at high effort, at the
+  prices of January 1, 2027. Real cases decide which model and effort a task needs. Don't name the
+  winning settings before the learner has run the lab.
 lab:
   form: guess_and_run
   goal: "All three test cases pass, and 1,000 answers cost no more than $40."
   controls:
     - type: options
       id: page
-      label: "Does the page for case 1 reach Claude?"
+      label: "Search in the train rules"
       start: missing
       options:
-        - { id: missing, label: "No, the search misses it" }
-        - { id: arrives, label: "Yes, the search is repaired" }
+        - { id: missing, label: "Not repaired" }
+        - { id: arrives, label: "Repaired" }
     - type: options
       id: effort
       label: "Effort"
@@ -122,7 +123,7 @@ lab:
   results:
     - when: { page: missing, effort: low, model: haiku }
       line: "0 of 3 cases pass, for about $1."
-      why: "Case 1 fails because its page never arrived. That says nothing about the model, so repair it before you judge the model."
+      why: "Case 1 fails because its page never arrived. That says nothing about the model, so repair the search before you judge the model."
     - when: { page: missing, effort: high, model: haiku }
       line: "0 of 3 cases pass, for about $2."
       why: "With more effort, Claude thinks longer about the same text. In case 1, the new page isn't in that text."
@@ -149,11 +150,11 @@ lab:
       why: "In case 2, Claude stops too early. That can be the effort and not the model, so test more effort before you pay for a stronger model."
     - when: { page: arrives, effort: high, model: sonnet }
       line: "2 of 3 cases pass, for about $35."
-      why: "Case 2 needed effort. Case 3 fails with clean input and high effort, so it looks like a model mismatch. Only a run on the next stronger model can prove it."
+      why: "On this model, high effort is enough for case 2 but not for case 3. Even more effort would cost more than $35, so now test case 3 on the next stronger model."
     - when: { page: arrives, effort: high, model: opus }
       line: "3 of 3 cases pass, but for about $70."
       why: "Case 3 passes only on this model, so it was a model mismatch. But you pay for a strong model and for high effort. Do you need both?"
     - when: { page: arrives, effort: low, model: opus }
       line: "3 of 3 cases pass, for about $30."
       why: "Each case got what it needed: case 1 its page, and case 3 a stronger model. This model gets case 2 right without high effort."
-      note: "A strong model at low effort can cost about as much as a smaller one at high effort. So test both on your own cases."
+      note: "Do you know that you need this model? Only the run with high effort on Claude Sonnet 5.6 shows it. If you skipped that run, try it now."
