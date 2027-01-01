@@ -1,0 +1,144 @@
+asset_id: ccdvp_lost_passage_stages_lab
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: what_if_lab
+title: "Four wrong answers at a machinery supplier"
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-contextual-embeddings-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Each of the four questions gets lost at another stage: the passage in the index doesn't name its
+  machine, the search doesn't find the exact part number, the right passage is ranked too low to be
+  sent, or Claude gets the passage and answers from memory. The reranker only sorts the 150 passages
+  that the search found, so it can't bring back a passage that isn't among them. The places are
+  invented. Ask at which stage the right passage was last seen. The strict prompt makes Claude say
+  that it found nothing. That's more honest, but the customer has no answer. Don't name the winning
+  settings before the learner has tried a stage.
+lab:
+  form: guess_and_run
+  goal: "Repair the help assistant so that all four customers get the right answer."
+  controls:
+    - type: options
+      id: cutting
+      label: "How the articles are cut"
+      start: plain
+      options:
+        - { id: plain, label: "Passages of equal length" }
+        - { id: noted, label: "One passage per section, with a line that names the machine and the year" }
+    - type: options
+      id: search
+      label: "How the app searches"
+      start: meaning
+      options:
+        - { id: meaning, label: "By meaning" }
+        - { id: words_sorted, label: "By meaning and by exact words, then a reranker sorts the best 150" }
+        - { id: sorted, label: "By meaning, then a reranker sorts the best 150" }
+    - type: options
+      id: prompt
+      label: "What the prompt says"
+      start: general
+      options:
+        - { id: strict, label: "Answer only from the passages, or say that they don't hold the answer" }
+        - { id: general, label: "Answer as well as you can" }
+  guess:
+    label: "How many of the four answers will be right?"
+    options:
+      - { id: all_four, label: "All 4" }
+      - { id: two_three, label: "2 or 3" }
+      - { id: zero_one, label: "0 or 1" }
+  rows:
+    - id: oil
+      title: "How often does the P40 from 2019 need new oil?"
+      outcomes:
+        - when: { cutting: plain, prompt: general }
+          right: false
+          text: "The right passage doesn't name its machine, so no search finds it. Claude gives the interval of another machine."
+        - when: { cutting: plain, prompt: strict }
+          right: false
+          text: "The right passage doesn't name its machine, so no search finds it. Claude says that it found nothing."
+        - when: { cutting: noted }
+          right: true
+          text: "The passage names the machine and the year. It's found and sent, and the answer is right."
+    - id: part
+      title: "Which part replaces 7718-B?"
+      outcomes:
+        - when: { search: meaning, prompt: general }
+          right: false
+          text: "The search brings passages about similar parts. Claude names one of them, and it's the wrong part."
+        - when: { search: meaning, prompt: strict }
+          right: false
+          text: "The search brings passages about similar parts. Claude says that it found nothing about 7718-B."
+        - when: { search: sorted }
+          right: false
+          text: "The right passage isn't among the 150 that the search found, so the reranker never sees it."
+        - when: { search: words_sorted }
+          right: true
+          text: "The search for exact words finds '7718-B'. The right passage is sent, and the answer is right."
+    - id: pump
+      title: "My pump is loud after a cold night. Why?"
+      outcomes:
+        - when: { search: meaning, cutting: plain }
+          right: false
+          text: "The right passage is found, but it's in place 88. Only the best 20 are sent."
+        - when: { search: meaning, cutting: noted }
+          right: false
+          text: "The line about the machine helps a bit: the right passage is in place 41. But only the best 20 are sent."
+        - when: { search: [sorted, words_sorted] }
+          right: true
+          text: "The reranker puts the right passage in place 3. It's sent, and the answer is right."
+    - id: tire
+      title: "Which tire pressure does the M12 need?"
+      outcomes:
+        - when: { prompt: general }
+          right: false
+          text: "The right passage names the M12, and it was sent. But Claude gave a usual value from memory."
+        - when: { prompt: strict }
+          right: true
+          text: "The right passage names the M12, and it was sent. The answer comes from it."
+  results:
+    - when: { cutting: plain, search: meaning, prompt: general }
+      line: "0 of 4 are right."
+      why: "Each right passage got lost at another stage. So no single repair brings back all four answers."
+    - when: { cutting: plain, search: meaning, prompt: strict }
+      line: "1 of 4 is right."
+      why: "The strict prompt stops the guessing: the other three customers read that nothing was found. But a prompt can't bring back a passage that never reached Claude."
+    - when: { cutting: plain, search: sorted, prompt: general }
+      line: "1 of 4 is right."
+      why: "The reranker saves the pump. But it only sorts what the search found, and the oil passage and the part number weren't in that list. The tire pressure came from memory."
+    - when: { cutting: plain, search: sorted, prompt: strict }
+      line: "2 of 4 are right."
+      why: "Two right passages never reached the reranker. It sorts what the search found, and the oil passage and the part number weren't in that list."
+    - when: { cutting: plain, search: words_sorted, prompt: general }
+      line: "2 of 4 are right."
+      why: "The part number is found, and the reranker saves the pump. But the oil passage doesn't say which machine it's about, and the tire pressure came from memory."
+    - when: { cutting: plain, search: words_sorted, prompt: strict }
+      line: "3 of 4 are right."
+      why: "Only the oil question is lost. No search and no reranker can see which machine a passage is about when the passage doesn't say it."
+    - when: { cutting: noted, search: meaning, prompt: general }
+      line: "1 of 4 is right."
+      why: "The line about the machine saves the oil question. It does nothing for the exact part number, and it lifts the pump's passage only to place 41. The tire pressure came from memory."
+    - when: { cutting: noted, search: meaning, prompt: strict }
+      line: "2 of 4 are right."
+      why: "The line says what a passage is about. But a search by meaning doesn't look for '7718-B' as it is written, and place 41 is too low for the pump's passage."
+    - when: { cutting: noted, search: sorted, prompt: general }
+      line: "2 of 4 are right."
+      why: "The part number is lost in the search, and a reranker can't bring back what the search missed. The tire pressure is lost at the last stage: Claude had the passage and answered from memory."
+    - when: { cutting: noted, search: sorted, prompt: strict }
+      line: "3 of 4 are right."
+      why: "Only the part number is lost. A reranker puts the found passages in a better order, but it can't bring back one that the search missed."
+    - when: { cutting: noted, search: words_sorted, prompt: general }
+      line: "3 of 4 are right."
+      why: "All four right passages reach Claude. Only the last stage fails: Claude may answer from memory, and it did."
+    - when: { cutting: noted, search: words_sorted, prompt: strict }
+      line: "4 of 4 are right."
+      why: "Each stage had its own repair, and none of them did the work of another."
+      note: "The lines are written once, when you build the index. The reranker adds a little time and cost to every question."

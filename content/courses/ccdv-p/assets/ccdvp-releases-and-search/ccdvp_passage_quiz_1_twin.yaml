@@ -1,0 +1,56 @@
+asset_id: ccdvp_passage_quiz_1_twin
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: concept_check
+title: "Twin 1: Objects in a museum"
+check_id: chk_ccdvp_passage_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_index_or_live
+twin_of_asset_id: ccdvp_passage_quiz_1
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >-
+  Flipped fact from the parent quiz: these articles hardly change, so last night's index is good
+  enough. The way with a second search in the index, the tempting wrong answer of the parent, is right
+  here. Most questions need one fast search, and some need a second one.
+prompt_markdown: >-
+  A museum's app answers visitors' questions from 25,000 articles about its objects. Two or three
+  articles change per month, and the index is rebuilt every night. Visitors stand in front of an
+  object, so most answers should come fast. But some articles just say, "Made by the painter of object
+  311," and the visitor asks for the name. Which way to search fits best?
+options:
+  - option_id: opt_m7r3k9w5
+    label: "Search the index once, and send 60 passages, so that the painter's name is among them"
+  - option_id: opt_b4x8h2n6
+    label: "Search the index first, and let Claude search it again when a clue is missing"
+  - option_id: opt_f9c5t7q3
+    label: "Give Claude tools that search the articles themselves for every question"
+  - option_id: opt_y6p2v4j8
+    label: "Rebuild the index every hour, and search it once per question"
+server_only:
+  correct_option_ids:
+    - opt_b4x8h2n6
+  per_option_rationales:
+    opt_m7r3k9w5: >-
+      The question is about the object in front of the visitor. It doesn't mention object 311, so a
+      longer list doesn't have to hold that article.
+    opt_b4x8h2n6: >-
+      Most questions get a fast answer from one search. When an article points to object 311, Claude
+      searches for it and finds the name.
+    opt_f9c5t7q3: >-
+      This finds the name, too. But now every visitor waits for several rounds, and the articles
+      hardly change, so last night's index is good enough.
+    opt_y6p2v4j8: >-
+      The index isn't too old. What is missing is the second clue, and one search doesn't bring it,
+      however fresh the index is.
+  explanation_summary: >-
+    The deciding fact is how fast the articles change. Here the index keeps up, so it gives most
+    answers fast, and a second search finds the clue that is missing. If the articles changed all day,
+    Claude would have to search them directly.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
+      scope_constraint: standard

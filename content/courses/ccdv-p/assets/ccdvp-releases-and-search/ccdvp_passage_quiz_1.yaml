@@ -1,0 +1,53 @@
+asset_id: ccdvp_passage_quiz_1
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: concept_check
+title: "Quiz 1: Reports at a ski area"
+check_id: chk_ccdvp_passage_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_index_or_live
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask how old the index is in the afternoon. The second clue is real, and it makes the way with two
+  searches in the index tempting. But both of these searches read last night's copy.
+prompt_markdown: >-
+  A ski area has 30,000 reports about lifts and slopes, far too many for one request. Its teams change
+  reports all day. An index of all reports is rebuilt every night. The teams ask an assistant, "Is
+  slope 7 open?" Some answers need clues from two reports. An old answer can be dangerous, and a few
+  seconds more are fine. Which way to search fits best?
+options:
+  - option_id: opt_t5n8w2k6
+    label: "Search the index once and send the best 20 passages"
+  - option_id: opt_h3v7c9r4
+    label: "Search the index first, and let Claude search it again when a clue is missing"
+  - option_id: opt_q8d4m6x2
+    label: "Give Claude tools that search the reports themselves, as often as it needs"
+  - option_id: opt_z2j6b5p9
+    label: "Send all 30,000 reports with each question, and use prompt caching to keep that cheap"
+server_only:
+  correct_option_ids:
+    - opt_q8d4m6x2
+  per_option_rationales:
+    opt_t5n8w2k6: >-
+      This is the fastest way. But a report that a team changed at noon isn't in last night's index,
+      and one search may miss the second clue.
+    opt_h3v7c9r4: >-
+      This solves the second clue. But both searches read last night's index, so slope 7 may be closed
+      while the answer says that it's open.
+    opt_q8d4m6x2: >-
+      The tools read the reports as they are now. Claude can also search again when one report points
+      to another. That takes more rounds, and here a few seconds more are fine.
+    opt_z2j6b5p9: >-
+      The reports don't fit in one request, and caching doesn't change that. Each change would also
+      make a part of the cache useless.
+  explanation_summary: >-
+    First ask if the index keeps up with the documents. Here it doesn't, so Claude has to search the
+    reports themselves. A second search in an old index finds a second old clue.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
+      scope_constraint: standard

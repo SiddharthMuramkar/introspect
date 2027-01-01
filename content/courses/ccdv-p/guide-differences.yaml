@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -58,20 +58,20 @@ differences: []
   #release-and-roll-back#   doc_slug: platform/preserved-thinking-prefix-checks
   #release-and-roll-back#   checked_date: "2027-01-01"
 
-  #find-the-lost-passage# - id: ccdvp-diff-no-embedding-model
-  #find-the-lost-passage#   domain_id: ccdvp-d2
-  #find-the-lost-passage#   exam_objective: ccdvp-retrieval-and-knowledge-grounding-at-scale
-  #find-the-lost-passage#   situation: "Choosing an embedding model"
-  #find-the-lost-passage#   exam_guide_says: "Evaluate the embedding strategy."
-  #find-the-lost-passage#   today_says: "Anthropic has none of its own. Its docs use Voyage AI."
-  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
-  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
-  #find-the-lost-passage#   beat_id: beat_2_split_and_embed
-  #find-the-lost-passage#   step_number: 2
-  #find-the-lost-passage#   doc_title: "Embeddings"
-  #find-the-lost-passage#   doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings#how-to-get-embeddings-with-anthropic
-  #find-the-lost-passage#   doc_slug: platform/embeddings
-  #find-the-lost-passage#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-no-embedding-model
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-retrieval-and-knowledge-grounding-at-scale
+    situation: "Choosing an embedding model"
+    exam_guide_says: "Evaluate the embedding strategy."
+    today_says: "Anthropic has none of its own. Its docs use Voyage AI."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_2_split_and_embed
+    step_number: 2
+    doc_title: "Embeddings"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings#how-to-get-embeddings-with-anthropic
+    doc_slug: platform/embeddings
+    checked_date: "2027-01-01"
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)

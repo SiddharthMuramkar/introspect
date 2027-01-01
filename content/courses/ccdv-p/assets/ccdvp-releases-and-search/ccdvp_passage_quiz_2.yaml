@@ -1,0 +1,54 @@
+asset_id: ccdvp_passage_quiz_2
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: concept_check
+title: "Quiz 2: A chain for a bike"
+check_id: chk_ccdvp_passage_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_combine_and_rerank
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask if the right passage is in the list that the reranker gets. It isn't. So nothing that comes
+  after the search can help. The number in the question is the hint for which search is missing.
+prompt_markdown: >-
+  A bike shop's app searches 60,000 product texts by meaning. A reranker sorts the best 150, and the
+  best 20 go to Claude. A customer asks which chain fits the gear set KX-940. One product text says,
+  "Fits KX-940." But it isn't among the 150. What do you change first?
+options:
+  - option_id: opt_k4w9z3c7
+    label: "Add a search for exact words, and merge both lists before the reranker"
+  - option_id: opt_r2f6x8m5
+    label: "Use a stronger reranker that knows the names of bike parts"
+  - option_id: opt_d7q3j5v9
+    label: "Tell Claude to look for the exact number in the passages, and to say so if it's missing"
+  - option_id: opt_n5b8t2h4
+    label: "Send the best 60 passages after the reranker instead of 20"
+server_only:
+  correct_option_ids:
+    - opt_k4w9z3c7
+  per_option_rationales:
+    opt_k4w9z3c7: >-
+      A search for exact words looks for "KX-940" as it is written. It finds the product text and puts
+      it into the list. Only then can the reranker sort it.
+    opt_r2f6x8m5: >-
+      The reranker gets 150 passages, and the right one isn't among them. A stronger one sorts the
+      same 150 better, but it can't add one.
+    opt_d7q3j5v9: >-
+      Then the customer reads an honest "not found". That's better than a guess, but the shop has the
+      chain, and the answer is in its texts.
+    opt_n5b8t2h4: >-
+      These 60 come from the same 150. The right passage isn't there, in any place.
+  explanation_summary: >-
+    Look at the first list. If the right passage isn't in it, repair the search. A reranker helps when
+    the passage is there but stands too low. For codes and part numbers, add a search for exact words.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/contextual-retrieval#further-boosting-performance-with-reranking"
+      scope_constraint: standard
