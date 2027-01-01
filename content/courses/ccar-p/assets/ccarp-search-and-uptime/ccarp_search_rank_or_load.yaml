@@ -113,7 +113,8 @@ stages:
     context_note: "Same prices, and still one question every minute."
     prompt_markdown: >
       The studio's course for beginners starts. Now 8 in 10 questions need one of the 12 guides, and
-      each time it can be a different one. What costs least in this week?
+      each time it can be a different one. Every question must get an answer. What costs least in
+      this week?
     choices:
       - choice_id: keep_list
         label: "The list with one line for each guide, and a tool that opens a guide"
