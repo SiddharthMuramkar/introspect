@@ -368,6 +368,7 @@ export function ActionCards({
             className={`choice min-w-0 gap-2.5 px-3 py-2 ${layout}`}
           >
             <input
+              key="input"
               type="radio"
               name={name}
               value={card.id}
@@ -377,19 +378,20 @@ export function ActionCards({
               onChange={(e) => onChoose(card.id, e)}
             />
             {readOnly && !card.letter && (
-              <span className="grid size-4 shrink-0 place-items-center" aria-hidden="true">
+              <span key="check" className="grid size-4 shrink-0 place-items-center" aria-hidden="true">
                 {card.checked && <Check className="size-4 text-accent" />}
               </span>
             )}
             {card.letter && (
               <span
+                key="letter"
                 aria-hidden="true"
                 className="w-4 shrink-0 text-center text-note font-semibold text-ink-muted"
               >
                 {card.letter}
               </span>
             )}
-            <span className="min-w-0 flex-1 text-ui break-words">
+            <span key="text" className="min-w-0 flex-1 text-ui break-words">
               <span className={`block ${textTone}`}>
                 {card.letter && <span className="sr-only">Option {card.letter}: </span>}
                 {card.result && !card.tag && (
@@ -408,9 +410,9 @@ export function ActionCards({
             {card.result &&
               !card.tag &&
               (card.result === 'right' ? (
-                <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ok" />
+                <CheckCircle2 key="result-right" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ok" />
               ) : (
-                <XCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-bad" />
+                <XCircle key="result-wrong" aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-bad" />
               ))}
           </label>
         );

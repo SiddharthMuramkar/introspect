@@ -19,7 +19,7 @@ tutor_notes: >
 prompt_markdown: >-
   A booking site wants Claude to finish a half-written hotel text. It sends the text as the last
   `assistant` message, so that Claude goes on from there. This is called a *prefill*. The request
-  fails with status 400 and the body below. What should the developer do first?
+  fails with status 400 and the body above. What should the developer do first?
 code_language: json
 code_snippet: |
   {

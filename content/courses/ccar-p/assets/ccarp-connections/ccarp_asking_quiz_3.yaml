@@ -26,13 +26,13 @@ prompt_markdown: >-
   `plans:read`. What should the app ask the sign-in service for?
 options:
   - option_id: opt_x5xzk5cg
-    label: "A token whose `aud` claim names the second MCP server"
+    label: "A token whose `aud` holds the seating server's address"
   - option_id: opt_tardst2w
-    label: "A token whose `sub` claim names the signed-in employee"
+    label: "A token whose `sub` holds the theater employee's own ID"
   - option_id: opt_mvdka9w3
-    label: "A token whose `scope` claim lists one server right"
+    label: "A token whose `scope` holds a single plan permission"
   - option_id: opt_tb2yk3pk
-    label: "A token whose lifetime expires after five minutes"
+    label: "A token whose validity ends after just five minutes"
 server_only:
   correct_option_ids:
     - opt_x5xzk5cg

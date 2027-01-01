@@ -24,13 +24,13 @@ prompt_markdown: >-
   was on time, and no alert came. What makes this alert go out the next time this happens?
 options:
   - option_id: opt_k3y8c5wd
-    label: "Alert on each tool's error rate alone rather than one total"
+    label: "Count each tool's errors on its own instead of in one total"
   - option_id: opt_v9m2g7xj
-    label: "Test the alert monthly with a synthetic ERROR span"
+    label: "Test the alert each month with a deliberate ERROR span"
   - option_id: opt_p6h4b8zt
-    label: "Return the last cached timetable delays with a timestamp"
+    label: "Return the last saved timetable delays with their timestamp"
   - option_id: opt_s2q7n3rf
-    label: "Return a tool error result when the upstream call fails"
+    label: "Return an error result when the timetable server is down"
 server_only:
   correct_option_ids:
     - opt_s2q7n3rf

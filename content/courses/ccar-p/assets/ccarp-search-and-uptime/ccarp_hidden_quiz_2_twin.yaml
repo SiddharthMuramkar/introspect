@@ -25,11 +25,11 @@ prompt_markdown: >-
   alert work the next time?
 options:
   - option_id: opt_e7w3t9kh
-    label: "Alert on each tool's error rate apart instead of one total"
+    label: "Alert on each tool's error rate instead of one total"
   - option_id: opt_n4x6d2bv
-    label: "Return an error result when a lookup fails upstream"
+    label: "Return an error result when a lookup call fails"
   - option_id: opt_q5z9j7mc
-    label: "Retry each failed lookup three times before giving up"
+    label: "Retry each failed lookup three times before stopping"
   - option_id: opt_u8f2r6gy
     label: "Lower the all-tools alert threshold from 5% to 2% overall"
 server_only:

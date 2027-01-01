@@ -24,9 +24,9 @@ options:
   - option_id: opt_m3x7c5rd
     label: "The past chats where this tool failed, and the core set"
   - option_id: opt_h8w4k2pj
-    label: "All 800 cases in the full suite, up to the saved booking"
+    label: "All 800 cases in the full suite, up to booking"
   - option_id: opt_b6n9f3tz
-    label: "The safety cases and a fresh random sample of 100 chats"
+    label: "A fresh random sample of 100 chats, and the core set"
   - option_id: opt_y5q2g7vs
     label: "Each case that calls this tool, and the core set"
 server_only:

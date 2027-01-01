@@ -31,7 +31,7 @@ options:
   - option_id: opt_y9b5f8qn
     label: "Log failed retry spans even when a later attempt succeeds"
   - option_id: opt_j4d8p2gs
-    label: "Record the full prompts and tool outputs of each call in the trace"
+    label: "Record the full prompts and tool results of each traced call"
 server_only:
   correct_option_ids:
     - opt_j4d8p2gs

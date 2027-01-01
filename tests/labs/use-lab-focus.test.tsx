@@ -5063,5 +5063,65 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
     expect(textSpanAfter).toBe(textSpanBefore);
     expect(textSpanAfter).not.toBe(checkSpanBefore);
     expect(textSpanAfter.textContent).toContain('The stock is in the private database.');
+
+    // Round-trip false -> true -> false also preserves the text span identity.
+    await React.act(async () => {
+      setReadOnly(true);
+    });
+    const spansLockedAgain = startLabel.querySelectorAll('span');
+    expect(spansLockedAgain).toHaveLength(2);
+    expect(spansLockedAgain[1]).toBe(textSpanBefore);
+
+    await React.act(async () => {
+      setReadOnly(false);
+    });
+    const spansUnlockedAgain = startLabel.querySelectorAll('span');
+    expect(spansUnlockedAgain).toHaveLength(1);
+    expect(spansUnlockedAgain[0]).toBe(textSpanBefore);
+  });
+
+  it('ActionCards (stacked, without letter) preserves the text span DOM node across readOnly toggles', async () => {
+    const cards = [
+      { id: 'row-1', text: 'First sentence of the case.', checked: true, disabled: false },
+      { id: 'row-2', text: 'Second sentence of the case.', checked: false, disabled: false },
+    ];
+
+    let setReadOnly!: (next: boolean) => void;
+    function Host() {
+      const [readOnly, updateReadOnly] = useState(true);
+      setReadOnly = updateReadOnly;
+      return <ActionCards label="Sentences" readOnly={readOnly} cards={cards} onChoose={() => {}} />;
+    }
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    const rowLabel = doc.querySelector('[data-testid="lab-card-row-1"]')!;
+    const spansBefore = rowLabel.querySelectorAll('span');
+    expect(spansBefore).toHaveLength(3);
+    const checkSpanBefore = spansBefore[0];
+    const textSpanBefore = spansBefore[1];
+    expect(checkSpanBefore.getAttribute('aria-hidden')).toBe('true');
+    expect(textSpanBefore.textContent).toContain('First sentence of the case.');
+
+    await React.act(async () => {
+      setReadOnly(false);
+    });
+
+    const spansAfter = rowLabel.querySelectorAll('span');
+    expect(spansAfter).toHaveLength(2);
+    const textSpanAfter = spansAfter[0];
+    expect(textSpanAfter).toBe(textSpanBefore);
+    expect(textSpanAfter).not.toBe(checkSpanBefore);
+    expect(textSpanAfter.textContent).toContain('First sentence of the case.');
+
+    await React.act(async () => {
+      setReadOnly(true);
+    });
+    const spansLockedAgain = rowLabel.querySelectorAll('span');
+    expect(spansLockedAgain).toHaveLength(3);
+    expect(spansLockedAgain[0].getAttribute('aria-hidden')).toBe('true');
+    expect(spansLockedAgain[1]).toBe(textSpanBefore);
   });
 });

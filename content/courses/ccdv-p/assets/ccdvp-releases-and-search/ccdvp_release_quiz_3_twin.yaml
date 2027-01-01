@@ -27,13 +27,13 @@ prompt_markdown: >
   chats?
 options:
   - option_id: opt_a7n4x2
-    label: "Let them finish on the release they began with, and route only new chats to the old one."
+    label: "Let them finish on Monday's release, and send new customer chats to the earlier release."
   - option_id: opt_l2v8g6
     label: "Move them to the earlier release, and keep each chat whole so nobody repeats anything."
   - option_id: opt_i9d5s3
-    label: "Keep them open, update the system prompt to current prices, and send a note in chat."
+    label: "Keep them open, and update their system prompt directly to the current prices."
   - option_id: opt_o5z3h9
-    label: "Close them, and begin a new chat for each of these customers on the earlier release."
+    label: "Close them, and start a new chat for each of these customers on the earlier release."
 server_only:
   correct_option_ids:
     - opt_o5z3h9

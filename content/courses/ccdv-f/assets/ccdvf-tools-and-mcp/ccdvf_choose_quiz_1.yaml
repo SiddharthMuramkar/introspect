@@ -23,7 +23,7 @@ tutor_notes: >
 prompt_markdown: >-
   A web hosting company builds a helper that reads log files. Its Messages API request lists
   Anthropic's Bash tool in `tools`. Claude's reply ends with `stop_reason: "tool_use"` and holds
-  the block below. What has to happen next?
+  the block above. What has to happen next?
 code_language: json
 code_snippet: |
   {
