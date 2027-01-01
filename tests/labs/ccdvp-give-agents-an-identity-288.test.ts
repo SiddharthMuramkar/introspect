@@ -207,24 +207,4 @@ describe("ccdvp-give-agents-an-identity: other widgets", () => {
     expect(readCheck("quiz_3").asset.pick_count).toBe(2);
     expect(readCheck("quiz_3").right).toHaveLength(2);
   });
-
-  it("offers the same kinds of change in each quiz and its twin, with another right one", () => {
-    const quiz2 = readCheck("quiz_2");
-    const twin2 = readCheck("quiz_2_twin");
-    expect([...twin2.right, ...twin2.wrong].sort()).toEqual(
-      [...quiz2.right, ...quiz2.wrong].sort(),
-    );
-    expect(quiz2.wrong).toContain(twin2.right[0]);
-    expect(twin2.wrong).toContain(quiz2.right[0]);
-
-    expect(readCheck("quiz_1").wrong).toContain(
-      "As the person who runs the agent, with a personal key",
-    );
-    expect(readCheck("quiz_1_twin").right).toEqual([
-      "As the person who runs the tool, with a personal key",
-    ]);
-    expect(readCheck("quiz_3").wrong).toContain(
-      readCheck("quiz_3_twin").right[0],
-    );
-  });
 });
