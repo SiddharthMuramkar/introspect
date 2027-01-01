@@ -1,0 +1,53 @@
+asset_id: ccarp_guard_quiz_1_twin
+lesson_id: ccarp-put-the-guard-in-the-way
+widget_kind: concept_check
+title: "Twin 1: The meeting that wasn't canceled"
+check_id: chk_ccarp_guard_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_guard_on_the_path
+twin_of_asset_id: ccarp_guard_quiz_1
+task_statement_ids:
+  - ccarp-guardrail-placement
+  - ccarp-prompt-injection-surface-and-controls
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+tutor_notes: >
+  Two facts are different from the fabric shop. The club's own code fetches the page, and the
+  assistant can't change anything. So the screen in the app, which had no place there, is the
+  right guard here.
+prompt_markdown: >-
+  An astronomy club's assistant answers questions from members. It has one tool, and the club's
+  own code runs it: it fetches pages from the websites of other clubs. The assistant can't change
+  or send anything else. Last week, a page held a hidden instruction. Claude believed it and told
+  40 members that the next meeting is canceled. Which guard would have caught this page?
+options:
+  - option_id: opt_q4z7d2m8
+    label: "In the app: screen each fetched page just before Claude reads it"
+  - option_id: opt_w6f3k9b5
+    label: "In the fetch tool: refuse more pages than a member needs in a day"
+  - option_id: opt_j5t8v2c4
+    label: "On the reply: hold it back when it names the address of a member"
+  - option_id: opt_r9h3n6x7
+    label: "On the input: screen the questions of the members more strictly"
+server_only:
+  correct_option_ids:
+    - opt_q4z7d2m8
+  per_option_rationales:
+    opt_q4z7d2m8: >
+      The club's code runs the tool, so it holds the page before Claude does. It can screen the
+      page and send back an error in place of the text.
+    opt_w6f3k9b5: >
+      One page was enough to do the harm. A limit on the number of pages doesn't look at what is
+      in them.
+    opt_j5t8v2c4: >
+      This check looks for private data. The wrong news about the meeting holds none, so it goes
+      out.
+    opt_r9h3n6x7: >
+      The members asked normal questions. The instruction came with the page, on another path.
+  explanation_summary: >
+    When your own code runs a tool, you can screen its result before Claude reads it. With the MCP
+    connector you can't, because the Claude API calls the server for you. So ask who runs the tool
+    before you choose the place for a guard. A screen can miss a page, so keep the assistant's
+    powers small too.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }

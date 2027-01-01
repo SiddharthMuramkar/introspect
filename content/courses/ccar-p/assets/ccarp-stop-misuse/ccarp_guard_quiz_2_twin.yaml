@@ -1,0 +1,51 @@
+asset_id: ccarp_guard_quiz_2_twin
+lesson_id: ccarp-put-the-guard-in-the-way
+widget_kind: concept_check
+title: "Twin 2: The map from 1790"
+check_id: chk_ccarp_guard_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_keep_honest_use
+twin_of_asset_id: ccarp_guard_quiz_2
+task_statement_ids:
+  - ccarp-guardrail-placement
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions", scope_constraint: standard }
+tutor_notes: >
+  At the squash courts, a yes from a person made 400 members wait. Here there are four requests a
+  month, no number tells the false school from a real one, and a lost map can't be replaced. That
+  turns the person, wrong there, into the right guard.
+prompt_markdown: >-
+  A map archive lets an agent lend old maps to schools. About four requests come in a month, and a
+  school is happy with an answer within a week. In March, somebody invented a school, asked for
+  one map from 1790 and never gave it back. Such a map can't be replaced. Which change stops this
+  and keeps the lending going for real schools?
+options:
+  - option_id: opt_t3m8w5c9
+    label: "The tool's code accepts one request a month from each school"
+  - option_id: opt_g6k2z7v4
+    label: "The tool's code accepts five requests a month from all schools"
+  - option_id: opt_h9x4f2b8
+    label: "The system prompt tells Claude to refuse schools that aren't real"
+  - option_id: opt_p5r7j3n6
+    label: "An employee looks at each request and says yes before a map leaves"
+server_only:
+  correct_option_ids:
+    - opt_p5r7j3n6
+  per_option_rationales:
+    opt_t3m8w5c9: >
+      The false school asked only once. Next time it has another name, and it gets one more map.
+    opt_g6k2z7v4: >
+      One false request is enough, and it fits into the five. This limit can only turn real
+      schools away.
+    opt_h9x4f2b8: >
+      Claude reads what the sender wrote, and the sender invented it well. A guess is too weak for
+      a map that can't be replaced.
+    opt_p5r7j3n6: >
+      A person can call the school before the map leaves. With four requests a month, nobody has
+      to wait long, and nobody gets tired of reading.
+  explanation_summary: >
+    No number shows this misuse, and the harm can't be undone. So a person decides. That works
+    here because there are few requests and nobody is in a hurry. With hundreds of quick requests
+    and a clear number, a limit in code is the better guard.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions", scope_constraint: standard }

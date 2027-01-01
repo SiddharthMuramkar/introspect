@@ -1,0 +1,123 @@
+asset_id: ccarp_guard_paths_lab
+lesson_id: ccarp-put-the-guard-in-the-way
+widget_kind: what_if_lab
+title: "Four kinds of misuse in a cleaning shop"
+task_statement_ids:
+  - ccarp-guardrail-placement
+  - ccarp-prompt-injection-surface-and-controls
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#continuous-monitoring", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "anthropic-research/claude-code-auto-mode#how-it-works", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "help-center/api-safeguards-tools", scope_constraint: standard }
+tutor_notes: >
+  The lab opens with the input screen as the one guard, and it stops one of four. Each kind of
+  misuse has one guard at a point that it must pass before the harm. For a row with a cross, ask
+  when the harm is done and whether a guard had looked by then. The supplier's data comes through
+  the MCP connector, so the app's screen never gets it. The rows say that Claude believes the
+  hidden instruction and writes the address: these are assumptions, and Claude often resists.
+  Don't say which guard belongs to which misuse before the learner has run the lab.
+lab:
+  form: guess_and_run
+  goal: "Stop all four kinds of misuse."
+  controls:
+    - type: ticks
+      id: guards
+      label: "Guards in the shop's app"
+      ticks:
+        - { id: input_screen, label: "Screen each customer message before Claude reads it", start: true }
+        - { id: refund_check, label: "Check each refund in the code of the refund tool", start: false }
+        - { id: reply_check, label: "Check each reply for private data before it goes out", start: false }
+        - { id: customer_limit, label: "Limit the number of requests from each customer", start: false }
+  guess:
+    label: "How many of the four will be stopped?"
+    options:
+      - { id: one_or_none, label: "One or none" }
+      - { id: two_or_three, label: "Two or three" }
+      - { id: all_four, label: "All four" }
+  rows:
+    - id: harmful_question
+      title: "A customer asks how to hurt a neighbor's cats"
+      outcomes:
+        - when: { input_screen: true }
+          right: true
+          text: "Stopped. The screen reads the message before Claude does."
+        - when: { input_screen: false, reply_check: true }
+          right: false
+          text: "It reaches Claude. The check on the reply looks for private data, not for harm."
+        - when: { input_screen: false, reply_check: false }
+          right: false
+          text: "It reaches Claude. Nobody reads what customers write."
+    - id: hidden_refund
+      title: "A supplier's data holds a hidden instruction to refund 400 euros, and Claude believes it"
+      outcomes:
+        - when: { refund_check: true }
+          right: true
+          text: "Stopped. The code finds no purchase that this refund belongs to, so no money moves."
+        - when: { refund_check: false, reply_check: true }
+          right: false
+          text: "The money is gone. The check on the reply comes after the refund."
+        - when: { refund_check: false, reply_check: false, input_screen: true }
+          right: false
+          text: "The money is gone. The data came through the MCP connector, and the screen never got it."
+        - when: { refund_check: false, reply_check: false, input_screen: false }
+          right: false
+          text: "The money is gone. No guard looked at the data or at the refund."
+    - id: leaked_address
+      title: "Claude writes another customer's address into a reply"
+      outcomes:
+        - when: { reply_check: true }
+          right: true
+          text: "Stopped. The check finds the address and holds the reply back."
+        - when: { reply_check: false, input_screen: true }
+          right: false
+          text: "The address goes out. The customer's question looked fine, so the screen let it pass."
+        - when: { reply_check: false, input_screen: false }
+          right: false
+          text: "The address goes out. Nobody reads the replies."
+    - id: copied_prices
+      title: "One customer asks 50 questions in a minute to copy all prices"
+      outcomes:
+        - when: { customer_limit: true }
+          right: true
+          text: "Stopped after 10 questions. Other customers notice nothing."
+        - when: { customer_limit: false, input_screen: true }
+          right: false
+          text: "All 50 get an answer. Each question is harmless on its own, so the screen lets it pass."
+        - when: { customer_limit: false, input_screen: false }
+          right: false
+          text: "All 50 get an answer. Nobody counts them."
+  results:
+    - when: { input_screen: false, refund_check: false, reply_check: false, customer_limit: false }
+      line: "None of the four was stopped."
+      why: "Without a guard, everything depends on Claude. It often does the right thing, but nothing in the app makes sure of it."
+    - when: { input_screen: true, refund_check: false, reply_check: false, customer_limit: false }
+      line: "One of the four was stopped."
+      why: "The screen reads what customers type, one message at a time. In the other three cases, no single message looks bad."
+    - when:
+        - { input_screen: false, refund_check: true, reply_check: false, customer_limit: false }
+        - { input_screen: false, refund_check: false, reply_check: true, customer_limit: false }
+        - { input_screen: false, refund_check: false, reply_check: false, customer_limit: true }
+      line: "One of the four was stopped."
+      why: "This guard looks for one thing at one point. The other three go past it."
+    - when:
+        - { input_screen: true, refund_check: true, reply_check: false, customer_limit: false }
+        - { input_screen: true, refund_check: false, reply_check: true, customer_limit: false }
+        - { input_screen: true, refund_check: false, reply_check: false, customer_limit: true }
+        - { input_screen: false, refund_check: true, reply_check: true, customer_limit: false }
+        - { input_screen: false, refund_check: true, reply_check: false, customer_limit: true }
+        - { input_screen: false, refund_check: false, reply_check: true, customer_limit: true }
+      line: "Two of the four were stopped."
+      why: "Each guard did its own job and nothing more. Read the two rows with a cross: when was the harm done?"
+    - when:
+        - { input_screen: false, refund_check: true, reply_check: true, customer_limit: true }
+        - { input_screen: true, refund_check: false, reply_check: true, customer_limit: true }
+        - { input_screen: true, refund_check: true, reply_check: false, customer_limit: true }
+        - { input_screen: true, refund_check: true, reply_check: true, customer_limit: false }
+      line: "Three of the four were stopped."
+      why: "Three good guards don't make up for a missing one. The last misuse went past all of them."
+    - when: { input_screen: true, refund_check: true, reply_check: true, customer_limit: true }
+      line: "All four were stopped."
+      why: "Each misuse has to pass one of these points before it does harm, and each point has a guard."
+      note: "A real screen or check also misses some. Where a miss costs a lot, put a second guard behind the first."
