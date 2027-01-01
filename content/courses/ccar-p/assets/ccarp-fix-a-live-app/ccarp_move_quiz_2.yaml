@@ -1,0 +1,53 @@
+asset_id: ccarp_move_quiz_2
+lesson_id: ccarp-move-to-a-new-model
+widget_kind: concept_check
+title: "Quiz 2: The Stolen Phones"
+check_id: chk_ccarp_move_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_compare_by_group
+task_statement_ids:
+  - ccarp-model-version-migration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The average hides one group that fell from 95% to 70%. Each case ran five times, so luck doesn't
+  explain it. In the twin, the weak group is equally weak on both models.
+prompt_markdown: >-
+  A phone company tests a new model for its support chat. It ran 600 saved cases five times on
+  each model. The old model got 84% right, and the new one 88%. In 40 of the cases, somebody's
+  phone was stolen. There, the old model got 95% right, and the new one 70%. The old model stops
+  in six months. Which next step is best for the customers?
+options:
+  - option_id: opt_r6d3w8hy
+    label: "Move now, and repair the stolen phone cases while the new model is live"
+  - option_id: opt_k4z9b5tp
+    label: "Add more stolen phone cases to the test, and compare the averages again"
+  - option_id: opt_v7n2g6cx
+    label: "Run all 600 cases once more, because a single result can be luck"
+  - option_id: opt_m3q8f4js
+    label: "Keep the old model live until the stolen phone cases are repaired"
+server_only:
+  correct_option_ids:
+    - opt_m3q8f4js
+  per_option_rationales:
+    opt_r6d3w8hy: >
+      Until the repair works, more people with a stolen phone would get a wrong answer than today.
+      The old model runs for six more months, so nothing forces this.
+    opt_k4z9b5tp: >
+      These 40 cases ran five times on each model, and the fall from 95% to 70% is clear. A new
+      average repairs nothing, and it can hide this group again.
+    opt_v7n2g6cx: >
+      Each case already ran five times on each model. 95% and 70% are too far apart for luck, so
+      one more run won't change the decision.
+    opt_m3q8f4js: >
+      This group got much worse, and a wrong answer is expensive here: a thief can use the phone.
+      There are six months to repair the group and run all cases again.
+  explanation_summary: >
+    Compare each group with its own old result. A higher average can hide a small group that got
+    much worse. If there is time, repair that group before customers meet the new model.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

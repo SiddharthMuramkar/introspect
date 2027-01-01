@@ -202,6 +202,12 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 7: ccarp-whole-design
 
   // BEGIN Topic 8: ccarp-fix-a-live-app (#268)
+  // Position 1
+  'ccarp-make-slow-answers-faster',
+  // Position 2
+  'ccarp-find-the-real-cause',
+  // Position 3
+  'ccarp-move-to-a-new-model',
   // END Topic 8: ccarp-fix-a-live-app
 
   // BEGIN Topic 9: ccarp-rules-and-risks (#269)

@@ -1,0 +1,113 @@
+asset_id: ccarp_move_s4_stay_or_move_lab
+lesson_id: ccarp-move-to-a-new-model
+widget_kind: what_if_lab
+title: "A toy shop and its next model"
+task_statement_ids:
+  - ccarp-model-version-migration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >
+  An invented example. The rules in order: no last day, then C; else the age warning is missing, then
+  A; else the test marks good pages wrong, then D; else B. The even newer model never changes the
+  answer. The prompt comes before the new baseline, because a baseline that is measured now would
+  count pages without the warning as normal. Don't quote the deciding sentence, don't say which fact
+  to switch in the current round, and don't list the rules before the learner has played the rounds.
+  The docs recommend an early move to the replacement. C is best here because this shop wants to move
+  only when it must.
+lab:
+  form: change_a_fact
+  first_task: "C is the best answer now. Click the sentence that decides it."
+  sentences:
+    - id: the_shop
+      text: "A toy shop's app writes product pages. The shop likes its current model and wants to move only when it must."
+      reply: "That is the shop's wish, and it stays the same in the whole case. Look for the fact that says if the shop must move."
+    - id: no_end_date
+      text: "The current model is active, and no last day is announced."
+      other: "The current model is deprecated, and it stops in four months."
+      decides: true
+      reply: "Nothing forces the shop to move. So it can stay on its exact model, and no other fact here changes that."
+    - id: warning_missing
+      text: "The new model leaves the required age warning out of the pages."
+      other: "The new model puts the required age warning on each page."
+      reply: "That is a reason to repair something before a move. It doesn't say if the shop has to move at all."
+    - id: wrong_marks
+      text: "The test marks good new pages wrong, because it expects the old words."
+      other: "The test is corrected and measured again. It marks good new pages right."
+      reply: "That says something about the test. It doesn't say if the shop has to move at all."
+    - id: newer_model
+      text: "The new model is the newest one."
+      other: "Last week, an even newer model came out."
+      reply: "A new model doesn't switch off the current one. Look for the fact about the current model."
+  answers:
+    - id: prompt_first
+      text: "Change the prompt first"
+      fits: "A last day is set, and the age warning is missing."
+    - id: move_now
+      text: "Move now in small steps"
+      fits: "A last day is set, the pages are good, and the test marks them right."
+    - id: put_off
+      text: "Put the move off"
+      fits: "No last day is announced."
+    - id: baseline_first
+      text: "Change the test and re-baseline first"
+      fits: "A last day is set, the pages are good, and the test marks them wrong."
+  results:
+    - when: { no_end_date: start, warning_missing: start }
+      best: put_off
+      why: "Nothing forces the shop to move, and the new model leaves out the age warning. The shop stays on its exact model and has time to prepare."
+    - when: { no_end_date: start, warning_missing: other, wrong_marks: start }
+      best: put_off
+      why: "Nothing forces the shop to move. The pages are good, but the test marks them wrong, so the shop can use the time to correct it."
+    - when: { no_end_date: start, warning_missing: other, wrong_marks: other }
+      best: put_off
+      why: "The shop could move on any day. But nothing forces it, and it likes its current model. So it waits and watches the page with the dates."
+    - when: { no_end_date: other, warning_missing: start, wrong_marks: start }
+      best: prompt_first
+      why: "The shop has four months, but pages without the age warning must not go live. A baseline that is measured now would count the missing warning as normal. So the prompt comes first."
+    - when: { no_end_date: other, warning_missing: start, wrong_marks: other }
+      best: prompt_first
+      why: "The shop has four months, but pages without the age warning must not go live. The test marks good pages right, so after the change it shows if the prompt works."
+    - when: { no_end_date: other, warning_missing: other, wrong_marks: start }
+      best: baseline_first
+      why: "The pages are good, but the score doesn't say so. Change the test and measure again. Without a number that you can trust, you wouldn't see a problem during the move."
+    - when: { no_end_date: other, warning_missing: other, wrong_marks: other }
+      best: move_now
+      why: "The pages are good, the test shows it, and the last day is set. Start with a few users. The shop can change back only while the old model runs."
+  rounds:
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: prompt_first
+      replies:
+        no_end_date: "Now the shop must move within four months. But pages without the age warning must not go live, so the prompt comes first. A is best."
+        warning_missing: "The new pages are good now, but nothing forces the shop to move. C stays best."
+        wrong_marks: "The test is right now, but nothing forces the shop to move. C stays best."
+        newer_model: "The current model runs as before, and nothing forces the shop to move. C stays best."
+    - type: trick
+      task: "Last week, an even newer model came out. Which answer is best now?"
+      switches: newer_model
+      reply: "The shop has no results for the newest model, so nobody knows if it writes the age warning. And the last day hasn't moved. The shop repairs the prompt for the model that it has tested, so A stays best."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: baseline_first
+      replies:
+        warning_missing: "Now the pages are good, but the test marks them wrong. Before the move, the shop needs a number that it can trust. D is best."
+        no_end_date: "Without a last day, nothing forces the shop to move. That makes C best, not D."
+        wrong_marks: "The test is right now, and it shows a real fault: the age warning is missing. A stays best."
+        newer_model: "Which model is the newest doesn't put the warning on the pages. A stays best."
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: move_now
+      replies:
+        wrong_marks: "The pages are good, the test shows it, and the last day is set. B is best. The shop starts with a few users, because it can change back only while the old model runs."
+        no_end_date: "Without a last day, nothing forces the shop to move. That makes C best, not B."
+        warning_missing: "Now the age warning is missing, and such pages must not go live. That makes A best, not B."
+        newer_model: "The test marks good pages wrong, whichever model is the newest. D stays best."
+  free_task: "Now switch any fact you like."

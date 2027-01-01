@@ -804,6 +804,122 @@ entries:
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
+  - id: ccarp-word-behavioral-drift
+    word: "behavioral drift"
+    plain_sentence: "The same prompt gets different answers after a change of model."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_2_compare_by_group
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide
+
+  - id: ccarp-word-binding-constraint
+    word: "binding constraint"
+    plain_sentence: "The limit that isn't met, so it decides what you choose or fix."
+    lesson_id: ccarp-make-slow-answers-faster
+    lesson_title: "Make slow answers faster, not worse"
+    beat_id: beat_1_split_the_wait
+    step_number: 1
+    doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization
+
+  - id: ccarp-word-deprecated
+    word: "deprecated"
+    plain_sentence: "Still running, but with an end in sight."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+  - id: ccarp-word-hallucination
+    word: "hallucination"
+    plain_sentence: "The answer says something that no source supports."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_2_first_wrong_step
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+
+  - id: ccarp-word-model-mismatch
+    word: "model mismatch"
+    plain_sentence: "The task is too hard for the model or the effort in use."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_3_prove_model_mismatch
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+
+  - id: ccarp-word-pin
+    word: "pin"
+    plain_sentence: "Name the exact model version, so that the model doesn't change by itself."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+
+  - id: ccarp-word-quality-floor
+    word: "quality floor"
+    plain_sentence: "The lowest score that you accept."
+    lesson_id: ccarp-make-slow-answers-faster
+    lesson_title: "Make slow answers faster, not worse"
+    beat_id: beat_2_limit_and_quality
+    step_number: 2
+    doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization
+
+  - id: ccarp-word-re-baseline
+    word: "re-baseline"
+    plain_sentence: "Measure again and use the new numbers for comparison."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_3_repair_each_failure
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide
+
+  - id: ccarp-word-retired
+    word: "retired"
+    plain_sentence: "Switched off: each request fails."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+  - id: ccarp-word-retrieval-depth
+    word: "retrieval depth"
+    plain_sentence: "How many passages the search hands over."
+    lesson_id: ccarp-make-slow-answers-faster
+    lesson_title: "Make slow answers faster, not worse"
+    beat_id: beat_3_did_the_page_arrive
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  - id: ccarp-word-retrieval-failure
+    word: "retrieval failure"
+    plain_sentence: "The text with the answer never reached Claude."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_2_first_wrong_step
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  - id: ccarp-word-root-cause
+    word: "root cause"
+    plain_sentence: "The first thing that went wrong, from which the rest follows."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_1_read_from_the_top
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+
+  - id: ccarp-word-time-to-first-token
+    word: "time to first token"
+    plain_sentence: "How long it takes until Claude's first token arrives."
+    lesson_id: ccarp-make-slow-answers-faster
+    lesson_title: "Make slow answers faster, not worse"
+    beat_id: beat_1_split_the_wait
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)

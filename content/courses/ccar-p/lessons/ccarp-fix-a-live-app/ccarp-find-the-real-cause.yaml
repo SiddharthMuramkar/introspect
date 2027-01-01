@@ -1,0 +1,271 @@
+lesson_id: ccarp-find-the-real-cause
+topic_id: ccarp-fix-a-live-app
+title: "Root-cause isolation from logs and traces"
+learner_title: "Find the step that went wrong first"
+slug: ccarp-find-the-real-cause
+display_order: 2
+is_lab: false
+learning_goal: >
+  Read a failed run from the top and stop at the first step whose result doesn't follow from what it
+  was given, because that step needs the fix.
+summary: >
+  Covers the root cause of a failed run, the four kinds of steps that can go wrong first (prompt,
+  search, tool and answer) with the fix for each, the proof of a model mismatch by effort and then by
+  model, and how to close a case: fix it where it began, run it again and keep it as a test.
+task_statement_ids:
+  - ccarp-root-cause-isolation-from-logs-and-traces
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/troubleshooting-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_cause_s1_first_wrong_step
+  - ccarp_cause_s2_match_the_fix
+  - ccarp_cause_s3_mismatch_lab
+  - ccarp_cause_s4_close_the_case
+
+quiz_asset_ids:
+  - ccarp_cause_quiz_1
+  - ccarp_cause_quiz_2
+  - ccarp_cause_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_read_from_the_top
+    title: "The root cause is the first step whose result doesn't follow from its input"
+    target_concept: >
+      Read a failed run in order: model request, search or tool call, result, subagent, final answer.
+      The root cause is the first step whose output doesn't follow from its input. Later steps can
+      look worse, but they only pass the mistake on. Exported traces hold metadata only by default, so
+      they show a failed or a slow step and no prompt, search result or answer. Full content in the
+      Claude API's OpenTelemetry tracing adds them. In the Agent SDK, tracing is in beta, and separate
+      settings add prompts and tool results.
+    exam_traps:
+      - "Starting at the wrong final answer and fixing what is easy to see there"
+      - "Blaming the first step with a strange number, although it follows from its input"
+      - "Expecting an exported trace to show the search results without turning content on"
+    check_goal: >
+      Learner goes through six steps of a car rental's run and finds the first one whose result
+      doesn't fit what it was given. Don't point to the order of day and month before they answer.
+    asset_ids:
+      - ccarp_cause_s1_first_wrong_step
+    pinned_source_refs:
+      - "platform/opentelemetry#content-modes"
+      - "platform/cookbook-retrieval-augmented-generation-guide#eval-setup"
+    learner:
+      title: "Read a run from the top"
+      explain: |
+        A customer gets a wrong answer, so you open the trace, the record of all steps of that run. One wrong step often makes every later step wrong, too. The last step shows only the damage.
+
+        So read from the top. At each step, ask two questions:
+
+        1. What was this step given?
+        2. Does its result follow from that?
+
+        The first step that fails question 2 is the **root cause**: the first thing that went wrong, from which the rest follows.
+
+        For this, you have to see what each step got. The Claude API can send traces to your monitoring tool, but it leaves out prompts and answers by default. Turn on **full content** and run the case again.
+      try_it: "Read the trace from the top. Compare each result with what the step was given. Pick a step and click **Check answer**."
+      opener: "Take the van's trace one step at a time. What did each step get, and does its result fit?"
+      starters:
+        - "What is the difference between a log and a trace?"
+        - "How do I turn on full content?"
+        - "How do I read a trace with hundreds of steps?"
+
+  - beat_id: beat_2_first_wrong_step
+    title: "Prompt, search, tool and answer: four causes, four fixes"
+    target_concept: >
+      Four kinds of steps can go wrong first. Prompt failure: the input is complete, and the same
+      mistake comes back because a rule is missing, vague or contradicts another one; fix the prompt.
+      Retrieval failure: the search returned the wrong, an old or no passage; fix the search or the
+      index and test it apart from the answer. Tool error: a missing tool, bad input, an error flag, or
+      a timeout that looks like an empty result; return a failure with `is_error: true` and a reason.
+      Hallucination: no text that Claude had supports the answer; ask for quotes that support it and
+      allow "I don't know" or an empty field. This repair goes into the prompt, too, but it changes how
+      Claude answers. First ask what Claude had in front of it. If something was missing, look at the
+      search and the tools, and if not, at the prompt and the answer. The docs define hallucination
+      more widely: there, each wrong statement counts.
+    exam_traps:
+      - "Rewriting the prompt when the passage with the answer never reached Claude"
+      - "Calling every wrong answer a hallucination"
+      - "Reading an empty result as proof that nothing exists"
+    check_goal: >
+      Learner reads four traces with the same wrong reply and picks a repair each time. Don't name the
+      kind of cause before they choose.
+    asset_ids:
+      - ccarp_cause_s2_match_the_fix
+    pinned_source_refs:
+      - "platform/opentelemetry#content-modes"
+      - "platform/cookbook-retrieval-augmented-generation-guide#eval-setup"
+    learner:
+      title: "Match the first wrong step to its fix"
+      explain: |
+        Four kinds of steps can go wrong first. For the customer, all four look the same: a polite, wrong answer.
+
+        First ask: what did Claude have in front of it? If something was missing or wrong, look at these two:
+
+        - **The search**: the text with the answer never reached Claude. This is a **retrieval failure**.
+        - **A tool**: it was missing, got bad input or failed, sometimes without an error message.
+
+        If Claude had everything, look at these two:
+
+        - **The prompt**: a rule is missing, unclear or contradicts another one.
+        - **The answer**: it says something that no source supports. This is a **hallucination**.
+
+        Pick the repair for that kind. It often changes nothing for another kind.
+      try_it: "Read the four traces. Each time, pick what to change and click **Choose**. Then read what happens next."
+      opener: "Four customers read the same wrong hours. What did Claude have in front of it each time?"
+      starters:
+        - "How do I test a search without Claude?"
+        - "How do I spot an answer that Claude invented?"
+        - "How do I find an unclear rule in a long prompt?"
+
+  - beat_id: beat_3_prove_model_mismatch
+    title: "Model mismatch: prove it after the input is clean, effort first"
+    target_concept: >
+      Model mismatch means that the task is too hard for the model or the effort in use. Prove it only
+      after the prompt, the passages and the tools check out. Then run the same cases at a higher
+      effort, and after that on the next stronger model, one change at a time. The docs say to restore
+      effort that you lowered, and otherwise to try the next stronger model at its default effort. So
+      at the default effort, both are a fair next test. No model and no effort can replace a passage
+      that never arrived. When a stronger model passes, test it at a lower effort too: it can cost about
+      as much as a smaller model at high effort. The docs don't use the term "model mismatch", and they
+      say that tuning effort often works better than switching models.
+    exam_traps:
+      - "Paying for a stronger model while a passage is missing"
+      - "Changing the model and the effort in the same test run"
+      - "Keeping high effort on the stronger model without testing if it is needed"
+    check_goal: >
+      Learner gets three test cases right within a cost limit and sees which case needs its page,
+      which one needs effort and which one needs a stronger model. Don't name the winning settings.
+    asset_ids:
+      - ccarp_cause_s3_mismatch_lab
+    pinned_source_refs:
+      - "platform/choosing-a-model#establish-key-criteria"
+      - "platform/optimizing-for-cost-and-intelligence#tune-effort"
+    learner:
+      title: "Clean up first, then blame the model"
+      explain: |
+        Sometimes the prompt is clear, the right text arrives and the tools work, but the answer is still wrong. Then the task may be too hard for the model or the effort in use. This is a **model mismatch**. (Effort is the setting for how much Claude thinks, uses tools and checks its work.)
+
+        A stronger model costs more per token, so first prove that you need it:
+
+        1. Repair every earlier step.
+        2. Run the same test cases with more effort.
+        3. Then run them on the next stronger model.
+
+        Change one thing at a time. If you change two things and a case passes, you don't know which one helped.
+      try_it: "Guess what will happen and click **Run**. Then change one setting, run again and compare the rows. Go on until you reach the goal."
+      opener: "Look at the settings before you run. Which of the three cases could pass with them, and why?"
+      starters:
+        - "What does effort change in Claude's work?"
+        - "How many test cases do I need to compare two models?"
+        - "How do I compare the cost of two models?"
+
+  - beat_id: beat_4_close_the_case
+    title: "Fix it where it began, run the case again and keep it"
+    target_concept: >
+      Put the corrective action where the cause sits. Turn down a fix that acts at a later step or
+      only makes the failure rarer. Then run the failed case again, several times, and keep it as a
+      regression test. A subagent gets its task, its own instructions and its tools, and it doesn't see
+      the main agent's conversation. Without the tool or the fact that it needs, it can still give an
+      answer, and no step reports an error. So look at its task and its tools. A check of the final
+      answer is a good second layer, but it isn't the fix.
+    exam_traps:
+      - "Correcting the final answer while the same wrong result is made each time"
+      - "Using a stronger model when a subagent is missing a tool or a fact"
+      - "Closing the case after one good answer"
+    check_goal: >
+      Learner finds where a wrong price began and picks the repair that removes the cause. Don't say
+      what the helper agent is missing before they answer.
+    asset_ids:
+      - ccarp_cause_s4_close_the_case
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals"
+    learner:
+      title: "Close the case for good"
+      explain: |
+        You found the root cause. Now close the case in three moves:
+
+        1. **Fix it where it began.** A repair somewhere else can hide the mistake or make it rarer, but the cause is still there.
+        2. **Run the failed case again**, and more than once. One good answer can be luck.
+        3. **Keep the case.** Save the question and the right answer with your other test cases. Run them all after each change, so that the mistake can't come back unseen.
+
+        In the run below, a main agent gives a part of its work to a helper agent (a *subagent*). Nobody saw an error message.
+      try_it: "Read the run and find where the wrong price began. Pick the repair for that place and click **Check answer**."
+      opener: "Four people suggest four repairs. What would each one change in this run?"
+      starters:
+        - "What belongs in a saved test case?"
+        - "How often should I run a failed case again?"
+        - "How do I find out which agent made a mistake?"
+
+checked_facts:
+  - id: trace_needs_full_content
+    wrong_belief: "An exported trace always shows if the right passage reached Claude."
+    fact: "By default, an exported trace of the Claude API holds only metadata such as timing and status, so turn on Full content to see if the right passage reached Claude, and check the search apart from the final answer."
+    sources:
+      - "platform/opentelemetry#content-modes"
+      - "platform/cookbook-retrieval-augmented-generation-guide#eval-setup"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/opentelemetry#choose-a-content-mode"
+    steps:
+      - beat_1_read_from_the_top
+      - beat_2_first_wrong_step
+  - id: effort_before_stronger_model
+    wrong_belief: "When Claude gets a hard case wrong at low effort, the first thing to try is a stronger model."
+    fact: "When the prompt, the passages and the tools are fine and effort is below the model's default, raise the effort on the same model before you try a stronger model, because tuning effort often works better than switching models."
+    sources:
+      - "platform/choosing-a-model#establish-key-criteria"
+      - "platform/optimizing-for-cost-and-intelligence#tune-effort"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model#establish-key-criteria"
+    steps:
+      - beat_3_prove_model_mismatch
+  - id: failed_case_becomes_test
+    wrong_belief: "A case is closed when the failed question gets one good answer."
+    fact: "Turn a failure that a user reports into a test case, and run it again after later changes to see if the app still handles it."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_4_close_the_case

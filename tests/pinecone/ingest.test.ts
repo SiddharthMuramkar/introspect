@@ -149,6 +149,17 @@ describe('Pinecone Corpus Ingestion Pipeline & CLI (deterministic transport seam
     );
   });
 
+  it('reads the anchor and the text of a Claude Cookbook heading from the div inside it (#268)', async () => {
+    const fetcher = createHttpCorpusFetcher(async () => new Response(`
+      <article>
+        <h2 class="text-xl"><div class="group" id="measuring-latency"><div><button type="button" aria-label="Copy link"><span aria-hidden="true"></span></button></div><div>Measuring latency</div></div></h2>
+        <p>Time each request.</p>
+      </article>`));
+    expect(
+      await fetcher.fetchMarkdown({ ...CURATED_CORPUS_MANIFEST[1], kind: 'html_article' })
+    ).toBe('## Measuring latency {#measuring-latency}\n\nTime each request.');
+  });
+
   it('ensures selective 10-field namespace metadata schema, resets when requested, batches upserts, and returns a complete report', async () => {
     const ensuredNamespaces: Array<{ name: string; schemaFields: string[] }> = [];
     let deleteAllCalled = 0;

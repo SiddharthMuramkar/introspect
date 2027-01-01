@@ -1,0 +1,54 @@
+asset_id: ccarp_cause_quiz_1
+lesson_id: ccarp-find-the-real-cause
+widget_kind: concept_check
+title: "Quiz 1: 400 T-Shirts for a Marathon"
+check_id: chk_ccarp_cause_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_read_from_the_top
+task_statement_ids:
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+tutor_notes: >
+  The main agent knew about the 60 children's sizes and left them out of the helper's task. So step 3
+  is the first result that doesn't follow from what the step had. The helper, the order tool and the
+  last message only work with what they got. Ask the learner to say for each step what it was given.
+prompt_markdown: >-
+  A marathon gets 400 shirts for adults, but 60 children run, too. The trace shows all prompts and
+  results. Which step is the root cause?
+code_language: text
+code_snippet: |
+  Step 1  Customer: "Please order 400 T-shirts, 60 of them for children."
+  Step 2  get_prices returns: adults 9 euros, children 6 euros
+  Step 3  The main agent gives a helper this task:
+          "Write an order for 400 T-shirts for adults."
+  Step 4  The helper returns: "400 T-shirts for adults"
+  Step 5  create_order returns: accepted, 400 T-shirts for adults
+  Step 6  Claude: "Your 400 T-shirts are on their way."
+options:
+  - option_id: opt_w2k7m4xa
+    label: "Step 4, when the helper wrote down what to order"
+  - option_id: opt_c9v3t8qh
+    label: "Step 3, when the helper got its task from the main agent"
+  - option_id: opt_n5r1j6zd
+    label: "Step 2, when the main agent looked up the price of each size"
+  - option_id: opt_s8f4p2yb
+    label: "Step 5, when the order tool accepted 400 shirts for adults only"
+server_only:
+  correct_option_ids:
+    - opt_c9v3t8qh
+  per_option_rationales:
+    opt_w2k7m4xa: "The helper's task asks for 400 shirts for adults, and the helper sees only this task. Its order follows from what it was given."
+    opt_c9v3t8qh: "The customer asked for 60 children's shirts, and the main agent had that text. Its task for the helper leaves them out. Every later step builds on this."
+    opt_n5r1j6zd: "The tool returned both prices, and both are right. Nothing was lost in this step."
+    opt_s8f4p2yb: "The tool accepted the order that it got. It can't know that some shirts should be for children."
+  explanation_summary: >
+    Read from the top and compare each result with what the step was given. The 60 children's shirts
+    are in step 1 and missing in step 3. That is the root cause. Let the main agent put all wishes of
+    the customer into the helper's task. Then the later steps come out right without a change.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/opentelemetry"
+      scope_constraint: standard

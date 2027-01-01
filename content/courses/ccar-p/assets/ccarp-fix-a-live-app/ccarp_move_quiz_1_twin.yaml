@@ -1,0 +1,61 @@
+asset_id: ccarp_move_quiz_1_twin
+lesson_id: ccarp-move-to-a-new-model
+widget_kind: concept_check
+title: "Twin 1: The Ferry Timetable"
+check_id: chk_ccarp_move_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_read_model_dates
+twin_of_asset_id: ccarp_move_quiz_1
+task_statement_ids:
+  - ccarp-model-version-migration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is flipped: this app runs on Microsoft Foundry, which follows Anthropic's
+  dates. So the earlier day counts, and Google's page says nothing about this app.
+prompt_markdown: >-
+  Today is 10 January. A ferry company's timetable app runs on Microsoft Foundry. It names the
+  full ID of its model, Elm 2. Anthropic's page lists Elm 2 as deprecated, with 1 March as the
+  last day. Google's page lists it as active, not sooner than 1 September. What is true for this
+  app?
+options:
+  - option_id: opt_n5r8d2wx
+    label: "It can stay on Elm 2 until 1 September, and then it has to move."
+  - option_id: opt_h6v3q9tm
+    label: "It needs no change, because its requests go to the newest Elm model."
+  - option_id: opt_b2k7j4zf
+    label: "It has to leave Elm 2 before 1 March, or its requests fail after that."
+  - option_id: opt_x9y4m6pc
+    label: "It can stay on Elm 2 in March, because its last day isn't announced yet."
+server_only:
+  correct_option_ids:
+    - opt_b2k7j4zf
+  per_option_rationales:
+    opt_n5r8d2wx: >
+      1 September is on Google's page, and this app doesn't run there. It's also only the earliest
+      possible day, not a fixed one.
+    opt_h6v3q9tm: >
+      The app names a full model ID, and such an ID stays on its model. When the model is retired,
+      the requests fail. They don't go to another model.
+    opt_b2k7j4zf: >
+      Microsoft Foundry follows Anthropic's page, and there the last day is 1 March. The company
+      has seven weeks to test and move.
+    opt_x9y4m6pc: >
+      That would be true on Google Cloud managed by Google, which sets its own dates. Microsoft
+      Foundry follows Anthropic's page, and that page names a fixed day.
+  explanation_summary: >
+    The same model can have two last days. What counts is the place where your app runs: Microsoft
+    Foundry follows Anthropic's page, and Amazon Bedrock and Google Cloud managed by Google set
+    their own dates.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

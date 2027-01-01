@@ -1,0 +1,55 @@
+asset_id: ccarp_cause_quiz_2
+lesson_id: ccarp-find-the-real-cause
+widget_kind: concept_check
+title: "Quiz 2: The Locksmith's Evening Price"
+check_id: chk_ccarp_cause_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_first_wrong_step
+task_statement_ids:
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+tutor_notes: >
+  The search returned last year's price list and not this year's, so this is a retrieval failure.
+  Claude copied the price that it got without a mistake. A quote, a rule or permission to say "I'm not
+  sure" can't bring back a page that isn't there. Ask the learner which text Claude had in front of it.
+prompt_markdown: >-
+  A locksmith's chat tells a customer a price that is too low. This is the trace. What do you change?
+code_language: text
+code_snippet: |
+  System prompt  "Answer from the pages that the search finds."
+  Customer       "What does a visit in the evening cost?"
+  In the folder  last year's page: "Evening visit: 90 euros"
+                 this year's page: "Evening visit: 120 euros"
+  Search result  "Evening visit: 90 euros"
+  Claude         "A visit in the evening costs 90 euros."
+options:
+  - option_id: opt_t3m9k5wq
+    label: "Make Claude copy the price word for word from a page"
+  - option_id: opt_a7z2v8jc
+    label: "Let Claude say that it isn't sure about a price"
+  - option_id: opt_y1n6r4gx
+    label: "Repair the search and test it without Claude first"
+  - option_id: opt_d8p5f3hb
+    label: "Say in the prompt that this year's price counts when there are two"
+server_only:
+  correct_option_ids:
+    - opt_y1n6r4gx
+  per_option_rationales:
+    opt_t3m9k5wq: "Claude already gives the price exactly as it stands on its page. A perfect copy of an old page is still an old price."
+    opt_a7z2v8jc: "Claude has a page with a clear price, so it has no reason to be unsure. It would say 90 euros again."
+    opt_y1n6r4gx: "This year's page is in the folder, but it never reached Claude. Once the search returns it, Claude can give the right price."
+    opt_d8p5f3hb: "Only one page reached Claude, so this rule has nothing to choose between. This year's price still isn't in front of it."
+  explanation_summary: >
+    This is a retrieval failure: the text with the answer never reached Claude. So test the search
+    alone with this question, and repair it until this year's page comes back. Take the old page out of
+    the index, too, so that the two prices can't get mixed up.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+      scope_constraint: standard
