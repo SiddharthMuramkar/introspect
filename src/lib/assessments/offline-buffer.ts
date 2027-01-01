@@ -25,6 +25,8 @@ export interface AttemptOfflineEntry {
    * `serverConfirmedOptionIds`, so a matching answer is not proof that it is saved.
    */
   uncertainAnswerSentAtMs?: number | null;
+  /** Click time of the oldest such answer: the server may hold it, or any later one. */
+  uncertainAnswerFirstSentAtMs?: number | null;
 }
 
 export type AttemptOfflineBuffer = Record<string, AttemptOfflineEntry>;
@@ -33,13 +35,18 @@ export interface ExpiredUnsavedAnswer {
   itemPosition: number;
   selectedOptionId: string | null;
   selectedOptionIds?: string[] | null;
+  /** Click time. Tells a later visit whether the server graded this answer or a newer one. */
+  answerUpdatedAtMs?: number | null;
 }
 
 export interface AttemptLocalState {
-  currentPosition: number;
+  /** `null` while only the clock was saved, because the learner has not moved yet. */
+  currentPosition: number | null;
   mode: 'question' | 'review';
   expiresAtMs: number | null;
   serverOffsetMs: number | null;
+  /** The newest server time this device has seen. A page sent later than this is fresh. */
+  serverNowMs: number | null;
   updatedAt: string;
 }
 
@@ -56,6 +63,15 @@ export function getEntryUncertainAnswerSentAtMs(
 ): number | null {
   const sentAtMs = entry?.uncertainAnswerSentAtMs;
   return typeof sentAtMs === 'number' && Number.isFinite(sentAtMs) ? sentAtMs : null;
+}
+
+export function getEntryUncertainAnswerFirstSentAtMs(
+  entry: AttemptOfflineEntry | undefined
+): number | null {
+  const sentAtMs = entry?.uncertainAnswerFirstSentAtMs;
+  return typeof sentAtMs === 'number' && Number.isFinite(sentAtMs)
+    ? sentAtMs
+    : getEntryUncertainAnswerSentAtMs(entry);
 }
 
 export function getEntryServerAnswerMs(entry: AttemptOfflineEntry | undefined): number | null {
@@ -257,11 +273,15 @@ export function writeAttemptOfflineEntry(
     };
   }
 
-  // Only `setAttemptOfflineUncertainAnswer` changes this, so no other write can lose it.
+  // Only `setAttemptOfflineUncertainAnswer` changes these, so no other write can lose them.
   const uncertainAnswerSentAtMs = getEntryUncertainAnswerSentAtMs(existing);
+  const uncertainAnswerFirstSentAtMs = getEntryUncertainAnswerFirstSentAtMs(existing);
   const next: AttemptOfflineBuffer = {
     ...current,
-    [key]: uncertainAnswerSentAtMs === null ? merged : { ...merged, uncertainAnswerSentAtMs },
+    [key]:
+      uncertainAnswerSentAtMs === null
+        ? merged
+        : { ...merged, uncertainAnswerSentAtMs, uncertainAnswerFirstSentAtMs },
   };
 
   if (storage && learnerId && attemptId && !isBrowserDraftStorageLocked()) {
@@ -274,20 +294,23 @@ export function writeAttemptOfflineEntry(
   return next;
 }
 
-/** Records the newest answer sent without a settled outcome, or clears it with `null`. */
+/** Records the oldest and newest answer sent without a settled outcome, or clears both. */
 export function setAttemptOfflineUncertainAnswer(
   learnerId: string,
   attemptId: string,
   itemPosition: number,
-  sentAtMs: number | null
+  sent: { firstAtMs: number; lastAtMs: number } | null
 ): void {
   const storage = getSafeStorage();
   const current = readAttemptOfflineBuffer(learnerId, attemptId);
   const key = String(itemPosition);
   const existing = current[key];
   if (!storage || !existing || isBrowserDraftStorageLocked()) return;
-  const nextEntry: AttemptOfflineEntry = { ...existing, uncertainAnswerSentAtMs: sentAtMs };
-  if (sentAtMs === null) delete nextEntry.uncertainAnswerSentAtMs;
+  const nextEntry: AttemptOfflineEntry = {
+    ...existing,
+    uncertainAnswerSentAtMs: sent?.lastAtMs,
+    uncertainAnswerFirstSentAtMs: sent?.firstAtMs,
+  };
   try {
     storage.setItem(
       getAttemptBufferStorageKey(learnerId, attemptId),
@@ -458,6 +481,10 @@ export function clearAttemptOfflineBuffer(learnerId: string, attemptId: string):
   }
 }
 
+function pickClickTime(value: unknown): { answerUpdatedAtMs?: number } {
+  return typeof value === 'number' && Number.isFinite(value) ? { answerUpdatedAtMs: value } : {};
+}
+
 export function writeAttemptExpiredUnsavedAnswers(
   learnerId: string,
   attemptId: string,
@@ -475,22 +502,26 @@ export function writeAttemptExpiredUnsavedAnswers(
     const byPos = new Map<number, ExpiredUnsavedAnswer>();
     for (const a of answers) {
       if (!Number.isInteger(a.itemPosition) || a.itemPosition < 0) continue;
+      const clickTime = pickClickTime(a.answerUpdatedAtMs);
       if (a.selectedOptionIds !== undefined) {
         const normalizedIds = normalizeSelectedOptionIds(a.selectedOptionIds, a.selectedOptionId);
         byPos.set(a.itemPosition, {
           itemPosition: a.itemPosition,
           selectedOptionId: normalizedIds?.[0] ?? null,
           selectedOptionIds: normalizedIds,
+          ...clickTime,
         });
       } else if (a.selectedOptionId === null) {
         byPos.set(a.itemPosition, {
           itemPosition: a.itemPosition,
           selectedOptionId: null,
+          ...clickTime,
         });
       } else if (typeof a.selectedOptionId === 'string' && a.selectedOptionId.length > 0) {
         byPos.set(a.itemPosition, {
           itemPosition: a.itemPosition,
           selectedOptionId: a.selectedOptionId,
+          ...clickTime,
         });
       }
     }
@@ -523,10 +554,12 @@ export function readAttemptExpiredUnsavedAnswers(
         itemPosition?: unknown;
         selectedOptionId?: unknown;
         selectedOptionIds?: unknown;
+        answerUpdatedAtMs?: unknown;
       };
       if (typeof rec.itemPosition !== 'number' || !Number.isInteger(rec.itemPosition) || rec.itemPosition < 0) {
         continue;
       }
+      const clickTime = pickClickTime(rec.answerUpdatedAtMs);
       const hasIdsProp = Object.prototype.hasOwnProperty.call(rec, 'selectedOptionIds');
       if (hasIdsProp) {
         if (rec.selectedOptionIds !== null && !Array.isArray(rec.selectedOptionIds)) continue;
@@ -538,16 +571,19 @@ export function readAttemptExpiredUnsavedAnswers(
           itemPosition: rec.itemPosition,
           selectedOptionId: normalizedIds?.[0] ?? null,
           selectedOptionIds: normalizedIds,
+          ...clickTime,
         });
       } else if (rec.selectedOptionId === null) {
         results.push({
           itemPosition: rec.itemPosition,
           selectedOptionId: null,
+          ...clickTime,
         });
       } else if (typeof rec.selectedOptionId === 'string' && rec.selectedOptionId.length > 0) {
         results.push({
           itemPosition: rec.itemPosition,
           selectedOptionId: rec.selectedOptionId,
+          ...clickTime,
         });
       }
     }
@@ -574,7 +610,7 @@ export function readAttemptLocalState(
       Number.isInteger(rec.currentPosition) &&
       rec.currentPosition >= 0
         ? rec.currentPosition
-        : 0;
+        : null;
     const mode = rec.mode === 'review' ? 'review' : 'question';
     const expiresAtMs =
       typeof rec.expiresAtMs === 'number' && Number.isFinite(rec.expiresAtMs)
@@ -584,12 +620,17 @@ export function readAttemptLocalState(
       typeof rec.serverOffsetMs === 'number' && Number.isFinite(rec.serverOffsetMs)
         ? rec.serverOffsetMs
         : null;
+    const serverNowMs =
+      typeof rec.serverNowMs === 'number' && Number.isFinite(rec.serverNowMs)
+        ? rec.serverNowMs
+        : null;
     const updatedAt = typeof rec.updatedAt === 'string' ? rec.updatedAt : '';
     return {
       currentPosition,
       mode,
       expiresAtMs,
       serverOffsetMs,
+      serverNowMs,
       updatedAt,
     };
   } catch {
@@ -606,13 +647,15 @@ export function writeAttemptLocalState(
   const storage = getSafeStorage();
   if (!storage || !learnerId || !attemptId) return null;
   const existing = readAttemptLocalState(learnerId, attemptId);
+  // Replies can arrive out of order, and other tabs write here too.
+  const newestServerNowMs = Math.max(patch.serverNowMs ?? 0, existing?.serverNowMs ?? 0);
   const next: AttemptLocalState = {
     currentPosition:
       typeof patch.currentPosition === 'number' &&
       Number.isInteger(patch.currentPosition) &&
       patch.currentPosition >= 0
         ? patch.currentPosition
-        : (existing?.currentPosition ?? 0),
+        : (existing?.currentPosition ?? null),
     mode: patch.mode ?? existing?.mode ?? 'question',
     expiresAtMs:
       patch.expiresAtMs !== undefined ? patch.expiresAtMs : (existing?.expiresAtMs ?? null),
@@ -620,6 +663,7 @@ export function writeAttemptLocalState(
       patch.serverOffsetMs !== undefined
         ? patch.serverOffsetMs
         : (existing?.serverOffsetMs ?? null),
+    serverNowMs: newestServerNowMs > 0 ? newestServerNowMs : null,
     updatedAt: new Date().toISOString(),
   };
   try {
