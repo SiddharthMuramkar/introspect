@@ -21,8 +21,8 @@ tutor_notes: >
   server wins only because a second app is planned. For one agent and one system, a direct call is
   less work, and on a laptop a CLI program is quick. The phone app has no shell and can use MCP.
   "It can" in the key line means that the key is within reach: a shell prints environment variables,
-  and this agent can open files where it runs. An agent that can't open files wouldn't see a key that
-  the app holds for a direct call. A REST API of your own would also leave one place to repair, but each
+  and this agent can open files where it runs. In the cloud app, an agent that can't open files
+  wouldn't see a key that the app holds for a direct call. A REST API of your own would also leave one place to repair, but each
   app would still need its own tool for Claude in front of it. An MCP server brings its tools along,
   for every app that can use MCP. Don't name the winning settings before a run.
 lab:

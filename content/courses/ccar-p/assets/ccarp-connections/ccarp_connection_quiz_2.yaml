@@ -41,8 +41,8 @@ server_only:
       In MCP, a server must not rely on earlier calls, not even on the same connection. And
       when this copy restarts in the middle of an order, the order is gone.
     opt_x3t8m5wf: >-
-      A missing right gives another answer: the server finds the order and refuses the change.
-      Here it doesn't find the order at all.
+      A missing right would stop the third call every time. Here it fails often, but not always.
+      So the agent has the right, and what's missing in some copies is the order.
     opt_b6q2h7vr: >-
       Each copy can look up the order by its ID, whichever copy got the first call. The order also
       survives the restart of a copy, because it isn't in that copy's memory.

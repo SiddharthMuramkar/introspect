@@ -103,8 +103,8 @@ stages:
     title: "Decision 3: The command line after the weekend"
     prompt_markdown: >
       At this shop, the agent orders with a CLI program, `tiles`, and all its commands run in one open
-      terminal. On Friday it goes to the folder `orders/april`, puts the order ID in the variable
-      `ORDER_ID`, and makes the first two calls. In the evening, somebody closes the terminal. On Monday,
+      terminal. On Friday it goes to the folder `orders/april`, starts an order, puts its ID in the
+      variable `ORDER_ID`, and adds the tiles. In the evening, somebody closes the terminal. On Monday,
       the agent starts with a new one, and the third call is `tiles set-day $ORDER_ID friday`. What has to
       happen on Friday, so that this call finds the order?
     context_note: "A second shop of the same company. It has no MCP server, and its agent works on a laptop."
