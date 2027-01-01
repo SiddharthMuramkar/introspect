@@ -71,6 +71,16 @@ const GUIDE_OWNER_BY_EXACT_URL: ReadonlyMap<string, ExamCode> = new Map(
   )
 );
 
+const CCAR_P_LINK_ONLY_URLS: ReadonlySet<string> = new Set(
+  CCAR_P_LINK_ONLY_SOURCES.map((entry) => entry.url)
+);
+
+/**
+ * The Exams that may link to `CCAR_P_LINK_ONLY_SOURCES` (#255). Developer – Professional is here only
+ * because it shares two Lessons of Architect – Professional, and the copies keep their links.
+ */
+const CCAR_P_LINK_ONLY_EXAMS: ReadonlySet<ExamCode> = new Set<ExamCode>(['ccar-p', 'ccdv-p']);
+
 const APPROVED_EXTERNAL_BY_URL: ReadonlyMap<string, ApprovedExternalPageEntry> = new Map(
   POLICY_APPROVED_EXTERNAL_PAGES.map((entry) => [entry.url, entry])
 );
@@ -671,6 +681,17 @@ export function evaluateReferenceUrl(
       }
     }
     return { allowed: true };
+  }
+
+  if (
+    part1.externalEntry !== null &&
+    CCAR_P_LINK_ONLY_URLS.has(part1.externalEntry.url) &&
+    !CCAR_P_LINK_ONLY_EXAMS.has(normalizedExam)
+  ) {
+    return {
+      allowed: false,
+      reason: `Link-only page "${part1.baseUrl}" belongs to Architect – Professional, not "${normalizedExam}"`,
+    };
   }
 
   // ccar-f tightening: reject all approved external pages and all 5 leaking platform URLs
