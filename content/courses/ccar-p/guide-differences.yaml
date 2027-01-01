@@ -88,20 +88,20 @@ differences:
     doc_slug: platform/api-and-data-retention
     checked_date: "2027-01-01"
 
-  #rank-the-risks# - id: ccarp-diff-limits-that-refill
-  #rank-the-risks#   domain_id: ccarp-d5
-  #rank-the-risks#   exam_objective: ccarp-assess-and-rank-risks
-  #rank-the-risks#   situation: "Running out of quota"
-  #rank-the-risks#   exam_guide_says: "Quota exhaustion is one risk."
-  #rank-the-risks#   today_says: "Per-minute limits refill. A spend cap can block you until next month."
-  #rank-the-risks#   lesson_id: ccarp-rank-the-risks
-  #rank-the-risks#   lesson_title: "Put the worst risk at the top of the list"
-  #rank-the-risks#   beat_id: beat_2_share_one_limit
-  #rank-the-risks#   step_number: 2
-  #rank-the-risks#   doc_title: "Rate limits"
-  #rank-the-risks#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
-  #rank-the-risks#   doc_slug: platform/rate-limits
-  #rank-the-risks#   checked_date: "2027-01-01"
+  - id: ccarp-diff-limits-that-refill
+    domain_id: ccarp-d5
+    exam_objective: ccarp-assess-and-rank-risks
+    situation: "Running out of quota"
+    exam_guide_says: "Quota exhaustion is one risk."
+    today_says: "Per-minute limits refill. A spend cap can block you until next month."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_2_share_one_limit
+    step_number: 2
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)

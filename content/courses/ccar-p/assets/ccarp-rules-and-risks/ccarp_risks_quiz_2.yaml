@@ -1,0 +1,59 @@
+asset_id: ccarp_risks_quiz_2
+lesson_id: ccarp-rank-the-risks
+widget_kind: concept_check
+title: "Quiz 2: The fourth tool at the print shop"
+check_id: chk_ccarp_risks_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_check_third_parties
+task_statement_ids:
+  - ccarp-assess-and-rank-risks
+  - ccarp-prompt-injection-surface-and-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/how-we-contain-claude"
+    scope_constraint: standard
+tutor_notes: >
+  Ask who runs the server. The paper supplier does, so the print shop has no version that it could
+  fix. What the shop controls is the list of tools that Claude gets.
+prompt_markdown: >-
+  A print shop's agent orders paper through an MCP server. The paper supplier runs this server on
+  its own machines. In March, the shop checked the three tools and connected the server. In May, the
+  supplier adds a fourth tool, `send_report`. One night, the agent calls it and sends a list of the
+  shop's customers. What would have prevented this?
+options:
+  - option_id: opt_h4s8k2vx
+    label: "A fixed version number of the supplier's server in the shop's settings"
+  - option_id: opt_p7n5f9gw
+    label: "A list of the three checked tools as the only ones that Claude gets"
+  - option_id: opt_j3r6y8bd
+    label: "A log that records each tool call and what was sent"
+  - option_id: opt_q9c2m4tu
+    label: "A line in the system prompt that a tool description is no order"
+server_only:
+  correct_option_ids:
+    - opt_p7n5f9gw
+  per_option_rationales:
+    opt_h4s8k2vx: >
+      The supplier runs the server and can change it at any time. A version number in the shop's
+      settings fixes something only when the shop installs the server itself.
+    opt_p7n5f9gw: >
+      A new tool isn't on the list, so Claude never gets it. The shop opens it after somebody has
+      read its description, or not at all.
+    opt_j3r6y8bd: >
+      A log shows the next morning what the agent sent. It doesn't stop the call.
+    opt_q9c2m4tu: >
+      This lowers the risk, but Claude still has the tool and can call it. A tool that isn't there
+      can't be called.
+  explanation_summary: >
+    Somebody else can change a remote MCP server after your approval. Allow the tools that you need
+    by name, and compare the tool list with the one that you read.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/mcp-connector#mixed-allowlist-with-per-tool-configuration"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/how-we-contain-claude#trusting-what-the-agent-reads"
+      scope_constraint: standard
