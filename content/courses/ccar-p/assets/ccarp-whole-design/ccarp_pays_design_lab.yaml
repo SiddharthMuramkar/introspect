@@ -86,7 +86,7 @@ lab:
       why: "Nobody waits, and the budget allows all four. In total, with staff time, A costs $10,300, B $5,900, C $7,000 and D $4,500."
     - when: { budget: start, wait: other, goal: other }
       best: night_batch
-      why: "C is over the budget. In total, with staff time, A costs $10,300, B $5,900 and D $4,500. The trade-off: a result can take up to two days, and here nobody needs it sooner."
+      why: "C is over the budget. In total, with staff time, A costs $10,300, B $5,900 and D $4,500. The trade-off: each request waits for the night, and then up to 24 hours for the batch. Here, nobody needs it sooner."
   rounds:
     - type: trick
       task: "The company raises the budget for Claude to $7,000 a month. Which answer is best now?"
