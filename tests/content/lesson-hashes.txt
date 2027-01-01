@@ -17,8 +17,8 @@ d773a851dd5915c15d0ac54d84c70dedb0d3d4d17d6ee2ff23e1ce37581ec197  content/course
 3a6c6385fd06a6b3b5c8679ab4e5e96a80dfe8a185a1281ec7a1284a45a1a27e  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml
 59d7b12ed0fe8b86685733d10e174ac90898dacfb4903803c079bfa955527485  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-read-a-stream.yaml
 fcbc2ccb004f6aab246d1a4cf767607ad469d92619404bbc75c1649c13f78d0a  content/courses/ccdv-f/lessons/ccdvf-security/ccdvf-keep-keys-safe.yaml
-de495b57b6fdb661ba2bf5a6284e5b48aba77411bd255475f0b6128559ce81a2  content/courses/ccdv-f/lessons/ccdvf-security/ccdvf-outside-text.yaml
-9ddd59c83cc5bfd6a4f5640596c33c41f4977da75a6251aad81195d5adebd3e2  content/courses/ccdv-f/lessons/ccdvf-security/ccdvf-stop-the-damage.yaml
+294a29be1c54dfe9c98d18f3cce84976e6ac582d8467539d61861ea458df8e22  content/courses/ccdv-f/lessons/ccdvf-security/ccdvf-outside-text.yaml
+d3e374bb50481f2e70ac472e94dbf751f5dfc9e0f601b35bc99727013e2d6721  content/courses/ccdv-f/lessons/ccdvf-security/ccdvf-stop-the-damage.yaml
 6c16c567c612f31d2970649e895950cc6c54bcfd3e969003d9456078e61fa466  content/courses/ccdv-f/lessons/ccdvf-test-and-debug/ccdvf-fix-a-prompt.yaml
 183b5c3ceb9825b0342c1d5cb545367b4df1d8d723bbf702ac63407105dbbcf8  content/courses/ccdv-f/lessons/ccdvf-test-and-debug/ccdvf-measure-your-app.yaml
 9354dfc53227508b805a1640f2ab595bda7280b86ea1ab2d2107d603ff4a6603  content/courses/ccdv-f/lessons/ccdvf-test-and-debug/ccdvf-read-a-trace.yaml
