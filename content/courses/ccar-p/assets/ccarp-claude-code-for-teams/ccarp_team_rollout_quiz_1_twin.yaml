@@ -17,7 +17,8 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Flips the deciding fact of Quiz 1: here a team may leave the setup out, and a fix has to be
-  made once. So the plugin, the tempting wrong answer of Quiz 1, is right.
+  made once. So the plugin, the tempting wrong answer of Quiz 1, is right. Each answer names
+  something true about its place. Ask which of these things the teams asked for.
 prompt_markdown: >-
   A chain of escape rooms has nine repositories and four teams. One team has a hook that formats
   each PHP file after a change, and a skill that explains the company's code style. The other
@@ -25,19 +26,19 @@ prompt_markdown: >-
   in one place. Where should the two parts go?
 options:
   - option_id: opt_z7f3r8k2
-    label: "Into the managed settings, so that they reach all nine repositories on the same day"
+    label: "Into the managed settings, where no team can lose them by accident"
   - option_id: opt_g4x9d6t5
-    label: "Into a plugin in the company's marketplace, so that the two parts travel together"
+    label: "Into a plugin in the company's marketplace, where each team can turn them off"
   - option_id: opt_n2v5h8q3
-    label: "Into the `.claude/` folder of each repository, so that they travel with the code"
+    label: "Into the `.claude/` folder of each repository, where they travel with the code"
   - option_id: opt_c6m3w7b9
-    label: "Into `~/.claude/` on each computer, so that a developer has them in all projects"
+    label: "Into `~/.claude/` on each computer, where they help in all projects"
 server_only:
   correct_option_ids:
     - opt_g4x9d6t5
   per_option_rationales:
     opt_z7f3r8k2: "Then no team could leave them out, and each small fix would need an administrator. Managed settings are for rules that no team may switch off."
-    opt_g4x9d6t5: "The hook and the skill travel together, and a team decides for itself. A fix is made once, in the plugin, and goes out with a new version."
+    opt_g4x9d6t5: "That is what the teams asked for: each one decides for itself. The hook and the skill travel together, and a fix is made once, in the plugin, and goes out with a new version."
     opt_n2v5h8q3: "A new colleague gets them with the code. But there would be nine copies, and a fix would need nine pull requests."
     opt_c6m3w7b9: "They would also run in private projects. A fix would have to reach each computer by hand, and nobody could see who has an old copy."
   explanation_summary: >

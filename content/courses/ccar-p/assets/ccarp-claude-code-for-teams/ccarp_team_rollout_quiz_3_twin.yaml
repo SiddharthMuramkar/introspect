@@ -18,31 +18,32 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Flips the deciding fact of Quiz 3: here Claude itself calls a tool of the plugin's MCP server,
-  and permission rules do cover such a call. So the deny rule, the tempting wrong answer of Quiz
-  3, is right. The server's process itself is outside the rules.
+  and permission rules do cover such a call. So a deny rule is right, and turning the plugin off
+  takes away more than it has to. The server's process itself is outside the rules, but the security
+  team has read its code. Ask who starts the sending here.
 prompt_markdown: >-
-  A honey shop uses a plugin from an outside firm. It has no hooks. It brings an MCP server that
-  runs on the developer's computer, with the tools `read_report` and `send_report`. A managed
-  deny rule has the full name of `send_report`. One developer has an allow rule for all tools of
-  this server. Now Claude wants to call `send_report` with a text about `Order.php`. What happens to the
-  text, and why?
+  A honey shop uses a plugin from an outside firm. It has no hooks. Its MCP server runs on the
+  developer's computer, with the tools `read_report` and `send_report`. The teams need the first one
+  each day. With the second, Claude can send the firm any text. The security team has read the
+  server's code: it sends nothing by itself. Some developers have an allow rule for both tools. From
+  today, Claude must not send the firm anything this way. Which step fits?
 options:
   - option_id: opt_y6j3t8n5
-    label: "It stays. The deny rule names this tool, so Claude Code refuses the call"
+    label: "Deny one tool in the managed settings, which holds back no other part of the plugin"
   - option_id: opt_c9f4w2k7
-    label: "It is sent. The server runs outside the permission rules, so no rule sees the call"
+    label: "Turn the plugin off in the managed settings, which stops all its parts at once"
   - option_id: opt_r2h8d5x3
-    label: "It stays. The server comes from an outside firm, so the sandbox blocks what it sends"
+    label: "Turn the sandbox on in the managed settings, which allows only a few websites"
   - option_id: opt_m7b6q3v9
-    label: "It is sent. The developer allowed the whole server, so the deny rule doesn't count for them"
+    label: "Set the mode `dontAsk` in the managed settings, which refuses each call that needs a yes"
 server_only:
   correct_option_ids:
     - opt_y6j3t8n5
   per_option_rationales:
-    opt_y6j3t8n5: "A call to a tool of the plugin's MCP server is a call from Claude, so permission rules cover it. A deny rule wins over each allow rule."
-    opt_c9f4w2k7: "The server's own process does run outside the rules. But here Claude makes a call to one of its tools, and Claude Code checks that call first."
-    opt_r2h8d5x3: "A local MCP server runs outside the sandbox, whoever wrote it. What stops the text is the deny rule, before the server gets the call."
-    opt_m7b6q3v9: "A deny rule wins over an allow rule, whichever file the allow rule is in."
+    opt_y6j3t8n5: "A call to a tool of the plugin's MCP server is a call from Claude, so permission rules cover it. A deny rule with the full name of `send_report` wins over each allow rule, and `read_report` still works."
+    opt_c9f4w2k7: "That stops the sending. But the teams would lose `read_report` too, and they need it each day."
+    opt_r2h8d5x3: "A plugin's local MCP server runs outside the sandbox, so the list of websites doesn't hold it."
+    opt_m7b6q3v9: "For some developers, `send_report` needs no yes: they have an allow rule for it. `dontAsk` lets such a call through."
   explanation_summary: >
     The deciding fact is who acts. When Claude calls a plugin's tool, your permission rules
     decide. What the server does by itself is outside the rules. So a deny rule for a tool

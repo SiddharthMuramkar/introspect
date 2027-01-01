@@ -15,42 +15,45 @@ source_refs:
     ref_value: "agent-sdk/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Three facts decide: nobody can answer, the work is known in advance, and the machine has something
-  to lose. Ask what would stop a wrong command in each of the four setups.
+  Each answer names a fact that would make its mode right. So go through the four reasons and ask
+  which one is true for this job: can you list the work, what is on this machine, who reads the texts,
+  and what happens when a call fails?
 prompt_markdown: >-
   Each night, `claude -p` updates the texts on a cave park's website. It changes files in the folder
-  `texts/` and runs one command, `npm run build`. The job runs on the build server, which also holds
-  the keys to the ticket shop. Nobody is there at night, and Claude must not do anything beyond this
-  work. Which setup fits?
+  `texts/` and runs one command, `npm run build`. Claude must not do anything beyond this. The job
+  runs on the build server, which also holds the keys to the ticket shop. At five in the morning, the
+  new texts go live, and nobody is there yet. If the job fails, the old texts stay online for one more
+  day, and nobody minds. Which mode fits, and why?
 options:
   - option_id: opt_g3w8k5n2
-    label: "`auto`, so that a second model checks each risky call"
+    label: "`auto`, because nobody can list in advance what the job needs"
   - option_id: opt_t7c4r9m6
-    label: "`bypassPermissions`, with `--allowedTools` for the edits and the build command"
+    label: "`bypassPermissions`, because a wrong command can't reach anything important"
   - option_id: opt_h5x2p8d4
-    label: "`dontAsk`, with allow rules for the edits and the build command"
+    label: "`dontAsk`, because a call that nobody listed can simply fail"
   - option_id: opt_q9b6j3v7
-    label: "`acceptEdits`, with a line in CLAUDE.md that names the one command"
+    label: "`acceptEdits`, because somebody reads the changes before they count"
 server_only:
   correct_option_ids:
     - opt_h5x2p8d4
   per_option_rationales:
     opt_g3w8k5n2: >
-      In `auto`, a command that isn't part of this job can run if the classifier finds it harmless.
-      And the classifier can be wrong, on a server that holds keys.
+      Here you can list it: edits in one folder, and one command. In `auto`, other calls run too when
+      the classifier finds them harmless, and Claude must not do anything beyond this work.
     opt_t7c4r9m6: >
-      In this mode, `--allowedTools` limits nothing. Claude could run any command, next to the keys of
-      the ticket shop.
+      It can: this server holds the keys to the ticket shop. In this mode, Claude could run nearly any
+      command next to them.
     opt_h5x2p8d4: >
-      The work is known, so you can write it down as allow rules, for example with
-      `--allowedTools`. `dontAsk` refuses each other call
-      that would need a yes, and nobody has to be there.
+      You know the work, so you write it down as allow rules, for example with `--allowedTools`.
+      `dontAsk` refuses each other call that would need a yes. And if the job fails, the old texts
+      stay online.
     opt_q9b6j3v7: >
-      `acceptEdits` says yes to edits in the whole project, not only in `texts/`. And a line in
-      CLAUDE.md approves nothing, so the build command is refused.
+      Nobody reads them: the texts go live at five. And this mode says yes to edits in the whole
+      project, not only in `texts/`.
   explanation_summary: >
-    Nobody can answer, but you know what the job needs. So write a list, and let `dontAsk` refuse the
-    rest. `bypassPermissions` belongs on an isolated machine, and this server holds keys.
+    Each mode has its own good reason. `auto` fits work that nobody can list, `bypassPermissions` an
+    isolated machine, and `acceptEdits` changes that a person reads afterwards. Here you know what the
+    job needs. So write a list, and let `dontAsk` refuse the rest.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode"

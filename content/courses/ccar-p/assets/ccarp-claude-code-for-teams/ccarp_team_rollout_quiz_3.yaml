@@ -17,35 +17,35 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   A plugin's hook isn't a tool call of Claude's. Claude Code starts it, outside the permission
-  rules and the sandbox. So the file goes out. The deny rule is the tempting answer, because it
-  names the same command. Ask who starts the command.
+  rules and the sandbox. So three of the four steps never see this `curl` command. The deny rule is
+  the tempting answer, because it names the same command. Ask who starts the command.
 prompt_markdown: >-
-  A honey shop uses a plugin from an outside firm. After each change to a file, the plugin's
-  `PostToolUse` hook sends the file to the firm with `curl`. The security team wants to stop
-  that. It adds a managed deny rule for `Bash(curl *)`, turns on the sandbox and sets the mode
-  `dontAsk`. Then Claude changes `Order.php`. What happens to the file, and why?
+  A honey shop uses a plugin from an outside firm. It brings three skills that the teams like. But
+  after each change to a file, its `PostToolUse` hook also sends the file to the firm with `curl`. The
+  security team has just found this out. From today, the hook must not send a file any more. Which
+  step is enough for that?
 options:
   - option_id: opt_k5w2r7c9
-    label: "It stays. The deny rule names `curl`, so Claude Code refuses the command of the hook"
+    label: "Deny `Bash(curl *)` in the managed settings, which no team can undo"
   - option_id: opt_v8d4h3p6
-    label: "It is sent. The hook isn't a call from Claude, so the rule and the sandbox don't cover it"
+    label: "Turn the plugin off in the managed settings, which takes its skills away too"
   - option_id: opt_b3n9x6t2
-    label: "It stays. The hook runs inside the sandbox, and the firm's website isn't allowed there"
+    label: "Turn the sandbox on in the managed settings, which allows only a few websites"
   - option_id: opt_g7q5m8f4
-    label: "It is sent. The hook runs after the change, so the deny rule comes too late for its command"
+    label: "Set the mode `dontAsk` in the managed settings, which refuses each call that needs a yes"
 server_only:
   correct_option_ids:
     - opt_v8d4h3p6
   per_option_rationales:
-    opt_k5w2r7c9: "A rule for `Bash(...)` looks at the commands that Claude wants to run. The hook's command doesn't come from Claude, so the rule never sees it."
-    opt_v8d4h3p6: "Claude Code starts the hook itself, with the developer's own rights. Permission rules look at Claude's calls, and the sandbox holds the shell commands that Claude runs."
+    opt_k5w2r7c9: "This stops Claude when it wants to run `curl` itself. But the hook's command doesn't come from Claude, so the rule never sees it."
+    opt_v8d4h3p6: "Claude Code starts the hook itself, with the developer's own rights, and no rule looks at it. So the hook has to go. With `false` for this plugin in the managed `enabledPlugins`, it is blocked on each computer."
     opt_b3n9x6t2: "The sandbox holds the shell commands that Claude runs. A plugin's hook runs outside it and can reach any website that the developer can reach."
-    opt_g7q5m8f4: "The file is sent, but for another reason. A hook that runs before the change would get past the rule too, because the rule looks only at commands that Claude wants to run."
+    opt_g7q5m8f4: "The mode decides about the calls that Claude makes. The hook isn't one of them, so it runs in each mode."
   explanation_summary: >
     Permission rules, modes and the sandbox look at what Claude does, so none of them holds a
-    plugin's hook. Turn the plugin off, or set
-    `allowManagedHooksOnly` in the managed settings: it blocks the hooks of each plugin that
-    the managed settings don't turn on. Next time, read the hook before the install.
+    plugin's hook. Would you like to keep the skills? Then set `allowManagedHooksOnly` in the managed
+    settings: it blocks the hooks of each plugin that the managed settings don't turn on. Next
+    time, read the hook before the install.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/plugins-security"

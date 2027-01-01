@@ -17,8 +17,8 @@ source_refs:
 tutor_notes: >
   `allowManagedPermissionRulesOnly` drops allow rules from all settings files outside the
   managed ones and from `--allowedTools`. The lock has to stay, so the rule has to be a managed
-  one. The flag is the tempting answer, because it works without the lock. Ask which places the
-  lock leaves over.
+  one, although that gives it to everybody. The flag is the tempting answer, because it works
+  without the lock. Ask which places the lock leaves over.
 prompt_markdown: >-
   A cable car company wants all permission rules to come from its administrator. So the managed
   settings now turn on `allowManagedPermissionRulesOnly`, and `permissions.defaultMode` is
@@ -28,21 +28,21 @@ prompt_markdown: >-
   tests running?
 options:
   - option_id: opt_r9k4t7n2
-    label: "Start the job with `--allowedTools \"Bash(php artisan test)\"`, which gives this run its own rule"
+    label: "Pass the rule with `--allowedTools`, where it counts for this job alone"
   - option_id: opt_d3w8f5m6
-    label: "Move the rule to `.claude/settings.local.json`, which ranks above the repository's settings"
+    label: "Add the rule to `.claude/settings.local.json`, where it ranks above the team's file"
   - option_id: opt_x7b2q9j4
-    label: "Add a rule for `php artisan test` to the managed settings, which rank above all other settings"
+    label: "Add the rule to the managed settings, where it counts for the whole company"
   - option_id: opt_t5h6c3v8
-    label: "Start the job with `--permission-mode acceptEdits`, which overrides the managed `defaultMode`"
+    label: "Add the rule to `~/.claude/settings.json` on the build server, where only its jobs use it"
 server_only:
   correct_option_ids:
     - opt_x7b2q9j4
   per_option_rationales:
-    opt_r9k4t7n2: "Without the lock, this would work. But `allowManagedPermissionRulesOnly` also drops the allow rules from `--allowedTools`, so the command is refused as before."
+    opt_r9k4t7n2: "Without the lock, this would be the smallest place. But `allowManagedPermissionRulesOnly` also drops the allow rules from `--allowedTools`, so the command is refused as before."
     opt_d3w8f5m6: "That file does rank higher than the repository's settings. But it isn't a managed file, so the lock drops its rules as well."
-    opt_x7b2q9j4: "The lock keeps managed rules and drops the others. With an allow rule there, `dontAsk` lets this one command run, and both keys stay."
-    opt_t5h6c3v8: "The flag does override `defaultMode`. But `acceptEdits` approves changes to files, not `php` commands, and at night nobody can answer the question."
+    opt_x7b2q9j4: "The lock keeps managed rules and drops the others, so this is the one place that is left. `dontAsk` then lets this one command run, and both keys stay. The price is that everybody gets the rule."
+    opt_t5h6c3v8: "No developer would get the rule. But a user's own settings aren't managed settings, so the lock drops this rule too."
   explanation_summary: >
     Before you turn on a lock, look at what each job brings along. With
     `allowManagedPermissionRulesOnly`, only managed allow rules count. A rule that a job needs
