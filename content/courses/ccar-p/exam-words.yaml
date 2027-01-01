@@ -63,7 +63,7 @@ entries:
 
   - id: ccarp-word-deferred-tool-loading
     word: "deferred tool loading"
-    plain_sentence: "Loading a tool's description only when needed — saves context space, not permission scope."
+    plain_sentence: "Loading a tool's description only when needed: this saves context space, but Claude can still use the tool."
     lesson_id: ccarp-trim-an-agents-tools
     lesson_title: "Take away the tools a job doesn't need"
     beat_id: beat_2_test_each_tool

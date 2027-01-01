@@ -21,8 +21,9 @@ tutor_notes: >
 prompt_markdown: >-
   A botanical garden's agent answers visitors' questions. Its MCP server has 90 tools. Each one
   reads one public list, such as the opening times or the plants in one house. Visitors ask about
-  every list at some time, and about three of them all day. The descriptions fill the context
-  window before the first question. Which change frees the window and keeps every answer possible?
+  every list at some time, and about three of them all day. The descriptions crowd the context
+  window before the first question. Which change frees this room, keeps every answer possible and
+  gives the agent no new power?
 options:
   - option_id: opt_w8f2n6k9
     label: "Set `enabled: false` for the tools that visitors need less than once a day"
@@ -31,19 +32,19 @@ options:
   - option_id: opt_s6b9x4g2
     label: "Replace the server with `Bash`, so that Claude reads the lists with commands"
   - option_id: opt_h9m5v2c8
-    label: "Set `defer_loading: true` for all the tools except the three most used ones"
+    label: "Add tool search and `defer_loading: true` for all but the three common tools"
 server_only:
   correct_option_ids:
     - opt_h9m5v2c8
   per_option_rationales:
     opt_w8f2n6k9: >
-      This frees the window, but questions about these lists get no answer anymore. Seldom isn't
+      This frees the room, but questions about these lists get no answer anymore. Seldom isn't
       never.
     opt_q4z7d3r5: >
-      The window is full before the first question, so no list has been read yet. The descriptions
-      fill it, not the results.
+      The room is gone before the first question, so no list has been read yet. The descriptions
+      take it, not the results.
     opt_s6b9x4g2: >
-      This frees the window, but `Bash` runs any command. Tools that could only read public lists
+      This frees the room, but `Bash` runs any command. Tools that could only read public lists
       become one tool that can change files.
     opt_h9m5v2c8: >
       Claude searches for a rare tool when a visitor asks, and the three common ones are ready at

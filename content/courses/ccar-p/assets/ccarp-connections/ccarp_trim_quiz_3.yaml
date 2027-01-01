@@ -26,7 +26,7 @@ options:
   - option_id: opt_f3t8k6y2
     label: "Allow one call of `run_query` for each message that the agent answers"
   - option_id: opt_r9c4w7p5
-    label: "Let `run_query` sign in with an account that has the right to read orders"
+    label: "Let `run_query` sign in with another account that can only read orders"
   - option_id: opt_z5g2m8x3
     label: "Describe `run_query` as a tool for looking up orders with `SELECT` queries"
   - option_id: opt_j7n6b4d9

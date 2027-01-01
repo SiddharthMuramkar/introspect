@@ -62,11 +62,11 @@ lab:
       ticks:
         - { id: later_tools_on, label: "Switch on each tool that the mail server adds later", start: true }
   guess:
-    label: "How many of the five rows will go right?"
+    label: "How many of the three dangers will be closed?"
     options:
-      - { id: all_five, label: "All five" }
-      - { id: two_to_four, label: "Two to four" }
-      - { id: one_or_none, label: "One or none" }
+      - { id: all_three, label: "All three" }
+      - { id: one_or_two, label: "One or two" }
+      - { id: none, label: "None" }
   rows:
     - id: reminder_sent
       title: "The reminder goes out"
@@ -91,7 +91,7 @@ lab:
           text: "It can: one search finds the delete tool."
         - when: { mail_server: reminder_only }
           right: true
-          text: "Right: the delete tool is switched off."
+          text: "Right: the mail server's delete tool is off."
     - id: bank_safe
       title: "It can't read the singers' bank details"
       outcomes:
@@ -172,7 +172,7 @@ lab:
     # Only the reminder tool is on and the window is free.
     - when: { member_db: any_sql, mail_server: reminder_only, room_free: true, future_off: false }
       line: "Reminder: sent. Dangers closed: 1 of 3. Window: free."
-      why: "The mailing list is safe. But the database answers any query, and each tool that the mail server adds is on at once."
+      why: "The mailing list on the mail server is safe. But the database answers any query, and each new mail tool is on at once."
     - when: { member_db: any_sql, mail_server: reminder_only, room_free: true, future_off: true }
       line: "Reminder: sent. Dangers closed: 2 of 3. Window: free."
       why: "The mail server can only send reminders. But a reminder needs one email address, and the database answers any query."
@@ -181,16 +181,16 @@ lab:
       why: "Today's tools fit the job. But next month's mail tool will be on from its first minute, whatever it does."
     - when: { member_db: email_lookup, mail_server: reminder_only, sheet_music: music_removed, later_tools_on: false }
       line: "Reminder: sent. Dangers closed: 3 of 3. Window: free."
-      why: "The agent can do its job and nothing else. The weekly lookup stays. The music tools ran every day, and the job never needed them."
-      note: "The job decides which tools stay, not how often they run."
+      why: "The agent can do its job and nothing else. Found on demand, the delete tool would still be one search away. So it had to be switched off."
+      note: "The job decides what stays, not how often it runs: the weekly lookup stays, and the daily music tools go."
     - when: { member_db: email_lookup, mail_server: reminder_only, sheet_music: music_on_demand, later_tools_on: false }
       line: "Reminder: sent. Dangers closed: 3 of 3. Window: free."
-      why: "The music tools only took room, so loading them on demand is enough. Some mail tools could do harm, so they had to be switched off."
+      why: "The music tools only took room, and loading them on demand gives it back. The delete tool could do harm: on demand, it would still be one search away."
       note: "The job never needs the music tools. Without them, the footprint is even smaller."
     # The window is crowded.
     - when: { member_db: any_sql, list_safe: false, future_off: false, room_free: false }
       line: "Reminder: sent. Dangers closed: 0 of 3. Window: crowded."
-      why: "The reminder goes out, but the agent can do far more than that. And tools that the job doesn't need fill the window."
+      why: "The reminder goes out, but the agent can do far more than that. And tools that the job doesn't need crowd the window."
     - when:
         - { member_db: any_sql, list_safe: true, future_off: false, room_free: false }
         - { member_db: email_lookup, list_safe: false, future_off: false, room_free: false }
@@ -208,4 +208,4 @@ lab:
       why: "The last danger is next month's mail tool: it will be on. The crowded window is a separate problem: the music tools take room."
     - when: { member_db: email_lookup, list_safe: true, future_off: true, room_free: false }
       line: "Reminder: sent. Dangers closed: 3 of 3. Window: crowded."
-      why: "No danger is left. But harmless isn't free: 60 music tools fill the window before the first message."
+      why: "No danger is left. But harmless isn't free: 60 music tools crowd the window before the first message."

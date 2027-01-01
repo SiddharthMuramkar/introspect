@@ -27,7 +27,8 @@ prompt_markdown: >-
   A houseboat rental's agent answers questions from the staff. It also reads guests' emails, so a
   stranger can try to fool it. `query_bookings` runs the database query that Claude writes. The
   weather server is public and has no private data. Your app puts the real key where the code says
-  `$BOOKINGS_FULL_ACCESS`. Which change makes sure that a fooled Claude can't delete a booking?
+  `$BOOKINGS_KEY`. The office uses the same key to add, change and delete bookings. Which change
+  makes sure that a fooled Claude can't delete a booking?
 code_language: json
 code_snippet: |
   {
@@ -37,7 +38,7 @@ code_snippet: |
         "type": "url",
         "name": "bookings",
         "url": "https://mcp.houseboats.example",
-        "authorization_token": "$BOOKINGS_FULL_ACCESS"
+        "authorization_token": "$BOOKINGS_KEY"
       },
       { "type": "url", "name": "weather", "url": "https://mcp.weather.example" }
     ],
@@ -57,7 +58,7 @@ options:
   - option_id: opt_z6c3p9w5
     label: "In the toolset of `weather`: a list, so that the forecast tool is on and the rest is off"
   - option_id: opt_h2t7n4v8
-    label: "In `mcp_servers`: another key for `bookings`, one that has the right to read bookings"
+    label: "In `mcp_servers`: another key for `bookings`, one that can only read bookings"
   - option_id: opt_j9b5d3q6
     label: "In the toolset of `bookings`: `defer_loading: true`, so that the tool loads when needed"
 server_only:

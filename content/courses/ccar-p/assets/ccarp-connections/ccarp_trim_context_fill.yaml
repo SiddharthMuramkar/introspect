@@ -25,16 +25,18 @@ source_refs:
 tutor_notes: >
   For each company, ask what fills the window and at which moment: before the first message, after
   a tool call, or during noisy work. Decision 1 is about descriptions, decision 2 about one large
-  result and decision 3 about noise. Ask also what each choice costs, and if it gives the agent
+  result that code can add up, and decision 3 about a log that someone has to judge. Claude Code
+  has tool search on by default, so in decision 3 turning it on changes nothing; in a request to
+  the Claude API you add it yourself. Ask also what each choice costs, and if it gives the agent
   more power. Don't say which fix belongs to which company before the learner has chosen.
 stages:
   - stage_id: stage_many_descriptions
     beat_id: beat_3_what_fills_context
     title: "Decision 1: The moving company"
     prompt_markdown: >
-      A moving company's assistant has 80 tools on MCP servers. Almost every chat uses the same
-      five. The other 75 are for rare cases, such as moving a piano. The window is a third full
-      before a customer has written a word. What do you change?
+      A moving company's app calls the Claude API with 80 tools from MCP servers. Almost every chat
+      uses the same five. The other 75 are for rare cases, such as moving a piano. Before a
+      customer has written a word, a large part of the window is taken. What do you change?
     context_note: "Ask of each choice: what stays in the window, and what can the agent do afterwards?"
     choices:
       - choice_id: search_for_all
@@ -68,10 +70,10 @@ stages:
     beat_id: beat_3_what_fills_context
     title: "Decision 2: The bowling alley"
     prompt_markdown: >
-      A bowling alley's owner asks Claude for the income of last year. The tool `get_sales`
-      returns 4,000 rows, one for each sale. They fill the window, and Claude needs one number
-      from them. What do you change?
-    context_note: "Ask of each choice: who reads the 4,000 rows, and who adds them up?"
+      A bowling alley's owner asks Claude a new question every week. Today it is the income of last
+      year. The tool `get_sales` returns 4,000 rows, one for each sale. They take up a lot of the
+      window, and Claude needs one number from them. What do you change?
+    context_note: "Ask of each choice: is the number right, and what does it cost to get it?"
     choices:
       - choice_id: first_rows
         label: "Let the tool return the first 200 rows only"
@@ -84,8 +86,8 @@ stages:
       - choice_id: subagent_reads
         label: "Let a subagent read the rows and report the total"
         consequence_markdown: >
-          **The main window has room, but the problem has only moved.** The 4,000 rows fill the
-          subagent's window, you pay for each row, and a model that adds up 4,000 numbers can
+          **The main window has room, but the problem has only moved.** The 4,000 rows are in the
+          subagent's window now, you pay for each row, and a model that adds up 4,000 numbers can
           make a mistake.
         tradeoff_note: "Good for work that needs judgment. Adding up needs none."
         risk_level: medium
@@ -96,7 +98,7 @@ stages:
           **One line reaches the window.** The script calls `get_sales`, and code adds up all the
           rows. Your app checks and runs each tool call of the script. The sandbox itself needs
           no key and no open network.
-        tradeoff_note: "You need a sandbox, and the result is exact if the script is right."
+        tradeoff_note: "You need a sandbox. If the same total is asked for every week, a tool that returns it is simpler."
         risk_level: low
         next_stage_id: stage_noisy_work
 
@@ -106,23 +108,22 @@ stages:
     prompt_markdown: >
       A developer builds a ticket website with Claude Code. An MCP server controls a browser for
       the tests. Each test run puts thousands of log lines into the chat, and the developer needs
-      to know only what failed. What do you change?
+      to know only what failed and why. What do you change?
     context_note: "Ask of each choice: where do the log lines end up?"
     choices:
       - choice_id: server_in_subagent
-        label: "Give the browser server to one subagent, which reports the failed tests"
+        label: "Give the browser server to one subagent, which reports what failed and why"
         consequence_markdown: >
-          **The chat gets a few lines.** The log stays in the subagent's window. The descriptions
-          of the browser tools are there too, because the main agent doesn't have this server
-          anymore.
-        tradeoff_note: "The developer sees a summary. For more, they have to ask for the log."
+          **The chat gets a few lines.** The log stays in the subagent's window. The main agent
+          doesn't have the browser tools anymore.
+        tradeoff_note: "You pay for each line that the subagent reads. It is worth it here: finding out why a test failed needs judgment."
         risk_level: low
         next_stage_id: null
       - choice_id: search_for_browser
         label: "Turn on tool search for the tools of the browser server"
         consequence_markdown: >
-          **A little room at the start, and then the same flood.** Tool search is about
-          descriptions. When a test runs, its whole log comes back into the chat.
+          **Nothing changes.** In Claude Code, tool search is on by default, and it is about
+          descriptions. When a test runs, its whole log still comes back into the chat.
         tradeoff_note: "A good fix for another problem."
         risk_level: medium
         next_stage_id: null

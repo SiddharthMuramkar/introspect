@@ -19,18 +19,18 @@ tutor_notes: >
   each change. Taking some tools away and naming the tools it gets aren't the same.
 prompt_markdown: >-
   An art gallery's web team uses a subagent in Claude Code. It should read the pages of the
-  website and report spelling mistakes. Its file has the lines `description`, `prompt` and
-  `model`. Yesterday it wrote its corrections over the original pages. Which change makes sure
-  that it can't change or delete a page?
+  website and report spelling mistakes. Its file sets `name`, `description` and `model`, with the
+  instructions below. Yesterday it wrote its corrections over the original pages. Which change
+  makes sure that it can't change or delete a page?
 options:
   - option_id: opt_v3k7r9d2
     label: "Add `disallowedTools`, a line that takes away `Edit`, `Write` and `NotebookEdit`"
   - option_id: opt_m8q2x5t4
-    label: "Add to the `prompt` that it must report each mistake and leave the pages alone"
+    label: "Add to the instructions that it must report mistakes and leave the pages alone"
   - option_id: opt_b6n4w8j3
     label: "Add `tools`, a line that gives the subagent `Read`, `Grep` and `Glob`"
   - option_id: opt_y5f9c2h6
-    label: "Change `model` to a larger model, which follows the `prompt` more closely"
+    label: "Set `model` to a larger model that follows instructions more closely"
 server_only:
   correct_option_ids:
     - opt_b6n4w8j3
@@ -39,8 +39,8 @@ server_only:
       This takes three tools away, and all the others stay. One of them is `Bash`, and a command
       can overwrite or delete a page. The tools of your MCP servers stay too.
     opt_m8q2x5t4: >
-      The prompt says what the subagent should do. It still has the tools to do something else,
-      and yesterday it did.
+      The instructions say what the subagent should do. It still has the tools to do something
+      else, and yesterday it did.
     opt_b6n4w8j3: >
       Now it has three tools, and none of them can change a file. The file had no `tools` line, so
       the subagent had every tool that a subagent can have.

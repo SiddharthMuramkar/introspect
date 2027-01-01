@@ -30,7 +30,7 @@ options:
   - option_id: opt_p2w6h5b9
     label: "Add `disallowedTools`, a line that takes away `Edit`, `Write` and `NotebookEdit`"
   - option_id: opt_c9r5j3n8
-    label: "Add to the `prompt` that old newsletters go on the list and stay in the folder"
+    label: "Write in its instructions that old newsletters stay in the folder"
 server_only:
   correct_option_ids:
     - opt_g4x8m2v6

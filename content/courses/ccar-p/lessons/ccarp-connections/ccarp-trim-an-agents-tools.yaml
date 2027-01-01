@@ -91,7 +91,7 @@ teaching_beats:
         - What is the strongest thing that each tool can do?
         - Whose data can each tool open? What an agent reads can end up in its answer.
 
-        In Claude Code, each subagent is a file in `.claude/agents/`. Its `tools` line follows the same rules.
+        In Claude Code, you can write a subagent as a file in `.claude/agents/`. A missing `tools` line means the same there.
       try_it: "Open the three files. Compare each agent's job with what it can reach, and repair what doesn't fit. Then click **Check my work**."
       opener: "Start with one of the three files. What is this agent's job, and what could it do on its worst day?"
       starters:
@@ -118,24 +118,25 @@ teaching_beats:
       - "platform/tool-search-tool#deferred-tool-loading"
       - "platform/manage-tool-context#the-four-approaches"
       - "platform/mcp-connector#tool-configuration-options"
-      - "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
+      - "platform/mcp-connector#configuration-merging"
+      - "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta"
       - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
     learner:
       title: "Test each tool twice"
       explain: |
-        A tool gives Claude a power, and its description takes up room in the context window. So test each tool twice:
+        A tool gives Claude a power, and its description takes room in the context window. Test each tool twice:
 
         - **Harm:** what is the worst it could do?
         - **Room:** how much does it fill before the first message?
 
-        An agent with no more access and no more context than its job needs passes both (the exam says *minimal footprint*).
+        An agent with no more access and context than its job needs passes both (the exam says *minimal footprint*).
 
-        An MCP server's tools have two settings:
+        In the Claude API, each MCP tool has two settings:
 
         - `enabled: false` switches it off.
         - `defer_loading: true` keeps its description out until Claude searches for it: **deferred tool loading**.
 
-        A choir's agent emails rehearsal reminders. Once a week, it looks up an address. Every day, it opens sheet-music tools to add a fun fact nobody asked for.
+        Each week, a choir's agent reminds one singer by email to unlock the hall. It looks up the address. Every day, it opens sheet-music tools for a fun fact nobody needs.
       try_it: "Pick your guess and click **Run**. Then change one setting at a time and run it again, until all five rows go right."
       opener: "Pick one of the choir's tools. What does the reminder need from it, and what else could it do?"
       starters:
@@ -147,8 +148,8 @@ teaching_beats:
     title: "Descriptions, results or noise: what fills the context window"
     target_concept: >
       Tool search helps against many descriptions, a script in a sandbox against large results,
-      and a subagent against noisy work. Keep the few most used tools loaded, and don't swap a
-      limited server for `Bash` just to save room.
+      and a subagent against noisy output that needs judgment. Keep the few most used tools
+      loaded, and don't swap a limited server for `Bash` just to save room.
     exam_traps:
       - "Turning on tool search when large results fill the window"
       - "Deferring the few tools that almost every chat uses"
@@ -167,13 +168,13 @@ teaching_beats:
       explain: |
         "The context window is full" is a complaint, not a cause. What fills it?
 
-        - **Descriptions** of tools are there before the first message.
-        - **Results** come back after each tool call.
-        - **Noise** is long output on the way to a short answer, such as a test log.
+        - **Descriptions** of tools can be there before the first message.
+        - **Results** are data from a tool call, such as a long table.
+        - **Noise** is long output that someone has to read and judge, such as a test log.
 
-        Three fixes can help. With **tool search**, Claude looks for a tool when it needs one. A script can call tools from a **sandbox** (a closed-off place to run code) and return only what it prints. A subagent works in its own context window and sends a short report.
+        Three fixes can help. A subagent has its own context window and sends a short report. With **tool search** in the request, Claude finds tools with `defer_loading: true`. A script can call tools from a **sandbox** (a closed-off place to run code) and return only what it prints.
 
-        Each fix has a price: an extra step, a safe place for code or a second agent. So find the cause first.
+        Each has a price: a second agent, an extra step, a safe place for code.
       try_it: "Make the three decisions below. Before each one, say what fills the window. After each choice, read what happens."
       opener: "Look at the first company. At which moment does its context window fill up?"
       starters:
@@ -197,7 +198,8 @@ teaching_beats:
       - ccarp_trim_key_behind_list
     pinned_source_refs:
       - "platform/mcp-connector#tool-configuration-options"
-      - "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
+      - "platform/mcp-connector#configuration-merging"
+      - "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta"
       - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
     learner:
       title: "Check the key behind the list"
@@ -243,12 +245,13 @@ checked_facts:
       - beat_3_what_fills_context
   - id: new_tools_and_the_key_behind_the_list
     wrong_belief: "A short tool list makes an agent safe, whatever key stands behind it."
-    fact: "An MCP server's tools are all on by default, also the ones that it adds later, unless `default_config` sets `enabled: false` and `configs` switches on single tools, and a short list doesn't narrow what the key behind a tool allows."
+    fact: "An MCP server's tools are all on by default, also the ones that it adds later, while `enabled: false` in `default_config` leaves on only the tools that `configs` switches on, and a short list doesn't narrow what the key behind a tool allows."
     sources:
       - "platform/mcp-connector#tool-configuration-options"
-      - "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
+      - "platform/mcp-connector#configuration-merging"
+      - "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta"
       - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
-    official_url: "https://platform.claude.com/docs/en/managed-agents/secure-deployment#give-the-agent-the-smallest-tool-set"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#tool-configuration-options"
     steps:
       - beat_2_test_each_tool
       - beat_4_key_behind_the_list
