@@ -34,9 +34,9 @@ options:
   - option_id: opt_a7z2v8jc
     label: "Let Claude say that it isn't sure about a price"
   - option_id: opt_y1n6r4gx
-    label: "Repair the search until it returns the right price page"
+    label: "Repair the search and test it without Claude first"
   - option_id: opt_d8p5f3hb
-    label: "Say in the prompt that customers need the price of this year"
+    label: "Say in the prompt that this year's price counts when there are two"
 server_only:
   correct_option_ids:
     - opt_y1n6r4gx
@@ -44,7 +44,7 @@ server_only:
     opt_t3m9k5wq: "Claude already gives the price exactly as it stands on its page. A perfect copy of an old page is still an old price."
     opt_a7z2v8jc: "Claude has a page with a clear price, so it has no reason to be unsure. It would say 90 euros again."
     opt_y1n6r4gx: "This year's page is in the folder, but it never reached Claude. Once the search returns it, Claude can give the right price."
-    opt_d8p5f3hb: "Claude can't follow this rule. This year's price isn't in front of it, and nothing tells it that its page is old."
+    opt_d8p5f3hb: "Only one page reached Claude, so this rule has nothing to choose between. This year's price still isn't in front of it."
   explanation_summary: >
     This is a retrieval failure: the text with the answer never reached Claude. So test the search
     alone with this question, and repair it until this year's page comes back. Take the old page out of

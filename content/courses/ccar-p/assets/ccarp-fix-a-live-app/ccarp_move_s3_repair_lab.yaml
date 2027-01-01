@@ -110,7 +110,7 @@ lab:
       why: "The opening hours were right all the time, and only the mark was wrong. In the other two groups, customers really get something worse."
     - when: { prices: true, letters: true, hours: false }
       line: "2 of 3 groups are repaired."
-      why: "Only the opening hours are left. Would a customer notice a difference between 6 pm and 18:00?"
+      why: "Only the opening hours are left. Does it matter to a customer if the reply says 6 pm or 18:00?"
     - when: { prices: true, letters: false, hours: true }
       line: "2 of 3 groups are repaired."
       why: "Only the letters are left. Something that customers need isn't in them, and your repair has to put it there."

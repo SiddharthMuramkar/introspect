@@ -23,7 +23,7 @@ options:
   - option_id: opt_r6d3w8hy
     label: "Move now, and repair the stolen phone cases while the new model is live"
   - option_id: opt_k4z9b5tp
-    label: "Take the stolen phone cases out of the test, and compare the averages again"
+    label: "Add more stolen phone cases to the test, and compare the averages again"
   - option_id: opt_v7n2g6cx
     label: "Run all 600 cases once more, because a single result can be luck"
   - option_id: opt_m3q8f4js
@@ -36,8 +36,8 @@ server_only:
       Until the repair works, more people with a stolen phone would get a wrong answer than today.
       The old model runs for six more months, so nothing forces this.
     opt_k4z9b5tp: >
-      The score would look better, but the wrong answers would still reach customers. Then no
-      number would warn the company.
+      These 40 cases ran five times on each model, and the fall from 95% to 70% is clear. A new
+      average repairs nothing, and it can hide this group again.
     opt_v7n2g6cx: >
       Each case already ran five times on each model. 95% and 70% are too far apart for luck, so
       one more run won't change the decision.

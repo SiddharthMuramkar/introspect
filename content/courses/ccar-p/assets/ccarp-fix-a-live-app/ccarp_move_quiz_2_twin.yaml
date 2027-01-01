@@ -26,7 +26,7 @@ options:
   - option_id: opt_w9c4p7dk
     label: "Move now, and repair the missing screw cases while the new model is live"
   - option_id: opt_j3h6y2nv
-    label: "Take the missing screw cases out of the test, and compare the averages again"
+    label: "Add more missing screw cases to the test, and compare the averages again"
   - option_id: opt_q8b5z4mr
     label: "Run all 600 cases once more, because a single result can be luck"
 server_only:
@@ -40,8 +40,8 @@ server_only:
       This group loses nothing by the move, because both models get 70% right. The other customers
       get better answers now, and the shop repairs the old weak spot next.
     opt_j3h6y2nv: >
-      These customers need a right answer too. Without the cases, the shop couldn't see if its
-      repair works.
+      These 40 cases ran five times on each model, and both are equally weak there. More cases
+      repair nothing, and all other customers wait longer for the better answers.
     opt_q8b5z4mr: >
       Each case already ran five times on each model. One more run tells the shop nothing new
       about what to do next.

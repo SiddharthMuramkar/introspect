@@ -29,18 +29,18 @@ code_snippet: |
   Claude         "Your new zipper is ready tomorrow."
 options:
   - option_id: opt_u4c8x2md
-    label: "Say in the prompt that customers need the times of this year"
+    label: "Say in the prompt that this year's time counts when there are two"
   - option_id: opt_h9t5b1kw
     label: "Make Claude quote its page word for word in each answer"
   - option_id: opt_q2j7s6vn
-    label: "Repair the search until it returns the right page"
+    label: "Repair the search and test it without Claude first"
   - option_id: opt_m6g3z9pr
     label: "Let the search return more pages about each kind of sewing job"
 server_only:
   correct_option_ids:
     - opt_h9t5b1kw
   per_option_rationales:
-    opt_u4c8x2md: "Claude already had the page of this year, and only this one. The rule wouldn't change what Claude has in front of it."
+    opt_u4c8x2md: "Only one page reached Claude, and it was this year's. So this rule has nothing to choose between."
     opt_h9t5b1kw: "The right page was there, but no text says \"tomorrow\". When Claude has to quote \"5 days\", it sees which answer its page supports."
     opt_q2j7s6vn: "The search did its job: this year's page reached Claude. A repair here changes nothing."
     opt_m6g3z9pr: "Claude had the one sentence that it needed. More pages give it more to read and more times to mix up."
