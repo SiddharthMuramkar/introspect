@@ -12,6 +12,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
 tutor_notes: >
   Four causes, one per reply. 1: the word "soon" has no meaning in the prompt. 2: no rule covers a bike
   from another shop. 3: the price table is named but never sent. 4: two wanted rules clash, so say where
@@ -58,8 +61,8 @@ stages:
     context_note: "The prompt says, \"Bikes that we sold get a free checkup. Book it for the customer.\""
     prompt_markdown: >
       A customer writes, "I bought my bike in another shop. Can you check it?" The assistant answers,
-      "Sorry, we only check bikes that we sold." In fact, the shop checks every bike. For other bikes, it
-      costs 30 euros. What do you change?
+      "Sorry, we only check bikes that we sold." In fact, the shop checks every bike, but not
+      every checkup is free. What do you change?
     choices:
       - choice_id: other_add_rule
         label: "Add: \"We also check bikes from other shops, for 30 euros\""
@@ -73,7 +76,7 @@ stages:
         label: "Add: \"Be helpful, and don't send any customer away\""
         consequence_markdown: >
           Claude books the checkup and says that it's free. The prompt names just one kind of checkup,
-          the free one. The shop now has to tell the customer about the 30 euros.
+          the free one. For other bikes, the shop takes 30 euros, and now it has to tell the customer.
         tradeoff_note: "A friendly wish doesn't say what to do in this case."
         risk_level: high
         next_stage_id: stage_price
@@ -132,7 +135,7 @@ stages:
         consequence_markdown: >
           Both customers hear "120 euros". One of the frames can't be repaired at all, and the shop has to
           break its promise. It wanted this rule for a good reason.
-        tradeoff_note: "Don't delete a rule that you need just because it's in the way of another one."
+        tradeoff_note: "Delete a rule when you don't need it anymore, and not because it's in the way of another one."
         risk_level: high
         next_stage_id: null
       - choice_id: crack_scope_order

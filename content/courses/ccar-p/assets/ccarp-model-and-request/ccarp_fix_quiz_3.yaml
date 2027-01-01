@@ -19,10 +19,10 @@ tutor_notes: >-
   with more effort shows that thinking doesn't help when a fact is missing.
 prompt_markdown: >-
   At a recycling center, visitors type what they want to throw away, and Claude names one of three
-  containers. In 200 tests, 38 answers are wrong. Nearly all of them are about things with a
-  battery, such as toys that light up. The prompt says what belongs in each container, but it
-  doesn't mention batteries. The team raised the effort from `medium` to `high`, and 37 answers
-  are still wrong. What should it do next?
+  containers. In 200 tests, 38 answers are wrong. Nearly everything with a battery, such as a toy
+  that lights up, gets the wrong container, and there are few other mistakes. The prompt says what
+  belongs in each container, but it doesn't mention batteries. The team raised the effort from
+  `medium` to `high`, and 37 answers are still wrong. What should it do next?
 options:
   - option_id: opt_e0w91jqc
     label: "Add a rule to the prompt that says where things with a battery belong"
@@ -37,8 +37,8 @@ server_only:
     - opt_e0w91jqc
   per_option_rationales:
     opt_e0w91jqc: >-
-      Nearly all the mistakes come from one open case. Each center has its own rule for
-      batteries, so Claude can't know it. Write it down, and run the tests again.
+      Nearly all the mistakes come from one open case. The prompt doesn't say where batteries
+      belong, so Claude has to guess. Write the rule down, and run the tests again.
     opt_11syut1z: >-
       The last step from `medium` to `high` repaired one answer out of 38. Thinking adds no
       facts, and a fact is missing here.

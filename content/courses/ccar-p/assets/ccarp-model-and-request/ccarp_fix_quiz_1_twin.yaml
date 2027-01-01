@@ -13,6 +13,9 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/claude-prompting-best-practices"
     scope_constraint: standard
 tutor_notes: >-
@@ -25,7 +28,7 @@ prompt_markdown: >-
   still sends a guest with a bad knee to a teacher first. What should the studio change?
 options:
   - option_id: opt_11rqgwd8
-    label: "Raise the effort, so that Claude sees which rule matters"
+    label: "Raise the effort for each request that mentions an injury"
   - option_id: opt_ocu5od3s
     label: "Write that the second rule goes first when a guest is injured"
   - option_id: opt_y30oyhwm
@@ -54,6 +57,9 @@ server_only:
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/claude-prompting-best-practices"

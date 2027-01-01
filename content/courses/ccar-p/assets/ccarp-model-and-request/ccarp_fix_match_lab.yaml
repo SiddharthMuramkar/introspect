@@ -15,8 +15,8 @@ source_refs:
     ref_value: "platform/thinking"
     scope_constraint: standard
 tutor_notes: >
-  Which fix is best depends on three facts, checked in this order. The program can't read some replies:
-  schema (D), because those orders are lost. The prompt never says what "urgent" means: write the rule
+  Which fix is best depends on three facts, checked in this order. The program can't read the JSON:
+  schema (D), because all orders are lost. The prompt never says what "urgent" means: write the rule
   (B), because a cake that comes too late is useless. Totals with several discounts are wrong: more
   effort (A). If none of these is true, just the look of the notes is left: a few examples (C). Capital
   letters never change the best answer. Don't quote the deciding sentence, don't say which fact to
@@ -31,7 +31,7 @@ lab:
       reply: "True, and a few examples (C) can help with that. But these notes harm nobody. Look for a mistake that does."
     - id: json_form
       text: "The bakery's program can read all the JSON."
-      other: "The program can't read one JSON reply in ten, and that order is lost."
+      other: "Claude writes a sentence before the JSON. The program can't read that, so all orders are lost."
       reply: "True, so the form is fine, and D is out. But three fixes are left."
     - id: urgent_word
       text: "The prompt never says what \"urgent\" means, and one label in five is wrong."
@@ -58,16 +58,16 @@ lab:
       fits: "The program can read all the JSON, labels and totals are right, and the notes look different."
     - id: add_schema
       text: "Set the form with a JSON schema"
-      fits: "The program can't read some of the replies."
+      fits: "The program can't read the JSON."
   results:
     - when: { json_form: other, urgent_word: other, totals: start }
       best: add_schema
-      why: "An order that the program can't read is lost. With structured outputs, the reply follows your schema. The notes can wait."
+      why: "When the program can't read the JSON, all orders are lost. With structured outputs, the reply follows your schema. The notes can wait."
     - when:
         - { json_form: other, urgent_word: start }
         - { json_form: other, urgent_word: other, totals: other }
       best: add_schema
-      why: "An order that the program can't read is lost, so begin with the form. A schema doesn't make a label or a total right. Repair those next."
+      why: "When the program can't read the JSON, all orders are lost, so begin with the form. A schema doesn't make a label or a total right, so check those next."
     - when: { json_form: start, urgent_word: start, totals: start }
       best: write_rule
       why: "Write down what \"urgent\" means, for example an order for today or tomorrow. Without this, Claude has to guess, however long it thinks."
@@ -85,7 +85,7 @@ lab:
       task: "Change one fact so that C becomes the best answer."
       target: add_examples
       replies:
-        json_form: "Now orders get lost. That's worse than a wrong label, so D becomes the best answer."
+        json_form: "Now all orders get lost. That's worse than some wrong labels, so D becomes the best answer."
         urgent_word: "Now the labels are right, and so are the totals. Just the look of the notes is left, so a few examples (C) are best."
         totals: "Now totals are wrong, too. The bakery can pay money back, but it can't repair a cake that comes too late. So B stays the best answer."
         capitals: "Capital letters don't say what \"urgent\" means, so B stays the best answer."
@@ -93,7 +93,7 @@ lab:
       task: "Change one fact so that A becomes the best answer."
       target: raise_effort
       replies:
-        json_form: "Now orders get lost. That's worse than notes that look different, so D becomes the best answer."
+        json_form: "Now all orders get lost. That's worse than notes that look different, so D becomes the best answer."
         urgent_word: "Now Claude has to guess what \"urgent\" means, so B becomes the best answer."
         totals: "Several discounts on one order take several steps. More effort gives Claude room to work them out, so A is best."
         capitals: "Capital letters don't show Claude what a good note looks like, so C stays the best answer."
@@ -105,7 +105,7 @@ lab:
       task: "Change one fact so that D becomes the best answer."
       target: add_schema
       replies:
-        json_form: "An order that the program can't read is lost. A schema sets the form of the reply, so D is best. The totals come next."
+        json_form: "When the program can't read the JSON, all orders are lost. A schema sets the form of the reply, so D is best. The totals come next."
         urgent_word: "Now labels are wrong, too. A cake that comes too late does more harm than a wrong total, so B becomes the best answer."
         totals: "Now the totals are right, and just the look of the notes is left. So C becomes the best answer."
         capitals: "Without the capital letters, the totals are still wrong. So A stays the best answer."

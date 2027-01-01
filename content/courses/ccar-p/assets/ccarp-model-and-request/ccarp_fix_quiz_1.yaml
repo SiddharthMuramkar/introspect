@@ -12,6 +12,9 @@ source_refs:
     ref_value: "anthropic-articles/effective-context-engineering"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/claude-prompting-best-practices"
     scope_constraint: standard
 tutor_notes: >-
@@ -30,7 +33,7 @@ options:
   - option_id: opt_ojuli8an
     label: "Write both rules in capital letters, so that Claude follows them"
   - option_id: opt_3s668p4e
-    label: "Raise the effort, so that Claude sees which rule matters"
+    label: "Raise the effort for each request that mentions an injury"
 server_only:
   correct_option_ids:
     - opt_iw8jjif4
@@ -53,6 +56,9 @@ server_only:
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/claude-prompting-best-practices"

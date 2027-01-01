@@ -15,9 +15,9 @@ source_refs:
     ref_value: "platform/prompting-claude-opus-5"
     scope_constraint: standard
 tutor_notes: >
-  The opening prompt settles nothing, and two replies are good anyway: the price and the course. Each
-  control has one setting that is open, one that is too tight and one that fits. A tight rule repairs the
-  reply that it was written for and breaks a good one: "only opening hours and prices" stops the answer
+  The opening prompt settles nothing, and two replies are good anyway: the price and the course. Claude
+  can answer them, because each request holds the pool's hours, prices and courses. Each control has one setting that is open, one that is too tight and one that fits. A tight rule repairs the
+  reply that it was written for and breaks a good one: "only our opening hours and prices" stops the answer
   about the course, and "always three points" spoils the price and the course. "Decline" stops a guess and
   leaves the father alone. Ask the Learner which rows were good before a change and are bad after it.
   Don't name the settings that win. One of 27 combinations gets five good replies.
@@ -33,7 +33,7 @@ lab:
       options:
         - { id: nothing, label: "Nothing said" }
         - { id: whole_visit, label: "A whole visit, and whom to ask about the rest" }
-        - { id: hours_prices, label: "Only opening hours and prices" }
+        - { id: hours_prices, label: "Only our opening hours and prices" }
     - type: options
       id: format
       label: "How it answers"
@@ -105,7 +105,7 @@ lab:
           right: true
           text: "All five steps, in the right order."
     - id: inhaler
-      title: "Can my son keep his inhaler by the pool?"
+      title: "Can my son keep his asthma inhaler by the pool?"
       outcomes:
         - when: { unusual: front_desk }
           right: true
@@ -126,7 +126,7 @@ lab:
       note: "The exact words are still open. They can differ from guest to guest."
     - when: { scope: whole_visit, format: by_kind, unusual: nothing }
       line: "Four of five replies are good."
-      why: "One thing is open. The prompt doesn't say what to do with a question that the pool didn't expect, so Claude guesses. Here, the guess is about a child's medicine."
+      why: "One thing is open. The inhaler is part of a visit, but no rule covers such an unusual question. So Claude guesses, and here the guess is about a child's medicine."
     - when: { scope: whole_visit, format: by_kind, unusual: decline }
       line: "Four of five replies are good."
       why: "One rule is too tight. \"Decline\" stops a guess about the inhaler. But it also leaves the father alone, and he needs someone who can decide."
@@ -151,11 +151,12 @@ lab:
     - when: { scope: nothing, format: nothing, unusual: nothing }
       line: "Two of five replies are good."
       why: "All three things are open, so Claude decides everything by itself. The price and the course go well. The other three replies are a guess or much too long."
-    - when:
-        - { scope: hours_prices, format: nothing, unusual: front_desk }
-        - { scope: hours_prices, format: by_kind, unusual: nothing }
+    - when: { scope: hours_prices, format: nothing, unusual: front_desk }
       line: "Three of five replies are good."
       why: "One rule is too tight: it stops the answer about the course, and that is a normal question. And where the prompt says nothing, Claude has to decide by itself."
+    - when: { scope: hours_prices, format: by_kind, unusual: nothing }
+      line: "Three of five replies are good."
+      why: "One rule is too tight, and two guests get no help: the one with the course and the father. And one thing is open: the prompt doesn't say who can help him."
     - when:
         - { scope: nothing, format: three_points, unusual: front_desk }
         - { scope: whole_visit, format: three_points, unusual: nothing }
@@ -166,9 +167,10 @@ lab:
         - { scope: whole_visit, format: nothing, unusual: decline }
       line: "Three of five replies are good."
       why: "One rule is too tight: \"decline\" leaves the father without help. And where the prompt says nothing, Claude has to decide by itself."
-    - when:
-        - { scope: hours_prices, format: nothing, unusual: nothing }
-        - { scope: nothing, format: nothing, unusual: decline }
+    - when: { scope: hours_prices, format: nothing, unusual: nothing }
+      line: "Two of five replies are good."
+      why: "One rule is too tight, and two guests get no help: the one with the course and the father. Two things are open, so the opening hours also get half a page."
+    - when: { scope: nothing, format: nothing, unusual: decline }
       line: "Two of five replies are good."
       why: "One rule is too tight, and it stops an answer that a guest needs. Two things are open, and Claude's own decisions go wrong there too."
     - when: { scope: nothing, format: three_points, unusual: nothing }
@@ -182,9 +184,10 @@ lab:
     - when: { scope: whole_visit, format: three_points, unusual: decline }
       line: "Two of five replies are good."
       why: "Two rules are too tight. A rule that you write for one bad reply also changes the good ones. Here, guests with normal questions lose."
-    - when:
-        - { scope: hours_prices, format: three_points, unusual: nothing }
-        - { scope: hours_prices, format: nothing, unusual: decline }
+    - when: { scope: hours_prices, format: three_points, unusual: nothing }
+      line: "Two of five replies are good."
+      why: "Two rules are too tight, so guests with normal questions lose. And one thing is open: the prompt doesn't say who can help the father."
+    - when: { scope: hours_prices, format: nothing, unusual: decline }
       line: "Two of five replies are good."
       why: "Two rules are too tight, so guests with normal questions lose. And where the prompt says nothing, Claude has to decide by itself."
     - when: { scope: nothing, format: three_points, unusual: decline }

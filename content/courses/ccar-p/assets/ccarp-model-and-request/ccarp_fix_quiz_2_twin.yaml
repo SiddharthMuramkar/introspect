@@ -25,7 +25,7 @@ prompt_markdown: >-
   our customers with their move." Which text should the company add?
 options:
   - option_id: opt_zep5udtv
-    label: "Be very careful with questions about insurance, and think before you answer."
+    label: "Answer all questions, and put the phone number of our office under each reply."
   - option_id: opt_sxv6fyda
     label: "Answer questions about prices and dates. Send all the others to our office."
   - option_id: opt_v9r0znxi
@@ -37,8 +37,8 @@ server_only:
     - opt_sxv6fyda
   per_option_rationales:
     opt_zep5udtv: >-
-      Claude would still give advice about insurance. It doesn't know the case, however
-      careful it is.
+      The customer still gets the wrong advice first. A phone number under it doesn't say that
+      an employee has to answer this question.
     opt_sxv6fyda: >-
       Here, the tight text fits. Claude keeps the two kinds of questions that it answers well,
       and employees get the rest.

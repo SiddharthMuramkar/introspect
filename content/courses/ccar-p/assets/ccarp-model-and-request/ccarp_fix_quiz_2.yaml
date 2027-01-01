@@ -16,7 +16,8 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   One reply is bad, and three kinds of replies are good. The right text settles the open case and
-  leaves the good replies alone. One option is too tight, and two are too vague.
+  leaves the good replies alone. One option is too tight, one puts the border in the wrong place,
+  and one is too vague.
 prompt_markdown: >-
   A moving company's assistant promised a customer a move to another country. The company doesn't
   do such moves, but its partner Atlas does. The prompt says, "Help our customers with their
@@ -26,7 +27,7 @@ options:
   - option_id: opt_0odzyng3
     label: "Answer questions about prices and dates. Send all the others to our office."
   - option_id: opt_aadt6kht
-    label: "Be very careful with moves abroad, and think before you answer."
+    label: "Send customers with a long move to Atlas, and help with all the others."
   - option_id: opt_0t2x1blr
     label: "You MUST NOT promise a customer a service that we don't offer."
   - option_id: opt_f9lc6il4
@@ -39,8 +40,8 @@ server_only:
       This stops the wrong promise. But it also stops the good replies about packing and
       insurance. The rule is too tight for this company.
     opt_aadt6kht: >-
-      Claude can be careful and still not know that the company doesn't do these moves. The
-      text doesn't say what to answer.
+      Long isn't the same as abroad. Claude would send away people who move inside the country,
+      and it could still promise a short move across the border.
     opt_0t2x1blr: >-
       That sounds strict, but it doesn't say which services the company offers. So Claude
       still has to guess.

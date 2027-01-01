@@ -18,6 +18,9 @@ source_refs:
     ref_value: "platform/thinking-configuration"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/thinking-adaptive"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/define-tools"
     scope_constraint: standard
 tutor_notes: >-
@@ -53,25 +56,27 @@ server_only:
     - opt_q5grehlv
   per_option_rationales:
     opt_rywtw8vw: >-
-      The labels are good enough, and now 800 requests a day get a longer input. Examples and
-      a schema also don't help Claude to work out a total. Use one fix for one mistake, and
-      test again.
+      The labels are good enough, and now 800 requests a day get a longer input. A schema
+      doesn't make a total right. And after three changes at once, you don't know which one
+      helped. Use one fix for one mistake, and test again.
     opt_wkottn5c: >-
-      That's for requests with thinking turned off, and Opus 5.6 always thinks. The bakery
-      would pay for written steps in 800 labels a day that don't need them. Some models can
-      even decline a request to write out their reasoning.
+      That's for requests with thinking turned off, and you can't turn it off on Opus 5.6.
+      This model can even decline a request to write out its reasoning. And the bakery would
+      pay for written steps in 800 labels a day that don't need them.
     opt_q5grehlv: >-
       A total with several discounts takes several steps, and more effort gives Claude room
       for them. Just these 60 requests a day get more expensive. The labels work without help.
     opt_tz2qv4zx: >-
-      Opus 5.6 answers a forced tool call with a 400 error. If you need JSON in a fixed form,
-      use structured outputs. They work together with thinking, so you don't need a field for
-      the reasoning.
+      You know `tool_choice: any` from Architect – Foundations. Opus 5.6 answers it with a 400
+      error, like every forced tool call. If you need JSON in a fixed form, use structured
+      outputs. They work together with thinking, so you don't need a field for the reasoning.
   explanation_summary: >-
     Look at each job alone. The labels are fine with clear instructions, so each addition just
     costs money. The totals fail in work with several steps, and the effort is low. So more
-    effort is the first thing to try. Thinking is billed as output, and output tokens cost about
-    five times as much as input tokens. That's why you add it where it helps.
+    effort fits here. When a reply is only a number, Opus 5.6 sometimes skips steps, at `medium`
+    effort, too. If totals are still wrong, tell it in the prompt to work out the calculation in
+    its thinking first. Thinking is billed as output, and output tokens cost about five times as
+    much as input tokens. That's why you add it where it helps.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/claude-prompting-best-practices"
@@ -81,6 +86,9 @@ server_only:
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/thinking-configuration"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-adaptive"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/define-tools"

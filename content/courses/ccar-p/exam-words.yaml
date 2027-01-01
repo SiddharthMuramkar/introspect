@@ -86,7 +86,7 @@ entries:
   # native thinking
   - id: ccarp-word-native-thinking
     word: "native thinking"
-    plain_sentence: "Built-in model reasoning steered by adaptive thinking and effort."
+    plain_sentence: "Built-in model reasoning (adaptive thinking), steered by effort."
     lesson_id: ccarp-fix-what-fails
     lesson_title: "Let the mistakes tell you what to add"
     beat_id: beat_4_examples_or_thinking

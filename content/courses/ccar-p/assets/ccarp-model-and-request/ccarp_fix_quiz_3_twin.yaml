@@ -33,7 +33,7 @@ options:
   - option_id: opt_7rkj502e
     label: "Add three examples that show how a good reply to a visitor looks"
   - option_id: opt_qmtw3rp6
-    label: "Raise the effort, so that Claude has more room for the steps"
+    label: "Raise the effort, so that Claude thinks longer about each fee"
 server_only:
   correct_option_ids:
     - opt_qmtw3rp6
