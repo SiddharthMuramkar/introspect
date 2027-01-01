@@ -37,32 +37,35 @@ const SKILL_TEXT: Readonly<Record<string, string>> = {
 
 /**
  * Synthetic page-separated (`\f`) layout text with sections `1.` through `15.` of the v1.1 guide.
+ * Every heading sits on the same page as in the real PDF, because the page number is part of the
+ * key that a Lesson cites (`#page-7-...`).
  * Every `DROPPED` line belongs to a section that must never reach the index.
  */
 export function buildCcdvFGuideLayoutText(): string {
   const contract = getExamContract('ccdv-f', '1.1');
-  const domainBlock = (n: number): string[] => {
+  const skillsOf = (n: number) =>
+    contract.taskStatements.filter((ts) => ts.domainId === contract.examDomains[n - 1].domainId);
+  const domainIntro = (n: number): string[] => {
     const domain = contract.examDomains[n - 1];
     return [
       `Domain ${n}: ${domain.title} (${domain.weightPercent}%)`,
       '',
       `Intro prose for area ${n}.`,
       '',
-      ...contract.taskStatements
-        .filter((ts) => ts.domainId === domain.domainId)
-        .flatMap((ts) => [
-          ts.title,
-          '',
-          SKILL_TEXT[ts.taskStatementId] ?? `Made-up detail for ${ts.learner_label}.`,
-          '',
-        ]),
     ];
   };
+  const skillLines = (skills: ReturnType<typeof skillsOf>): string[] =>
+    skills.flatMap((ts) => [
+      ts.title,
+      '',
+      SKILL_TEXT[ts.taskStatementId] ?? `Made-up detail for ${ts.learner_label}.`,
+      '',
+    ]);
+  const domainBlock = (n: number): string[] => [...domainIntro(n), ...skillLines(skillsOf(n))];
   const pages: string[][] = [
     ['1. Introduction', 'DROPPED introduction.', '2. Purpose of the Certification', 'DROPPED purpose.'],
+    ['3. Intended Audience', 'DROPPED audience.'],
     [
-      '3. Intended Audience',
-      'DROPPED audience.',
       '4. Exam Details at a Glance',
       'Number of items         70, of which 60 are scored and 10 are unscored questions',
       'Time limit              120 minutes',
@@ -70,38 +73,33 @@ export function buildCcdvFGuideLayoutText(): string {
       '5. Exam Content Outline (Blueprint)',
       'The blueprint lists eight areas and their weights.',
     ],
-    [...domainBlock(1), ...domainBlock(2)],
-    [...domainBlock(3), ...domainBlock(4), ...domainBlock(5)],
-    [...domainBlock(6), ...domainBlock(7), ...domainBlock(8)],
+    // Areas 1 and 3 continue on the next page.
+    [...domainIntro(1), ...skillLines(skillsOf(1).slice(0, 2))],
     [
+      ...skillLines(skillsOf(1).slice(2)),
+      ...domainBlock(2),
+      ...domainIntro(3),
+      ...skillLines(skillsOf(3).slice(0, 1)),
+    ],
+    [...skillLines(skillsOf(3).slice(1)), ...domainBlock(4), ...domainBlock(5)],
+    [...domainBlock(6), ...domainBlock(7)],
+    [
+      ...domainBlock(8),
       '6. How to Prepare',
       'Practice the choice between a workflow and an agent with small projects.',
-      '7. Sample Questions',
-      'DROPPED samples intro.',
-      'Sample 1',
-      'DROPPED sample one.',
-      'Sample 2',
-      'DROPPED sample two.',
-      'Sample 3',
-      'DROPPED sample three.',
     ],
+    ['7. Sample Questions', 'DROPPED samples intro.', 'Sample 1', 'DROPPED sample one.'],
+    ['Sample 2', 'DROPPED sample two.', 'Sample 3', 'DROPPED sample three.'],
     [
       'Answer key and rationale',
       'DROPPED rationale.',
       '8. How the Exam Is Scored',
       'The scaled passing score is 720. Unscored questions do not change the scaled score.',
-      '9. Registration and Scheduling',
-      'DROPPED registration.',
     ],
+    ['9. Registration and Scheduling', 'DROPPED registration.'],
+    ['10. Exam Day', 'DROPPED exam day.', '11. Retake Policy', 'DROPPED retakes.'],
+    ['12. Accommodations', 'DROPPED accommodations.', '13. Exam Security', 'DROPPED security.'],
     [
-      '10. Exam Day',
-      'DROPPED exam day.',
-      '11. Retake Policy',
-      'DROPPED retakes.',
-      '12. Accommodations',
-      'DROPPED accommodations.',
-      '13. Exam Security',
-      'DROPPED security.',
       '14. Validity and Renewal',
       'DROPPED validity.',
       '15. Document Control',
@@ -1428,6 +1426,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'System role in messages',
     'Prefilling Claude’s response',
     'Alternatives to a prefill',
+    'Vision',
   ],
   'platform/files': [
     'How the Files API works',
@@ -1463,7 +1462,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'If the request enables Resumable Messages',
   ],
   'platform/strict-tool-use': ['When a call doesn’t match'],
-  'platform/handle-streaming-refusals': ['What to do'],
+  'platform/handle-streaming-refusals': ['Overview', 'What to do'],
   'platform/handle-errors': ['Catch errors by kind', 'Handle a specific error code'],
   'platform/errors': [
     'Retries',
