@@ -20,8 +20,8 @@ tutor_notes: >-
   move. So the judge is cleared, and the new prompt is the change that is left.
 prompt_markdown: >-
   An escape room's chat had a score of 90% last week. On Monday, the team gave the chat a new
-  prompt and changed the judge to a newer model. The test questions are the same as before. Now
-  the score is 81%. On Tuesday, the new judge marked last week's saved replies, and they got 90%,
+  prompt and changed the judge to a newer model. The 500 test questions are the same as before.
+  Now the score is 81%. On Tuesday, the new judge marked last week's saved replies, and they got 90%,
   as before. What should the team do next?
 options:
   - option_id: opt_s8k4p7xf
@@ -36,7 +36,7 @@ server_only:
   correct_option_ids:
     - opt_m7h5g4vd
   per_option_rationales:
-    opt_s8k4p7xf: "The questions are the same as before, and the score fell by 9 points. A more exact number doesn't tell you why."
+    opt_s8k4p7xf: "Nine points on 500 questions are more than chance. And a more exact number doesn't tell you why they are gone."
     opt_a5w6j3nt: "The saved replies show that this judge marks as the old one did. Marking today's replies again doesn't say why they got worse."
     opt_e9z2r8qc: "This was Tuesday's test, and the saved replies got their 90% again. So the judge didn't move."
     opt_m7h5g4vd: "The saved replies clear the judge, and the questions are the same. So the replies got worse, and the new prompt is the change that is left."

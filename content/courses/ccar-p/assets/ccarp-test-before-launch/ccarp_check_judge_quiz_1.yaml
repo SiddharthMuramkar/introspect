@@ -39,7 +39,7 @@ server_only:
     opt_v6h3m8tc: "Two judges can make the same mistake. To know if a judge is right, you need marks from people who didn't follow it."
     opt_k2w9f4xr: "This shows how steady the judge is. A steady judge can still be wrong."
     opt_b7q5z3nj: "Those four replies may need a clearer rule later. But nobody knows yet if the other 96 marks are right, because the experts read each reply with the judge's mark beside it."
-    opt_d8p4s6gy: "The experts saw the judge's mark before they made up their mind, and people often keep a mark that is already there. Marks made without it show how often the judge is really right."
+    opt_d8p4s6gy: "The experts saw the judge's mark before they made up their mind. So nobody knows if they agreed with it or only followed it. Marks made without it show how often the judge is really right."
   explanation_summary: >-
     This 96% says how often the experts left a mark as it was. It doesn't say how often they
     would have given the same one. So let people mark a sample blind. Compare them with each

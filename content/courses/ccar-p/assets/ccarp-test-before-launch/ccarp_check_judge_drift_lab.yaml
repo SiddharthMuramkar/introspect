@@ -18,22 +18,22 @@ tutor_notes: >
   worse (A). Opening: A is best, and the saved replies show that the judge didn't move. Round 1 (to
   B) needs the questions, round 2 is the trick (a new version changes nothing), round 3 (to C) needs
   the saved replies. Don't name the saved replies, the order or the fact to switch before the
-  Learner has tried. Updates to the serving setup can move marks a little, even under one full model
-  ID. Nine points is more than that.
+  Learner has tried. Updates to the serving setup can cause minor differences, even under one full
+  model ID. So check the rubric, the model and the alias first.
 lab:
   form: change_a_fact
   first_task: "Does the judge mark differently now? Click the sentence that tells you."
   sentences:
     - id: score
-      text: "The score of the gas company's chat was 88% last month, and it's 79% today."
+      text: "The judge gave the gas company's chat 88% last month, and 79% today."
       reply: "This is what you want to explain. A worse app can cause it, and a stricter judge can too."
     - id: app_version
       text: "The app has had no new version since last month."
       other: "A new version of the app went live last week."
       reply: "This is about the app. The judge can change without a new version of the app."
     - id: old_replies
-      text: "Today the judge marked last month's saved replies again. They got 88%, as before."
-      other: "Today the judge marked last month's saved replies again. They got 79%, not 88%."
+      text: "Last month's replies were saved. Marked again today, they got 88%, as before."
+      other: "Last month's replies were saved. Marked again today, they got 79%, not 88%."
       decides: true
       reply: "Yes. Saved replies can't change. They got the same marks, so the judge marks as it did last month. That's why A is best here: the new replies really are worse."
     - id: questions
@@ -51,12 +51,18 @@ lab:
       text: "Repair the judge, then let it mark both months again"
       fits: "The saved replies get lower marks than before. Then the other facts have to wait."
   results:
-    - when: { old_replies: other, app_version: start }
+    - when: { old_replies: other, questions: start, app_version: start }
       best: repair_judge
-      why: "The saved replies didn't change, but their marks fell. That's judge drift. Look for an edited rubric, another model or an alias that moved. Test the repaired judge on new labels from people. Until then, it only advises."
-    - when: { old_replies: other, app_version: other }
+      why: "The saved replies didn't change, but their marks fell. That's judge drift. Look for an edited rubric, another model or an alias that moved, and give the judge a full model ID. Test it on new labels from people. Until then, it only advises."
+    - when: { old_replies: other, questions: start, app_version: other }
       best: repair_judge
-      why: "The new version is a suspect, but it didn't write the saved replies. Their marks fell, so the judge moved. Repair it first, and test it on new labels from people. Until then, its score can't stop or start a release."
+      why: "Today's judge gives the old and the new replies the same 79%. So nothing shows that the new version is worse. The judge moved. Repair it, and test it on new labels from people. Until then, its score can't stop or start a release."
+    - when: { old_replies: other, questions: other, app_version: start }
+      best: repair_judge
+      why: "The saved replies didn't change, but their marks fell, so the judge moved. The new questions have to wait: with this judge, no score tells you much. Repair it, and test it on new labels from people. Until then, it only advises."
+    - when: { old_replies: other, questions: other, app_version: other }
+      best: repair_judge
+      why: "The new version didn't write the saved replies, and their marks fell. So the judge moved. Repair it first, and test it on new labels from people. Until then, it can't tell you anything about the new version or the new questions."
     - when: { old_replies: start, questions: other, app_version: start }
       best: same_questions
       why: "The judge marks as before, and the app is the same. So the new questions may simply be harder. Run the app on last month's questions. If it gets about 88% there, nothing got worse."

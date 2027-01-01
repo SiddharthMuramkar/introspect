@@ -80,9 +80,9 @@ teaching_beats:
       explain: |
         In **LLM-as-judge**, Claude marks the answers of another Claude call. Before you trust its marks, compare them with marks from people, called **human labels**.
 
-        But high agreement can fool you. Of 100 replies, 88 are good and 12 are bad. A judge that passes every reply agrees with people on 88. And it found no bad reply!
+        But high agreement can fool you. Of 100 replies, 88 are good. A judge that passes all 100 agrees with people on 88. And it found no bad reply!
 
-        Here luck alone would give 88 too, so this judge is no better than luck. A number that takes luck away is called **chance-corrected agreement**. One such number is *Cohen's kappa*.
+        It could do that without reading them, so its 88 is only luck. A number that takes luck away is called **chance-corrected agreement**. One such number is *Cohen's kappa*. Here it's 0: no better than luck. At 1, both always agree.
 
         The judge's questions and rules are its **rubric**. A parcel firm wrote one for its support replies. Now it checks the judge on 50 of them.
       try_it: "Make the three decisions below. Each time, pick one and click **Choose**. Then read what it does to the numbers."
@@ -98,7 +98,7 @@ teaching_beats:
       A judge that compares two answers can prefer the first place (position bias), the longer text
       (verbosity bias) or text from its own model (self-preference), even in a fresh call. Each
       habit needs its own repair: both orders, a rubric in which length earns nothing, a different
-      model as the judge. More votes from the same judge only settle a close pair.
+      model as the judge. More votes from the same judge only make a close pair steadier.
     exam_traps:
       - "Asking the same judge three times to remove a habit"
       - "Expecting one repair to remove all three habits"
@@ -133,7 +133,7 @@ teaching_beats:
     title: "Naming the bias from the numbers"
     target_concept: >
       A habit shows when the same pairs run again with one thing changed: the places, the length or
-      the judge. If the winners move with the change, this thing decided. Then choose the repair
+      the judge. If the winners move with the change, suspect this thing first. Then choose the repair
       for this habit, and compare the repaired judge with people's labels again.
     exam_traps:
       - "Adding more test cases to a judge with a habit"
@@ -152,12 +152,12 @@ teaching_beats:
         One verdict never shows a habit. To find one, keep the same pairs, change one thing, and count the wins again. You can:
 
         - swap the two places,
-        - cut the longer text to the length of the other one,
+        - cut the longer text to the length of the other one, but keep its facts,
         - let a different model be the judge.
 
-        With a fair judge, nearly the same texts win again. If the winners move with your change, then this thing decided, not the quality.
+        With a fair judge, nearly the same texts win again. If the winners move with your change, then this thing probably decided, not the quality.
 
-        The travel site now has two prompts, A and B. Both wrote a description for the same 100 trips, so there are 100 pairs. The judge compared all of them twice. In the second run, the team changed only who was shown first.
+        The travel site now has two prompts, A and B. Both wrote a description for the same 100 trips, so there are 100 pairs. The judge compared all of them twice. Between the two runs, the team changed one thing.
       try_it: "Read both lines of the table. Ask what a fair judge would have done in the second run. Then pick one and click **Check answer**."
       opener: "Start with one number in the table. What should have happened to it in the second run?"
       starters:
@@ -190,11 +190,11 @@ teaching_beats:
     learner:
       title: "Who moved: the app or the judge?"
       explain: |
-        One day, the score falls. Did the app get worse? Or does the judge mark differently now? When the judge's marks move although the answers didn't, this is **judge drift**.
+        The score falls. Did the app get worse? Or does the judge mark differently now? When the judge's marks move although the answers didn't, this is **judge drift**.
 
-        The judge is a Claude call, so somebody can edit its rubric or change its model. A full model ID, such as `claude-sonnet-5-6`, keeps naming the same model. But the 4.5 models also have short names, such as `claude-haiku-4-5`. Such a name is an **alias**: it points to the newest dated version.
+        The judge is a Claude call, so somebody can edit its rubric or change its model. Give it a full model ID, which always names the same model. Since Claude 4.6, that's a name such as `claude-sonnet-5-6`. For Claude Haiku 4.5, it ends in a date: `claude-haiku-4-5-20251001`. Without the date, it's an **alias** for the newest dated version.
 
-        So test a new judge on people's labels first. And don't change it on the same day as the app.
+        First test a new judge on the same human labels. And don't change it on the same day as the app.
 
         A gas company's judge gave 88% last month. Today it gives 79%.
       try_it: "Answer the first question. Then change one fact at a time, and watch which answer is best."
@@ -226,7 +226,7 @@ checked_facts:
       - beat_3_name_the_fault
   - id: full_model_id_keeps_the_same_judge
     wrong_belief: "Claude changes silently under the same full model ID, so a judge drifts by itself."
-    fact: "A full Claude model ID keeps naming the same model, although updates to the serving setup can cause minor differences, so when a judge's marks on saved answers clearly move, look for a changed model, alias or rubric."
+    fact: "A full Claude model ID keeps naming the same model, although updates to the serving setup can cause minor differences, so when a judge's marks on saved answers clearly move, look for a changed model, alias or rubric first."
     sources:
       - "platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
       - "platform/model-ids-and-versions#before-the-46-generation"

@@ -36,7 +36,7 @@ options:
   - option_id: opt_c6j2w9fh
     label: "Write in the rubric that a longer text earns no extra points"
   - option_id: opt_t8b4q7zm
-    label: "Let a model be the judge that wrote neither of the two texts"
+    label: "Use a judge whose model wrote neither of the two texts"
   - option_id: opt_g5k9x3pn
     label: "Count a win only if it holds in both orders"
 server_only:

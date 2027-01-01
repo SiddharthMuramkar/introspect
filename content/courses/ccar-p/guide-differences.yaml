@@ -30,7 +30,7 @@ differences:
     exam_objective: ccarp-llm-as-judge-design-and-bias
     situation: "A judge's marks that move"
     exam_guide_says: "Judge drift is a bias to correct."
-    today_says: "A full model ID never moves to another model. So look for a changed model, alias or rubric."
+    today_says: "A full model ID never moves to another model. So look for a changed model, alias or rubric first. Server updates can cause minor differences too."
     lesson_id: ccarp-check-the-judge
     lesson_title: "Catch a judge that plays favorites"
     beat_id: beat_4_who_moved

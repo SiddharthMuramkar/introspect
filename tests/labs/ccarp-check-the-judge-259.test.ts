@@ -55,6 +55,13 @@ describe('ccarp_check_judge_labels_walk: the numbers of the three decisions', ()
     stages
       .find((s) => s.stage_id === stageId)!
       .choices.find((c) => c.choice_id === choiceId)!.consequence_markdown;
+  const stagePrompt = (stageId: string) =>
+    stages.find((s) => s.stage_id === stageId)!.prompt_markdown.replace(/\s+/g, ' ');
+  /** Cohen's kappa of two people who pass these shares and agree on the share `observed`. */
+  const kappa = (observed: number, passA: number, passB: number) => {
+    const luck = passA * passB + (1 - passA) * (1 - passB);
+    return (observed - luck) / (1 - luck);
+  };
 
   it('counts the agreement that luck gives when each lead passes 40 of 50', () => {
     const passed = 40 / 50;
@@ -64,6 +71,20 @@ describe('ccarp_check_judge_labels_walk: the numbers of the three decisions', ()
     expect(text).toContain('agree on only 36 of 50');
     expect(text).toContain('Each lead passed 40 replies');
     expect(text).toContain('luck alone already gives about 34');
+    expect(kappa(36 / 50, 40 / 50, 40 / 50)).toBeCloseTo(0.125);
+    expect(text).toContain('kappa is only about 0.1');
+  });
+
+  it('takes luck away from the 47 of the leads and the 46 of the judge', () => {
+    // The leads differ on 3 replies, so they can't both fail 10. One of them fails 9 or 11.
+    for (const passes of [39 / 50, 41 / 50]) {
+      expect(kappa(47 / 50, 40 / 50, passes)).toBeCloseTo(0.8, 1);
+    }
+    expect(stagePrompt('stage_rubric')).toContain('on 47, a kappa of about 0.8');
+    // The leads fail 10. The judge passes 4 of these and no good reply fails, so it passes 44.
+    expect(kappa(46 / 50, 40 / 50, 44 / 50)).toBeCloseTo(0.7, 1);
+    expect(stagePrompt('stage_gate')).toContain('the leads failed 10 of the 50 replies');
+    expect(consequence('stage_gate', 'keep').replace(/\s+/g, ' ')).toContain('about 0.7, not 0.8');
   });
 
   it('shows one safe choice for each decision, never twice in the same place', () => {
@@ -75,9 +96,7 @@ describe('ccarp_check_judge_labels_walk: the numbers of the three decisions', ()
   });
 
   it('gives a judge that passes every reply 88% agreement and a kappa of 0', () => {
-    const observed = 88 / 100;
-    const luck = (100 / 100) * (88 / 100) + (0 / 100) * (12 / 100);
-    expect((observed - luck) / (1 - luck)).toBe(0);
+    expect(kappa(88 / 100, 100 / 100, 88 / 100)).toBe(0);
   });
 });
 
@@ -214,6 +233,10 @@ describe('ccarp_check_judge_drift_lab: 2 × 2 × 2 = 8 combinations', () => {
       const flipped = { ...facts, app_version: facts.app_version === 'start' ? 'other' : 'start' };
       expect(findBestAnswer(lab, flipped as Facts).best, JSON.stringify(facts)).toBe(best);
       if (best === 'repair_judge') expect(why).toContain('Until then');
+      // Old and new replies get the same 79% only from one judge on the same questions
+      if (why.includes('the same 79%')) {
+        expect(facts).toMatchObject({ old_replies: 'other', questions: 'start' });
+      }
       seen[best] = (seen[best] ?? 0) + 1;
     }
     expect(seen).toEqual({ inspect_app: 2, same_questions: 2, repair_judge: 4 });

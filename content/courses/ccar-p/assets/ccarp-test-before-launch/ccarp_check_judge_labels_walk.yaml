@@ -22,11 +22,13 @@ tutor_notes: >
   Three decisions. 1: both leads saw the judge's marks, so their 46 of 50 isn't independent. Blind,
   they agree on 36. Each lead passed 40 of 50, so luck gives 0.8 x 0.8 + 0.2 x 0.2 = 68%, or 34 of
   50, and Cohen's kappa is only (0.72 - 0.68) / (1 - 0.68) = 0.125. People who don't agree with each
-  other can't set a target for the judge. 2: the rubric is vague and the judge never saw the refund
-  policy. Narrow yes-or-no questions, what doesn't count, "unknown" and the policy text repair
-  that. A scale isn't wrong in general: it needs a written meaning for each step. 3: 46 of 50 hides
-  that the judge passed 4 of 10 bad replies. A judge with a known fault only advises until it passes
-  on labels that nobody used for the repair. Let the Learner choose before you explain.
+  other can't set a target for the judge. No official page names a right number of labels. One
+  worked example used 40. 2: the rubric is vague and the judge never saw the refund policy. Narrow
+  yes-or-no questions, what doesn't count, "unknown" and the policy text repair that. A scale isn't
+  wrong in general: it needs a written meaning for each step. 3: 46 of 50 hides that the judge
+  passed 4 of 10 bad replies. Its kappa is about 0.7, and the leads' 47 gives about 0.8. A judge
+  with a known fault only advises until it passes on labels that nobody used for the repair. Let the
+  Learner choose before you explain.
 stages:
   - stage_id: stage_labels
     beat_id: beat_1_blind_human_labels
@@ -42,7 +44,7 @@ stages:
           Next week, a third lead marks the same 50 replies in an empty sheet. She agrees with the
           other two on only 35. They had read the judge's mark first, and then the reply. So their 46
           says little about the replies.
-        tradeoff_note: "People who see a mark first often keep it."
+        tradeoff_note: "If people see the judge's mark first, you can't tell if they agree with it or only follow it."
         risk_level: high
         next_stage_id: stage_rubric
       - choice_id: third_lead
@@ -57,7 +59,8 @@ stages:
         label: "Hide the judge's marks, and let each lead mark the 50 replies alone"
         consequence_markdown: >
           Now they agree on only 36 of 50. Each lead passed 40 replies, and then luck alone already
-          gives about 34. So the leads don't have a common standard yet. They make one rule clearer:
+          gives about 34, even if nobody reads a reply. So their kappa is only about 0.1, and they
+          don't have a common standard yet. They make one rule clearer:
           "A reply about a late parcel needs an apology." On the next 50 replies, they agree on 47.
         tradeoff_note: "First, people must agree with each other. Otherwise the judge has no target."
         risk_level: low
@@ -68,7 +71,8 @@ stages:
     title: "Decision 2: 38 of 50"
     prompt_markdown: >
       Later, the leads have 50 new labels. They marked **blind**: alone, and without seeing other
-      marks. They agree with each other on 47, so that is the target for the judge. It reaches 38.
+      marks. They agree with each other on 47, a kappa of about 0.8. That is the target for the judge.
+      It reaches 38.
       Eleven of its 12 mistakes are about refunds. The judge sees the chat and one question: "Is this
       reply correct and helpful?" What do you change?
     choices:
@@ -85,8 +89,8 @@ stages:
         consequence_markdown: >
           One question is now, "Does the reply promise money that the policy doesn't allow?" The
           rubric adds that an offer to check is no promise. And the judge may say "unknown" when the
-          chat doesn't show a fact. It reaches 46 of 50.
-        tradeoff_note: "A written rule fits one reply at a time. To find the better of two replies, show the judge both."
+          chat doesn't show a fact. On 50 new labels, it reaches 46.
+        tradeoff_note: "Yes-or-no questions fit here, because each reply is right or wrong by itself. When you need the better of two texts, let the judge compare them."
         risk_level: low
         next_stage_id: stage_gate
       - choice_id: bigger_model
@@ -102,10 +106,11 @@ stages:
     beat_id: beat_1_blind_human_labels
     title: "Decision 3: The last four mistakes"
     prompt_markdown: >
-      With a better rubric, the judge reaches 46 of 50. Its score already decides about releases: if
-      too many replies fail, the release stops. You read the last four mistakes. Each time, the leads
-      said Fail and the judge said Pass. In total, the leads failed 10 of the 50 replies. What do you
-      do?
+      With a better rubric, the judge agrees with the leads on 46 of 50 new replies. Its score already
+      decides about releases: if too many replies fail, the release stops. You read the last four
+      mistakes. Each time, the leads said Fail and the judge said Pass. That's a **false pass**. The
+      opposite, a good reply that fails, is a **false fail**. In total, the leads failed 10 of the 50
+      replies. What do you do?
     choices:
       - choice_id: advise
         label: "Let the judge only advise. Repair it, and test it on 50 new labels"
@@ -120,8 +125,9 @@ stages:
         label: "Let the judge decide. 46 is nearly as good as the leads' own 47"
         consequence_markdown: >
           The leads found 10 bad replies, and the judge passed four of them. So 4 of 10 bad replies
-          get through. Then a release with wrong refund promises goes live, and the score looks fine.
-        tradeoff_note: "A bad reply that passes is a **false pass**. A good one that fails is a **false fail**. Count them separately, because the total hides them."
+          get through. Take luck away, and the judge's kappa is about 0.7, not 0.8. Then a release with
+          wrong refund promises goes live, and the score looks fine.
+        tradeoff_note: "Count false passes and false fails separately, because the total hides them."
         risk_level: high
         next_stage_id: null
       - choice_id: same_fifty
