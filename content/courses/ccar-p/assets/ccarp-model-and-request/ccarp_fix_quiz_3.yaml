@@ -31,7 +31,7 @@ options:
   - option_id: opt_ec6yayx9
     label: "Put the three containers into a schema, so that Claude can't name others"
   - option_id: opt_154oss86
-    label: "Add three examples of things that already get the right answer"
+    label: "Add three examples, and pick them from the answers that are right"
 server_only:
   correct_option_ids:
     - opt_e0w91jqc
@@ -46,7 +46,8 @@ server_only:
       Claude already names one of the three. A schema sets the form of the answer. It doesn't
       know which container is right for a battery.
     opt_154oss86: >-
-      These examples show what Claude does well already. They say nothing about batteries.
+      The right answers show what Claude can do already. Nearly all the things with a battery
+      are among the wrong ones, so the examples don't help with them.
   explanation_summary: >-
     Look for what the mistakes have in common. Here, it's a case that the prompt leaves open. So
     a rule comes first. More thinking, a schema or other examples cost money on each request and

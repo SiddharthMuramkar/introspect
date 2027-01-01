@@ -31,7 +31,7 @@ options:
   - option_id: opt_q42q1adh
     label: "Put the fee into a schema as a number, so that the result is right"
   - option_id: opt_7rkj502e
-    label: "Add three examples of replies that are friendly and easy to read"
+    label: "Add three examples that show how a good reply to a visitor looks"
   - option_id: opt_qmtw3rp6
     label: "Raise the effort, so that Claude has more room for the steps"
 server_only:
@@ -45,8 +45,8 @@ server_only:
       Then the fee is a number, and it can be the wrong number. A schema sets the form of an
       answer and doesn't check the calculation.
     opt_7rkj502e: >-
-      Examples like these help with the tone. Nobody complained about the tone. The fees are
-      wrong.
+      Examples like these help with the tone and the layout. Here, the replies look fine, and
+      the fees in them are wrong.
     opt_qmtw3rp6: >-
       No fact is missing here. The work has several steps, and the effort is low. With more
       effort, Claude can work them out and check them.
