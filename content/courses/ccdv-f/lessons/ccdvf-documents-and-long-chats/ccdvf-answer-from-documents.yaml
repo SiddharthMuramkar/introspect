@@ -196,8 +196,10 @@ teaching_beats:
       Size and freshness decide. A set that fits in one request and stays the same goes along whole,
       with prompt caching for repeated questions. A set that is too large needs a search, and the
       index is only as fresh as its last update. A value that changes by the minute or hour needs a
-      tool. How often people ask changes the bill, not the method. The 200,000-token rule for
-      sending everything is from September 2024; most models now hold 1,000,000 tokens.
+      tool. For a set that fits comfortably, how often people ask changes the bill, not the method.
+      A very large set is slow and costly to send each time, so a search can be better even if it
+      still fits. The 200,000-token rule for sending everything is from September 2024; most models
+      now hold 1,000,000 tokens.
     exam_traps:
       - "Building a search for a small handbook that fits in one request"
       - "Answering a live value from a cached document or a search index"
@@ -214,13 +216,13 @@ teaching_beats:
     learner:
       title: "Send all, search, or look it up"
       explain: |
-        A gym's assistant answers questions from the gym's handbook. You know three ways to give Claude the facts:
+        A gym's assistant answers questions from its handbook. You know three ways to give Claude the facts:
 
-        - **Send everything:** nothing is left out, but Claude reads the whole set each time. Prompt caching makes repeated reading cheaper. After an edit, the cache is lost from that place on.
+        - **Send everything:** nothing is left out, and prompt caching makes repeated reading cheaper. After an edit, reuse goes back to the last cache mark before it.
         - **Search:** requests stay small, but the index only knows what was true at its last update.
-        - **Call a tool:** your code gets the value at that moment, but it takes an extra round.
+        - **Call a tool:** your code gets the current value, but it takes an extra round.
 
-        So look at size, cost and **freshness** (how quickly the information goes out of date). In September 2024, Anthropic's advice was to send everything below 200,000 tokens. Today, most models hold 1,000,000.
+        Look at size, cost and **freshness** (how quickly information goes out of date). In September 2024, Anthropic's advice was to send everything below 200,000 tokens. Most models now hold 1,000,000, but for a very large set, a search can be faster and cheaper.
       try_it: "Read the gym's case and click a sentence that decides. Then change one fact at a time and watch which answer is best."
       opener: "Look at the gym's case. Which fact would change your choice, and which one wouldn't?"
       starters:

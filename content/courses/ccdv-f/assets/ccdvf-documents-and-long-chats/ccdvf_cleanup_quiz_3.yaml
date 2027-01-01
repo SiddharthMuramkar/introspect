@@ -46,8 +46,8 @@ server_only:
       The first chat is fine. In the second one, a third correction adds one more try to a
       chat that already holds two failed ones.
     opt_y5h9t3n7: >
-      A subagent starts without the chat, and even a long briefing leaves out details that
-      they settled. Steps that share so much belong in one chat.
+      A subagent with a briefing starts without the chat, and even a long briefing leaves out
+      details that they settled. Steps that share so much belong in one chat.
   explanation_summary: >
     Steps of the same job that share many decisions stay in one chat. After two failed
     corrections, start fresh and put what you learned into one new prompt.
