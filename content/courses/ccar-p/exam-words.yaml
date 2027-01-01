@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -10,23 +10,23 @@ entries: []
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
-  #test-what-matters# - id: ccarp-word-95th-percentile
-  #test-what-matters#   word: "95th percentile"
-  #test-what-matters#   plain_sentence: "95 of 100 replies are at least this fast."
-  #test-what-matters#   lesson_id: ccarp-test-what-matters
-  #test-what-matters#   lesson_title: "Test what a mistake really costs"
-  #test-what-matters#   beat_id: beat_3_six_dimensions
-  #test-what-matters#   step_number: 3
-  #test-what-matters#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+  - id: ccarp-word-95th-percentile
+    word: "95th percentile"
+    plain_sentence: "95 of 100 replies are at least this fast."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_3_six_dimensions
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
 
-  #test-what-matters# - id: ccarp-word-a-b-test
-  #test-what-matters#   word: "A/B test"
-  #test-what-matters#   plain_sentence: "Two groups of users get two versions, and you compare them."
-  #test-what-matters#   lesson_id: ccarp-test-what-matters
-  #test-what-matters#   lesson_title: "Test what a mistake really costs"
-  #test-what-matters#   beat_id: beat_4_job_for_each_test
-  #test-what-matters#   step_number: 4
-  #test-what-matters#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccarp-word-a-b-test
+    word: "A/B test"
+    plain_sentence: "Two groups of users get two versions, and you compare them."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_4_job_for_each_test
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   #compare-two-versions# - id: ccarp-word-baseline
   #compare-two-versions#   word: "baseline"
@@ -37,14 +37,14 @@ entries: []
   #compare-two-versions#   step_number: 2
   #compare-two-versions#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
 
-  #test-what-matters# - id: ccarp-word-groundedness
-  #test-what-matters#   word: "groundedness"
-  #test-what-matters#   plain_sentence: "How many of the claims are backed by the source Claude was given."
-  #test-what-matters#   lesson_id: ccarp-test-what-matters
-  #test-what-matters#   lesson_title: "Test what a mistake really costs"
-  #test-what-matters#   beat_id: beat_3_six_dimensions
-  #test-what-matters#   step_number: 3
-  #test-what-matters#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccarp-word-groundedness
+    word: "groundedness"
+    plain_sentence: "How many of the claims are backed by the source Claude was given."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_3_six_dimensions
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   #check-the-judge# - id: ccarp-word-judge-drift
   #check-the-judge#   word: "judge drift"
@@ -82,14 +82,14 @@ entries: []
   #compare-two-versions#   step_number: 4
   #compare-two-versions#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #test-what-matters# - id: ccarp-word-release-gate
-  #test-what-matters#   word: "release gate"
-  #test-what-matters#   plain_sentence: "A test that a version has to pass before it goes live."
-  #test-what-matters#   lesson_id: ccarp-test-what-matters
-  #test-what-matters#   lesson_title: "Test what a mistake really costs"
-  #test-what-matters#   beat_id: beat_2_pass_mark_from_cost
-  #test-what-matters#   step_number: 2
-  #test-what-matters#   doc_url: https://claude.com/resources/articles/the-anatomy-of-effective-commerce-agents
+  - id: ccarp-word-release-gate
+    word: "release gate"
+    plain_sentence: "A test that a version has to pass before it goes live."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_2_pass_mark_from_cost
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/the-anatomy-of-effective-commerce-agents
 
   #compare-two-versions# - id: ccarp-word-run-to-run-variance
   #compare-two-versions#   word: "run-to-run variance"
@@ -109,14 +109,14 @@ entries: []
   #check-the-judge#   step_number: 2
   #check-the-judge#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
 
-  #test-what-matters# - id: ccarp-word-success-criterion
-  #test-what-matters#   word: "success criterion"
-  #test-what-matters#   plain_sentence: "The number a version must reach before it goes live."
-  #test-what-matters#   lesson_id: ccarp-test-what-matters
-  #test-what-matters#   lesson_title: "Test what a mistake really costs"
-  #test-what-matters#   beat_id: beat_2_pass_mark_from_cost
-  #test-what-matters#   step_number: 2
-  #test-what-matters#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+  - id: ccarp-word-success-criterion
+    word: "success criterion"
+    plain_sentence: "The number a version must reach before it goes live."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_2_pass_mark_from_cost
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
 
   #compare-two-versions# - id: ccarp-word-trial
   #compare-two-versions#   word: "trial"

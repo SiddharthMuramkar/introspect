@@ -582,6 +582,7 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
       {
         docSlug: 'anthropic-research/building-strong-safety-evaluations',
         taskStatements: [
+          'ccarp-evaluation-coverage-gaps',
           'ccarp-llm-as-judge-design-and-bias',
           'ccarp-experimental-design-for-configuration-comparison',
         ],
