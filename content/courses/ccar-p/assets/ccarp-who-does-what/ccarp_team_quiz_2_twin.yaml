@@ -1,0 +1,54 @@
+asset_id: ccarp_team_quiz_2_twin
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: concept_check
+title: "Twin 2: Snow reports before breakfast"
+check_id: chk_ccarp_team_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_limit_the_team
+twin_of_asset_id: ccarp_team_quiz_2
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the money is fine, and the problem is the number of calls in the
+  same second. So the limit that didn't help in the quiz is the right one here.
+prompt_markdown: >-
+  A website for winter sports reads the snow reports of 80 villages each night. The orchestrator
+  starts 80 workers in the same second. The API refuses most of the calls, because there are too
+  many at once. Failed workers are sent again a second later, all together, and most fail again. A
+  run costs about $2 and has to stop at $5. One worker needs a minute and gets 3 minutes. The
+  website has the whole night. Which limit helps?
+options:
+  - option_id: opt_d6k2y9p3
+    label: "A limit on the workers that run at the same time"
+  - option_id: opt_g4v8n7t5
+    label: "A lower limit on the money that a run may cost"
+  - option_id: opt_q9c5r2w8
+    label: "A shorter time limit for each of the workers"
+  - option_id: opt_j3x6b4h7
+    label: "A higher limit on second tries for each of the workers"
+server_only:
+  correct_option_ids:
+    - opt_d6k2y9p3
+  per_option_rationales:
+    opt_d6k2y9p3: >
+      With 10 workers at a time, the 80 villages take less than a quarter of an hour, and the API
+      accepts the calls.
+    opt_g4v8n7t5: >
+      A run costs $2, and that's fine. Less money doesn't spread the calls over a longer time.
+    opt_q9c5r2w8: >
+      One worker needs a minute, and it gets 3. The workers fail because the API refuses their
+      calls, not because they are slow.
+    opt_j3x6b4h7: >
+      The second try fails like the first one, because all the workers come back together. More
+      tries make even more calls at once.
+  explanation_summary: >
+    Too many calls at the same moment is a question of width, not of money or time. A limit on how
+    many workers run at once protects the API limit that the whole team shares.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard

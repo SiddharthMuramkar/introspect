@@ -1,0 +1,58 @@
+asset_id: ccarp_team_quiz_3
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: concept_check
+title: "Quiz 3: The network fails at a theater"
+check_id: chk_ccarp_team_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_replace_silent_worker
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+tutor_notes: >
+  Ask for each worker what it has changed outside the team. Worker 2 only reads. Worker 3 may have
+  ordered already, so nobody sends the order again before that is clear.
+prompt_markdown: >-
+  A theater's agent team prepares a new play. At 14:10, the network fails. Worker 1 is done, and its
+  report about the costumes is saved. Worker 2 was reading reviews of the play on the web. Worker 3
+  was ordering 300 posters at a print shop. It had saved an ID for the order and sent it, but it got
+  no answer. Now the network is back. What should the program do?
+options:
+  - option_id: opt_v7p4m2x9
+    label: "Start workers 2 and 3 again, and keep the report of worker 1"
+  - option_id: opt_y5w8d3k6
+    label: "Start worker 3 again, and find out what worker 2 did"
+  - option_id: opt_s2f9h6c4
+    label: "Start all three workers again, so that no part is missing"
+  - option_id: opt_n8b3t7r5
+    label: "Start worker 2 again, and find out what worker 3 has done"
+server_only:
+  correct_option_ids:
+    - opt_n8b3t7r5
+  per_option_rationales:
+    opt_v7p4m2x9: >
+      The report is safe, but the print shop may have the first order already. Then the theater gets
+      600 posters.
+    opt_y5w8d3k6: >
+      It's the other way round. Worker 2 only read web pages, so there is nothing to find out.
+      Worker 3 may order twice.
+    opt_s2f9h6c4: >
+      The costumes are done, so you pay for them twice. And worker 3 may order the posters a second
+      time.
+    opt_n8b3t7r5: >
+      Reading the reviews again changes nothing for anybody. The order may have arrived, and with the saved ID, the print shop can tell you.
+  explanation_summary: >
+    Keep what is finished, and repeat what only reads. Where a worker changes something outside,
+    find out first if that has already happened. Here, the saved ID helps with that.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/workflows"
+      scope_constraint: standard

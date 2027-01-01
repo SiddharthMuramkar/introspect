@@ -1,0 +1,59 @@
+asset_id: ccarp_team_quiz_1_twin
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: concept_check
+title: "Twin 1: Sixty walks around a lake"
+check_id: chk_ccarp_team_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_read_the_plan
+twin_of_asset_id: ccarp_team_quiz_1
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: all inputs are there from the start, and worker 3 stops because its
+  time is up. So waiting for another worker would change nothing.
+prompt_markdown: >-
+  A publisher makes a book with 60 walks around a lake. The texts are finished and lie in one file.
+  The orchestrator starts three workers at the same moment. Worker 1 writes down the distances,
+  worker 2 the bus stops, and worker 3 a packing list for each walk. Each one reads only this file
+  and has 10 minutes. The packing lists are good, but they always end at walk 40, when the time is
+  up. What should change first?
+options:
+  - option_id: opt_c5n8y2g6
+    label: "Start worker 3 when workers 1 and 2 have finished"
+  - option_id: opt_w9b4k7r3
+    label: "Write a longer and more exact brief for worker 3"
+  - option_id: opt_h2t6p8x4
+    label: "Let a fourth worker check the lists"
+  - option_id: opt_f7j3v9m5
+    label: "Give worker 3 more time than the others"
+server_only:
+  correct_option_ids:
+    - opt_f7j3v9m5
+  per_option_rationales:
+    opt_c5n8y2g6: >
+      Worker 3 needs neither the distances nor the bus stops. It would start later and still stop at
+      walk 40.
+    opt_w9b4k7r3: >
+      The packing lists are good, so worker 3 knows what to do. It just doesn't get to the end.
+    opt_h2t6p8x4: >
+      The 40 lists are good. A check doesn't write the 20 lists that are missing.
+    opt_f7j3v9m5: >
+      The work is right, and it stops when the time is up. So the limit is too tight for this job.
+  explanation_summary: >
+    A limit has to fit the job. All the inputs are there, the results are good, and only the end is
+    missing. So the plan can stay, and one limit changes. Dividing the walks between two workers
+    would help in the same way.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard

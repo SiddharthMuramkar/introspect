@@ -1,0 +1,60 @@
+asset_id: ccarp_team_quiz_1
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: concept_check
+title: "Quiz 1: A cookbook in two languages"
+check_id: chk_ccarp_team_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_read_the_plan
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what worker 3 needs, and when it is there. The lists depend on the translated recipes, so this
+  part must not start at the same moment. The brief, the time and the sources are fine in this case.
+prompt_markdown: >-
+  A publisher turns a Spanish cookbook into an English one. The orchestrator starts three workers at
+  the same moment. Worker 1 translates the recipes, and that takes 8 minutes. Worker 2 writes a page about the author. Worker 3 writes a shopping list for each translated recipe. Its brief has a good
+  example and asks for page numbers. Each worker has 10 minutes and a file of its own. In each test,
+  worker 3 is done after 2 minutes, and most of its lists are empty. What should the publisher
+  change first?
+options:
+  - option_id: opt_k8d3w6n2
+    label: "Give worker 3 more time than the others"
+  - option_id: opt_r4x7h9c5
+    label: "Write a longer and more exact brief for worker 3"
+  - option_id: opt_m6v2t8b4
+    label: "Start worker 3 when worker 1 has finished"
+  - option_id: opt_z3q9j5f7
+    label: "Let worker 3 name a source for each line of a list"
+server_only:
+  correct_option_ids:
+    - opt_m6v2t8b4
+  per_option_rationales:
+    opt_k8d3w6n2: >
+      Worker 3 is done after 2 of its 10 minutes. It doesn't run out of time. It runs out of
+      recipes.
+    opt_r4x7h9c5: >
+      The brief is already clear, and the few lists that exist are right. No brief can replace
+      recipes that aren't there yet.
+    opt_m6v2t8b4: >
+      The lists are made from the translated recipes. At the start, there are none, so worker 3 has
+      to wait for them.
+    opt_z3q9j5f7: >
+      Each line already has its page number. And a source doesn't fill an empty list.
+  explanation_summary: >
+    Two parts can only run side by side if neither one needs the other. Here, one part needs the
+    result of another, so the order belongs in the plan. Workers 1 and 2 can still run at the same
+    time.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+      scope_constraint: standard

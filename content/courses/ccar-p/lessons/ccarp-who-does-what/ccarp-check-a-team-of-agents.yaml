@@ -1,0 +1,232 @@
+lesson_id: ccarp-check-a-team-of-agents
+topic_id: ccarp-who-does-what
+title: "Topic 1 · Lesson 4: Orchestrator Design, Limits, Observability and Error Recovery"
+learner_title: "Find the weak spot in a team of agents"
+slug: ccarp-check-a-team-of-agents
+display_order: 4
+is_lab: false
+learning_goal: >
+  Check the plan for a team of agents where the work is split, where it waits and where the results
+  come together, name the part that fails first, and choose the smallest change that repairs it.
+summary: >
+  A team of agents breaks where the work is split, where it waits and where the results are put
+  together. Check these three places, give the team limits, record what each worker does, and after
+  a failure repeat only what is safe to repeat.
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/agent-teams"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_team_plan_lab
+  - ccarp_team_limits_lab
+  - ccarp_team_record
+  - ccarp_team_silent_walkthrough
+
+quiz_asset_ids:
+  - ccarp_team_quiz_1
+  - ccarp_team_quiz_2
+  - ccarp_team_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_read_the_plan
+    title: "Orchestrator, task boundaries and results that can be checked"
+    target_concept: >
+      Check three places in the plan. The split: each record has one owner, and each worker starts
+      with a complete brief and all its inputs, because a context window of its own doesn't separate
+      shared files, records or logins. The run: nothing waits or repeats without an end. The results:
+      reports keep their sources and warnings, so the orchestrator can check them.
+    exam_traps:
+      - "Trusting a separate context window to protect a record that two workers change"
+      - "Improving the reports while two workers still overwrite each other"
+      - "Adding a worker, or removing one, instead of repairing the part that fails first"
+    check_goal: >
+      Learner finds the sentence that makes the split the first repair, then repairs one fault per
+      round until the plan can stay, and sees that a worker that only reads changes nothing.
+    asset_ids:
+      - ccarp_team_plan_lab
+    pinned_source_refs:
+      - "claude-code/agent-teams#size-tasks-appropriately"
+      - "claude-code/workflows#when-an-agent-stalls-and-restarts"
+    learner:
+      title: "Read the plan before you build it"
+      explain: |
+        The **orchestrator** hands out the work and puts the results together. When Claude does this, you know it as the *coordinator*. Its workers are subagents.
+
+        Such a team can fail even if each worker is good. Then the weak spot is in the plan. So read the plan first, and look at three places:
+
+        - **The split.** Who does what, and does each worker have all it needs when it starts? The line where one job ends and the next one begins is the **task boundary**.
+        - **The run.** Can something wait or repeat without an end?
+        - **The results.** What can the orchestrator do with the reports?
+
+        The plan below has several faults. Which one comes first?
+      try_it: "Read the plan. Click the sentence that makes A the best answer, then change one fact in each round."
+      opener: "Imagine the first run of this plan with real guests. What goes wrong first, and who notices it?"
+      starters:
+        - "What belongs in a worker's brief?"
+        - "When does one worker have to wait for another one?"
+        - "How can an orchestrator check a report?"
+
+  - beat_id: beat_2_limit_the_team
+    title: "Depth, width, rounds, time and spend"
+    target_concept: >
+      Each way to grow or wait needs its own limit: how deep workers may start workers, how many run
+      at once, how many rounds a writer and a checker get and what happens after the last one, how
+      long one worker may take, and what the whole run may cost. Nesting with an end can be useful, so
+      forbidding it is not always right.
+    exam_traps:
+      - "Forbidding every nested worker, although a big job needs to be shared out"
+      - "Expecting a limit on depth to limit how many workers run at once"
+      - "Using only a budget, which ends a run without a result"
+    check_goal: >
+      Learner finds the one setting in which four different runs all end well: nesting with a limit,
+      plus limits on width, rounds, time and money.
+    asset_ids:
+      - ccarp_team_limits_lab
+    pinned_source_refs:
+      - "agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
+    learner:
+      title: "Set limits on the team"
+      explain: |
+        In Claude Code, for example, a worker can start helpers, and these can start helpers of their own. Each level below the orchestrator is a **layer**. So a team can grow while nobody is looking.
+
+        Another risk is a loop of two agents. One writes, and the other one checks the draft and sends it back. That makes drafts better, but it has to end.
+
+        So a plan also says where the team has to stop: how many workers, how many layers, how many rounds, how much time and how much money. A limit has a price, too. If it's too tight, it stops work that you need.
+
+        Below, the same limits apply to four very different runs.
+      try_it: "Choose your settings, guess how many runs end well, and click **Run**. Then change the settings until all four do."
+      opener: "Pick one of the four runs. What would have to happen so that it ends by itself?"
+      starters:
+        - "What happens to a worker that runs out of time?"
+        - "How do I choose a spend limit for a new team?"
+        - "How does a checker know that a draft is good enough?"
+
+  - beat_id: beat_3_what_the_record_tells
+    title: "Observability of a multi-agent run"
+    target_concept: >
+      The orchestrator's log shows each job, start, end and report, but not what happened inside a
+      worker. To follow one failed run down to one call, record each worker's brief, its tool calls
+      with their results and how it ended, and put the same run ID on every line.
+    exam_traps:
+      - "Taking the orchestrator's log for a complete record of the run"
+      - "Reading 'no results' as proof that there was nothing to find"
+      - "Expecting Agent SDK telemetry without switching it on and choosing where it goes"
+    check_goal: >
+      Learner checks four questions against a printed log and picks the one that it can't answer:
+      whether a search inside a worker failed.
+    asset_ids:
+      - ccarp_team_record
+    pinned_source_refs:
+      - "agent-sdk/observability#enable-telemetry-export"
+      - "agent-sdk/observability#read-agent-traces"
+    learner:
+      title: "Check what the record can tell you"
+      explain: |
+        A customer complains about a result. Can you still find out what went wrong? Being able to see afterwards what each part did is called **observability**.
+
+        Many designs have to promise this. A company may ask, for example: "Can you explain each wrong answer to our customers within an hour?"
+
+        In a hub-and-spoke team, every job and every report goes through the orchestrator. So its log looks like the right place to start. It shows who got which job, when each worker started and ended, and what came back.
+
+        Is that enough for the promise? Try it with one real complaint.
+      try_it: "Read the log line by line. Pick the question that it can't answer, and click Check answer."
+      opener: "Take the four questions one by one. Which line of the log would you point at for each of them?"
+      starters:
+        - "Can I ask a worker afterwards what it did?"
+        - "Does the Claude Agent SDK write such a log for me?"
+        - "Should a log contain the customers' data?"
+
+  - beat_id: beat_4_replace_silent_worker
+    title: "Error recovery in a multi-agent run"
+    target_concept: >
+      After a failure, keep finished work and repeat only what failed. A worker that only reads can be
+      sent again. A worker that changes something outside may have finished already, so look that up
+      first, or send the same request again with its saved ID.
+    exam_traps:
+      - "Starting the whole team again because one worker failed"
+      - "Treating a worker that writes like a worker that only reads"
+      - "Taking silence for proof that nothing happened"
+    check_goal: >
+      Learner keeps three finished reports, sends the price reader again, and looks up the room before
+      anything is sent a second time.
+    asset_ids:
+      - ccarp_team_silent_walkthrough
+    pinned_source_refs:
+      - "claude-code/agent-teams#size-tasks-appropriately"
+      - "claude-code/workflows#when-an-agent-stalls-and-restarts"
+    learner:
+      title: "Replace a worker that went silent"
+      explain: |
+        In the middle of a run, one worker stops answering. Going on after a failure without losing or repeating work is called **error recovery**.
+
+        From outside, you can't see why the worker is silent. Maybe it never started its last action. Or maybe it finished it, and only the answer got lost.
+
+        So ask one question about each worker: has it changed anything outside the team, in a system that other people use?
+
+        You may remember the *idempotency key*. That's an ID that your program saves before a request and sends with it. If the other system supports it, the same request counts only once, even if it arrives twice.
+      try_it: "Make three decisions for the family's trip. After each one, look at the bill and at the rooms on hold."
+      opener: "What did this worker do before it went silent, and can you still find that out?"
+      starters:
+        - "How long should I wait before I call a worker silent?"
+        - "What if the orchestrator itself crashes?"
+        - "Do I pay for a worker that failed?"
+
+checked_facts:
+  - id: own_context_shared_world
+    wrong_belief: "Each worker has its own context window, so two workers can't disturb each other, and a worker that starts again begins with a clean slate."
+    fact: "In Claude Code, two teammates that edit the same file overwrite each other, and when an agent in a workflow stalls and starts over, the files that it already changed stay changed."
+    sources:
+      - "claude-code/agent-teams#size-tasks-appropriately"
+      - "claude-code/workflows#when-an-agent-stalls-and-restarts"
+    official_url: "https://code.claude.com/docs/en/agent-teams#avoid-file-conflicts"
+    steps:
+      - beat_1_read_the_plan
+      - beat_4_replace_silent_worker
+  - id: depth_has_a_default_spend_has_none
+    wrong_belief: "Subagents can't start subagents, and the Claude Agent SDK stops a run by itself before it gets expensive."
+    fact: "In the Claude Agent SDK, subagents can start subagents up to three layers below the main agent by default, while the spending of a run has no limit until you set `maxBudgetUsd` (`max_budget_usd` in Python)."
+    sources:
+      - "agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
+    steps:
+      - beat_2_limit_the_team
+  - id: telemetry_is_off_until_you_enable_it
+    wrong_belief: "The Claude Agent SDK sends a full record of every subagent to your monitoring system from the start."
+    fact: "The Claude Agent SDK exports no telemetry until you set `CLAUDE_CODE_ENABLE_TELEMETRY=1` and choose an exporter, and with its beta traces switched on too, the model requests and tool calls of a subagent appear under the tool call that started it."
+    sources:
+      - "agent-sdk/observability#enable-telemetry-export"
+      - "agent-sdk/observability#read-agent-traces"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/observability#read-agent-traces"
+    steps:
+      - beat_3_what_the_record_tells

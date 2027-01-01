@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   #who-does-each-part# - id: ccarp-diff-qualified-reviewer
@@ -34,35 +34,35 @@ differences: []
   #one-skill-many-teams#   doc_slug: anthropic-articles/skills-explained
   #one-skill-many-teams#   checked_date: "2027-01-01"
 
-  #check-a-team-of-agents# - id: ccarp-diff-nesting-depth
-  #check-a-team-of-agents#   domain_id: ccarp-d1
-  #check-a-team-of-agents#   exam_objective: ccarp-orchestrator-and-subagent-decomposition
-  #check-a-team-of-agents#   situation: "Letting subagents start subagents"
-  #check-a-team-of-agents#   exam_guide_says: "An orchestrator uses subagents."
-  #check-a-team-of-agents#   today_says: "Claude Code allows three layers by default. Managed Agents allow one."
-  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
-  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
-  #check-a-team-of-agents#   beat_id: beat_2_limit_the_team
-  #check-a-team-of-agents#   step_number: 2
-  #check-a-team-of-agents#   doc_title: "Create custom subagents"
-  #check-a-team-of-agents#   doc_url: https://code.claude.com/docs/en/sub-agents
-  #check-a-team-of-agents#   doc_slug: claude-code/sub-agents
-  #check-a-team-of-agents#   checked_date: "2027-01-01"
+  - id: ccarp-diff-nesting-depth
+    domain_id: ccarp-d1
+    exam_objective: ccarp-orchestrator-and-subagent-decomposition
+    situation: "Letting subagents start subagents"
+    exam_guide_says: "An orchestrator uses subagents."
+    today_says: "Claude Code allows three layers by default. Managed Agents allow one."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_2_limit_the_team
+    step_number: 2
+    doc_title: "Create custom subagents"
+    doc_url: https://code.claude.com/docs/en/sub-agents
+    doc_slug: claude-code/sub-agents
+    checked_date: "2027-01-01"
 
-  #check-a-team-of-agents# - id: ccarp-diff-telemetry-off
-  #check-a-team-of-agents#   domain_id: ccarp-d1
-  #check-a-team-of-agents#   exam_objective: ccarp-orchestrator-and-subagent-decomposition
-  #check-a-team-of-agents#   situation: "Seeing what each agent did"
-  #check-a-team-of-agents#   exam_guide_says: "Check the design against its observability requirement."
-  #check-a-team-of-agents#   today_says: "Agent SDK telemetry is off until you enable it and choose an exporter."
-  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
-  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
-  #check-a-team-of-agents#   beat_id: beat_3_what_the_record_tells
-  #check-a-team-of-agents#   step_number: 3
-  #check-a-team-of-agents#   doc_title: "Observability with OpenTelemetry"
-  #check-a-team-of-agents#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
-  #check-a-team-of-agents#   doc_slug: agent-sdk/observability
-  #check-a-team-of-agents#   checked_date: "2027-01-01"
+  - id: ccarp-diff-telemetry-off
+    domain_id: ccarp-d1
+    exam_objective: ccarp-orchestrator-and-subagent-decomposition
+    situation: "Seeing what each agent did"
+    exam_guide_says: "Check the design against its observability requirement."
+    today_says: "Agent SDK telemetry is off until you enable it and choose an exporter."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_3_what_the_record_tells
+    step_number: 3
+    doc_title: "Observability with OpenTelemetry"
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+    doc_slug: agent-sdk/observability
+    checked_date: "2027-01-01"
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)

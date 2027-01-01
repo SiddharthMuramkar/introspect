@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # Position 1: ccarp-who-does-each-part
@@ -15,7 +15,7 @@ lessons: []
   # Position 3: ccarp-one-skill-many-teams
   #one-skill-many-teams# - lessons/ccarp-who-does-what/ccarp-one-skill-many-teams.yaml
   # Position 4: ccarp-check-a-team-of-agents
-  #check-a-team-of-agents# - lessons/ccarp-who-does-what/ccarp-check-a-team-of-agents.yaml
+  - lessons/ccarp-who-does-what/ccarp-check-a-team-of-agents.yaml
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
@@ -48,7 +48,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # ccarp-who-does-each-part
@@ -74,16 +74,16 @@ widget_assets: []
   #one-skill-many-teams# - assets/ccarp-who-does-what/ccarp_skill_quiz_3.yaml
   #one-skill-many-teams# - assets/ccarp-who-does-what/ccarp_skill_quiz_3_twin.yaml
   # ccarp-check-a-team-of-agents
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_plan_lab.yaml
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_limits_lab.yaml
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_record.yaml
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_silent_walkthrough.yaml
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_quiz_1.yaml
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_quiz_1_twin.yaml
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_quiz_2.yaml
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_quiz_2_twin.yaml
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_quiz_3.yaml
-  #check-a-team-of-agents# - assets/ccarp-who-does-what/ccarp_team_quiz_3_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_team_plan_lab.yaml
+  - assets/ccarp-who-does-what/ccarp_team_limits_lab.yaml
+  - assets/ccarp-who-does-what/ccarp_team_record.yaml
+  - assets/ccarp-who-does-what/ccarp_team_silent_walkthrough.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_1.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_1_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_2.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_2_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_3.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_3_twin.yaml
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)

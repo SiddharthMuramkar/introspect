@@ -1,0 +1,60 @@
+asset_id: ccarp_team_quiz_3_twin
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: concept_check
+title: "Twin 3: The network fails before a street festival"
+check_id: chk_ccarp_team_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_replace_silent_worker
+twin_of_asset_id: ccarp_team_quiz_3
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: both open workers only read, and nobody ordered anything. So there
+  is nothing to look up first, and both can start again.
+prompt_markdown: >-
+  A town's agent team prepares a street festival. At 14:10, the network fails. Worker 1 was reading
+  last year's complaints. Worker 2 was reading the prices of three tent companies on their websites,
+  for a table. It can't order anything, because it has no tool for that. Worker 3 is done, and its
+  report about the parking places is saved. Now the network is back. What should the program do?
+options:
+  - option_id: opt_e6r3k9w2
+    label: "Start worker 1 again, and find out what worker 2 did"
+  - option_id: opt_a4t8n5v7
+    label: "Start workers 1 and 2 again, and keep the report of worker 3"
+  - option_id: opt_u9h2c7m4
+    label: "Start worker 2 again, and find out what worker 1 did"
+  - option_id: opt_o3d6x8f5
+    label: "Start all three workers again, so that all the reports are equally new"
+server_only:
+  correct_option_ids:
+    - opt_a4t8n5v7
+  per_option_rationales:
+    opt_e6r3k9w2: >
+      Worker 2 only read web pages, so it left nothing behind that somebody could find. The search
+      would only cost time.
+    opt_a4t8n5v7: >
+      Both of them only read, so a second try does no harm. The report about the parking places is
+      done and stays.
+    opt_u9h2c7m4: >
+      Worker 1 only read old complaints. There is nothing to find out, and without a new start, its
+      part is missing.
+    opt_o3d6x8f5: >
+      The report of worker 3 is done and saved. Nothing in the case says that it's out of date, so
+      you would only pay for it twice.
+  explanation_summary: >
+    A check before a second try is only worth its time if the first try may have changed something
+    outside. Here, nobody did, so both workers can start again at once.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/workflows"
+      scope_constraint: standard

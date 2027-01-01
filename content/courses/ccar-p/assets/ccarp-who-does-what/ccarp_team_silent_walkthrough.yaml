@@ -1,0 +1,122 @@
+asset_id: ccarp_team_silent_walkthrough
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: scenario_walkthrough
+title: "Walkthrough: A family trip with two silent workers"
+subtitle: "Three decisions, one bill and one hotel room."
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions. 1: keep the three finished reports and look at worker 2 alone. 2: worker 2 only
+  reads, so a new one can start with the same brief. 3: worker 4 may have placed the hold already, so
+  look it up by its saved ID before anything is sent again. Let the Learner choose before you explain
+  any of this. The same move, a fresh start, is right in Decision 2 and wrong in Decision 3: ask what
+  each worker changes outside. If asked: sending the same request again with the same ID is fine, too,
+  but only if the hotel's system supports such IDs. A failure that is not temporary, such as a wrong
+  password, doesn't go away with a second try.
+stages:
+  - stage_id: stage_finished_reports
+    beat_id: beat_4_replace_silent_worker
+    title: "Decision 1: What happens to the finished reports?"
+    prompt_markdown: >
+      A travel firm plans a trip to Lyon for a family. Workers 1, 3 and 5 are done: trains, museums and
+      restaurants. Worker 2 reads hotel prices on websites, and it hasn't answered for ten minutes. The
+      family waits on the phone. The bill so far is $2, and no room is on hold. What should the program
+      do with the three finished reports?
+    choices:
+      - choice_id: start_all_again
+        label: "Delete them and start the whole team again, so that all the reports are equally new"
+        consequence_markdown: >
+          The same trains, museums and restaurants come back, and you pay for them twice. Any of the
+          workers can go silent this time, too. **Bill: $4. Rooms on hold: 0.** The family hangs up.
+        tradeoff_note: "A full restart repeats work that was fine."
+        risk_level: medium
+        next_stage_id: stage_price_reader
+      - choice_id: plan_without_hotels
+        label: "Write the plan from these three reports, because most of the work is done"
+        consequence_markdown: >
+          The plan looks finished. Only at the end of the call, the mother asks, "And where do we sleep?"
+          Nobody had noticed the gap, because the plan didn't mention it. **Bill: $2. Rooms on hold: 0.**
+        tradeoff_note: "A gap that nobody mentions looks like a finished result."
+        risk_level: high
+        next_stage_id: stage_price_reader
+      - choice_id: keep_reports
+        label: "Save them, and deal with worker 2 alone"
+        consequence_markdown: >
+          Trains, museums and restaurants stay as they are. Only the hotel prices are missing, and the
+          program knows that. **Bill: $2. Rooms on hold: 0.**
+        tradeoff_note: "Finished work is finished, even if another worker fails."
+        risk_level: low
+        next_stage_id: stage_price_reader
+
+  - stage_id: stage_price_reader
+    beat_id: beat_4_replace_silent_worker
+    title: "Decision 2: What happens to worker 2?"
+    prompt_markdown: >
+      Suppose the program kept the three reports. Worker 2 is still silent. It was reading the prices of
+      five hotels, and nobody knows how far it got. What should the program do?
+    choices:
+      - choice_id: ask_a_person
+        label: "Stop the run until a person has found out what worker 2 did"
+        consequence_markdown: >
+          An employee looks for an hour. Then she knows that worker 2 had read two of the five pages.
+          That helps nobody, and the family has booked somewhere else. **Bill: $2. Rooms on hold: 0.**
+        tradeoff_note: "A check by a person is worth its time where a second try could do harm."
+        risk_level: medium
+        next_stage_id: stage_room_hold
+      - choice_id: fresh_reader
+        label: "Start a new worker with the same brief"
+        consequence_markdown: >
+          The new worker reads the five pages from the start. For the hotels, nothing has changed: reading
+          a page twice is like reading it once. Two minutes later, the prices are there.
+          **Bill: $2.40. Rooms on hold: 0.**
+        tradeoff_note: "Worker 2 left nothing behind outside the team, so there was nothing to check first."
+        risk_level: low
+        next_stage_id: stage_room_hold
+      - choice_id: wait_longer
+        label: "Give worker 2 another ten minutes, because it may be nearly done"
+        consequence_markdown: >
+          Ten minutes later, there is still no answer. One silent worker now holds up three finished
+          reports and a family. **Bill: $2. Rooms on hold: 0.**
+        tradeoff_note: "Without a time limit, waiting has no end."
+        risk_level: medium
+        next_stage_id: stage_room_hold
+
+  - stage_id: stage_room_hold
+    beat_id: beat_4_replace_silent_worker
+    title: "Decision 3: What happens to worker 4?"
+    prompt_markdown: >
+      Suppose the prices are there, and the family likes Hotel Bellevue. Worker 4 has to put a room on
+      hold there. It saves the ID `HOLD-77` in the firm's database and sends the request. Then it goes
+      silent, too. What should the program do?
+    choices:
+      - choice_id: fresh_holder
+        label: "Start a new worker with the same brief, as with worker 2"
+        consequence_markdown: >
+          The first request had reached the hotel, and only the answer was lost. The new worker puts a
+          second room on hold. **Bill: $2.80. Rooms on hold: 2.** The hotel wants money for both.
+        tradeoff_note: "The same move that helped with worker 2 does harm here, because worker 4 changes something outside."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: look_up_first
+        label: "Ask the hotel's system for `HOLD-77` before anybody sends a second request"
+        consequence_markdown: >
+          The hotel's system answers: one room, on hold since 10:31. The request had arrived, and only
+          the answer was lost. There is nothing left to do. **Bill: $2.50. Rooms on hold: 1.**
+        tradeoff_note: "If the system doesn't know HOLD-77, send the request again with the same ID. Then it can't count twice later, if the hotel supports such IDs."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: other_hotel
+        label: "Take the silence as a no, and hold a room in the hotel next door"
+        consequence_markdown: >
+          The first request had reached Hotel Bellevue. Now the family has a room in two hotels, and
+          nobody knows about the first one. **Bill: $2.80. Rooms on hold: 2.**
+        tradeoff_note: "Silence isn't a no. It only means that you don't know."
+        risk_level: high
+        next_stage_id: null
