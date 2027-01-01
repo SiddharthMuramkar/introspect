@@ -1,0 +1,53 @@
+asset_id: ccdvp_forecast_quiz_3_twin
+lesson_id: ccdvp-forecast-the-bill
+widget_kind: concept_check
+title: "Twin 3: Tax offices that must stay apart"
+check_id: chk_ccdvp_forecast_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_share_cache_and_batch
+twin_of_asset_id: ccdvp_forecast_quiz_3
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: each office needs its own workspace, and its questions come
+  every 25 minutes. So the one-hour cache, the tempting wrong answer of the parent, is right
+  here. One workspace for all breaks the contract.
+prompt_markdown: >
+  A company runs a chat for 15 tax offices through Claude's API. The contracts say that each
+  office gets a workspace of its own. All of them use the same 12,000-token start with a
+  five-minute cache. Each office sends a question about every 25 minutes during the day. Almost
+  no request reads from the cache. Which change makes the start cheapest?
+options:
+  - option_id: opt_u5f8m1
+    label: "Use one workspace for all offices, and count the tokens of each office in the app."
+  - option_id: opt_s3q6h9
+    label: "Keep the workspaces, and send exactly the same start from all of the offices."
+  - option_id: opt_a7k1y4
+    label: "Keep the workspaces, and take out the cache marks that cause the extra price."
+  - option_id: opt_c4w9x2
+    label: "Keep the workspaces, and save the start for one hour instead of five minutes."
+server_only:
+  correct_option_ids:
+    - opt_c4w9x2
+  per_option_rationales:
+    opt_u5f8m1: "The offices could then share one cache. But the contracts don't allow it."
+    opt_s3q6h9: "They do that today. On Claude's API, one workspace can't read what another one saved, even if the text is the same."
+    opt_a7k1y4: "Each question would pay the full input price for the start. With a cache that lives long enough, most questions pay a small part of it."
+    opt_c4w9x2: "The next question comes after 25 minutes, so the cache is still there. Each read starts the hour again. The dearer write pays off after two reads."
+  explanation_summary: >
+    The deciding fact is the time between two questions in one workspace. 25 minutes is too long
+    for a five-minute cache and short enough for one hour.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/pricing#prompt-caching"
+      scope_constraint: standard

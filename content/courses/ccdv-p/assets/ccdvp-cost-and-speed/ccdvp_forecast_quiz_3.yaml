@@ -1,0 +1,53 @@
+asset_id: ccdvp_forecast_quiz_3
+lesson_id: ccdvp-forecast-the-bill
+widget_kind: concept_check
+title: "Quiz 3: Forty dentists and one prompt"
+check_id: chk_ccdvp_forecast_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_share_cache_and_batch
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  The one-hour cache is the tempting wrong answer. In one workspace, two hours pass between
+  questions, so it expires too. Ask how many minutes pass between two requests that can share a
+  cache: 120 in one workspace, 3 with all dentists together.
+prompt_markdown: >
+  A software company runs a chat for 40 dentists through Claude's API. Each dentist has a
+  workspace, and all of them use the same 12,000-token start with a five-minute cache. One
+  dentist sends a question about every two hours. All of them together send one about every three
+  minutes, and people wait for the answers. Almost no request reads from the cache. Which change
+  makes the start cheapest for this chat?
+options:
+  - option_id: opt_p6z3k8
+    label: "Keep the 40 workspaces, and save the start for one hour instead of five minutes."
+  - option_id: opt_d9r5w2
+    label: "Use one workspace for all of them, and count the tokens of each dentist in the app."
+  - option_id: opt_v2g7n4
+    label: "Keep the 40 workspaces, and take out the cache marks that cause the extra price."
+  - option_id: opt_j8b4t6
+    label: "Use one workspace for all of them, and send the questions of each day as one batch."
+server_only:
+  correct_option_ids:
+    - opt_d9r5w2
+  per_option_rationales:
+    opt_p6z3k8: "In one workspace, two hours pass between questions. So this cache expires too, and its writes cost more: 2 times the input price instead of 1.25."
+    opt_d9r5w2: "Now a question comes about every three minutes, and each read keeps the cache alive. The app still knows what each dentist costs."
+    opt_v2g7n4: "This saves the extra price of the writes. But each question still pays the full input price for the same 12,000 tokens."
+    opt_j8b4t6: "A batch halves each price. But its results can take up to 24 hours, and here people wait for the answers."
+  explanation_summary: >
+    On Claude's API, a cache belongs to one workspace. So count the time between questions in one
+    workspace. Together, the 40 dentists ask often enough to keep a five-minute cache alive.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#cache-storage-and-sharing"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/pricing#prompt-caching"
+      scope_constraint: standard

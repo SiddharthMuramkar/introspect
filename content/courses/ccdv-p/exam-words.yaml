@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -34,14 +34,14 @@ entries: []
   #share-limits-fairly#   step_number: 1
   #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
 
-  #forecast-the-bill# - id: ccdvp-word-batch-versus-realtime
-  #forecast-the-bill#   word: "batch versus realtime"
-  #forecast-the-bill#   plain_sentence: "Half the price later, or the full price now."
-  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
-  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
-  #forecast-the-bill#   beat_id: beat_4_share_cache_and_batch
-  #forecast-the-bill#   step_number: 4
-  #forecast-the-bill#   doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
+  - id: ccdvp-word-batch-versus-realtime
+    word: "batch versus realtime"
+    plain_sentence: "Half the price later, or the full price now."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_4_share_cache_and_batch
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
 
   #make-it-faster# - id: ccdvp-word-cache-checkpoint
   #make-it-faster#   word: "cache checkpoint"
@@ -61,14 +61,14 @@ entries: []
   #share-limits-fairly#   step_number: 4
   #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
 
-  #forecast-the-bill# - id: ccdvp-word-cost-modeling
-  #forecast-the-bill#   word: "cost modeling"
-  #forecast-the-bill#   plain_sentence: "Tasks times cost per task, for each kind of token."
-  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
-  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
-  #forecast-the-bill#   beat_id: beat_2_forecast_from_tasks
-  #forecast-the-bill#   step_number: 2
-  #forecast-the-bill#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+  - id: ccdvp-word-cost-modeling
+    word: "cost modeling"
+    plain_sentence: "Tasks times cost per task, for each kind of token."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_2_forecast_from_tasks
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
   #make-it-faster# - id: ccdvp-word-effort-level-tuning
   #make-it-faster#   word: "effort-level tuning"
@@ -79,23 +79,23 @@ entries: []
   #make-it-faster#   step_number: 4
   #make-it-faster#   doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
 
-  #forecast-the-bill# - id: ccdvp-word-model-cascade
-  #forecast-the-bill#   word: "model cascade"
-  #forecast-the-bill#   plain_sentence: "The cheap model tries first, failures go up."
-  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
-  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
-  #forecast-the-bill#   beat_id: beat_3_cheap_model_first
-  #forecast-the-bill#   step_number: 3
-  #forecast-the-bill#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort
+  - id: ccdvp-word-model-cascade
+    word: "model cascade"
+    plain_sentence: "The cheap model tries first, failures go up."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_3_cheap_model_first
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort
 
-  #forecast-the-bill# - id: ccdvp-word-model-routing
-  #forecast-the-bill#   word: "model routing"
-  #forecast-the-bill#   plain_sentence: "Each request is sent to the model that fits it."
-  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
-  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
-  #forecast-the-bill#   beat_id: beat_3_cheap_model_first
-  #forecast-the-bill#   step_number: 3
-  #forecast-the-bill#   doc_url: https://www.anthropic.com/research/building-effective-agents
+  - id: ccdvp-word-model-routing
+    word: "model routing"
+    plain_sentence: "Each request is sent to the model that fits it."
+    lesson_id: ccdvp-forecast-the-bill
+    lesson_title: "Work out next month's bill before it comes"
+    beat_id: beat_3_cheap_model_first
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-effective-agents
 
   #share-limits-fairly# - id: ccdvp-word-multi-tenant-quota
   #share-limits-fairly#   word: "multi-tenant quota"

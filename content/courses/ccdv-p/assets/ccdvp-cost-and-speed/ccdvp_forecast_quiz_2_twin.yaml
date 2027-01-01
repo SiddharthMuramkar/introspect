@@ -1,0 +1,47 @@
+asset_id: ccdvp_forecast_quiz_2_twin
+lesson_id: ccdvp-forecast-the-bill
+widget_kind: concept_check
+title: "Twin 2: Summaries for a law firm"
+check_id: chk_ccdvp_forecast_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_cheap_model_first
+twin_of_asset_id: ccdvp_forecast_quiz_2
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: no check finds the mistakes, and nobody has tested a lower
+  effort yet. So lower effort on the big model, the tempting wrong answer of the parent, is right
+  here.
+prompt_markdown: >
+  A law firm lets a big model write summaries of court letters, at high effort. It wants to pay
+  less. A small model leaves out an important point in 1 of 10 summaries, in short and in long
+  letters. Code can't find these gaps, and a person would have to read the whole letter. Nobody
+  has tested other effort levels yet. What should the firm try first?
+options:
+  - option_id: opt_w4j7d3
+    label: "Give each letter to the small model, and send very short summaries to the big one."
+  - option_id: opt_f8s2n6
+    label: "Keep the big model for each letter, and test less effort on some old letters."
+  - option_id: opt_m1x9g5
+    label: "Give each letter to the small model, and let it check each summary a second time."
+  - option_id: opt_t6c3q8
+    label: "Give short letters to the small model, and keep the big one for the long letters."
+server_only:
+  correct_option_ids:
+    - opt_f8s2n6
+  per_option_rationales:
+    opt_w4j7d3: "A summary can have a good length and still miss a deadline. This check finds short texts, not missing points."
+    opt_f8s2n6: "That's one changed setting. With old letters, the firm can compare the new summaries with good ones before anything changes for its lawyers."
+    opt_m1x9g5: "The small model can miss the same point twice. And nobody would see that the second look found nothing."
+    opt_t6c3q8: "The small model also leaves out points in short letters. So sorting by length lets these mistakes through."
+  explanation_summary: >
+    The deciding fact is that nothing finds the small model's mistakes. Without a good check, a
+    cascade sends them out. So keep the model that works, and test less effort on it first.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/optimizing-for-cost-and-intelligence#tune-effort"
+      scope_constraint: standard

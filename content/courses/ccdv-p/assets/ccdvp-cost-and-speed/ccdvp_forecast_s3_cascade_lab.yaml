@@ -1,0 +1,125 @@
+asset_id: ccdvp_forecast_s3_cascade_lab
+lesson_id: ccdvp-forecast-the-bill
+widget_kind: what_if_lab
+title: "Two groups of tickets at a telephone company (made-up numbers)"
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  All numbers are made up. Each group has 1,000 tickets. The big model costs $0.10 a ticket and gets
+  3 of 100 wrong, easy or hard, so alone it costs $100 and gets 30 wrong per group. Both small
+  models get 200 of the easy and 950 of the hard tickets wrong. They cost $0.05 or $0.01 a try. The
+  first check finds half of the mistakes, the second one finds all. Each mistake that is found goes
+  to the big model for $0.10. Easy tickets, tenth of the price: $10 + $10 = $20 and 100 + 3 = 103
+  wrong with the first check, $10 + $20 = $30 and 6 wrong with the second. Hard tickets through the
+  cascade, tenth of the price: $10 + $47.50 = $57.50 and 475 + 14 = 489 wrong, or $10 + $95 = $105
+  and about 29 wrong. At half the price, each group costs $40 more. Sorting by topic costs nothing
+  here, because customers pick the topic in a form. Before the first run, don't say how often the
+  small model fails, what the checks find or which way fits the hard tickets. The docs say: test
+  lower effort on one model before you add a second one.
+lab:
+  form: guess_and_run
+  goal: "A telephone company gets 1,000 easy and 1,000 hard support tickets a night. The big model alone costs $100 and gets 30 wrong in each group. Reach all three goals for less money. The numbers are made up."
+  controls:
+    - type: options
+      id: small_model
+      label: "Price of the small model, for each try"
+      start: tenth
+      options:
+        - { id: half, label: "Half of the big model's price" }
+        - { id: tenth, label: "A tenth of the big model's price" }
+    - type: options
+      id: answer_check
+      label: "Check in code after the small model's try"
+      start: fields_filled
+      options:
+        - { id: fields_filled, label: "Is every field filled in?" }
+        - { id: order_data, label: "Does it match the order data?" }
+    - type: options
+      id: hard_route
+      label: "Way of the hard tickets"
+      start: cascade
+      options:
+        - { id: cascade, label: "Small model first, like the easy ones" }
+        - { id: big_model, label: "Straight to the big model" }
+  guess:
+    label: "How many of the three goals does this setup reach?"
+    options:
+      - { id: all_three, label: "All three" }
+      - { id: one_or_two, label: "One or two" }
+      - { id: none_reached, label: "None" }
+  rows:
+    - id: easy_quality
+      title: "Easy tickets: at most 30 wrong answers"
+      outcomes:
+        - when: { answer_check: fields_filled }
+          right: false
+          text: "The small model got 200 wrong, and the check found 100 of them. The big model fixed all but 3 of those. So 103 wrong answers went out."
+        - when: { answer_check: order_data }
+          right: true
+          text: "The small model got 200 wrong, and the check found them all. The big model fixed all but 6. These 200 customers waited for two tries."
+    - id: easy_cost
+      title: "Easy tickets: at most $40"
+      outcomes:
+        - when: { small_model: tenth, answer_check: fields_filled }
+          right: true
+          text: "$10 for 1,000 first tries and $10 for 100 second tries: $20."
+        - when: { small_model: tenth, answer_check: order_data }
+          right: true
+          text: "$10 for 1,000 first tries and $20 for 200 second tries: $30."
+        - when: { small_model: half, answer_check: fields_filled }
+          right: false
+          text: "$50 for 1,000 first tries and $10 for 100 second tries: $60."
+        - when: { small_model: half, answer_check: order_data }
+          right: false
+          text: "$50 for 1,000 first tries and $20 for 200 second tries: $70."
+    - id: hard_group
+      title: "Hard tickets: at most 30 wrong answers and $100"
+      outcomes:
+        - when: { hard_route: big_model }
+          right: true
+          text: "$100 and 30 wrong answers, as with the big model alone. Each customer waited for one try."
+        - when: { hard_route: cascade, small_model: tenth, answer_check: fields_filled }
+          right: false
+          text: "The small model got 950 wrong, and the check found 475 of them. It cost just $57.50, but 489 wrong answers went out."
+        - when: { hard_route: cascade, small_model: half, answer_check: fields_filled }
+          right: false
+          text: "The small model got 950 wrong, and the check found 475 of them. It cost $97.50, and 489 wrong answers went out."
+        - when: { hard_route: cascade, small_model: tenth, answer_check: order_data }
+          right: false
+          text: "The small model got 950 wrong, and the check found them all. So 950 tickets needed two tries. That cost $105, more than the big model alone."
+        - when: { hard_route: cascade, small_model: half, answer_check: order_data }
+          right: false
+          text: "The small model got 950 wrong, and the check found them all. So 950 tickets needed two tries. That cost $145, more than the big model alone."
+  results:
+    - when: { small_model: tenth, answer_check: fields_filled, hard_route: cascade }
+      line: "1 of 3 goals. It costs $77.50 instead of $200, but 592 wrong answers went out."
+      why: "This is the cheapest setup because so many mistakes were never repaired. A wrong price in a filled-in field passes this check."
+    - when: { small_model: tenth, answer_check: fields_filled, hard_route: big_model }
+      line: "2 of 3 goals. It costs $120 instead of $200."
+      why: "The easy tickets miss their goal: a wrong price in a filled-in field passes this check. A cascade repairs just what its check finds."
+    - when: { small_model: tenth, answer_check: order_data, hard_route: cascade }
+      line: "2 of 3 goals. It costs $135 instead of $200."
+      why: "The easy tickets are fine. But on the hard ones, almost each first try fails. Then you pay for both models, and customers wait twice."
+    - when: { small_model: tenth, answer_check: order_data, hard_route: big_model }
+      line: "3 of 3 goals. It costs $130 instead of $200, with 36 wrong answers instead of 60."
+      why: "The easy tickets run through a cascade: few first tries fail, and the check finds them. The hard tickets are routed, because most first tries would fail."
+      note: "Before you build this, test the big model alone with less effort. In one of Anthropic's tests, low effort with failed tasks run again at high effort cost about $0.17 per task. High effort for all tasks cost $0.29."
+    - when: { small_model: half, answer_check: fields_filled, hard_route: cascade }
+      line: "0 of 3 goals. It costs $157.50 instead of $200, and 592 wrong answers went out."
+      why: "At half the price, the first tries alone cost $50 per group. And a wrong price in a filled-in field passes this check."
+    - when: { small_model: half, answer_check: fields_filled, hard_route: big_model }
+      line: "1 of 3 goals. It costs $160 instead of $200."
+      why: "This small model fails as often as one for a tenth of the price, so its first tries cost too much. And a wrong price in a filled-in field passes the check."
+    - when: { small_model: half, answer_check: order_data, hard_route: cascade }
+      line: "1 of 3 goals. It costs $215, more than the $200 of the big model alone."
+      why: "The answers are good. But each ticket pays half the big price for a first try, and 1,150 of the 2,000 tickets pay for a second one."
+    - when: { small_model: half, answer_check: order_data, hard_route: big_model }
+      line: "2 of 3 goals. It costs $170 instead of $200."
+      why: "The answers are good, and the hard tickets cost no more than before. But this small model fails as often as one for a tenth of the price, so its first tries cost too much."

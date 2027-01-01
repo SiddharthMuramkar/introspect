@@ -1,0 +1,56 @@
+asset_id: ccdvp_forecast_quiz_1
+lesson_id: ccdvp-forecast-the-bill
+widget_kind: concept_check
+title: "Quiz 1: Next month at the cinema"
+check_id: chk_ccdvp_forecast_quiz_1
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_2_forecast_from_tasks
+task_statement_ids:
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/token-counting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Two changes are planned: a new model and seat numbers that change with each booking. Ask which
+  number each change touches. The number of questions is the tempting wrong choice, because it
+  feels like the biggest risk.
+prompt_markdown: >
+  A cinema chain forecasts the cost of its chat. Next month it moves from Claude Sonnet 4.6 to
+  Claude Sonnet 5.6. It also puts the number of free seats into the first lines of the prompt,
+  and this number changes with each booking. It expects as many questions as this month, and a
+  test showed that as many answers need a second try as before. Which two numbers must it measure
+  again before it can trust the forecast? Choose two.
+options:
+  - option_id: opt_q3v8k5
+    label: "The number of questions that customers send in a month"
+  - option_id: opt_h6b2w9
+    label: "The share of the input that is read from the cache"
+  - option_id: opt_z4n7r1
+    label: "The share of answers that need a second try"
+  - option_id: opt_c9f5t3
+    label: "The number of input tokens in one question"
+server_only:
+  correct_option_ids:
+    - opt_h6b2w9
+    - opt_c9f5t3
+  per_option_rationales:
+    opt_q3v8k5: "The chain expects the same number. It's an assumption, so write it down. But neither of the two changes touches it."
+    opt_h6b2w9: "A cache read needs the same text from the start. When the seats change, the text after them has to be written again, so reads will fall."
+    opt_z4n7r1: "The test of the new model has already measured this, and the number stayed the same."
+    opt_c9f5t3: "Sonnet 5.6 splits text into tokens in a newer way. The same text gives about 30% more tokens than on Sonnet 4.6, and the exact number depends on the text."
+  explanation_summary: >
+    Ask for each planned change which number in the forecast it touches. The new model changes
+    the token count, and the seat numbers change the share from the cache. The other two numbers
+    can stay as they are.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/token-counting#supported-models"
+      scope_constraint: standard
