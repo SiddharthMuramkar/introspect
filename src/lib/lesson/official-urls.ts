@@ -248,6 +248,77 @@ const APPROVED_EXTERNAL_BY_URL: ReadonlyMap<string, ExternalSourceAttribution> =
   [...APPROVED_EXTERNAL_SOURCES, ...CCAR_P_LINK_ONLY_SOURCES].map((entry) => [entry.url, entry])
 );
 
+export interface ExactOfficialPage {
+  readonly url: string;
+  /** The Markdown version that the corpus fetches, for a site that the host rules refuse as a whole. */
+  readonly sourceUrl?: string;
+  /** The Exams that may use the page. Every other Exam refuses it. */
+  readonly examCodes: readonly OfficialGuideExamCode[];
+}
+
+/**
+ * Single pages on Anthropic's own sites that the host and path rules refuse (#256, #275), each with the
+ * Exams that may use it. Never a whole site: the page next to one of these stays refused.
+ */
+export const EXACT_OFFICIAL_PAGES: readonly ExactOfficialPage[] = [
+  {
+    url: 'https://alignment.anthropic.com/2025/bloom-auto-evals/',
+    examCodes: ['ccar-p', 'ccdv-p'],
+  },
+  {
+    url: 'https://claude.com/docs/connectors/building',
+    sourceUrl: 'https://claude.com/docs/connectors/building.md',
+    examCodes: ['ccdv-p'],
+  },
+  {
+    url: 'https://claude.com/docs/connectors/building/authentication',
+    sourceUrl: 'https://claude.com/docs/connectors/building/authentication.md',
+    examCodes: ['ccdv-p'],
+  },
+  {
+    url: 'https://claude.dev/blog/our-prs-doubled-every-45-days/',
+    sourceUrl: 'https://claude.dev/blog/our-prs-doubled-every-45-days.md',
+    examCodes: ['ccar-p', 'ccdv-p'],
+  },
+  {
+    url: 'https://claude.dev/blog/unhobbling-agent-harnesses/',
+    sourceUrl: 'https://claude.dev/blog/unhobbling-agent-harnesses.md',
+    examCodes: ['ccdv-p'],
+  },
+  {
+    url: 'https://claude.dev/champion-kit/',
+    sourceUrl: 'https://claude.dev/champion-kit.md',
+    examCodes: ['ccar-p'],
+  },
+  // On an allowed host, but its last word is one that `AUTHORED_CONTENT_FORBIDDEN_RULE` refuses.
+  {
+    url: 'https://code.claude.com/docs/en/approvals',
+    examCodes: ['ccar-p'],
+  },
+  {
+    url: 'https://www.anthropic.com/legal/aup',
+    examCodes: ['ccar-p'],
+  },
+  {
+    url: 'https://www.anthropic.com/legal/commercial-terms',
+    examCodes: ['ccar-p'],
+  },
+  {
+    url: 'https://www.anthropic.com/news/challenges-in-red-teaming-ai-systems',
+    examCodes: ['ccdv-p'],
+  },
+  {
+    url: 'https://www.anthropic.com/news/our-framework-for-developing-safe-and-trustworthy-agents',
+    examCodes: ['ccar-p'],
+  },
+];
+
+const EXACT_OFFICIAL_PAGE_BY_URL: ReadonlyMap<string, ExactOfficialPage> = new Map(
+  EXACT_OFFICIAL_PAGES.flatMap((page) =>
+    [page.url, page.sourceUrl ?? page.url].map((url) => [url, page] as const)
+  )
+);
+
 export interface OutOfScopeSubtreeRule {
   ruleId: string;
   description: string;
@@ -423,6 +494,12 @@ export function isHelpCenterArticleUrl(parsed: URL): boolean {
   );
 }
 
+/** The entry in `EXACT_OFFICIAL_PAGES` for this address. An anchor may follow it, a query may not. */
+export function getExactOfficialPage(parsed: URL): ExactOfficialPage | null {
+  if (parsed.search !== '') return null;
+  return EXACT_OFFICIAL_PAGE_BY_URL.get(`${parsed.origin}${parsed.pathname}`) ?? null;
+}
+
 /**
  * Part 1 host/path/exact-URL gate:
  * - Official Anthropic & MCP hosts/paths (`code.claude.com`, `platform.claude.com`,
@@ -432,6 +509,7 @@ export function isHelpCenterArticleUrl(parsed: URL): boolean {
  * - All five exact Anthropic exam-guide PDF URLs (`#page=[1-9]\d*` only, no query params)
  *   plus test-only `demo-f`'s guide PDF URL strictly under #210's test gate
  * - Exact approved third-party reference pages in `APPROVED_EXTERNAL_SOURCES` (never host wildcards)
+ * - Single Anthropic pages in `EXACT_OFFICIAL_PAGES`, for any Exam: Part 2 checks which Exam may use one
  */
 export function isAllowedOfficialHostUrl(
   rawUrl: string | null | undefined,
@@ -490,7 +568,7 @@ export function isAllowedOfficialHostUrl(
     ) {
       return true;
     }
-    return isHelpCenterArticleUrl(parsed);
+    return isHelpCenterArticleUrl(parsed) || getExactOfficialPage(parsed) !== null;
   } catch {
     return false;
   }
@@ -509,7 +587,12 @@ export function isAllowedOfficialUrl(
   options?: OutOfScopeSubtreeCheckOptions
 ): boolean {
   if (typeof rawUrl !== 'string' || !isAllowedOfficialHostUrl(rawUrl, options)) return false;
-  const { decoded, complete } = decodePercentEncoding(new URL(rawUrl.trim()).pathname);
+  const parsed = new URL(rawUrl.trim());
+  const { decoded, complete } = decodePercentEncoding(parsed.pathname);
   if (!complete || UNSAFE_DECODED_PATH_CHAR_RE.test(decoded)) return false;
-  return !detectOutOfScopeSubtree(rawUrl, undefined, options).excluded;
+  const { excluded, ruleId } = detectOutOfScopeSubtree(rawUrl, undefined, options);
+  // An exact page is known to be official, whatever its address looks like.
+  const isKnownOfficial =
+    ruleId === AUTHORED_CONTENT_FORBIDDEN_RULE.ruleId && getExactOfficialPage(parsed) !== null;
+  return !excluded || isKnownOfficial;
 }
