@@ -24,13 +24,13 @@ prompt_markdown: >-
   model is gone?
 options:
   - option_id: opt_s6c2m8v4
-    label: "Change the model of this session shortly before the old one is gone"
-  - option_id: opt_h3k7t9p5
-    label: "Start a new session on the new model, from the list of finished boxes"
+    label: "Switch this session to the new model, and keep its history"
   - option_id: opt_w8z4d2x6
-    label: "Send the whole conversation to the new model with the next request of the agent"
+    label: "Send the whole conversation to the new model with the next request"
+  - option_id: opt_h3k7t9p5
+    label: "Start a new session on the new model, and give it the list"
   - option_id: opt_f5r9b3n7
-    label: "Let the session finish, because it began while the model was there"
+    label: "Let the session finish, and give new work to the new model"
 server_only:
   correct_option_ids:
     - opt_h3k7t9p5
@@ -38,15 +38,15 @@ server_only:
     opt_s6c2m8v4: >
       A Managed Agents session can't change its model. After that day, each new turn in it
       fails.
-    opt_h3k7t9p5: >
-      The results and the list are saved, so a new session can go on with the next box. First
-      the agent itself gets the new model.
     opt_w8z4d2x6: >
       That works if your own code keeps the conversation. Here Anthropic keeps it, and the
       session stays with the model that it began with.
+    opt_h3k7t9p5: >
+      The results and the list are saved, so a new session can go on with the next box. Before
+      that, the company updates the agent to the new model.
     opt_f5r9b3n7: >
-      An early start doesn't help. From that day on, each new turn fails, and three weeks of
-      work would be missing.
+      The session can't finish. In two weeks, each new turn fails, and three weeks of work
+      would be missing.
   explanation_summary: >
     This session can't outlive its model. The saved results and the list are what moves to the
     new session.

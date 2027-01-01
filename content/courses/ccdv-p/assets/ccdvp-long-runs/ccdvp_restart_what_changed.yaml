@@ -1,8 +1,8 @@
 asset_id: ccdvp_restart_what_changed
 lesson_id: ccdvp-survive-a-restart
 widget_kind: scenario_walkthrough
-title: "Three runs that were away for a while"
-subtitle: "Decide how the garden shop's agent goes on"
+title: "Three nights at the garden shop"
+subtitle: "Decide how the agent goes on, or if it should"
 task_statement_ids:
   - ccdvp-durable-execution-and-state-management
   - ccdvp-unattended-and-event-driven-agent-operations
@@ -24,7 +24,8 @@ tutor_notes: >
   with, and new runs get the new version. Fable 5.2, Mythos 5.1 and 5.2, Opus 5.6 and Sonnet 5.6
   answer a changed start with a 400. Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 may do so, and
   older models don't check. Claude Code and Managed Agents look after this themselves, and the Agent
-  SDK does as long as its system prompt stays the same. Decision 2: old prices need a new session, and
+  SDK does as long as its system prompt stays the same. If asked: a beta setting,
+  `prefix_mismatch_behavior: "drop_block"`, leaves that thinking out instead of the error. Decision 2: old prices need a new session, and
   an order without an answer needs a look at the supplier's side. `idempotentHint` is a claim of the
   server, and the MCP rules say not to trust it unless the server is trusted. Decision 3: two runs must
   not work on the same pages. Ask what changed while the run was away, and don't name the better choice

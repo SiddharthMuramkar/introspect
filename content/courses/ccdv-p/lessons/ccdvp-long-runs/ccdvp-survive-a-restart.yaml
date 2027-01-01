@@ -215,7 +215,7 @@ teaching_beats:
         1. Does the run end before its model is retired?
         2. If not, who keeps the conversation: your own code, or Anthropic in a Managed Agents session?
       try_it: "Click the sentence that decides. Then follow the task above the facts, and change one fact at a time."
-      opener: "Read the case about the old letters. Which date matters most for this run?"
+      opener: "Read the case about the old letters. What will happen to this model soon?"
       starters:
         - "Where do I find the date for my model?"
         - "What does a new model do with an old cache?"

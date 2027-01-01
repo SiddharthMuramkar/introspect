@@ -40,9 +40,9 @@ options:
   - option_id: opt_t6w2r9k4
     label: "The conversation of the last night. It belongs in a session store."
   - option_id: opt_b3n8x5q7
-    label: "The progress of the work. It belongs in a file in the repo."
+    label: "The progress. It belongs in a file in the repo."
   - option_id: opt_h9c4m2v6
-    label: "A standing rule. It belongs in `CLAUDE.md`."
+    label: "A rule that always holds. It belongs in `CLAUDE.md`."
   - option_id: opt_z5j7p3d8
     label: "A lesson from an earlier night. It belongs in memory."
 server_only:
