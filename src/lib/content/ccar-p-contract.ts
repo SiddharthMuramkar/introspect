@@ -526,6 +526,7 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
           kind: 'markdown',
         },
       },
+      { docSlug: 'platform/agent-skills-overview', taskStatements: ['ccarp-architectural-pattern-selection'] },
       // A team of agents
       { docSlug: 'anthropic-research/multi-agent-research-system', taskStatements: ['ccarp-orchestrator-and-subagent-decomposition'] },
       { docSlug: 'agent-sdk/subagents', taskStatements: ['ccarp-orchestrator-and-subagent-decomposition'] },

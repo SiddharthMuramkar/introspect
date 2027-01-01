@@ -1,0 +1,65 @@
+asset_id: ccarp_skill_quiz_2
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: concept_check
+title: "Quiz 2: Sick plants in nine garden centers"
+check_id: chk_ccarp_skill_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_shared_steps_once
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/skills-explained"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+tutor_notes: >
+  Collect what the case asks for: one method for all, a yearly change, and a next question that
+  depends on the customer. Then test each design against all three. Don't name the answer first.
+prompt_markdown: >-
+  Nine garden centers each have a chat with Claude, with its own prompt and its own tools. Head
+  office has one method for sick plants: look at a photo, rule out three diseases, then give advice.
+  The best next question depends on what the customer says. The method changes each spring, and all
+  nine chats need the change in the same week. Which design fits best?
+options:
+  - option_id: opt_d5w8n3kr
+    label: "Each garden center builds its own plant agent, which knows its customers and its plants"
+  - option_id: opt_j7c2y6mf
+    label: "All nine chats load the method from one Skill, and head office changes it in spring"
+  - option_id: opt_v4g9q5tb
+    label: "One program in code asks the questions in a fixed order, and all nine chats call it"
+  - option_id: opt_e8r3h7xs
+    label: "Each garden center writes the method into a Skill of its own and adapts it to its plants"
+server_only:
+  correct_option_ids:
+    - opt_j7c2y6mf
+  per_option_rationales:
+    opt_d5w8n3kr: >
+      Now nine agents hold nine methods, and the change in spring needs nine teams. Local knowledge
+      can stay in each chat's prompt. It's no reason for nine methods.
+    opt_j7c2y6mf: >
+      The method is written once, so one edit in spring is enough. Claude reads the steps and still
+      chooses the next question. And each garden center keeps its own prompt and tools.
+    opt_v4g9q5tb: >
+      One program is also one place to edit, so that part is good. But its order is fixed, and here
+      the best next question depends on the customer's last answer.
+    opt_e8r3h7xs: >
+      A Skill helps only if the teams share it. Nine Skills are nine copies with nine edits, and
+      sooner or later one chat works with last year's method.
+  explanation_summary: >
+    A Skill fits when many teams need the same know-how and Claude still has to judge each case. If
+    each run must take the same path, code is the better place for the steps.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/skills-explained"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/workflows"
+      scope_constraint: standard

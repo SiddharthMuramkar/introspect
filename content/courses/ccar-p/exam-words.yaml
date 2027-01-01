@@ -13,14 +13,14 @@ entries:
     step_number: 3
     doc_url: https://www.anthropic.com/legal/aup
 
-  #one-skill-many-teams# - id: ccarp-word-agent-skill
-  #one-skill-many-teams#   word: "Agent Skill"
-  #one-skill-many-teams#   plain_sentence: "A folder of reusable instructions that an agent loads when a task needs them (in a repo, a plugin, or uploaded via the API)."
-  #one-skill-many-teams#   lesson_id: ccarp-one-skill-many-teams
-  #one-skill-many-teams#   lesson_title: "Give every team the same steps with one Skill"
-  #one-skill-many-teams#   beat_id: beat_1_where_skills_live
-  #one-skill-many-teams#   step_number: 1
-  #one-skill-many-teams#   doc_url: https://claude.com/resources/articles/skills-explained
+  - id: ccarp-word-agent-skill
+    word: "Agent Skill"
+    plain_sentence: "A folder of reusable instructions that an agent loads when a task needs them (in a repo, a plugin, or uploaded via the API)."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_1_where_skills_live
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/skills-explained
 
   - id: ccarp-word-delegation
     word: "delegation"
@@ -31,14 +31,14 @@ entries:
     step_number: 1
     doc_url: https://academy.claude.com/courses/ai-fluency-framework-foundations/a-closer-look-at-delegation
 
-  #one-skill-many-teams# - id: ccarp-word-delegation-boundary
-  #one-skill-many-teams#   word: "delegation boundary"
-  #one-skill-many-teams#   plain_sentence: "The line between what Claude decides, what code enforces, and what a person approves."
-  #one-skill-many-teams#   lesson_id: ccarp-one-skill-many-teams
-  #one-skill-many-teams#   lesson_title: "Give every team the same steps with one Skill"
-  #one-skill-many-teams#   beat_id: beat_4_rule_without_code
-  #one-skill-many-teams#   step_number: 4
-  #one-skill-many-teams#   doc_url: https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop
+  - id: ccarp-word-delegation-boundary
+    word: "delegation boundary"
+    plain_sentence: "The line between what Claude decides, what code enforces, and what a person approves."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_4_rule_without_code
+    step_number: 4
+    doc_url: https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop
 
   #check-a-team-of-agents# - id: ccarp-word-error-recovery
   #check-a-team-of-agents#   word: "error recovery"
@@ -49,14 +49,14 @@ entries:
   #check-a-team-of-agents#   step_number: 4
   #check-a-team-of-agents#   doc_url: https://www.anthropic.com/research/multi-agent-research-system
 
-  #one-skill-many-teams# - id: ccarp-word-governance
-  #one-skill-many-teams#   word: "governance"
-  #one-skill-many-teams#   plain_sentence: "Who may change a Skill, who reviews the change, and which version runs in production."
-  #one-skill-many-teams#   lesson_id: ccarp-one-skill-many-teams
-  #one-skill-many-teams#   lesson_title: "Give every team the same steps with one Skill"
-  #one-skill-many-teams#   beat_id: beat_3_look_after_a_skill
-  #one-skill-many-teams#   step_number: 3
-  #one-skill-many-teams#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
+  - id: ccarp-word-governance
+    word: "governance"
+    plain_sentence: "Who may change a Skill, who reviews the change, and which version runs in production."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_3_look_after_a_skill
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
 
   #check-a-team-of-agents# - id: ccarp-word-observability
   #check-a-team-of-agents#   word: "observability"
@@ -85,14 +85,14 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
-  #one-skill-many-teams# - id: ccarp-word-skill-version-pinning
-  #one-skill-many-teams#   word: "Skill version pinning"
-  #one-skill-many-teams#   plain_sentence: "Loading a fixed Skill version ID so unreviewed edits cannot reach live traffic."
-  #one-skill-many-teams#   lesson_id: ccarp-one-skill-many-teams
-  #one-skill-many-teams#   lesson_title: "Give every team the same steps with one Skill"
-  #one-skill-many-teams#   beat_id: beat_1_where_skills_live
-  #one-skill-many-teams#   step_number: 1
-  #one-skill-many-teams#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
+  - id: ccarp-word-skill-version-pinning
+    word: "Skill version pinning"
+    plain_sentence: "Loading a fixed Skill version ID so unreviewed edits cannot reach live traffic."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_1_where_skills_live
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
 
   - id: ccarp-word-stakes
     word: "stakes"

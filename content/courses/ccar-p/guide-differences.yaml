@@ -19,20 +19,20 @@ differences:
     doc_slug: anthropic-legal/aup
     checked_date: "2027-01-01"
 
-  #one-skill-many-teams# - id: ccarp-diff-skills-combine
-  #one-skill-many-teams#   domain_id: ccarp-d1
-  #one-skill-many-teams#   exam_objective: ccarp-architectural-pattern-selection
-  #one-skill-many-teams#   situation: "Choosing a Skills-based pattern"
-  #one-skill-many-teams#   exam_guide_says: "Skills-based is one of four patterns."
-  #one-skill-many-teams#   today_says: "A Skill combines with the others: an agent loads it when needed."
-  #one-skill-many-teams#   lesson_id: ccarp-one-skill-many-teams
-  #one-skill-many-teams#   lesson_title: "Give every team the same steps with one Skill"
-  #one-skill-many-teams#   beat_id: beat_1_where_skills_live
-  #one-skill-many-teams#   step_number: 1
-  #one-skill-many-teams#   doc_title: "Skills explained"
-  #one-skill-many-teams#   doc_url: https://claude.com/resources/articles/skills-explained
-  #one-skill-many-teams#   doc_slug: anthropic-articles/skills-explained
-  #one-skill-many-teams#   checked_date: "2027-01-01"
+  - id: ccarp-diff-skills-combine
+    domain_id: ccarp-d1
+    exam_objective: ccarp-architectural-pattern-selection
+    situation: "Choosing a Skills-based pattern"
+    exam_guide_says: "Skills-based is one of four patterns."
+    today_says: "A Skill combines with the others: an agent loads it when needed."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_1_where_skills_live
+    step_number: 1
+    doc_title: "Skills explained"
+    doc_url: https://claude.com/resources/articles/skills-explained
+    doc_slug: anthropic-articles/skills-explained
+    checked_date: "2027-01-01"
 
   #check-a-team-of-agents# - id: ccarp-diff-nesting-depth
   #check-a-team-of-agents#   domain_id: ccarp-d1

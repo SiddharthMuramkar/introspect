@@ -1,0 +1,67 @@
+asset_id: ccarp_skill_quiz_2_twin
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: concept_check
+title: "Twin 2: Water checks in twelve pools"
+check_id: chk_ccarp_skill_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_shared_steps_once
+twin_of_asset_id: ccarp_skill_quiz_2
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Compare this with the garden centers. Again many teams share one method. But what does the health
+  office ask for, and who picks the next step in each design? Don't name the answer first.
+prompt_markdown: >-
+  Twelve public pools each have a chat with Claude. Each evening, Claude calls four tools that
+  measure the water, and writes a short report. The health office demands that the four checks run
+  each evening in the same order, and that no check is ever skipped. Each check gives a
+  number, and each number has a fixed limit. The list changes each spring, for all pools at once.
+  Which design fits best?
+options:
+  - option_id: opt_p6z4k8wd
+    label: "All twelve chats load the order of the checks from one Skill with a pinned version"
+  - option_id: opt_a2n7t5gj
+    label: "Each pool has an agent that runs the four checks and knows what is normal for its water"
+  - option_id: opt_u9b3f6rm
+    label: "One program in code runs the four checks, and Claude writes the report from the results"
+  - option_id: opt_c5x8d2hv
+    label: "Each chat has the four checks in its prompt, with the demand of the health office word for word"
+server_only:
+  correct_option_ids:
+    - opt_u9b3f6rm
+  per_option_rationales:
+    opt_p6z4k8wd: >
+      One place and one version: that part is good. But with a Skill, Claude picks the next step by
+      following the text, so one evening it can skip a check or change the order.
+    opt_a2n7t5gj: >
+      An agent picks its next step itself, so one evening it can leave a check out. And in spring,
+      twelve agents need twelve edits.
+    opt_u9b3f6rm: >
+      The program picks the next step, so the order is the same each evening. It's also one place to
+      edit in spring. Claude does the part that it's good at: it writes the report.
+    opt_c5x8d2hv: >
+      The demand tells Claude what is expected, and Claude can still miss a check. There are also
+      twelve copies to edit in spring.
+  explanation_summary: >
+    Sharing isn't the only question. If each run must take the same path and nothing needs judgment,
+    a workflow in code fits. A Skill fits when Claude should decide how to apply the steps.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/workflows"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+      scope_constraint: standard

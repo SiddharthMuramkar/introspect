@@ -1,0 +1,264 @@
+lesson_id: ccarp-one-skill-many-teams
+topic_id: ccarp-who-does-what
+title: "Agent Skills for Many Teams: Where They Live, Version Pinning, Governance and the Delegation Boundary"
+learner_title: "Give every team the same steps with one Skill"
+slug: ccarp-one-skill-many-teams
+display_order: 3
+is_lab: false
+learning_goal: >
+  When many teams need the same way of working, write it once as a Skill, look after it like
+  software, and keep the hard limits in code.
+summary: >
+  Where a Skill can live and how its versions work, why one shared Skill beats copies and an agent
+  per team, who changes and reviews it, and which of its lines need code or a person behind them.
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-p-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-enterprise"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/skills-explained"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_skill_where_it_lives
+  - ccarp_skill_hotel_lab
+  - ccarp_skill_care_walkthrough
+  - ccarp_skill_weak_line
+
+quiz_asset_ids:
+  - ccarp_skill_quiz_1
+  - ccarp_skill_quiz_2
+  - ccarp_skill_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_where_skills_live
+    title: "Homes of an Agent Skill and Skill Version Pinning"
+    target_concept: >
+      A Skill can live in a repository, in a home folder, in a plugin or, uploaded through the API,
+      in a workspace. Claude Code knows more homes, such as the managed settings of a company. Each
+      home has its own readers: Claude Code reads folders and plugins, and an app on the Messages
+      API loads the Skills that its request lists in `container.skills`. Such a request also needs
+      the code execution tool, because the Skill runs in its container. An upload to the workspace
+      never reaches Claude Code. The `skill_id` says which Skill, and the version ID says which
+      upload of it. If a request names no version, it loads the newest upload, so an unreviewed draft
+      is live at once. A pinned version ID stops that. The exam guide lists Skills-based as a pattern
+      of its own, and today a Skill combines with one call, a workflow or an agent.
+    exam_traps:
+      - "Thinking that a Skill can live in only two places, the project and the home folder"
+      - "Expecting an upload to the API to update Claude Code as well"
+      - "Leaving out the version and expecting the live app to stay on the reviewed text"
+      - "Treating a Skill as a rival of workflows and agents instead of something that they load"
+    check_goal: >
+      Learner explains two surprises after one upload: a draft is live in six chats at once, and
+      Claude Code still follows the old steps.
+    asset_ids:
+      - ccarp_skill_where_it_lives
+    pinned_source_refs:
+      - "platform/agent-skills-enterprise#versioning-strategy"
+      - "platform/agent-skills-enterprise#cross-surface-considerations"
+    learner:
+      title: "Know where a Skill can live and how versions work"
+      explain: |
+        An **Agent Skill** is a folder of instructions that Claude loads when a task needs them. The exam guide lists "Skills-based" as one of four app patterns, beside one call (an augmented LLM), a workflow and an agent. Today each of the others can load a Skill.
+
+        Claude Code finds Skills in your project and home folder. Examples of other homes:
+
+        - **A plugin:** a package for Claude Code, with its own copy of the Skill.
+        - **A workspace:** a space that your API keys share. You upload the Skill there, and each request lists it.
+
+        A Skill keeps its `skill_id`, and each upload gets a version ID. Naming a version ID in the request is **Skill version pinning**.
+      try_it: "Read the request and what happened on Monday. Pick the explanation that covers both surprises and click **Check answer**."
+      opener: "Take the two surprises one at a time. Where does each app look for its Skill?"
+      starters:
+        - "What else does a request need to run a Skill?"
+        - "Which home fits a team with one repository?"
+        - "Who can use a Skill that I upload to a workspace?"
+
+  - beat_id: beat_2_shared_steps_once
+    title: "One Shared Procedure Instead of Copies or an Agent per Team"
+    target_concept: >
+      When many teams need the same procedure, one Skill gives one text, one edit and the same steps
+      for all. Copies drift apart. An agent per team copies the plan of the company, and nobody owns
+      the standard. But one Skill also spreads an unreviewed edit to everybody, so the live chats
+      need a fixed version. And a limit in the text is a request, so it belongs in the code of the
+      tool.
+    exam_traps:
+      - "Building one agent per team because the company is organized that way"
+      - "Thinking that one shared Skill is safe by itself, without a fixed version"
+      - "Moving a hard limit into the Skill together with the rest of the procedure"
+    check_goal: >
+      Learner finds the one design out of twelve that gives six hotel teams the same steps, one
+      place to edit, no surprise edits and a credit limit that holds.
+    asset_ids:
+      - ccarp_skill_hotel_lab
+    pinned_source_refs:
+      - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+      - "claude-code/features-overview#compare-similar-features"
+      - "claude-code/skills#pre-approve-tools-for-a-skill"
+      - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#how-to-fold-subagents-into-the-main-agent-loop"
+      - "agent-sdk/permissions#allow-and-deny-rules"
+    learner:
+      title: "Choose a home for the shared steps"
+      explain: |
+        Six teams of a hotel group answer complaints from guests. Each team has its own chat with Claude. The group wants one way of working for all: say sorry, check the booking, then offer a credit (money off the bill) of up to 100 euros.
+
+        These steps have to be written down somewhere. Each team could copy them into its prompt. Each team could build an agent of its own, with its own text and tools. Or all six chats could load one Skill.
+
+        On the first day, all three can answer a guest. The difference shows later: the steps change, somebody edits them in a hurry, or Claude offers too much. So judge a design by its bad days.
+      try_it: "Pick a guess and click **Run**. Then change the settings until all four checks pass."
+      opener: "Run the opening settings first. Which of the four checks would worry you most as the owner of these hotels?"
+      starters:
+        - "When does a team really need its own agent?"
+        - "Can each hotel still have its own tone?"
+        - "How long should the steps in a Skill be?"
+
+  - beat_id: beat_3_look_after_a_skill
+    title: "Governance of a Shared Skill"
+    target_concept: >
+      A shared Skill needs an owner, a reviewer who didn't write the change, and one version ID that
+      all live apps read from one setting. Each new version goes live in one step after the tests,
+      and the old ID is the way back. The source stays in Git, and a script sends each release to
+      every home, because Anthropic doesn't sync an upload to the API with Claude Code. A separate
+      helper agent still fits when a lot of reading would fill the main chat.
+    exam_traps:
+      - "Letting the author of a change be its only tester"
+      - "Letting each team choose its own version, so that six teams follow different steps again"
+      - "Deleting the version ID so that updates arrive by themselves"
+      - "Editing the copy in a repository by hand after each upload"
+    check_goal: >
+      Learner makes three decisions for the hotel group's Skill: who may change it and who checks
+      that, how a change goes live, and how it reaches a team that works in Claude Code.
+    asset_ids:
+      - ccarp_skill_care_walkthrough
+    pinned_source_refs:
+      - "platform/agent-skills-enterprise#versioning-strategy"
+      - "platform/agent-skills-enterprise#cross-surface-considerations"
+      - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    learner:
+      title: "Look after a Skill like software"
+      explain: |
+        With one Skill for six teams, one edit changes how all of them work. That saves time, and it also spreads each mistake.
+
+        You know this from a shared PHP package. Other teams depend on it, so nobody edits it on the live server. Treat a Skill in the same way, and answer three questions before the first edit:
+
+        1. Who may change it?
+        2. Who reviews the change?
+        3. Which version runs in production, in front of real guests?
+
+        Your answers together are the **governance** of the Skill.
+
+        (Not each job needs a shared Skill. A separate helper agent still fits a lot of reading that must not fill the main chat.)
+      try_it: "Make all three decisions for the hotel group. After each one, read what the teams do on Monday."
+      opener: "Look at the first decision. For each choice, what could go wrong with real guests on Monday?"
+      starters:
+        - "How do I test a Skill before it goes live?"
+        - "How many people should own one Skill?"
+        - "What should I write down about each Skill?"
+
+  - beat_id: beat_4_rule_without_code
+    title: "The Delegation Boundary inside a SKILL.md"
+    target_concept: >
+      The text of a Skill is a request, and `allowed-tools` only lets the listed tools run without a
+      question. Neither stops anything. A limit that must hold sits in the code of the tool, in a
+      hook that blocks the call or, for a whole tool or a fixed value, in a deny rule. The delegation
+      boundary sorts the lines: Claude judges the complaint, guided by clear criteria and examples in
+      the text, code enforces the 100 euros, and a person approves the exceptions.
+    exam_traps:
+      - "Taking capital letters and the word NEVER in a Skill for enforcement"
+      - "Reading `allowed-tools` as a list of everything that Claude may do"
+      - "Moving judgment into code too, where it can't be written as a rule"
+    check_goal: >
+      Learner reads a real SKILL.md, finds the line that the hotel trusted too much, and picks the
+      change that makes the limit hold, without a question for small credits and with a way for the
+      manager to approve an exception.
+    asset_ids:
+      - ccarp_skill_weak_line
+    pinned_source_refs:
+      - "claude-code/features-overview#compare-similar-features"
+      - "claude-code/skills#pre-approve-tools-for-a-skill"
+      - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#how-to-fold-subagents-into-the-main-agent-loop"
+      - "agent-sdk/permissions#allow-and-deny-rules"
+    learner:
+      title: "Spot a rule that code doesn't enforce"
+      explain: |
+        A Skill often mixes three kinds of lines:
+
+        - **Claude decides.** Is the guest right? What would be a fair offer? That takes judgment, and clear examples in the text help.
+        - **Code enforces.** Some limits must hold each time, also at 3 a.m. and with a pushy guest.
+        - **A person approves.** Some exceptions need a name behind them: somebody who answers for the result.
+
+        The border between these three is the **delegation boundary**. In the file, you don't see it. All the lines stand next to each other and look equally strong.
+
+        So read a Skill line by line and ask two questions. What happens if Claude gets this one wrong? And who or what would stop it?
+      try_it: "Read the night desk's Skill. Pick the line that they trusted too much, with the change that it needs, and click **Check answer**."
+      opener: "Go through the file from the top. For each line, who or what makes sure that it happens?"
+      starters:
+        - "Is a hook as good as code in the tool?"
+        - "Should I delete the limit from the text, then?"
+        - "How does a tool know that a manager said yes?"
+
+checked_facts:
+  - id: upload_changes_the_api_app_only
+    wrong_belief: "An upload to the API updates the Skill everywhere, and a live app stays on its old version until somebody releases a new one."
+    fact: "An API request that names no `version` loads the newest version of an uploaded Skill, so a new version uploaded by anyone in the workspace changes the live app at once, while Claude Code doesn't get that upload and needs its own copy."
+    sources:
+      - "platform/agent-skills-enterprise#versioning-strategy"
+      - "platform/agent-skills-enterprise#cross-surface-considerations"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise#versioning-strategy"
+    steps:
+      - beat_1_where_skills_live
+      - beat_3_look_after_a_skill
+  - id: one_agent_with_skills
+    wrong_belief: "Each team needs an agent of its own, because a specialist always gives better answers than one agent with Skills."
+    fact: "In Anthropic's comparisons at several companies, one agent with Skills often gave better answers than a design with subagents, and a subagent still fits when too much reading makes the main agent worse, when jobs have to run side by side, or when one agent mixes up its tools or instructions."
+    sources:
+      - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    official_url: "https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    steps:
+      - beat_2_shared_steps_once
+      - beat_3_look_after_a_skill
+  - id: skill_text_is_a_request
+    wrong_belief: "A limit in the text of a Skill, or a tool in its `allowed-tools` line, stops Claude from going further."
+    fact: "A rule in the text of a Skill is a request that Claude can miss, and `allowed-tools` only lets the listed tools run without a question, so a limit that must hold every time belongs in the code of the tool, in a hook that blocks the call or, for a whole tool or a fixed value, in a deny rule."
+    sources:
+      - "claude-code/features-overview#compare-similar-features"
+      - "claude-code/skills#pre-approve-tools-for-a-skill"
+      - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#how-to-fold-subagents-into-the-main-agent-loop"
+      - "agent-sdk/permissions#allow-and-deny-rules"
+    official_url: "https://code.claude.com/docs/en/features-overview#compare-similar-features"
+    steps:
+      - beat_2_shared_steps_once
+      - beat_4_rule_without_code
