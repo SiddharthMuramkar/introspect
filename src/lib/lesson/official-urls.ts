@@ -211,6 +211,33 @@ export const CCAR_P_LINK_ONLY_SOURCES: readonly (ExternalSourceAttribution & {
   readonly linkOnly: true;
 })[] = [
   // BEGIN Topic 1: ccarp-who-does-what (#257)
+  {
+    url: 'https://academy.claude.com/courses/ai-fluency-framework-foundations/project-planning-and-delegation',
+    license: 'CC BY-NC-SA 4.0',
+    credit: 'Rick Dakan, Joseph Feller, and Anthropic',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://academy.claude.com/courses/ai-fluency-framework-foundations/a-closer-look-at-delegation',
+    license: 'CC BY-NC-SA 4.0',
+    credit: 'Rick Dakan, Joseph Feller, and Anthropic',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://academy.claude.com/courses/ai-fluency-framework-foundations/the-4d-framework',
+    license: 'CC BY-NC-SA 4.0',
+    credit: 'Rick Dakan, Joseph Feller, and Anthropic',
+    licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    linkOnly: true,
+  },
+  {
+    url: 'https://academy.claude.com/courses/building-effective-human-agent-teams/what-a-strong-team-looks-like',
+    license: '© 2026 Anthropic PBC',
+    credit: 'Claude Academy',
+    linkOnly: true,
+  },
   // END Topic 1: ccarp-who-does-what
 
   // BEGIN Topic 2: ccarp-stop-misuse (#258)

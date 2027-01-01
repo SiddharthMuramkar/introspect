@@ -128,14 +128,17 @@ export function buildProfessionalGuideLayoutText(contract: RegisteredExamContrac
   return pages.map((lines) => [...lines, '', RUNNING_HEADER].join('\n')).join('\n\f');
 }
 
-/** Every `<doc slug>#<anchor>` that the Course's own files and Shared Lesson copies cite. */
+/**
+ * Every `<doc slug>#<anchor>` that the Course's own files and Shared Lesson copies cite, whether it is
+ * the `ref_value` of a source ref or a plain string in a Step's `pinned_source_refs`.
+ */
 async function citedSectionKeys(examCode: ProfessionalExamCode): Promise<string[]> {
   const loaded = await loadContentRelease({
     dir: `content/courses/${examCode}`,
     requireApprovals: false,
   });
   const text = JSON.stringify(loaded.lessons);
-  return [...text.matchAll(/"ref_value":"([^"#]+#[^"]+)"/g)].map((m) => m[1]);
+  return [...text.matchAll(/"([^"\s#]+#[^"\s]+)"/g)].map((m) => m[1]);
 }
 
 function buildDocMarkdown(

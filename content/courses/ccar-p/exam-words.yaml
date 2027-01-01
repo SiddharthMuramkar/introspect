@@ -4,6 +4,113 @@ exam_guide_version: "1.1"
 entries: []
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
+  #who-does-each-part# - id: ccarp-word-accountability
+  #who-does-each-part#   word: "accountability"
+  #who-does-each-part#   plain_sentence: "A named person can explain the result, change it and answers for it."
+  #who-does-each-part#   lesson_id: ccarp-who-does-each-part
+  #who-does-each-part#   lesson_title: "Decide what Claude does and what a person keeps"
+  #who-does-each-part#   beat_id: beat_3_name_the_person
+  #who-does-each-part#   step_number: 3
+  #who-does-each-part#   doc_url: https://www.anthropic.com/legal/aup
+
+  #one-skill-many-teams# - id: ccarp-word-agent-skill
+  #one-skill-many-teams#   word: "Agent Skill"
+  #one-skill-many-teams#   plain_sentence: "A folder of reusable instructions that an agent loads when a task needs them (in a repo, a plugin, or uploaded via the API)."
+  #one-skill-many-teams#   lesson_id: ccarp-one-skill-many-teams
+  #one-skill-many-teams#   lesson_title: "Give every team the same steps with one Skill"
+  #one-skill-many-teams#   beat_id: beat_1_where_skills_live
+  #one-skill-many-teams#   step_number: 1
+  #one-skill-many-teams#   doc_url: https://claude.com/resources/articles/skills-explained
+
+  #who-does-each-part# - id: ccarp-word-delegation
+  #who-does-each-part#   word: "delegation"
+  #who-does-each-part#   plain_sentence: "Deciding who does which part of a job, Claude or a person."
+  #who-does-each-part#   lesson_id: ccarp-who-does-each-part
+  #who-does-each-part#   lesson_title: "Decide what Claude does and what a person keeps"
+  #who-does-each-part#   beat_id: beat_1_split_the_job
+  #who-does-each-part#   step_number: 1
+  #who-does-each-part#   doc_url: https://academy.claude.com/courses/ai-fluency-framework-foundations/a-closer-look-at-delegation
+
+  #one-skill-many-teams# - id: ccarp-word-delegation-boundary
+  #one-skill-many-teams#   word: "delegation boundary"
+  #one-skill-many-teams#   plain_sentence: "The line between what Claude decides, what code enforces, and what a person approves."
+  #one-skill-many-teams#   lesson_id: ccarp-one-skill-many-teams
+  #one-skill-many-teams#   lesson_title: "Give every team the same steps with one Skill"
+  #one-skill-many-teams#   beat_id: beat_4_rule_without_code
+  #one-skill-many-teams#   step_number: 4
+  #one-skill-many-teams#   doc_url: https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop
+
+  #check-a-team-of-agents# - id: ccarp-word-error-recovery
+  #check-a-team-of-agents#   word: "error recovery"
+  #check-a-team-of-agents#   plain_sentence: "Going on after a failure without losing or repeating work."
+  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
+  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
+  #check-a-team-of-agents#   beat_id: beat_4_replace_silent_worker
+  #check-a-team-of-agents#   step_number: 4
+  #check-a-team-of-agents#   doc_url: https://www.anthropic.com/research/multi-agent-research-system
+
+  #one-skill-many-teams# - id: ccarp-word-governance
+  #one-skill-many-teams#   word: "governance"
+  #one-skill-many-teams#   plain_sentence: "Who may change a Skill, who reviews the change, and which version runs in production."
+  #one-skill-many-teams#   lesson_id: ccarp-one-skill-many-teams
+  #one-skill-many-teams#   lesson_title: "Give every team the same steps with one Skill"
+  #one-skill-many-teams#   beat_id: beat_3_look_after_a_skill
+  #one-skill-many-teams#   step_number: 3
+  #one-skill-many-teams#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
+
+  #check-a-team-of-agents# - id: ccarp-word-observability
+  #check-a-team-of-agents#   word: "observability"
+  #check-a-team-of-agents#   plain_sentence: "Being able to see afterwards what each part did."
+  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
+  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
+  #check-a-team-of-agents#   beat_id: beat_3_what_the_record_tells
+  #check-a-team-of-agents#   step_number: 3
+  #check-a-team-of-agents#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+
+  #check-a-team-of-agents# - id: ccarp-word-orchestrator
+  #check-a-team-of-agents#   word: "orchestrator"
+  #check-a-team-of-agents#   plain_sentence: "The part that hands out the work and puts the results together."
+  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
+  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
+  #check-a-team-of-agents#   beat_id: beat_1_read_the_plan
+  #check-a-team-of-agents#   step_number: 1
+  #check-a-team-of-agents#   doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  #who-does-each-part# - id: ccarp-word-reversibility
+  #who-does-each-part#   word: "reversibility"
+  #who-does-each-part#   plain_sentence: "Whether an effect can be undone, by whom and at what cost."
+  #who-does-each-part#   lesson_id: ccarp-who-does-each-part
+  #who-does-each-part#   lesson_title: "Decide what Claude does and what a person keeps"
+  #who-does-each-part#   beat_id: beat_2_two_questions
+  #who-does-each-part#   step_number: 2
+  #who-does-each-part#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  #one-skill-many-teams# - id: ccarp-word-skill-version-pinning
+  #one-skill-many-teams#   word: "Skill version pinning"
+  #one-skill-many-teams#   plain_sentence: "Loading a fixed Skill version ID so unreviewed edits cannot reach live traffic."
+  #one-skill-many-teams#   lesson_id: ccarp-one-skill-many-teams
+  #one-skill-many-teams#   lesson_title: "Give every team the same steps with one Skill"
+  #one-skill-many-teams#   beat_id: beat_1_where_skills_live
+  #one-skill-many-teams#   step_number: 1
+  #one-skill-many-teams#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
+
+  #who-does-each-part# - id: ccarp-word-stakes
+  #who-does-each-part#   word: "stakes"
+  #who-does-each-part#   plain_sentence: "How bad a mistake is, and for whom."
+  #who-does-each-part#   lesson_id: ccarp-who-does-each-part
+  #who-does-each-part#   lesson_title: "Decide what Claude does and what a person keeps"
+  #who-does-each-part#   beat_id: beat_2_two_questions
+  #who-does-each-part#   step_number: 2
+  #who-does-each-part#   doc_url: https://www.anthropic.com/legal/aup
+
+  #check-a-team-of-agents# - id: ccarp-word-task-boundary
+  #check-a-team-of-agents#   word: "task boundary"
+  #check-a-team-of-agents#   plain_sentence: "Where one worker's job ends and the next one begins."
+  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
+  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
+  #check-a-team-of-agents#   beat_id: beat_1_read_the_plan
+  #check-a-team-of-agents#   step_number: 1
+  #check-a-team-of-agents#   doc_url: https://www.anthropic.com/research/multi-agent-research-system
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
