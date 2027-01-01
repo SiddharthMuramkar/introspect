@@ -13,8 +13,8 @@ source_refs:
     ref_value: "agent-sdk/hosting#auth-and-secrets"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact is different from the boatyard: here there is a sign-in already, but it proves
-  nothing, because anyone can type an address.
+  The deciding fact is different from the boatyard: here each request comes through a sign-in already,
+  but it proves nothing, because anyone can type an address.
 prompt_markdown: >-
   A mountain hut's guests open the chat by typing their email address. The app finds the guest with
   this address and treats the person as signed in. For each search, the code takes the guest number

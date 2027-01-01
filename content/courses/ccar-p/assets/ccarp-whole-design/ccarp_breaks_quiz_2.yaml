@@ -17,18 +17,19 @@ tutor_notes: >
 prompt_markdown: >-
   A laundry's assistant answers customers and plans pick-ups. Before the holidays, four times as many
   customers will write. In the busiest minute today, Claude gets 150 of 1,000 requests and 0.3 of 2
-  million input tokens, and the planning system gets 30 of 100 calls. Most of the
-  input tokens are fixed rules, and half of the planning calls can wait. The disk with photos of the
-  shops holds 700 of 1,000 GB. What does the design need before the holidays?
+  million input tokens, and the planning system gets 30 of 100 calls, one for each pick-up. It can
+  also plan three pick-ups with one call. Most of the input tokens are fixed rules, and half of the
+  customers only ask about prices. The disk with photos of the shops holds 700 of 1,000 GB. What does
+  the design need before the holidays?
 options:
   - option_id: opt_r5h8t3k6
-    label: "A cache for the fixed rules that Claude reads each time"
+    label: "A cache for the fixed rules in each request"
   - option_id: opt_w2c7n9v4
-    label: "A second disk for the photos"
+    label: "A second disk for the photos of the shops"
   - option_id: opt_g9x4b6m2
-    label: "A queue for the planning calls that can wait"
+    label: "A planning call for three pick-ups at a time"
   - option_id: opt_p3z8j5d7
-    label: "A higher limit at Anthropic for the requests per minute"
+    label: "A queue for the questions that are only about prices"
 server_only:
   correct_option_ids:
     - opt_g9x4b6m2
@@ -40,10 +41,11 @@ server_only:
       The disk is the fullest part today. But photos of the shops don't grow with the number of
       customers, so it stays at 700 GB.
     opt_g9x4b6m2: >
-      Four times 30 is 120 calls, and the planning system takes 100. Half of them can wait until the
-      busy minutes are over, so about 60 are left.
+      Four times 30 is 120 calls, and the planning system takes 100. With three pick-ups in each call,
+      about 40 calls are left.
     opt_p3z8j5d7: >
-      Four times 150 is 600 requests, and the limit is 1,000. There is room.
+      Four times 150 is 600 requests, and the limit is 1,000. There is room. A question about prices
+      makes no planning call, so the planning system would get just as many.
   explanation_summary: >
     Multiply what grows with the customers, and compare it with each part's own limit. The part that
     is fullest today isn't always the one that overflows.
