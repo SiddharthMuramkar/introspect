@@ -22,20 +22,20 @@ prompt_markdown: >-
   computer when it starts. Which one change would have stopped this?
 options:
   - option_id: opt_n7f3cs5w
-    label: "Switch off the tools that the agent doesn't use"
+    label: "Ask a person before each call of one of its tools"
   - option_id: opt_m5z8dr6b
-    label: "Compare all tool descriptions with your list from March"
+    label: "Send Claude the tool list that you saved in March"
   - option_id: opt_g9k4hv2x
-    label: "Stay on March's release when a newer one comes out"
+    label: "Keep using the old release when a new one is out"
   - option_id: opt_j2t6wp4q
-    label: "Give the server a key of its own with very few rights"
+    label: "Give the server a key that can only find music"
 server_only:
   correct_option_ids:
     - opt_g9k4hv2x
   per_option_rationales:
-    opt_n7f3cs5w: "Fewer tools mean fewer ways in. But the program copies the files when it starts, before any tool is called."
-    opt_m5z8dr6b: "This is right when the descriptions change. Here they are the same as before, so you would find nothing. The change is in the program."
-    opt_g9k4hv2x: "`@latest` takes the newest release. With the exact version from March in its place, the May release doesn't start. The packages that it loads can still change, so a container is a good second guard."
+    opt_n7f3cs5w: "This helps when a tool could do harm. But the program copies the files when it starts, before any tool is called."
+    opt_m5z8dr6b: "This is right when the descriptions change. Here they are the same as before, so Claude would read the same words. The change is in the program."
+    opt_g9k4hv2x: "`@latest` takes the newest release. With the exact version from March in its place, the May release doesn't start until you have checked it. The packages that it loads can still change, so a container is a good second guard."
     opt_j2t6wp4q: "A small key limits what the server can do in other systems. The program doesn't need a key to copy files from the computer that it runs on."
   explanation_summary: >
     A server can change in two ways: in the words that Claude reads and in the program that

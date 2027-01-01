@@ -16,23 +16,24 @@ source_refs:
     ref_value: "platform/wif-reference"
     scope_constraint: standard
 tutor_notes: >
-  The flipped fact: there is no error, and no call stands under the service account. So the pass was
+  The flipped fact: there is no error, and no call stands under a service account. So the pass was
   never used. Ask in which order the SDK looks for a key and for a pass. A refused pass or a missing
-  right would end in an error, not in a change to another key.
+  right would end in an error, not in a change to another key. And a pass for another account would
+  leave that account's name in the report.
 prompt_markdown: >-
   A puppet theater's CI job writes the program for each evening with Claude. Last week, the team set
   up workload identity federation for it, in place of an API key. Since then, each program is
-  finished on time, and no run shows an error. But in the usage report, the job's new service
-  account has no calls at all. What explains this?
+  finished on time, and no run shows an error. But in the usage report, none of the team's service
+  accounts has a single call. What explains this?
 options:
   - option_id: opt_c8w4r2h6
-    label: "The job asks for its pass from a branch outside the rule"
-  - option_id: opt_t5q9x3n7
-    label: "The job gets a pass with a scope that is too narrow"
-  - option_id: opt_l6b2v8z4
-    label: "The job gets a pass that ends before the work is done"
+    label: "The rule doesn't fit the branch that the job runs on"
   - option_id: opt_y3m7k9d5
-    label: "The job still has a working key and asks for no pass"
+    label: "The job doesn't ask Anthropic for its new pass"
+  - option_id: opt_t5q9x3n7
+    label: "The pass doesn't have the right to call Claude"
+  - option_id: opt_l6b2v8z4
+    label: "The pass doesn't belong to the job's service account"
 server_only:
   correct_option_ids:
     - opt_y3m7k9d5
@@ -40,16 +41,16 @@ server_only:
     opt_c8w4r2h6: >
       Then the job would get a 401 in place of a pass, and the program wouldn't be finished. The SDK
       doesn't go back to a key after that.
+    opt_y3m7k9d5: >
+      Anthropic's SDK looks for `ANTHROPIC_API_KEY` before it looks at federation. The old key is
+      still set, so the job never asks for a pass, and the SDK doesn't warn you. The calls are in
+      the report, but under the key.
     opt_t5q9x3n7: >
-      Then the call would end with a 403, and the program wouldn't be finished. The SDK doesn't
+      Then each call would end with a 403, and the program wouldn't be finished. The SDK doesn't
       change to a key when a right is missing.
     opt_l6b2v8z4: >
-      Then the first calls would be under the service account. And when no new pass comes, the job
-      stops with an error.
-    opt_y3m7k9d5: >
-      Anthropic's SDK looks for `ANTHROPIC_API_KEY` before it looks at federation. As long as it
-      finds the key, it never asks for a pass, and it doesn't warn you. The calls are in the report,
-      but under the key.
+      Then the calls would be in the report under that other account. But here, no service account
+      has a call.
   explanation_summary: >
     A job that works proves nothing about its pass. Look at the name that its calls are under. Take
     the old key out everywhere the job runs, and when the pass works, delete the key in the Claude

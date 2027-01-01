@@ -22,21 +22,21 @@ prompt_markdown: >-
   the report still goes out?
 options:
   - option_id: opt_r9b5t3mc
-    label: "Take the file site off the agent's list of sites"
+    label: "Let the agent reach only the weather service"
   - option_id: opt_d4w7k8fx
-    label: "Leave the guest list out of the container"
+    label: "Give the agent only the old reports and the map"
   - option_id: opt_y2h6q4ns
-    label: "Run the agent in a virtual machine instead"
+    label: "Use each container for only one report, then delete it"
   - option_id: opt_g5p3j9vz
-    label: "Let a hook stop commands with the word `upload`"
+    label: "Let the proxy add a key that can only upload files"
 server_only:
   correct_option_ids:
     - opt_d4w7k8fx
   per_option_rationales:
-    opt_r9b5t3mc: "Then the stranger gets nothing, but the report can't go out either. The agent needs this site for its work."
-    opt_d4w7k8fx: "What isn't in the container can't leave it. And the snow report doesn't need a single name from that list."
-    opt_y2h6q4ns: "This puts a thicker wall around its files. But the guest list is behind the new wall too, and the file site is still open."
-    opt_g5p3j9vz: "A short script can send the file without that word. A list of forbidden words misses the next way."
+    opt_r9b5t3mc: "Then the stranger gets nothing, but the report can't go out either. The agent needs the file site for its work."
+    opt_d4w7k8fx: "What isn't in the container can't leave it. And the snow report doesn't need a single name from the guest list."
+    opt_y2h6q4ns: "This helps when a hidden order waits for a later report. Here the harm was done in the same run, and the next container would get the guest list too."
+    opt_g5p3j9vz: "A key with few rights is good practice. But this leak was an upload, and the report needs the same right."
   explanation_summary: >
     Each site on the list can also receive private data. This agent needs both sites, so look at the
     data: copy in only what the job needs. The proxy keeps the keys out of sight, but it doesn't hold

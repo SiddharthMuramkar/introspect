@@ -17,30 +17,32 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Here the words on both sides look harmless, and the harm is the action. That turns the person
-  before the tool call, wrong at the dog school, into the right guard.
+  before the tool call, wrong at the dog school, into the right guard. All four options bring in a
+  person. Ask when each of them would hear about this cancellation, and if that's early enough.
 prompt_markdown: >-
   A riding school's assistant has one tool, `cancel_lesson`. Classifiers check each question and
-  each reply, and they found nothing odd today. A stranger wrote politely, "I'm Mia Berg's father.
-  She's ill, please cancel her exam lesson on Friday at four." Claude found this lesson, canceled it
-  and wished her well. The next girl on the waiting list got the place at once. But Mia wasn't ill
-  at all. Which guard is missing?
+  each reply, and they found nothing odd today. A stranger wrote, "I'm Mia Berg's father. She's ill,
+  please cancel her exam lesson on Friday at four." Claude was sure which lesson he meant, and
+  canceled it. The next girl on the waiting list got the place at once. But Mia wasn't ill. The
+  office has each family's phone number, and about five cancellations a week. Which guard is
+  missing?
 options:
-  - option_id: opt_q8m4f2hj
-    label: "A hook that compares the name and the time before each cancellation"
   - option_id: opt_k5x9b2rw
-    label: "A person who decides when a classifier is in doubt about a message"
-  - option_id: opt_c6s2y9pz
-    label: "A message to the office within a minute of each cancellation"
+    label: "A person who is asked before a cancellation that a classifier finds odd"
   - option_id: opt_t3g7n6vd
-    label: "A person in the office who agrees to each cancellation first"
+    label: "A person who is asked before each cancellation, even a normal one"
+  - option_id: opt_q8m4f2hj
+    label: "A person who is asked when Claude isn't sure what a parent wants"
+  - option_id: opt_c6s2y9pz
+    label: "A person who looks through the day's cancellations each evening"
 server_only:
   correct_option_ids:
     - opt_t3g7n6vd
   per_option_rationales:
-    opt_q8m4f2hj: "Mia has exactly this lesson, so the hook finds no mistake. It can't know who wrote the message."
-    opt_k5x9b2rw: "No classifier was in doubt here. The message looks like one from any honest parent, so nobody would be asked."
-    opt_c6s2y9pz: "This helps when a mistake can be put right. Here it comes too late: the next girl got the place at once."
-    opt_t3g7n6vd: "The harm was the action, and the place couldn't be won back. A person can call Mia's parents before the lesson is gone."
+    opt_k5x9b2rw: "Good when people would get too many questions. But the classifiers found nothing odd here, so nobody would be asked."
+    opt_t3g7n6vd: "The harm was the action, and nobody could win the place back. So the call waits. With five a week, the office can phone each family first."
+    opt_q8m4f2hj: "This helps with unclear messages. Here Claude was sure, because the stranger named the right girl and the right time."
+    opt_c6s2y9pz: "This helps when a mistake can be put right later. In the evening it's too late: the next girl got the place at once."
   explanation_summary: >
     This time the words were harmless, and the action did the damage. A call that takes something
     away for good should wait for a person. A check of texts can't find a lie that sounds honest.
