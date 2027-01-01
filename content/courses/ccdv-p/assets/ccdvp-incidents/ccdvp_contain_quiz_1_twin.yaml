@@ -47,8 +47,8 @@ server_only:
     opt_c5p9m3hd: "Then the staff answer the phone all evening, although a tested model is ready. A smaller move is enough."
   explanation_summary: >-
     One fact decides: the calls fail with a 529, whichever prompt they use. So the release was just a
-    coincidence. If the calls worked and just one tool gave wrong results, you would switch that
-    feature off.
+    coincidence. If the calls worked, no release came just before and one tool gave wrong results,
+    you would switch that feature off.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/errors#http-errors"

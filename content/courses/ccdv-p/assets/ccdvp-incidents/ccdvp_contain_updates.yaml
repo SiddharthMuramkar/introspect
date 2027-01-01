@@ -15,10 +15,11 @@ source_refs:
 tutor_notes: >
   Three decisions in one incident with invented numbers. 1: say what is wrong, since when, what to do
   meanwhile and when you write again, and leave the guess about the prompt out. 2: two public texts
-  are the same. The call inside the company makes the difference: a number, a deadline and a wish,
-  not a theory. 3: a finished deploy isn't "Resolved", and a full report isn't needed for it. The
-  fault was an old timetable file, not the prompt, so the guess in decision 1 was wrong. One island
-  has its own file, and just a test of all nine finds that. Don't tell this before decision 3.
+  are the same. The call inside the company makes the difference: how many people wait and what the
+  team needs, not a theory. 3: a finished deploy isn't "Resolved", and a full report isn't needed
+  for it. The fault was an old timetable file, not the prompt, so the guess in decision 1 was wrong.
+  One island has its own file, and just a test of all nine finds that. Don't tell this before
+  decision 3.
 stages:
   - stage_id: stage_first_message
     beat_id: beat_4_tell_people

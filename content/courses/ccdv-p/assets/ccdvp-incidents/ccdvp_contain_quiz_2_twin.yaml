@@ -45,7 +45,7 @@ server_only:
   per_option_rationales:
     opt_v5m9c2wk: "The prompt is what changed just before, and the old one gets 94 right. It comes back alone, so the new prices stay."
     opt_t8q4j7rb: "The second model gets 60 right with the new prompt. So the model isn't the fault, and the wrong months go on."
-    opt_h1n6y3xf: "The months are right again. But the release of 9:00 is gone too, and the chat names last year's prices."
+    opt_h1n6y3xf: "The months are right again. But the release of 9:00 is gone too, and the chat names the old prices."
     opt_p7g2z9ds: "The staff would name the right months, but customers would wait for them. The old prompt is back in a minute, and it gets 94 of 100 right."
   explanation_summary: >-
     One fact decides: here, your own release came ten minutes before. So you have something to bring
