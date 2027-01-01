@@ -15,13 +15,14 @@ source_refs:
     ref_value: "platform/reduce-latency"
     scope_constraint: standard
 tutor_notes: >
-  Ask what the driver sees at the moment when the first words arrive. Then count: 482 and 479 of 500 are
-  both about 96 of 100.
+  Ask what a driver sees while Claude writes, and which wait the drivers complain about. Then count:
+  478 of 500 is about 96 of 100, and 496 of 500 is about 99 of 100.
 prompt_markdown: >-
-  At a taxi company, Claude writes a list of pickups for each driver. Your code waits for the whole list,
-  checks it and then shows it on the driver's phone. In a pilot with 500 lists, 482 started to arrive
-  within 2 seconds, and 479 were complete within 12 seconds. The company wants a promise about the wait
-  that its drivers notice. Which line can you sign?
+  At a taxi company, Claude writes a list of pickups for each driver. Your app shows each word on the
+  driver's phone as soon as it arrives. Drivers complain when the screen stays empty, and a long list
+  bothers nobody. In a pilot with 500 lists, 478 started to arrive within 2 seconds, and 496 were
+  complete within 12 seconds. The company wants a promise about the wait that its drivers complain
+  about. Which line can you sign?
 options:
   - option_id: opt_t2m7c5v9
     label: "95 of 100 lists start to arrive within 2 seconds"
@@ -33,22 +34,23 @@ options:
     label: "99 of 100 lists start to arrive within 2 seconds"
 server_only:
   correct_option_ids:
-    - opt_g5w9k2d7
+    - opt_t2m7c5v9
   per_option_rationales:
     opt_t2m7c5v9: >
-      The pilot kept this line, but no driver notices it. The phone shows nothing until the list is
-      complete and checked.
+      The screen stays empty until the first words arrive, and this line times exactly that. 478 of 500
+      is about 96 of 100, so the pilot kept it.
     opt_n8h4x6q3: >
-      This is the right wait, but 479 of 500 is only about 96 of 100. You would break this line in the
-      first month.
+      The pilot kept this line, and 99 of 100 sounds strong. But it times the last word. The screen could
+      stay empty for 11 seconds, and the promise would be kept.
     opt_g5w9k2d7: >
-      Drivers wait for the complete list, so that's the time to promise. 479 of 500 is about 96 of 100,
-      so the pilot kept this line.
+      The pilot kept this line easily. But it doesn't say how long the screen may stay empty, and that's
+      what drivers complain about.
     opt_r3b6z8p4: >
-      482 of 500 is only about 96 of 100. And drivers don't see when a list starts to arrive.
+      This is the right wait, but 478 of 500 is only about 96 of 100. You would soon break this line.
   explanation_summary: >
-    First ask which moment people wait for. A visitor who reads along waits for the first words. Here,
-    the code needs the whole list, so the last word counts. Then take a share that the pilot reached.
+    First ask which moment people wait for. Here, drivers read along, so the first words end the wait.
+    When your code or a person needs the whole text before they can go on, the last word counts. Then
+    take a share that the pilot reached.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/develop-tests"
