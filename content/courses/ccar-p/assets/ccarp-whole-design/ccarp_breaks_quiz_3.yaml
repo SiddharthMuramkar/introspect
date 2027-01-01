@@ -1,0 +1,56 @@
+asset_id: ccarp_breaks_quiz_3
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: concept_check
+title: "Quiz 3: The sailmaker's new account"
+check_id: chk_ccarp_breaks_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_trusts_too_much
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - ref_type: section_key
+    ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Splitting the reader from the writer is a good design, but here the lie fits into the fixed fields. Ask
+  what proves that the email comes from the sailmaker.
+prompt_markdown: >-
+  A boatyard's agent reads the emails of its suppliers. When a supplier writes that it has a new bank
+  account, the agent puts the new number into the payment list. The office pays all bills with this
+  list. One day, a stranger pretends to be the sailmaker and sends his own account number. The money
+  for the next sails goes to him. Which change closes the gap?
+options:
+  - option_id: opt_d6r9v3m8
+    label: "The code checks that each new account number really exists"
+  - option_id: opt_k2x7h5t4
+    label: "One agent reads the emails and passes on two fixed fields, another one changes the list"
+  - option_id: opt_y8b4n6w3
+    label: "Suppliers change their account number on a page with a sign-in, not by email"
+  - option_id: opt_s5q3c9z2
+    label: "The system prompt says: take a new number only from the real supplier"
+server_only:
+  correct_option_ids:
+    - opt_y8b4n6w3
+  per_option_rationales:
+    opt_d6r9v3m8: >
+      The stranger's account exists too. This check finds typing mistakes, not an account that belongs
+      to somebody else.
+    opt_k2x7h5t4: >
+      Fixed fields stop an order that doesn't fit into them. But this lie fits: a supplier's name and
+      a real account number. The second agent believes both.
+    opt_y8b4n6w3: >
+      The sign-in proves who wants the change. An email can carry any name, so it can't change the
+      list any more.
+    opt_s5q3c9z2: >
+      Claude sees a name in an email. It can't see who wrote it, and anyone can write the sailmaker's
+      name.
+  explanation_summary: >
+    Ask what proves who is asking. In this email, nothing does. So the change has to come in another
+    way, one that proves who wants it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/hosting#auth-and-secrets"
+      scope_constraint: standard

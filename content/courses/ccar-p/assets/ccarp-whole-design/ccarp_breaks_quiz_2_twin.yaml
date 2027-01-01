@@ -1,0 +1,56 @@
+asset_id: ccarp_breaks_quiz_2_twin
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: concept_check
+title: "Twin 2: The first week of snow"
+check_id: chk_ccarp_breaks_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_first_to_overflow
+twin_of_asset_id: ccarp_breaks_quiz_2
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Same method as in the laundry question, but other numbers: now the input tokens overflow, so the
+  cache is the right fix, and the queue helps a part that has room.
+prompt_markdown: >-
+  A ski school's assistant answers guests and books lessons. In the first week of snow, five times as
+  many will write. In the busiest minute today, Claude gets 100 of 1,000 requests and 0.5 of 2 million
+  input tokens, and the booking system gets 15 of 100 calls. The app server uses 1 of 8 GB of memory.
+  Most input tokens are the school's fixed rules, and half of the booking calls can wait. What does
+  the design need before the snow?
+options:
+  - option_id: opt_n8k5w3c6
+    label: "A queue for the booking calls that can wait"
+  - option_id: opt_t4m9x2r7
+    label: "A cache for the fixed rules that Claude reads each time"
+  - option_id: opt_b7d3q6z5
+    label: "A higher limit at Anthropic for the requests per minute"
+  - option_id: opt_v2j8h4p9
+    label: "A second app server"
+server_only:
+  correct_option_ids:
+    - opt_t4m9x2r7
+  per_option_rationales:
+    opt_n8k5w3c6: >
+      Five times 15 is 75 calls, and the booking system takes 100. There is room.
+    opt_t4m9x2r7: >
+      Five times 0.5 is 2.5 million, and the limit is 2 million. By default, tokens that Claude reads
+      from the cache don't count toward this limit, and most of the tokens here are the same rules.
+    opt_b7d3q6z5: >
+      Five times 100 is 500 requests, and the limit is 1,000. The requests fit, but what is inside
+      them doesn't.
+    opt_v2j8h4p9: >
+      Five times 1 is 5 GB, and the server has 8 GB. There is room.
+  explanation_summary: >
+    Each part has its own limit in its own unit. Here the requests fit, and the input tokens don't. So
+    the fix is the one that lowers the tokens that count.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#rate-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#cache-aware-itpm"
+      scope_constraint: standard

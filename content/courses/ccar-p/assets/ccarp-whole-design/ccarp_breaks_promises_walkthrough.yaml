@@ -1,0 +1,144 @@
+asset_id: ccarp_breaks_promises_walkthrough
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: scenario_walkthrough
+title: "A travel desk's plan on paper"
+subtitle: "Make three decisions about the plan before anyone writes code."
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - { ref_type: section_key, ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "anthropic-research/managed-agents#decouple-the-brain-from-the-hands", scope_constraint: standard }
+tutor_notes: >
+  Decision 1: the price list is filled twice a day, so the one-hour promise breaks in Prices. Writing
+  only repeats the number. An offer above the budget can't go out, because code adds up the prices
+  itself and colleagues change only the text. Decision 2: three parts know the order of the values in
+  one line: Reading, Prices and the budget check in Writing. Decision 3: nobody knows yet what the
+  colleagues correct. They are the first who notice a mistake. Travelers see the offer after the
+  correction, so their stars say nothing about Claude's mistakes. If the learner is stuck, ask what
+  each part gets, what it passes on and who sees it. Don't name the part or the missing piece before
+  the learner has chosen.
+stages:
+  - stage_id: stage_broken_promise
+    beat_id: beat_1_follow_to_the_end
+    title: "Decision 1: Which promise breaks?"
+    context_note: "The plan makes four promises: an answer by the next working day, no price older than one hour, no offer above the budget, and a person who reads each offer."
+    prompt_markdown: >
+      The desk books trips for a company's staff. **Reading:** in office hours, Claude takes the city, the
+      dates and the budget out of an email. **Prices:** code looks up the prices in a list, which is
+      filled at 6 a.m. and at 1 p.m. **Writing:** Claude writes the offer. Code adds up the prices itself
+      and stops the offer if they are above the budget. **Sending:** within half an hour, a colleague
+      reads the offer, corrects its text if needed and sends it. Which promise breaks, and in which
+      part?
+    choices:
+      - choice_id: next_day_sending
+        label: "The answer by the next working day, in Reading"
+        consequence_markdown: >
+          An email from Friday night waits until Monday morning. But Monday is the next working day, so
+          this promise holds. It feels slow, and yet the plan never promised more.
+        tradeoff_note: "You would speed up a part that is fast enough for its promise."
+        risk_level: medium
+        next_stage_id: stage_tied_part
+      - choice_id: old_price_writing
+        label: "The price of the last hour, in Writing"
+        consequence_markdown: >
+          The offer does show an old price. But Writing only repeats the number that it gets, and a
+          better prompt gets the same old number. The mistake starts one part earlier.
+        tradeoff_note: "You would repair the place where the mistake shows, not the place where it starts."
+        risk_level: medium
+        next_stage_id: stage_tied_part
+      - choice_id: old_price_list
+        label: "The price of the last hour, in Prices"
+        consequence_markdown: >
+          At 11 a.m., the list is five hours old. Each later part does its job well and passes the old
+          price on. So the repair belongs here: ask for the price when the offer is written. Then it's
+          about half an hour old when the offer goes out.
+        tradeoff_note: "A live price means one more call for each offer."
+        risk_level: low
+        next_stage_id: stage_tied_part
+      - choice_id: budget_writing
+        label: "The offer within the budget, in Writing"
+        consequence_markdown: >
+          Claude can add up wrong, so this is a good place to look. But code adds up the prices itself and
+          stops the offer, and the colleague changes only the text. This promise has a part that keeps
+          it.
+        tradeoff_note: "A second check here costs work and keeps nothing that isn't kept already."
+        risk_level: medium
+        next_stage_id: stage_tied_part
+
+  - stage_id: stage_tied_part
+    beat_id: beat_1_follow_to_the_end
+    title: "Decision 2: Which part can't change alone?"
+    context_note: "Prices now asks for live prices. Next, the team looks at what each part passes on."
+    prompt_markdown: >
+      Reading passes on one line: `Lyon; 3 May; 2 nights; 400`. Each part that needs a
+      value takes it by its place in the line. Prices passes on values with names, such as `{"train": 89, "hotel": 240}`. Writing passes on the text of the offer, and
+      a colleague reads it. Which part can't change its output without work in two others?
+    choices:
+      - choice_id: tied_reading
+        label: "Reading"
+        consequence_markdown: >
+          Put a request number first, as in `118; Lyon; 3 May; 2 nights; 400`. Then Prices looks for a city
+          called 118, and the budget check reads "2 nights". Three parts know the order of this one
+          line. If the values had names, a new value would disturb nobody.
+        tradeoff_note: "Names cost some work once, in all three parts."
+        risk_level: low
+        next_stage_id: stage_same_mistake
+      - choice_id: tied_prices
+        label: "Prices"
+        consequence_markdown: >
+          Only Writing uses these prices, and it finds them by name. Prices can add a value or change to
+          another price service, and Writing doesn't notice.
+        tradeoff_note: "Much can go on inside a part, and it can still be easy to change."
+        risk_level: medium
+        next_stage_id: stage_same_mistake
+      - choice_id: tied_writing
+        label: "Writing"
+        consequence_markdown: >
+          The next one in line is a person. A colleague understands the offer when its parts come in
+          another order. No code depends on the exact text.
+        tradeoff_note: "This would change on the day when code reads the offer too."
+        risk_level: medium
+        next_stage_id: stage_same_mistake
+
+  - stage_id: stage_same_mistake
+    beat_id: beat_1_follow_to_the_end
+    title: "Decision 3: One offer in five"
+    context_note: "The app is live. Colleagues correct the text of about one offer in five before they send it."
+    prompt_markdown: >
+      The desk saves each offer that goes out. After two months, colleagues still correct about one in
+      five. The team wants to change the prompt so that Claude makes fewer mistakes. What does the plan
+      lack?
+    choices:
+      - choice_id: save_both_versions
+        label: "Claude's offer, saved beside the corrected one"
+        consequence_markdown: >
+          A colleague is the first who notices a mistake, and now the team sees what was changed. Perhaps
+          many offers lacked the total price. Common corrections become test cases, and the next prompt
+          has to pass them. Without this, a correction helps one traveler and is lost.
+        tradeoff_note: "Somebody has to read these pairs, for example once a week."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: traveler_stars
+        label: "Stars from the travelers, for each offer"
+        consequence_markdown: >
+          Travelers see the offer after the correction. They give five stars to an offer whose mistake a
+          colleague has removed. The stars praise the colleague, and Claude's mistake stays hidden.
+        tradeoff_note: "Stars tell more when nobody stands between Claude and the traveler."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: second_call
+        label: "A second Claude call that checks each offer"
+        consequence_markdown: >
+          It may catch some mistakes. But it doesn't know what the colleagues correct, and nothing that
+          they correct reaches the next version of the prompt.
+        tradeoff_note: "Each offer costs one more call, and the team learns nothing new."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: correction_chart
+        label: "A chart with the number of corrected offers"
+        consequence_markdown: >
+          The chart says one in five, and the team knows that already. It doesn't say what was wrong in
+          these offers, so nobody knows what to change in the prompt.
+        tradeoff_note: "A number is easy to collect, but it doesn't explain itself."
+        risk_level: medium
+        next_stage_id: null

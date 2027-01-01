@@ -1,0 +1,55 @@
+asset_id: ccarp_breaks_quiz_1_twin
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: concept_check
+title: "Twin 1: The chat with no reader"
+check_id: chk_ccarp_breaks_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_follow_to_the_end
+twin_of_asset_id: ccarp_breaks_quiz_1
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - ref_type: section_key
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is different from the library's case: nobody stands between Claude and the
+  customer. That makes the customer the first one who can notice a mistake.
+prompt_markdown: >-
+  A coffee roaster's assistant answers customers in a chat. Its answers go out at once, and no
+  employee reads them. The shop saves each chat, about 4,000 a week. The team wants to know what
+  Claude gets wrong, so that the next version gets better. What should the design add?
+options:
+  - option_id: opt_q4n7r2x8
+    label: "A note of each answer that an employee corrected"
+  - option_id: opt_c8k3v6t5
+    label: "A line in the prompt that tells Claude to mark its wrong answers"
+  - option_id: opt_j2w9m4b7
+    label: "A button with which customers report a wrong answer"
+  - option_id: opt_f5d6z3h9
+    label: "A chart with the number of wrong answers, week by week"
+server_only:
+  correct_option_ids:
+    - opt_j2w9m4b7
+  per_option_rationales:
+    opt_q4n7r2x8: >
+      No employee reads these answers, so nobody corrects one. This list would stay empty.
+    opt_c8k3v6t5: >
+      Claude writes what looks right to it. A mistake that it doesn't notice gets no mark.
+    opt_j2w9m4b7: >
+      The customer is the only person who reads the answer and can notice that it's wrong. Each report
+      brings one real case back. Few customers will click it, so somebody should also read some chats
+      each week.
+    opt_f5d6z3h9: >
+      Before you can count wrong answers, somebody has to notice them. That is what's missing here. And
+      a number doesn't say what was wrong.
+  explanation_summary: >
+    Look for the place where somebody notices the mistake. With no employee in between, that is the
+    customer. So give customers a way to tell you, and turn their reports into test cases.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understanding-of-agents"
+      scope_constraint: standard

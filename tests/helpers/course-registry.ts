@@ -167,7 +167,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 2
   'ccarp-pick-where-claude-runs',
   // Position 3
-  // #find-what-breaks-first# 'ccarp-find-what-breaks-first',
+  'ccarp-find-what-breaks-first',
   // Position 4
   // #pay-for-what-helps# 'ccarp-pay-for-what-helps',
   // END Topic 7: ccarp-whole-design
