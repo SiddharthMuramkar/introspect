@@ -1,0 +1,103 @@
+asset_id: ccdvp_contain_first_move
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: what_if_lab
+title: "The wrong harbor: which move comes first?"
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  One case, four facts, four moves, and a plan that gives the order. Opening: B (go back) is best,
+  and the release sentence decides. Round 1 (to A) needs the release, round 2 is the trick (nobody
+  knows the cause, and nothing changes), round 3 (to C) the tool, round 4 (to D) the 529. Don't name
+  the deciding sentence or the fact to switch before the Learner has tried. If a 529 and a fresh
+  release come together, the other model comes first and going back comes right after it, because
+  the other model would use the new prompt too.
+lab:
+  form: change_a_fact
+  first_task: "The ferry chat sends passengers to the wrong harbor. Which move comes first? Click the sentence that decides."
+  sentences:
+    - id: plan
+      text: "The team's plan, in this order: HTTP 529? Another model. Right after a release? Go back. One wrong tool? Switch its feature off. Nothing fits? Staff take over."
+      reply: "This is the order of the questions. It doesn't say which one gets a yes today."
+    - id: calls
+      text: "Calls to the main model work."
+      other: "All calls to the main model end with HTTP 529."
+      reply: "True, and it rules out D. But three other moves are still open."
+    - id: release
+      text: "The first wrong harbor came five minutes after your last release."
+      other: "The first wrong harbor came nine days after your last release."
+      decides: true
+      reply: "The trouble began right after your own change. This is the first question of the plan that gets a yes. The old version is saved, and going back takes a minute."
+    - id: tool
+      text: "Only the harbor search gives wrong results."
+      other: "The harbor search, the prices and the ferry times are all wrong."
+      reply: "True, but the plan asks about the release first. If going back helps, the harbor search works again, and you don't have to switch anything off."
+    - id: cause
+      text: "One developer is sure that he knows the cause."
+      other: "Nobody knows the cause."
+      reply: "He may be right. But look at the plan: none of its questions asks for the cause."
+  answers:
+    - id: switch_off
+      text: "Switch the harbor search off, and say so in the chat"
+      fits: "The model answers, no release came just before, and one tool is wrong."
+    - id: go_back
+      text: "Go back to the version before the last release"
+      fits: "The model answers, and the trouble began right after a release."
+    - id: staff
+      text: "Let the staff take all bookings"
+      fits: "The model answers, no release came just before, and more than one thing is wrong."
+    - id: other_model
+      text: "Send the calls to another model that you have tested"
+      fits: "The main model answers with HTTP 529. The plan asks this first."
+  results:
+    - when: { calls: other, release: start }
+      best: other_model
+      why: "A busy model answers nobody, so this comes first. But go back to the old version right after it. The new release is still live, and the other model works with it too."
+    - when: { calls: other, release: other }
+      best: other_model
+      why: "A busy model answers nobody, so this comes first. Your own code has to do it: the API's own fallback setting runs only after a refusal. Then go on with the plan, because the harbors are still wrong."
+    - when: { calls: start, release: start }
+      best: go_back
+      why: "The trouble began right after your release, and you can go back in a minute. If that doesn't help, you can undo it and ask the next question of the plan."
+    - when: { calls: start, release: other, tool: start }
+      best: switch_off
+      why: "No release came just before, so there is nothing new to take back. One tool is wrong. The chat says that it can't name the harbor now, and it still sells tickets."
+    - when: { calls: start, release: other, tool: other }
+      best: staff
+      why: "No release came just before, and too much is wrong to switch off one thing. The staff are slower and cost more, but each passenger gets a true answer. Later, you can hand the work back."
+  rounds:
+    - type: switch
+      task: "Change one fact so that A becomes the best move."
+      target: switch_off
+      replies:
+        calls: "Now the main model answers nobody. The plan asks this first, so D becomes the best move."
+        release: "Now no release fits. One tool is wrong, so A is best: switch off this one feature, and the rest of the chat goes on."
+        tool: "Now more is wrong, but it still began right after your release. The plan asks that first, so B stays the best move."
+        cause: "Now nobody knows the cause. Going back still stops the harm, so B stays the best move."
+    - type: trick
+      task: "Now nobody knows the cause anymore. Which move is best now?"
+      switches: cause
+      reply: "The same one as before: A. The plan asks what is wrong and when it began. You can look for the cause later, when nobody is at the wrong harbor anymore."
+    - type: switch
+      task: "Change one fact so that C becomes the best move."
+      target: staff
+      replies:
+        calls: "Now the main model answers nobody. The plan asks this first, so D becomes the best move."
+        release: "Now it began right after your release again, so B becomes the best move."
+        tool: "Now three things are wrong, and no release fits. Without one single feature to switch off, C is best."
+        cause: "The developer is sure again. But still just one tool is wrong, so A stays the best move."
+    - type: switch
+      task: "Change one fact so that D becomes the best move."
+      target: other_model
+      replies:
+        calls: "Now the main model answers nobody. The plan asks this first, so D is best. Your own code has to make this switch."
+        release: "Now it began right after your release again, so B becomes the best move."
+        tool: "Now just the harbor search is wrong again, so A becomes the best move."
+        cause: "The developer is sure again. But three things are still wrong, so C stays the best move."
+  free_task: "Now switch any fact you like."

@@ -1,0 +1,53 @@
+asset_id: ccdvp_contain_quiz_3_twin
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Twin 3: Opening Hours at the Pool"
+check_id: chk_ccdvp_contain_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_tell_people
+twin_of_asset_id: ccdvp_contain_quiz_3
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: this time, the chat was tested after the change, and the live chats are right
+  too. So "right again" is a fact now. The cause is still a guess.
+prompt_markdown: >-
+  A swimming pool's chat gave wrong opening hours. This is the team's log. It's 13:30. Which message
+  do you publish?
+code_language: text
+code_snippet: |
+  12:00   first wrong opening hour in the traces
+  12:40   first complaint
+  13:00   the old list of hours is live again
+  13:10   40 test questions about opening hours: all right
+  13:20   a developer thinks that the holiday list was the fault
+  13:25   the live chats since 13:00: all opening hours right
+options:
+  - option_id: opt_b3w9k5xr
+    label: "We've put the old list back, and we're testing it. Please don't use the chat until our next message at 14:00."
+  - option_id: opt_q8n2f7cj
+    label: "Our chat is right again. The holiday list was the fault, and it caused wrong hours between 12:00 and 13:00."
+  - option_id: opt_y4v6h1tm
+    label: "Our chat is right again. If you asked between 12:00 and 13:00, please check the opening hours once more."
+  - option_id: opt_d7z5s9gp
+    label: "We're still looking for the cause. Until we have found and repaired it, please don't use the chat."
+server_only:
+  correct_option_ids:
+    - opt_y4v6h1tm
+  per_option_rationales:
+    opt_b3w9k5xr: "The tests are done: 40 questions and all live chats since 13:00 were right. This message keeps people away from a chat that works."
+    opt_q8n2f7cj: "The first sentence is true. But the holiday list is what one developer thinks, and nobody has checked it."
+    opt_y4v6h1tm: "You have checked that the chat is right again. And people who got a wrong hour at noon learn what to do."
+    opt_d7z5s9gp: "You can look for the cause while people use the chat. It gives the right hours again, and that is what they need."
+  explanation_summary: >-
+    One fact decides: somebody tested the chat after the change. So "right again" is no longer a hope.
+    Without the tests, you would say that you're still checking. The cause can come later, when you
+    know it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+      scope_constraint: standard

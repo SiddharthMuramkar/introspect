@@ -1,0 +1,52 @@
+asset_id: ccdvp_contain_quiz_1
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Quiz 1: The Day Before Mother's Day"
+check_id: chk_ccdvp_contain_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_smallest_undoable_move
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >-
+  The calls work, and the wrong days began five minutes after the new prompt. So going back stops
+  the harm in a minute, and nobody has to know the cause for that. Let the Learner say what each
+  move would change for a customer in the next ten minutes.
+prompt_markdown: >-
+  It's the day before Mother's Day. A flower shop's chat promises delivery days that the shop can't
+  keep. Here is what you know at 9:50. What do you do first?
+code_language: text
+code_snippet: |
+  09:15   a new prompt goes live, yesterday's prompt is saved
+  09:20   first wrong delivery day
+  09:40   all calls end with HTTP 200
+  09:45   the release list shows nothing else this week
+  09:50   nobody can say why the days are wrong
+options:
+  - option_id: opt_q3v8n5kw
+    label: "Save a few bad chats, and send calls to your second model"
+  - option_id: opt_b7x2r9mt
+    label: "Save a few bad chats, and search the new prompt for the faulty line"
+  - option_id: opt_z4h6c1pj
+    label: "Save a few bad chats, and bring yesterday's saved prompt back"
+  - option_id: opt_g8d5w3fy
+    label: "Save a few bad chats, and close the chat until the cause is known"
+server_only:
+  correct_option_ids:
+    - opt_z4h6c1pj
+  per_option_rationales:
+    opt_q3v8n5kw: "The main model answers every call. The second model would get the same new prompt, so the wrong days would probably go on."
+    opt_b7x2r9mt: "You need this search later. But while you read the prompt, the shop makes promises that it can't keep."
+    opt_z4h6c1pj: "The trouble began five minutes after the new prompt. Going back takes a minute, and you can undo it. You don't have to know the cause for that."
+    opt_g8d5w3fy: "This stops the wrong days, but all the other help too, on the busiest day of the year. And nobody knows how long the search takes. A smaller move is ready."
+  explanation_summary: >-
+    First save a few bad runs. Then make the smallest move that stops the harm and can be undone.
+    Here, the start time points to your own release, so the old prompt comes back first. The search
+    for the cause starts after that.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/errors#http-errors"
+      scope_constraint: standard

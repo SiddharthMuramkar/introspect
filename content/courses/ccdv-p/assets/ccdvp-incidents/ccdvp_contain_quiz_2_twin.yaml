@@ -1,0 +1,56 @@
+asset_id: ccdvp_contain_quiz_2_twin
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Twin 2: Wrong Months for Tomatoes"
+check_id: chk_ccdvp_contain_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_roll_back_right_part
+twin_of_asset_id: ccdvp_contain_quiz_2
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: a new prompt went live ten minutes before the trouble. The invoice fix of 9:00
+  is good and has to stay, and the second model fails with the new prompt too.
+prompt_markdown: >-
+  A garden shop's chat tells customers when to plant. Since Tuesday afternoon, many months are
+  wrong. What do you do now?
+code_language: text
+code_snippet: |
+  Tuesday 9:00     release: invoices are no longer sent twice
+  Tuesday 13:50    release: new prompt
+  Tuesday 14:00    first wrong month
+  100 test questions, old prompt       94 right
+  100 test questions, new prompt       61 right
+  Second model, new prompt             60 right
+options:
+  - option_id: opt_v5m9c2wk
+    label: "Bring back just the prompt that was live on Tuesday noon"
+  - option_id: opt_t8q4j7rb
+    label: "Move the chat to the second model, and write to Anthropic"
+  - option_id: opt_h1n6y3xf
+    label: "Bring back the whole app as it was on Monday evening"
+  - option_id: opt_p7g2z9ds
+    label: "Leave the app as it is, because the model ID is the same"
+server_only:
+  correct_option_ids:
+    - opt_v5m9c2wk
+  per_option_rationales:
+    opt_v5m9c2wk: "The prompt is what changed just before, and the old one gets 94 right. It comes back alone, so the invoices stay correct."
+    opt_t8q4j7rb: "The second model gets 60 right with the new prompt. So the model isn't the fault, and the wrong months go on."
+    opt_h1n6y3xf: "The months are right again. But the release of 9:00 is gone too, and customers get two invoices."
+    opt_p7g2z9ds: "The model is the same, but the prompt isn't. While you wait, customers plant in the wrong month."
+  explanation_summary: >-
+    One fact decides: here, your own release came ten minutes before. So you have something to bring
+    back, and you take just this part. If nothing of yours had changed, no old version would help,
+    and another tested model would be the way out.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+      scope_constraint: standard

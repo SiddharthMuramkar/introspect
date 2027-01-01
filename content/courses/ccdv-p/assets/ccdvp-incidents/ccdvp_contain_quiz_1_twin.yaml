@@ -1,0 +1,55 @@
+asset_id: ccdvp_contain_quiz_1_twin
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Twin 1: Friday Evening at the Cinema"
+check_id: chk_ccdvp_contain_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_smallest_undoable_move
+twin_of_asset_id: ccdvp_contain_quiz_1
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the calls end with HTTP 529, with the old prompt too. So the release five
+  minutes before was chance, and the second model is the first move.
+prompt_markdown: >-
+  It's Friday evening, and a cinema's chat answers nobody. Here is what you know at 18:50. What do
+  you do first?
+code_language: text
+code_snippet: |
+  18:30   a new prompt goes live, yesterday's prompt is saved
+  18:35   all calls to the main model end with HTTP 529
+  18:40   a test call with yesterday's prompt: HTTP 529, too
+  18:45   a test call to your second model: HTTP 200
+  18:50   nobody can say how long this will last
+options:
+  - option_id: opt_n6k2t8rx
+    label: "Save a few failed calls, and bring yesterday's prompt back"
+  - option_id: opt_w1j7f4vb
+    label: "Save a few failed calls, and search the new prompt for the faulty line"
+  - option_id: opt_c5p9m3hd
+    label: "Save a few failed calls, and close the chat until the 529s stop"
+  - option_id: opt_s8y4q6gz
+    label: "Save a few failed calls, and send the chat to your second model"
+server_only:
+  correct_option_ids:
+    - opt_s8y4q6gz
+  per_option_rationales:
+    opt_n6k2t8rx: "It looks like your release, because the times are so close. But the old prompt gets a 529 too, so going back changes nothing."
+    opt_w1j7f4vb: "A 529 means that the API is overloaded. It isn't about a line in your prompt, and the test with the old prompt shows that."
+    opt_c5p9m3hd: "Then nobody gets an answer all evening, although a model that works is ready."
+    opt_s8y4q6gz: "The main model is overloaded, and the second one answers. Your own code makes this switch, and you can go back at any time."
+  explanation_summary: >-
+    One fact decides: the calls fail with a 529, whichever prompt they use. So the release was just a
+    coincidence. If the calls worked and the answers were wrong since the release, yesterday's prompt
+    would come back first.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/errors#http-errors"
+      scope_constraint: standard

@@ -1,0 +1,234 @@
+lesson_id: ccdvp-contain-and-roll-back
+topic_id: ccdvp-incidents
+title: "Incident response: triage, mitigation, targeted rollback and incident communication"
+learner_title: "Cut the harm first, then roll back safely"
+slug: ccdvp-contain-and-roll-back
+display_order: 2
+is_lab: false
+learning_goal: >
+  Size an incident in the first minutes, stop the harm with a small move that can be undone, bring
+  back the right part when going back can help, and tell people what is known until users are fine
+  again.
+summary: >
+  Covers three questions for the first minutes, the first move before the cause is known, what a
+  rollback can and can't repair, when to open again, and messages that help the people who read them.
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_contain_impact
+  - ccdvp_contain_first_move
+  - ccdvp_contain_rollback_lab
+  - ccdvp_contain_updates
+
+quiz_asset_ids:
+  - ccdvp_contain_quiz_1
+  - ccdvp_contain_quiz_2
+  - ccdvp_contain_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_size_the_impact
+    title: "Triage: kind of trouble, people hit, start time and last change"
+    target_concept: >
+      Triage sizes an incident before anybody repairs it. Ask if calls fail or succeed with bad
+      answers, who is hit and since when, and what changed just before. A 429 comes from limits of
+      your own organization: a rate limit, or the monthly spend cap. A 529 means that the API is
+      overloaded. A wrong answer comes back with HTTP 200, so an error chart stays flat. A green
+      status page says that Anthropic reports no problem with its service. It doesn't know your
+      prompt, your tools or your users.
+    exam_traps:
+      - "Calling it harmless because no call fails and the status page is green"
+      - "Counting from the first complaint instead of the first bad answer"
+      - "Blaming the model before looking at your own last change"
+      - "Mixing up a 429, which is your limit, and a 529, which is an overloaded API"
+    check_goal: >
+      Learner reads four facts about a ferry company's chat and picks the kind of trouble, how
+      urgent it is and the first place to look. Don't say what the green status page leaves out.
+    asset_ids:
+      - ccdvp_contain_impact
+    pinned_source_refs:
+      - "platform/errors#http-errors"
+    learner:
+      title: "Size the trouble in the first minutes"
+      explain: |
+        Your app is hurting users right now. That is an **incident**. Before you repair anything, take two minutes for three questions. The exam calls this **triage**.
+
+        1. **What kind of trouble is it?** Some calls fail. A 429 usually means that you reached one of your own limits. A 529 means that Claude's API is overloaded. Other calls succeed with a 200 and bring a wrong answer.
+        2. **Who is hit, and since when?** Look for the first bad answer, not for the first complaint.
+        3. **What changed just before?** Think of releases, tools and data.
+
+        The answers tell you how urgent it is and where to look first.
+      try_it: "Read the four facts about the ferry company's chat. Pick the line that sums them up and click **Check answer**."
+      opener: "It's 15:10 at the ferry company. Which of the four facts would you read first, and what does it tell you?"
+      starters:
+        - "How do I find the first bad answer in my traces?"
+        - "What else can a 429 mean?"
+        - "Who decides how urgent an incident is?"
+
+  - beat_id: beat_2_smallest_undoable_move
+    title: "Mitigation: a small move that can be undone, before the cause is known"
+    target_concept: >
+      A mitigation cuts the harm before the cause is known. The usual moves are going back to the
+      last version, another model, switching one feature off, and handing the work to people. A
+      team writes down the order before the incident. Save a few failing runs with their traces and
+      version numbers first, because the move can hide the fault. When a model is overloaded, your
+      own code has to switch to another one: the API's server-side fallback runs only after a
+      safety refusal. A wrong first move is no disaster as long as it can be undone.
+    exam_traps:
+      - "Looking for the root cause while users are still being hurt"
+      - "Changing the live app before saving a few failing runs"
+      - "Taking the biggest move when a smaller one stops the harm"
+      - "Expecting the API's own fallback setting to help with an overload"
+    check_goal: >
+      Learner finds the fact that decides the first move, then makes each of the other three moves
+      the best one. Don't name the deciding fact or the fact to switch.
+    asset_ids:
+      - ccdvp_contain_first_move
+    pinned_source_refs:
+      - "platform/errors#http-errors"
+    learner:
+      title: "Make a small move that you can undo"
+      explain: |
+        Now stop the harm. A move that cuts the harm before you know the cause is a **mitigation**.
+
+        There are four usual moves: go back to the last version, send the calls to another model, switch one feature off, or let people take over. Ask two questions about each one. How much of the harm does it stop? And can you undo it in a minute if it was wrong? Good teams write down the order of their moves on a quiet day.
+
+        One thing comes before any move. Save a few bad runs, with their traces and version numbers. After the move, the fault can be gone, and with it your chance to study it.
+      try_it: "Click the sentence that decides. Then follow each task and switch one fact at a time. Read why the best move changes or stays."
+      opener: "Go through the team's plan one question at a time. Which question gets the first yes today?"
+      starters:
+        - "What exactly should I save before I change anything?"
+        - "What if the first move doesn't help?"
+        - "Who is allowed to make such a move at night?"
+
+  - beat_id: beat_3_roll_back_right_part
+    title: "Targeted rollback, and the cases where going back changes nothing"
+    target_concept: >
+      A targeted rollback brings back only the part that changed: prompt, model ID, tool or
+      settings. Good fixes that went live in between stay. If one release changed a prompt and a
+      model together, both belong to the changed part, because they were tested as a pair. Going
+      back can't help when nothing of yours changed: the weights behind a model ID stay fixed, but
+      the systems that serve it can change, the API can be overloaded, or data from outside can
+      change. It can't bring back a retired model either, and requests to one get a 404. Then use another tested model or a simpler service, and contact
+      Anthropic. A finished deploy isn't recovery. Check the answers on the route that was hit
+      before all users come back.
+    exam_traps:
+      - "Bringing back the whole old version and losing a fix that had nothing to do with the fault"
+      - "Trying older prompts when no release of yours fits the start time"
+      - "Going back to a version that still names a retired model"
+      - "Opening again because the deploy is green"
+    check_goal: >
+      Learner finds the three rules that end four different incidents. Don't name the winning
+      settings, and don't say that only one setting per row matters.
+    asset_ids:
+      - ccdvp_contain_rollback_lab
+    pinned_source_refs:
+      - "platform/model-ids-and-versions#model-weights-versus-serving-infrastructure"
+      - "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+    learner:
+      title: "Find out what going back can repair"
+      explain: |
+        A live version has several parts: the prompt, the model ID, the tools and the settings (config). You can bring back the last full version, with everything in it. Or you can bring back just the part that changed, which is a **targeted rollback**. Which way is safer? Below, you can test both.
+
+        Sometimes the answers get worse, and your release list is empty. The model behind a model ID stays the same. But Anthropic's systems around it can change. A model can also be retired: then each call ends with a 404.
+
+        And when is an incident over? A finished deploy tells you that the files are live. It doesn't tell you what passengers read.
+      try_it: "Make a guess and click **Run**. Then change the three rules until all four incidents end well."
+      opener: "The ferry company had four bad days. Before you click Run: in which of them is there something to bring back?"
+      starters:
+        - "What if one release changed the prompt and the model together?"
+        - "How do I see that Anthropic's systems changed and not my app?"
+        - "How many test questions are enough before I open again?"
+
+  - beat_id: beat_4_tell_people
+    title: "Incident communication: what is known, what to do meanwhile, and the next message"
+    target_concept: >
+      People who hear nothing think that nobody is working on the incident. A useful message names
+      what is affected, since when, what users can do meanwhile and when the next message comes. It
+      never gives a guess as the cause. Inside the company, escalate when the harm grows faster than
+      the team can stop it, and say how many people are hit and what help you need. Write "Resolved"
+      after you have checked that users get good answers again, not when the deploy ends and not
+      weeks later with the full report.
+    exam_traps:
+      - "A polite message that doesn't say who is affected or what to do"
+      - "A guess about the cause in a public message"
+      - "Telling the company what you think instead of what you need"
+      - "Writing \"Resolved\" when the deploy is finished"
+    check_goal: >
+      Learner picks the first message, the message with a call for help, and the moment to write
+      "Resolved". Don't judge a text before they choose.
+    asset_ids:
+      - ccdvp_contain_updates
+    pinned_source_refs:
+      - "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+    learner:
+      title: "Tell people what you know"
+      explain: |
+        People who hear nothing think that nobody is working on the problem. So write early, and write again at fixed times. The exam calls this **incident communication**.
+
+        You write to two groups. Passengers have to decide something now: wait, phone, or walk to another harbor. Your own company has to decide too: who helps, and who pays for an extra boat? When the harm grows faster than your team can stop it, you **escalate**: you call in people who can do more than you.
+
+        Test each sentence before you send it. Do we know this, or do we think so? And what can the reader do with it?
+      try_it: "Make the three decisions below. Pick a text and click **Choose**. Then read what people at the harbor do next."
+      opener: "Imagine you're standing at the harbor with a ticket in your hand. What do you want to read first?"
+      starters:
+        - "How often should I write when there is nothing new?"
+        - "Which numbers does my boss need first?"
+        - "Can I say that Claude made the mistake?"
+
+checked_facts:
+  - id: own_limit_or_busy_api
+    wrong_belief: "A 429 and a 529 both mean that Claude is down, so there is nothing to do but wait."
+    fact: "A 429 comes from your own organization's limits, such as a rate limit or the monthly spend cap, while a 529 means that the API is overloaded, which can happen when traffic is high across all users."
+    sources:
+      - "platform/errors#http-errors"
+    official_url: "https://platform.claude.com/docs/en/api/errors#http-errors"
+    steps:
+      - beat_1_size_the_impact
+      - beat_2_smallest_undoable_move
+  - id: same_model_id_can_behave_differently
+    wrong_belief: "If the model ID is the same, worse answers must come from our own prompt."
+    fact: "The weights behind a model ID stay fixed, but the systems that serve the model can change, and Anthropic names such a change as the most likely cause when a stable model ID suddenly behaves differently."
+    sources:
+      - "platform/model-ids-and-versions#model-weights-versus-serving-infrastructure"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions#model-weights-versus-serving-infrastructure"
+    steps:
+      - beat_3_roll_back_right_part
+  - id: report_names_scope_and_dates
+    wrong_belief: "After an incident, \"we had some technical problems\" tells users enough."
+    fact: "Anthropic's report of April 23, 2026 names what was affected (Claude Code, the Agent SDK and Cowork, but not the API), the date of each of the three changes behind it, and the day when each one was reverted or fixed by itself."
+    sources:
+      - "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+    official_url: "https://www.anthropic.com/research/april-23-postmortem"
+    steps:
+      - beat_3_roll_back_right_part
+      - beat_4_tell_people

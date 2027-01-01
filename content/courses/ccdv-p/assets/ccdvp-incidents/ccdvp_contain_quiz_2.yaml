@@ -1,0 +1,52 @@
+asset_id: ccdvp_contain_quiz_2
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Quiz 2: Students in the Wrong Course"
+check_id: chk_ccdvp_contain_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_roll_back_right_part
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >-
+  Nothing of the school's own changed since last week, and the same questions with the same prompt
+  lose 37 of 200 right answers. So no older version can help. Let the Learner check, line by line,
+  what was different on the day when the 188 were measured.
+prompt_markdown: >-
+  A language school's chat puts new students into courses. Since Tuesday, many of them sit in the
+  wrong one. The team sends its 200 test questions again. What do you do now?
+code_language: text
+code_snippet: |
+  200 test questions       last week 188 right, today 151 right
+  Prompt                   last change five weeks ago
+  Model ID, tools, data    no change since spring
+  Second model, tested     184 right today, same prompt
+  HTTP errors              none
+options:
+  - option_id: opt_f2w7k9cs
+    label: "Bring back just the prompt that was live six weeks ago"
+  - option_id: opt_x6r3h8qn
+    label: "Move the chat to the second model, and write to Anthropic"
+  - option_id: opt_j9b5v1mt
+    label: "Bring back the whole app as it was before spring"
+  - option_id: opt_d4z8p6gy
+    label: "Leave the app as it is, because the model ID is the same"
+server_only:
+  correct_option_ids:
+    - opt_x6r3h8qn
+  per_option_rationales:
+    opt_f2w7k9cs: "Today's prompt is five weeks old, and last week it still got 188 right. So the prompt isn't what changed on Tuesday."
+    opt_x6r3h8qn: "Nothing of yours changed, so there is nothing to bring back. Probably something changed in the systems around the model. The second model gets 184 right today, and Anthropic needs your examples."
+    opt_j9b5v1mt: "All these parts were live last week, when 188 answers were right. An even older app loses good changes and doesn't touch the fault."
+    opt_d4z8p6gy: "The same ID means the same model. But the systems around it can change, and 37 more wrong answers in 200 questions put real students into the wrong course."
+  explanation_summary: >-
+    A rollback undoes a change of your own. Here, the prompt, the model ID, the tools and the data are
+    the same as last week, and the same questions get worse answers. So you move away from the fault,
+    with a model that you have tested, and send Anthropic a few bad examples.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/model-ids-and-versions#model-weights-versus-serving-infrastructure"
+      scope_constraint: standard

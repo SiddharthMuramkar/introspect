@@ -1,0 +1,123 @@
+asset_id: ccdvp_contain_updates
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Three Messages from the Ferry Company"
+subtitle: "Another Saturday, another fault. Decide what people read, and see what they do next."
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions in one incident with invented numbers. 1: say what is wrong, since when, what to do
+  meanwhile and when you write again, and leave the guess about the prompt out. 2: two public texts
+  are the same. The call inside the company makes the difference: a number, a deadline and a wish,
+  not a theory. 3: a finished deploy isn't "Resolved", and a full report isn't needed for it. The
+  fault was an old timetable file, not the prompt, so the guess in decision 1 was wrong. Don't tell
+  this before decision 3.
+stages:
+  - stage_id: stage_first_message
+    beat_id: beat_4_tell_people
+    title: "Decision 1: The first message, at 10:20"
+    prompt_markdown: >
+      Ten minutes ago, your team noticed that the chat names wrong departure times for the island
+      ferries. The first wrong answer was at 9:05. Mainland ferries are fine, and the website has the
+      right times. You have just gone back to last week's prompt. Nobody has tested the chat since
+      then. What do you publish?
+    choices:
+      - choice_id: polite
+        label: "\"We have technical problems with our chat. We're sorry, and we're working on it.\""
+        consequence_markdown: >
+          At the harbor, nobody knows if this is about them. Even passengers to the mainland phone, to
+          be sure. **The line is busy, and island passengers can't get through.**
+        tradeoff_note: "It's true and polite, but nobody can decide anything with it."
+        risk_level: medium
+        next_stage_id: stage_call_for_help
+      - choice_id: what_we_know
+        label: "\"Since 9:05, our chat has given wrong times for island ferries. The website is right. Next message at 10:50.\""
+        consequence_markdown: >
+          A family at the harbor opens the website and runs to the 10:30 ferry. Passengers to the
+          mainland see that they aren't affected, **so the phone line stays free**.
+        tradeoff_note: "It says what is wrong, since when, what to do now and when you write again."
+        risk_level: low
+        next_stage_id: stage_call_for_help
+      - choice_id: our_guess
+        label: "\"Our new AI prompt mixed up the times of island ferries. It's gone, and the chat is right again.\""
+        consequence_markdown: >
+          People trust the chat again, and eleven of them miss the 11:00 ferry. The times are still
+          wrong, because **the prompt wasn't the fault**. Your next message has to take this one back.
+        tradeoff_note: "You thought so, but you wrote it as if you knew it."
+        risk_level: high
+        next_stage_id: stage_call_for_help
+
+  - stage_id: stage_call_for_help
+    beat_id: beat_4_tell_people
+    title: "Decision 2: Still no cause, at 10:50"
+    prompt_markdown: >
+      Going back didn't help. So the chat no longer answers questions about times. The cause is still
+      open. 120 passengers have missed their ferry and wait at the harbor. Your team is two
+      developers. Who reads what now?
+    choices:
+      - choice_id: our_theory
+        label: "Passengers: \"The cause is still open. Next message at 11:20.\" Company: \"We think it's the timetable service.\""
+        consequence_markdown: >
+          Passengers know when to look again. But inside the company, **nobody reads that 120 people
+          are waiting**. Two colleagues study the timetable service, which is fine, and no boat comes.
+        tradeoff_note: "You told the company what you think, and not what you need."
+        risk_level: medium
+        next_stage_id: stage_resolved
+      - choice_id: no_news
+        label: "Passengers and company: nothing yet. You write to both of them as soon as you know the cause."
+        consequence_markdown: >
+          At 11:30, the head of the harbors hears about it from an angry passenger. People at the
+          harbor think that **nobody is working on it**, and the first ones ask for their money back.
+        tradeoff_note: "\"We don't know it yet\" is news too, if you say when you write again."
+        risk_level: high
+        next_stage_id: stage_resolved
+      - choice_id: our_need
+        label: "Passengers: \"The cause is still open. Next message at 11:20.\" Company: \"120 people are waiting. We need a boat.\""
+        consequence_markdown: >
+          The head of the harbors can't repair a chat, but she can send a boat. **It leaves at 11:40
+          with all 120.** Your two developers go on searching for the cause.
+        tradeoff_note: "To escalate well, say how many people are hit and what you need."
+        risk_level: low
+        next_stage_id: stage_resolved
+
+  - stage_id: stage_resolved
+    beat_id: beat_4_tell_people
+    title: "Decision 3: The word \"Resolved\", at 12:10"
+    prompt_markdown: >
+      A developer has found the cause: another team loaded an old timetable file at 9:00. Since 12:05,
+      the right file is live. The deploy finished without an error, and the chat answers questions
+      about times again. What do you publish?
+    choices:
+      - choice_id: watch_first
+        label: "\"The right times are live, and we're testing them. Please use the website until 12:40.\""
+        consequence_markdown: >
+          Your team asks the chat about all nine islands and finds **one with old times in the
+          cache**. At 12:40, all nine are right. Now you write "Resolved", with the times when it
+          began and ended.
+        tradeoff_note: "Half an hour later, but this \"Resolved\" is true."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: resolved_now
+        label: "\"Resolved: since 12:05, our chat gives the right times for all island ferries again.\""
+        consequence_markdown: >
+          At 12:20, the chat sends a school class to a ferry that left an hour ago. **One island still
+          had its old times in the cache.** You have to open the incident again, and fewer people
+          believe your next "Resolved".
+        tradeoff_note: "The deploy was finished. The harm wasn't."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: resolved_later
+        label: "Nothing today. On Monday, \"Resolved\" goes out with a full report about the cause."
+        consequence_markdown: >
+          The chat is right from 12:40 on, but nobody tells the passengers. **All weekend, they phone
+          to ask for their ferry.** On Monday, the message helps nobody anymore.
+        tradeoff_note: "\"Resolved\" says that users are fine again. The report can come later."
+        risk_level: medium
+        next_stage_id: null
