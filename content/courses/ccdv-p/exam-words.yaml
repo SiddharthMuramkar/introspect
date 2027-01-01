@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   #find-the-pattern# - id: ccdvp-word-aggregation
@@ -31,32 +31,32 @@ entries: []
   #alert-on-what-users-feel#   step_number: 3
   #alert-on-what-users-feel#   doc_url: https://sre.google/workbook/alerting-on-slos/
 
-  #record-a-run# - id: ccdvp-word-cache-diagnostics
-  #record-a-run#   word: "cache diagnostics"
-  #record-a-run#   plain_sentence: "The API's answer to: what changed since my last request?"
-  #record-a-run#   lesson_id: ccdvp-record-a-run
-  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
-  #record-a-run#   beat_id: beat_3_count_tokens_once
-  #record-a-run#   step_number: 3
-  #record-a-run#   doc_url: https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics
+  - id: ccdvp-word-cache-diagnostics
+    word: "cache diagnostics"
+    plain_sentence: "The API's answer to: what changed since my last request?"
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_3_count_tokens_once
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics
 
-  #record-a-run# - id: ccdvp-word-content-capture
-  #record-a-run#   word: "content capture"
-  #record-a-run#   plain_sentence: "How much of the text your records keep."
-  #record-a-run#   lesson_id: ccdvp-record-a-run
-  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
-  #record-a-run#   beat_id: beat_4_keep_enough_text
-  #record-a-run#   step_number: 4
-  #record-a-run#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+  - id: ccdvp-word-content-capture
+    word: "content capture"
+    plain_sentence: "How much of the text your records keep."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
 
-  #record-a-run# - id: ccdvp-word-distributed-trace
-  #record-a-run#   word: "distributed trace"
-  #record-a-run#   plain_sentence: "All steps of one run under one ID, also those on other servers."
-  #record-a-run#   lesson_id: ccdvp-record-a-run
-  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
-  #record-a-run#   beat_id: beat_1_one_run_id
-  #record-a-run#   step_number: 1
-  #record-a-run#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+  - id: ccdvp-word-distributed-trace
+    word: "distributed trace"
+    plain_sentence: "All steps of one run under one ID, also those on other servers."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_1_one_run_id
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/monitoring-usage
 
   #alert-on-what-users-feel# - id: ccdvp-word-error-budget
   #alert-on-what-users-feel#   word: "error budget"
@@ -76,14 +76,14 @@ entries: []
   #find-the-pattern#   step_number: 2
   #find-the-pattern#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
 
-  #record-a-run# - id: ccdvp-word-grounding-and-reasoning-traceability
-  #record-a-run#   word: "grounding and reasoning traceability"
-  #record-a-run#   plain_sentence: "You can follow an answer back to its passage and its steps."
-  #record-a-run#   lesson_id: ccdvp-record-a-run
-  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
-  #record-a-run#   beat_id: beat_4_keep_enough_text
-  #record-a-run#   step_number: 4
-  #record-a-run#   doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
+  - id: ccdvp-word-grounding-and-reasoning-traceability
+    word: "grounding and reasoning traceability"
+    plain_sentence: "You can follow an answer back to its passage and its steps."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
 
   #find-the-pattern# - id: ccdvp-word-quality-drift
   #find-the-pattern#   word: "quality drift"
@@ -121,14 +121,14 @@ entries: []
   #alert-on-what-users-feel#   step_number: 2
   #alert-on-what-users-feel#   doc_url: https://sre.google/sre-book/service-level-objectives/
 
-  #record-a-run# - id: ccdvp-word-structured-log-event
-  #record-a-run#   word: "structured log event"
-  #record-a-run#   plain_sentence: "One line with fixed fields that software can search."
-  #record-a-run#   lesson_id: ccdvp-record-a-run
-  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
-  #record-a-run#   beat_id: beat_2_searchable_log
-  #record-a-run#   step_number: 2
-  #record-a-run#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+  - id: ccdvp-word-structured-log-event
+    word: "structured log event"
+    plain_sentence: "One line with fixed fields that software can search."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_2_searchable_log
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
 
   #find-the-pattern# - id: ccdvp-word-systemic-issue
   #find-the-pattern#   word: "systemic issue"
@@ -139,14 +139,14 @@ entries: []
   #find-the-pattern#   step_number: 4
   #find-the-pattern#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
 
-  #record-a-run# - id: ccdvp-word-zero-data-retention
-  #record-a-run#   word: "zero data retention"
-  #record-a-run#   plain_sentence: "An agreement about what Anthropic stores, not about your own copies."
-  #record-a-run#   lesson_id: ccdvp-record-a-run
-  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
-  #record-a-run#   beat_id: beat_4_keep_enough_text
-  #record-a-run#   step_number: 4
-  #record-a-run#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+  - id: ccdvp-word-zero-data-retention
+    word: "zero data retention"
+    plain_sentence: "An agreement about what Anthropic stores, not about your own copies."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)

@@ -1,0 +1,277 @@
+lesson_id: ccdvp-record-a-run
+topic_id: ccdvp-monitoring
+title: "Telemetry for a run: distributed traces, log events, token counts and content capture"
+learner_title: "Record a run so that you can explain it later"
+slug: ccdvp-record-a-run
+display_order: 1
+is_lab: false
+learning_goal: >
+  Keep all steps of a run in one trace, write log events that software can search, count each token
+  once, find out why the cache isn't read, and choose how much text your records keep.
+summary: >
+  You can explain a failed run only if its steps were recorded as one run, with the numbers and the
+  pieces of text that you need later.
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+  - ccdvp-cost-architecture-at-scale
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/messages-create"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/cost-tracking"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cache-diagnostics"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-blocks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_record_run_id_lab
+  - ccdvp_record_log_line_check
+  - ccdvp_record_tokens_cache_walk
+  - ccdvp_record_clinic_text_lab
+
+quiz_asset_ids:
+  - ccdvp_record_quiz_1
+  - ccdvp_record_quiz_2
+  - ccdvp_record_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_one_run_id
+    title: "Distributed traces: spans, traceparent and the link to the parent step"
+    target_concept: >
+      A trace is the record of one run, and each step in it is a span with a start, an end and a
+      link to the step that started it. By default, the API's spans are in a trace of their own.
+      The app's `traceparent` header connects them to the app's trace, and the API passes the trace
+      on in `params._meta` to MCP servers that are connected with the MCP connector. Every step
+      needs a record: an ID without records joins nothing. A user is named with an opaque ID, such
+      as a UUID or a hash, never with a name, an email address or a phone number. It goes on the
+      app's own spans, so that all runs of one user can be found (`enduser.id` in the Agent SDK; API
+      spans take `user.id` from the `baggage` header). `metadata.user_id` follows the same rule, but
+      it's there to help Anthropic detect abuse and puts no ID on a span.
+    exam_traps:
+      - "Recording just the coordinator and expecting to see which worker failed"
+      - "Expecting the API's or the MCP server's spans to join the app's trace by themselves"
+      - "Putting a name or an email address in `metadata.user_id`"
+    check_goal: >
+      Learner finds the settings with which the record answers all four questions about the failed
+      run. Don't say what each missing setting hides before they have run it.
+    asset_ids:
+      - ccdvp_record_run_id_lab
+    pinned_source_refs:
+      - "platform/opentelemetry-api#4-connect-api-spans-to-your-own-traces"
+      - "platform/opentelemetry-api#trace-context-for-mcp-servers"
+    learner:
+      title: "Give every step the same run ID"
+      explain: |
+        A moving company's agent has a coordinator and three workers: subagents that each plan one move and book a van through an MCP server.
+
+        In a trace, each step is a **span**: a record with its start and end.
+
+        The API and the MCP server can write spans too. The app can send its run ID to the API in the header `traceparent`. With the MCP connector, the API passes it to the server (`params._meta` in its message). A trace across several machines is a **distributed trace**.
+
+        Name the user with an **opaque ID** on your spans, such as a UUID: you can search for it, but outsiders learn nothing. The API's `metadata.user_id` needs one too, not an email address.
+      try_it: "Last night, one run failed. Make a guess and click **Run**. Then change the settings until the record answers all four questions."
+      opener: "The engineer opens the record of last night's run, and just the coordinator wrote something down. What can he find out?"
+      starters:
+        - "What is inside a traceparent header?"
+        - "How do I send traceparent from PHP?"
+        - "How do I find all runs of one user?"
+
+  - beat_id: beat_2_searchable_log
+    title: "Structured log events, metrics and traces"
+    target_concept: >
+      A structured log event is one line with fixed fields for each model call, tool call and
+      refusal: time, run ID, request ID, model, stop reason, error type, duration and tokens. A
+      refusal is the result of a model call, so the line of that call shows it. It arrives with HTTP 200, so error counts don't include it, and only the stop reason
+      shows it. Each record has its own job: a metric tells how many, a trace tells where in a run,
+      a log event tells what happened at one step. The run ID leads from the event to the trace.
+    exam_traps:
+      - "Searching for refusals among failed HTTP requests"
+      - "Writing free text that is different in each line"
+      - "Using a metric to find one single run"
+    check_goal: >
+      Learner picks the log line that leads to other chats like the empty one with one search. Don't
+      mention refusals or the stop reason before they answer.
+    asset_ids:
+      - ccdvp_record_log_line_check
+    learner:
+      title: "Write down what software can search"
+      explain: |
+        A trace shows one run. But which of last night's thousand runs should you open? Software can find it for you, but not if each line of your log is a different sentence.
+
+        So write a **structured log event**: one line with the same fields each time. Write one for each model call and each tool call. Useful fields are:
+
+        - the time, the run ID and the request ID, which the API gives to each request
+        - the model and the stop reason
+        - the error type
+        - the duration and the tokens
+
+        A **metric** is a number over time, such as the failed requests per hour on your dashboard.
+      try_it: "Read the four endings of the log line. Pick the one that helps you find other chats like this one. Then click **Check answer**."
+      opener: "The hotel's dashboard shows no errors, but some guests see an empty chat. What could have happened there?"
+      starters:
+        - "How do I write such a log line in Laravel?"
+        - "Where do I find the request ID?"
+        - "When is a metric better than a log line?"
+
+  - beat_id: beat_3_count_tokens_once
+    title: "Token and cost telemetry, and cache diagnostics"
+    target_concept: >
+      The same tokens can be on several spans, so add up just one level: on API spans, the model
+      requests, compactions and outcome evaluations. The input tokens there already include the
+      cache tokens; on the spans of Claude Code and the Agent SDK they don't, so add the cache fields
+      there. Spans of failed requests can lack token counts. A run's span has a sum only if the app
+      writes it. In the Agent SDK, messages from one reply share a message ID and repeat the same
+      usage, so count each ID once. Their output count is a placeholder; the result message has the
+      real one. Subagents and runs that failed midway used tokens too, and `total_cost_usd` includes
+      them, but it's an estimate: the real costs are on the Cost page of the Claude Console. Cache diagnostics
+      are for apps that call the Messages API themselves. They need the `diagnostics` object in both requests. A `*_changed` type names the first
+      difference. `previous_message_not_found` means that nothing was compared. `null` with no cache
+      read means that the text expired or is too short. Cache diagnostics work on the Claude API and
+      on Claude on Google Cloud managed by Anthropic, not in Managed Agents.
+    exam_traps:
+      - "Adding a parent span to the spans below it"
+      - "Counting each of several messages that share one message ID"
+      - "Reading `previous_message_not_found` as proof that the request changed"
+      - "Treating `total_cost_usd` as the bill"
+    check_goal: >
+      Learner works out the real token use of a run from overlapping records, then reads three cache
+      diagnoses and names the cause. Don't say which numbers overlap before they choose.
+    asset_ids:
+      - ccdvp_record_tokens_cache_walk
+    pinned_source_refs:
+      - "platform/opentelemetry#counting-tokens"
+      - "agent-sdk/cost-tracking#understand-token-usage"
+      - "platform/cache-diagnostics#cache-miss-reason-types"
+    learner:
+      title: "Count each token once, then read the cache"
+      explain: |
+        One reply can show up in several records. Its model call has a span with the tokens, and your app can write the sum of all calls on the run's span.
+
+        The Agent SDK also sends your app messages. When Claude calls several tools at once, you get one for each, all with the same `message.id`.
+
+        The SDK estimates the costs in `total_cost_usd`. The real costs are on the Cost page of the Claude Console.
+
+        Does Claude suddenly read nothing from the cache? In your own Messages API calls, use **cache diagnostics**: add the field `diagnostics` to each request, with the ID of the reply before it. The API compares both requests and names the first difference, for example `system_changed`.
+      try_it: "Make two decisions for the moving company. After each one, read what every choice would mean."
+      opener: "Where in the records of a run can you find token numbers, and which of them would you add up?"
+      starters:
+        - "How do I add diagnostics to a request?"
+        - "Where do I see the real costs?"
+        - "Do the input tokens on a span include the cached ones?"
+
+  - beat_id: beat_4_keep_enough_text
+    title: "Content capture, grounding and reasoning traceability, zero data retention"
+    target_concept: >
+      Each recorded text helps to explain a mistake and is one more copy of private data. By
+      default, traces keep IDs, the names of tools and agents, timing, status and token counts. The ID and version of a
+      passage make an answer traceable without private text. Newer models return empty thinking
+      text; `display: "summarized"` returns a short summary that a different model writes. The
+      telemetry of Claude Code and the events of Managed Agents hold no thinking text, so there tool
+      calls, results and stop reasons are the trail. A trace that records tool output captures it
+      before a `PostToolUse` hook changes it with `updatedToolOutput`. Zero data retention (Legacy
+      ZDR) limits what Anthropic stores, not the app's own traces, and it doesn't cover Message
+      Batches, the Files API or Managed Agents hosted by Anthropic. Covered Models, such as Claude
+      Opus 5.6, need 30 days of retention unless the organization qualifies.
+    exam_traps:
+      - "Trusting a hook to keep private tool output out of the traces"
+      - "Believing that zero data retention covers your own logs, or each API feature"
+      - "Treating a thinking summary as Claude's exact thinking"
+      - "Saving just the name of the document that an answer came from"
+    check_goal: >
+      Learner finds the settings that explain the wrong answer and keep patients' words private.
+      Don't say what a trace records before a hook runs, and don't name the features outside the
+      agreement, before the first run.
+    asset_ids:
+      - ccdvp_record_clinic_text_lab
+    pinned_source_refs:
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+      - "platform/api-and-data-retention#platform-features"
+      - "claude-code/hooks#posttooluse-decision-control"
+    learner:
+      title: "Keep enough text to explain a wrong answer"
+      explain: |
+        A clinic's assistant told a patient the wrong opening hours. It had searched the clinic's documents, not its calendar. Following the answer back to its passage and its steps is **grounding and reasoning traceability**.
+
+        Text helps, but each text is one more copy of private data. How much you keep is your **content capture**. By default, the API's traces hold IDs, tool names, times and counts, but no chats.
+
+        Also important here:
+
+        - Newer models return empty thinking text. `display: "summarized"` asks another model for a summary.
+        - The clinic's `PostToolUse` hook replaces patients' names before Claude reads a tool result.
+        - Its agreement is **zero data retention** ("Legacy ZDR" in the docs): Anthropic normally doesn't store requests and replies.
+      try_it: "Make a guess and click **Run**. Read why a check fails. Then change the settings until all four checks pass."
+      opener: "To explain the wrong opening hours, what would you want to read? And who else could then read it?"
+      starters:
+        - "How do I get the ID of the passage that Claude used?"
+        - "What can a thinking summary leave out?"
+        - "How long should I keep my own traces?"
+
+checked_facts:
+  - id: api_spans_need_your_header
+    wrong_belief: "If the app, the API and the MCP server all record their steps, the tracing tool shows them as one run."
+    fact: "By default, the API's spans are in a trace of their own, so your app must send the `traceparent` header with each request to connect them to its run, and the API then passes the trace on in `params._meta` to MCP servers that are connected with the MCP connector."
+    sources:
+      - "platform/opentelemetry-api#4-connect-api-spans-to-your-own-traces"
+      - "platform/opentelemetry-api#trace-context-for-mcp-servers"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#connect-api-spans-to-your-own-traces"
+    steps:
+      - beat_1_one_run_id
+  - id: records_repeat_and_can_be_silent
+    wrong_belief: "Each token number in the records is new use, and each cache diagnosis proves that something changed."
+    fact: "A request's tokens can be on several spans, and messages that share one message ID repeat the same usage, so count each token once, and read `previous_message_not_found` in the cache diagnostics as a comparison that didn't happen, not as proof that your request changed."
+    sources:
+      - "platform/opentelemetry#counting-tokens"
+      - "agent-sdk/cost-tracking#understand-token-usage"
+      - "platform/cache-diagnostics#cache-miss-reason-types"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/opentelemetry#count-tokens"
+    steps:
+      - beat_3_count_tokens_once
+  - id: agreement_stops_at_your_own_traces
+    wrong_belief: "With zero data retention and a hook that hides names in tool results, private text is stored nowhere."
+    fact: "Zero data retention limits what Anthropic stores for the features it covers, which leaves out Message Batches and the Files API, and it doesn't limit your own traces, where recorded tool output is the original text, because it's captured before a `PostToolUse` hook changes what Claude sees."
+    sources:
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+      - "platform/api-and-data-retention#platform-features"
+      - "claude-code/hooks#posttooluse-decision-control"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#zero-data-retention-zdr-scope"
+    steps:
+      - beat_4_keep_enough_text

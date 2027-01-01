@@ -1,0 +1,45 @@
+asset_id: ccdvp_record_quiz_2
+lesson_id: ccdvp-record-a-run
+widget_kind: concept_check
+title: "Quiz 2: Five Messages from a Bakery's Agent"
+check_id: chk_ccdvp_record_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_count_tokens_once
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/cost-tracking"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask how many replies Claude gave, not how many messages are in the log. The SDK sends one message
+  for each tool call of a reply, and each one repeats the usage of the whole reply.
+prompt_markdown: >-
+  A bakery's ordering agent runs on the Agent SDK. The log of one run has five messages from Claude.
+  Four of them share one `message.id`, and the `usage` of each shows 12,000 input tokens. The fifth has
+  an ID of its own and shows 15,000. How many input tokens did the run use?
+options:
+  - option_id: opt_t9g7d2hy
+    label: "15,000"
+  - option_id: opt_b5s1x4jp
+    label: "18,000"
+  - option_id: opt_f7q3z9cm
+    label: "27,000"
+  - option_id: opt_n2k6v8rw
+    label: "63,000"
+server_only:
+  correct_option_ids:
+    - opt_f7q3z9cm
+  per_option_rationales:
+    opt_t9g7d2hy: "This counts just the last reply. Its `usage` doesn't include the reply before it, so 12,000 tokens are missing."
+    opt_b5s1x4jp: "This counts a quarter of the 12,000, as if each message held its own share. But each of them shows the usage of the whole reply."
+    opt_f7q3z9cm: "The four messages with one ID are one reply with 12,000 tokens. The fifth is another reply with 15,000. So each ID counts once."
+    opt_n2k6v8rw: "This adds up all five messages. The first four are parts of one reply, so its 12,000 tokens count four times here."
+  explanation_summary: >-
+    Before you add up numbers from messages, compare the `message.id`. Messages with the same ID are
+    parts of one reply and repeat its usage. Count each ID once.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/cost-tracking#understand-token-usage"
+      scope_constraint: standard
