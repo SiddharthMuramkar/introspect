@@ -14,50 +14,57 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/api-keys"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-docs/connectors-building-authentication"
+    scope_constraint: standard
 tutor_notes: >
   Two questions decide: which name does the store write down, and what stops when you switch that
-  name off? A new key for one shared account changes neither. An editor's key names a person who was
-  asleep. A line that the agent writes itself is no proof. Don't say that each agent needs its own
+  name off? Four keys to one shared account solve only the second. An editor's key names a person who
+  was asleep. A line that the agent writes itself is no proof. Don't say that each agent needs its own
   account before the learner has answered.
 prompt_markdown: >-
   A publisher has four agents. They sort, check, translate and clean up files in the manuscript
-  store, at night and without a user. All four open the store with the same key. Last night, one of
-  them deleted a manuscript. The store's log shows just the key. Next time, the log should name the
-  agent, and the publisher wants to stop that agent while the other three go on. What should change?
+  store, at night and without a user. All four use one service account, `night-agents`. Last night, one
+  of them deleted a manuscript. The store's log names the account behind each call, so it says
+  `night-agents`. Next time, the log should name the agent, and the publisher wants to stop that agent
+  while the other three go on. What should change?
 options:
   - option_id: opt_m4t8k2v6
-    label: "One service account for the four agents, with a new key each night"
+    label: "Each agent gets a key of its own to the account `night-agents`"
   - option_id: opt_c9x3p7w5
-    label: "The editor's own key for the four agents, as she set them up"
+    label: "Each agent gets the personal key of the editor whom it helps"
   - option_id: opt_r6h2n9b4
-    label: "A service account for each agent, with rights that fit its work"
+    label: "Each agent gets a service account with the rights for its work"
   - option_id: opt_j5q7z3d8
-    label: "The same key, and a log line in which each agent writes its name"
+    label: "Each agent writes its own name into the log before it starts its work"
 server_only:
   correct_option_ids:
     - opt_r6h2n9b4
   per_option_rationales:
     opt_m4t8k2v6: >
-      A new key each night helps after a leak. But the log still shows one name for four agents, and
-      when you switch the account off, all four stop.
+      You could then switch off one key, and the other three agents would go on. But all four keys
+      belong to one account, so the log still says `night-agents`.
     opt_c9x3p7w5: >
-      Then the log names the editor, who was asleep. The agents get all her rights, and they stop when
-      she leaves the company. A person's own sign-in is right in another case: when an agent works for
-      that one user, so it can't see more than she may see.
+      Then the log names an editor who was asleep. The agent gets all her rights, and it stops when she
+      leaves the company. A person's own sign-in is right in another case: when an agent works for the
+      user who is asking, so it can't see more than this user may see.
     opt_r6h2n9b4: >
       The store writes down which account it was, whatever the agent says. You can switch that account
-      off, and the other three go on. And an agent that just checks spelling needs no right to delete.
+      off, and the other three go on. And an agent that only checks spelling needs no right to delete.
     opt_j5q7z3d8: >
       The agent writes this line itself. A mistake or a planted text can leave it out or change the
-      name. And when you switch the key off, all four stop.
+      name. And when you switch the account off, all four stop.
   explanation_summary: >
-    The key or the sign-in decides which name the other system sees. An agent that works alone gets a
-    service account of its own. An agent that works for one signed-in user acts with that user's
-    token, so that the other system can check what this user may do.
+    The account behind the key or the sign-in decides which name the other system sees. An agent that
+    works alone gets a service account of its own. An agent that works for one signed-in user acts with
+    a token for that user, so that the other system can check what this user may do.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/workload-identity-federation#service-accounts"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/api-keys#key-types"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-docs/connectors-building-authentication#authentication-for-connectors"
       scope_constraint: standard

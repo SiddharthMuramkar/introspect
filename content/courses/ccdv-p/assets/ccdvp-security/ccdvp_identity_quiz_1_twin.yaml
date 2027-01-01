@@ -1,7 +1,7 @@
 asset_id: ccdvp_identity_quiz_1_twin
 lesson_id: ccdvp-give-agents-an-identity
 widget_kind: concept_check
-title: "Twin 1: The same reports, at three in the morning"
+title: "Twin 1: The plan for the training days"
 check_id: chk_ccdvp_identity_quiz_1_twin
 check_kind: single_choice
 covers_beat_id: beat_1_who_it_acts_as
@@ -16,46 +16,48 @@ source_refs:
     ref_value: "platform/api-keys"
     scope_constraint: standard
 tutor_notes: >
-  The flipped fact: nobody is signed in, and the job needs the reports of all four groups. So the
-  new service account, wrong in the quiz, is right here. Ask whose token could be there at three in
-  the morning.
+  The flipped fact: one person runs the tool for himself, and it has to stop when he leaves. So the
+  personal key, a trap for a job of the whole team, is right here. Ask what happens to each choice
+  on the day after Pavel has left.
 prompt_markdown: >-
-  A mountain rescue service has an agent that works at three each morning. It reads the new reports of
-  all four groups and writes one page of numbers. Nobody is signed in at that time. The agent uses the
-  personal key of Pavel, who wrote the script, and Pavel leaves next month. Who should this agent act
+  Pavel plans the training days of a mountain rescue service. He has written a small tool for
+  himself. It runs on his laptop, and Claude turns his notes into a plan. The tool asks for a Claude
+  API key. Nobody else uses it, and nobody signs in to it. The service has one rule for such tools:
+  when their owner leaves, they stop, even if everybody has forgotten them. Who should this tool act
   as?
 options:
   - option_id: opt_h8c2y6k4
-    label: "As a new service account that no other program uses"
+    label: "As a service account that no other program uses"
   - option_id: opt_n3w7b5j9
-    label: "As the member who wrote the newest report, with their token"
+    label: "As the user who is signed in, with a token for that user"
   - option_id: opt_v6t4m8x2
-    label: "As the head of the service, who isn't leaving"
+    label: "As the person who runs the tool, with a personal key"
   - option_id: opt_s9r5d3q7
-    label: "As the service account of the website, which can read all reports"
+    label: "As the website's service account, with a new token each day"
 server_only:
   correct_option_ids:
-    - opt_h8c2y6k4
+    - opt_v6t4m8x2
   per_option_rationales:
     opt_h8c2y6k4: >
-      It has its own name in the log, it can get the right to read reports and nothing more, and it
-      goes on when a person leaves.
+      It would go on after Pavel has left, until somebody remembers to switch it off. That's good
+      for a job of the whole team, and against the rule here.
     opt_n3w7b5j9: >
-      This member isn't signed in at three in the morning and hasn't asked for anything. And they
-      may read one group's reports, not all four.
+      Nobody signs in to this tool, so there's no such token. It would be right for an agent that
+      answers many members.
     opt_v6t4m8x2: >
-      Then the log names a person who was asleep, and the agent gets all the head's rights. When the
-      head leaves, it stops, just as with Pavel.
+      A personal key acts as Pavel, with his rights. It stops when he leaves, and nobody has
+      to remember the tool.
     opt_s9r5d3q7: >
-      It would work. But then the log shows one name for the website and the agent, and you can't stop
-      one of them alone.
+      Then one name stands for the website and for Pavel's tool, and you can't stop one of them
+      alone. And the tool goes on when he leaves.
   explanation_summary: >
-    A job without a user has no user's token to work with. It gets a service account of its own,
-    with just the rights that it needs. A person's key stops when that person leaves.
+    Ask who runs the program, and what should happen when that person leaves. A tool that only its
+    owner runs can use a personal key. A job that must go on without one person gets a service
+    account.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "platform/workload-identity-federation#service-accounts"
+      ref_value: "platform/api-keys#key-types"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/api-keys#key-types"
+      ref_value: "platform/workload-identity-federation#service-accounts"
       scope_constraint: standard

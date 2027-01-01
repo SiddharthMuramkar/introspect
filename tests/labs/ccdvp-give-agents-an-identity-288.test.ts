@@ -132,7 +132,7 @@ describe("ccdvp-give-agents-an-identity Step 2 lab (27 combinations)", () => {
         pull_request: !keyWins && trust === "this_main",
         copied_pass: rights === "call_claude",
         old_copy: old_key === "deleted",
-        usage_name: passWorks && trust !== "each_repo",
+        usage_name: passWorks && trust === "this_main",
       };
       for (const [row, right] of Object.entries(expected)) {
         expect(run.rows[row].right, `${name} ${row}`).toBe(right);
@@ -208,20 +208,23 @@ describe("ccdvp-give-agents-an-identity: other widgets", () => {
     expect(readCheck("quiz_3").right).toHaveLength(2);
   });
 
-  it("turns a tempting wrong answer of each quiz into the right one of its twin", () => {
+  it("offers the same kinds of change in each quiz and its twin, with another right one", () => {
+    const quiz2 = readCheck("quiz_2");
+    const twin2 = readCheck("quiz_2_twin");
+    expect([...twin2.right, ...twin2.wrong].sort()).toEqual(
+      [...quiz2.right, ...quiz2.wrong].sort(),
+    );
+    expect(quiz2.wrong).toContain(twin2.right[0]);
+    expect(twin2.wrong).toContain(quiz2.right[0]);
+
+    expect(readCheck("quiz_1").wrong).toContain(
+      "As the person who runs the agent, with a personal key",
+    );
     expect(readCheck("quiz_1_twin").right).toEqual([
-      readCheck("quiz_1").wrong[0],
+      "As the person who runs the tool, with a personal key",
     ]);
-    expect(readCheck("quiz_2").wrong[0]).toContain(
-      "The pass has too few rights",
+    expect(readCheck("quiz_3").wrong).toContain(
+      readCheck("quiz_3_twin").right[0],
     );
-    expect(readCheck("quiz_2_twin").right[0]).toContain(
-      "The pass has too few rights",
-    );
-    expect(readCheck("quiz_2_twin").wrong).toContain(
-      readCheck("quiz_2").right[0],
-    );
-    expect(readCheck("quiz_3").wrong[1]).toContain("CI platform");
-    expect(readCheck("quiz_3_twin").right[0]).toContain("CI platform");
   });
 });

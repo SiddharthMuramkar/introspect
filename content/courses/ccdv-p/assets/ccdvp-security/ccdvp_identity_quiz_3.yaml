@@ -13,51 +13,50 @@ source_refs:
     ref_value: "agent-sdk/secure-deployment"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "platform/managed-agents-secure-deployment"
+    ref_value: "platform/api-keys"
     scope_constraint: standard
 tutor_notes: >
-  Two wishes, one change for each. Match each option with a wish. A rule against one command leaves
-  other ways to read the variable. Federation needs a service that accepts it, and this company
-  accepts just its own key.
+  Two wishes, one change for each. Match each option with a wish: who can read the key, and how long
+  does a copy work? Narrow rights and an approval are good practice, too, but they answer other
+  questions.
 prompt_markdown: >-
-  A zoo's agent orders parcels from a delivery company, which accepts one fixed key and no other
-  sign-in. The key is in an environment variable, and the agent can run commands. Whoever has the key
-  can order parcels, and can also change the zoo's bank details. Last week, a planted text made the
-  agent print the key. Now the zoo has a new key and two wishes. First, no text can make the agent read
-  the key. Second, a stolen key does no harm to the bank details. Which two changes does the zoo need?
+  A zoo's agent orders parcels from a delivery company, which accepts only a fixed key. The key is
+  in an environment variable, and the agent can run commands. In March, a planted text made the
+  agent print the key. In June, a stranger still ordered parcels with it. Now the zoo has a new key
+  and two wishes. First, no text can make the agent read the key. Second, if a copy gets out in some
+  other way, it's useless after a month at the latest. Which two changes does the zoo need?
 options:
   - option_id: opt_k5d9f3s7
-    label: "A deny rule stops the agent's command that prints all the variables"
+    label: "Let a keeper approve each order before the agent sends it out"
   - option_id: opt_w8p2j6y4
-    label: "A proxy outside of the agent's sandbox adds the key to its orders"
+    label: "Let a proxy outside of the sandbox add the key"
   - option_id: opt_r3v7t5b9
-    label: "The CI platform gives the agent a short-lived pass for its orders"
+    label: "Let the delivery company limit the key to orders"
   - option_id: opt_m6x4g8c2
-    label: "The delivery company limits the new key to the ordering of parcels"
+    label: "Let the zoo change the key each month and stop the old one"
 server_only:
   correct_option_ids:
     - opt_w8p2j6y4
     - opt_m6x4g8c2
   per_option_rationales:
     opt_k5d9f3s7: >
-      The agent can read the variable in many other ways, for example with a small script. The key
-      is still there.
+      A keeper can stop a strange order from the agent. But the agent can still print the key, and a
+      stranger with a copy doesn't ask the keeper.
     opt_w8p2j6y4: >
       This is for the first wish. The key isn't in the sandbox anymore, so no command and no script
-      there can read it.
+      can read it there.
     opt_r3v7t5b9: >
-      This works with Anthropic. But the delivery company accepts its own key and no other sign-in,
-      so each order would fail.
+      Then a copy can do less. But it can do that for years, and the agent can still read the key.
     opt_m6x4g8c2: >
-      This is for the second wish. The company's system refuses a change to the bank details, no
-      matter who uses the key.
+      This is for the second wish. A copy works until the next change, and that's a month at most.
   explanation_summary: >
-    Ask two questions about each key: who can read it, and what can it do? A proxy or a vault keeps
-    it out of the agent's reach. Narrow rights limit the harm if it gets out after all.
+    Ask three questions about each key. Who can read it? A proxy keeps it away from the agent. When
+    does it end? A regular change stops old copies. What can it do? Narrow rights limit the harm,
+    but this zoo asked for the first two.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "agent-sdk/secure-deployment#the-proxy-pattern"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "agent-sdk/secure-deployment#least-privilege"
+      ref_value: "platform/api-keys#keep-a-key-safe"
       scope_constraint: standard
