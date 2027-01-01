@@ -35,7 +35,7 @@ server_only:
     opt_s3v7k2hd: "A program can read this well, but it is one result at the end. The page would stay empty for 25 minutes."
     opt_f9n4b6tx: "People look at the page, but a program has to fill it. This output prints Claude's answer, not each step on the way."
     opt_w2j8r5gm: "A schema gives the final result a fixed shape. That result still comes when the work is done."
-    opt_c7q3y9pz: 'The page gets a new line for each thing that happens, so it can show the step at once. The final answer is in the line with `type: "result"`.'
+    opt_c7q3y9pz: 'The page gets a new line for each thing that happens, so it can show the step at once. The final answer is in the line with `type: "result"`. With `claude -p`, this format also needs `--verbose`.'
   explanation_summary: "Choose the output by who reads it, and when. `text` is for people, `json` is for a script that waits for the end, and `stream-json` is for a program that follows the work live."
   grading_source_refs:
     - ref_type: doc_slug
