@@ -58,8 +58,9 @@ stages:
     beat_id: beat_3_look_after_a_skill
     title: "Decision 2: How does it go live?"
     prompt_markdown: >
-      The step is reviewed now, and it's uploaded. The upload has its own version ID. The six chats
-      name the version ID from March in their requests. How do they get the new version?
+      Suppose the step is reviewed and uploaded, and no chat runs it yet. The upload has its own
+      version ID. The six chats name the version ID from March in their requests. How do they get
+      the new version?
     context_note: "All tests have passed. But no test is as strange as a real guest."
     choices:
       - choice_id: each_team
@@ -93,9 +94,9 @@ stages:
     beat_id: beat_3_look_after_a_skill
     title: "Decision 3: One team still has the old steps"
     prompt_markdown: >
-      The chats are fine. But the team in Porto also writes letters to guests, and it does that with
-      Claude Code in its own repository. A week after the upload, the letters follow the steps from
-      March. How should Porto get the new step?
+      Suppose all six chats run the new steps. But the team in Porto also writes letters to guests,
+      and it does that with Claude Code in its own repository. A week after the upload, the letters
+      follow the steps from March. How should Porto get the new step?
     context_note: "Porto's next letters go out on Monday."
     choices:
       - choice_id: upload_again

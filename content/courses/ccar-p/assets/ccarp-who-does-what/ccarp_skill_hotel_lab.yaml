@@ -16,10 +16,10 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The lab opens with a copy in each prompt, the newest text and the limit in the text, and all four
-  checks fail. Two settings get close with three of four: a fixed copy in each prompt with the limit
-  in the tool (each change then costs six edits), and one Skill with one of the other two settings
-  wrong. Ask what each failed check needs. Don't name the winning settings before the learner has
-  found them. The 100-euro limit sits in one credit tool that all six teams use.
+  checks fail. Three combinations get close with three of four: a fixed copy in each prompt with the
+  limit in the tool (each change then costs six edits), and one Skill with either of the other two
+  settings wrong. Ask what each failed check needs. Don't name the winning settings before the
+  learner has found them. The 100-euro limit sits in one credit tool that all six teams use.
 lab:
   form: guess_and_run
   goal: "Make all four checks pass for the six teams."

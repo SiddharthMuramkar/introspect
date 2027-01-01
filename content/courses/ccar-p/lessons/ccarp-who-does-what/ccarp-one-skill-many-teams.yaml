@@ -129,6 +129,7 @@ teaching_beats:
       - "claude-code/features-overview#compare-similar-features"
       - "claude-code/skills#pre-approve-tools-for-a-skill"
       - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#how-to-fold-subagents-into-the-main-agent-loop"
+      - "agent-sdk/permissions#allow-and-deny-rules"
     learner:
       title: "Choose a home for the shared steps"
       explain: |
@@ -209,6 +210,7 @@ teaching_beats:
       - "claude-code/features-overview#compare-similar-features"
       - "claude-code/skills#pre-approve-tools-for-a-skill"
       - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#how-to-fold-subagents-into-the-main-agent-loop"
+      - "agent-sdk/permissions#allow-and-deny-rules"
     learner:
       title: "Spot a rule that code doesn't enforce"
       explain: |
@@ -255,6 +257,7 @@ checked_facts:
       - "claude-code/features-overview#compare-similar-features"
       - "claude-code/skills#pre-approve-tools-for-a-skill"
       - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#how-to-fold-subagents-into-the-main-agent-loop"
+      - "agent-sdk/permissions#allow-and-deny-rules"
     official_url: "https://code.claude.com/docs/en/features-overview#compare-similar-features"
     steps:
       - beat_2_shared_steps_once
