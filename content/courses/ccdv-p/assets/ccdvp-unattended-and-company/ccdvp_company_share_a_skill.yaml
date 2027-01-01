@@ -25,8 +25,8 @@ tutor_notes: >
   marketplace beats copied text and one agent per team, which nobody owns as a whole. 3: go back to
   the last good version first, then add the missing test next to the other skills. With
   `autoUpdate: false` on the managed marketplace, a new version doesn't arrive by itself. Laptops take
-  an update if the version number is another one, so the old files go out under a new number. Let the
-  Learner choose before you explain any of this.
+  an update if its version number differs from theirs. Here the old files get a new number, because
+  each release should have its own. Let the Learner choose before you explain any of this.
 stages:
   - stage_id: stage_let_it_in
     beat_id: beat_4_share_a_skill

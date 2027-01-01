@@ -15,9 +15,10 @@ tutor_notes: >
   At the start all four tries get through. Each setting closes exactly one of them: address or
   command closes the copied name, `allowManagedMcpServersOnly` closes the longer list,
   `disableBypassPermissionsMode` closes the flag, and `allowManagedPermissionRulesOnly` closes the
-  project's allow rule. Before the Learner has run it, don't say which one closes which. Ask what a
-  setting compares and who else can write to it. The lock for permission rules doesn't lock the list
-  of servers, although its name sounds wide, and it also drops the developers' own deny and ask
+  project's allow rule. That row is about `default` mode: `auto` mode drops a wide `Bash` rule, and a
+  second model checks the commands. Before the Learner has run it, don't say which one closes which.
+  Ask what a setting compares and who else can write to it. The lock for permission rules doesn't lock
+  the list of servers, although its name sounds wide, and it also drops the developers' own deny and ask
   rules. Ways to limit servers are a fixed set in `managed-mcp.json`, an allowlist, the denylist
   `deniedMcpServers`, and an empty allowlist `[]`, which allows none (no list allows all). The page
   on managed MCP has a few more. They are stricter than `disabledMcpjsonServers`, which only turns off
@@ -94,7 +95,7 @@ lab:
       outcomes:
         - when: { rule_lists: all_rules }
           right: false
-          text: "It counts. In this project, most shell commands run without a question."
+          text: "It counts. In `default` mode, most shell commands in this project run without a question."
         - when: { rule_lists: bank_rules }
           right: true
           text: "Blocked. Allow rules count only if they are in the managed settings."

@@ -1,7 +1,7 @@
 asset_id: ccdvp_company_quiz_2_twin
 lesson_id: ccdvp-set-rules-for-the-company
 widget_kind: concept_check
-title: "Recall 2: The Theater's Shell Commands"
+title: "Twin 2: The Theater's Shell Commands"
 check_id: chk_ccdvp_company_quiz_2_twin
 check_kind: single_choice
 covers_beat_id: beat_2_close_the_holes
@@ -20,8 +20,9 @@ tutor_notes: >
   that was wrong in Quiz 2 is right here.
 prompt_markdown: >-
   A theater's managed settings describe its MCP servers by address, and no other list of servers
-  counts. Nobody can use the mode `bypassPermissions`. But Ben writes `"allow": ["Bash"]` into his own
-  settings, and Claude runs shell commands on his laptop without a question. Which change stops this?
+  counts. Nobody can use the mode `bypassPermissions`. Ben works in `default` mode, which normally asks
+  before a shell command. But he writes `"allow": ["Bash"]` into his own settings, and Claude runs shell
+  commands without a question. Which change stops this?
 options:
   - option_id: opt_f3t8m5wr
     label: "Describe each server by its command too (`serverCommand`), not only by address"
@@ -43,8 +44,8 @@ server_only:
     opt_x4d7q3kg: >
       This is set already: no other list of servers counts. It doesn't touch the permission rules.
     opt_s8j5b2vp: >
-      In this mode, Claude asks before a shell command, unless an allow rule fits. Ben's rule fits every
-      time.
+      Ben works in this mode already. In it, Claude asks before a shell command, unless an allow rule
+      fits. Ben's rule fits every time.
   explanation_summary: >
     Servers and permission rules are two lists with two locks. Find the list that lets the action
     through, and close that one.
