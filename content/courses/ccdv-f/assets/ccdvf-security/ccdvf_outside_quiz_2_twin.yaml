@@ -1,0 +1,45 @@
+asset_id: ccdvf_outside_quiz_2_twin
+lesson_id: ccdvf-outside-text
+widget_kind: concept_check
+title: "Twin 2: A Short Answer to a Long Letter"
+check_id: chk_ccdvf_outside_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_text_as_data
+twin_of_asset_id: ccdvf_outside_quiz_2
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/mid-conversation-system-messages#limitations", scope_constraint: standard }
+tutor_notes: >
+  Here the deciding fact is turned around: the text to place is the app's own new instruction,
+  not a stranger's text. The place that was right for the stranger's text is wrong for it,
+  because Claude may ignore or flag orders inside a tool_result.
+prompt_markdown: >-
+  A library's assistant has just read a long letter from a reader. The letter came in through a
+  tool, as JSON, with the sender named. For this one letter, your app now has a new instruction
+  for Claude: answer in two sentences at most. The system prompt is shared by all letters and
+  must stay as it is. Where should the new instruction go?
+options:
+  - option_id: opt_hdrcgh72
+    label: "In the system prompt, below the rules of your own app"
+  - option_id: opt_jf2m3xck
+    label: "In the `tool_result`, as a string inside its JSON object"
+  - option_id: opt_s6pbs64n
+    label: "In a user turn that comes right after the `tool_result`"
+  - option_id: opt_npcm888f
+    label: "In the letter's text, inside a pair of XML tags"
+server_only:
+  correct_option_ids:
+    - opt_s6pbs64n
+  per_option_rationales:
+    opt_hdrcgh72: "This would change the answers to all the other letters too. The system prompt has to stay as it is."
+    opt_jf2m3xck: "Claude treats a `tool_result` as text from outside. Your own order in there may be ignored, or it may look like an attack."
+    opt_s6pbs64n: "Your app's own new task belongs in a user turn after the `tool_result`. There it's an instruction, and not a part of the letter."
+    opt_npcm888f: "The letter is a stranger's text, so an order inside it should count as data. The reader could have typed the same tags."
+  explanation_summary: >
+    Ask who wrote the text. This one is your app's own instruction, so it goes into a user turn
+    after the `tool_result`. Only a short hint about a failed call belongs in the result itself.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/mid-conversation-system-messages#limitations", scope_constraint: standard }

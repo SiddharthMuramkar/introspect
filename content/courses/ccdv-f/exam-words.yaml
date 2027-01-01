@@ -2,6 +2,294 @@
 course_id: ccdv-f-v1.1
 exam_guide_version: "1.1"
 entries:
+  - id: ccdvf-access-monitoring
+    word: "access monitoring"
+    plain_sentence: "Watching which key was used, where and how much."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_4_watch_key_use
+    step_number: 4
+    doc_url: https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure
+
+  - id: ccdvf-adaptive-thinking
+    word: "adaptive thinking"
+    plain_sentence: "Claude decides for each request if it thinks first."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_1_adaptive_thinking
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
+
+  - id: ccdvf-admin-key
+    word: "admin key"
+    plain_sentence: "A key that manages the account and can't call Claude."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_2_one_key_per_place
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/admin-api-keys
+
+  - id: ccdvf-word-agentic-architecture
+    word: "agentic architecture"
+    plain_sentence: "Claude decides the next step."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvf-word-application-boundary
+    word: "application boundary"
+    plain_sentence: "What leaves your app and what stays inside."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_3_send_only_needed
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+
+  - id: ccdvf-approval-pattern
+    word: "approval pattern"
+    plain_sentence: "A person says yes before a risky call runs."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_4_guard_custom_loop
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner
+
+  - id: ccdvf-word-audit-constraints
+    word: "audit constraints"
+    plain_sentence: "Rules that say what you must be able to prove later."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_2_cost_of_a_mistake
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+
+  - id: ccdvf-word-authentication
+    word: "authentication"
+    plain_sentence: "The server checks who is calling."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_4_check_the_caller
+    step_number: 4
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization
+
+  - id: ccdvf-batch-processing
+    word: "batch processing"
+    plain_sentence: "Many requests at a lower price, with a later answer."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_2_fix_biggest_line
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/pricing
+
+  - id: ccdvf-word-behavioral-check
+    word: "behavioral check"
+    plain_sentence: "A check of what the app did, not of what it said."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_3_who_marks
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvf-binding-constraint
+    word: "binding constraint"
+    plain_sentence: "A limit that rules a model out, whatever else is good."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_2_rule_out_limits
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+
+  - id: ccdvf-word-breakpoint
+    word: "breakpoint"
+    plain_sentence: "The mark up to which the request is saved for reuse."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_1_read_cache_usage
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  - id: ccdvf-word-built-in-command
+    word: "built-in command"
+    plain_sentence: "A command that comes with Claude Code, such as /context."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_4_inspect_config
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/debug-your-config
+
+  - id: ccdvf-word-built-in-tool
+    word: "built-in tool"
+    plain_sentence: "A tool that Anthropic wrote, such as web search or Bash."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_1_built_in_tools
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
+
+  - id: ccdvf-word-cache-read-and-cache-write
+    word: "cache read and cache write"
+    plain_sentence: "Reading saved work is cheap, saving it costs a little extra."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_1_read_cache_usage
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  - id: ccdvf-word-calibrated
+    word: "calibrated"
+    plain_sentence: "The judge's marks were compared with people's marks, and they agree."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_4_check_the_judge
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvf-word-ci-integration
+    word: "CI integration"
+    plain_sentence: "Claude Code runs in your pipeline with nobody there."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_4_change_to_ci
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/github-actions
+
+  - id: ccdvf-word-citation
+    word: "citation"
+    plain_sentence: "The place in the document that a claim comes from."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_2_built_in_citations
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
+
+  - id: ccdvf-word-compaction
+    word: "compaction"
+    plain_sentence: "A summary takes the place of the old turns."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_3_keep_rules_when_compacting
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand
+
+  - id: ccdvf-word-context-bloat
+    word: "context bloat"
+    plain_sentence: "The chat fills with text that no longer helps."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_1_find_what_fills_the_chat
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-windows
+
+  - id: ccdvf-context-loss
+    word: "context loss"
+    plain_sentence: "Claude no longer has a fact that it had before."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_4_four_causes_forgot
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
+
+  - id: ccdvf-cost-driver
+    word: "cost driver"
+    plain_sentence: "The line of the bill that costs most."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_1_read_bill_lines
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api
+
+  - id: ccdvf-cost-per-finished-task
+    word: "cost per finished task"
+    plain_sentence: "All tries added up, divided by the jobs that worked."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_3_cost_per_finished_job
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  - id: ccdvf-word-custom-tool
+    word: "custom tool"
+    plain_sentence: "A function of your own app that Claude can ask for."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_3_one_app_or_many
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+  - id: ccdvf-data-leakage
+    word: "data leakage"
+    plain_sentence: "Private data gets out."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_3_close_ways_out
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool
+
+  - id: ccdvf-word-defensible-metric
+    word: "defensible metric"
+    plain_sentence: "A number that rare cases or one average can't fool."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_1_wish_to_number
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/eval-builder
+
+  - id: ccdvf-word-defensive-parsing
+    word: "defensive parsing"
+    plain_sentence: "Code that expects a messy reply and survives it."
+    lesson_id: ccdvf-check-before-you-save
+    lesson_title: "Check a messy reply before you save it"
+    beat_id: beat_2_defensive_parsing
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming
+
+  - id: ccdvf-deterministic
+    word: "deterministic"
+    plain_sentence: "It happens every time, whatever Claude decides."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_2_stop_before_finish
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/hooks-guide
+
+  - id: ccdvf-deterministic-guardrail
+    word: "deterministic guardrail"
+    plain_sentence: "A limit in code that doesn't depend on what Claude believes."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_1_what_still_holds
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/hooks
+
+  - id: ccdvf-word-distribution
+    word: "distribution"
+    plain_sentence: "Getting the plugin to the people who need it."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_4_distribute_plugin
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/plugins/publish
+
+  - id: ccdvf-effort-level
+    word: "effort level"
+    plain_sentence: "The setting for how much work Claude puts in."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_2_effort_levels
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+
+  - id: ccdvf-environment-separation
+    word: "environment separation"
+    plain_sentence: "Live site, tests and reports each have their own key."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_2_one_key_per_place
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces
+
   - id: ccdvf-word-error-class
     word: "error class"
     plain_sentence: "The kind of error: rate limit, overloaded, invalid request, timeout."
@@ -11,6 +299,24 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/api/errors
 
+  - id: ccdvf-word-error-tolerance
+    word: "error tolerance"
+    plain_sentence: "How much a mistake may cost."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_2_cost_of_a_mistake
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvf-word-execution-side
+    word: "execution side"
+    plain_sentence: "Who runs the tool: Anthropic or your own app."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_1_built_in_tools
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works
+
   - id: ccdvf-word-exponential-backoff
     word: "exponential backoff"
     plain_sentence: "Wait longer after each failed try."
@@ -19,6 +325,15 @@ entries:
     beat_id: beat_2_wait_then_stop
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/api/errors
+
+  - id: ccdvf-word-extension-mechanism
+    word: "extension mechanism"
+    plain_sentence: "The form a team habit takes: rule file, hook, skill, subagent or plugin."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_1_pick_mechanism
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/features-overview
 
   - id: ccdvf-word-fallback
     word: "fallback"
@@ -38,6 +353,222 @@ entries:
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/build-with-claude/files
 
+  - id: ccdvf-word-format-drift
+    word: "format drift"
+    plain_sentence: "The shape of the answer changes."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_1_name_the_failure
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
+
+  - id: ccdvf-word-free-text-fallback
+    word: "free-text fallback"
+    plain_sentence: "Plain text that comes where you expected data."
+    lesson_id: ccdvf-check-before-you-save
+    lesson_title: "Check a messy reply before you save it"
+    beat_id: beat_2_defensive_parsing
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+
+  - id: ccdvf-word-fresh-session
+    word: "fresh session"
+    plain_sentence: "A new chat that starts with only what it needs."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/best-practices
+
+  - id: ccdvf-word-freshness
+    word: "freshness"
+    plain_sentence: "How quickly the information goes out of date."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_4_send_search_or_look_up
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat
+
+  - id: ccdvf-word-golden-set
+    word: "golden set"
+    plain_sentence: "Real cases with right answers that people agreed on."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_2_golden_set
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvf-word-grounding
+    word: "grounding"
+    plain_sentence: "Claude answers from the documents you supply."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_1_only_these_documents
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+
+  - id: ccdvf-guardrail-layering
+    word: "guardrail layering"
+    plain_sentence: "Several limits, so that one may fail."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_4_stack_the_limits
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+
+  - id: ccdvf-word-hallucination
+    word: "hallucination"
+    plain_sentence: "Claude states something that nobody gave it."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_1_name_the_failure
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  - id: ccdvf-word-harness
+    word: "harness"
+    plain_sentence: "The program around Claude that runs the loop and the tools."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_1_three_parts
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+
+  - id: ccdvf-word-headless-and-streaming-modes
+    word: "headless and streaming modes"
+    plain_sentence: "claude -p, and its output line by line."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_4_change_to_ci
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/headless
+
+  - id: ccdvf-hook-as-deterministic-enforcement
+    word: "hook as deterministic enforcement"
+    plain_sentence: "Code that says no, not a request in the system prompt."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_3_clear_guard_answer
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hooks
+
+  - id: ccdvf-hook-configuration
+    word: "hook configuration"
+    plain_sentence: "Which hooks are loaded, and from where."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_1_check_what_loads
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/claude-code-features
+
+  - id: ccdvf-word-inconsistent-output
+    word: "inconsistent output"
+    plain_sentence: "The same kind of input gets different answers."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_1_name_the_failure
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
+
+  - id: ccdvf-input-sanitization
+    word: "input sanitization"
+    plain_sentence: "Clean and check a text before it goes into the request."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_4_check_first
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
+  - id: ccdvf-word-instruction-clarity
+    word: "instruction clarity"
+    plain_sentence: "A rule that leaves no room for guessing."
+    lesson_id: ccdvf-fix-a-prompt
+    lesson_title: "Fix a prompt and prove that it worked"
+    beat_id: beat_2_change_one_thing
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  - id: ccdvf-word-integration-layer
+    word: "integration layer"
+    plain_sentence: "Your code between the user and Claude."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_2_your_code_first
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use
+
+  - id: ccdvf-jailbreak
+    word: "jailbreak"
+    plain_sentence: "The person who types tries to talk Claude out of its rules."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_1_who_attacks
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
+  - id: ccdvf-justify-the-selection
+    word: "justify the selection"
+    plain_sentence: "Say why this one passes and why each other one fails."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_4_defend_model_choice
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+
+  - id: ccdvf-latency
+    word: "latency"
+    plain_sentence: "How long the reader waits."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_2_rule_out_limits
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
+
+  - id: ccdvf-least-privilege
+    word: "least privilege"
+    plain_sentence: "Give only the rights that the job needs."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_2_command_reach
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+
+  - id: ccdvf-word-llm-as-judge
+    word: "LLM-as-judge"
+    plain_sentence: "Claude marks answers by a clear list of questions."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_4_check_the_judge
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvf-word-managed-sandboxed-agent-runtime
+    word: "managed, sandboxed agent runtime"
+    plain_sentence: "Anthropic runs the loop and gives the tools a closed-off place."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_2_who_runs_each_part
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+
+  - id: ccdvf-word-mcp-connector
+    word: "MCP connector"
+    plain_sentence: "The part of the Messages API that reaches a public server for you."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_1_who_starts_it
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
+
+  - id: ccdvf-memory
+    word: "memory"
+    plain_sentence: "Facts kept outside the chat and read at the start of the next one."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_2_remember_next_week
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+
   - id: ccdvf-word-messages-api
     word: "Messages API"
     plain_sentence: "The address your code sends every request to."
@@ -46,6 +577,132 @@ entries:
     beat_id: beat_1_request_fields
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+
+  - id: ccdvf-model-options
+    word: "model options"
+    plain_sentence: "The settings that change how Claude answers."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_4_symptom_to_setting
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+
+  - id: ccdvf-model-tier
+    word: "model tier"
+    plain_sentence: "A class of models: Haiku, Sonnet, Opus, Fable."
+    lesson_id: ccdvf-choose-a-model
+    lesson_title: "Choose a model you can defend"
+    beat_id: beat_1_model_tier_roles
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+
+  - id: ccdvf-word-model-version-pinning
+    word: "model version pinning"
+    plain_sentence: "Your app names one exact model ID."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_1_exact_model
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+
+  - id: ccdvf-word-non-determinism
+    word: "non-determinism"
+    plain_sentence: "The same request can give different answers."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_4_changing_answers
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/glossary
+
+  - id: ccdvf-word-not-found
+    word: "not found"
+    plain_sentence: "The answer you allow when the documents don't hold it."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_1_only_these_documents
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+
+  - id: ccdvf-word-orchestrator
+    word: "orchestrator"
+    plain_sentence: "Whoever hands out the work: code or Claude."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/workflows
+
+  - id: ccdvf-word-output-constraint
+    word: "output constraint"
+    plain_sentence: "A rule for the shape or length of the answer."
+    lesson_id: ccdvf-check-before-you-save
+    lesson_title: "Check a messy reply before you save it"
+    beat_id: beat_4_final_answer_format
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  - id: ccdvf-word-packaging
+    word: "packaging"
+    plain_sentence: "Putting several parts into one plugin folder."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_3_pack_plugin
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/plugins/create
+
+  - id: ccdvf-word-parallel-tool-calls
+    word: "parallel tool calls"
+    plain_sentence: "Several calls in one round."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_4_parallel_calls
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+
+  - id: ccdvf-word-permission-mode
+    word: "permission mode"
+    plain_sentence: "The setting for what runs without a question."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_3_permission_modes
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/permission-modes
+
+  - id: ccdvf-word-plugin-dependency
+    word: "plugin dependency"
+    plain_sentence: "A plugin that needs another plugin."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_3_pin_plugins
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/plugins/dependencies
+
+  - id: ccdvf-prompt-injection
+    word: "prompt injection"
+    plain_sentence: "A text that Claude reads holds a hidden order."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_1_who_attacks
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
+  - id: ccdvf-word-prompt-versioning
+    word: "prompt versioning"
+    plain_sentence: "Each prompt has a number, and the app asks for one of them."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_2_prompt_version
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/managed-agents/agent-setup
+
+  - id: ccdvf-quantify-the-impact
+    word: "quantify the impact"
+    plain_sentence: "Work out the saving before you build it."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_4_work_out_saving
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/pricing
 
   - id: ccdvf-word-rate-limit
     word: "rate limit"
@@ -64,6 +721,159 @@ entries:
     beat_id: beat_4_handle_a_refusal
     step_number: 4
     doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
+
+  - id: ccdvf-word-regression
+    word: "regression"
+    plain_sentence: "Something that worked before fails now."
+    lesson_id: ccdvf-fix-a-prompt
+    lesson_title: "Fix a prompt and prove that it worked"
+    beat_id: beat_4_keep_it_fixed
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvf-word-regression-evaluation
+    word: "regression evaluation"
+    plain_sentence: "All saved cases run again after each change."
+    lesson_id: ccdvf-fix-a-prompt
+    lesson_title: "Fix a prompt and prove that it worked"
+    beat_id: beat_3_run_every_case
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccdvf-word-release-planning
+    word: "release planning"
+    plain_sentence: "Test first, then move, and keep the way back."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_4_safe_model_move
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  - id: ccdvf-word-resources-tools-and-prompts
+    word: "resources, tools and prompts"
+    plain_sentence: "The three things a server can offer."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_1_who_starts_it
+    step_number: 1
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/learn/server-concepts
+
+  - id: ccdvf-word-response-shaping
+    word: "response shaping"
+    plain_sentence: "Sending back only what the next step needs."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_2_shape_the_reply
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/writing-tools-for-agents
+
+  - id: ccdvf-word-response-validation
+    word: "response validation"
+    plain_sentence: "Your own checks before anything is saved."
+    lesson_id: ccdvf-check-before-you-save
+    lesson_title: "Check a messy reply before you save it"
+    beat_id: beat_3_stop_reasons
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+
+  - id: ccdvf-word-retrieval
+    word: "retrieval"
+    plain_sentence: "A search picks the passages that go into the request."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_3_search_picks_passages
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/glossary
+
+  - id: ccdvf-word-rolling-breakpoint
+    word: "rolling breakpoint"
+    plain_sentence: "A mark that moves with the newest turn."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_3_rolling_mark
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  - id: ccdvf-rotation
+    word: "rotation"
+    plain_sentence: "Replacing a key with a new one."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_3_change_a_key
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
+
+  - id: ccdvf-word-rules-file
+    word: "Rules file"
+    plain_sentence: "Advice in .claude/rules/ that loads for some files only."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_1_pick_mechanism
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/memory
+
+  - id: ccdvf-word-sampling
+    word: "sampling"
+    plain_sentence: "Claude picks each next token with some chance."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_4_changing_answers
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/glossary
+
+  - id: ccdvf-word-self-hosted-harness
+    word: "self-hosted harness"
+    plain_sentence: "You run the loop on your own servers."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_2_who_runs_each_part
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
+
+  - id: ccdvf-server-side-proxying
+    word: "server-side proxying"
+    plain_sentence: "The page calls your server, and your server calls Claude."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_1_key_off_the_page
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/authentication
+
+  - id: ccdvf-word-session-management
+    word: "session management"
+    plain_sentence: "Leaving, finding and copying a conversation."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_2_manage_sessions
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/sessions
+
+  - id: ccdvf-word-session-store
+    word: "session store"
+    plain_sentence: "A shared place for saved conversations."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_4_keep_the_chat
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/session-storage
+
+  - id: ccdvf-word-single-and-layered-breakpoints
+    word: "single and layered breakpoints"
+    plain_sentence: "One mark, or one after each part that changes at its own pace."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_2_marks_by_pace
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  - id: ccdvf-word-skill
+    word: "Skill"
+    plain_sentence: "A folder with know-how that Claude opens when it fits."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_2_know_how_or_access
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
 
   - id: ccdvf-word-stop-reason
     word: "stop reason"
@@ -92,6 +902,60 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
 
+  - id: ccdvf-word-strict-schema-validation
+    word: "strict schema validation"
+    plain_sentence: "The API makes sure that a reply fits your schema."
+    lesson_id: ccdvf-check-before-you-save
+    lesson_title: "Check a messy reply before you save it"
+    beat_id: beat_1_schema_limits
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules
+
+  - id: ccdvf-word-subagent
+    word: "subagent"
+    plain_sentence: "A helper with its own file, its own tools and its own chat."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_2_subagent_file
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/sub-agents
+
+  - id: ccdvf-word-subagent-decomposition
+    word: "subagent decomposition"
+    plain_sentence: "How you split a job among helpers."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_3_split_the_work
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/sub-agents
+
+  - id: ccdvf-word-subagent-isolation
+    word: "subagent isolation"
+    plain_sentence: "The reading stays in a helper's own chat."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/sub-agents
+
+  - id: ccdvf-word-success-criteria
+    word: "success criteria"
+    plain_sentence: "What is counted, on which cases, and the number to reach."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_1_wish_to_number
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  - id: ccdvf-word-surface
+    word: "surface"
+    plain_sentence: "The place where you open Claude Code: terminal, desktop, editor, web or phone."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_1_choose_surface
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/platforms
+
   - id: ccdvf-word-system-prompt
     word: "system prompt"
     plain_sentence: "Your standing instructions, in the system field."
@@ -100,6 +964,15 @@ entries:
     beat_id: beat_1_request_fields
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/build-with-claude/working-with-messages
+
+  - id: ccdvf-word-system-versus-user-placement
+    word: "system-versus-user placement"
+    plain_sentence: "A rule in the system prompt or in a user message."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_2_rule_weight
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
 
   - id: ccdvf-word-terminal-event
     word: "terminal event"
@@ -110,6 +983,78 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/streaming
 
+  - id: ccdvf-token-budget
+    word: "token budget"
+    plain_sentence: "How many tokens a run may use."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_3_long_run_budget
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
+
+  - id: ccdvf-tokens
+    word: "tokens"
+    plain_sentence: "The pieces of text you pay for, thinking included."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_3_room_for_thinking
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking
+
+  - id: ccdvf-word-tool-description
+    word: "tool description"
+    plain_sentence: "The text from which Claude learns when and how to call your tool."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_1_wrong_value
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+  - id: ccdvf-word-tool-choice
+    word: "tool_choice"
+    plain_sentence: "The setting that says if Claude may, must or must not call a tool."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_3_tool_choice
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+
+  - id: ccdvf-word-tool-output-pruning
+    word: "tool-output pruning"
+    plain_sentence: "Clearing old tool results."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_2_clear_old_results
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+
+  - id: ccdvf-tool-use-loop-termination
+    word: "tool-use loop termination"
+    plain_sentence: "The rule that says when the loop ends."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_3_stops_soon_or_never
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/agent-loop
+
+  - id: ccdvf-trace
+    word: "trace"
+    plain_sentence: "The record of a run: what went in, what Claude asked for, what came back."
+    lesson_id: ccdvf-fix-a-lost-agent
+    lesson_title: "Find out why an agent forgot or stopped"
+    beat_id: beat_1_first_wrong_round
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/session-observability
+
+  - id: ccdvf-word-transport
+    word: "transport"
+    plain_sentence: "How messages travel: stdio on one computer, or HTTP."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_3_host_the_server
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/docs/learn/architecture
+
   - id: ccdvf-word-truncation
     word: "truncation"
     plain_sentence: "The answer was cut off at the output limit."
@@ -119,6 +1064,24 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
 
+  - id: ccdvf-word-under-acting
+    word: "under-acting"
+    plain_sentence: "Claude talks about the job and doesn't do it."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_1_name_the_failure
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  - id: ccdvf-untrusted-content
+    word: "untrusted content"
+    plain_sentence: "Anything that an outsider can write."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_3_text_as_data
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
   - id: ccdvf-word-vision
     word: "vision"
     plain_sentence: "Claude reads a picture that you send as a block."
@@ -127,3 +1090,30 @@ entries:
     beat_id: beat_2_image_block
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/vision
+
+  - id: ccdvf-word-workflow
+    word: "workflow"
+    plain_sentence: "Your code decides the order of the steps."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccdvf-workspace-scoped-key
+    word: "workspace-scoped key"
+    plain_sentence: "A key that works in one workspace only."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_2_one_key_per_place
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
+
+  - id: ccdvf-word-zero-single-and-multi-shot
+    word: "zero-, single- and multi-shot"
+    plain_sentence: "No example, one example or several in a prompt."
+    lesson_id: ccdvf-fix-a-prompt
+    lesson_title: "Fix a prompt and prove that it worked"
+    beat_id: beat_2_change_one_thing
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices

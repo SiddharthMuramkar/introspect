@@ -32,7 +32,7 @@ describe('Shared multi-exam course-list registry (tests/helpers/course-registry.
   it('lists ccdv-f everywhere as a hidden Course with its own Lessons in study order and no private files', () => {
     expect(CCDV_F_COURSE_SWEEP_ENTRY).toMatchObject({
       examCode: 'ccdv-f',
-      expectedSharedLessonCount: 2,
+      expectedSharedLessonCount: 23,
       expectsRealPrivateFiles: false,
       isHidden: true,
       isTestOnly: false,

@@ -1,0 +1,66 @@
+asset_id: ccdvf_make_rule_hold_quiz_1_twin
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: concept_check
+title: "Twin 1: New options for the night reviewer"
+check_id: chk_ccdvf_make_rule_hold_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_check_what_loads
+twin_of_asset_id: ccdvf_make_rule_hold_quiz_1
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/claude-code-features"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts changed since the museum question: tools now limits what Claude has, and settingSources
+  is an empty list. So the file is safe, and the hook in the project's settings is never loaded.
+prompt_markdown: >-
+  A colleague has rewritten the options of the museum's night agent. The rules are the same: it must
+  not change a file, and the hook in the project's `.claude/settings.json` must log each file that
+  it reads. What goes wrong now?
+code_language: typescript
+code_snippet: |
+  const options = {
+    tools: ["Read", "Grep"],
+    allowedTools: ["Read", "Grep"],
+    settingSources: [],
+    permissionMode: "acceptEdits",
+    maxTurns: 40
+  };
+options:
+  - option_id: opt_d3x8m5t9
+    label: "Claude can change a file, because `acceptEdits` says yes to an edit"
+  - option_id: opt_k6q2v7b4
+    label: "The log stays empty, because the agent doesn't load that settings file"
+  - option_id: opt_r9h4c8n3
+    label: "The agent waits at each `Read`, because both lists have to agree first"
+  - option_id: opt_z2w7j5p6
+    label: "A night that goes in circles doesn't end, because no hook counts the 40 turns"
+server_only:
+  correct_option_ids:
+    - opt_k6q2v7b4
+  per_option_rationales:
+    opt_d3x8m5t9: >
+      `acceptEdits` can only say yes to a tool that Claude has. With this `tools` list, there is no
+      `Edit` and no `Write`.
+    opt_k6q2v7b4: >
+      An empty `settingSources` list loads no user, project or local settings. The hook is still in
+      the file, but this agent never reads the file.
+    opt_r9h4c8n3: >
+      `Read` is in both lists: Claude has it, and it is approved in advance. Nobody has to say yes.
+    opt_z2w7j5p6: >
+      `maxTurns` needs no hook. The run stops at 40 turns with the `subtype` `error_max_turns`.
+  explanation_summary: >
+    The reviewer can't change a file anymore, but now the project's hook is missing. Write
+    `settingSources: ["project"]` to load it, then check that the log is there after the first run.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/claude-code-features#control-filesystem-settings-with-settingsources"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#allow-and-deny-rules"
+      scope_constraint: standard

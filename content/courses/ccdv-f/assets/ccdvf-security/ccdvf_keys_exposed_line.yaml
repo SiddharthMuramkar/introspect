@@ -1,0 +1,74 @@
+asset_id: ccdvf_keys_exposed_line
+lesson_id: ccdvf-keep-keys-safe
+widget_kind: concept_check
+title: "Spot the bug: The booking page for staff"
+check_id: chk_ccdvf_keys_exposed_line
+check_kind: spot_the_bug
+covers_beat_id: beat_1_key_off_the_page
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/typescript-sdk"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/authentication"
+    scope_constraint: standard
+tutor_notes: >
+  Ask where this script runs and who receives it. Whatever the page needs to call Claude, the
+  browser has to receive, so no trick inside the page can hide it. The SDK refuses to run in a
+  browser unless dangerouslyAllowBrowser is true, exactly because it exposes the key. Don't name
+  the fix before the learner answers.
+prompt_markdown: >-
+  A travel agency has a web page where its staff plan trips. This script runs on that page and
+  asks Claude for ideas. A colleague wants you to check it. What do you say?
+code_language: typescript
+code_snippet: |
+  // booking-page.ts: runs in the browser
+  const client = new Anthropic({
+    apiKey: BROWSER_CLAUDE_KEY,
+    dangerouslyAllowBrowser: true, // the SDK may run in a browser
+  });
+
+  async function suggestTrips(wish: string) {
+    return client.messages.create({
+      model: "claude-sonnet-5-6",
+      max_tokens: 1000,
+      messages: [{ role: "user", content: wish }],
+    });
+  }
+options:
+  - option_id: opt_m4t8w2kq
+    label: "The key in `apiKey` is too easy to find. Minify the script, so that nobody can spot it"
+  - option_id: opt_v7c3n9xd
+    label: "The key in `apiKey` comes from the wrong place. Read it from a build variable of the frontend, not from the code"
+  - option_id: opt_h6r2p5zb
+    label: "The key in `apiKey` is in the page. Move this call to the agency's own server, and the key with it"
+  - option_id: opt_y9g4s7jf
+    label: "The key in `apiKey` can stay. Only staff can open this page, so nobody outside sees it"
+server_only:
+  correct_option_ids:
+    - opt_h6r2p5zb
+  per_option_rationales:
+    opt_m4t8w2kq: >
+      Minifying makes the script short and hard to read, but the key is still in it, letter for
+      letter. A search in the browser finds it in seconds.
+    opt_v7c3n9xd: >
+      A build variable of the frontend only changes where you write the key. The build copies the
+      key into the script, and the browser receives it all the same.
+    opt_h6r2p5zb: >
+      The browser has to receive the key before it can use it, so everybody who opens the page
+      can copy it. On the server, the key stays with you, and the page only gets the answer.
+    opt_y9g4s7jf: >
+      "Only staff" is still many people and many laptops, and each person can copy the key. The
+      docs give the same rule for internal tools: call Claude from your own server.
+  explanation_summary: >
+    What the browser receives, a person can read. Hiding the key in the page doesn't change that,
+    and neither does a page for staff only. The page calls your server, and your server calls Claude.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/typescript-sdk"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/authentication"
+      scope_constraint: standard

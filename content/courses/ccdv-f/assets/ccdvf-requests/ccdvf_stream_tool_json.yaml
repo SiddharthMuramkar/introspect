@@ -19,7 +19,8 @@ tutor_notes: >
   thinking deltas have no partial_json, so real code checks the delta's type first. json.loads runs
   on each piece and fails on the first one that isn't whole JSON. Don't say which line moves before
   the Learner answers. The tool itself already runs in the right place: after message_stop with
-  stop_reason tool_use. If the Learner asks for PHP, show the same handler with json_decode.
+  stop_reason tool_use. If the Learner asks for PHP, show the same handler with json_decode and
+  JSON_THROW_ON_ERROR. Plain json_decode returns null for a piece and hides the bug.
 prompt_markdown: >-
   A planetarium's site lets Claude book seats with the `book_seats` tool. The reply is one
   `tool_use` block and nothing else. The Python code above stops with a JSON error on the piece
@@ -30,7 +31,7 @@ code_snippet: |
   for event in stream:                          # foreach ($stream as $event)
       if event.type == "content_block_delta":   # the indented lines belong to it
           pieces += event.delta.partial_json    # += works like .= in PHP
-          data = json.loads(pieces)             # json_decode, throws on bad JSON
+          data = json.loads(pieces)             # json_decode, but throws on bad JSON
       elif event.type == "content_block_stop":  # elif is elseif
           print("The block is complete")        # print is echo
       elif event.type == "message_delta":

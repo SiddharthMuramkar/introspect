@@ -1,0 +1,135 @@
+asset_id: ccdvf_cleanup_clear_lab
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: request_lab
+title: "A broken cabinet door"
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+tutor_notes: >
+  A furniture shop's support app allows 200,000 tokens per request. The chat is at turn 18. In turn 2
+  the customer wrote, "The left door is split from the hinge to the handle." The box shows the request
+  as Claude gets it: with clearing, the program still sends everything and the API puts the
+  placeholders in. Starting settings: 178,000 tokens, everything is right but the request is too big.
+  Clearing without protection: 54,500 tokens, but the old policy result goes too, so Claude calls
+  `get_refund_policy` again (61,500 at the end). Clearing with the policy protected: 61,000, the only
+  way to the goal. Compacting: 26,000, the smallest, but the exact words are gone, and protection
+  doesn't matter because it belongs to clearing. Never say which settings to pick before they try.
+lab:
+  form: size
+  goal: "Get the request under half of the app's 200,000 tokens. Claude has to quote the customer's exact words and use the refund policy without looking it up again."
+  limit_tokens: 200000
+  controls:
+    - type: options
+      id: cleanup
+      label: "Before Claude reads the request"
+      start: keep_all
+      options:
+        - { id: keep_all, label: "Leave everything in" }
+        - { id: clear_old, label: "Clear all but the last 3 tool results" }
+        - { id: compact_all, label: "Compact all the earlier turns" }
+    - type: ticks
+      id: protect
+      label: "When the API clears tool results"
+      ticks:
+        - { id: keep_policy, label: "Never clear `get_refund_policy`", start: false }
+  parts:
+    - id: system_tools
+      name: "Rules and tools"
+      pieces:
+        - { text: '{ "system": "…", "tools": ["search_orders", "get_refund_policy"] }', tokens: 8000 }
+    - id: summary
+      name: "Summary of the earlier turns"
+      when: { cleanup: compact_all }
+      pieces:
+        - { text: '{ "content": "Cabinet door damaged. Policy: full refund in 14 days. …" }', tokens: 3000 }
+    - id: customer_turn
+      name: "The talk, with the customer's words from turn 2"
+      when: { cleanup: [keep_all, clear_old] }
+      pieces:
+        - { text: '[{ "content": "The left door is split from the hinge to the handle." }, …]', tokens: 12000 }
+    - id: policy_result
+      name: "Old result of get_refund_policy"
+      when: { cleanup: [keep_all, clear_old] }
+      pieces:
+        - { text: '{ "type": "tool_result", "content": "Damage: full refund in 14 days. …" }', tokens: 7000, when: [{ cleanup: keep_all }, { cleanup: clear_old, keep_policy: true }] }
+        - { text: '{ "type": "tool_result", "content": "[tool result cleared]" }', tokens: 500, when: { cleanup: clear_old, keep_policy: false } }
+    - id: old_searches
+      name: "Old results of search_orders"
+      when: { cleanup: [keep_all, clear_old] }
+      pieces:
+        - { text: '[{ "type": "tool_result", "content": "Order 1: 4 chairs, oak, …" }, …]', tokens: 118000, when: { cleanup: keep_all } }
+        - { text: '[{ "type": "tool_result", "content": "[tool result cleared]" }, …]', tokens: 1000, when: { cleanup: clear_old } }
+    - id: latest_turns
+      name: "The latest turns, with the last 3 tool results"
+      when: { cleanup: [keep_all, clear_old] }
+      pieces:
+        - { text: '[…, { "content": "Tell the maker, in my exact words. Do I get a refund?" }]', tokens: 33000 }
+    - id: newest_turns
+      name: "The newest turns, which are not in the summary"
+      when: { cleanup: compact_all }
+      pieces:
+        - { text: '[…, { "content": "Tell the maker, in my exact words. Do I get a refund?" }]', tokens: 15000 }
+  results:
+    - id: keep_all_open
+      when: { cleanup: keep_all, keep_policy: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "text", "text": "For the maker: 'The left door is split from the hinge to the handle.' And yes, you get a full refund." }]
+        }
+      why: "The answer is right, but the request is far over half. Old order searches take up most of the space, and nobody needs them now."
+    - id: keep_all_protected
+      when: { cleanup: keep_all, keep_policy: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "text", "text": "For the maker: 'The left door is split from the hinge to the handle.' And yes, you get a full refund." }]
+        }
+      why: "Nothing changed. You protected a tool, but the API doesn't clear anything yet, so the request is as big as before."
+    - id: clear_unprotected
+      when: { cleanup: clear_old, keep_policy: false }
+      adds_parts:
+        - id: policy_call
+          name: "Claude asks again"
+          code: '{ "type": "tool_use", "name": "get_refund_policy", "input": {} }'
+          tokens: 500
+        - id: policy_again
+          name: "The tool runs again"
+          code: '{ "type": "tool_result", "content": "Damage: full refund in 14 days. …" }'
+          tokens: 6500
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "text", "text": "For the maker: 'The left door is split from the hinge to the handle.' And yes, you get a full refund." }]
+        }
+      why: "The request is small, with the exact words. But the policy went too, so Claude looked it up again."
+    - id: clear_protected
+      when: { cleanup: clear_old, keep_policy: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "text", "text": "For the maker: 'The left door is split from the hinge to the handle.' And yes, you get a full refund." }]
+        }
+      why: "Goal reached: the old searches are gone, and the exact words and the policy are still there. The price: this time, Claude reads all the text after the first cleared result without the cache."
+    - id: compact_open
+      when: { cleanup: compact_all, keep_policy: false }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "text", "text": "For the maker: 'A cabinet door is damaged.' And yes, you get a full refund." }]
+        }
+      why: "This is the smallest request. But the summary just says that the door is damaged, so the quote is wrong. The customer wrote something else."
+    - id: compact_protected
+      when: { cleanup: compact_all, keep_policy: true }
+      code: |
+        {
+          "role": "assistant",
+          "content": [{ "type": "text", "text": "For the maker: 'A cabinet door is damaged.' And yes, you get a full refund." }]
+        }
+      why: "The exact words are gone here too. Protecting a tool works for clearing. Compaction summarizes the earlier turns anyway."

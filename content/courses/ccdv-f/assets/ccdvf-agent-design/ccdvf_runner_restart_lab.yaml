@@ -1,0 +1,105 @@
+asset_id: ccdvf_runner_restart_lab
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: what_if_lab
+title: "A shop's chats after a restart"
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/session-storage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-migration"
+    scope_constraint: standard
+tutor_notes: >
+  Don't quote the deciding sentence, and don't say which fact to switch in the current round. The
+  order of the rules: nobody can look after servers, then D; else plain text chat, then A; else
+  several servers, then C; else B. The number of chats never decides. If asked: a session store gets
+  a copy of the conversation only, not of the workspace files, and the copy can fail, so watch for
+  `mirror_error`. In a container without a lasting disk, a restart also deletes the session file.
+lab:
+  form: change_a_fact
+  first_task: "B is the best answer now. Click the sentence that makes one server enough."
+  sentences:
+    - id: goal_line
+      text: "An online shop wants its customer chats to survive a server restart."
+      reply: "That is the goal, and all four answers can reach it. Look for the fact that says where a saved chat can be found."
+    - id: no_ops
+      text: "The shop has a team that looks after its servers."
+      other: "Nobody at the shop can look after servers."
+      reply: "This makes A, B and C possible, because each of them needs a server. It doesn't say if one server is enough."
+    - id: plain_chat
+      text: "The assistant works with files and the tools of the Agent SDK."
+      other: "The assistant is a plain text chat, with no files and no tools."
+      reply: "This is a good reason for the Agent SDK. But both B and C use it, so look for what separates these two."
+    - id: many_servers
+      text: "The app runs on one server, and its disk survives a restart."
+      other: "The app runs on several servers behind a load balancer."
+      decides: true
+      reply: "The session is a file on this disk. After a restart, the file is still there, and no other server ever needs it."
+    - id: traffic
+      text: "The shop gets about 200 chats a day."
+      other: "The shop gets about 2,000 chats a day."
+      reply: "The number of chats says how many files there are. It doesn't say where a chat can be found."
+  answers:
+    - id: own_db
+      text: "Your own database with the Messages API"
+      fits: "A plain text chat, and a team that looks after servers."
+    - id: one_server
+      text: "An Agent SDK session on one server"
+      fits: "Files and tools, and one server whose disk survives a restart."
+    - id: session_store
+      text: "An Agent SDK session with a session store"
+      fits: "Files and tools, and several servers that need the same chats."
+    - id: managed_agents
+      text: "Managed Agents"
+      fits: "Nobody can look after servers."
+  results:
+    - when: { no_ops: start, plain_chat: start, many_servers: start }
+      best: one_server
+      why: "There is one server, and its disk survives a restart. The session file is still there, so the agent can go on with the chat."
+    - when: { no_ops: start, plain_chat: start, many_servers: other }
+      best: session_store
+      why: "The next message can reach a server that doesn't have the session file. The session store has a copy that each server can load."
+    - when: { no_ops: start, plain_chat: other }
+      best: own_db
+      why: "A plain chat is only a list of messages. Your app saves it in your database and sends it again, from any server."
+    - when: { no_ops: other }
+      best: managed_agents
+      why: "The other three answers need a server that somebody looks after. With Managed Agents, the loop and the history are at Anthropic."
+  rounds:
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: session_store
+      replies:
+        many_servers: "Now the next message can reach a server that doesn't have the session file. A session store has a copy for all of them, so C is best."
+        plain_chat: "Without files and tools, the chat is only a list of messages, and your own database can hold it. That makes A best, not C."
+        no_ops: "A session store still needs servers for the agent, and now nobody looks after them. That makes D best, not C."
+        traffic: "More chats mean more files on the same disk. One server still has them all, so B stays best."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: own_db
+      replies:
+        plain_chat: "Now nothing needs the Agent SDK. Your app saves a list of messages, and each server reads it from the same database. A is best."
+        many_servers: "With one server again, its own disk is enough. That makes B best, not A."
+        no_ops: "Your own database needs somebody who looks after it, too. That makes D best, not A."
+        traffic: "Ten times as many chats still use files and tools on several servers, so C stays best."
+    - type: trick
+      task: "The shop now gets about 2,000 chats a day. Which answer is best now?"
+      switches: traffic
+      reply: "Each chat is still a list of messages, and each server can read it from your database. More chats don't change where a chat has to be saved, so A stays best."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: managed_agents
+      replies:
+        no_ops: "A, B and C all need a server that somebody looks after. In Managed Agents, the loop and the history are at Anthropic, so D is best."
+        plain_chat: "Now the assistant needs the Agent SDK again, and there are several servers. That makes C best, not D."
+        many_servers: "One server or several: each of them reads the chat from the same database. A stays best."
+        traffic: "Fewer chats don't change where a chat has to be saved, either. A stays best."
+  free_task: "Now switch any fact you like."

@@ -1,0 +1,65 @@
+asset_id: ccdvf_cleanup_quiz_2_twin
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: concept_check
+title: "Twin 2: A trade fair and one firm rule"
+check_id: chk_ccdvf_cleanup_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_clear_old_results
+twin_of_asset_id: ccdvf_cleanup_quiz_2
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts have changed: now the talk fills the request, and one early rule has to hold until the
+  end. Ask for a fix for each of them.
+prompt_markdown: >-
+  An assistant on the API plans a trade fair with its organizer. They have talked for hours. This
+  talk fills most of the request, and there are almost no tool results. The very first message
+  says, "Never tell a visitor the prices." The rule has to hold until the end. What should the
+  team do?
+options:
+  - option_id: opt_w2f6k8p3
+    label: "Compact the talk and leave the rule in the first message"
+  - option_id: opt_r9x5t7c4
+    label: "Clear the old tool results and leave the rule in the first message"
+  - option_id: opt_h4q8m2j6
+    label: "Compact the talk and move the rule into the system prompt"
+  - option_id: opt_b7n3d9v5
+    label: "Clear the old tool results and move the rule into the system prompt"
+server_only:
+  correct_option_ids:
+    - opt_h4q8m2j6
+  per_option_rationales:
+    opt_w2f6k8p3: >
+      The first message becomes part of the summary, so the rule can get lost.
+    opt_r9x5t7c4: >
+      There are almost no tool results, so the request stays full. Clearing doesn't touch the
+      rule, but the talk keeps growing.
+    opt_h4q8m2j6: >
+      The summary shortens what fills the request. The system prompt isn't summarized, so the
+      rule goes along word for word each time. Compact the whole talk first and change the system
+      prompt in the next request. Before that, the change can cause a 400 error.
+    opt_b7n3d9v5: >
+      The rule is safe there. But there is almost nothing to clear, so the request stays full.
+  explanation_summary: >
+    A long talk needs compaction. A rule that must always hold needs a place that is never
+    summarized, such as the system prompt.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/context-editing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/preserved-thinking-prefix-checks"
+      scope_constraint: standard

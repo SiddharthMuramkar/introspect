@@ -1,0 +1,67 @@
+asset_id: ccdvf_fix_lost_agent_trace_check
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: concept_check
+title: "Quick check: The violin that wasn't picked up"
+check_id: chk_ccdvf_fix_lost_agent_trace_check
+check_kind: single_choice
+covers_beat_id: beat_1_first_wrong_round
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-observability"
+    scope_constraint: standard
+tutor_notes: >
+  Ask the learner to go through the trace from the top and say what each result gave to the next
+  round. Round 6 has the error, but the street was already missing in the result of round 3. Round 1
+  has no address either, and that is normal: its customer number is what round 3 needs.
+prompt_markdown: >-
+  A workshop repairs violins. Its agent has to send violin 318 back to the customer, but the parcel
+  service refuses the pickup. Here is the trace. Where did it go wrong first?
+code_language: text
+code_snippet: |
+  round 1  tool_use  get_repair(318)
+           200  violin, customer 57, ready
+  round 2  tool_use  get_invoice(318)
+           200  paid
+  round 3  tool_use  get_customer(57)
+           200  name "Ana Ruiz", street ""
+  round 4  tool_use  get_parcel_price("L")
+           200  14 euros
+  round 5  tool_use  create_label("Ana Ruiz", "")
+           200  label L-92
+  round 6  tool_use  book_pickup("L-92")
+           422  street address is missing
+options:
+  - option_id: opt_v7n3k9t2
+    label: "Round 1 gave a customer number but no address"
+  - option_id: opt_h4x8q2w6
+    label: "Round 3 found the customer but not the street"
+  - option_id: opt_c9m5z7r3
+    label: "Round 5 made a parcel label without any street on it"
+  - option_id: opt_p2j6b8f4
+    label: "Round 6 asked for a pickup and got an error"
+server_only:
+  correct_option_ids:
+    - opt_h4x8q2w6
+  per_option_rationales:
+    opt_v7n3k9t2: >
+      That is fine. The repair knows its customer, and the customer number is all that round 3
+      needs to look up the address.
+    opt_h4x8q2w6: >
+      The lookup said 200, but the street was empty. From here on, Claude had no street in front of
+      it, and every later round was built on that gap.
+    opt_c9m5z7r3: >
+      This label is useless, but round 5 only used what it got. The street was already missing two
+      rounds earlier.
+    opt_p2j6b8f4: >
+      This is the first round with an error message, so it catches the eye. But it shows the damage.
+      A second try would fail in the same way.
+  explanation_summary: >
+    The earliest wrong round is the lookup in round 3. A good repair starts there: the tool should
+    say "no street on file" as an error, so that Claude can ask for the address before it makes a
+    label.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-session-observability"
+      scope_constraint: standard

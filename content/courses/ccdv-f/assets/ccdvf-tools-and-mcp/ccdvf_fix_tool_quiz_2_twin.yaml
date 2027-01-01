@@ -1,0 +1,44 @@
+asset_id: ccdvf_fix_tool_quiz_2_twin
+lesson_id: ccdvf-fix-a-tool
+widget_kind: concept_check
+title: "Twin 2: The car in row 1,870"
+check_id: chk_ccdvf_fix_tool_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_shape_the_reply
+twin_of_asset_id: ccdvf_fix_tool_quiz_2
+task_statement_ids:
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/writing-tools-for-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: "The three fields are fine here. The deciding fact is that the reply hides how many rows were left out. Do not say what the reply lacks before they answer."
+prompt_markdown: "A garage's assistant calls `find_cars` and then `book_repair`, which asks for a car ID. For \"Golf\", 2,400 cars match. The tool returns owner, model and car ID for the first 10 and says nothing more. Claude tells Mr. Novak that the garage doesn't know his car. It is row 1,870. Which change fixes this and keeps the reply short?"
+options:
+  - option_id: opt_t7c3v8gm
+    label: "Return all 2,400 cars, with owner, model and car ID"
+  - option_id: opt_f2k9j5xw
+    label: "Return the 10 cars without IDs, and use the space for the repairs of each car"
+  - option_id: opt_s8d6q4nb
+    label: "Return the 10 cars, the total of 2,400 and a tip to filter by owner"
+  - option_id: opt_y4p2h7rz
+    label: "Return the 10 cars, and sort them by model"
+server_only:
+  correct_option_ids:
+    - opt_s8d6q4nb
+  per_option_rationales:
+    opt_t7c3v8gm: "His row would be there, along with 2,399 others. That fills the context window, and the reply is far from short."
+    opt_f2k9j5xw: "Claude still doesn't know about the other rows. And without an ID, it can't call `book_repair`."
+    opt_s8d6q4nb: "Now Claude knows that rows are missing and how to find them. It searches again with the name Novak and gets a short list."
+    opt_y4p2h7rz: "The order changes, but Claude still takes 10 rows for the whole list."
+  explanation_summary: "The fields were right, but the cut was hidden. If you leave rows out, say how many exist and how to narrow the search. Then Claude can look again and doesn't report that the row doesn't exist."
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/writing-tools-for-agents#optimizing-tool-responses-for-token-efficiency"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/writing-tools-for-agents#returning-meaningful-context-from-your-tools"
+      scope_constraint: standard

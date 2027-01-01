@@ -1,0 +1,52 @@
+asset_id: ccdvf_check_quiz_1_twin
+lesson_id: ccdvf-check-before-you-save
+widget_kind: concept_check
+title: "Twin 1: Wrong size, or Wrong Size?"
+check_id: chk_ccdvf_check_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_schema_limits
+twin_of_asset_id: ccdvf_check_quiz_1
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-earlier-models"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-schema-rules"
+    scope_constraint: standard
+tutor_notes: >
+  Ask if the value itself is wrong, or only the way it is written. Then ask which model sent
+  it, and what that model does when only the capital letters differ.
+prompt_markdown: >
+  An online shoe store files each return with a strict tool. `reason` is an `enum`: `"Wrong
+  size"`, `"Wrong color"` or `"Broken part"`. The app runs on Claude Haiku 5.5. Some calls
+  arrive with `"Wrong Size"`. They end with `stop_reason: "tool_use"` and no error. The PHP
+  code compares with `===`, so these returns get lost. What is the best fix?
+options:
+  - option_id: opt_swak4bgq
+    label: "Compare the reasons in code without looking at upper and lower case, and save the spelling from your own list."
+  - option_id: opt_yjh2xe62
+    label: "Add `\"Wrong Size\"` to the `enum` as a fourth choice, so that both spellings of this reason fit the schema and the code finds each one."
+  - option_id: opt_rc5jd2yc
+    label: "Wait for `schema_enforcement_failed`, and send the request again."
+  - option_id: opt_m9mc7xg8
+    label: "Send the call back with `is_error: true`, and repeat this until Claude uses exactly the spelling from the schema."
+server_only:
+  correct_option_ids:
+    - opt_swak4bgq
+  per_option_rationales:
+    opt_swak4bgq: "The reason is right, and only one letter differs. Claude 5.5 and earlier can do this without an error, so the comparison has to allow it."
+    opt_yjh2xe62: "Now one reason has two names, and reports count it twice. The docs say to avoid choices that differ only in their capital letters."
+    opt_rc5jd2yc: "Claude 5.5 and earlier never return this stop reason. These calls end normally, so the code would wait for something that does not come."
+    opt_m9mc7xg8: "The reason was right the first time. Each return now costs more calls, and the next one can have the same capital letter."
+  explanation_summary: >
+    On Claude 5.5 and earlier, an enum value can come back with other capital letters and no
+    error. Compare without looking at upper and lower case, and save your own spelling.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs-earlier-models"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs-schema-rules"
+      scope_constraint: standard

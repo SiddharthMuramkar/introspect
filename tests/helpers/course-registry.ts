@@ -70,6 +70,54 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   'ccdvf-read-a-stream',
   // Topic 1: ccdvf-requests, position 4
   'ccdvf-handle-api-errors',
+  // Topic 2: ccdvf-claude-code, position 4
+  'ccdvf-where-claude-code-runs',
+  // Topic 2: ccdvf-claude-code, position 6
+  'ccdvf-share-a-team-setup',
+  // Topic 3: ccdvf-tools-and-mcp, position 3
+  'ccdvf-fix-a-tool',
+  // Topic 3: ccdvf-tools-and-mcp, position 5
+  'ccdvf-run-an-mcp-server',
+  // Topic 3: ccdvf-tools-and-mcp, position 6
+  'ccdvf-tool-skill-or-server',
+  // Topic 4: ccdvf-prompts-and-data, position 5
+  'ccdvf-check-before-you-save',
+  // Topic 5: ccdvf-documents-and-long-chats, position 2
+  'ccdvf-answer-from-documents',
+  // Topic 5: ccdvf-documents-and-long-chats, position 4
+  'ccdvf-clean-up-a-long-chat',
+  // Topic 6: ccdvf-agent-design, position 3
+  'ccdvf-workflow-or-agent',
+  // Topic 6: ccdvf-agent-design, position 5
+  'ccdvf-who-runs-the-agent',
+  // Topic 7: ccdvf-agent-rules, position 3
+  'ccdvf-make-a-rule-hold',
+  // Topic 7: ccdvf-agent-rules, position 5
+  'ccdvf-fix-a-lost-agent',
+  // Topic 8: ccdvf-test-and-debug, position 1
+  'ccdvf-measure-your-app',
+  // Topic 8: ccdvf-test-and-debug, position 2
+  'ccdvf-read-a-trace',
+  // Topic 8: ccdvf-test-and-debug, position 3
+  'ccdvf-fix-a-prompt',
+  // Topic 9: ccdvf-production, position 1
+  'ccdvf-place-cache-marks',
+  // Topic 9: ccdvf-production, position 4
+  'ccdvf-what-reaches-claude',
+  // Topic 9: ccdvf-production, position 5
+  'ccdvf-pin-versions',
+  // Topic 10: ccdvf-model-and-cost, position 1
+  'ccdvf-effort-and-limits',
+  // Topic 10: ccdvf-model-and-cost, position 2
+  'ccdvf-choose-a-model',
+  // Topic 10: ccdvf-model-and-cost, position 3
+  'ccdvf-find-the-cost',
+  // Topic 11: ccdvf-security, ccdvf-outside-text
+  'ccdvf-outside-text',
+  // Topic 11: ccdvf-security, ccdvf-stop-the-damage
+  'ccdvf-stop-the-damage',
+  // Topic 11: ccdvf-security, ccdvf-keep-keys-safe
+  'ccdvf-keep-keys-safe',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
@@ -84,7 +132,7 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   expectedLessonCount: CCDV_F_OWN_LESSON_IDS.length,
   expectedStepCount: 4 * CCDV_F_OWN_LESSON_IDS.length,
   expectedTwinCount: 3 * CCDV_F_OWN_LESSON_IDS.length,
-  expectedSharedLessonCount: 2,
+  expectedSharedLessonCount: 23,
   expectsRealPrivateFiles: false,
   isHidden: true,
   isTestOnly: false,

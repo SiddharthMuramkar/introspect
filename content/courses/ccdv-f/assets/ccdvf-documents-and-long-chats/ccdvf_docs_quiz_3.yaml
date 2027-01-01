@@ -1,0 +1,58 @@
+asset_id: ccdvf_docs_quiz_3
+lesson_id: ccdvf-answer-from-documents
+widget_kind: concept_check
+title: "Quiz 3: The Balloon Pilots' Manual"
+check_id: chk_ccdvf_docs_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_send_search_or_look_up
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask about the size and the freshness of the manual. The questions all day long matter for the
+  bill, and caching takes care of that.
+prompt_markdown: >-
+  The pilots of a hot-air balloon company ask Claude about the safety manual all day long. The
+  manual has 90 pages and fits easily in one request. A new version comes out every three months. No
+  rule may be missed, and the bill should stay small. What fits best?
+options:
+  - option_id: opt_h4z8k2t6
+    label: "Send the whole manual each time and let prompt caching cut the price"
+  - option_id: opt_y7g3c9m5
+    label: "Let Claude look up the rule with a tool for each question"
+  - option_id: opt_s2d6x4w8
+    label: "Search the manual and send the best passages"
+  - option_id: opt_q9n5v7b3
+    label: "Send the manual once each morning and let Claude remember it for the day"
+server_only:
+  correct_option_ids:
+    - opt_h4z8k2t6
+  per_option_rationales:
+    opt_h4z8k2t6: >-
+      The manual fits and stays the same for months. Claude always has every rule, and most requests
+      read the manual from the cache.
+    opt_y7g3c9m5: >-
+      A tool is for values that change all the time. These rules change every three months, so each
+      question would cost an extra round for nothing.
+    opt_s2d6x4w8: >-
+      A search is for documents that don't fit in one request. Here, it only adds the risk that the
+      search misses a rule.
+    opt_q9n5v7b3: >-
+      The API keeps nothing between requests by default. The next question would come without the
+      manual.
+  explanation_summary: >-
+    Look at size and freshness first. A set that fits in one request and stays the same for months
+    goes along whole. Prompt caching then cuts the price of reading it again and again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard

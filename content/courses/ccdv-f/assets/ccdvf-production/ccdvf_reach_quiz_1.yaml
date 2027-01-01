@@ -1,0 +1,52 @@
+asset_id: ccdvf_reach_quiz_1
+lesson_id: ccdvf-what-reaches-claude
+widget_kind: concept_check
+title: "Quiz 1: The Sailing School's Prices"
+check_id: chk_ccdvf_reach_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_who_gets_the_rule
+task_statement_ids:
+  - ccdvf-application-boundary-and-surface-behavior
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/cloud-environments"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is who builds the request. Claude Code loads CLAUDE.md files. The website chat calls the Messages API, so Claude gets what its code sends. Ask what the chat's request contains.
+prompt_markdown: >-
+  A sailing school has one repo. Its `CLAUDE.md` says: "Always name the price with tax." In Claude Code, the team gets texts with the right prices. The chat on the school's website is a PHP app in the same repo. It calls the Messages API, and it often names prices without tax. Where does the rule have to go for the chat?
+options:
+  - option_id: opt_n5x2k9rt
+    label: "In the same `CLAUDE.md`, but as the first line of the file"
+  - option_id: opt_b8m4w7qc
+    label: "In the `system` field of the requests that the app sends"
+  - option_id: opt_y3g6d2vh
+    label: "In a `~/.claude/CLAUDE.md` file on the web server of the school"
+  - option_id: opt_p7s9f4jz
+    label: "In a managed `CLAUDE.md` that the school installs on its computers"
+server_only:
+  correct_option_ids:
+    - opt_b8m4w7qc
+  per_option_rationales:
+    opt_n5x2k9rt: "The place inside the file doesn't matter here. Claude Code reads this file, but the chat's request doesn't contain it."
+    opt_b8m4w7qc: "The chat calls the Messages API, so Claude gets what the PHP code sends. In the `system` field, the rule goes along with each request."
+    opt_y3g6d2vh: "Claude Code would read this file if it ran on that server. The chat doesn't use Claude Code, so nothing loads the file."
+    opt_p7s9f4jz: "A managed file reaches each person who uses Claude Code on these computers. The chat is a different surface and never reads it."
+  explanation_summary: "A `CLAUDE.md` file works where Claude Code runs. An app that calls the Messages API must send the rule itself, for example in the `system` field. That both live in one repo changes nothing."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/working-with-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/cloud-environments"
+      scope_constraint: standard

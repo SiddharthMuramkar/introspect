@@ -1,0 +1,52 @@
+asset_id: ccdvf_where_runs_quiz_3_twin
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: concept_check
+title: "Question 3, again: Two edited files"
+check_id: chk_ccdvf_where_runs_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_inspect_config
+twin_of_asset_id: ccdvf_where_runs_quiz_3
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/checkpointing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/debug-your-config"
+    scope_constraint: standard
+tutor_notes: >
+  One fact is different from the first question: no script changed a file, because Claude edited
+  both files with its own tool. Ask what that means for each file.
+prompt_markdown: >-
+  After your last message, Claude edited `invoice.php` and `vat.php`. It used its own edit tool
+  for both files, and it ran no
+  commands. You haven't committed anything today. Now the invoices are wrong. You run `/rewind`, choose
+  the last message, and restore code and conversation. Which file do you still have to repair?
+options:
+  - option_id: opt_v8p2b8a9
+    label: "Both files, because `/rewind` goes back in the conversation"
+  - option_id: opt_x5z3f8t7
+    label: "`invoice.php`, because Claude edited it first"
+  - option_id: opt_y6n3s9f5
+    label: "Neither file, because both are as they were"
+  - option_id: opt_z2b7j3n6
+    label: "Both files, because you didn't commit them first"
+server_only:
+  correct_option_ids:
+    - opt_y6n3s9f5
+  per_option_rationales:
+    opt_v8p2b8a9: "You chose to restore the code too, so `/rewind` also puts the files back."
+    opt_x5z3f8t7: "The order doesn't matter. `/rewind` undoes all edits that Claude made with its own tool after that message, not just the last one."
+    opt_y6n3s9f5: "Claude changed both files with its own edit tool, so `/rewind` can put both back."
+    opt_z2b7j3n6: "`/rewind` doesn't need a commit. Claude Code keeps its own copies of the files that it edits, and it uses those copies here."
+  explanation_summary: >-
+    Claude Code follows the changes that Claude makes with its own edit tools, so `/rewind` restores
+    both files here. You need git when only a script or shell command changed a file.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/checkpointing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/debug-your-config"
+      scope_constraint: standard

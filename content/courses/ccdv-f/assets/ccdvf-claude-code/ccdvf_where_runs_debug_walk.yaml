@@ -1,0 +1,136 @@
+asset_id: ccdvf_where_runs_debug_walk
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: scenario_walkthrough
+title: "Three complaints in a web shop team"
+subtitle: "Choose what you look at first, and see what it shows you"
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/debug-your-config"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/checkpointing"
+    scope_constraint: standard
+tutor_notes: >
+  Guide the learner through three complaints. For each one, ask what is still unknown and which
+  command shows it. Decision 1: CLAUDE.md files add up, so a company line and a repo line can
+  conflict, and Claude may follow either. Decision 2: ask beats allow, and only the rule list shows
+  both rules. Decision 3: the files that Claude edited with its own tools go back together with the
+  conversation, but a file that only a script changed doesn't, so git stays the safety net. Don't
+  name the best choice before the learner has picked one.
+stages:
+  - stage_id: stage_1_ignored_line
+    beat_id: beat_4_inspect_config
+    title: "Complaint 1: Claude ignores our CLAUDE.md"
+    prompt_markdown: >
+      Your repo's `CLAUDE.md` says "Write tests with Pest". Pest is a test tool for PHP. But Claude
+      often writes tests for PHPUnit, another test tool. What do you do first?
+    context_note: "The line is short and clear, and the file is in the root of the repo."
+    choices:
+      - choice_id: choice_capitals
+        label: "Write the line again in capitals, with the word IMPORTANT in front of it"
+        consequence_markdown: >
+          Claude still writes PHPUnit tests on some days. You made one line louder, but you don't
+          know what Claude reads next to it. Later, `/context all` shows a second file: your
+          company's managed `CLAUDE.md`, with the line "Write tests with PHPUnit".
+        tradeoff_note: "A louder line doesn't remove the line that says the opposite."
+        risk_level: high
+        next_stage_id: stage_2_asks_again
+      - choice_id: choice_memory
+        label: "Run `/memory`, open the repo's `CLAUDE.md`, and check that the line is there"
+        consequence_markdown: >
+          The file opens, and the line is there. So the file is fine, but you still don't know what
+          else Claude has read. Then `/context all` shows a second file: your company's managed
+          `CLAUDE.md`, with the line "Write tests with PHPUnit".
+        tradeoff_note: "`/memory` is good for opening and editing a file. `/context all` shows what loaded."
+        risk_level: medium
+        next_stage_id: stage_2_asks_again
+      - choice_id: choice_context
+        label: "Run `/context all`, and check which `CLAUDE.md` files Claude has read"
+        consequence_markdown: >
+          Two files loaded: the repo's `CLAUDE.md` and your company's managed `CLAUDE.md`. The
+          company's file says "Write tests with PHPUnit". Both files count, so Claude may follow
+          either line. You agree on one test tool with the company, and the other line goes.
+        tradeoff_note: "`CLAUDE.md` files add up. No file switches another one off, so remove the conflict."
+        risk_level: low
+        next_stage_id: stage_2_asks_again
+
+  - stage_id: stage_2_asks_again
+    beat_id: beat_4_inspect_config
+    title: "Complaint 2: Claude keeps asking"
+    prompt_markdown: >
+      Your team allowed `composer test` in the repo's `.claude/settings.json`. On your computer,
+      Claude still asks before each run. Your colleagues don't have this problem. What do you do
+      first?
+    context_note: "The allow rule is in the file, and the file is pushed."
+    choices:
+      - choice_id: choice_permissions
+        label: "Run `/permissions`, and read the rules and the files that they come from"
+        consequence_markdown: >
+          The list shows the team's `allow` rule for `composer test`. It also shows an `ask` rule for
+          `composer *`, from your own `~/.claude/settings.json`. An `ask` rule beats an `allow` rule,
+          so Claude asks. You delete your old rule, and the questions stop.
+        tradeoff_note: "Here you see all the rules together, so you also see the one that wins."
+        risk_level: low
+        next_stage_id: stage_3_undo
+      - choice_id: choice_status
+        label: "Run `/status`, and check that the repo's settings file is active"
+        consequence_markdown: >
+          Both files are active: the repo's and your own. That's useful, but `/status` doesn't list
+          the rules in them. Then `/permissions` shows the reason: your own file has an `ask` rule
+          for `composer *`, and `ask` beats `allow`.
+        tradeoff_note: "`/status` answers \"is this file active?\". `/permissions` answers \"which rules apply?\"."
+        risk_level: medium
+        next_stage_id: stage_3_undo
+      - choice_id: choice_allow_again
+        label: "Add the same `allow` rule to your own `~/.claude/settings.json` too"
+        consequence_markdown: >
+          Claude still asks. A second `allow` rule is as weak as the first one. Then `/permissions`
+          shows the reason: your own file already has an `ask` rule for `composer *`, and `ask` beats
+          `allow`.
+        tradeoff_note: "One more rule makes the list longer, and the cause is still there."
+        risk_level: high
+        next_stage_id: stage_3_undo
+
+  - stage_id: stage_3_undo
+    beat_id: beat_4_inspect_config
+    title: "Complaint 3: The last change broke the cart"
+    prompt_markdown: >
+      Your last message was a bad idea. Claude edited `Cart.php` and `Discount.php`, and now the cart
+      shows wrong prices. Claude also ran a script that rewrote `config/tax.php`. You want to go back
+      to the moment before that message. What do you do first?
+    context_note: "This morning you changed a template by hand. You haven't committed it yet."
+    choices:
+      - choice_id: choice_clear
+        label: "Run `/clear`, and explain the task again in a new conversation"
+        consequence_markdown: >
+          Claude no longer has the bad idea in its context. But `/clear` doesn't touch files, so
+          `Cart.php`, `Discount.php` and `config/tax.php` are still wrong. Claude reads the broken
+          code and builds on it.
+        tradeoff_note: "`/clear` empties the conversation. It doesn't undo any work."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_git_restore
+        label: "Run `git restore .`, so that all files go back to the last commit"
+        consequence_markdown: >
+          The three files are right again, but your own template change from this morning is gone
+          too. And the bad idea is still in the conversation, so Claude may try it again.
+        tradeoff_note: "Git knows your last commit. It doesn't know which changes Claude made."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_rewind
+        label: "Run `/rewind`, and restore code and conversation to before the message"
+        consequence_markdown: >
+          `Cart.php`, `Discount.php` and the conversation go back, and your template stays.
+          `config/tax.php` is still wrong, because a script changed it and not Claude's own edit tool.
+          You take that one file from git: `git restore config/tax.php`.
+        tradeoff_note: "`/rewind` can't undo everything that a script does, for example in a database. So commit often."
+        risk_level: low
+        next_stage_id: null

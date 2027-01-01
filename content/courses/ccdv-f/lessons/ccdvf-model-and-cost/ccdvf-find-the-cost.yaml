@@ -1,0 +1,233 @@
+lesson_id: ccdvf-find-the-cost
+topic_id: ccdvf-model-and-cost
+title: "Cost diagnosis: bill lines, cost drivers, budgets and the saving of a fix"
+learner_title: "Find what makes the bill big, then fix that"
+slug: ccdvf-find-the-cost
+display_order: 3
+is_lab: false
+learning_goal: >
+  Read a Claude API bill line by line, name the line that costs most, pick the fix that shrinks
+  it without hurting the answers, give a long agent run a budget, and work out the saving first.
+summary: >
+  Each kind of token has its own price. The biggest line on the bill shows which fix pays, and
+  how much it saves.
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-analytics-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/task-budgets"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-budgets"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_cost_bill_lines_check
+  - ccdvf_cost_fix_driver_lab
+  - ccdvf_cost_task_budget_lab
+  - ccdvf_cost_cache_saving_check
+
+quiz_asset_ids:
+  - ccdvf_cost_quiz_1
+  - ccdvf_cost_quiz_2
+  - ccdvf_cost_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_read_bill_lines
+    title: "The four kinds of tokens on a bill, and the line that costs most"
+    target_concept: >
+      A Claude API bill has four kinds of tokens: uncached input, cache writes, cache reads and
+      output. Each has its own price, so the cost driver is the largest product of tokens and
+      price. It is not always the line with the most tokens or the line with the highest price.
+      On current models, output costs five times as much as input, and a cache read costs 0.025
+      to 0.1 times the input price. The usage report counts tokens by type, and the cost report
+      groups cost by model, cost type and token type. It lists five-minute and one-hour cache
+      writes apart.
+    exam_traps:
+      - "Naming the line with the most tokens, or the line with the highest price, without multiplying"
+      - "Forgetting that thinking is billed as output"
+    check_goal: "Learner multiplies tokens by price for each line of one day and names the most expensive line."
+    asset_ids:
+      - ccdvf_cost_bill_lines_check
+    pinned_source_refs:
+      - "platform/pricing#model-pricing"
+      - "platform/pricing#prompt-caching"
+      - "platform/pricing#batch-processing"
+    learner:
+      title: "Read the bill line by line"
+      explain: |
+        Every request adds tokens to your bill. The bill has four lines, and each line has its own price. These are the prices of Claude Sonnet 5.6 for one million tokens:
+
+        - **Uncached input**, read at the full price: $2.00
+        - **Cache writes**, stored for five minutes: $2.50
+        - **Cache reads**, used again from the cache: $0.10
+        - **Output**, all that Claude writes, thinking included: $10.00
+
+        On today's models, output costs five times as much as input. A cache read costs a tenth of the input price or less.
+
+        Tokens times price gives the cost of a line. The line that costs the most is the **cost driver**. Anthropic's usage report counts the tokens of each line for you.
+      try_it: "Work out the cost of each line below. Then pick the most expensive one."
+      opener: "A shop has one day of token counts. How would you turn a number of tokens into dollars?"
+      starters:
+        - "Why does output cost more than input?"
+        - "Where can I see the tokens of one single request?"
+        - "Do all Claude models have the same prices?"
+
+  - beat_id: beat_2_fix_biggest_line
+    title: "Match the fix to the biggest line"
+    target_concept: >
+      Each fix shrinks different lines. Caching makes repeated input cheap. The Batch API takes
+      50% off every token, but results can take up to 24 hours. A shorter answer cuts output. A
+      smaller model or a lower effort makes a request cheaper but can change the quality.
+      Caching and batches don't change what Claude answers, so use them first where they fit.
+    exam_traps:
+      - "Switching to a smaller model first, before looking at which line is the biggest"
+      - "Sending work to a batch while a person waits for the answer"
+      - "Caching text that is different in every request, or too short to cache"
+    check_goal: "Learner gives each of three jobs the fix that shrinks its biggest line and keeps the answers right and on time."
+    asset_ids:
+      - ccdvf_cost_fix_driver_lab
+    pinned_source_refs:
+      - "platform/pricing#model-pricing"
+      - "platform/pricing#prompt-caching"
+      - "platform/pricing#batch-processing"
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+    learner:
+      title: "Pick the fix for the biggest line"
+      explain: |
+        Each fix shrinks a different part of the bill:
+
+        - **A cache** lets Claude read repeated text at the low cache price.
+        - **A batch** halves the price of every token, but the results can take up to 24 hours. The exam says *batch processing*.
+        - **Shorter answers** cut the output. You ask for them in the prompt.
+        - **A smaller model** has lower prices.
+
+        A cache and a batch don't change what Claude answers. A smaller model can make more mistakes, and so can a lower effort level. A shorter answer is fine if nobody misses the rest.
+
+        So find the biggest line first. Then pick a fix that shrinks it and keeps the job working.
+      try_it: "Read the three jobs under the buttons. Make a guess and click Run. Then find a better fix for each job."
+      opener: "Three jobs, three bills. What would you look at first before you pick a fix?"
+      starters:
+        - "Can I use a cache and a batch together?"
+        - "How do I check if a smaller model is good enough?"
+        - "How do I ask Claude for a shorter answer?"
+
+  - beat_id: beat_3_long_run_budget
+    title: "Reply limit, advisory task budget and hard stop"
+    target_concept: >
+      max_tokens is a hard limit on one reply that Claude doesn't see. A task budget (beta,
+      output_config.task_budget, at least 20,000 tokens) is an advisory number for a whole
+      agent turn. Claude sees a countdown and tries to finish in time. The countdown counts only
+      tokens that are new to Claude, while the bill also charges the history sent again in each
+      request. Claude can go past the budget, and a budget that is far too small makes it stop
+      early or decline. A hard stop needs a limit in your own loop or, in Claude Managed
+      Agents, a session budget in dollars (beta), which pauses the session before its next request.
+    exam_traps:
+      - "Treating a task budget as a guaranteed stop"
+      - "Lowering max_tokens to stop a run that makes too many requests"
+      - "Setting the budget below what a normal run needs"
+    check_goal: "Learner finds the reply limit and the task budget that let an ordinary run finish and bring a run in circles to an end."
+    asset_ids:
+      - ccdvf_cost_task_budget_lab
+    pinned_source_refs:
+      - "platform/task-budgets#task-budgets-are-advisory-not-enforced"
+      - "platform/task-budgets#how-the-budget-countdown-works"
+      - "platform/managed-agents-budgets#when-a-session-reaches-its-budget"
+    learner:
+      title: "Give a long run a budget"
+      explain: |
+        An agent works in rounds, and each round is a new request. A run in circles can cost far more than you planned.
+
+        `max_tokens` limits one reply. Claude doesn't see this number, so the reply just stops in the middle. You still pay for it.
+
+        A **task budget** (beta) covers the whole run: thinking, tool calls, tool results and text. The exam says *token budget*. Claude sees how many tokens are left and tries to finish in time. But it's only advice, and a run can go past it.
+
+        For a hard stop, count rounds or money in your own code. If Anthropic runs your agent (Claude Managed Agents), you can give the session a hard dollar limit (beta).
+      try_it: "Make a guess and click Run. Then change one setting at a time until both runs end well."
+      opener: "One run does its job, and one run goes in circles. What could each of the two settings change for them?"
+      starters:
+        - "How do I find out how many tokens a normal run needs?"
+        - "Does a task budget count the history that I send again?"
+        - "How can my own code stop a run that costs too much?"
+
+  - beat_id: beat_4_work_out_saving
+    title: "Work out the saving of a cache before you build it"
+    target_concept: >
+      Quantify a fix before building it: tokens times price before and after. A five-minute
+      cache write costs 1.25 times the input price and a one-hour write costs 2 times. A read
+      costs 0.025 to 0.1 times and restarts the lifetime. The five-minute cache saves money
+      after one read and the one-hour cache after two. Without a read in time, a cache makes the
+      bill bigger, so count the requests that arrive before it expires.
+    exam_traps:
+      - "Assuming that a cache always saves money"
+      - "Comparing the read price with the input price and forgetting the write"
+      - "Picking the one-hour cache for requests that arrive seconds or minutes apart"
+    check_goal: "Learner works out when a five-minute cache costs less than plain input for a busy hour and a quiet hour."
+    asset_ids:
+      - ccdvf_cost_cache_saving_check
+    pinned_source_refs:
+      - "platform/pricing#prompt-caching"
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+    learner:
+      title: "Work out the saving first"
+      explain: |
+        Before you build a fix, work out what it saves. The exam says *quantify the impact*. Multiply tokens by price for today. Then do the same for the day after the change.
+
+        A cache has two prices. The write costs more than normal input: 1.25 times as much for a five-minute cache, and 2 times as much for a one-hour cache. A read costs much less, and each read starts the time again.
+
+        If no request comes in time, the cache expires. The next request then pays for a new write. So count your requests: how many of them come before the cache expires?
+      try_it: "Work out the cost of one busy hour and one quiet hour, with and without the cache. Then pick your answer."
+      opener: "The same handbook goes out with every question. Which numbers do you need before you can say if a cache saves money?"
+      starters:
+        - "What happens to the price when a cache expires?"
+        - "How do I see if my requests really read the cache?"
+        - "When is a one-hour cache worth its higher write price?"
+
+checked_facts:
+  - id: most_tokens_is_not_most_money
+    wrong_belief: "The line with the most tokens is the line that costs the most."
+    fact: "Each kind of token has its own price, so multiply tokens by price: on today's models output costs five times as much as input, a cache read costs between 0.025 and 0.1 times the input price, and a batch halves them all."
+    sources:
+      - "platform/pricing#model-pricing"
+      - "platform/pricing#prompt-caching"
+      - "platform/pricing#batch-processing"
+    official_url: "https://platform.claude.com/docs/en/about-claude/pricing#model-pricing"
+    steps:
+      - beat_1_read_bill_lines
+      - beat_2_fix_biggest_line
+  - id: task_budget_is_advice
+    wrong_belief: "A task budget stops the run when the tokens are used up."
+    fact: "A task budget (beta) is advice for the whole run that Claude sees and can go past, while `max_tokens` cuts off one reply; a hard stop needs a limit in your own code or, in Claude Managed Agents, a session budget in dollars (beta), which pauses the session before its next request."
+    sources:
+      - "platform/task-budgets#task-budgets-are-advisory-not-enforced"
+      - "platform/task-budgets#how-the-budget-countdown-works"
+      - "platform/managed-agents-budgets#when-a-session-reaches-its-budget"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/task-budgets#task-budgets-are-advisory-not-enforced"
+    steps:
+      - beat_3_long_run_budget
+  - id: cache_needs_reads_to_pay
+    wrong_belief: "Turning on a cache always makes the bill smaller."
+    fact: "A five-minute cache write costs 1.25 times the input price and a one-hour write costs 2 times, so the five-minute cache saves money after one read and the one-hour cache after two; if no request reads the cache before it expires, the bill gets bigger."
+    sources:
+      - "platform/pricing#prompt-caching"
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+    official_url: "https://platform.claude.com/docs/en/about-claude/pricing#prompt-caching"
+    steps:
+      - beat_2_fix_biggest_line
+      - beat_4_work_out_saving

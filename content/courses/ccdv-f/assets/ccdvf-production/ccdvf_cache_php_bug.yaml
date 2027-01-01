@@ -1,0 +1,71 @@
+asset_id: ccdvf_cache_php_bug
+lesson_id: ccdvf-place-cache-marks
+widget_kind: concept_check
+title: "Spot the bug: A Swimming Pool's Website"
+check_id: chk_ccdvf_cache_php_bug
+check_kind: spot_the_bug
+covers_beat_id: beat_4_why_nothing_is_read
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded spot-the-bug check. The first line puts the time of day, with seconds, in front of the
+  pool rules, so the text before the mark is different in each request. Claude saves about 5,000
+  tokens each time and never reads them. Before they answer, let the Learner build the system prompt
+  of two requests, ten seconds apart, and compare them from the start. Don't point at a line. The
+  tools, the question and the lifetime are all fine.
+prompt_markdown: >-
+  A swimming pool answers questions on its website with Claude. A question comes in about every ten
+  seconds. The pool rules have 5,000 tokens and never change. But in every reply,
+  `cache_creation_input_tokens` is about 5,000 and `cache_read_input_tokens` is 0. Which line of the
+  code causes this?
+code_language: php
+code_snippet: |
+  $system = 'Time now: ' . now()->format('H:i:s') . "\n" . $poolRules;
+
+  $reply = Http::withHeaders($headers)
+      ->post('https://api.anthropic.com/v1/messages', [
+          'model' => 'claude-opus-5-6',
+          'max_tokens' => 500,
+          'tools' => $tools, // the same two tools each time
+          'system' => [[
+              'type' => 'text',
+              'text' => $system,
+              'cache_control' => ['type' => 'ephemeral'], // the mark
+          ]],
+          'messages' => [['role' => 'user', 'content' => $question]],
+      ]);
+options:
+  - option_id: opt_t4m9x2hc
+    label: "`'cache_control' => …`: the saved text is gone after five minutes, so it needs a lifetime of one hour"
+  - option_id: opt_k8w3r7vn
+    label: "`'messages' => …`: the question is different in each request, so nothing before it can be reused"
+  - option_id: opt_f6b2j9qp
+    label: "`$system = …`: the start of the system prompt is different in each request"
+  - option_id: opt_z3y7c5dg
+    label: "`'tools' => …`: the tool list has no mark of its own"
+server_only:
+  correct_option_ids:
+    - opt_f6b2j9qp
+  per_option_rationales:
+    opt_t4m9x2hc: "The next question comes after ten seconds, so five minutes are enough. One hour can't help here: the saved text never matches the next request, however long it stays."
+    opt_k8w3r7vn: "The question comes after the mark. It may change each time, and the text before the mark can still be reused."
+    opt_f6b2j9qp: "The time comes first, so the text before the mark is new in every request. Claude saves it each time and never reuses it. Put the time in the user message, after the mark."
+    opt_z3y7c5dg: "The tools don't need their own mark here. They come before the system prompt, so the mark on the system prompt saves them too."
+  explanation_summary: >
+    Claude reuses saved text only if everything up to the mark is exactly the same. The time at the
+    top changes every second, so each request pays for saving and none reads. Keep the system prompt
+    the same in all requests, and move the time to the newest message.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/optimizing-for-cost-and-intelligence#what-breaks-the-cache"
+      scope_constraint: standard

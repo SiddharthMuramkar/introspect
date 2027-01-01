@@ -1,0 +1,51 @@
+asset_id: ccdvf_mcp_quiz_3_twin
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: concept_check
+title: "Twin 3: A loan that should run longer"
+check_id: chk_ccdvf_mcp_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_check_the_caller
+twin_of_asset_id: ccdvf_mcp_quiz_3
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Here the token was issued for this server, so it is good. Only the right is missing, so the
+  answer is 403. In Quiz 3, the token was for another app.
+prompt_markdown: >-
+  A library's MCP server gets a call with a token. The token was issued for this server and is
+  valid until tonight. It allows the person to read loans. The call asks for the tool
+  `extend_loan`, which changes a loan. What should the server do?
+options:
+  - option_id: opt_nayr64xn
+    label: "Answer `401`, because the token isn't valid for this tool"
+  - option_id: opt_3z4pbqfz
+    label: "Answer `403`, because the token lacks the right to change loans"
+  - option_id: opt_48zbkkng
+    label: "Pass the call and the token on to the loans system, which can check the right itself"
+  - option_id: opt_epjtgw44
+    label: "Accept the call, because the token was issued for this server"
+server_only:
+  correct_option_ids:
+    - opt_3z4pbqfz
+  per_option_rationales:
+    opt_nayr64xn: "`401` is for a missing, expired or invalid token. This token is good, and only a right is missing."
+    opt_3z4pbqfz: "The token is good for this server, so the caller is known. What is missing is the right to change something, and that gets `403`."
+    opt_48zbkkng: "A server must not pass the caller's token on to another system. It checks the right itself."
+    opt_epjtgw44: "A good token says who is calling. It doesn't allow everything."
+  explanation_summary: >-
+    `401` means that the token isn't good here. `403` means that the token is good, but the
+    right is missing.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/authorization"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/security-best-practices"
+      scope_constraint: standard

@@ -1,0 +1,56 @@
+asset_id: ccdvf_read_trace_quiz_1
+lesson_id: ccdvf-read-a-trace
+widget_kind: concept_check
+title: "Quiz 1: No Swimming on Saturday"
+check_id: chk_ccdvf_read_trace_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_your_code_first
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the Learner go through the four checks in order and say what Claude could read before it
+  wrote its last line.
+prompt_markdown: >-
+  A parent asks a swimming school's chat for a lesson on Saturday. Claude says that there are none.
+  In fact, nine lessons are free. This is the trace excerpt, with one line from your app's log. Where
+  did the fault begin?
+code_language: text
+code_snippet: |
+  Claude       calls find_lessons, day: Saturday
+               stop_reason: tool_use
+  App log      find_lessons: database timeout after 5 seconds
+  Your code    sends tool_result: []
+  Claude       "There are no free lessons on Saturday."
+               stop_reason: end_turn
+options:
+  - option_id: opt_d5m2k9xt
+    label: "In Claude's answer: it could see the free lessons and said that there were none"
+  - option_id: opt_q8r4w7bn
+    label: "In your code: it showed the parent only the first half of Claude's answer"
+  - option_id: opt_f3z6c1hj
+    label: "In your code: it left the search result out of the next request"
+  - option_id: opt_v7p9t4sg
+    label: "In your code: it sent Claude a failed search as if it were an empty one"
+server_only:
+  correct_option_ids:
+    - opt_v7p9t4sg
+  per_option_rationales:
+    opt_d5m2k9xt: "Claude never saw a free lesson. It got an empty list, and its answer fits that list."
+    opt_q8r4w7bn: "The last stop reason is `end_turn`, so Claude finished its answer. Nothing was cut off."
+    opt_f3z6c1hj: "The result was sent: the trace shows the `tool_result`. The problem is what it says."
+    opt_v7p9t4sg: "The database timed out, but your code sent `[]` without `is_error: true`. For Claude, that means \"I searched and found nothing\"."
+  explanation_summary: >-
+    An empty list says that the search worked and found nothing. A failed search is something else.
+    Send it with `is_error: true` and a short message. Then Claude can try again or tell the parent
+    that it can't check right now.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

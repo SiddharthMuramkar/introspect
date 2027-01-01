@@ -1,0 +1,60 @@
+asset_id: ccdvf_fix_prompt_quiz_2_twin
+lesson_id: ccdvf-fix-a-prompt
+widget_kind: concept_check
+title: "Twin 2: Lost Things on the Bus"
+check_id: chk_ccdvf_fix_prompt_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_change_one_thing
+twin_of_asset_id: ccdvf_fix_prompt_quiz_2
+task_statement_ids:
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the rule isn't clear, and two people don't agree. Before anybody can
+  choose examples, the company has to say what the rule means.
+prompt_markdown: >-
+  A bus company lets Claude decide where lost things go: `safe` or `shelf`. The prompt says, "Valuable
+  things go to the safe." 9 of 50 saved cases fail. Two employees marked the same 50 things on their
+  own, and they don't agree on 11 of them. One looks at the price. The other asks how much the owner
+  misses the thing. What should the company do first?
+options:
+  - option_id: opt_k5w1b7nh
+    label: "Add four examples from both sides of the line, with their reasons"
+  - option_id: opt_v9g4x2tc
+    label: "Write a new version of the rule that says what valuable means"
+  - option_id: opt_p6j8d3mr
+    label: "Add two examples of things that belong in the safe"
+  - option_id: opt_a1q7s5yf
+    label: "Add a sentence with strong words: \"You MUST put valuable things in the safe\""
+server_only:
+  correct_option_ids:
+    - opt_v9g4x2tc
+  per_option_rationales:
+    opt_k5w1b7nh: >
+      Which marks would these examples get? The two employees don't agree where the line is. First the
+      company needs a rule, and then examples can show it.
+    opt_v9g4x2tc: >
+      "Valuable" has two meanings here, even for the people. When the rule says which one counts, and
+      why, Claude and both employees can follow it.
+    opt_p6j8d3mr: >
+      The two employees would choose different things. And two examples don't tell Claude if the price
+      counts or the owner's feelings.
+    opt_a1q7s5yf: >
+      The sentence is louder now, but "valuable" still has two meanings. Claude has to guess, just like
+      before.
+  explanation_summary: >
+    If two people read a rule in different ways, Claude can't know what you mean. Make the rule clear
+    first, and give its reason. Then check if you still need examples for the close calls.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

@@ -1,0 +1,283 @@
+lesson_id: ccdvf-what-reaches-claude
+topic_id: ccdvf-production
+title: "What Reaches Claude: Surfaces, Instruction Placement, the Application Boundary and CI"
+learner_title: "See what really reaches Claude"
+slug: ccdvf-what-reaches-claude
+display_order: 4
+is_lab: false
+learning_goal: >
+  Work out what each surface loads and what your app sends, then put a rule, a private field and a
+  permission where they have the effect you want.
+summary: >
+  Claude follows only what its surface loads and what your app sends. Covers CLAUDE.md files on a
+  laptop, in the cloud and next to a Messages API app, system versus user placement, sending only
+  needed fields, features that store data, and what a CI job uses from the repo.
+task_statement_ids:
+  - ccdvf-application-boundary-and-surface-behavior
+  - ccdvf-configuration-and-sdlc-integration
+  - ccdvf-claude-code-operation
+  - ccdvf-prompt-revision
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-f-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/cloud-environments"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/system-prompts-release-notes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/modifying-system-prompts"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mid-conversation-system-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_reach_rule_lab
+  - ccdvf_reach_rule_place
+  - ccdvf_reach_clinic_walkthrough
+  - ccdvf_reach_ci_lab
+
+quiz_asset_ids:
+  - ccdvf_reach_quiz_1
+  - ccdvf_reach_quiz_2
+  - ccdvf_reach_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_who_gets_the_rule
+    title: "Surfaces and the Instructions Each One Loads"
+    target_concept: >
+      Each surface loads other instructions. Claude Code reads the repo's CLAUDE.md, the personal
+      ~/.claude/CLAUDE.md and a managed CLAUDE.md of the organization, and AGENTS.md when the repo
+      has no CLAUDE.md. A cloud session starts from a fresh clone, so it has the repo's file and not
+      the personal one. A plain Messages API request holds only what your code sends, and the system
+      prompt of claude.ai and the Claude apps doesn't apply to the API. The Agent SDK sends a minimal
+      system prompt by default, but its default options do load CLAUDE.md. When two CLAUDE.md files
+      disagree, neither overrides the other, and Claude may pick one arbitrarily. Before the learner
+      has run the lab, never name the boxes that reach all four places.
+    exam_traps:
+      - "Expecting an app that calls the Messages API to follow a CLAUDE.md in the same repo"
+      - "Expecting a cloud session or a colleague to have your personal ~/.claude/CLAUDE.md"
+      - "Believing that the repo's CLAUDE.md overrides a personal one that says the opposite"
+    check_goal: >
+      Learner finds where to save one rule so that it reaches Claude on two laptops, in a cloud
+      session and in an app on the Messages API.
+    asset_ids:
+      - ccdvf_reach_rule_lab
+    pinned_source_refs:
+      - "claude-code/memory#claude-isnt-following-my-claudemd"
+      - "claude-code/cloud-environments#what-carries-over-from-your-setup"
+      - "platform/working-with-messages#system-role-in-messages"
+      - "platform/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message"
+    learner:
+      title: "Find out who gets your rule"
+      explain: |
+        Claude can follow a rule only if the rule reaches it. That depends on the **surface**: the place where Claude runs, such as Claude Code in your terminal, a cloud session or your own app.
+
+        - **Claude Code** reads `CLAUDE.md` files: from the repo, from your home folder, and a managed one if your company installs it.
+        - **A cloud session** is Claude Code on another computer, with a fresh clone of the repo.
+        - **Your own app** calls the Messages API. Claude gets what your code sends, and nothing else.
+
+        Sometimes two `CLAUDE.md` files disagree. Neither one beats the other, so Claude may follow either. Find the conflict and remove it.
+      try_it: "Guess how many places get the rule, and click **Run**. Then tick other boxes and run again."
+      opener: "Pick one of the four places. What does Claude read there before it starts, and who put it there?"
+      starters:
+        - "Who can install a managed CLAUDE.md?"
+        - "What does a cloud session take from my repo?"
+        - "Does the claude.ai system prompt reach my app?"
+
+  - beat_id: beat_2_rule_weight
+    title: "System-versus-User Placement and Rules That Belong in Code"
+    target_concept: >
+      Text in the system prompt has the authority of the operator, and text in a user message counts
+      as coming from the end user. When they conflict, the system prompt wins. CLAUDE.md arrives as a
+      user message after the system prompt. On supported models, a message with role system adds an
+      operator rule in the middle of a chat: it follows a user message, can't come first, and keeps
+      the cached part before it. Editing the top-level system field in an open chat breaks the cache
+      and, on models with preserved thinking, can return a 400 error. No placement gives a guarantee,
+      so a rule without exceptions is checked in code or, in Claude Code, by a hook.
+    exam_traps:
+      - "Repeating an operator rule in capitals in a user message instead of moving it"
+      - "Editing the top-level system field in an open chat to add one rule"
+      - "Trusting the system prompt alone with a rule that allows no exception"
+    check_goal: >
+      Learner chooses a place for two rules of a restaurant: one about words, and one limit that may
+      never break.
+    asset_ids:
+      - ccdvf_reach_rule_place
+    pinned_source_refs:
+      - "claude-code/memory#claude-isnt-following-my-claudemd"
+      - "claude-code/cloud-environments#what-carries-over-from-your-setup"
+      - "platform/working-with-messages#system-role-in-messages"
+      - "platform/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message"
+    learner:
+      title: "Give a rule the right weight"
+      explain: |
+        The same rule weighs more in one place than in another. This choice is called **system-versus-user placement**:
+
+        - The **system prompt** speaks for you, the operator: the company that runs the app. If it conflicts with a user message, it wins.
+        - A **user message** counts as the words of the person who types. `CLAUDE.md` also arrives in a user message.
+
+        Is a chat already open? With newer models, add your new rule after the user's message:
+
+        ```json
+        {"role": "system", "content": "The shop is closed today."}
+        ```
+
+        Don't edit the `system` field in an open chat. Newer models can answer with a 400 error.
+
+        Claude can still make mistakes. A rule that allows no exception belongs in your code.
+      try_it: "Read what the guest did to the two rules. Choose a place for each rule. Then click Check answer."
+      opener: "Look at the guest's message. Why does it have as much weight as the two rules here?"
+      starters:
+        - "Why does CLAUDE.md arrive in a user message?"
+        - "Can a role: system message come first in a chat?"
+        - "How do I check a rule in code?"
+
+  - beat_id: beat_3_send_only_needed
+    title: "The Application Boundary: Minimal Data and Features That Store It"
+    target_concept: >
+      The application boundary is the line between what your app sends and what stays inside. Pick the
+      fields to send in code, because an instruction to ignore a field comes after it has left. A zero
+      data retention (ZDR) agreement covers eligible Messages API requests, but not features that need
+      storage: the Files API keeps a file until it is deleted or expires, Message Batches stores data
+      for up to 29 days, and Managed Agents on Anthropic's servers keep session transcripts until you
+      delete them. Managed Agents that a company hosts itself can be covered. Opus 5.6 and the Fable
+      and Mythos models need 30-day retention unless the organization qualifies. JSON schemas for
+      structured outputs can be cached for up to 24 hours, so keep private data out of them.
+    exam_traps:
+      - "Sending the whole record and telling Claude to ignore the private fields"
+      - "Treating a zero data retention agreement as cover for each API feature"
+      - "Counting on deleting an uploaded file later when the policy forbids any copy"
+    check_goal: >
+      Learner decides which fields of a patient's record leave the app, and which way of sending keeps
+      no copy at Anthropic.
+    asset_ids:
+      - ccdvf_reach_clinic_walkthrough
+    pinned_source_refs:
+      - "platform/api-and-data-retention#what-legacy-zdr-covers"
+      - "platform/api-and-data-retention#what-legacy-zdr-does-not-cover"
+      - "platform/api-and-data-retention#platform-features"
+      - "platform/api-and-data-retention#managed-agents-features"
+      - "platform/batch-processing#data-handling"
+    learner:
+      title: "Send only what the task needs"
+      explain: |
+        Your code decides what leaves your app and what stays inside. This line is the **application boundary**. Ask two questions about it.
+
+        **What does Claude need for this task?** Let your code pick those fields. The other fields stay in your database.
+
+        **Where does a copy stay?** With a **zero data retention** agreement, Anthropic doesn't store your prompts and Claude's replies after the answer. There are a few exceptions, such as legal duties. But the agreement doesn't cover every feature of the Claude API. Some features can only work if they store your data, and those are outside it. So ask about each feature: can it answer and forget, or does it have to keep something for later?
+      try_it: "Make two decisions for an eye clinic. After each one, read what crossed the boundary or where a copy stays."
+      opener: "Think of a patient's record in a database. Which fields would you never want to see in a request to another company?"
+      starters:
+        - "How do I get a zero data retention agreement?"
+        - "Which models have their own storage rule?"
+        - "Does prompt caching store my prompts?"
+
+  - beat_id: beat_4_change_to_ci
+    title: "From Laptop to CI: Trust, --bare and Output Formats"
+    target_concept: >
+      A fresh CI checkout is a folder that nobody trusted. There, claude -p ignores the repo's allow
+      rules and prints a warning, keeps its deny and ask rules, runs its hooks and connects its
+      .mcp.json servers without asking. So the CI command approves its own tools with --allowedTools.
+      --bare skips hooks, MCP servers, skills and CLAUDE.md, still reads the permission rules, and
+      needs an API key. The docs say it will become the default for -p in a future release. Output:
+      text for people, json for a script that waits for the end, stream-json with --verbose for live
+      progress, one JSON object per line, with the answer in the message of type result. Before the
+      learner has run the lab, never name the settings that make all four rows right.
+    exam_traps:
+      - "Expecting the repo's allow rules to work in a CI checkout because they work on each laptop"
+      - "Adding --bare to a job that needs the repo's hooks"
+      - "Reading json for a live progress page, or taking the last stream-json line as the answer"
+    check_goal: >
+      Learner finds where to allow the test command and how to start Claude, so that tests run on two
+      laptops and in CI and the repo's hook still runs.
+    asset_ids:
+      - ccdvf_reach_ci_lab
+    pinned_source_refs:
+      - "claude-code/permissions#project-allow-rules-and-workspace-trust"
+      - "claude-code/permissions#what-runs-before-you-trust-a-folder"
+      - "claude-code/headless#start-faster-with-bare-mode"
+    learner:
+      title: "Follow one change to the CI job"
+      explain: |
+        **CI integration** means that Claude Code runs in your pipeline with nobody there. The API key is a CI secret:
+
+        ```yaml
+        - run: claude -p "Fix the failing tests" --permission-mode acceptEdits
+          env:
+            ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        ```
+
+        On a laptop, you tell Claude Code once that you trust a folder. In CI, the folder is new, and nobody trusted it. Some of the repo's settings wait for that trust, and others work without it.
+
+        `--bare` makes `claude -p` start faster, because Claude Code loads less.
+
+        **Headless and streaming modes** are `claude -p` and its live output. A script that waits reads `json`. A live progress page reads `stream-json` (add `--verbose`): one JSON object per line, the answer in `type: "result"`.
+      try_it: "Guess how many of the four go right, and click **Run**. Then change one setting and run again."
+      opener: "The CI job has the same repo as your laptop. What is still missing there?"
+      starters:
+        - "When would I add --bare?"
+        - "What does it mean to trust a folder?"
+        - "When is text the right output format?"
+
+checked_facts:
+  - id: claude_md_stays_with_claude_code
+    wrong_belief: "A rule in the repo's CLAUDE.md also reaches Claude in an app that calls the Messages API, or it has the same weight as the system prompt."
+    fact: "Claude Code reads CLAUDE.md files and delivers them as a user message after the system prompt, while a plain Messages API request holds only what your code sends, so an app must send its rules itself, and a cloud session gets the repo's CLAUDE.md but not your personal ~/.claude/CLAUDE.md."
+    sources:
+      - "claude-code/memory#claude-isnt-following-my-claudemd"
+      - "claude-code/cloud-environments#what-carries-over-from-your-setup"
+      - "platform/working-with-messages#system-role-in-messages"
+      - "platform/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message"
+    official_url: "https://code.claude.com/docs/en/memory#claude-isnt-following-my-claude-md"
+    steps:
+      - beat_1_who_gets_the_rule
+      - beat_2_rule_weight
+  - id: zero_data_retention_has_gaps
+    wrong_belief: "A zero data retention agreement covers each feature of the Claude API, or it can never cover a Managed Agent."
+    fact: "A zero data retention agreement covers plain Messages API requests, but not the Files API, which keeps a file until it is deleted or expires, not Message Batches, which stores data for up to 29 days, and not Managed Agents on Anthropic's servers, which keep transcripts until you delete them, although Managed Agents that you host yourself can be covered."
+    sources:
+      - "platform/api-and-data-retention#what-legacy-zdr-covers"
+      - "platform/api-and-data-retention#what-legacy-zdr-does-not-cover"
+      - "platform/api-and-data-retention#platform-features"
+      - "platform/api-and-data-retention#managed-agents-features"
+      - "platform/batch-processing#data-handling"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#feature-eligibility"
+    steps:
+      - beat_3_send_only_needed
+  - id: untrusted_ci_keeps_deny_not_allow
+    wrong_belief: "The repo's allow rules also work in a fresh CI checkout, and --bare switches off the deny rules together with the hooks."
+    fact: "In a folder that was never trusted, claude -p ignores the repo's allow rules but keeps its deny and ask rules, runs its hooks and connects its .mcp.json servers without asking, while --bare skips the hooks, the MCP servers and CLAUDE.md and still applies the deny rules."
+    sources:
+      - "claude-code/permissions#project-allow-rules-and-workspace-trust"
+      - "claude-code/permissions#what-runs-before-you-trust-a-folder"
+      - "claude-code/headless#start-faster-with-bare-mode"
+    official_url: "https://code.claude.com/docs/en/permissions#what-runs-before-you-trust-a-folder"
+    steps:
+      - beat_4_change_to_ci

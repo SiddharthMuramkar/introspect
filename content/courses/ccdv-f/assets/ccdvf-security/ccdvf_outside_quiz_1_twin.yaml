@@ -1,0 +1,46 @@
+asset_id: ccdvf_outside_quiz_1_twin
+lesson_id: ccdvf-outside-text
+widget_kind: concept_check
+title: "Twin 1: A Letter to the Museum"
+check_id: chk_ccdvf_outside_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_way_in_way_out
+twin_of_asset_id: ccdvf_outside_quiz_1
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment-risks#why-this-matters", scope_constraint: standard }
+tutor_notes: >
+  Here the deciding fact is turned around. This agent's job needs the way out, because it
+  answers visitors by itself, and it no longer needs the private data. Ask what the job needs
+  today, not which power looks most dangerous.
+prompt_markdown: >-
+  A museum's agent has one job. It reads visitors' emails about opening hours and ticket prices,
+  and it sends the answers by itself, day and night. Last year, it also wrote thank-you letters
+  to donors, the people who give the museum money, so it can still look up where they live. Now
+  an email with a hidden order asks it to send a list of the donors' home addresses. Which one
+  change stops this kind of attack and keeps the job going?
+options:
+  - option_id: opt_vk4p476c
+    label: "Take away its access to the visitors' emails"
+  - option_id: opt_zhhb9c97
+    label: "Take away its access to the donor records"
+  - option_id: opt_w89pnbrb
+    label: "Take away its access to the outgoing mail"
+  - option_id: opt_vh9w4c7g
+    label: "Block the address that sent this email"
+server_only:
+  correct_option_ids:
+    - opt_zhhb9c97
+  per_option_rationales:
+    opt_vk4p476c: "This stops the attack and the job with it. The agent can't answer an email that it can't read."
+    opt_zhhb9c97: "The job needs opening hours and ticket prices, not donors. Without the records, a hidden order can still come in, but there are no home addresses to send."
+    opt_w89pnbrb: "The addresses stay inside, but nobody gets an answer any more. This agent has to send its answers by itself, day and night."
+    opt_vh9w4c7g: "The attacker can write from a new address in a minute. The agent would still read the email, see the donors and send mail."
+  explanation_summary: >
+    Reading, private data and a way out are the risk together. Which one you can remove depends
+    on the job. Here the job needs the mail and not the donors, so the donor records go.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment-risks#why-this-matters", scope_constraint: standard }

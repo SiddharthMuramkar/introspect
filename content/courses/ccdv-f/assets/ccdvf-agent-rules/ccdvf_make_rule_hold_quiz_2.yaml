@@ -1,0 +1,62 @@
+asset_id: ccdvf_make_rule_hold_quiz_2
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: concept_check
+title: "Quiz 2: The link that can't be repaired"
+check_id: chk_ccdvf_make_rule_hold_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_stop_before_finish
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks-guide"
+    scope_constraint: standard
+tutor_notes: >
+  Two needs: the links are checked in each run, and the run ends. Ask what the hook knows when
+  Claude wants to finish for the second time.
+prompt_markdown: >-
+  An agent writes the news page of a map app. A `Stop` hook runs a script that opens each link and
+  says no while one is broken. Today one link leads to a page that is gone, and Claude can't repair
+  it. Claude says "done", the hook says no, and so on. The links must still be checked in each run.
+  What do you change?
+options:
+  - option_id: opt_f5m9x3k8
+    label: "The agent gets more turns with `maxTurns`, so that Claude can try longer"
+  - option_id: opt_n2c7t4w6
+    label: "The script says yes when its input has `stop_hook_active: true`"
+  - option_id: opt_q8v3h6d5
+    label: "The hook gets `onFailure: \"block\"`, so that a broken link ends the run"
+  - option_id: opt_t4j6b9r2
+    label: "The rule moves into the system prompt, in capital letters"
+server_only:
+  correct_option_ids:
+    - opt_n2c7t4w6
+  per_option_rationales:
+    opt_f5m9x3k8: >
+      The page is gone, so more tries don't help. Claude and the hook go in circles for longer.
+    opt_n2c7t4w6: >
+      The field is `true` when Claude is already working again because of a `Stop` hook. So the
+      script checks the links the first time, says no once, and then lets Claude finish and report
+      the broken link.
+    opt_q8v3h6d5: >
+      `onFailure` is for a hook that breaks, and this hook works. A `Stop` hook ignores the setting
+      anyway.
+    opt_t4j6b9r2: >
+      The run would end, but in some runs Claude would skip the check. Capital letters don't change
+      who decides.
+  explanation_summary: >
+    A `Stop` hook must also know when to let go. Let it read `stop_hook_active`. Without this check,
+    Claude Code ends the circle only after eight blocks in a row with no tool call in between.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#stop-input"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/hooks-guide#stop-hook-hits-the-block-cap"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#block-the-action-when-a-hook-fails"
+      scope_constraint: standard

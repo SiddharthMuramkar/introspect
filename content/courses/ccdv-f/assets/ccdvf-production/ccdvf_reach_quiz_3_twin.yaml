@@ -1,0 +1,46 @@
+asset_id: ccdvf_reach_quiz_3_twin
+lesson_id: ccdvf-what-reaches-claude
+widget_kind: concept_check
+title: "Twin 3: A Gate for the Orchestra's App"
+check_id: chk_ccdvf_reach_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_change_to_ci
+twin_of_asset_id: ccdvf_reach_quiz_3
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: the script starts after the run and needs one number. Nothing is shown during the run.
+prompt_markdown: >-
+  An orchestra has an app for its concert dates. In a CI job, `claude -p` checks each pull request for missing tests. When Claude has finished, a script reads one number: how many tests are missing. If it isn't 0, the script blocks the merge. Nobody watches the job. Which output fits the script best?
+options:
+  - option_id: opt_h5m8w3qk
+    label: "`--output-format json` with `--json-schema`, because the number gets its own field"
+  - option_id: opt_k9x2d6vr
+    label: "`--output-format stream-json`, because the script gets each line of the work as soon as it is there"
+  - option_id: opt_y4t7c8jn
+    label: "`--output-format text`, because the script can search for a number"
+  - option_id: opt_b3g6z9fs
+    label: "`--output-format stream-json`, because the number is in the last line"
+server_only:
+  correct_option_ids:
+    - opt_h5m8w3qk
+  per_option_rationales:
+    opt_h5m8w3qk: "The script waits for the end and needs one value. It checks `is_error` first, then reads the number from `structured_output`."
+    opt_k9x2d6vr: "This is right for a page that shows progress. Here nobody watches, so the script would only sort out lines that it doesn't need."
+    opt_y4t7c8jn: 'Claude can write the same result in many ways, for example "two tests" or "2 of 14". A search finds the wrong number sooner or later.'
+    opt_b3g6z9fs: "Other lines can follow the result, so the last line isn't a safe place. The script needs one result, and `json` gives exactly that."
+  explanation_summary: "A script that waits for the end and needs one value reads `json`, best with a schema. `stream-json` is for a program that follows the work live, and `text` is for people."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
+      scope_constraint: standard

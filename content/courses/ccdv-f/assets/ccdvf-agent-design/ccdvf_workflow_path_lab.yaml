@@ -1,0 +1,113 @@
+asset_id: ccdvf_workflow_path_lab
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: what_if_lab
+title: "Building requests at a town hall"
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Three questions in this order give one best answer for each of the 16 combinations. Can nobody list
+  the steps? Then D. Is one step open? Then C. Does each stage need the checked result of the one
+  before? Then B. Otherwise A. The model never changes the answer. At the start, three sentences decide
+  together, and finding one is enough. Do NOT name a deciding sentence or the fact to switch in the
+  current round. Many Learners pick D first. If so, ask which step staff could not write down.
+lab:
+  form: change_a_fact
+  first_task: "A is the best answer now. Click a sentence that decides this."
+  sentences:
+    - id: the_job
+      text: "A town hall wants to answer building requests with Claude."
+      reply: "That's the job. It doesn't tell you how many steps the job has, or who knows them."
+    - id: steps
+      text: "Staff can write down the steps for every request."
+      other: "Nobody can list the steps in advance."
+      decides: true
+      reply: "The way is known, so Claude doesn't have to pick it. If nobody knew the steps, A would not be enough."
+    - id: research
+      text: "No step needs open-ended research across changing rules."
+      other: "One step needs open-ended research across changing rules."
+      decides: true
+      reply: "There is nothing to explore, so no step needs an agent. With open research in one step, A would not be enough."
+    - id: depend
+      text: "One reply covers the whole request without chained stages."
+      other: "Each stage depends on checking the result of the stage before it."
+      decides: true
+      reply: "One reply does the whole job, so more steps would only add cost and waiting time."
+    - id: model
+      text: "The town hall runs on a mid-size Claude model."
+      other: "The town hall may now use a stronger Claude model."
+      reply: "The job has the same steps with any model, so this doesn't decide."
+  answers:
+    - id: one_call
+      text: "One call with data and tools (an augmented LLM)"
+      fits: "The steps are known, no step needs open research, and one reply is enough."
+    - id: workflow
+      text: "A fixed workflow (your code runs the steps in order)"
+      fits: "The steps are known, no step needs open research, and each stage needs the checked result of the one before."
+    - id: agent_inside
+      text: "A fixed workflow with an agent inside one step"
+      fits: "The steps are known, but one of them needs open research."
+    - id: agent
+      text: "An agent with few tools, an approval step, and an audit log"
+      fits: "Nobody can list the steps in advance."
+  results:
+    - when: { steps: start, research: start, depend: start, model: start }
+      best: one_call
+      why: "One reply does the whole job. More steps would only add cost and waiting time."
+    - when: { steps: start, research: start, depend: start, model: other }
+      best: one_call
+      why: "One reply still does the whole job. A stronger model doesn't add a step to it."
+    - when: { steps: start, research: start, depend: other, model: start }
+      best: workflow
+      why: "Each stage needs the checked result of the one before. Your code runs the stages in order and checks between them."
+    - when: { steps: start, research: start, depend: other, model: other }
+      best: workflow
+      why: "A stronger model makes fewer mistakes, but not zero. The stages still need a check in your code between them."
+    - when: { steps: start, research: other, depend: start }
+      best: agent_inside
+      why: "Staff know the steps, so your code runs them. Only the research is open, so Claude is free in that step alone. The rest is one reply."
+    - when: { steps: start, research: other, depend: other }
+      best: agent_inside
+      why: "Your code keeps the order and the checks between the stages. Only the research is open, so Claude is free in that step alone."
+    - when: { steps: other, research: start, depend: start }
+      best: agent
+      why: "It's still one reply, but nobody knows in advance what Claude has to look up for it. So Claude picks the steps. Few tools, an approval step and a log keep the risk small."
+    - when: { steps: other, research: start, depend: other }
+      best: agent
+      why: "Each stage builds on the one before, but nobody knows in advance which stages there will be. So Claude picks them, and a person approves the risky ones."
+    - when: { steps: other, research: other }
+      best: agent
+      why: "The whole path is open, not only the research. An agent inside one step isn't enough, because nobody can write down the steps around it."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: workflow
+      replies:
+        steps: "Now nobody can list the steps, so your code has no path to run. It's still one reply, but Claude first has to find out what to look up. D becomes the best answer, not B."
+        research: "Now Claude has to explore in one step. That step needs an agent, so C becomes the best answer, not B."
+        depend: "One reply isn't enough any more. Your code runs the stages in order and checks each result, so B is the best answer."
+        model: "A stronger model may write a better reply, but one reply is still enough. A stays the best answer."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: agent_inside
+      replies:
+        steps: "Now nobody can list any of the steps, so the whole path is open. D becomes the best answer, not C."
+        research: "Staff still know the steps, but one of them is open. Claude is free in that step, and your code runs the rest. C is the best answer."
+        depend: "Now one reply is enough again, so A becomes the best answer."
+        model: "A stronger model doesn't change what the steps are. B stays the best answer."
+    - type: trick
+      task: "The town hall may now use a stronger Claude model. Which answer is best now?"
+      switches: model
+      reply: "Staff know the same steps as before, and still only one step is open. A stronger model is no reason to give up fixed steps, so C stays the best answer."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: agent
+      replies:
+        steps: "Now there is no list that your code could run. Claude picks the path, with few tools, an approval step and a log. D is the best answer."
+        research: "Now no step is open any more, so your code can run them all in order. B becomes the best answer."
+        depend: "One reply is enough again, but the research is still open. C stays the best answer."
+        model: "With the mid-size model, the steps are the same. C stays the best answer."
+  free_task: "Now switch any fact you like."

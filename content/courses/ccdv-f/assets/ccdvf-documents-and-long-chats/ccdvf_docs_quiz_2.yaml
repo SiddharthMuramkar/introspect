@@ -1,0 +1,54 @@
+asset_id: ccdvf_docs_quiz_2
+lesson_id: ccdvf-answer-from-documents
+widget_kind: concept_check
+title: "Quiz 2: Ship Inspections at the Harbor"
+check_id: chk_ccdvf_docs_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_built_in_citations
+task_statement_ids:
+  - ccdvf-grounding-and-source-citation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+tutor_notes: >-
+  Two needs decide: the code needs data, and the inspector needs the passage behind each value. Ask
+  which two settings can't work together, and which one the inspector needs.
+prompt_markdown: >-
+  A harbor office's app reads two reports about a ship. Your code needs each value as data. For each
+  value, the inspector wants to click and see the passage that it comes from. Both documents have
+  citations on, and the request also sets `output_config.format`. The API returns a 400 error. What
+  should you change?
+options:
+  - option_id: opt_n7c3w5k9
+    label: "Drop `output_config.format` and tell Claude to reply with JSON and no other text"
+  - option_id: opt_t4x8g2m6
+    label: "Drop `output_config.format` and have your code read one line per field"
+  - option_id: opt_d9p5r7v3
+    label: "Keep `output_config.format` and switch citations off for both documents"
+  - option_id: opt_k2h6q4z8
+    label: "Keep `output_config.format` and leave citations on for one document"
+server_only:
+  correct_option_ids:
+    - opt_t4x8g2m6
+  per_option_rationales:
+    opt_n7c3w5k9: >-
+      The API accepts this request. But when the prompt asks for only JSON, the reply may have few
+      or no citations.
+    opt_t4x8g2m6: >-
+      Citations work with normal text. Claude writes one line for each value, each line can bring
+      its citation, and your code turns the lines into data.
+    opt_d9p5r7v3: >-
+      The error is gone and the data is fine. But the inspector can no longer see where a value
+      comes from.
+    opt_k2h6q4z8: >-
+      This is wrong twice. The format doesn't work with any citations, and a request can't mix
+      documents with and without them.
+  explanation_summary: >-
+    Citations and `output_config.format` can't be used in the same request. If you need both data
+    and sources, keep the citations. Ask for one line per field, such as "length: 82 m", and let
+    your code read the lines. Then check that each field has a value and a citation.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard

@@ -1,0 +1,63 @@
+asset_id: ccdvf_team_setup_subagent_check
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: concept_check
+title: "The reviewer that changed a file"
+check_id: chk_ccdvf_team_setup_subagent
+check_kind: spot_the_bug
+covers_beat_id: beat_2_subagent_file
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+tutor_notes: >
+  The header has neither `tools` nor `disallowedTools`, so the reviewer gets every tool available
+  to subagents, `Edit`, `Write` and `Bash` included. The instruction in the body is only a
+  request. Do NOT say which line is missing before the Learner answers; ask what each header line
+  does and where a tool limit would be. `allowed-tools` belongs to skills, and Claude Code ignores
+  an unknown field in a subagent's header without an error.
+prompt_markdown: >-
+  A PHP team commits the subagent above to review its database migrations. It should read files and
+  report, and nothing more. On Tuesday, in a session in `acceptEdits` mode, it changed a migration
+  file. Which change to the file makes sure that it can't do that again?
+code_language: markdown
+code_snippet: |
+  ---
+  name: schema-reviewer
+  description: Reviews new database migrations for risky changes.
+  model: sonnet
+  ---
+  Read the new files in database/migrations/.
+  List each risky change with its file and line.
+  Do not change any file.
+options:
+  - option_id: opt_r4k8w2n6
+    label: "Add the line `allowed-tools: Read, Grep, Glob` to the header"
+  - option_id: opt_j7c3x9v5
+    label: "Add the line `tools: Read, Grep, Glob` to the header"
+  - option_id: opt_b2m6t8q4
+    label: "Add the line `disallowedTools: Write` to the header"
+  - option_id: opt_y5h9d3f7
+    label: "Say in the `description` that this is a read-only reviewer"
+server_only:
+  correct_option_ids:
+    - opt_j7c3x9v5
+  per_option_rationales:
+    opt_r4k8w2n6: "`allowed-tools` is a field for skills. In a subagent's header Claude Code ignores it without an error, so the reviewer keeps all its tools."
+    opt_j7c3x9v5: "`tools` is the full list of what the subagent may use. With these three it can search and read, but it has no `Edit`, `Write` or `Bash` to change a file with."
+    opt_b2m6t8q4: "This takes `Write` away, but `Edit` stays, and that tool changes files too. Even `disallowedTools: Write, Edit` leaves `Bash`, which can also write to a file."
+    opt_y5h9d3f7: "The `description` helps Claude decide when to use the subagent. Like the last line of the instructions, it takes no tool away."
+  explanation_summary: >
+    Without `tools` and `disallowedTools`, a subagent gets every tool that subagents can have, and
+    words in the file are only a request. `tools` lists what is allowed, `disallowedTools` what is
+    not. For steps that belong in your own chat, a normal skill is enough. For one skill that reads
+    a lot, add `context: fork` to it. The team's file in `.claude/agents/` also wins over a personal
+    subagent with the same name.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard

@@ -1,0 +1,66 @@
+asset_id: ccdvf_model_quiz_3
+lesson_id: ccdvf-choose-a-model
+widget_kind: concept_check
+title: "Quiz 3: The Ski Resort's Slope Helper"
+check_id: chk_ccdvf_model_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_defend_model_choice
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >
+  Check each limit in the table. Haiku and Sonnet at medium pass the total score and fail the hard
+  cases, and Sonnet at high is too slow. Opus at low is a stronger model with less effort.
+prompt_markdown: >-
+  A ski resort's app tells guests which slopes are safe for them. It has three limits: at least 94%
+  of all test cases right, at least 80% of the hard cases right, and the whole reply within 3
+  seconds. The resort has no rule about stored data. The table shows its test. Which choice can the
+  team defend?
+code_language: markdown
+code_snippet: |
+  | Setting          | All | Hard | Slowest | Finished answer |
+  | ---------------- | --- | ---- | ------- | --------------- |
+  | Haiku, high      | 94% | 52%  | 1.5 s   | $0.01           |
+  | Sonnet, medium   | 96% | 68%  | 1.9 s   | $0.02           |
+  | Sonnet, high     | 98% | 84%  | 3.6 s   | $0.03           |
+  | Opus, low        | 98% | 86%  | 2.4 s   | $0.04           |
+options:
+  - option_id: opt_c3w8n5tb
+    label: "Sonnet at `medium`, since 96% is above the limit of 94%"
+  - option_id: opt_h9q4z7ex
+    label: "Opus at `low`, since 86% of its hard cases are right"
+  - option_id: opt_y2m6f8jd
+    label: "Haiku at `high`, since it costs the least"
+  - option_id: opt_t5b9k3rg
+    label: "Sonnet at `high`, since it beats `medium` in both scores"
+server_only:
+  correct_option_ids:
+    - opt_h9q4z7ex
+  per_option_rationales:
+    opt_c3w8n5tb: "The total score is fine, but it hides the hard cases: only 68% are right, and the limit is 80%."
+    opt_h9q4z7ex: "It keeps all three limits: 98%, 86% and 2.4 seconds. Each cheaper setting breaks one, so the higher price is easy to defend."
+    opt_y2m6f8jd: "A low price counts only when all limits hold. Haiku gets about half of the hard cases wrong."
+    opt_t5b9k3rg: "Both scores are good enough, but the slowest reply takes 3.6 seconds. The limit is 3."
+  explanation_summary: >
+    Check every limit, and look at the hard cases on their own. Then take the cheapest setting that
+    is left. Here only Opus at low effort keeps all three limits, so you can say why it passes and
+    why each other setting fails.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard

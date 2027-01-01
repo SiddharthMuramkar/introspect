@@ -287,8 +287,13 @@ describe('Recall twins full inventory across all registered courses (#184 + #185
             expect(twin.prompt_markdown.trim()).not.toBe(parent.prompt_markdown.trim());
           }
 
-          // Task statements belong to the Lesson's Exam Domain via the syllabus lookup
+          // A twin tests a skill that its own Lesson covers
           for (const ts of twin.task_statement_ids) {
+            expect(lesson.task_statement_ids, `${course.examCode}:${twin.asset_id} TS ${ts}`).toContain(ts);
+          }
+
+          // Architect Foundations Topics stay inside one Exam Domain. Other Courses' Topics may not.
+          for (const ts of course.examCode === 'ccar-f' ? twin.task_statement_ids : []) {
             expect(
               taskStatementDomainById.get(ts),
               `${course.examCode}:${twin.asset_id} TS ${ts} in ${domainId}`

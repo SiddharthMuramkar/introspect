@@ -1,0 +1,205 @@
+asset_id: ccdvf_check_schema_rules
+lesson_id: ccdvf-check-before-you-save
+widget_kind: config_inspector
+title: "A review form that the API refuses"
+subtitle: "Read the finished form, then repair the broken one"
+config_format: json
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-schema-rules"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-earlier-models"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/strict-tool-use"
+    scope_constraint: standard
+tutor_notes: >
+  A pet hotel's strict tool saves guest reviews. The API returns a 400 error because `stars`
+  has `minimum` and `maximum`. The fix is an `enum` of the five whole numbers. `title` has
+  `maxLength: 60`. The API accepts that line and doesn't enforce it, so the check passes with
+  the line and without it. If the learner deletes it, that's fine. Ask what the app has to do
+  with a title of 90 characters in both cases. The room types stay an `enum`; on Claude 5.5 and
+  earlier the capital letters can differ, so the app compares them without looking at upper
+  and lower case. The finished example is a different form, for grooming visits, with the same
+  kinds of rules.
+tabs:
+  - id: stay_review_schema
+    label: "submit_stay_review.schema.json"
+    file_kind: tool_schema_json
+    path: "tools/submit_stay_review.schema.json"
+    language: json
+    summary: "The broken form. The API answers each request that holds it with a 400 error."
+    content: |
+      {
+        "name": "submit_stay_review",
+        "description": "Saves one guest review of a stay at the pet hotel.",
+        "strict": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "stars": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5,
+              "description": "Whole stars, from 1 (bad) to 5 (great)."
+            },
+            "room_type": {
+              "type": "string",
+              "enum": ["suite", "kennel", "cat_condo"],
+              "description": "The room the pet stayed in."
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Short title, at most 60 characters."
+            }
+          },
+          "required": ["stars", "room_type", "title"],
+          "additionalProperties": false
+        }
+      }
+    reference_content: |
+      {
+        "name": "submit_stay_review",
+        "description": "Saves one guest review of a stay at the pet hotel.",
+        "strict": true,
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "stars": {
+              "type": "integer",
+              "enum": [1, 2, 3, 4, 5],
+              "description": "Whole stars, from 1 (bad) to 5 (great)."
+            },
+            "room_type": {
+              "type": "string",
+              "enum": ["suite", "kennel", "cat_condo"],
+              "description": "The room the pet stayed in."
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 60,
+              "description": "Short title, at most 60 characters."
+            }
+          },
+          "required": ["stars", "room_type", "title"],
+          "additionalProperties": false
+        }
+      }
+finished_example:
+  company_line: "A finished form for grooming visits. Click a marked line to see what it does."
+  path: "tools/submit_grooming_visit.schema.json"
+  file_kind: tool_schema_json
+  language: json
+  content: |
+    {
+      "name": "submit_grooming_visit",
+      "description": "Saves one grooming visit at the pet hotel.",
+      "strict": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dog_size": {"type": "integer", "enum": [1, 2, 3],
+            "description": "Size of the dog, from 1 (small) to 3 (large)."},
+          "service": {"type": "string",
+            "enum": ["bath", "haircut", "nail_trim"],
+            "description": "What the groomer has to do."},
+          "note": {"type": "string", "maxLength": 80,
+            "description": "Note for the groomer, at most 80 characters."}
+        },
+        "required": ["dog_size", "service", "note"],
+        "additionalProperties": false
+      }
+    }
+  annotations:
+    - line: 4
+      note: "Turns strict schema validation on. Without this line, Claude can leave a field out or send the wrong type."
+    - line: 8
+      note: "Three whole numbers fit in a list. With `minimum` and `maximum` instead, the API returns a `400` error."
+    - line: 11
+      note: "Only these services fit. Claude 5.5 and earlier can change the capital letters, so your code ignores upper and lower case."
+    - line: 13
+      note: "The API accepts `maxLength` and doesn't enforce it. Your code has to count the characters before it saves the note."
+    - line: 17
+      note: "Closes the form, so Claude can't add fields of its own. A strict tool needs this line."
+steps:
+  - beat_id: beat_1_schema_limits
+    step_number: 1
+validation_rules:
+  - id: review_stars_no_minimum
+    type: value_absent
+    file_id: stay_review_schema
+    path: input_schema.properties.stars.minimum
+    message: "A strict tool can't have `minimum`: the API returns a `400` error."
+  - id: review_stars_no_maximum
+    type: value_absent
+    file_id: stay_review_schema
+    path: input_schema.properties.stars.maximum
+    message: "A strict tool can't have `maximum`: the API returns a `400` error."
+  - id: review_stars_listed
+    type: value_present
+    file_id: stay_review_schema
+    path: input_schema.properties.stars.enum
+    contains: [1, 2, 3, 4, 5]
+    message: "Nothing here says which star numbers are allowed. List all five in an `enum`."
+  - id: review_rooms_listed
+    type: value_present
+    file_id: stay_review_schema
+    path: input_schema.properties.room_type.enum
+    contains: ["suite", "kennel", "cat_condo"]
+    message: "Keep the three room types as a list of choices."
+  - id: review_strict_on
+    type: value_present
+    file_id: stay_review_schema
+    path: strict
+    equals: true
+    message: "Strict schema validation is off, so Claude can send input that doesn't fit."
+  - id: review_closed
+    type: value_present
+    file_id: stay_review_schema
+    path: input_schema.additionalProperties
+    equals: false
+    message: "A strict tool has to refuse fields that the schema doesn't list."
+  - id: review_required_fields
+    type: value_present
+    file_id: stay_review_schema
+    path: input_schema.required
+    contains: ["stars", "room_type", "title"]
+    message: "One of the three fields can be left out. Keep all three in `required`."
+  - id: review_nested_closed
+    type: tool_schema_check
+    file_id: stay_review_schema
+    check: nested_objects_closed
+    message: "An object inside this form still accepts fields that its schema doesn't list."
+reference_solution:
+  stay_review_schema: |
+    {
+      "name": "submit_stay_review",
+      "description": "Saves one guest review of a stay at the pet hotel.",
+      "strict": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "stars": {
+            "type": "integer",
+            "enum": [1, 2, 3, 4, 5],
+            "description": "Whole stars, from 1 (bad) to 5 (great)."
+          },
+          "room_type": {
+            "type": "string",
+            "enum": ["suite", "kennel", "cat_condo"],
+            "description": "The room the pet stayed in."
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "Short title, at most 60 characters."
+          }
+        },
+        "required": ["stars", "room_type", "title"],
+        "additionalProperties": false
+      }
+    }

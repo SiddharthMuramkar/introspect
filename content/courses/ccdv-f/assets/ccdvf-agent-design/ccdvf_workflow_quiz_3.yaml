@@ -1,0 +1,58 @@
+asset_id: ccdvf_workflow_quiz_3
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: concept_check
+title: "Quiz 3: Old accounts at a gym"
+check_id: chk_ccdvf_workflow_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_2_cost_of_a_mistake
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what a mistake costs here and what the gym has to prove later. The deletion can't be undone, so it
+  leaves the free part and waits for a person.
+prompt_markdown: >-
+  An agent looks for customer accounts that a gym no longer needs. Each case is different, so the agent
+  picks its own steps. After that, the accounts are deleted. A deleted account can't be restored, and
+  the gym has to be able to show later who agreed to it. How should the deletion work?
+options:
+  - option_id: opt_d9k5m3x7
+    label: "The agent deletes each account itself, and lists them in a report at the end"
+  - option_id: opt_w2r8c6h4
+    label: "The agent makes a list, and a second agent checks it and deletes the accounts"
+  - option_id: opt_f7v3n9t5
+    label: "The agent makes a list, and code deletes and logs after a person's yes"
+  - option_id: opt_b6q4z8j2
+    label: "The agent deletes each account itself, after a prompt to be careful"
+server_only:
+  correct_option_ids:
+    - opt_f7v3n9t5
+  per_option_rationales:
+    opt_d9k5m3x7: >
+      When the report arrives, the accounts are already gone. It lists the deleted accounts, but no
+      person agreed to anything.
+    opt_w2r8c6h4: >
+      The second agent may find some mistakes, but it can be wrong, too. And the gym still has no person
+      who agreed.
+    opt_f7v3n9t5: >
+      The search stays free, because each case is different. The step that nobody can undo waits for a
+      person, and the log shows later who said yes, and to which account.
+    opt_b6q4z8j2: >
+      A careful prompt makes mistakes less likely, but it can't stop one. And no person agreed to the
+      deletion.
+  explanation_summary: >
+    A deletion that can't be undone leaves no room for a mistake, so it belongs in your code, behind a
+    person's yes. The gym also has to prove who agreed, so the yes goes into a log.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/observability"
+      scope_constraint: standard

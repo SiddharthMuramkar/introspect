@@ -1,0 +1,53 @@
+asset_id: ccdvf_where_runs_quiz_2
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: concept_check
+title: "Question 2: One command must never run"
+check_id: chk_ccdvf_where_runs_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_permission_modes
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Two needs decide: any other command runs without a question, and one command is blocked by a
+  rule. Check each answer against both.
+prompt_markdown: >-
+  Claude works for an hour in a container with a copy of your shop. It may run any command there
+  without a question, also commands that you didn't think of. There is one exception. `php artisan
+  migrate:fresh` deletes all tables, and it takes a day to fill them again. This command must be
+  blocked. How do you start Claude Code?
+options:
+  - option_id: opt_h8f5x5h6
+    label: "In `acceptEdits`, with a deny rule for this command"
+  - option_id: opt_h9n2t2n8
+    label: "In `bypassPermissions`, with a deny rule for this command"
+  - option_id: opt_j8p4n9r5
+    label: "In `bypassPermissions`, with a line in `CLAUDE.md` that forbids this command"
+  - option_id: opt_k4j9b7f5
+    label: "In `dontAsk`, with a deny rule for this command"
+server_only:
+  correct_option_ids:
+    - opt_h9n2t2n8
+  per_option_rationales:
+    opt_h8f5x5h6: "The deny rule works, but this mode asks before most other commands. Claude would wait for you."
+    opt_h9n2t2n8: "This mode runs commands without a question, and a deny rule holds in every mode. A container is the right place for it."
+    opt_j8p4n9r5: "Claude reads the line and usually follows it, but nothing blocks the command. Only a rule or a hook does that."
+    opt_k4j9b7f5: "The deny rule works, but this mode also refuses the commands that you didn't allow in advance. Claude couldn't do its work."
+  explanation_summary: >-
+    A deny rule blocks in every permission mode, also in `bypassPermissions`. That mode asks almost
+    nothing, so use it only in a container or virtual machine. A line in `CLAUDE.md` is guidance and
+    blocks nothing. A deny rule matches the command as it is written, so the same command in
+    another form can get through.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/permission-modes"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/permissions"
+      scope_constraint: standard

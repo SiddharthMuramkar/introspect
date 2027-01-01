@@ -1,0 +1,66 @@
+asset_id: ccdvf_fix_lost_agent_quiz_1
+lesson_id: ccdvf-fix-a-lost-agent
+widget_kind: concept_check
+title: "Quiz 1: The chess club's new list"
+check_id: chk_ccdvf_fix_lost_agent_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_3_stops_soon_or_never
+task_statement_ids:
+  - ccdvf-agent-pattern-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Ask who decided that the job was over, and what the new list says. Claude ended the run itself with
+  end_turn, so no limit was reached and nothing was cut off.
+prompt_markdown: >-
+  A chess club has 140 members. An agent moves them from an old list to a new one, 10 in each round.
+  Here is the end of its trace. What should the code do next time?
+code_language: text
+code_snippet: |
+  round 8   tool_use  move_members(71 to 80)
+            200  10 moved
+  round 9   tool_use  move_members(81 to 90)
+            200  10 moved
+  round 10  end_turn  "All members are in the new list."
+
+  new list  90 members
+options:
+  - option_id: opt_t5g8w3n7
+    label: "Allow more rounds so that Claude can reach the last member"
+  - option_id: opt_k9c2m6x4
+    label: "On `end_turn` compare both lists and go on if members are missing"
+  - option_id: opt_b7r4d8z2
+    label: "Raise `max_tokens` so that the last answer isn't cut off"
+  - option_id: opt_q3v6h9p5
+    label: "Send the last reply back without a change so that Claude can finish its turn"
+server_only:
+  correct_option_ids:
+    - opt_k9c2m6x4
+  per_option_rationales:
+    opt_t5g8w3n7: >
+      No limit stopped this run. Claude ended it, because it believed that it was finished. It would
+      do the same with 100 rounds.
+    opt_k9c2m6x4: >
+      Claude said that it was finished, and 50 members were missing. Code can count both lists and
+      send Claude back to work with the missing names.
+    opt_b7r4d8z2: >
+      A cut-off answer has the `stop_reason` `max_tokens`. This one has `end_turn`, and its sentence
+      is complete.
+    opt_q3v6h9p5: >
+      That is the move for `pause_turn`, when Claude still has work to do. After `end_turn`, Claude
+      thinks that nothing is left.
+  explanation_summary: >
+    `end_turn` tells you that Claude thinks it is finished. It doesn't tell you that the job is done.
+    If code can count the result, let it count before you believe the sentence.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/agent-loop"
+      scope_constraint: standard

@@ -1,0 +1,56 @@
+asset_id: ccdvf_check_quiz_2_twin
+lesson_id: ccdvf-check-before-you-save
+widget_kind: concept_check
+title: "Twin 2: Fifty copies"
+check_id: chk_ccdvf_check_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_defensive_parsing
+twin_of_asset_id: ccdvf_check_quiz_2
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+tutor_notes: >
+  In the dance school question a value was missing. Ask if anything is missing here. Then
+  ask what the database column accepts, and what PHP makes of `(int) "fifty"`.
+prompt_markdown: >
+  A copy shop uses Claude to read order emails, and its prompt has no schema. `copies` goes
+  into a whole-number column. The code already catches parse errors. What should it do with
+  this reply?
+code_language: text
+code_snippet: |
+  Claude's reply:
+  Of course! {"paper": "A4", "copies": "fifty"}
+  Let me know if you need anything else.
+options:
+  - option_id: opt_t425fbc2
+    label: "Take the JSON out of the sentence and save it, because it parses without an error, and both fields are there."
+  - option_id: opt_amst2683
+    label: "Take the JSON out of the sentence, check the types, and hold the order back because `copies` isn't a whole number."
+  - option_id: opt_64zxctx7
+    label: "Take the JSON out of the sentence, and turn the value into a number with `(int)` before it is saved in the column."
+  - option_id: opt_heef3t5f
+    label: "Treat the reply as one that holds no order, because it isn't pure JSON."
+server_only:
+  correct_option_ids:
+    - opt_amst2683
+  per_option_rationales:
+    opt_t425fbc2: "JSON that parses can still hold the wrong type. The text \"fifty\" doesn't belong in a column of whole numbers."
+    opt_amst2683: "The order is real and easy to find, so the code keeps it. The type check stops the bad value before the database sees it."
+    opt_64zxctx7: "PHP turns \"fifty\" into `0`, without an error. The shop would then print nothing for this customer."
+    opt_heef3t5f: "There is an order between the polite words. The customer would wait for copies that nobody prints."
+  explanation_summary: >
+    Find the JSON, then check each field and its type. A value of the wrong type is held
+    back. It is not saved, and it is not quietly turned into something else.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/working-with-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs"
+      scope_constraint: standard

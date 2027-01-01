@@ -1,0 +1,55 @@
+asset_id: ccdvf_cleanup_quiz_2
+lesson_id: ccdvf-clean-up-a-long-chat
+widget_kind: concept_check
+title: "Quiz 2: The words of a novel"
+check_id: chk_ccdvf_cleanup_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_clear_old_results
+task_statement_ids:
+  - ccdvf-context-management-for-long-running-sessions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what fills the request, and what must stay exactly as it is.
+prompt_markdown: >-
+  An assistant helps a translator with a novel. In the chat, they agreed on 40 sentences, word for
+  word, and will use them again. Old results of the tool `search_dictionary` fill 80% of the
+  request. Nobody needs them now. What should the team do?
+options:
+  - option_id: opt_k5w9b3f7
+    label: "Compact the whole chat and ask for a longer summary"
+  - option_id: opt_d8m2v6x4
+    label: "Clear the old tool results and leave the talk as it is"
+  - option_id: opt_t3z7r5q9
+    label: "Leave out the early turns and send just the latest ones"
+  - option_id: opt_j6c4n8h2
+    label: "Move the chat to a model with a larger context window"
+server_only:
+  correct_option_ids:
+    - opt_d8m2v6x4
+  per_option_rationales:
+    opt_k5w9b3f7: >
+      A longer summary is still a summary. It can change the agreed sentences, although they
+      aren't what fills the request.
+    opt_d8m2v6x4: >
+      This removes just the part that fills the request. The 40 sentences stay word for word.
+    opt_t3z7r5q9: >
+      Any sentence that they agreed on in the early turns would be gone.
+    opt_j6c4n8h2: >
+      The old results would come along. Claude has to find the 40 sentences among even more
+      text later.
+  explanation_summary: >
+    Old tool results fill the request, and the talk has to stay exact. Clearing does just that.
+    Compaction would shorten the talk, too.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/context-editing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard

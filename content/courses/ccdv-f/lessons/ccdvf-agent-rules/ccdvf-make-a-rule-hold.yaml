@@ -1,0 +1,256 @@
+lesson_id: ccdvf-make-a-rule-hold
+topic_id: ccdvf-agent-rules
+title: "Make a Rule Hold: Loaded Hooks, Stop Hooks, Clear Guard Answers and Approval in Your Own Loop"
+learner_title: "Test that your hook really stops the agent"
+slug: ccdvf-make-a-rule-hold
+display_order: 3
+is_lab: false
+learning_goal: >
+  Check that a rule for an agent is really loaded, runs at a moment that always comes, and says no
+  when it breaks, both in the Agent SDK and in a loop that you wrote yourself.
+summary: >
+  Shows what the Agent SDK does with options that you leave out, how a Stop hook keeps an agent
+  from finishing too early without going in circles, why each path of a guard needs an answer, and
+  where a person can say yes or no in a loop on the Messages API.
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+  - ccdvf-tool-design-and-response-shaping
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/claude-code-features"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-runner"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_make_rule_hold_sdk_config_lab
+  - ccdvf_make_rule_hold_stop_hook_lab
+  - ccdvf_make_rule_hold_guard_bug_check
+  - ccdvf_make_rule_hold_approval_walk
+
+quiz_asset_ids:
+  - ccdvf_make_rule_hold_quiz_1
+  - ccdvf_make_rule_hold_quiz_2
+  - ccdvf_make_rule_hold_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_check_what_loads
+    title: "Options that you leave out of query()"
+    target_concept: >
+      The Agent SDK gives each missing option a default. Without settingSources it loads user,
+      project and local settings with their hooks, and an empty list loads none of them. Without
+      maxTurns there is no limit. allowedTools approves tools in advance, while tools and
+      disallowedTools decide what Claude has.
+    exam_traps:
+      - "Reading allowedTools as the full list of tools that Claude has"
+      - "Expecting an error when settingSources keeps the project's hooks out"
+      - "Assuming that a run has a turn limit when nobody set one"
+    check_goal: >
+      Learner finds the options that keep a reviewer from changing files, load the project's hook
+      and end a review that goes in circles.
+    asset_ids:
+      - ccdvf_make_rule_hold_sdk_config_lab
+    pinned_source_refs:
+      - "agent-sdk/claude-code-features#control-filesystem-settings-with-settingsources"
+      - "agent-sdk/permissions#allow-and-deny-rules"
+      - "agent-sdk/agent-loop#turns-and-budget"
+      - "agent-sdk/agent-loop#handle-the-result"
+    learner:
+      title: "Check what your agent really loads"
+      explain: |
+        In the Agent SDK, you start an agent with `query()` and some options. If you leave an option out, it gets a default:
+
+        - `settingSources` names the settings files to load. Their hooks come with them, so it decides which hooks are loaded, and from where (the exam says *hook configuration*). Left out, it loads your own, the project's and the local settings. An empty list, `[]`, loads none of these.
+        - `maxTurns` limits the rounds. Left out, there is no limit.
+        - `allowedTools` approves tools in advance. `tools` is different: it lists the built-in tools that Claude has.
+
+        The reviewer below runs with `permissionMode: "acceptEdits"` (the permission mode that auto-approves file edits without asking).
+      try_it: "Pick your guess and click Run. Then change one option at a time, until all three checks pass."
+      opener: "Go through the options one by one. What does each one add, remove or load?"
+      starters:
+        - "Which settings files can an agent load?"
+        - "What does my code get when a run hits its turn limit?"
+        - "When is an empty list of settings files useful?"
+
+  - beat_id: beat_2_stop_before_finish
+    title: "A Stop hook that also lets go"
+    target_concept: >
+      A PostToolUse hook only sees tools that ran, so it misses a skipped test run. A Stop hook
+      runs when Claude wants to finish and can send it back to work. It must check
+      stop_hook_active, a script decides more reliably than a model, and code after the run still
+      has to check the result.
+    exam_traps:
+      - "Using PostToolUse to catch a step that Claude skipped"
+      - "Leaving out the stop_hook_active check, so that Claude and the hook go in circles"
+      - "Trusting a Stop hook of type prompt to give the same answer each time"
+    check_goal: >
+      Learner finds the place and the extra check that make the tests run each time and still let
+      a run end when a test can't be repaired.
+    asset_ids:
+      - ccdvf_make_rule_hold_stop_hook_lab
+    pinned_source_refs:
+      - "claude-code/hooks#stop-input"
+      - "claude-code/hooks#stop-decision-control"
+      - "claude-code/hooks-guide#stop-hook-hits-the-block-cap"
+      - "agent-sdk/hooks#events-that-behave-differently"
+      - "agent-sdk/hooks#hook-not-firing"
+    learner:
+      title: "Don't let the agent finish too early"
+      explain: |
+        Your agent should run the tests before it finishes, but sometimes it skips them. A `PostToolUse` hook runs after a tool, so it never sees a test run that didn't happen.
+
+        A `Stop` hook runs every time Claude wants to finish, whatever Claude decides (the exam says *deterministic*). It can say no with a reason, and Claude goes back to work:
+
+        ```json
+        {"decision": "block", "reason": "Run the tests."}
+        ```
+
+        The hook's input field `stop_hook_active` is `true` when a `Stop` hook has already sent Claude back.
+
+        Running the tests isn't the same as passing them. And `Stop` hooks ignore `onFailure` and may not run when `maxTurns` is reached. So let your own code check the result after the run too.
+      try_it: "Pick your guess and click Run. Then move the rule to another place and run it again, until all three checks pass."
+      opener: "Think of a run in which Claude skips the tests. Which of the four places would notice that?"
+      starters:
+        - "What does Claude see when a Stop hook says no?"
+        - "How does a script decide, and how does a model?"
+        - "What should my code check after the run?"
+
+  - beat_id: beat_3_clear_guard_answer
+    title: "Each path of a guard needs an answer"
+    target_concept: >
+      In an Agent SDK callback, an empty object means no objection, and a path that returns nothing
+      counts as a failure. With onFailure set to block, a failure refuses the call. An error that
+      the guard catches itself isn't a failure, so it must let the error out.
+    exam_traps:
+      - "Leaving out the return on the path that should let the call through"
+      - "Catching the guard's own error and returning an empty object, which opens a hole"
+      - "Searching commands for bad words instead of listing the safe ones"
+    check_goal: >
+      Learner follows a small amount through the guard and finds the path without an answer.
+    asset_ids:
+      - ccdvf_make_rule_hold_guard_bug_check
+    pinned_source_refs:
+      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
+      - "agent-sdk/hooks#outputs"
+      - "platform/tool-runner#overview"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    learner:
+      title: "Give your guard a clear answer"
+      explain: |
+        A **guard** is a `PreToolUse` hook that can stop a call. In the Agent SDK, it's a function in your app. So the rule is code that says no, not a request in the system prompt (the exam says *hook as deterministic enforcement*).
+
+        A guard has two answers:
+
+        - `deny` with a reason: the call doesn't run.
+        - `{}`, an empty object: "no objection". The normal permission rules decide.
+
+        A guard that crashes counts as broken, and so does one that returns nothing. With `on_failure="block"` (`onFailure` in TypeScript), a broken guard stops the call. Without it, the call can still run.
+
+        For shell commands, list the safe ones. A search for bad words such as `rm -rf` misses other spellings.
+      try_it: "Read the Python code below. Follow one refund from the first line to the last. Then choose an answer and click Check answer."
+      opener: "Which amounts did you follow through the function, and where did each one end?"
+      starters:
+        - "What happens when a guard crashes?"
+        - "Why is a list of safe commands better?"
+        - "Which calls should I test a guard with?"
+
+  - beat_id: beat_4_guard_custom_loop
+    title: "Approval in your own loop on the Messages API"
+    target_concept: >
+      The Messages API has no hooks and no approval setting, and the beta tool runner runs each
+      tool without asking anyone. In a manual loop, the code can pause at a tool_use reply, ask a
+      person about risky calls, and answer a no with a matching tool_result that has is_error true
+      and the reason.
+    exam_traps:
+      - "Using the tool runner although a person must approve a call"
+      - "Asking the person after the tool has already run"
+      - "Sending an empty tool_result after a no, which looks like a success"
+    check_goal: >
+      Learner chooses the calls that wait, the moment to ask, and the answer that Claude gets after
+      a no.
+    asset_ids:
+      - ccdvf_make_rule_hold_approval_walk
+    pinned_source_refs:
+      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
+      - "agent-sdk/hooks#outputs"
+      - "platform/tool-runner#overview"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    learner:
+      title: "Guard a loop you wrote yourself"
+      explain: |
+        Claude Code and the Agent SDK have hooks. The Messages API has no hooks and no approval setting. Its SDKs offer a **tool runner** (beta, so it can still change): a helper that runs the loop for you. But it also runs each tool right away, without asking anyone.
+
+        So for risky calls, write the loop yourself. Claude's `tool_use` is only a request, and nothing has run yet. That leaves time for a person, who says yes before a risky call runs (the exam says *approval pattern*).
+
+        And after a no? Claude still needs a `tool_result` for its call.
+
+        Claude Managed Agents has a setting for this: give a tool `always_ask`, and each of its calls waits for a yes.
+      try_it: "Make the three decisions below. After each choice, read what happens at the hotel."
+      opener: "Follow one call from Claude's reply to the hotel's system. Where can a person still stop it?"
+      starters:
+        - "What does the tool runner do for me?"
+        - "Which calls in my own app are risky?"
+        - "What if the person answers an hour later?"
+
+checked_facts:
+  - id: setting_sources_and_tools_default
+    wrong_belief: "`allowedTools` is the full list of tools that the agent has, and an agent from the SDK loads no settings files unless you name them."
+    fact: "`allowedTools` only approves tools in advance, so limit them with `tools` or a bare name in `disallowedTools`, remember that leaving `settingSources` out loads user, project and local settings with their hooks while `[]` loads none of these, and set `maxTurns`, because there is no turn limit by default and a run that reaches one ends with the result subtype `error_max_turns`."
+    sources:
+      - "agent-sdk/claude-code-features#control-filesystem-settings-with-settingsources"
+      - "agent-sdk/permissions#allow-and-deny-rules"
+      - "agent-sdk/agent-loop#turns-and-budget"
+      - "agent-sdk/agent-loop#handle-the-result"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/claude-code-features#control-filesystem-settings-with-settingsources"
+    steps:
+      - beat_1_check_what_loads
+  - id: stop_hook_active_and_limits
+    wrong_belief: "A `Stop` hook can hold Claude back for as long as it likes, and it runs at the end of each run."
+    fact: "A `Stop` hook should let Claude finish when `stop_hook_active` is true, because Claude Code overrides the hook after eight blocks in a row with no tool call in between, and because `Stop` and `SubagentStop` hooks ignore `onFailure` and hooks may not fire when `maxTurns` is reached, code after the run should check the work too."
+    sources:
+      - "claude-code/hooks#stop-input"
+      - "claude-code/hooks#stop-decision-control"
+      - "claude-code/hooks-guide#stop-hook-hits-the-block-cap"
+      - "agent-sdk/hooks#events-that-behave-differently"
+      - "agent-sdk/hooks#hook-not-firing"
+    official_url: "https://code.claude.com/docs/en/hooks-guide#stop-hook-hits-the-block-cap"
+    steps:
+      - beat_2_stop_before_finish
+  - id: manual_loop_for_approval
+    wrong_belief: "The Messages API or its tool runner can ask a person before a risky tool runs, and a guard that returns nothing lets the call through."
+    fact: "For a person's approval on the Messages API, write the loop yourself instead of using the beta tool runner, ask between the `tool_use` and the tool, and answer a no with a matching `tool_result` that has `is_error: true` and the reason, while in the Agent SDK a guard that crashes or returns nothing blocks the call only when `onFailure` is `\"block\"`."
+    sources:
+      - "agent-sdk/hooks#block-the-action-when-a-callback-fails"
+      - "agent-sdk/hooks#outputs"
+      - "platform/tool-runner#overview"
+      - "platform/handle-tool-calls#handling-errors-with-iserror"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner"
+    steps:
+      - beat_3_clear_guard_answer
+      - beat_4_guard_custom_loop

@@ -1,0 +1,46 @@
+asset_id: ccdvf_team_setup_quiz_1
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: concept_check
+title: "Quiz 1: The price log with gaps"
+check_id: chk_ccdvf_team_setup_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_pick_mechanism
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is that no edit may be missing. Only a hook runs by itself after the edit. A
+  rule file, a skill and a subagent all depend on Claude or a person to act.
+prompt_markdown: >-
+  A museum's ticket shop keeps its prices in `config/prices/`. Claude changes these files with
+  its `Edit` and `Write` tools. After each change, a script has to write a line to the audit
+  log, and no change may be missing there. Today a line in `CLAUDE.md` asks Claude to run the
+  script, and some changes are missing. Which form fits best?
+options:
+  - option_id: opt_v3n8k5r2
+    label: "A rule file with `paths:` for `config/prices/**` that asks Claude to run the script"
+  - option_id: opt_p6w2h9c4
+    label: "A skill `/log-price` that a developer starts after each change to the prices"
+  - option_id: opt_m9t4x7b3
+    label: "A `PostToolUse` hook for `Edit|Write` that runs the script for price files"
+  - option_id: opt_f2q7j6d8
+    label: "A subagent that reads the price files and returns a list of what has changed"
+server_only:
+  correct_option_ids:
+    - opt_m9t4x7b3
+  per_option_rationales:
+    opt_v3n8k5r2: "A rule file loads at the right moment, but it is still advice. Claude can forget it, just like the line in `CLAUDE.md`, and then a change is missing in the log."
+    opt_p6w2h9c4: "A skill has to be started. If the developer or Claude forgets it once, the log has a gap."
+    opt_m9t4x7b3: "The hook runs by itself after each `Edit` or `Write` call. Claude doesn't have to remember anything, so no change is missing."
+    opt_f2q7j6d8: "A subagent is good for a lot of reading. Here nothing has to be read, and somebody would have to start it each time."
+  explanation_summary: >
+    Ask first if the job may ever be skipped. This one may not, so it needs a hook, which runs
+    each time its event happens. Rule files, skills and subagents all depend on Claude or a
+    person.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/features-overview"
+      scope_constraint: standard

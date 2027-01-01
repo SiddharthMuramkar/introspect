@@ -1,0 +1,93 @@
+asset_id: ccdvf_pin_prompt_walkthrough
+lesson_id: ccdvf-pin-versions
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Two Bad Saturdays at a Ticket Shop"
+subtitle: "Make two decisions: how the app asks for its prompt, and what to do when replies go wrong."
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-agent-setup"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: an agent ID alone always means the latest version, for a copied agent too. Decision
+  2: the earlier version is still stored, so the quickest safe step is to name it again. New chats
+  get the version that the app names. Don't tell the learner which choice is best before they
+  choose. With the Messages API the same idea holds: the prompt is in the code, and Git has the
+  earlier version.
+stages:
+  - stage_id: stage_name_prompt
+    beat_id: beat_2_prompt_version
+    title: "Decision 1: After the First Bad Saturday"
+    prompt_markdown: >
+      A shop sells concert tickets. Its help app uses Managed Agents and starts each chat with only
+      the agent ID. On Friday evening, a colleague edited the system prompt of the agent. All
+      Saturday, Claude told customers that they can return any ticket. That is wrong. How should
+      the app ask for its prompt from now on?
+    context_note: "The edit made version 8 of the agent. Nobody touched the app."
+    choices:
+      - choice_id: second_agent
+        label: "Make a second agent only for the live app, and start each chat with its ID"
+        consequence_markdown: >
+          Now colleagues can try things on the first agent. But the live agent needs changes too,
+          and its ID alone also means its latest version. **The next edit there reaches every new
+          chat at once.**
+        tradeoff_note: "Two agents keep experiments away from customers. They don't keep a prompt fixed."
+        risk_level: medium
+        next_stage_id: stage_recover
+      - choice_id: name_number
+        label: "Put the agent ID and a version number in the code of the app"
+        consequence_markdown: >
+          The app asks for version 7 until somebody changes the number. A colleague can save version
+          9 on Friday evening, and no customer sees it. **The team tests version 9 first, and then
+          changes the number.**
+        tradeoff_note: "Each new prompt now needs a small deploy. In return, nothing goes live by accident."
+        risk_level: low
+        next_stage_id: stage_recover
+      - choice_id: friday_rule
+        label: "Keep only the agent ID, and agree that nobody edits the prompt on Fridays"
+        consequence_markdown: >
+          An edit on Monday goes live just as fast. **The app still takes the latest version, tested
+          or not.** And one day, somebody forgets the rule.
+        tradeoff_note: "A team rule costs nothing, but it doesn't stop an untested prompt."
+        risk_level: high
+        next_stage_id: stage_recover
+
+  - stage_id: stage_recover
+    beat_id: beat_2_prompt_version
+    title: "Decision 2: The Second Bad Saturday"
+    prompt_markdown: >
+      Two months later, the app names a version number. On Friday, the team changed it from 11 to 12,
+      because version 12 passed all saved cases. On Saturday morning, the replies about gift tickets
+      are wrong. No saved case asks about gift tickets. Customers are writing right now. What does
+      the shop do first?
+    context_note: "With version 11, the replies about gift tickets were right."
+    choices:
+      - choice_id: write_next
+        label: "Write a better prompt as version 13, test it, and then change the number to 13"
+        consequence_markdown: >
+          This is good work for Monday. But writing and testing take hours. **Until then, every
+          customer with a gift ticket gets a wrong reply.**
+        tradeoff_note: "You keep what is good in version 12, but customers wait for the fix."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: stronger_model
+        label: "Give the agent a stronger model, and keep the prompt of version 12"
+        consequence_markdown: >
+          A new model also makes a new version of the agent, and nobody has tested it. **If the
+          prompt is wrong, a stronger model follows the wrong prompt.**
+        tradeoff_note: "Now two things are new, so it's harder to find the cause."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: name_eleven
+        label: "Change the number in the app back to 11"
+        consequence_markdown: >
+          After a small deploy, each new chat runs on version 11, and the replies are right again.
+          Going back to the last good version is called a **rollback**. **Next, the shop adds gift
+          tickets to its saved cases and writes version 13 without stress.**
+        tradeoff_note: "For a few days, the shop loses what was better in version 12."
+        risk_level: low
+        next_stage_id: null

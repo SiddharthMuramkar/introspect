@@ -1,0 +1,254 @@
+lesson_id: ccdvf-where-claude-code-runs
+topic_id: ccdvf-claude-code
+title: "Where Claude Code Runs: Surfaces, Sessions, Permission Modes and Setup Checks"
+learner_title: "Open Claude Code in the right place"
+slug: ccdvf-where-claude-code-runs
+display_order: 4
+is_lab: false
+learning_goal: >
+  Choose the surface, session command and permission mode that fit a job, and find out with
+  built-in commands why Claude Code ignores a rule.
+summary: >
+  Before Claude Code starts, know two things: which computer it works on, and what it may do there
+  without asking. Covers surfaces, cloud sessions and Remote Control, session management, the six
+  permission modes, protected files, and /context, /permissions, /status and /rewind.
+task_statement_ids:
+  - ccdvf-claude-code-operation
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-f-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/platforms"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/cloud-environments"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-code-on-the-web"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/remote-control"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mobile"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/desktop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/debug-your-config"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/checkpointing"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_where_runs_surface_lab
+  - ccdvf_where_runs_session_check
+  - ccdvf_where_runs_perm_lab
+  - ccdvf_where_runs_debug_walk
+
+quiz_asset_ids:
+  - ccdvf_where_runs_quiz_1
+  - ccdvf_where_runs_quiz_2
+  - ccdvf_where_runs_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_choose_surface
+    title: "Surfaces: Local Sessions, Cloud Sessions and Remote Control"
+    target_concept: >
+      The surface decides which computer does the work. Terminal, desktop app and editor sessions
+      run on your own computer and read your own files. A cloud session runs on another computer
+      from a fresh clone of the repository, so it has only what was pushed: the repo's CLAUDE.md,
+      hooks, and deny and ask rules, but not the repo's allow rules or your own ~/.claude/CLAUDE.md. Remote
+      Control only steers a local session, which stops when the computer does. Scripts with claude -p
+      need the terminal; the desktop app is interactive only.
+    exam_traps:
+      - "Expecting a session steered with Remote Control to go on after the laptop shuts"
+      - "Expecting a cloud session to follow the personal ~/.claude/CLAUDE.md or to see an unpushed commit"
+    check_goal: "Learner finds the one surface, push state and CLAUDE.md place that keep a long repair going while the laptop is shut."
+    asset_ids:
+      - ccdvf_where_runs_surface_lab
+    pinned_source_refs:
+      - "claude-code/cloud-environments#what-carries-over-from-your-setup"
+      - "claude-code/claude-code-on-the-web#move-tasks-between-terminal-and-cloud"
+      - "claude-code/claude-code-on-the-web#start-a-cloud-session-from-your-terminal"
+      - "claude-code/remote-control#remote-control-vs-cloud-sessions"
+    learner:
+      title: "Choose where Claude does the work"
+      explain: |
+        The place where you open Claude Code is called a **surface**: terminal, desktop app, editor, web or phone. The surface decides which computer does the work.
+
+        - **Local session** in the terminal, desktop app or editor (VS Code, JetBrains): your own computer and files.
+        - **Cloud session**, for example from the web or your phone: another computer, with a fresh clone of your GitHub repository. It reads the repo's `CLAUDE.md`, hooks, and `deny` and `ask` rules, but not its `allow` rules.
+        - **Remote Control**: your phone shows and steers a session on your own computer.
+
+        In the terminal, `claude -p "summarize the README"` does one job without a chat, for example in a script. The desktop app can't.
+      try_it: "Pick a guess and click Run. Then change the settings until all three go right."
+      opener: "Follow the work, not the screen. For each place on the list, which computer is Claude working on?"
+      starters:
+        - "What does a cloud session read from my repo?"
+        - "What can the desktop app do that the terminal can't?"
+        - "How do I start Remote Control?"
+
+  - beat_id: beat_2_manage_sessions
+    title: "Session Management: Resume, Branch, Cloud and Teleport"
+    target_concept: >
+      --continue and --resume go on in the same conversation. /branch inside a session, or
+      --fork-session with --resume or --continue, copies the conversation and leaves the original as
+      it was. --cloud starts a new cloud session from the branch on the remote, so push first;
+      --teleport brings a cloud session to the terminal, and --resume doesn't list cloud sessions.
+      Flags such as --allowedTools, --add-dir and --settings must be passed again on resume.
+      "Allow for this session" approvals stay after /branch but not after --fork-session.
+    exam_traps:
+      - "Trying a risky second approach in the resumed original instead of in a copy"
+      - "Expecting --cloud to move the running conversation or unpushed commits to the cloud"
+    check_goal: "Learner picks the command that copies a closed, named session and leaves the original as it was."
+    asset_ids:
+      - ccdvf_where_runs_session_check
+    pinned_source_refs:
+      - "claude-code/cloud-environments#what-carries-over-from-your-setup"
+      - "claude-code/claude-code-on-the-web#move-tasks-between-terminal-and-cloud"
+      - "claude-code/claude-code-on-the-web#start-a-cloud-session-from-your-terminal"
+      - "claude-code/remote-control#remote-control-vs-cloud-sessions"
+    learner:
+      title: "Leave a session and find it again"
+      explain: |
+        **Session management** means leaving, finding and copying a conversation. Give a session a name first: `/rename search-bug`.
+
+        - `claude --continue` opens your last session in this folder. `claude --resume search-bug` opens one by name.
+        - `/branch` copies the conversation and moves you into the copy. The original stays as it was. On the command line, add `--fork-session` to one of the commands above.
+        - `claude --cloud "Fix the search"` starts a new session in the cloud, from your branch on GitHub. Push first. `claude --teleport` brings a cloud session to your terminal.
+
+        A resumed session has its messages, but not all start options. Pass these again: `--allowedTools` (what may run without a question), `--add-dir` (an extra folder) and `--settings`.
+      try_it: "Read what must stay and what Claude must know. Choose a command. Then click Check answer."
+      opener: "Two things matter here: what Claude remembers, and what happens to the first conversation. What does each command do to them?"
+      starters:
+        - "What is the difference between /branch and --fork-session?"
+        - "How do I find a session that has no name?"
+        - "How do I bring a cloud session to my terminal?"
+
+  - beat_id: beat_3_permission_modes
+    title: "Permission Modes, Rules on Top of Them, and Protected Files"
+    target_concept: >
+      The permission mode decides what runs without a question, and rules sit on top of it. A deny
+      rule blocks in every mode, bypassPermissions included. dontAsk refuses each call that would need
+      a question; acceptEdits and default ask and wait in an open session; auto lets a second model
+      decide; plan waits for approval of its plan. An allow rule for git also covers a forced push,
+      in auto as well, where the second model otherwise blocks it by default. Allow rules never
+      approve writes to protected files such as .claude/settings.json: default and acceptEdits ask,
+      auto lets the second model decide, dontAsk refuses, bypassPermissions allows.
+    exam_traps:
+      - "Believing that bypassPermissions also skips deny rules"
+      - "Leaving acceptEdits running with nobody there, although most commands and protected files still need an answer"
+      - "Expecting an allow rule to approve a write to a protected file"
+    check_goal: "Learner finds the mode and rules that finish an evening job with nobody there, stop a forced push and refuse a write to .claude/settings.json."
+    asset_ids:
+      - ccdvf_where_runs_perm_lab
+    pinned_source_refs:
+      - "claude-code/permission-modes#available-modes"
+      - "claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode"
+      - "claude-code/permission-modes#analyze-before-you-edit-with-plan-mode"
+    learner:
+      title: "Choose what runs without asking"
+      explain: |
+        The **permission mode** is the setting for what runs without a question. There are six:
+
+        - `default`, shown as Manual, asks before each edit and most commands. It needs you at the keyboard.
+        - `plan` reads and proposes. Work starts when you approve the plan.
+        - `acceptEdits` edits files without a question.
+        - `auto` has a second model check actions and block the risky ones.
+        - `dontAsk` refuses what it would have to ask about.
+        - `bypassPermissions` asks almost nothing. Use it only in a container or virtual machine.
+
+        In the terminal, a new session starts in `auto` where it's available. `claude -p` starts in `default`, but refuses what it can't ask about. A `deny` rule holds in every mode.
+      try_it: "Pick a guess and click Run. Then change the mode or the rules until all four go right."
+      opener: "Think of the moment when Claude needs a yes and the room is empty. What does each mode do then?"
+      starters:
+        - "What happens to a question in a claude -p run?"
+        - "When is plan mode the right choice?"
+        - "How do I change the mode in a running session?"
+
+  - beat_id: beat_4_inspect_config
+    title: "Built-in Commands That Show What Claude Code Really Uses"
+    target_concept: >
+      Look before you change anything. /context shows which CLAUDE.md files loaded; they add up, so
+      Claude may follow either of two conflicting lines, a company's managed file included.
+      /permissions lists the rules and their files, and an ask rule beats an allow rule. /status shows
+      which settings files are active, not their rules. /rewind restores the conversation and the
+      files that Claude edited with its own tools; a file that only a shell command changed stays as
+      it is, so git remains the safety net.
+    exam_traps:
+      - "Writing a CLAUDE.md line in capitals before checking what loaded"
+      - "Expecting /rewind to bring back a file that only a shell command deleted or changed"
+    check_goal: "Learner chooses /context, /permissions and /rewind for three complaints, and sees what /memory, /status and /clear don't show or do."
+    asset_ids:
+      - ccdvf_where_runs_debug_walk
+    pinned_source_refs:
+      - "claude-code/checkpointing#rewind-and-summarize"
+      - "claude-code/checkpointing#bash-command-changes-not-tracked"
+      - "claude-code/debug-your-config#see-what-loaded-into-context"
+      - "claude-code/debug-your-config#check-resolved-settings"
+    learner:
+      title: "Find out why a rule is ignored"
+      explain: |
+        When Claude ignores a rule, look before you change anything. A **built-in command** is a command that comes with Claude Code, such as `/context`. You type it in the session.
+
+        - `/context all` lists what Claude has in its context window, such as `CLAUDE.md` files.
+        - `/permissions` lists each `deny`, `ask` and `allow` rule, and the file it comes from.
+        - `/status` shows which settings files are active.
+        - `/rewind` takes the conversation, and the files that Claude edited, back to an earlier message.
+
+        Type `/doctor` when you think that the setup itself is broken. Claude checks it and proposes fixes.
+      try_it: "Three things go wrong in a web shop team. For each one, choose what you do first. Then read what happens."
+      opener: "For each complaint, ask what you don't know yet. Which command would show you exactly that?"
+      starters:
+        - "What is the difference between /memory and /context all?"
+        - "When is /status more useful than /permissions?"
+        - "What does /doctor check?"
+
+checked_facts:
+  - id: cloud_session_or_remote_control
+    wrong_belief: "Claude Code on a phone always works in the cloud, so a session steered with Remote Control goes on after the laptop shuts, and a cloud session has your unpushed commits and your personal CLAUDE.md."
+    fact: "A cloud session works on another computer from a fresh clone, so it goes on after your laptop shuts but has only what you pushed and never reads your own ~/.claude/CLAUDE.md, while Remote Control steers a session that runs on your own computer and stops with it."
+    sources:
+      - "claude-code/cloud-environments#what-carries-over-from-your-setup"
+      - "claude-code/claude-code-on-the-web#move-tasks-between-terminal-and-cloud"
+      - "claude-code/claude-code-on-the-web#start-a-cloud-session-from-your-terminal"
+      - "claude-code/remote-control#remote-control-vs-cloud-sessions"
+    official_url: "https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup"
+    steps:
+      - beat_1_choose_surface
+      - beat_2_manage_sessions
+  - id: deny_holds_in_every_mode
+    wrong_belief: "bypassPermissions also skips deny rules, and a run in dontAsk waits until somebody answers."
+    fact: "A deny rule blocks in every permission mode, even bypassPermissions, while dontAsk refuses each call that would need a question, and plan usually blocks edits with Claude's file tools until you approve them or the plan."
+    sources:
+      - "claude-code/permission-modes#available-modes"
+      - "claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode"
+      - "claude-code/permission-modes#analyze-before-you-edit-with-plan-mode"
+    official_url: "https://code.claude.com/docs/en/permission-modes#available-modes"
+    steps:
+      - beat_3_permission_modes
+  - id: rewind_covers_files_claude_edited
+    wrong_belief: "/rewind undoes everything that happened, also in files that only a shell command changed, and /status shows which rule makes Claude ask."
+    fact: "/rewind restores the conversation and the files that Claude edited with its own tools, but not a file that only shell commands changed, while /context shows what loaded, /permissions the rules in effect and /status the active settings files."
+    sources:
+      - "claude-code/checkpointing#rewind-and-summarize"
+      - "claude-code/checkpointing#bash-command-changes-not-tracked"
+      - "claude-code/debug-your-config#see-what-loaded-into-context"
+      - "claude-code/debug-your-config#check-resolved-settings"
+    official_url: "https://code.claude.com/docs/en/checkpointing#bash-command-changes-not-tracked"
+    steps:
+      - beat_4_inspect_config

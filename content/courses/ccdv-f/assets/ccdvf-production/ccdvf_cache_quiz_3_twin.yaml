@@ -1,0 +1,50 @@
+asset_id: ccdvf_cache_quiz_3_twin
+lesson_id: ccdvf-place-cache-marks
+widget_kind: concept_check
+title: "Twin 3: Answers at a Train Station"
+check_id: chk_ccdvf_cache_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_why_nothing_is_read
+twin_of_asset_id: ccdvf_cache_quiz_3
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: about 6,000 tokens are saved in every reply and none are read. So the length
+  is fine, and the text before the mark is never the same.
+prompt_markdown: >-
+  A train station answers travelers with Claude Opus 5.6. The system prompt has 6,000 tokens, with
+  a mark at its end. The request has no tools. A question comes in every few seconds. In every
+  reply, `cache_creation_input_tokens` is about 6,000 and `cache_read_input_tokens` is 0. There is
+  no error. What is the reason?
+options:
+  - option_id: opt_q4b7k2xh
+    label: "The text before the mark is too short for this model"
+  - option_id: opt_w9r5v3tc
+    label: "A value in the system prompt changes in each request"
+  - option_id: opt_m2g8y6zn
+    label: "The question after the mark is new in each request"
+  - option_id: opt_d6s3j9fp
+    label: "The saved text is gone before the next question comes in"
+server_only:
+  correct_option_ids:
+    - opt_w9r5v3tc
+  per_option_rationales:
+    opt_q4b7k2xh: "6,000 tokens are far above the minimum of 512. And with a text that is too short, Claude would save nothing. Here, it saves 6,000 tokens each time."
+    opt_w9r5v3tc: "Claude saves the text in every request but never finds it again, although only seconds pass. So the text before the mark is new each time."
+    opt_m2g8y6zn: "Text after the mark can change each time. It has no effect on what comes before the mark."
+    opt_d6s3j9fp: "Saved text lasts five minutes, and the next question comes in after a few seconds."
+  explanation_summary: >-
+    One fact decides: Claude saves about 6,000 tokens every time. So the text is long enough, but
+    it never matches what was saved seconds before. Something before the mark changes, such as a
+    time or a visitor's name. Move it to the user message, after the mark.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#troubleshooting-common-issues"
+      scope_constraint: standard

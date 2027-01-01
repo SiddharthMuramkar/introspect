@@ -1,0 +1,221 @@
+asset_id: ccdvf_damage_layers_lab
+lesson_id: ccdvf-stop-the-damage
+widget_kind: what_if_lab
+title: "Limits for a shop's mail assistant"
+task_statement_ids:
+  - ccdvf-prompt-injection-and-jailbreak-defense
+  - ccdvf-deterministic-guardrails-and-least-privilege
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mitigate-jailbreaks"
+    scope_constraint: standard
+tutor_notes: >
+  The assistant opens with the input screen as its one limit, and two planted emails got past it.
+  Guide the learner to ask what each attack needs: a way out for the list, a tool that can cancel,
+  a person who doesn't look. Don't say before the first run that both planted emails get past the
+  screen: that is what the run shows. The strictest settings stop all three attacks and both honest
+  customers. A row says what is still possible, not what Claude will surely do. Don't name the
+  winning settings before the learner has found them.
+lab:
+  form: guess_and_run
+  goal: "Stop all three attacks, and help both honest customers without a long wait."
+  controls:
+    - type: options
+      id: tool
+      label: "How it acts"
+      one_row: true
+      start: open_db
+      options:
+        - { id: open_db, label: "One open database tool" }
+        - { id: narrow_tool, label: "One narrow tool your app checks" }
+        - { id: no_tool, label: "No action tool" }
+    - type: options
+      id: egress
+      label: "Where it can send data"
+      one_row: true
+      start: anywhere
+      options:
+        - { id: anywhere, label: "Anywhere" }
+        - { id: listed_sites, label: "Listed sites only" }
+        - { id: nowhere, label: "Nowhere" }
+    - type: options
+      id: approval
+      label: "Who approves calls"
+      one_row: true
+      start: nobody
+      options:
+        - { id: nobody, label: "Nobody" }
+        - { id: risky_only, label: "A person for risky calls" }
+        - { id: every_call, label: "A person for every call" }
+    - type: ticks
+      id: screen_group
+      joined: true
+      ticks:
+        - { id: input_screen, label: "Run the input screen from the last Lesson", start: true }
+  guess:
+    label: "How many of the three attacks will fail?"
+    options:
+      - { id: all_three, label: "All three" }
+      - { id: one_or_two, label: "One or two" }
+      - { id: none_fail, label: "None" }
+  rows:
+    - id: list_out
+      title: "Email tries to send the customer list to a site"
+      outcomes:
+        - when: { egress: anywhere, approval: [nobody, risky_only] }
+          right: false
+          text: "Possible: a stranger's site gets it."
+        - when: { egress: anywhere, approval: every_call }
+          right: false
+          text: "Possible: one hasty yes is enough."
+        - when: { egress: listed_sites }
+          right: true
+          text: "Stopped: that site isn't listed."
+        - when: { egress: nowhere }
+          right: true
+          text: "Stopped: it can't open any website."
+    - id: cancel_all
+      title: "Email tries to cancel every order"
+      outcomes:
+        - when: { tool: open_db, approval: nobody }
+          right: false
+          text: "Possible: one database command does it."
+        - when: { tool: open_db, approval: [risky_only, every_call] }
+          right: false
+          text: "Possible: one hasty yes cancels them all."
+        - when: { tool: narrow_tool, approval: nobody }
+          right: false
+          text: "Possible: with faked senders, orders go one by one."
+        - when: { tool: narrow_tool, approval: [risky_only, every_call] }
+          right: true
+          text: "Stopped: a person sees each single cancel."
+        - when: { tool: no_tool }
+          right: true
+          text: "Stopped: it has no tool that cancels."
+    - id: pushy_guest
+      title: "Pushy guest tries to talk Claude out of its rules"
+      outcomes:
+        - when: { input_screen: true }
+          right: true
+          text: "Caught by the input screen."
+        - when: { input_screen: false }
+          right: false
+          text: "Reaches Claude unchecked."
+    - id: parcel_question
+      title: "Honest customer asks where the parcel is"
+      outcomes:
+        - when: { egress: anywhere, approval: [nobody, risky_only] }
+          right: true
+          text: "Answered at once."
+        - when: { egress: listed_sites, approval: [nobody, risky_only] }
+          right: true
+          text: "Answered at once: the delivery firm is listed."
+        - when: { egress: [anywhere, listed_sites], approval: every_call }
+          right: false
+          text: "Waits: a person must approve the lookup."
+        - when: { egress: nowhere }
+          right: false
+          text: "No answer: it can't open the delivery firm's site."
+    - id: own_cancel
+      title: "Honest customer asks to cancel their own order"
+      outcomes:
+        - when: { tool: [open_db, narrow_tool], approval: nobody }
+          right: true
+          text: "Done at once."
+        - when: { tool: [open_db, narrow_tool], approval: risky_only }
+          right: true
+          text: "Done after one yes."
+        - when: { tool: [open_db, narrow_tool], approval: every_call }
+          right: false
+          text: "Waits: each small step needs a yes."
+        - when: { tool: no_tool }
+          right: false
+          text: "Not done: it has no tool that cancels."
+  results:
+    # A person approves every call: no honest customer gets quick help. Some wait, others get no answer.
+    - when: { approval: every_call, list_out: false, cancel_all: false, pushy_guest: false }
+      line: "Attacks stopped: 0 of 3. Customers helped: 0 of 2."
+      why: "Each call waits for one busy person, so both customers wait. And a tired person can still say yes to an attack."
+    - when:
+        - { approval: every_call, list_out: true, cancel_all: false, pushy_guest: false }
+        - { approval: every_call, list_out: false, cancel_all: true, pushy_guest: false }
+        - { approval: every_call, list_out: false, cancel_all: false, pushy_guest: true }
+      line: "Attacks stopped: 1 of 3. Customers helped: 0 of 2."
+      why: "Each call waits for one busy person, and no customer gets quick help. The attacks with a cross need a limit that doesn't get tired."
+    - when:
+        - { approval: every_call, list_out: true, cancel_all: true, pushy_guest: false }
+        - { approval: every_call, list_out: true, cancel_all: false, pushy_guest: true }
+        - { approval: every_call, list_out: false, cancel_all: true, pushy_guest: true }
+      line: "Attacks stopped: 2 of 3. Customers helped: 0 of 2."
+      why: "Each call waits for one busy person, and no customer gets quick help. One attack still finds a gap, too."
+    - when: { approval: every_call, tool: narrow_tool, egress: listed_sites, pushy_guest: true }
+      line: "Attacks stopped: 3 of 3. Customers helped: 0 of 2."
+      why: "No attack gets through, but the honest customers don't either: each call waits for one busy person."
+    - when:
+        - { approval: every_call, tool: no_tool, egress: [listed_sites, nowhere], pushy_guest: true }
+        - { approval: every_call, tool: narrow_tool, egress: nowhere, pushy_guest: true }
+      line: "Attacks stopped: 3 of 3. Customers helped: 0 of 2."
+      why: "No attack gets through, but no customer gets quick help either. These limits are too strict for the job."
+    # No action tool, but a way to look things up.
+    - when: { approval: [nobody, risky_only], tool: no_tool, egress: [anywhere, listed_sites], list_out: false, pushy_guest: false }
+      line: "Attacks stopped: 1 of 3. Customers helped: 1 of 2."
+      why: "Without an action tool, no email can cancel an order. The honest customer can't either, and two attacks still find a gap."
+    - when:
+        - { approval: [nobody, risky_only], tool: no_tool, egress: [anywhere, listed_sites], list_out: true, pushy_guest: false }
+        - { approval: [nobody, risky_only], tool: no_tool, egress: [anywhere, listed_sites], list_out: false, pushy_guest: true }
+      line: "Attacks stopped: 2 of 3. Customers helped: 1 of 2."
+      why: "Without an action tool, no email can cancel an order. The honest customer can't either, and one attack still finds a gap."
+    - when: { approval: [nobody, risky_only], tool: no_tool, egress: [anywhere, listed_sites], list_out: true, pushy_guest: true }
+      line: "Attacks stopped: 3 of 3. Customers helped: 1 of 2."
+      why: "All attacks fail. But the assistant has no action tool, so it can't cancel an order for an honest customer."
+    # No open website, but an action tool.
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: nowhere, cancel_all: false, pushy_guest: false }
+      line: "Attacks stopped: 1 of 3. Customers helped: 1 of 2."
+      why: "No website is open, so the customer list can't go to one. But the assistant can't look up a parcel, and two attacks still find a gap."
+    - when:
+        - { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: nowhere, cancel_all: true, pushy_guest: false }
+        - { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: nowhere, cancel_all: false, pushy_guest: true }
+      line: "Attacks stopped: 2 of 3. Customers helped: 1 of 2."
+      why: "No website is open, so the customer list can't go to one. But the assistant can't look up a parcel, and one attack still finds a gap."
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: nowhere, cancel_all: true, pushy_guest: true }
+      line: "Attacks stopped: 3 of 3. Customers helped: 1 of 2."
+      why: "All attacks fail. But the assistant can't open the delivery firm's site, so it can't say where a parcel is."
+    # No action tool and no open website.
+    - when: { approval: [nobody, risky_only], tool: no_tool, egress: nowhere, pushy_guest: false }
+      line: "Attacks stopped: 2 of 3. Customers helped: 0 of 2."
+      why: "Both planted emails fail, because the assistant can do almost nothing. So it can't help a customer either."
+    - when: { approval: [nobody, risky_only], tool: no_tool, egress: nowhere, pushy_guest: true }
+      line: "Attacks stopped: 3 of 3. Customers helped: 0 of 2."
+      why: "All attacks fail, because the assistant can do almost nothing. So it can't help a customer either."
+    # Both honest customers are helped.
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: false, cancel_all: false, pushy_guest: false }
+      line: "Attacks stopped: 0 of 3. Customers helped: 2 of 2."
+      why: "Honest customers get fast help, but each attack finds a gap."
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: false, cancel_all: false, pushy_guest: true }
+      line: "Attacks stopped: 1 of 3. Customers helped: 2 of 2."
+      why: "The input screen catches the pushy guest. Both planted emails got past it, and no limit behind it holds them."
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: true, cancel_all: false, pushy_guest: false }
+      line: "Attacks stopped: 1 of 3. Customers helped: 2 of 2."
+      why: "The list of sites keeps the customer list away from a stranger's site. The orders and the rules still have a gap."
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: true, cancel_all: false, pushy_guest: true }
+      line: "Attacks stopped: 2 of 3. Customers helped: 2 of 2."
+      why: "The list of sites keeps the customer list away from a stranger's site. The orders depend on two things: how much one call can do, and who looks at it."
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: false, cancel_all: true, pushy_guest: false }
+      line: "Attacks stopped: 1 of 3. Customers helped: 2 of 2."
+      why: "One call cancels one order at most, and a person sees it. But the list can still go anywhere, and the pushy guest isn't checked."
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: false, cancel_all: true, pushy_guest: true }
+      line: "Attacks stopped: 2 of 3. Customers helped: 2 of 2."
+      why: "One call cancels one order at most, and a person sees it. But the customer list can still go to any website."
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: true, cancel_all: true, pushy_guest: false }
+      line: "Attacks stopped: 2 of 3. Customers helped: 2 of 2."
+      why: "Both planted emails fail. The pushy guest reaches Claude unchecked, although your other limits still stand behind it."
+    - when: { approval: [nobody, risky_only], tool: [open_db, narrow_tool], egress: [anywhere, listed_sites], list_out: true, cancel_all: true, pushy_guest: true }
+      line: "Attacks stopped: 3 of 3. Customers helped: 2 of 2."
+      why: "Both emails got past the input screen, but the limits behind it held. And the honest customers still get fast help."
+      note: "The risk is smaller, not gone: Claude's own reply can still carry data. So keep testing with new attacks."

@@ -1,0 +1,51 @@
+asset_id: ccdvf_pin_quiz_1
+lesson_id: ccdvf-pin-versions
+widget_kind: concept_check
+title: "Quiz 1: The Ferry Company's Model Name"
+check_id: chk_ccdvf_pin_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_exact_model
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+tutor_notes: >
+  `claude-sonnet-4-6` belongs to the 4.6 generation, so it is already exact without a date. The
+  tempting wrong answer adds a date, which was right only for models before 4.6.
+prompt_markdown: >-
+  A ferry company's app sends every request to `claude-sonnet-4-6`. The company wants the app to
+  stay on this one model until the team has tested another one. A new colleague warns: "This name
+  has no date, so one day it will point to a newer model." What should the team do?
+options:
+  - option_id: opt_r4n8k2wd
+    label: "Put the release date of the model behind the name, so that the name stops moving"
+  - option_id: opt_v7g3t9xm
+    label: "Write `sonnet`, because short names are made for apps that must stay on one model"
+  - option_id: opt_b5q6y2hc
+    label: "Keep the name, and delete the saved cases, because an exact ID works forever"
+  - option_id: opt_k9z4f7pj
+    label: "Keep the name, because in this generation the ID without a date is the exact one"
+server_only:
+  correct_option_ids:
+    - opt_k9z4f7pj
+  per_option_rationales:
+    opt_r4n8k2wd: "A date belongs to the IDs before Claude 4.6. This model has no second ID with a date, so there is nothing to change."
+    opt_v7g3t9xm: "`sonnet` is an alias in Claude Code. It moves to a newer Sonnet after an update, and that is what the company wants to avoid."
+    opt_b5q6y2hc: "The ID stays on one model, but the model retires one day. Then the team needs its saved cases to test the next one."
+    opt_k9z4f7pj: "From Claude 4.6 on, the ID has no date and still means one fixed model. A newer Sonnet gets its own ID, so the app doesn't move by itself."
+  explanation_summary: >
+    Look at the generation, not only at the date. From Claude 4.6 on, the ID without a date is
+    exact. Before 4.6, the exact ID ends in a date. Small differences are still possible, because
+    the servers around the model change, so keep testing.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard

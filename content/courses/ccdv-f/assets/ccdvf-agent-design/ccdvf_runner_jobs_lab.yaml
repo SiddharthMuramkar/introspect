@@ -1,0 +1,138 @@
+asset_id: ccdvf_runner_jobs_lab
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: what_if_lab
+title: "Three jobs, and one limit for each"
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-choosing-an-environment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+tutor_notes: >
+  Let the learner run the starting setups first, and don't say which setup fits which job. Each row
+  depends only on its own control. "Managed Agents" here means the service that Anthropic hosts. If
+  asked: with self-hosted Managed Agents (access on request), a company stores the sessions itself.
+  The database row is about scripts that Claude runs with its bash and file tools. A custom tool that
+  your own app runs, or an MCP tunnel (a research preview), are other ways to reach private data from
+  Managed Agents. For the third job, some models need 30 days of storage at Anthropic, and flagged
+  content can be kept longer, so say "no stored conversation by default", never "nothing is kept".
+lab:
+  form: guess_and_run
+  goal: "Give each job a setup that meets its limit."
+  controls:
+    - type: options
+      id: run_nightly
+      label: "Long nightly job, and nobody can look after servers"
+      start: own_loop
+      options:
+        - { id: own_loop, label: "Messages API loop (your server)" }
+        - { id: agent_sdk, label: "Agent SDK (your server)" }
+        - { id: managed_cloud, label: "Managed Agents (Anthropic sandbox)" }
+        - { id: managed_own, label: "Managed Agents (your sandbox)" }
+    - type: options
+      id: run_db
+      label: "Job whose scripts must reach your private database"
+      joined: true
+      start: agent_sdk
+      options:
+        - { id: own_loop, label: "Messages API loop (your server)" }
+        - { id: agent_sdk, label: "Agent SDK (your server)" }
+        - { id: managed_cloud, label: "Managed Agents (Anthropic sandbox)" }
+        - { id: managed_own, label: "Managed Agents (your sandbox)" }
+    - type: options
+      id: run_history
+      label: "Job whose history must not be stored at Anthropic"
+      joined: true
+      start: managed_own
+      options:
+        - { id: own_loop, label: "Messages API loop (your server)" }
+        - { id: agent_sdk, label: "Agent SDK (your server)" }
+        - { id: managed_cloud, label: "Managed Agents (Anthropic sandbox)" }
+        - { id: managed_own, label: "Managed Agents (your sandbox)" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_three, label: "All 3 jobs meet their limits" }
+      - { id: one_or_two, label: "1 or 2 jobs meet their limits" }
+      - { id: none_of_them, label: "None of the 3 jobs meet their limits" }
+  rows:
+    - id: nightly
+      title: "Nobody can look after servers"
+      outcomes:
+        - when: { run_nightly: own_loop }
+          right: false
+          text: "Your team has to write the loop and run servers for the loop, the tools and the history. Anthropic gets each request."
+        - when: { run_nightly: agent_sdk }
+          right: false
+          text: "Your team has to run a server for the loop, the tools and the history. Anthropic gets each request."
+        - when: { run_nightly: managed_cloud }
+          right: true
+          text: "Your team runs no server. Anthropic runs the loop and the tools, and it gets and keeps the whole history."
+        - when: { run_nightly: managed_own }
+          right: false
+          text: "Anthropic runs the loop and keeps the history. But your team still has to run a server for the sandbox."
+    - id: internal_db
+      title: "Scripts must reach your private database"
+      outcomes:
+        - when: { run_db: own_loop }
+          right: true
+          text: "Your loop runs the scripts in your network, so they reach the database. Your team runs the server. Anthropic gets the results."
+        - when: { run_db: agent_sdk }
+          right: true
+          text: "The SDK runs the scripts in your network, so they reach the database. Your team runs the server. Anthropic gets the results."
+        - when: { run_db: managed_cloud }
+          right: false
+          text: "Your team runs nothing. But the scripts run at Anthropic, and they can't reach the database unless you open it to the outside."
+        - when: { run_db: managed_own }
+          right: true
+          text: "Your sandbox is in your network, so the scripts reach the database. Your team runs the sandbox. Anthropic gets the results and the history."
+    - id: no_external_history
+      title: "The history must not be stored at Anthropic"
+      outcomes:
+        - when: { run_history: own_loop }
+          right: true
+          text: "Your team runs a database that keeps the history. Anthropic gets each request, but by default it stores no conversation."
+        - when: { run_history: agent_sdk }
+          right: true
+          text: "Your team runs the server that keeps the history. Anthropic gets each request, but by default it stores no conversation."
+        - when: { run_history: managed_cloud }
+          right: false
+          text: "Your team runs nothing. Anthropic stores the history until you delete it."
+        - when: { run_history: managed_own }
+          right: false
+          text: "Your team runs the sandbox, so the files stay with you. But Anthropic stores the history until you delete it."
+  results:
+    - when: { nightly: false, internal_db: false, no_external_history: false }
+      line: "None of the 3 jobs meets its limit."
+      why: "The nightly job needs a server that nobody looks after, the scripts run outside your network, and the last job stores its history at Anthropic."
+    - when: { nightly: true, internal_db: false, no_external_history: false }
+      line: "1 of 3 jobs meets its limit."
+      why: "The nightly job is fine without your servers. But the scripts run outside your network, and the last job stores its history at Anthropic."
+    - when: { nightly: false, internal_db: true, no_external_history: false }
+      line: "1 of 3 jobs meets its limit."
+      why: "The scripts reach your database. But the nightly job needs a server that nobody looks after, and the last job stores its history at Anthropic."
+    - when: { nightly: false, internal_db: false, no_external_history: true }
+      line: "1 of 3 jobs meets its limit."
+      why: "The history of the last job stays with you. But the nightly job needs a server that nobody looks after, and the scripts run outside your network."
+    - when: { nightly: true, internal_db: true, no_external_history: false }
+      line: "2 of 3 jobs meet their limits."
+      why: "Only the last job is left. Managed Agents stores its history at Anthropic, and the place of the sandbox doesn't change that."
+    - when: { nightly: true, internal_db: false, no_external_history: true }
+      line: "2 of 3 jobs meet their limits."
+      why: "Only the database job is left. Its scripts run in Anthropic's sandbox, outside your network."
+    - when: { nightly: false, internal_db: true, no_external_history: true }
+      line: "2 of 3 jobs meet their limits."
+      why: "Only the nightly job is left. One part of it still needs a server that your team has to look after."
+    - when: { nightly: true, internal_db: true, no_external_history: true }
+      line: "All 3 jobs meet their limits."
+      why: "No single setup fits all three. Each job had one limit that decided."
+      note: "Before you promise the last one, check your model: some models need 30 days of storage at Anthropic."
