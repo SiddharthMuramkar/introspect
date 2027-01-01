@@ -14,7 +14,7 @@ lessons:
   # Position 2: ccdvp-alert-on-what-users-feel
   - lessons/ccdvp-monitoring/ccdvp-alert-on-what-users-feel.yaml
   # Position 3: ccdvp-find-the-pattern
-  #find-the-pattern# - lessons/ccdvp-monitoring/ccdvp-find-the-pattern.yaml
+  - lessons/ccdvp-monitoring/ccdvp-find-the-pattern.yaml
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
@@ -73,16 +73,16 @@ widget_assets:
   - assets/ccdvp-monitoring/ccdvp_alert_quiz_2_twin.yaml
   - assets/ccdvp-monitoring/ccdvp_alert_quiz_3_twin.yaml
   # Position 3: ccdvp-find-the-pattern
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_runs_to_keep_walk.yaml
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_failure_rate_lab.yaml
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_quiet_decline_walk.yaml
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_fix_first_check.yaml
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_quiz_1.yaml
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_quiz_2.yaml
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_quiz_3.yaml
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_quiz_1_twin.yaml
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_quiz_2_twin.yaml
-  #find-the-pattern# - assets/ccdvp-monitoring/ccdvp_pattern_quiz_3_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_runs_to_keep_walk.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_failure_rate_lab.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiet_decline_walk.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_fix_first_check.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_1.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_2.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_3.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_1_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_2_twin.yaml
+  - assets/ccdvp-monitoring/ccdvp_pattern_quiz_3_twin.yaml
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)

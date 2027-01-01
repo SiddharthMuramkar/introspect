@@ -4,14 +4,14 @@ exam_guide_version: "1.0"
 entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
-  #find-the-pattern# - id: ccdvp-word-aggregation
-  #find-the-pattern#   word: "aggregation"
-  #find-the-pattern#   plain_sentence: "Adding up many runs to see what one run hides."
-  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
-  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
-  #find-the-pattern#   beat_id: beat_2_what_failures_share
-  #find-the-pattern#   step_number: 2
-  #find-the-pattern#   doc_url: https://www.anthropic.com/research/clio
+  - id: ccdvp-word-aggregation
+    word: "aggregation"
+    plain_sentence: "Adding up many runs to see what one run hides."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_2_what_failures_share
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/clio
 
   - id: ccdvp-word-anomalous-usage
     word: "anomalous usage"
@@ -67,14 +67,14 @@ entries:
     step_number: 2
     doc_url: https://sre.google/sre-book/service-level-objectives/
 
-  #find-the-pattern# - id: ccdvp-word-failure-cohort
-  #find-the-pattern#   word: "failure cohort"
-  #find-the-pattern#   plain_sentence: "A group of failed runs with something in common."
-  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
-  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
-  #find-the-pattern#   beat_id: beat_2_what_failures_share
-  #find-the-pattern#   step_number: 2
-  #find-the-pattern#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+  - id: ccdvp-word-failure-cohort
+    word: "failure cohort"
+    plain_sentence: "A group of failed runs with something in common."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_2_what_failures_share
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
 
   - id: ccdvp-word-grounding-and-reasoning-traceability
     word: "grounding and reasoning traceability"
@@ -85,23 +85,23 @@ entries:
     step_number: 4
     doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
 
-  #find-the-pattern# - id: ccdvp-word-quality-drift
-  #find-the-pattern#   word: "quality drift"
-  #find-the-pattern#   plain_sentence: "Answers get worse while nothing fails."
-  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
-  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
-  #find-the-pattern#   beat_id: beat_3_quiet_decline
-  #find-the-pattern#   step_number: 3
-  #find-the-pattern#   doc_url: https://www.anthropic.com/research/april-23-postmortem
+  - id: ccdvp-word-quality-drift
+    word: "quality drift"
+    plain_sentence: "Answers get worse while nothing fails."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_3_quiet_decline
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/april-23-postmortem
 
-  #find-the-pattern# - id: ccdvp-word-sampling-strategy
-  #find-the-pattern#   word: "sampling strategy"
-  #find-the-pattern#   plain_sentence: "The rule that says which runs you keep."
-  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
-  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
-  #find-the-pattern#   beat_id: beat_1_runs_to_keep
-  #find-the-pattern#   step_number: 1
-  #find-the-pattern#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry/api
+  - id: ccdvp-word-sampling-strategy
+    word: "sampling strategy"
+    plain_sentence: "The rule that says which runs you keep."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_1_runs_to_keep
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry/api
 
   - id: ccdvp-word-sli
     word: "SLI (service level indicator)"
@@ -130,14 +130,14 @@ entries:
     step_number: 2
     doc_url: https://code.claude.com/docs/en/agent-sdk/observability
 
-  #find-the-pattern# - id: ccdvp-word-systemic-issue
-  #find-the-pattern#   word: "systemic issue"
-  #find-the-pattern#   plain_sentence: "A fault that sits in many runs, not in one."
-  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
-  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
-  #find-the-pattern#   beat_id: beat_4_fix_worst_first
-  #find-the-pattern#   step_number: 4
-  #find-the-pattern#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+  - id: ccdvp-word-systemic-issue
+    word: "systemic issue"
+    plain_sentence: "A fault that sits in many runs, not in one."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_4_fix_worst_first
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
 
   - id: ccdvp-word-zero-data-retention
     word: "zero data retention"

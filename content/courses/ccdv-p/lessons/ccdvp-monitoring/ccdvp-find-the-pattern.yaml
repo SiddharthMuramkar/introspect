@@ -1,0 +1,232 @@
+lesson_id: ccdvp-find-the-pattern
+topic_id: ccdvp-monitoring
+title: "Sampling strategies, failure cohorts, quality drift and systemic issues"
+learner_title: "Find the pattern behind many failed runs"
+slug: ccdvp-find-the-pattern
+display_order: 3
+is_lab: false
+learning_goal: >
+  Choose which runs to keep, find the group of runs that really fails more often and the change
+  behind it, notice when answers get worse without an error, and decide which fault to repair first.
+summary: >
+  Covers sampling at the start or at the end of a run, counters next to stored traces, failure rates
+  of groups and pairs of fields, quality drift compared with a baseline, and ranking systemic issues
+  from labeled traces.
+task_statement_ids:
+  - ccdvp-trace-analysis-at-scale
+  - ccdvp-production-monitoring-and-alerting
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/clio"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_pattern_runs_to_keep_walk
+  - ccdvp_pattern_failure_rate_lab
+  - ccdvp_pattern_quiet_decline_walk
+  - ccdvp_pattern_fix_first_check
+
+quiz_asset_ids:
+  - ccdvp_pattern_quiz_1
+  - ccdvp_pattern_quiz_2
+  - ccdvp_pattern_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_runs_to_keep
+    title: "Sampling strategy: which runs to keep, and where a rate comes from"
+    target_concept: >
+      A sampling strategy says which runs are kept. A choice by chance at the start of a run loses
+      most rare failures, though the share of failed runs in it stays fair, and with the sampled flag
+      off the API sends no spans at all. A choice after
+      the end can keep every failed run and a small random share of the others to compare with. The
+      kept traces explain failures; the failure rate comes from counters of all runs.
+    exam_traps:
+      - "Raising a random share at the start, although rare failures still slip through"
+      - "Keeping failed runs alone, so that nobody can see what is normal"
+      - "Reading the failure rate from a store that keeps failures more often than good runs"
+    check_goal: >
+      Learner chooses a rule for the store and then the source of the failure rate. Don't name the
+      right choice, or say that the store exaggerates failures, before they decide.
+    asset_ids:
+      - ccdvp_pattern_runs_to_keep_walk
+    pinned_source_refs:
+      - "platform/opentelemetry-api#4-connect-api-spans-to-your-own-traces"
+      - "platform/opentelemetry#counting-tokens"
+    learner:
+      title: "Choose which runs you keep"
+      explain: |
+        A busy app makes more traces than you can store. So you need a rule for which runs you keep. The exam calls it a **sampling strategy**. (Here, sampling picks runs, not Claude's next token.)
+
+        You can choose at two moments:
+
+        - **When a run starts.** Your app sends the choice in the `traceparent` header, as the *sampled* flag. If it's off, the API sends no spans.
+        - **When a run has ended.** Then you know how it went. But you must hold every trace until then.
+
+        The app also has two **counters**: one for all runs, one for the failed ones. A counter is just a number, without details.
+
+        A hotel needs such a rule for its booking agent.
+      try_it: "Make two decisions for the hotel. Each time, imagine what is in the store. Pick one, click **Choose** and read what happens."
+      opener: "Imagine the hotel's store at the end of the day. Which runs would you want to find in it, and why?"
+      starters:
+        - "How do I notice a failed run that gives no error?"
+        - "What does it cost to hold every trace until the end?"
+        - "How long should I keep old traces?"
+
+  - beat_id: beat_2_what_failures_share
+    title: "Aggregation and failure cohorts"
+    target_concept: >
+      Add up many runs by field (aggregation) and put failed runs with a common value into a failure
+      cohort. The biggest group among the failures is often just the biggest group, so compare the
+      share of each group's runs that failed, also for two fields together. Then open a few traces of
+      the group that stands out and look for a change in the hour when the failures began.
+    exam_traps:
+      - "Starting with the group that has the most failures, without asking how many runs it had"
+      - "Checking one field at a time, so that a fault in a combination stays hidden"
+      - "Blaming the newest release, although the failures began before it"
+    check_goal: >
+      Learner finds the settings that lead to the real fault in all three incidents. Don't name the
+      missing setting before they have run it.
+    asset_ids:
+      - ccdvp_pattern_failure_rate_lab
+    pinned_source_refs:
+      - "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+    learner:
+      title: "Find what the failed runs share"
+      explain: |
+        One trace shows one run. To see a pattern, you add up many runs. The exam calls this **aggregation**.
+
+        First, save a few fields with each run, such as the channel (website, app or partner site), the trip and the car. Then put runs with the same value into a group. Failed runs with something in common are a **failure cohort**.
+
+        A group isn't a cause yet. It tells you which traces to open. Then you look for a change that explains the failures.
+
+        A car rental company had three incidents with its booking agent. Each time, the team put the groups in order, opened five failed runs from the first one and looked for a change.
+      try_it: "Pick your guess and click **Run**. Read what the team finds in each incident. Then change one setting at a time, until it finds all three faults."
+      opener: "Read the three incidents first. Which traces would you open if you were on this team, and why those?"
+      starters:
+        - "Which fields should I save with each run?"
+        - "Can Claude put failed runs into groups for me?"
+        - "How many traces of a group should I read?"
+
+  - beat_id: beat_3_quiet_decline
+    title: "Quality drift, baselines and a change of model or prompt"
+    target_concept: >
+      Quality drift means that answers get worse while no request fails. Watch outcome signals such as
+      corrections by hand, repeated questions, complaints, answer length and cache reads, tagged with
+      the model ID and the prompt version. Compare each topic with its own baseline: a small change in
+      the total can hide a big one in one topic, and a big change can come from another mix of topics.
+      An exact model ID keeps its weights, but infrastructure updates can cause small differences.
+    exam_traps:
+      - "Calling a small change of the total noise without looking at the topics"
+      - "Going back to an old version when only the mix of questions has changed"
+      - "Believing that the same model ID gets new weights"
+    check_goal: >
+      Learner decides what to do about a small rise and then about a bigger one. Don't name the right
+      choice, or say that the total hides a topic, before they decide.
+    asset_ids:
+      - ccdvp_pattern_quiet_decline_walk
+    pinned_source_refs:
+      - "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+    learner:
+      title: "Notice when answers get worse without an error"
+      explain: |
+        Answers can get worse while no request fails. The exam calls this **quality drift**. So watch what people do with the answers: staff correct one by hand, a customer asks the same thing again, somebody complains. The traces help too. They show how long the answers are and how much of each prompt comes from the cache.
+
+        A number alone says little. You also need its usual value, the **baseline**. Save the model ID and the prompt version with each run, so that you can compare.
+
+        An exact model ID always means the same model. But updates of the servers around it can cause small differences.
+
+        A rail company has just moved its help chat to a new model.
+      try_it: "Make two decisions for the rail company. Each time, look at the numbers, pick one and click **Choose**. Then read what happens."
+      opener: "Look at the numbers before you decide. What do they tell you, and what don't they tell you yet?"
+      starters:
+        - "How do I measure corrections by hand?"
+        - "Can I ask customers to rate each answer?"
+        - "Why can a new model write longer answers?"
+
+  - beat_id: beat_4_fix_worst_first
+    title: "Systemic issues: labels, harm and a repair that lasts"
+    target_concept: >
+      Failures without an error code need a label before they can be counted. Use a short fixed list
+      plus "other", check a sample of the labels by hand, and put systemic issues in order by the harm
+      to customers, not by the number of runs. After the repair, keep some of the runs as test cases
+      and watch the same number in live traffic.
+    exam_traps:
+      - "Repairing the most frequent failure first, although it harms nobody"
+      - "Closing the case after one good run"
+      - "Forcing each failure into a known label, so that a new kind stays hidden"
+    check_goal: >
+      Learner picks the two right actions from the table. Don't point to the cost column, and don't
+      say which fault comes first, before they answer.
+    asset_ids:
+      - ccdvp_pattern_fix_first_check
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    learner:
+      title: "Decide what to fix first"
+      explain: |
+        Many failed runs show no error. The food arrives, but at the wrong door. To count such failures, give each one a **label** from a short, fixed list. Claude can do this for you. Then check some of the labels by hand.
+
+        Some failures don't fit any label. Put them under **other**, and read them regularly.
+
+        A fault that sits in many runs, not in one, is a **systemic issue**. For each one, note how many runs it hit, how many customers, and what one case costs.
+
+        A food delivery service did this for one week. Its agent takes orders and answers questions about them. Now the team must decide what to do.
+      try_it: "Read the table line by line. Then pick the **two** right actions and click **Check answer**."
+      opener: "Take the lines of the table one at a time. What happened to the customers in each one?"
+      starters:
+        - "How do I write a good list of labels?"
+        - "How many labels should I check by hand?"
+        - "When does my list need a new label?"
+
+checked_facts:
+  - id: kept_traces_are_not_all_runs
+    wrong_belief: "The stored traces show every run, so the failure rate can be read from them."
+    fact: "The API sends no spans for a request whose `traceparent` header has the sampled flag off, so don't treat the spans you have as a complete record of your usage."
+    sources:
+      - "platform/opentelemetry-api#4-connect-api-spans-to-your-own-traces"
+      - "platform/opentelemetry#counting-tokens"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#connect-api-spans-to-your-own-traces"
+    steps:
+      - beat_1_runs_to_keep
+  - id: total_hides_separate_changes
+    wrong_belief: "If the total looks like broad, uneven noise, no single change can be behind it."
+    fact: "Anthropic's postmortem of April 2026 found three changes that each affected a different part of the traffic at a different time, so that together they looked like one broad, inconsistent decline."
+    sources:
+      - "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+    official_url: "https://www.anthropic.com/research/april-23-postmortem"
+    steps:
+      - beat_2_what_failures_share
+      - beat_3_quiet_decline
+  - id: user_impact_orders_test_cases
+    wrong_belief: "The failure that appears most often always deserves the first repair and the first test case."
+    fact: "Anthropic advises turning failures that users report into test cases and putting those with the most impact on users first."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_4_fix_worst_first

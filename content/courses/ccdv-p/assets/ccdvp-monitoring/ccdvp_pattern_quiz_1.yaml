@@ -1,0 +1,50 @@
+asset_id: ccdvp_pattern_quiz_1
+lesson_id: ccdvp-find-the-pattern
+widget_kind: concept_check
+title: "Quiz 1: The Library's May Report"
+check_id: chk_ccdvp_pattern_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_runs_to_keep
+task_statement_ids:
+  - ccdvp-trace-analysis-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-api"
+    scope_constraint: standard
+tutor_notes: >-
+  The numbers are made up. The 700 good runs in the store stand for about 70,000, so the true rate
+  is about 0.4%. Ask the Learner which runs the store leaves out, before you talk about the options.
+prompt_markdown: >-
+  A city library has an agent that renews loans. Its store keeps each failed run and 1 in 100 of the
+  others. For May, it holds 300 failed runs and 700 good ones. The app also has a counter, and it
+  shows 70,300 runs for May. How often did the agent fail in May?
+options:
+  - option_id: opt_w4k8m2zt
+    label: "In about 30% of its runs"
+  - option_id: opt_b7r3x6nd
+    label: "In about 1% of its runs"
+  - option_id: opt_h5p9c3ve
+    label: "In about 0.4% of its runs"
+  - option_id: opt_q2j6t8gy
+    label: "Nobody can say"
+server_only:
+  correct_option_ids:
+    - opt_h5p9c3ve
+  per_option_rationales:
+    opt_w4k8m2zt: "300 of the 1,000 stored runs failed. But the store keeps each failed run and leaves out 99 of 100 good ones. So its share of failures is much too high."
+    opt_b7r3x6nd: "1 in 100 is the rule for the good runs. It says what the store keeps, not how often the agent fails."
+    opt_h5p9c3ve: "The store holds each failure of May, so 300 is right. The counter has each run of May, so 70,300 is right too. 300 of 70,300 is about 0.4%."
+    opt_q2j6t8gy: "The traces of most runs are gone, but the counter counted them. For this question, you don't need their details."
+  explanation_summary: >-
+    The store isn't a small copy of May. Its rule keeps each failure and drops most good runs. That
+    helps to find causes, but the rate needs the count of all runs.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/opentelemetry"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/opentelemetry-api"
+      scope_constraint: standard

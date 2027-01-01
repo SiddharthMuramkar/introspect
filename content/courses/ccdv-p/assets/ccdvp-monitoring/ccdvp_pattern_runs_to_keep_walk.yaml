@@ -1,0 +1,94 @@
+asset_id: ccdvp_pattern_runs_to_keep_walk
+lesson_id: ccdvp-find-the-pattern
+widget_kind: scenario_walkthrough
+title: "Walkthrough: 100,000 Runs and a Small Store"
+subtitle: "Two decisions. The first one fills the store, the second one reads it."
+task_statement_ids:
+  - ccdvp-trace-analysis-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+tutor_notes: >
+  The numbers are made up, and they add up: 6 in 100 of 200 failures is 12, 1 in 100 is 2. Every
+  failure plus 1 in 100 of the 99,800 other runs is 200 + 998 = 1,198 traces, and 200 of 1,198 is
+  16.7%. In the store, 4 of 9 dog bookings failed, but the 5 good ones stand for about 500, so the
+  real share is near 0.8%, not 44%. Keeping every failure and a small random share of the rest is common
+  practice, not a rule from an Anthropic page. The docs do say that the API sends no spans when the sampled flag is off,
+  and that spans aren't a complete record of usage. Let the Learner choose before you explain.
+stages:
+  - stage_id: stage_what_to_keep
+    beat_id: beat_1_runs_to_keep
+    title: "Decision 1: The rule for the store"
+    prompt_markdown: >
+      The agent does 100,000 runs a day, and 200 of them fail. The store has room for 6,000 traces.
+      Tomorrow, the team wants to find out what is special about the failed runs. Which runs should
+      the store keep?
+    choices:
+      - choice_id: chance_at_start
+        label: "6 in 100 runs, picked by chance when they start"
+        consequence_markdown: >
+          The store is full, but only about 12 of the 200 failures are in it. With 1 in 100 runs, it
+          would be about 2. Nobody knew at the start which runs would fail. And the API sent no
+          spans for the runs that weren't picked, so their traces don't exist.
+        tradeoff_note: "Chance is cheap and fair: the share of failed runs stays about the same. But you lose most of them."
+        risk_level: high
+        next_stage_id: stage_report
+      - choice_id: failed_and_some
+        label: "Every failed run and 1 in 100 of the others, picked when they end"
+        consequence_markdown: >
+          The store holds 200 failed runs and 998 good ones, so 1,198 in all. In 180 of the failed
+          runs, the guest changed the date. In the good ones, almost nobody did. Now the team knows
+          where to look.
+        tradeoff_note: "You pay for the waiting: each trace must be held until its run has ended."
+        risk_level: low
+        next_stage_id: stage_report
+      - choice_id: failed_alone
+        label: "Every failed run and no others, picked when they end"
+        consequence_markdown: >
+          All 200 failures are there. In 180 of them, the guest changed the date. Is that the
+          reason? Nobody can say. Perhaps 9 of 10 guests change the date in good runs too, and the
+          store has no good run to compare with.
+        tradeoff_note: "This needs the least space, but you can't see what is normal."
+        risk_level: medium
+        next_stage_id: stage_report
+
+  - stage_id: stage_report
+    beat_id: beat_1_runs_to_keep
+    title: "Decision 2: A number for the director"
+    prompt_markdown: >
+      The team has decided: the store keeps every failed run and 1 in 100 of the others. Yesterday
+      that made 200 failed runs and 998 good ones. The hotel's director asks, "How often does the
+      agent fail?" Where should the team take the number from?
+    choices:
+      - choice_id: from_store
+        label: "From the store, because it holds every failed run"
+        consequence_markdown: >
+          The store says 200 of 1,198 runs, which is 16.7%. The director reads that every sixth run
+          fails, and she wants to switch the agent off. But the store keeps all failures and only a
+          few good runs. So failures look about 80 times as frequent as they are.
+        tradeoff_note: "The number is quick to get, but your own rule made it, not the agent."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: from_sample
+        label: "From a new sample: 1,000 runs, picked by chance"
+        consequence_markdown: >
+          Such a sample holds about 2 failures. Today it can be none, tomorrow 5. So the number jumps
+          between 0% and 0.5%, although the agent didn't change. And the exact number was there all
+          the time.
+        tradeoff_note: "A sample by chance is fair, but a small one is too rough for rare failures."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: from_counters
+        label: "From the counters of all runs and of failed runs"
+        consequence_markdown: >
+          They show 200 of 100,000 runs, which is 0.2%. That's the number for the report. In the
+          store, small groups mislead, too: 4 of its 9 bookings with a dog failed. But the 5 good
+          ones stand for about 500, so this can still be luck. Read the 4 traces, and wait for more
+          runs before you call it a pattern.
+        tradeoff_note: "The counters cover all runs, but they can't tell you why one failed."
+        risk_level: low
+        next_stage_id: null

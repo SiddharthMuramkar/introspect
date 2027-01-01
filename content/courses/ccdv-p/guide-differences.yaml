@@ -34,20 +34,20 @@ differences:
     doc_slug: platform/thinking-configuration
     checked_date: "2027-01-01"
 
-  #find-the-pattern# - id: ccdvp-diff-model-drift
-  #find-the-pattern#   domain_id: ccdvp-d3
-  #find-the-pattern#   exam_objective: ccdvp-production-monitoring-and-alerting
-  #find-the-pattern#   situation: "Drift after a model update"
-  #find-the-pattern#   exam_guide_says: "Quality can drift after model updates."
-  #find-the-pattern#   today_says: "A model ID keeps its weights. Look for a new ID, your own changes or an infrastructure update."
-  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
-  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
-  #find-the-pattern#   beat_id: beat_3_quiet_decline
-  #find-the-pattern#   step_number: 3
-  #find-the-pattern#   doc_title: "Model IDs and versioning"
-  #find-the-pattern#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
-  #find-the-pattern#   doc_slug: platform/model-ids-and-versions
-  #find-the-pattern#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-model-drift
+    domain_id: ccdvp-d3
+    exam_objective: ccdvp-production-monitoring-and-alerting
+    situation: "Drift after a model update"
+    exam_guide_says: "Quality can drift after model updates."
+    today_says: "A model ID keeps its weights. Look for a new ID, your own changes or an infrastructure update."
+    lesson_id: ccdvp-find-the-pattern
+    lesson_title: "Find the pattern behind many failed runs"
+    beat_id: beat_3_quiet_decline
+    step_number: 3
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
