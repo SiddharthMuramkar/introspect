@@ -131,7 +131,7 @@ lab:
         - { main_safe: false, budget_safe: true, keys_safe: false, missing_call_found: true }
         - { main_safe: false, budget_safe: false, keys_safe: true, missing_call_found: true }
       line: "2 of 4 nights end well."
-      why: "Two kinds of trouble are closed, and two are open. For each open one, ask who or what could say no at 3 a.m."
+      why: "Two kinds of trouble are closed, and two are open. For each open one, ask who or what could have prevented it."
     - when: { main_safe: false, budget_safe: true, keys_safe: true, missing_call_found: true }
       line: "3 of 4 nights end well."
       why: "A sentence in the prompt is a request. Claude can weigh it against something else that it reads. A rule at GitHub doesn't listen to Claude."
