@@ -1,0 +1,85 @@
+asset_id: ccdvp_learn_gaps
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: scenario_walkthrough
+title: "Two incidents at the ferry company"
+subtitle: "The first one took four hours to notice, the second one 40 minutes to end. All numbers are invented."
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1 is about the signal and its limit. HTTP errors stay flat, because a wrong answer comes back
+  with status 200. Corrections by hand moved after five minutes. On a normal day there are 3 in 100, so an
+  alert on each one comes all day long, and people stop reading it. Decision 2 is about the time after the
+  alert: 5 minutes to understand, 20 to find the command, 15 to check the result. Let the Learner add up
+  the minutes first. Don't name the number or the minutes that decide. Afterwards, ask which number would
+  move first in their own app.
+stages:
+  - stage_id: stage_alert
+    beat_id: beat_3_close_the_gaps
+    title: "Nobody notices for four hours"
+    context_note: "At 14:05, the new line went live. From 14:10 on, staff corrected 12 of 100 island bookings by hand. On a normal day, they correct 3 of 100 on each route. At 18:10, a passenger called. All requests had ended with status 200."
+    prompt_markdown: >
+      Next time, the team wants to know within minutes. Which alert does it add?
+    choices:
+      - choice_id: alert_http
+        label: "More than 5 HTTP errors on one route within ten minutes"
+        consequence_markdown: >
+          In the next case, this alert stays silent. Claude answered each request, and the wrong harbor
+          came back with status 200. The alert looks at each route, but at a number that doesn't move.
+        tradeoff_note: "A wrong answer isn't an HTTP error."
+        risk_level: high
+        next_stage_id: stage_runbook
+      - choice_id: alert_share
+        label: "More than 6 of 100 bookings corrected by hand on one route"
+        consequence_markdown: >
+          In the next case, the alert comes after a few minutes. It also names the last release, so the
+          team knows where to look first.
+        tradeoff_note: "Take a number that moves when customers are hurt, and a limit above its normal level."
+        risk_level: low
+        next_stage_id: stage_runbook
+      - choice_id: alert_each
+        label: "Each booking that staff correct by hand, on any route"
+        consequence_markdown: >
+          It's a good number. But 3 of 100 bookings are corrected on a normal day, so the alert comes all
+          day long. After a week, most people have switched it off.
+        tradeoff_note: "If an alert comes on normal days, people stop reading it."
+        risk_level: medium
+        next_stage_id: stage_runbook
+
+  - stage_id: stage_runbook
+    beat_id: beat_3_close_the_gaps
+    title: "Forty minutes at night"
+    context_note: "In the second incident, the alert came at 3:00. Lena was on duty. At 3:05, she knew that the last release was bad. At 3:25, she found the command for the rollback. At 3:40, she was sure that the bookings were right again."
+    prompt_markdown: >
+      Next time, it should take five minutes. What does the team write at the top of the runbook?
+    choices:
+      - choice_id: runbook_people
+        label: "The phone numbers of the two developers who know the assistant best"
+        consequence_markdown: >
+          The next time, one of them is on vacation, and the other one doesn't hear the phone. Lena waits,
+          and then she looks for the command again.
+        tradeoff_note: "A runbook should also work when the experts are asleep."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: runbook_drawing
+        label: "How the assistant works, with a drawing of all parts and their names"
+        consequence_markdown: >
+          Lena reads for ten minutes and understands the assistant better. Then she looks for the command.
+          At 3 a.m., she doesn't need a lesson. She needs the next step.
+        tradeoff_note: "A good explanation is useful, but not at the top."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: runbook_steps
+        label: "The command, a query for the bad route's bookings, and whom to call if it fails"
+        consequence_markdown: >
+          The next time, Lena runs the command at 3:03. At 3:05, the query shows that the bookings are
+          right again. If they weren't, she would know whom to call.
+        tradeoff_note: "Look where the minutes went, and write down what was missing there."
+        risk_level: low
+        next_stage_id: null

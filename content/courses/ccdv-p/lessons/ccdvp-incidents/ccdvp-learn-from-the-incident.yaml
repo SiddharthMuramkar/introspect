@@ -1,0 +1,212 @@
+lesson_id: ccdvp-learn-from-the-incident
+topic_id: ccdvp-incidents
+title: "Topic 7 · Lesson 3: Regression Evaluations, Detection Gaps and Blameless Postmortems"
+learner_title: "Turn an incident into tests and a clear postmortem"
+slug: ccdvp-learn-from-the-incident
+display_order: 3
+is_lab: false
+learning_goal: >
+  Turn a real failure into test cases, prove that the new test can catch it, close the gaps that let
+  it run for hours, and write a postmortem whose fixes change the system.
+summary: >
+  Save failed requests and the safe ones next to them, check a new test on the broken version, watch
+  live numbers by route and release, and end an incident with a runbook and a blameless postmortem.
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_learn_saved_cases
+  - ccdvp_learn_test_lab
+  - ccdvp_learn_gaps
+  - ccdvp_learn_postmortem
+
+quiz_asset_ids:
+  - ccdvp_learn_quiz_1
+  - ccdvp_learn_quiz_2
+  - ccdvp_learn_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_save_broken_and_safe
+    title: "Regression evaluation: failed requests and the safe ones next to them"
+    target_concept: >
+      After an incident, save the requests that failed, other wordings of them, and safe cases: requests
+      that must go on working. A repair can go too far and break requests that were fine. A safe case
+      only helps if it's close to the repair, so that the repair could break it. Don't say which safe
+      cases are close before the Learner answers.
+    exam_traps:
+      - "Saving just the failed request, so that the same mistake in other words gets through"
+      - "Choosing safe cases that have nothing to do with the repair"
+      - "Running the failed requests more often and calling that coverage"
+    check_goal: >
+      Learner picks the set of cases that shows both mistakes of the ferry company. Don't name the
+      missing kind of case before they answer.
+    asset_ids:
+      - ccdvp_learn_saved_cases
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    learner:
+      title: "Save what broke and what must keep working"
+      explain: |
+        A ferry company had an incident. A new line in its assistant's prompt sent passengers for the islands to the wrong harbor. The team rolled it back. But next month, somebody can write such a line again.
+
+        So the team turns the incident into test cases. It saves the messages that went wrong, each with the right answer. From now on, they run after every change. But there are two problems:
+
+        - People ask for the same thing in many ways.
+        - A repair can go too far, and then it breaks requests that were fine.
+
+        So you also save **safe cases**: requests that must keep working. Failed requests and safe cases together are a **regression evaluation**.
+      try_it: "Read what happened after the repair. Then pick the cases that you would save, and click **Check answer**."
+      opener: "The ferry company has repaired its prompt, and now somebody else has a problem. Who is it, and why?"
+      starters:
+        - "How many cases should I save after one incident?"
+        - "Who decides what the right answer is?"
+        - "May I save a real customer's message as a test?"
+
+  - beat_id: beat_2_prove_the_test
+    title: "A test that can fail, several runs, and monitoring by route and release"
+    target_concept: >
+      A new test proves something only if it fails on the broken version and passes on the repaired one.
+      A mistake that comes and goes needs several runs of each case. What no test covers must show up in
+      live numbers, split by route and release, because an average hides a small route and a wrong answer
+      isn't an HTTP error. Don't name the settings that win before the Learner has run them.
+    exam_traps:
+      - "Trusting a new test because it passes after the repair"
+      - "Pasting the failed chat into the prompt and calling it a test"
+      - "Running one case once although the mistake comes and goes"
+      - "Watching one average, or just the HTTP errors"
+    check_goal: >
+      Learner finds the three settings with which all four later days end well. One of 18 combinations
+      does it. Don't say what the new test checks wrongly before the first run.
+    asset_ids:
+      - ccdvp_learn_test_lab
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+      - "anthropic-research/a-postmortem-of-three-recent-issues#what-were-changing"
+    learner:
+      title: "Find out if your new tests protect you"
+      explain: |
+        The cases are saved, and the new test is green. Are you safe now? Not yet. A test can be green because it checks the wrong thing. It can also be luck. Claude doesn't give the same answer each time, so one run can miss a mistake.
+
+        And no list of tests covers everything. For the rest, you watch live traffic. You can watch one number for all chats. Or you can **slice** it: then you see a number for each route, or for each release.
+
+        Before the ferry company closes its incident, it decides three things. Later, four bad days come.
+      try_it: "Pick a guess and click **Run**. Read how each of the four days ends. Then change the settings until all four end well."
+      opener: "Your new test is green. What could still go wrong next month without anybody noticing?"
+      starters:
+        - "Where do these tests run, and who starts them?"
+        - "What does it cost to run all cases after every change?"
+        - "How do I measure the quality of a live answer?"
+
+  - beat_id: beat_3_close_the_gaps
+    title: "Detection gap, alert threshold and runbook"
+    target_concept: >
+      The detection gap is the reason why existing tests and alerts missed a real failure. To close it,
+      find the number that moved first, and set an alert above its normal level. Then look at where the
+      time went after the alert. A runbook tells the person on duty how to go back, how to check that it
+      worked and whom to call. Don't name the right alert or the right first lines of the runbook before
+      the Learner decides.
+    exam_traps:
+      - "An alert on HTTP errors for answers that are wrong but come with status 200"
+      - "An alert on each single correction, which people soon ignore"
+      - "A runbook that only works when one certain developer is awake"
+    check_goal: >
+      Learner picks the alert and then the top of the runbook from the times in the two incidents.
+      Don't point to the number or the minutes that decide.
+    asset_ids:
+      - ccdvp_learn_gaps
+    pinned_source_refs:
+      - "anthropic-research/april-23-postmortem#a-system-prompt-change-to-reduce-verbosity"
+      - "anthropic-research/april-23-postmortem#going-forward"
+    learner:
+      title: "Close the gaps in tests, alerts and runbooks"
+      explain: |
+        For four hours, the ferry company's assistant named the wrong harbor. All tests were green, and no alert came. The reason why your tests and alerts miss a real failure is called the **detection gap**.
+
+        It happens to Anthropic, too. In April 2026, it added a line to the system prompt of Claude Code. Weeks of testing had shown no problem. Later, one test from a broader set showed a drop of 3%.
+
+        So ask two questions after each incident. Which number moved first? And where did the time go after the alert? The person on duty works with a **runbook**: a page with the steps for an emergency.
+      try_it: "Make two decisions for the ferry company. Each time, look at the times and numbers first. Then pick one and click **Choose**."
+      opener: "Think about the four hours in which nobody noticed anything. Who or what could have known it first?"
+      starters:
+        - "How do I test an alert before I need it?"
+        - "How often should we update a runbook?"
+        - "Can Claude help the person on duty at night?"
+
+  - beat_id: beat_4_blameless_postmortem
+    title: "Blameless postmortem with contributing causes and owned fixes"
+    target_concept: >
+      A postmortem tells the timeline, the impact, the root cause and the contributing causes, the missed
+      signals and the fixes. It's blameless: it asks why the system let a mistake through, not who made
+      it. Each fix changes the system and has an owner and a due date, so that somebody can check it. A
+      signature on each change isn't such a fix. Don't say what the draft lacks before the Learner answers.
+    exam_traps:
+      - "Hiding the person's name but leaving the fixes as they are"
+      - "Adding one more signature or checklist instead of a test or an alert"
+      - "Fixes without an owner and a date"
+    check_goal: >
+      Learner reads the ferry company's draft and picks the change that does most against a repeat.
+      Don't say which lines are weak before they answer.
+    asset_ids:
+      - ccdvp_learn_postmortem
+    pinned_source_refs:
+      - "anthropic-research/april-23-postmortem#a-system-prompt-change-to-reduce-verbosity"
+      - "anthropic-research/april-23-postmortem#going-forward"
+    learner:
+      title: "Write a postmortem without blame"
+      explain: |
+        At the end, the team writes a **postmortem**. This report says what happened when, who was hit, what caused it and what will change.
+
+        In a **blameless postmortem**, nobody is guilty. You assume that all people did their best with what they knew. That's not only kind. People who fear blame leave things out, and then you never learn the real causes.
+
+        So don't stop at the mistake. Ask why nothing stopped it, and why nobody saw it. Those are causes, too. They're called **contributing causes**.
+
+        The report ends with a list of fixes. In three months, you want to know if each of them is done.
+      try_it: "Read the draft and ask what would be different next time. Then pick one change and click **Check answer**."
+      opener: "Imagine the same bad line in next month's release. What in this draft would stop it?"
+      starters:
+        - "Does every small incident need a postmortem?"
+        - "What if one person really was careless?"
+        - "Who should read the postmortem?"
+
+checked_facts:
+  - id: test_both_directions
+    wrong_belief: "After an incident, it's enough to save the request that failed."
+    fact: "Anthropic advises turning failures that users report into test cases, and testing both the cases where a behavior should occur and the cases where it shouldn't."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    steps:
+      - beat_1_save_broken_and_safe
+  - id: one_green_run_proves_little
+    wrong_belief: "One green run after the repair proves that the new test works."
+    fact: "A case that passes in one run can fail in the next, and after its incidents of 2025, Anthropic developed evaluations that tell a working version from a broken one more reliably."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+      - "anthropic-research/a-postmortem-of-three-recent-issues#what-were-changing"
+    official_url: "https://www.anthropic.com/research/a-postmortem-of-three-recent-issues#what-were-changing"
+    steps:
+      - beat_2_prove_the_test
+  - id: postmortem_lists_gaps_not_people
+    wrong_belief: "If all tests are green, nothing is wrong, and a postmortem has to name the person who made the mistake."
+    fact: "Anthropic's postmortem of April 2026 says that weeks of testing had shown no problem with a prompt line that hurt Claude Code, and it lists changes to tests, reviews and releases instead of naming a person."
+    sources:
+      - "anthropic-research/april-23-postmortem#a-system-prompt-change-to-reduce-verbosity"
+      - "anthropic-research/april-23-postmortem#going-forward"
+    official_url: "https://www.anthropic.com/research/april-23-postmortem#going-forward"
+    steps:
+      - beat_3_close_the_gaps
+      - beat_4_blameless_postmortem

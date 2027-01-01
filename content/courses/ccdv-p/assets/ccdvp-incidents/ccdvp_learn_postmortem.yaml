@@ -1,0 +1,72 @@
+asset_id: ccdvp_learn_postmortem
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: concept_check
+title: "Quick check: The Draft"
+check_id: chk_ccdvp_learn_postmortem
+check_kind: spot_the_bug
+covers_beat_id: beat_4_blameless_postmortem
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+tutor_notes: >-
+  The draft and its numbers are invented. It has three weak places. The timeline jumps from 14:05 to
+  18:10, so nobody sees the missed sign. The cause is a person. The fix is a signature, and a tired
+  manager can miss the same line. Changing one word makes the draft sound blameless, but the fixes
+  stay as weak as before. Let the Learner ask of each line: what would this change next month? Don't
+  name the weak lines before they answer.
+prompt_markdown: >-
+  This is the ferry company's draft. From 14:10 on, staff corrected island bookings by hand. Which
+  change does most to stop a repeat? (All numbers are invented.)
+code_language: text
+code_snippet: |
+  Impact    212 passengers went to the wrong harbor.
+  Timeline  14:05  A new line in the prompt goes live
+            18:10  A passenger calls
+            18:20  Rollback
+  Cause     A developer read the new line too fast.
+  Fix       From Monday on, a manager signs each
+            change to the prompt.
+options:
+  - option_id: opt_x7r2k9vm
+    label: "Write \"the team\" instead of \"a developer\", and keep the rest as it is"
+  - option_id: opt_g3w8b5tn
+    label: "Add a second signature, and name the two managers who sign from next Monday on"
+  - option_id: opt_z6q4h2jc
+    label: "Add what happened at 14:10, and give the missing test and alert an owner and a date"
+  - option_id: opt_d9f5s3yk
+    label: "Add a course about good prompts for all of the company's developers, with a teacher and a date"
+server_only:
+  correct_option_ids:
+    - opt_z6q4h2jc
+  per_option_rationales:
+    opt_x7r2k9vm: >-
+      Now the draft blames nobody. But it still doesn't say why the line got through and why nobody
+      noticed for four hours. The next bad line gets through in the same way.
+    opt_g3w8b5tn: >-
+      This fix has names and a date. But two people can miss the same line, just like the first one
+      did. A signature doesn't test anything, and it doesn't warn anybody.
+    opt_z6q4h2jc: >-
+      The timeline now shows the missed sign. The causes are in the system: no test for island trips
+      and no alert on corrections. And because each fix has an owner and a date, somebody can check if
+      it's done.
+    opt_d9f5s3yk: >-
+      A course helps people to write better prompts. But good developers make mistakes, too, and new
+      ones join. Nothing in the system would stop or show the next bad line.
+  explanation_summary: >-
+    A mistake like this will happen again, to somebody else. So change what lets it through. A good
+    postmortem has a full timeline with the missed signs, the impact, the root cause, the contributing
+    causes and fixes with an owner and a date. Anthropic's postmortem of April 2026 also ends with
+    changes to the system, such as a broad set of tests for each change of the system prompt.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/april-23-postmortem#going-forward"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#why-detection-was-difficult"
+      scope_constraint: standard

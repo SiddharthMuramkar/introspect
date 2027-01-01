@@ -1,0 +1,70 @@
+asset_id: ccdvp_learn_quiz_3
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: concept_check
+title: "Quiz 3: Tickets for a Cancelled Show"
+check_id: chk_ccdvp_learn_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_3_close_the_gaps
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >-
+  Invented times. Nothing was released that day, so no test before a release could have helped. The
+  timeline has two long gaps: nearly three hours until somebody noticed, and 45 minutes until
+  somebody found the switch. Let the Learner add up the minutes.
+prompt_markdown: >-
+  A theater's assistant sold seats for a cancelled show. It gets the list of shows from another
+  company, and that list was wrong. The theater had released nothing that day. Which two of these
+  fixes would have helped most in this incident?
+code_language: text
+code_snippet: |
+  14:00  The list of shows comes in with a mistake
+  14:10  Refunds for one show go up fivefold
+  17:00  A customer calls, and the team starts
+  17:05  The team finds the cause
+  17:50  Somebody finds out how to switch to
+         yesterday's list, and the sales are right
+options:
+  - option_id: opt_c6x4m9jw
+    label: "By 10 June, Ana sets an alert on the refunds for each show"
+  - option_id: opt_z8b5r2tk
+    label: "By 10 June, Cem turns the failed chats into tests for each release"
+  - option_id: opt_v2g7n3qy
+    label: "By 10 June, Ben writes the steps for the switch into the runbook"
+  - option_id: opt_d5s9h6pf
+    label: "By 10 June, Dora writes a checklist for prompt changes"
+server_only:
+  correct_option_ids:
+    - opt_c6x4m9jw
+    - opt_v2g7n3qy
+  per_option_rationales:
+    opt_c6x4m9jw: >-
+      Refunds were the first number that moved. An alert at 14:10 would have saved almost three
+      hours.
+    opt_z8b5r2tk: >-
+      It's good to save these chats. But there was no release that day, and the prompt was fine.
+      Wrong data came from outside, so a test before a release wouldn't have seen it.
+    opt_v2g7n3qy: >-
+      The team knew the cause at 17:05 and then needed 45 minutes to find the switch. With the steps
+      in the runbook, it takes a few minutes.
+    opt_d5s9h6pf: >-
+      Nobody had changed the prompt. The checklist would have been empty, and the wrong list would
+      have come in anyway.
+  explanation_summary: >-
+    Read the timeline and look for the long gaps. Here, nobody noticed for three hours, and then
+    nobody knew how to switch. An alert closes the first gap, and a runbook closes the second one.
+    Each fix has an owner and a date.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#why-detection-was-difficult"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#what-were-changing"
+      scope_constraint: standard

@@ -1,0 +1,55 @@
+asset_id: ccdvp_learn_quiz_2
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: concept_check
+title: "Quiz 2: The Forgotten Deposit"
+check_id: chk_ccdvp_learn_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_prove_the_test
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+tutor_notes: >-
+  Invented numbers. The new test has only ever been green. It has never met the prompt with the
+  mistake, so nobody knows if it can turn red.
+prompt_markdown: >-
+  A camera rental shop's assistant forgot to mention the deposit in its offers. The team repaired
+  the prompt and wrote a new test. On the repaired prompt, the test is green in 20 of 20 runs. What
+  should the team do before it relies on this test?
+options:
+  - option_id: opt_n6f2j9wq
+    label: "Release the repaired prompt, and watch the HTTP errors for a week"
+  - option_id: opt_y4p8t3kc
+    label: "Run it on the prompt from the incident, and look for a red result"
+  - option_id: opt_r5z7b2mx
+    label: "Run it twenty more times on the repaired prompt, and count"
+  - option_id: opt_a8v3g6hd
+    label: "Let Claude read the test, and ask it what the test checks"
+server_only:
+  correct_option_ids:
+    - opt_y4p8t3kc
+  per_option_rationales:
+    opt_n6f2j9wq: >-
+      An offer without the deposit comes back with status 200. So a week without HTTP errors says
+      nothing about the deposit, and nothing about the test.
+    opt_y4p8t3kc: >-
+      This prompt has the mistake. If the test is green here, too, it checks the wrong thing. If
+      it's red, the team knows that the test can find the mistake.
+    opt_r5z7b2mx: >-
+      If the test checks the wrong thing, it's green in 40 of 40 runs. More runs on a good prompt
+      don't show if the test can find a bad one.
+    opt_a8v3g6hd: >-
+      Claude may find a mistake in the test. But its opinion is no proof. The old prompt is still
+      there, and a run on it shows what the test really does.
+  explanation_summary: >-
+    A test that has never failed could be a test that can't fail. Run it on the broken version
+    first. It should fail there and pass after the repair.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/a-postmortem-of-three-recent-issues#what-were-changing"
+      scope_constraint: standard

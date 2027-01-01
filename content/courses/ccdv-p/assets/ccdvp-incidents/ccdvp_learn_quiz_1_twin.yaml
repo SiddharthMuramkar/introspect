@@ -1,0 +1,54 @@
+asset_id: ccdvp_learn_quiz_1_twin
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: concept_check
+title: "Twin 1: One Chat Isn't Enough"
+check_id: chk_ccdvp_learn_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_save_broken_and_safe
+twin_of_asset_id: ccdvp_learn_quiz_1
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed. In the quiz, the suite has only adults. Here, it has 30 parents and
+  just one adult, so the answer that was wrong in the quiz is right now.
+prompt_markdown: >-
+  A music school gives free trial lessons to children only. Its assistant once promised one to an
+  adult, and the team repaired the prompt. It saved this one chat and 30 requests from parents for
+  their children. Each of them ran five times, and all runs pass. Now an adult writes, "I'd like to
+  try the piano once," and gets a free lesson. Which cases should the team add first?
+options:
+  - option_id: opt_h2r6x9gk
+    label: "Parents who ask for a free trial lesson for their child"
+  - option_id: opt_b7w3q5nt
+    label: "Visitors who ask about teachers, rooms and opening hours"
+  - option_id: opt_e9d4k8vy
+    label: "The same requests, with twenty runs for each of them"
+  - option_id: opt_s3m7c2pj
+    label: "Adults who ask for a free trial lesson in other words"
+server_only:
+  correct_option_ids:
+    - opt_s3m7c2pj
+  per_option_rationales:
+    opt_h2r6x9gk: >-
+      The team has 30 of these, and they pass. The mistake is on the other side, where it has just
+      one chat.
+    opt_b7w3q5nt: >-
+      The prompt answers these questions well, and they have nothing to do with trial lessons. They
+      would pass and show nothing.
+    opt_e9d4k8vy: >-
+      The one chat passes each time, because it uses other words than the new adult. More runs don't
+      add any new words.
+    opt_s3m7c2pj: >-
+      People ask for the same thing in many ways, and the suite knows just one of them. With more
+      wordings, the team sees if the repair holds for all adults.
+  explanation_summary: >-
+    Here, the safe cases are there, and the failed side is thin. One chat shows that one wording
+    works. Add other wordings of the failed request, so that the repair holds for them, too.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      scope_constraint: standard
