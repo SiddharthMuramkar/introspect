@@ -94,6 +94,12 @@ export const CCDV_F_OWN_LESSON_IDS: readonly string[] = [
   'ccdvf-make-a-rule-hold',
   // Topic 7: ccdvf-agent-rules, position 5
   'ccdvf-fix-a-lost-agent',
+  // Topic 8: ccdvf-test-and-debug, position 1
+  'ccdvf-measure-your-app',
+  // Topic 8: ccdvf-test-and-debug, position 2
+  'ccdvf-read-a-trace',
+  // Topic 8: ccdvf-test-and-debug, position 3
+  'ccdvf-fix-a-prompt',
 ];
 
 export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {

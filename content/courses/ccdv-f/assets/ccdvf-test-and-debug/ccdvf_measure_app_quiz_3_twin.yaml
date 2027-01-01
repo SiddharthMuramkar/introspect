@@ -1,0 +1,53 @@
+asset_id: ccdvf_measure_app_quiz_3_twin
+lesson_id: ccdvf-measure-your-app
+widget_kind: concept_check
+title: "Twin 3: Old Prices in the Paint Shop"
+check_id: chk_ccdvf_measure_app_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_check_the_judge
+twin_of_asset_id: ccdvf_measure_app_quiz_3
+task_statement_ids:
+  - ccdvf-evaluation-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: people have already checked this judge, and its only mistakes are about one
+  exact fact that is in the database.
+prompt_markdown: >-
+  An online paint shop has checked its judge. Two team leads and the judge marked the same 80
+  replies, and they agree on 76. The other four replies quote an old price. The team leads failed
+  them, and the judge passed them. The right prices are in the shop's database. What should the
+  shop do next?
+options:
+  - option_id: opt_t8f4c7kr
+    label: "Let the team leads mark 80 more replies, and compare the marks again"
+  - option_id: opt_m2w9j5xg
+    label: "Let code compare each quoted price with the price in the database"
+  - option_id: opt_h7d3v8nb
+    label: "Tell the judge to be stricter, and to fail replies that it isn't sure about"
+  - option_id: opt_q5z6s4py
+    label: "Choose a stronger model as the judge"
+server_only:
+  correct_option_ids:
+    - opt_m2w9j5xg
+  per_option_rationales:
+    opt_t8f4c7kr: "The first 80 replies already show the problem. More marks would find more old prices, but they wouldn't repair anything."
+    opt_m2w9j5xg: "A price is an exact fact, so code can check it and is right each time. The judge keeps the part that it does well."
+    opt_h7d3v8nb: "The judge was sure. It doesn't know the right prices, so an old price looks fine to it. A stricter judge would fail good replies instead."
+    opt_q5z6s4py: "A stronger model doesn't know the shop's prices either. They are in the database."
+  explanation_summary: >-
+    The judge already agrees with people, except on one exact fact. A fact that is in your database
+    is a job for code: it's faster, cheaper and right each time. Keep the judge for what needs
+    judgment.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard

@@ -678,6 +678,10 @@ Replace a prefilled response with a direct instruction, and strip an occasional 
 ## Long context prompting
 
 Put long documents near the top of your prompt, above the query.
+
+## Tool usage
+
+If you ask “can you suggest some changes”, Claude may only suggest them. Tell Claude to change the function when you want it to act.
 `,
   'platform/structured-outputs-earlier-models': `# Structured outputs on Claude 5.5 and earlier
 
@@ -741,6 +745,10 @@ A customer support agent should call a tool for real-time data, such as an accou
 ## RAG (retrieval augmented generation)
 
 In this glossary, retrieval augmented generation (RAG) means that a search finds matching text at runtime, and your code sends it with the question.
+
+## Temperature
+
+Even with temperature set to 0, identical inputs can give different outputs across API calls. The page calls this non-determinism.
 `,
   'anthropic-research/contextual-retrieval': `# Introducing Contextual Retrieval
 
@@ -759,6 +767,8 @@ In compaction on demand, your own \`instructions\` replace the default summariza
 ## How the context window works
 
 Everything in a request counts toward the context window. A prompt that is too long comes back as a 400 error.
+
+As the token count in the context window grows, accuracy and recall degrade. The page calls this context rot.
 `,
   'platform/context-editing': `# Context editing
 
@@ -832,6 +842,10 @@ With subagents, Claude decides turn by turn what runs next. With a dynamic workf
 ## Attribute actions to your end users
 
 Add the user to each run, and the \`tool_decision\` and \`tool_result\` telemetry events become a per-user audit trail of allowed and denied tool calls.
+
+## Read agent traces
+
+Agent traces hold one span for each model request, tool call and hook. Tracing is in beta.
 `,
   'platform/managed-agents-secure-deployment-monitoring': `# Monitor your Managed Agents deployment
 
@@ -896,6 +910,10 @@ Wide research tasks are a good fit for a multi-agent system. Tasks with many dep
 ## Production reliability and engineering challenges
 
 Full production tracing showed why research agents were not finding obvious information.
+
+## Effective evaluation of agents
+
+A single LLM call that scored every part of the rubric with one prompt was the most consistent, and matched human judgements best.
 `,
   'agent-sdk/hooks': `# Hooks in the SDK
 
@@ -953,6 +971,8 @@ A long-running agent can declare victory on the project too early. A feature lis
 ## Debugging tips
 
 Review the tool results in the session viewer, because tool failures often explain unexpected agent behavior.
+
+To debug a session, review its tool results first. Tool failures often explain unexpected agent behavior.
 `,
   'platform/managed-agents-memory': `# Agent memory
 
@@ -971,6 +991,67 @@ Your \`canUseTool\` callback answers a tool approval request with allow, or with
 ## Allow and deny rules
 
 \`allowed_tools\` approves the tools in its list and does not limit which tools exist. Deny rules still count in \`bypassPermissions\` mode.
+`,
+  // Topic 8: ccdvf-test-and-debug (#248)
+  'platform/develop-tests': `# Define success criteria and build evaluations
+
+## Define your success criteria
+
+Good success criteria are specific, measurable, achievable and relevant. Write down the number to reach on a held-out test set before you build evaluations.
+`,
+  'anthropic-research/demystifying-evals-for-ai-agents': `# Demystifying evals for AI agents
+
+## Design the eval harness and graders
+
+An LLM-as-judge is calibrated against human experts and may return Unknown. Grade the outcome, because a fixed order of tool calls is too rigid.
+`,
+  'claude-code/eval-builder': `# Test and tune code review with /eval-builder
+
+## Read eval scores
+
+Recall says how many of the known bugs the review caught. Noise says how many comments it made on healthy pull requests.
+`,
+  'anthropic-research/statistical-approach-to-model-evals': `# A statistical approach to model evaluations
+
+## Recommendation #5: Use power analysis
+
+A power analysis gives the number of questions that an eval needs to detect a small difference between two models.
+`,
+  'claude-code/plugin-evals': `# Test plugins with evals
+
+## Grader types
+
+A \`tool_used\` grader counts the calls to a tool. Set both \`min: 0\` and \`max: 0\` to assert that a forbidden tool was never called. A \`tool_order\` grader checks which call came first.
+`,
+  'platform/increase-consistency': `# Increase output consistency
+
+## Specify the output format you want
+
+To increase output consistency, name the exact output format. For JSON that must follow a schema, use structured outputs.
+`,
+  'platform/prompt-engineering-overview': `# Prompt engineering overview
+
+## Before prompt engineering
+
+Before prompt engineering, have success criteria, a way to test against them, and a first draft prompt. A different model can fix some failing evals faster than new wording.
+`,
+  'platform/optimizing-for-cost-and-intelligence': `# Optimizing for cost and intelligence
+
+## Measure on your own workload
+
+Pull real tasks from production logs and write outcome checks. Baseline the model tiers, run the winner in shadow on a traffic slice, then keep the suite running.
+`,
+  'platform/model-deprecations': `# Model deprecations
+
+## Migrating to replacements
+
+Test your app with the replacement model well before the retirement date. Requests to a retired model fail.
+`,
+  'platform/api-migration-2026-10-21': `# Migrating to API version 2026-10-21
+
+## Sampling parameters are removed
+
+In API version \`2026-10-21\`, a request that sends \`temperature\`, \`top_p\` or \`top_k\` returns a 400 error. No other setting replaces them.
 `,
 };
 
@@ -996,7 +1077,10 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Handling tool use workflows',
     'Ensuring complete responses',
   ],
-  'platform/handle-tool-calls': ['Handling errors with is\\_error'],
+  'platform/handle-tool-calls': [
+    'Handling errors with is\\_error',
+    'Handling results from client tools',
+  ],
   'platform/how-tool-use-works': [
     'User-defined tools (client-executed)',
     'Server-executed tools',
@@ -1068,6 +1152,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
   'platform/refusals-and-fallback': ['What refusals and fallback do', 'What to do', 'Best practices'],
   'platform/refusals-and-fallback-troubleshooting': [
     'Fallback is set up, and a refusal still came back',
+    'Debugging tips',
   ],
   // Topic 2: ccdvf-claude-code (#238)
   'claude-code/debug-your-config': [
@@ -1517,6 +1602,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'State management best practices',
     'Subagent orchestration',
     'Minimizing hallucinations in agentic coding',
+    'General principles',
+    'Add context to improve performance',
+    'Migrating away from prefilled responses',
   ],
   'platform/structured-outputs-earlier-models': ['Responses', 'Property ordering', 'Schema rules'],
   'platform/structured-outputs-sdk-helpers': ['Type inference', 'Constraints'],
@@ -1568,7 +1656,12 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Reduce long context latency with RAG',
     'Strengthen input and output guardrails',
   ],
-  'platform/glossary': ['Context window', 'Tokens'],
+  'platform/glossary': [
+    'Context window',
+    'Tokens',
+    'LLM',
+    'RAG (retrieval augmented generation)',
+  ],
   'anthropic-research/contextual-retrieval': [
     'A primer on RAG: scaling to larger knowledge bases',
     'The context conundrum in traditional RAG',
@@ -1588,6 +1681,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Context window sizes by model',
     'Manage context with compaction',
     'Context window overflow behavior',
+    'Context awareness',
   ],
   'platform/context-editing': [
     'Overview',
@@ -1638,7 +1732,13 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Combining and customizing these patterns',
   ],
   'claude-code/workflows': ['How a workflow runs', 'Behavior and limits'],
-  'agent-sdk/observability': ['Control sensitive data in exports'],
+  'agent-sdk/observability': [
+    'Control sensitive data in exports',
+    'How telemetry flows from the SDK',
+    'Enable telemetry export',
+    'Link traces to your application',
+    'Attribute actions to your end users',
+  ],
   'platform/managed-agents-multiagent-orchestration': [
     'Hand work to other agents',
     'Dynamic workflows',
@@ -1700,6 +1800,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Architecture overview for Research',
     'Prompt engineering and evaluations for research agents',
     'Effective evaluation of agents',
+    'Production reliability and engineering challenges',
   ],
   'agent-sdk/hooks': [
     'How hooks work',
@@ -1755,7 +1856,10 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Getting up to speed',
     'Agent failure modes and solutions',
   ],
-  'platform/managed-agents-session-observability': ['Inspect a session in the Console'],
+  'platform/managed-agents-session-observability': [
+    'Inspect a session in the Console',
+    'Track usage',
+  ],
   'platform/managed-agents-memory': [
     'Attach a memory store to a session',
     'How the agent accesses memory',
@@ -1780,6 +1884,68 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Run parallel sessions with worktrees',
     'Delegate research to subagents',
   ],
+  'platform/troubleshooting-tool-use': ['Claude calls the wrong tool', 'Claude invents tool parameters'],
+  // Topic 8: ccdvf-test-and-debug (#248)
+  'platform/develop-tests': [
+    'Common success criteria',
+    'Eval design principles',
+    'Example evals',
+    'Grade your evaluations',
+    'Tips for LLM-based grading',
+  ],
+  'anthropic-research/demystifying-evals-for-ai-agents': [
+    'Introduction',
+    'The structure of an evaluation',
+    'Why build evaluations?',
+    'How to evaluate AI agents {#how-to-evaluate-ai-agents-}',
+    'Code-based graders',
+    'Human graders',
+    'Capability vs. regression evals',
+    'Evaluating coding agents',
+    'Evaluating conversational agents',
+    'How to think about non-determinism in evaluations for agents',
+    'Collect tasks for the initial eval dataset',
+    'Maintain and use the eval long-term',
+    'Conclusion',
+  ],
+  'claude-code/eval-builder': ['Build a test set', 'Run an eval', 'Grow a test set', 'Tune `REVIEW.md`'],
+  'anthropic-research/statistical-approach-to-model-evals': [
+    'Recommendation #1: Use the Central Limit Theorem',
+    'Recommendation #3: Reduce variance within questions',
+    'Recommendation #4: Analyze paired differences',
+    'Conclusion',
+  ],
+  'claude-code/plugin-evals': [
+    'What happens in a run',
+    'How a case is scored',
+    'The no-plugin baseline',
+    'Write and refine cases',
+    'Choose and weight graders',
+    'Choose graders that give a stable signal',
+    'Run evals in CI',
+    'Read the results',
+    'What a grader can look at',
+  ],
+  'platform/increase-consistency': [
+    'Prefill Claude’s response',
+    'Constrain with examples',
+    'Use retrieval for contextual consistency',
+  ],
+  'platform/prompt-engineering-overview': ['How to prompt engineer'],
+  'platform/optimizing-for-cost-and-intelligence': [
+    'Start here',
+    'Audit prompts against the current model',
+    'Compare models on cost per task',
+    'Upgrade the model',
+    'Tune effort',
+    'Re-run failures at higher effort',
+  ],
+  'platform/model-deprecations': [
+    'Notifications',
+    'Auditing model usage',
+    'Deprecation downsides and mitigations',
+  ],
+  'platform/api-migration-2026-10-21': ['Upgrade steps', 'Messages API'],
 };
 
 /** The chunker joins a section under about 100 tokens to its neighbor, so every section gets padding. */
