@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
+  defaultGuideVersionForExam,
   getExamContract,
   hasExamContract,
   type ExamContract,
@@ -220,13 +221,6 @@ async function checkRequiredAnchors(
   return regressions;
 }
 
-function defaultGuideVersionForEvalExam(examCode: ExamCode): string | undefined {
-  if (examCode === 'ccar-f') return '1.2';
-  if (examCode === 'ccdv-f') return '1.1';
-  if (examCode === 'demo-f') return '1.0';
-  return undefined;
-}
-
 /**
  * Runs the labeled golden retrieval evaluation against a candidate per-exam Pinecone namespace
  * (or injectable Pinecone adapter seam) and evaluates release gates:
@@ -245,7 +239,7 @@ export async function runRetrievalEval(
   const requestedGuideVersion =
     options.guideVersion?.trim() ||
     options.contract?.guideVersion ||
-    defaultGuideVersionForEvalExam(examCode);
+    defaultGuideVersionForExam(examCode);
   const contract: ExamContract | null =
     options.contract ??
     (requestedGuideVersion && hasExamContract(examCode, requestedGuideVersion)

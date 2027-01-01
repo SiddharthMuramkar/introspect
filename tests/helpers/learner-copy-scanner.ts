@@ -3,6 +3,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
 import {
+  defaultGuideVersionForExam,
   getExamContract,
   hasExamContract,
   type RegisteredExamContract,
@@ -984,9 +985,8 @@ export function resolveCourseCopyRules(
   if (guideVersion && hasExamContract(examCode, guideVersion)) {
     return copyRulesOf(getExamContract(examCode, guideVersion));
   }
-  const fallbackVersion =
-    examCode === 'ccar-f' ? '1.2' : examCode === 'ccdv-f' ? '1.1' : examCode === 'demo-f' ? '1.0' : '';
-  if (fallbackVersion && hasExamContract(examCode, fallbackVersion)) {
+  const fallbackVersion = defaultGuideVersionForExam(examCode);
+  if (fallbackVersion) {
     return copyRulesOf(getExamContract(examCode, fallbackVersion));
   }
   return {

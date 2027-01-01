@@ -1,4 +1,5 @@
 import {
+  defaultGuideVersionForExam,
   getExamContract,
   hasExamContract,
   type ExamContract,
@@ -10,6 +11,7 @@ import {
   AUTHORED_CONTENT_FORBIDDEN_RULE,
   CCAR_F_CURRENT_EXAM_GUIDE_PDF_URL,
   CCAR_F_LEGACY_EXAM_GUIDE_PDF_URL,
+  CCAR_P_LINK_ONLY_SOURCES,
   CCAR_P_EXAM_GUIDE_PDF_URL,
   CCDV_F_EXAM_GUIDE_PDF_URL,
   CCDV_P_EXAM_GUIDE_PDF_URL,
@@ -57,8 +59,10 @@ export type ApprovedExternalPageEntry = ExternalSourceAttribution;
  * Exact approved third-party pages (never whole third-party hosts), re-exported from
  * Part 1's single-source-of-truth client-safe attribution registry (`official-urls.ts`).
  */
-export const POLICY_APPROVED_EXTERNAL_PAGES: readonly ApprovedExternalPageEntry[] =
-  APPROVED_EXTERNAL_SOURCES;
+export const POLICY_APPROVED_EXTERNAL_PAGES: readonly ApprovedExternalPageEntry[] = [
+  ...APPROVED_EXTERNAL_SOURCES,
+  ...CCAR_P_LINK_ONLY_SOURCES,
+];
 
 const GUIDE_OWNER_BY_EXACT_URL: ReadonlyMap<string, ExamCode> = new Map(
   (Object.entries(EXAM_GUIDE_PDF_URLS_BY_EXAM) as Array<[ExamCode, readonly string[]]>).flatMap(
@@ -276,13 +280,6 @@ function isCcarFExplicitlyForbiddenPlatformPath(parsed: URL, decodedPath: string
   return false;
 }
 
-function defaultGuideVersionForExam(examCode: ExamCode): string | null {
-  if (examCode === 'ccar-f') return '1.2';
-  if (examCode === 'ccdv-f') return '1.1';
-  if (examCode === 'demo-f') return '1.0';
-  return null;
-}
-
 export type PolicyExamContractLike = Pick<
   ExamContract,
   'examCode' | 'guideVersion' | 'offLimitsPolicy'
@@ -328,7 +325,7 @@ function resolvePolicyManifestForExam(
 }
 
 export interface ExamUrlPolicyOptions {
-  /** Guide version for contract lookup (defaults to '1.2' for ccar-f, '1.1' for ccdv-f, '1.0' for demo-f). */
+  /** Guide version for contract lookup (defaults to the exam's registered contract). */
   guideVersion?: string;
   /** Optional explicit contract override (used by validateCorpusManifest and synthetic exam tests). */
   contract?: PolicyExamContractLike | null;

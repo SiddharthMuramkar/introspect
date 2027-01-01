@@ -2472,6 +2472,15 @@ export const ExamWordEntrySchema = z
 
 export type ExamWordEntryDocument = z.infer<typeof ExamWordEntrySchema>;
 
+/** Alphabetical order of exam words, ignoring case and leading punctuation. */
+export function compareExamWords(
+  a: Pick<ExamWordEntryDocument, 'word'>,
+  b: Pick<ExamWordEntryDocument, 'word'>
+): number {
+  const key = (word: string) => word.replace(/^[^a-zA-Z0-9]+/, '').toLowerCase();
+  return key(a.word).localeCompare(key(b.word), 'en');
+}
+
 export const ExamWordsDocumentSchema = z
   .object({
     course_id: z.string().trim().min(1).optional(),

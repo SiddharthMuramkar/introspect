@@ -202,8 +202,50 @@ export const APPROVED_EXTERNAL_SOURCES: readonly ExternalSourceAttribution[] = [
   },
 ] as const;
 
+/**
+ * Link-only pages that Architect – Professional Lessons may name (#256): Anthropic Academy, Anthropic
+ * engineering posts and other pages whose text may not be excerpted. Exact URLs, never whole sites.
+ * A Topic ticket edits its own spot only. Two Topics that need one page write the same entry twice.
+ */
+export const CCAR_P_LINK_ONLY_SOURCES: readonly (ExternalSourceAttribution & {
+  readonly linkOnly: true;
+})[] = [
+  // BEGIN Topic 1: ccarp-who-does-what (#257)
+  // END Topic 1: ccarp-who-does-what
+
+  // BEGIN Topic 2: ccarp-stop-misuse (#258)
+  // END Topic 2: ccarp-stop-misuse
+
+  // BEGIN Topic 3: ccarp-test-before-launch (#259)
+  // END Topic 3: ccarp-test-before-launch
+
+  // BEGIN Topic 4: ccarp-model-and-request (#260)
+  // END Topic 4: ccarp-model-and-request
+
+  // BEGIN Topic 5: ccarp-connections (#261)
+  // END Topic 5: ccarp-connections
+
+  // BEGIN Topic 6: ccarp-search-and-uptime (#262)
+  // END Topic 6: ccarp-search-and-uptime
+
+  // BEGIN Topic 7: ccarp-whole-design (#267)
+  // END Topic 7: ccarp-whole-design
+
+  // BEGIN Topic 8: ccarp-fix-a-live-app (#268)
+  // END Topic 8: ccarp-fix-a-live-app
+
+  // BEGIN Topic 9: ccarp-rules-and-risks (#269)
+  // END Topic 9: ccarp-rules-and-risks
+
+  // BEGIN Topic 10: ccarp-claude-code-for-teams (#270)
+  // END Topic 10: ccarp-claude-code-for-teams
+
+  // BEGIN Topic 11: ccarp-explain-and-hand-over (#271)
+  // END Topic 11: ccarp-explain-and-hand-over
+];
+
 const APPROVED_EXTERNAL_BY_URL: ReadonlyMap<string, ExternalSourceAttribution> = new Map(
-  APPROVED_EXTERNAL_SOURCES.map((entry) => [entry.url, entry])
+  [...APPROVED_EXTERNAL_SOURCES, ...CCAR_P_LINK_ONLY_SOURCES].map((entry) => [entry.url, entry])
 );
 
 export interface OutOfScopeSubtreeRule {

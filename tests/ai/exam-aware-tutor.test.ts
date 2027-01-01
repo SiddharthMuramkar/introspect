@@ -100,6 +100,7 @@ import {
 import { InvalidToolInputError, tool } from 'ai';
 import { z } from 'zod';
 import { createIsolatedTestDatabase, type IsolatedTestDatabase } from '../helpers/pg-test-db';
+import { PROFESSIONAL_EXAM_SPECS } from '../helpers/professional-exam-specs';
 
 const APP_ORIGIN = 'http://127.0.0.1:3212';
 
@@ -680,6 +681,37 @@ describe('Exam-aware Tutor prompts, mixed-chat compaction, tools, and 5-archetyp
       "This chat is shared with another exam's course. When you say that something is or isn't on the exam, name the exam: Claude Certified Developer – Foundations."
     );
   });
+
+  it.each(PROFESSIONAL_EXAM_SPECS)(
+    'builds the $shortName Lesson prompt from its real contract (#256, #275)',
+    (spec) => {
+      const contract = getExamContract(spec.examCode, spec.guideVersion);
+      const [skillId, , skillTitle] = spec.skills[0];
+      const demoLesson = makeDemoLessonDto();
+      const lesson = makeDemoLessonDto({
+        blueprint: { ...demoLesson.blueprint, task_statement_ids: [skillId] },
+        taskStatementTitles: { [skillId]: skillTitle },
+      });
+      const prompt = buildLessonImmutableSystemPrompt({
+        lesson,
+        beats: UNIT_BEATS,
+        preloadedCitations: [],
+        outOfScopeRules: [],
+        exam: contract,
+        skillTitlesById: lesson.taskStatementTitles,
+      });
+      expect(prompt).toContain(
+        `Exam: Claude Certified ${spec.shortName} (${spec.aliases[0]} v${spec.guideVersion})`
+      );
+      for (const [, title, weight] of spec.domains) {
+        expect(prompt).toContain(`${title} (${weight}%)`);
+      }
+      expect(prompt).toContain(`Exam skills: ${skillTitle}`);
+      // Nothing is off limits on a Professional exam.
+      expect(prompt).not.toMatch(/Out-of-Scope|§17|CCA-F|DEMO-F/);
+      expect(prompt).not.toContain(skillId);
+    }
+  );
 
   it('builds non-ccar-f Daily Questions prompts with exam headers, pre-answer anti-spoiler, post-answer skill label, and conditional off-limits block', () => {
     const baseRecall = {

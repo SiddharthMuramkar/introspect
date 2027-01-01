@@ -28,6 +28,7 @@ import { EXAM_WORD_PATTERNS } from '@/lib/content/qa/exam-words';
 import {
   APPROVED_EXTERNAL_SOURCES,
   AUTHORED_CONTENT_FORBIDDEN_RULE,
+  CCAR_P_LINK_ONLY_SOURCES,
   EXAM_GUIDE_V1_2_PDF_URL,
   OUT_OF_SCOPE_SUBTREE_RULES,
   detectOutOfScopeSubtree,
@@ -186,6 +187,19 @@ describe('Part 1 client-safe shared official allowlist & attribution registry (s
       const anchored = entry.isPdf ? `${entry.url}#page=12` : `${entry.url}#section-1`;
       expect(isAllowedOfficialUrl(anchored), anchored).toBe(true);
       expect(getExternalSourceAttribution(anchored)).toEqual(entry);
+    }
+
+    // Link-only pages of Architect – Professional (#256). Each Topic adds its own, so there is no total.
+    for (const entry of CCAR_P_LINK_ONLY_SOURCES) {
+      expect(entry.linkOnly, entry.url).toBe(true);
+      expect(isAllowedOfficialUrl(entry.url), entry.url).toBe(true);
+      // Two Topics may list one page, but then with the same words and license.
+      expect(getExternalSourceAttribution(entry.url), entry.url).toEqual(entry);
+      expect(isAllowedReferenceUrl(entry.url, 'ccar-p'), entry.url).toBe(true);
+      expect(
+        APPROVED_EXTERNAL_SOURCES.some((known) => known.url === entry.url),
+        `${entry.url} is approved already`
+      ).toBe(false);
     }
 
     // NIST PDFs reject non-page anchors and query params

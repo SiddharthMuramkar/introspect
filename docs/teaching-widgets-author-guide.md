@@ -74,9 +74,9 @@ Keep using the five original kinds when the concept does not need a request/repl
 
 #### Per-Exam contracts, scope, and ID conventions
 
-Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`ccar-f`), Developer – Foundations (`ccdv-f`), Architect – Professional (`ccar-p`), and Developer – Professional (`ccdv-p`)—with one **Course** per **Exam**. Exam identity, scope boundaries, allowed documentation sources, and structural identifiers are governed by the central Exam code registry (`src/lib/content/exam-registry.ts`), server-only versioned Exam contracts (`src/lib/content/exam-contracts.ts`), and the content schemas (`src/lib/content/schemas.ts`):
+Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`ccar-f`), Developer – Foundations (`ccdv-f`), Architect – Professional (`ccar-p`), and Developer – Professional (`ccdv-p`)—with one **Course** per **Exam**. Exam identity, scope boundaries, allowed documentation sources, and structural identifiers are governed by the central Exam code registry (`src/lib/content/exam-registry.ts`), server-only versioned Exam contracts (`src/lib/content/exam-contracts.ts`, with one file per Professional exam beside it), and the content schemas (`src/lib/content/schemas.ts`):
 
-- **Central Exam code normalization:** `exam_code` in `syllabus.yaml` is normalized case-insensitively with whitespace trimming (`CCA-F`, `CCAR-F`, and `ccar-f-v1.2` normalize to `ccar-f`; `CCDV-F` and `ccdv-f-v1.1` → `ccdv-f`; `CCAR-P` → `ccar-p`; `CCDV-P` → `ccdv-p`). Unknown codes throw and never fall back to `ccar-f`.
+- **Central Exam code normalization:** `exam_code` in `syllabus.yaml` is normalized case-insensitively with whitespace trimming (`CCA-F`, `CCAR-F`, and `ccar-f-v1.2` normalize to `ccar-f`; `CCDV-F` and `ccdv-f-v1.1` → `ccdv-f`; `CCAR-P` and `ccar-p-v1.1` → `ccar-p`; `CCDV-P` → `ccdv-p`). Unknown codes throw and never fall back to `ccar-f`.
 - **Per-Exam scope gating & public-only validation:** Built-in CCAR-F §17 text exclusions (`SECTION_17_EXCLUSION_PATTERNS`) and the 8 exam-scoped URL-subtree rules apply **only** when `syllabus.yaml` normalizes to `ccar-f`. Non-`ccar-f` **Exams** (such as `ccdv-f`, `ccar-p`, and `ccdv-p`) may freely cover topics excluded from Architect Foundations—such as streaming/SSE (`text/event-stream`, `content_block_delta`), OAuth, or `CCAR-P`—and cite `source_refs` such as `exam-guide/ccar-p-v1.1` or `platform/messages-streaming`. Every **Exam** still enforces its own `syllabus.out_of_scope_rules` keywords and the site-wide `authored_content_forbidden` URL-subtree rule across both `source_refs` and URLs in text. Public-only subset validation (`pnpm content:cli validate --public-only --dir <dir>`) succeeds in a normal shell for any registered production **Exam** code from the registry and syllabus alone without requiring a registered contract entry yet (while direct contract lookups still throw on unregistered `(exam_code, guide_version)` pairs).
 - **Course folders and syllabus fields:**
   - Architect Foundations keeps its assets in `content/assets/domain-1` through `content/assets/domain-5`. **Exams** have 5 to 8 **Exam Domains**; non-`ccar-f` **Exams** accept `<p>-d1` through `<p>-d8`.
@@ -117,7 +117,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 |---|---:|---|---|---|---|---|---|
 | `ccar-f` | 1 | Architect – Foundations | Claude Certified Architect – Foundations | *(none)* | *(none)* | `CCA-F`, `CCAR-F`, `ccar-f-v1.2` | `CCAR-F v1.2` (`1.2`) |
 | `ccdv-f` | 2 | Developer – Foundations | Claude Certified Developer – Foundations | `ccdvf-` | `ccdvf_` | `CCDV-F`, `ccdv-f-v1.1` | `CCDV-F v1.1` (`1.1`) |
-| `ccar-p` | 3 | Architect – Professional | Claude Certified Architect – Professional | `ccarp-` | `ccarp_` | `CCAR-P` | *(pending later content spec)* |
+| `ccar-p` | 3 | Architect – Professional | Claude Certified Architect – Professional | `ccarp-` | `ccarp_` | `CCAR-P`, `ccar-p-v1.1` | `CCAR-P v1.1` (`1.1`) |
 | `ccdv-p` | 4 | Developer – Professional | Claude Certified Developer – Professional | `ccdvp-` | `ccdvp_` | `CCDV-P` | *(pending later content spec)* |
 
 ##### `ccar-f` — Claude Certified Architect – Foundations (`CCAR-F v1.2`, guide `1.2`)
@@ -230,6 +230,117 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 - **Hidden Course:** `--release-profile hidden_course` on `publish` and `activate` skips the full inventory counts and the rule that every **Topic** has a **Lesson**. `full_course` and `open-course` enforce both.
 
 **Allowed documentation slugs (176):** `exam-guide/ccdv-f-v1.1`, `agent-sdk/agent-loop`, `agent-sdk/overview`, `platform/handling-stop-reasons`, `platform/handle-tool-calls`, `platform/how-tool-use-works`, `anthropic-research/building-effective-agents`, `platform/working-with-messages`, `platform/files`, `platform/messages-create`, `platform/server-tools`, `platform/vision`, `platform/pdf-support`, `platform/streaming`, `platform/strict-tool-use`, `platform/handle-streaming-refusals`, `platform/handle-errors`, `platform/errors`, `platform/rate-limits`, `platform/server-side-fallback`, `claude-code/model-config`, `platform/refusals-and-fallback`, `platform/refusals-and-fallback-troubleshooting`, `platform/troubleshooting-tool-use`, `claude-code/debug-your-config`, `claude-code/claude-code-on-the-web`, `claude-code/platforms`, `claude-code/permission-modes`, `claude-code/remote-control`, `claude-code/cloud-environments`, `claude-code/desktop`, `claude-code/mobile`, `claude-code/sessions`, `claude-code/checkpointing`, `claude-code/quickstart`, `claude-code/features-overview`, `claude-code/plugins-overview`, `claude-code/plugins-create`, `claude-code/plugins-components`, `claude-code/plugins-manifest-reference`, `claude-code/plugins-publish`, `claude-code/plugins-create-marketplace`, `claude-code/plugins-install`, `claude-code/memory`, `claude-code/best-practices`, `claude-code/context-window`, `claude-code/settings`, `claude-code/permissions`, `claude-code/hooks`, `claude-code/hooks-guide`, `claude-code/skills`, `claude-code/sub-agents`, `platform/programmatic-tool-calling`, `platform/parallel-tool-use`, `anthropic-research/writing-tools-for-agents`, `platform/tool-use-overview`, `mcp/server-concepts`, `mcp/build-server`, `mcp/inspector`, `mcp/stdio`, `mcp/streamable-http`, `mcp/authorization`, `mcp/security-best-practices`, `platform/mcp-connector`, `platform/tool-reference`, `platform/agent-skills-overview`, `platform/define-tools`, `platform/tool-search-tool`, `claude-code/mcp`, `agent-sdk/mcp`, `claude-code/tools-reference`, `mcp/spec-server-tools`, `mcp/architecture-overview`, `platform/structured-outputs`, `platform/structured-outputs-schema-rules`, `platform/prompt-engineering-be-clear`, `platform/prompt-engineering-xml-tags`, `claude-code/code-review-customize`, `platform/multishot-prompting`, `platform/reduce-hallucinations`, `platform/chain-prompts`, `platform/claude-prompting-best-practices`, `platform/structured-outputs-earlier-models`, `platform/structured-outputs-sdk-helpers`, `platform/fine-grained-tool-streaming`, `platform/structured-outputs-troubleshooting`, `platform/citations`, `platform/prompt-caching-overview`, `platform/search-results`, `platform/customer-support-chat`, `platform/glossary`, `anthropic-research/contextual-retrieval`, `platform/compaction-on-demand`, `platform/context-windows`, `platform/context-editing`, `platform/manage-tool-context`, `platform/preserved-thinking-prefix-checks`, `anthropic-articles/effective-context-engineering`, `agent-sdk/subagents`, `claude-code/common-workflows`, `platform/compaction`, `claude-code/workflows`, `agent-sdk/observability`, `platform/managed-agents-secure-deployment-monitoring`, `platform/managed-agents-multiagent-orchestration`, `agent-sdk/session-storage`, `platform/api-and-data-retention`, `platform/managed-agents-overview`, `agent-sdk/hosting`, `platform/managed-agents-migration`, `platform/managed-agents-choosing-an-environment`, `agent-sdk/secure-deployment`, `anthropic-research/multi-agent-research-system`, `agent-sdk/hooks`, `agent-sdk/sessions`, `platform/tool-runner`, `agent-sdk/claude-code-features`, `agent-sdk/modifying-system-prompts`, `platform/memory-tool`, `anthropic-research/effective-harnesses-for-long-running-agents`, `platform/managed-agents-session-observability`, `platform/managed-agents-memory`, `agent-sdk/user-input`, `agent-sdk/permissions`, `platform/develop-tests`, `anthropic-research/demystifying-evals-for-ai-agents`, `claude-code/eval-builder`, `anthropic-research/statistical-approach-to-model-evals`, `claude-code/plugin-evals`, `platform/increase-consistency`, `platform/prompt-engineering-overview`, `platform/optimizing-for-cost-and-intelligence`, `platform/model-deprecations`, `platform/api-migration-2026-10-21`, `platform/tool-use-with-prompt-caching`, `platform/batch-processing`, `platform/mid-conversation-system-messages`, `platform/system-prompts-release-notes`, `claude-code/headless`, `claude-code/github-actions`, `platform/model-ids-and-versions`, `platform/managed-agents-agent-setup`, `platform/managed-agents-sessions`, `claude-code/plugins-dependencies`, `platform/thinking-configuration`, `platform/thinking-troubleshooting`, `platform/effort`, `platform/thinking`, `platform/thinking-comparing-effort-levels`, `platform/thinking-adaptive`, `platform/thinking-context-and-caching`, `platform/choosing-a-model`, `platform/models-overview`, `platform/reduce-latency`, `platform/pricing`, `platform/usage-cost-analytics-api`, `platform/task-budgets`, `platform/managed-agents-budgets`, `platform/mitigate-jailbreaks`, `platform/managed-agents-secure-deployment`, `platform/managed-agents-secure-deployment-risks`, `platform/web-fetch-tool`, `platform/prompting-claude-sonnet-5-6`, `platform/reduce-prompt-leak`, `claude-code/sandboxing`, `claude-code/sandbox-environments`, `platform/bash-tool`, `platform/usage-cost-api`, `help-center/compromised-api-key`, `help-center/api-key-best-practices`, `platform/authentication`, `platform/api-keys`, `platform/admin-api-keys`, `platform/workspaces`, `platform/typescript-sdk`, `platform/get-api-key`
+
+##### `ccar-p` — Claude Certified Architect – Professional (`CCAR-P v1.1`, guide `1.1`)
+
+- **Identity & guide:** short name *Architect – Professional*, live row `3`, prefixes `ccarp-` (entities), `ccarp_` (widgets), aliases `CCAR-P`, `ccar-p-v1.1`, [official guide](https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf) (doc slug `exam-guide/ccar-p-v1.1`, checked `2027-01-01`), prerequisite **Course**: `ccar-f`, guest **Lesson**: `ccarp-who-does-each-part`.
+- **Course summary:** Interactive preparation course covering all seven exam areas.
+- **Inventory counts:** `7` **Exam Domains**, `39` **Task Statements**, `11` **Topics**, `45` **Lessons**, `11` **Topic Tests** (`92` items), mid/end split **Topics**: *(none)*.
+- **Mock Exam shape:** `2` **Mock Exams** × `70` questions (`60` scored, `120` min, pass mark `720/1000`), flat (140 total mock items; **Scenarios** disabled), **Multiple-Response Questions**: disabled, required **Task Statements** per mock: *(none)*, planned slots: *(published forms only)*, cold-baseline IDs: *(none)*.
+- **Authoring targets & fee:** exam fee `$175`, cognitive mix `20%` foundational / `50%` applied / `30%` architectural, minimum `4` graded items per **Task Statement**, guessing cap: single-answer `30%` rounded up per form and `30%` bank rate.
+- **Off-limits policy:** `syllabus.yaml` `out_of_scope_rules` optional (may be empty `[]`), `"Not on the exam"` disclosure hidden, `0` content-scanner rules, `0` exam-scoped URL-subtree rules, `0` **About the exam** exclusion items.
+- **Grounding & eval:** the official guide and the pages of each **Topic** below, `3` sample-question fingerprints (values remain in the private repo), and the golden retrieval queries of each **Topic** that has pages.
+- **Per-skill Mock Exam floor:** at least `3` active questions per **Task Statement** across all **Mock Exams** combined.
+- **Exam Domain bar labels:** `ccarp-d1` Design, `ccarp-d2` Models, `ccarp-d3` Connect, `ccarp-d4` Testing, `ccarp-d5` Safety, `ccarp-d6` Handover, `ccarp-d7` Teams.
+
+| Domain ID | Code | Weight | Official name | Plain label | Planned topics | Objectives | Mock split |
+|---|---|---:|---|---|---:|---|---:|
+| `ccarp-d1` | `D1` | 18% | Solution Design and Architecture | Choosing the right design | 2 | — | `ccarp-mock-1`: 13, `ccarp-mock-2`: 12 |
+| `ccarp-d2` | `D2` | 13% | Claude Models, Prompting, and Context Engineering | Choosing a model and what to send it | 1 | — | `ccarp-mock-1`: 9, `ccarp-mock-2`: 9 |
+| `ccarp-d3` | `D3` | 21% | Integration | Connecting Claude to your systems | 2 | — | `ccarp-mock-1`: 15, `ccarp-mock-2`: 15 |
+| `ccarp-d4` | `D4` | 17% | Evaluation, Testing, and Optimization | Testing, fixing and speeding up an app | 2 | — | `ccarp-mock-1`: 12, `ccarp-mock-2`: 12 |
+| `ccarp-d5` | `D5` | 16% | Governance, Safety, and Risk Management | Keeping it safe, fair and within the rules | 2 | — | `ccarp-mock-1`: 11, `ccarp-mock-2`: 11 |
+| `ccarp-d6` | `D6` | 7% | Stakeholder Communication and Lifecycle Management | Explaining a design and handing it over | 1 | — | `ccarp-mock-1`: 5, `ccarp-mock-2`: 5 |
+| `ccarp-d7` | `D7` | 8% | Developer Productivity and Operational Enablement | Claude Code for many teams | 1 | — | `ccarp-mock-1`: 5, `ccarp-mock-2`: 6 |
+
+**Task Statements by Exam Domain:**
+
+- `ccarp-d1` (6): `ccarp-delegation-between-claude-and-humans`, `ccarp-end-to-end-architecture-evaluation`, `ccarp-architectural-pattern-selection`, `ccarp-orchestrator-and-subagent-decomposition`, `ccarp-value-based-architectural-decisions`, `ccarp-deployment-surface-and-agent-runtime-selection`
+- `ccarp-d2` (6): `ccarp-model-tier-selection`, `ccarp-system-prompt-diagnosis-and-revision`, `ccarp-prompting-technique-selection`, `ccarp-context-composition-and-token-economics`, `ccarp-cache-breakpoints-and-reusable-packaging`, `ccarp-reasoning-effort-and-context-lifecycle`
+- `ccarp-d3` (8): `ccarp-least-privilege-tool-configuration`, `ccarp-authentication-and-authorization-posture`, `ccarp-relieving-the-binding-performance-constraint`, `ccarp-instrumentation-and-monitoring-gaps`, `ccarp-retrieval-architecture-selection`, `ccarp-connection-mechanism-selection`, `ccarp-progressive-discovery-vs-monolithic-context-loading`, `ccarp-production-reliability-controls`
+- `ccarp-d4` (7): `ccarp-evaluation-coverage-gaps`, `ccarp-deriving-evaluations-from-business-processes`, `ccarp-llm-as-judge-design-and-bias`, `ccarp-experimental-design-for-configuration-comparison`, `ccarp-root-cause-isolation-from-logs-and-traces`, `ccarp-cost-and-latency-optimization`, `ccarp-model-version-migration`
+- `ccarp-d5` (6): `ccarp-guardrail-placement`, `ccarp-prompt-injection-surface-and-controls`, `ccarp-assess-and-rank-risks`, `ccarp-human-in-the-loop-checkpoints`, `ccarp-architectural-controls-for-compliance-obligations`, `ccarp-bias-source-identification-and-mitigation`
+- `ccarp-d6` (3): `ccarp-unsupportable-commitments-in-requirements-and-slas`, `ccarp-architecture-decision-records`, `ccarp-operational-handoff-completeness`
+- `ccarp-d7` (3): `ccarp-packaging-and-distributing-claude-code-workflows`, `ccarp-agent-sdk-and-claude-code-configuration`, `ccarp-accountability-for-ai-generated-code`
+
+| Task Statement ID | Exam Domain | Official guide name | Plain `learner_label` |
+|---|---|---|---|
+| `ccarp-delegation-between-claude-and-humans` | `ccarp-d1` | Task Delegation Between Claude and Humans | Decide which parts Claude handles, which need a person and who answers |
+| `ccarp-end-to-end-architecture-evaluation` | `ccarp-d1` | End-to-End Architecture Evaluation | Check a whole design for scale, upkeep and access, and find what breaks first |
+| `ccarp-architectural-pattern-selection` | `ccarp-d1` | Architectural Pattern Selection | Choose between one call, fixed steps, an agent and a shared Skill |
+| `ccarp-orchestrator-and-subagent-decomposition` | `ccarp-d1` | Orchestrator and Subagent Decomposition | Split work across a lead agent and helpers so you can trace and recover |
+| `ccarp-value-based-architectural-decisions` | `ccarp-d1` | Value-Based Architectural Decisions | Pick the design that pays off within your cost and speed limits |
+| `ccarp-deployment-surface-and-agent-runtime-selection` | `ccarp-d1` | Deployment Surface and Agent Runtime Selection | Choose which cloud and runtime run Claude under your data and ops rules |
+| `ccarp-model-tier-selection` | `ccarp-d2` | Model Tier Selection | Choose the cheapest model that meets every speed, quality and data rule |
+| `ccarp-system-prompt-diagnosis-and-revision` | `ccarp-d2` | System Prompt Diagnosis and Revision | Find what is missing in a system prompt and tighten it without breaking good cases |
+| `ccarp-prompting-technique-selection` | `ccarp-d2` | Prompting Technique Selection | Match the prompting method to the failure without wasting tokens |
+| `ccarp-context-composition-and-token-economics` | `ccarp-d2` | Context Composition and Token Economics | Measure where tokens and cache spend go, and trim what doesn't help |
+| `ccarp-cache-breakpoints-and-reusable-packaging` | `ccarp-d2` | Cache Breakpoints and Reusable Packaging | Put stable text first, place cache marks and reuse shared Skills |
+| `ccarp-reasoning-effort-and-context-lifecycle` | `ccarp-d2` | Reasoning Effort and Context Lifecycle | Tune thinking effort and keep long agent runs sharp without filling up |
+| `ccarp-least-privilege-tool-configuration` | `ccarp-d3` | Least-Privilege Tool Configuration | Give an agent only the tools its job needs and keep the tool list small |
+| `ccarp-authentication-and-authorization-posture` | `ccarp-d3` | Authentication and Authorization Posture | Check who is calling at every hop and keep keys and rights tightly scoped |
+| `ccarp-relieving-the-binding-performance-constraint` | `ccarp-d3` | Relieving the Binding Performance Constraint | Fix the quality or speed limit holding the app back without hurting the other |
+| `ccarp-instrumentation-and-monitoring-gaps` | `ccarp-d3` | Instrumentation and Monitoring Gaps | Add traces, logs and checks so silent failures don't go unnoticed |
+| `ccarp-retrieval-architecture-selection` | `ccarp-d3` | Retrieval Architecture Selection | Choose between full context, a search index and agent search, and handle misses |
+| `ccarp-connection-mechanism-selection` | `ccarp-d3` | Connection Mechanism Selection | Choose between MCP, direct API or CLI calls and agent handoffs |
+| `ccarp-progressive-discovery-vs-monolithic-context-loading` | `ccarp-d3` | Progressive Discovery vs. Monolithic Context Loading | Decide when to send a short list first and when to load everything up front |
+| `ccarp-production-reliability-controls` | `ccarp-d3` | Production Reliability Controls | Handle rate limits, retries, timeouts and outages without doing work twice |
+| `ccarp-evaluation-coverage-gaps` | `ccarp-d4` | Evaluation Coverage Gaps | Spot which quality, speed, cost or safety check a test suite missed |
+| `ccarp-deriving-evaluations-from-business-processes` | `ccarp-d4` | Deriving Evaluations from Business Processes | Turn real business failure costs into clear pass marks before you ship |
+| `ccarp-llm-as-judge-design-and-bias` | `ccarp-d4` | LLM-as-Judge Design and Bias | Test a model grader against human labels and fix bias or drift |
+| `ccarp-experimental-design-for-configuration-comparison` | `ccarp-d4` | Experimental Design for Configuration Comparison | Compare two prompts or models fairly within your sample and cost budget |
+| `ccarp-root-cause-isolation-from-logs-and-traces` | `ccarp-d4` | Root-Cause Isolation from Logs and Traces | Trace a broken answer back to the prompt, search, tool or model that caused it |
+| `ccarp-cost-and-latency-optimization` | `ccarp-d4` | Cost and Latency Optimization | Find what drives the bill or wait time and cut it without losing quality |
+| `ccarp-model-version-migration` | `ccarp-d4` | Model Version Migration | Plan a move to a newer model using retirement dates and regression checks |
+| `ccarp-guardrail-placement` | `ccarp-d5` | Guardrail Placement | Put each safeguard where misuse must pass without blocking honest users |
+| `ccarp-prompt-injection-surface-and-controls` | `ccarp-d5` | Prompt Injection Surface and Controls | Stop untrusted documents, tool outputs or Skills from giving Claude orders |
+| `ccarp-assess-and-rank-risks` | `ccarp-d5` | Risk Assessment and Ranking | List how a system can fail or be abused and rank the biggest risks first |
+| `ccarp-human-in-the-loop-checkpoints` | `ccarp-d5` | Human-in-the-Loop Checkpoints | Pause for a person before actions that can't be undone without stalling routine work |
+| `ccarp-architectural-controls-for-compliance-obligations` | `ccarp-d5` | Architectural Controls for Compliance Obligations | Match data residency, retention, privacy and audit rules to real technical controls |
+| `ccarp-bias-source-identification-and-mitigation` | `ccarp-d5` | Bias Source Identification and Mitigation | Find whether unequal answers come from the data, the prompt or the test, and fix it |
+| `ccarp-unsupportable-commitments-in-requirements-and-slas` | `ccarp-d6` | Unsupportable Commitments in Requirements and SLAs | Spot promises a Claude design cannot keep and change the promise or the design |
+| `ccarp-architecture-decision-records` | `ccarp-d6` | Architecture Decision Records | Write down why you picked a design, what you rejected and what risk remains |
+| `ccarp-operational-handoff-completeness` | `ccarp-d6` | Operational Handoff Completeness | Hand over the assumptions, dependencies and runbook a team needs to run the app |
+| `ccarp-packaging-and-distributing-claude-code-workflows` | `ccarp-d7` | Packaging and Distributing Claude Code Workflows | Package a team's Claude Code setup, roll it out and lock the rules centrally |
+| `ccarp-agent-sdk-and-claude-code-configuration` | `ccarp-d7` | Agent SDK and Claude Code Configuration | Pick permission modes, hooks and helper limits so unattended runs stay safe |
+| `ccarp-accountability-for-ai-generated-code` | `ccarp-d7` | Accountability for AI-Generated Code | Set code-review rules that keep a person responsible for AI-written changes |
+
+**Authoring rules for `ccar-p`:**
+
+- **Folder:** `content/courses/ccar-p/`. Put a **Lesson** in `lessons/<topic_id>/<lesson_id>.yaml` and its widgets in `assets/<topic_id>/<asset_id>.yaml`, then list both files in `release-manifest.yaml` under the comment for that **Topic**.
+- **ID prefixes:** every **Exam Domain**, **Task Statement**, **Topic**, **Lesson**, form and question ID starts with `ccarp-` and uses hyphens. Every widget `asset_id` starts with `ccarp_` and uses underscores only. A `beat_id` has no prefix.
+- **60-character save keys:** `stage_<asset_id>` and `inline_<asset_id>` must each be 60 characters or fewer, so an `asset_id` has at most 53 characters. Example: `ccarp_stream_lab` gives `stage_ccarp_stream_lab` and `inline_ccarp_stream_lab`.
+- **Official pages:** list every page that a **Topic** cites in its own block of `src/lib/content/ccar-p-contract.ts`. The same page may stand in several blocks.
+- **Plain labels:** each `learner_label` in the table above lives on this contract. Do not repeat it in `syllabus.yaml`.
+- **Study order:** `topic_study_order` in `syllabus.yaml` lists every `topic_id` once, in the order Learners study them. `topics` stays in guide order.
+- **Cross-domain Topics:** a **Topic** belongs to one **Exam Domain**, but its `task_statement_ids` may name **Task Statements** of other **Exam Domains**. Each one must be in `syllabus.yaml`. A question counts toward the **Exam Domain** of its own `primary_task_statement_id`.
+- **Earlier-Topic remediation:** the `teaching_steps` of a graded question may point to a Step in the same **Topic** or in an earlier **Topic** of `topic_study_order`. A later **Topic**, an unknown ID, a repeated link or no link blocks the release.
+- **Check your work:** `pnpm content:cli validate --exam ccar-p --public-only` must print `"ok": true`.
+- **Hidden Course:** `--release-profile hidden_course` on `publish` and `activate` skips the full inventory counts and the rule that every **Topic** has a **Lesson**. `full_course` and `open-course` enforce both.
+
+**Allowed documentation slugs by Topic, besides the official guide:**
+
+- `ccarp-who-does-what`: *(none yet)*
+
+- `ccarp-stop-misuse`: *(none yet)*
+
+- `ccarp-test-before-launch`: *(none yet)*
+
+- `ccarp-model-and-request`: *(none yet)*
+
+- `ccarp-connections`: *(none yet)*
+
+- `ccarp-search-and-uptime`: *(none yet)*
+
+- `ccarp-whole-design`: *(none yet)*
+
+- `ccarp-fix-a-live-app`: *(none yet)*
+
+- `ccarp-rules-and-risks`: *(none yet)*
+
+- `ccarp-claude-code-for-teams`: *(none yet)*
+
+- `ccarp-explain-and-hand-over`: *(none yet)*
 <!-- END:GENERATED_EXAM_CONTRACT_REFERENCE -->
 
 #### Architect Foundations
@@ -247,7 +358,7 @@ Every learner-facing string in a lab asset (the asset `title` and every non-ID s
   - **Lesson, widget, and syllabus YAML (API-economics rule):** Applies to `scanLessonYamlForBannedTerms`, widget-asset YAML (`extractLearnerStringsFromAssetYaml`), syllabus YAML (`extractLearnerStringsFromSyllabusYaml`), `TOKENS_AS_COST_RE`, and the widget-column layout browser check.
     - **Allowed:** Size and context-window units (`"About 52,000 of 200,000 tokens"`, `"most models hold 1,000,000 tokens"`, `"A token is a piece of text"`) and Claude API token-economics terms: `token budget`, `token usage`, `token limit`, `token cost`, `tokens cost`, `tokens used`, `tokens per request`, `tokens per turn`, `completion token`, `completion tokens`, and parenthetical token counts such as `(12,000 tokens)`.
     - **Still rejected:** `$0`, `$0 tokens`, `0 tokens`, `tokens billed`, `tokens spent`, `token burn`, `token quota`, and every internal-jargon rule listed above.
-    - **Exception for an exam that tests API bills (#250):** `teachesApiBilling: true` on the exam contract (only Developer Foundations sets it) also allows bill wording such as `tokens billed` and `tokens spent`, and decimal prices such as `$0.80` and `$0.05`. A complete zero (`$0`, `$0.00`) stays rejected on every exam. `resolveCourseCopyRules` reads the contract.
+    - **Exception for an exam that tests API bills (#250):** `teachesApiBilling: true` on the exam contract (Developer Foundations and Architect Professional set it) also allows bill wording such as `tokens billed` and `tokens spent`, and decimal prices such as `$0.80` and `$0.05`. A complete zero (`$0`, `$0.00`) stays rejected on every exam. `resolveCourseCopyRules` reads the contract.
   - **App UI, learner-facing UI libraries, and Tutor chrome (strict rule unchanged):** `checkLearnerStringForBannedTerms` stays strict by default for UI components (`extractUiStringsFromSource`), learner-facing UI libraries (`extractLearnerLibStringsFromSource`), and **Tutor** chrome—rejecting `token budget`, `token usage`, `token limit`, `token cost`, `tokens cost`, `tokens used`, `tokens per turn`, `completion token`, `completion tokens`, and parenthetical token counts such as `(12,000 tokens)`, as well as `$0`, `$0 tokens`, `0 tokens`, `tokens billed`, `tokens spent`, `token burn`, `token quota`, and all internal jargon.
   - **Architect Foundations domain-specific notes:** Domain 2 content tests still reject `token` in Architect Foundations Domain 2 **Lesson** prose (it is not needed there), and Domains 2 and 5 still reject `harness`, `canonical`, `synced`, and `DAG`.
 - **Exam words (`deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`):**
@@ -1397,6 +1508,24 @@ checked_facts:
 
 ```bash
 pnpm content:cli validate --exam ccdv-f --public-only
+```
+
+#### Option E: Adding a Topic to the Architect – Professional Course
+
+Several **Topics** are written at the same time. So every shared list has one spot per **Topic**, between a `BEGIN Topic` and an `END Topic` comment. Edit only the spot of your own **Topic**, and leave the comments and blank lines in place.
+
+1. Write each **Lesson**, widget and quiz file as in Option D, under `content/courses/ccar-p/`, with the prefixes `ccarp-` and `ccarp_`.
+2. List the files in `release-manifest.yaml`. If a list is still `[]`, delete the `[]` after its name. Do the same in `exam-words.yaml`, `guide-differences.yaml` and `shared-lessons.yaml`.
+3. For the first **Shared Lesson** of the **Course**, also remove the `# ` in front of `shared_lessons: shared-lessons.yaml` in `release-manifest.yaml`.
+4. In `src/lib/content/ccar-p-contract.ts`, list in `docs` every official page that your **Lessons**, widgets and questions cite, with the **Task Statements** it supports. Add `page` only for a page that no other **Topic** or Foundations exam describes; the error message tells you. The golden queries of your **Topic** start to run with its first page.
+5. Put a page that may be linked but not quoted in `CCAR_P_LINK_ONLY_SOURCES` in `src/lib/lesson/official-urls.ts`, not in `docs`.
+6. Add your own **Lesson** IDs to `CCAR_P_OWN_LESSON_IDS` and your **Shared Lesson** IDs to `CCAR_P_SHARED_LESSON_IDS` in `tests/helpers/course-registry.ts`.
+7. Update the contract reference above, then check the whole **Course**:
+
+```bash
+pnpm exec tsx scripts/generate-contract-reference.ts --write
+pnpm content:cli validate --exam ccar-p --public-only
+pnpm exec vitest run tests/content/professional-course-setup.test.ts tests/pinecone/professional-guide-and-eval.test.ts tests/helpers/course-registry.test.ts
 ```
 
 #### What `pnpm content:cli validate` checks vs what you must run separately

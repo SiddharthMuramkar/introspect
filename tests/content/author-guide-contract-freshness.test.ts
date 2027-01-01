@@ -761,7 +761,11 @@ describe('Author guide generated contract reference freshness (#204)', () => {
     }
 
     const ccarf = getDefaultCcarFContract();
-    expect(listProductionExamContracts()).toEqual([ccarf, getExamContract('ccdv-f', '1.1')]);
+    expect(listProductionExamContracts()).toEqual([
+      ccarf,
+      getExamContract('ccdv-f', '1.1'),
+      getExamContract('ccar-p', '1.1'),
+    ]);
     expect(generated).toContain(ccarf.blueprintLabel);
     expect(generated).toContain(ccarf.courseSummary);
     expect(generated).toContain(ccarf.guide.docSlug);
@@ -1099,7 +1103,7 @@ describe('Author guide standalone ccdv-f example & multi-exam public-only valida
 
     // 4. Direct contract lookups still throw on unregistered production pairs
     expect(() => getExamContract('ccdv-f', '1.0')).toThrow(UnknownExamContractError);
-    expect(() => getExamContract('ccar-p', '1.1')).toThrow(UnknownExamContractError);
+    expect(() => getExamContract('ccar-p', '1.0')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccdv-p', '1.0')).toThrow(UnknownExamContractError);
 
     // 5. Test-only demo-f fixture is rejected in a normal shell (NODE_ENV unset)

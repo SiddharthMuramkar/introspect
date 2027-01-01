@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
 import {
+  defaultGuideVersionForExam,
   getExamContract,
   hasExamContract,
   type ExamContract,
@@ -333,13 +334,6 @@ export async function ensureDocumentIndex(
   await pc.createIndex(createOpts);
 }
 
-function defaultGuideVersionForIngestExam(examCode: ExamCode): string | undefined {
-  if (examCode === 'ccar-f') return '1.2';
-  if (examCode === 'ccdv-f') return '1.1';
-  if (examCode === 'demo-f') return '1.0';
-  return undefined;
-}
-
 /**
  * Fetches, chunks, validates, and (unless dryRun) upserts the curated official exam corpus
  * into a per-exam versioned Pinecone Document Index namespace.
@@ -373,7 +367,7 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
     options.guideVersion?.trim() ||
     options.contract?.guideVersion ||
     options.guideSpec?.guideVersion ||
-    defaultGuideVersionForIngestExam(examCode);
+    defaultGuideVersionForExam(examCode);
   const contract: ExamContract | null =
     options.contract ??
     (requestedGuideVersion && hasExamContract(examCode, requestedGuideVersion)

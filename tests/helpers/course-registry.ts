@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import { defaultGuideVersionForExam } from '@/lib/content/exam-contracts';
 import type { ExamCode } from '@/lib/content/exam-registry';
 import type { SelectedStepSources } from '@/lib/content/step-sources';
 import { computeChunkSha256 } from '@/lib/lesson/citations';
@@ -11,6 +12,7 @@ import { computeChunkSha256 } from '@/lib/lesson/citations';
  *
  * - Pins Architect Foundations (`ccar-f`) to exact 38 Lessons, 152 Steps, and 114 recall twins.
  * - Registers hidden Developer Foundations (`ccdv-f`), whose expected counts grow with each Topic (#232).
+ * - Registers hidden Architect Professional (`ccar-p`). Each Topic lists its Lessons in its own spot (#256).
  * - Registers test-only `demo-f` (`tests/fixtures/demo-f`, outside `content/`) ONLY when the
  *   non-production test-adapter gate (`NODE_ENV === 'test' || INTROSPECT_TEST_ADAPTERS === '1'`,
  *   always off in `NODE_ENV === 'production'` or `VERCEL_ENV` `'production'`/`'preview'`) is on.
@@ -140,6 +142,98 @@ export const CCDV_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   e2eNamespacePrefix: 'ns-e2e-ccdv-f',
 } as const;
 
+/** Every own Lesson of `ccar-p` in study order. Each one has 4 Steps and 3 recall twins. */
+export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
+  // BEGIN Topic 1: ccarp-who-does-what (#257)
+  // END Topic 1: ccarp-who-does-what
+
+  // BEGIN Topic 2: ccarp-stop-misuse (#258)
+  // END Topic 2: ccarp-stop-misuse
+
+  // BEGIN Topic 3: ccarp-test-before-launch (#259)
+  // END Topic 3: ccarp-test-before-launch
+
+  // BEGIN Topic 4: ccarp-model-and-request (#260)
+  // END Topic 4: ccarp-model-and-request
+
+  // BEGIN Topic 5: ccarp-connections (#261)
+  // END Topic 5: ccarp-connections
+
+  // BEGIN Topic 6: ccarp-search-and-uptime (#262)
+  // END Topic 6: ccarp-search-and-uptime
+
+  // BEGIN Topic 7: ccarp-whole-design (#267)
+  // END Topic 7: ccarp-whole-design
+
+  // BEGIN Topic 8: ccarp-fix-a-live-app (#268)
+  // END Topic 8: ccarp-fix-a-live-app
+
+  // BEGIN Topic 9: ccarp-rules-and-risks (#269)
+  // END Topic 9: ccarp-rules-and-risks
+
+  // BEGIN Topic 10: ccarp-claude-code-for-teams (#270)
+  // END Topic 10: ccarp-claude-code-for-teams
+
+  // BEGIN Topic 11: ccarp-explain-and-hand-over (#271)
+  // END Topic 11: ccarp-explain-and-hand-over
+];
+
+/** Every Shared Lesson that `ccar-p/shared-lessons.yaml` lists, in study order. */
+export const CCAR_P_SHARED_LESSON_IDS: readonly string[] = [
+  // BEGIN Topic 1: ccarp-who-does-what (#257)
+  // END Topic 1: ccarp-who-does-what
+
+  // BEGIN Topic 2: ccarp-stop-misuse (#258)
+  // END Topic 2: ccarp-stop-misuse
+
+  // BEGIN Topic 3: ccarp-test-before-launch (#259)
+  // END Topic 3: ccarp-test-before-launch
+
+  // BEGIN Topic 4: ccarp-model-and-request (#260)
+  // END Topic 4: ccarp-model-and-request
+
+  // BEGIN Topic 5: ccarp-connections (#261)
+  // END Topic 5: ccarp-connections
+
+  // BEGIN Topic 6: ccarp-search-and-uptime (#262)
+  // END Topic 6: ccarp-search-and-uptime
+
+  // BEGIN Topic 7: ccarp-whole-design (#267)
+  // END Topic 7: ccarp-whole-design
+
+  // BEGIN Topic 8: ccarp-fix-a-live-app (#268)
+  // END Topic 8: ccarp-fix-a-live-app
+
+  // BEGIN Topic 9: ccarp-rules-and-risks (#269)
+  // END Topic 9: ccarp-rules-and-risks
+
+  // BEGIN Topic 10: ccarp-claude-code-for-teams (#270)
+  // END Topic 10: ccarp-claude-code-for-teams
+
+  // BEGIN Topic 11: ccarp-explain-and-hand-over (#271)
+  // END Topic 11: ccarp-explain-and-hand-over
+];
+
+export const CCAR_P_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
+  examCode: 'ccar-p',
+  aliases: ['CCAR-P', 'ccar-p-v1.1'],
+  label: 'Architect – Professional',
+  contentDirRel: 'content/courses/ccar-p',
+  manifestRelPath: 'content/courses/ccar-p/release-manifest.yaml',
+  syllabusRelPath: 'content/courses/ccar-p/syllabus.yaml',
+  lessonsDirRel: 'content/courses/ccar-p/lessons',
+  assetsDirRel: 'content/courses/ccar-p/assets',
+  expectedLessonCount: CCAR_P_OWN_LESSON_IDS.length,
+  expectedStepCount: 4 * CCAR_P_OWN_LESSON_IDS.length,
+  expectedTwinCount: 3 * CCAR_P_OWN_LESSON_IDS.length,
+  expectedSharedLessonCount: CCAR_P_SHARED_LESSON_IDS.length,
+  expectsRealPrivateFiles: false,
+  isHidden: true,
+  isTestOnly: false,
+  e2eReleasePrefix: 'rel-e2e-ccar-p',
+  e2eNamespacePrefix: 'ns-e2e-ccar-p',
+} as const;
+
 export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   examCode: 'demo-f',
   aliases: ['DEMO-F'],
@@ -163,6 +257,7 @@ export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
 const ALL_SWEEP_COURSE_ENTRIES: readonly CourseSweepEntry[] = [
   CCAR_F_COURSE_SWEEP_ENTRY,
   CCDV_F_COURSE_SWEEP_ENTRY,
+  CCAR_P_COURSE_SWEEP_ENTRY,
   DEMO_F_COURSE_SWEEP_ENTRY,
 ] as const;
 
@@ -342,7 +437,7 @@ export function buildFixtureStepSourcesForLessons(
     };
   }>
 ): SelectedStepSources[] {
-  const guideDocSlug = `exam-guide/${examCode}-v${examCode === 'ccdv-f' ? '1.1' : '1.0'}`;
+  const guideDocSlug = `exam-guide/${examCode}-v${defaultGuideVersionForExam(examCode)}`;
   const docsDocSlug = 'platform/streaming';
   const docsUrl = 'https://platform.claude.com/docs/en/build-with-claude/streaming';
   const guideUrl = 'https://platform.claude.com/docs/en/build-with-claude/overview';

@@ -103,7 +103,7 @@ export const PRODUCTION_EXAM_REGISTRY: readonly ExamRegistryEntry[] = [
     widgetPrefix: 'ccarp_',
     shortName: 'Architect – Professional',
     fullName: 'Claude Certified Architect – Professional',
-    acceptedAliases: ['CCAR-P'],
+    acceptedAliases: ['CCAR-P', 'ccar-p-v1.1'],
     testOnly: false,
   },
   {
@@ -205,7 +205,7 @@ export function listRegisteredExams(): readonly ExamRegistryEntry[] {
  *
  * - `CCA-F`, `CCAR-F`, `ccar-f-v1.2`, `ccar-f` -> `'ccar-f'`
  * - `CCDV-F`, `ccdv-f-v1.1`, `ccdv-f` -> `'ccdv-f'`
- * - `CCAR-P` / `ccar-p` -> `'ccar-p'`
+ * - `CCAR-P`, `ccar-p-v1.1`, `ccar-p` -> `'ccar-p'`
  * - `CCDV-P` / `ccdv-p` -> `'ccdv-p'`
  * - `DEMO-F` / `demo-f` -> `'demo-f'` (ONLY when `isTestExamEnvironment()` is true; throws otherwise)
  *
