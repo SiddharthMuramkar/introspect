@@ -425,7 +425,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccdvp-reliability`: *(none yet)*
 
-- `ccdvp-releases-and-search`: *(none yet)*
+- `ccdvp-releases-and-search`: `platform/mcp-connector`, `claude-docs/connectors-building`, `claude-docs/connectors-building-authentication`, `mcp/streamable-http`, `mcp/authorization`, `platform/model-ids-and-versions`, `platform/model-deprecations`, `platform/managed-agents-agent-setup`, `platform/managed-agents-sessions`, `platform/cookbook-managed-agents-prompt-versioning-and-rollback`, `platform/optimizing-for-cost-and-intelligence`, `platform/preserved-thinking-prefix-checks`, `anthropic-articles/effective-context-engineering`, `anthropic-articles/building-agents-with-the-claude-agent-sdk`, `anthropic-research/contextual-retrieval`, `platform/embeddings`, `platform/cookbook-contextual-embeddings-guide`, `platform/citations`, `platform/search-results`, `platform/reduce-hallucinations`, `platform/cookbook-retrieval-augmented-generation-guide`, `anthropic-research/demystifying-evals-for-ai-agents`, `platform/compaction`, `anthropic-research/multi-agent-research-system`
 
 - `ccdvp-agent-teams`: *(none yet)*
 

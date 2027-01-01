@@ -247,6 +247,12 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 3: ccdvp-reliability
 
   // BEGIN Topic 4: ccdvp-releases-and-search (#279)
+  // Position 1
+  //#release-and-roll-back# 'ccdvp-release-and-roll-back',
+  // Position 2
+  //#find-the-lost-passage# 'ccdvp-find-the-lost-passage',
+  // Position 4
+  //#show-how-sure-you-are# 'ccdvp-show-how-sure-you-are',
   // END Topic 4: ccdvp-releases-and-search
 
   // BEGIN Topic 5: ccdvp-agent-teams (#280)
@@ -283,6 +289,7 @@ export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 3: ccdvp-reliability
 
   // BEGIN Topic 4: ccdvp-releases-and-search (#279)
+  'topic-5-3-lesson-2',
   // END Topic 4: ccdvp-releases-and-search
 
   // BEGIN Topic 5: ccdvp-agent-teams (#280)

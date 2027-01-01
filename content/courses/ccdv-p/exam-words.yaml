@@ -13,6 +13,158 @@ entries: []
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  #find-the-lost-passage# - id: ccdvp-word-agentic-search
+  #find-the-lost-passage#   word: "agentic search"
+  #find-the-lost-passage#   plain_sentence: "Letting Claude call search tools itself step by step."
+  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
+  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
+  #find-the-lost-passage#   beat_id: beat_1_index_or_live
+  #find-the-lost-passage#   step_number: 1
+  #find-the-lost-passage#   doc_url: https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk
+
+  #find-the-lost-passage# - id: ccdvp-word-chunking
+  #find-the-lost-passage#   word: "chunking"
+  #find-the-lost-passage#   plain_sentence: "Splitting long documents into pieces that fit in a search index."
+  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
+  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
+  #find-the-lost-passage#   beat_id: beat_2_split_and_embed
+  #find-the-lost-passage#   step_number: 2
+  #find-the-lost-passage#   doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
+
+  #show-how-sure-you-are# - id: ccdvp-word-confidence-signal
+  #show-how-sure-you-are#   word: "confidence signal"
+  #show-how-sure-you-are#   plain_sentence: "A sign of trust that your code can check."
+  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
+  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
+  #show-how-sure-you-are#   beat_id: beat_3_sign_to_check
+  #show-how-sure-you-are#   step_number: 3
+  #show-how-sure-you-are#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#advanced-techniques
+
+  #find-the-lost-passage# - id: ccdvp-word-embedding
+  #find-the-lost-passage#   word: "embedding"
+  #find-the-lost-passage#   plain_sentence: "Turning a piece of text into numbers so a search can match by meaning."
+  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
+  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
+  #find-the-lost-passage#   beat_id: beat_2_split_and_embed
+  #find-the-lost-passage#   step_number: 2
+  #find-the-lost-passage#   doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings
+
+  #show-how-sure-you-are# - id: ccdvp-word-groundedness
+  #show-how-sure-you-are#   word: "groundedness"
+  #show-how-sure-you-are#   plain_sentence: "The share of claims with a passage behind them."
+  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
+  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
+  #show-how-sure-you-are#   beat_id: beat_4_score_apart
+  #show-how-sure-you-are#   step_number: 4
+  #show-how-sure-you-are#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents#evaluating-research-agents
+
+  #find-the-lost-passage# - id: ccdvp-word-hybrid-search
+  #find-the-lost-passage#   word: "hybrid search"
+  #find-the-lost-passage#   plain_sentence: "Running meaning search and exact-word search together and merging their ranks."
+  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
+  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
+  #find-the-lost-passage#   beat_id: beat_3_combine_and_rerank
+  #find-the-lost-passage#   step_number: 3
+  #find-the-lost-passage#   doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
+
+  #release-and-roll-back# - id: ccdvp-word-model-version-migration
+  #release-and-roll-back#   word: "model version migration"
+  #release-and-roll-back#   plain_sentence: "A planned move to another model, tested first."
+  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
+  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
+  #release-and-roll-back#   beat_id: beat_2_one_release_version
+  #release-and-roll-back#   step_number: 2
+  #release-and-roll-back#   doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+  #release-and-roll-back# - id: ccdvp-word-origin-and-host-validation
+  #release-and-roll-back#   word: "Origin and Host validation"
+  #release-and-roll-back#   plain_sentence: "Checking request headers so a browser page cannot hijack a Streamable HTTP MCP server."
+  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
+  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
+  #release-and-roll-back#   beat_id: beat_1_version_mcp_server
+  #release-and-roll-back#   step_number: 1
+  #release-and-roll-back#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/authorization#deploying-beyond-localhost
+
+  #release-and-roll-back# - id: ccdvp-word-progressive-rollout
+  #release-and-roll-back#   word: "progressive rollout"
+  #release-and-roll-back#   plain_sentence: "A few users first, then more."
+  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
+  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
+  #release-and-roll-back#   beat_id: beat_3_start_small
+  #release-and-roll-back#   step_number: 3
+  #release-and-roll-back#   doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
+
+  #release-and-roll-back# - id: ccdvp-word-prompt-versioning
+  #release-and-roll-back#   word: "prompt versioning"
+  #release-and-roll-back#   plain_sentence: "The live app asks for one exact version of its prompt."
+  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
+  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
+  #release-and-roll-back#   beat_id: beat_2_one_release_version
+  #release-and-roll-back#   step_number: 2
+  #release-and-roll-back#   doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
+
+  #find-the-lost-passage# - id: ccdvp-word-rag
+  #find-the-lost-passage#   word: "RAG"
+  #find-the-lost-passage#   plain_sentence: "Searching a prepared index once before asking Claude."
+  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
+  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
+  #find-the-lost-passage#   beat_id: beat_1_index_or_live
+  #find-the-lost-passage#   step_number: 1
+  #find-the-lost-passage#   doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
+
+  #find-the-lost-passage# - id: ccdvp-word-reranking
+  #find-the-lost-passage#   word: "reranking"
+  #find-the-lost-passage#   plain_sentence: "Fetching a wide candidate list and having a second model sort the best pieces to the top."
+  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
+  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
+  #find-the-lost-passage#   beat_id: beat_3_combine_and_rerank
+  #find-the-lost-passage#   step_number: 3
+  #find-the-lost-passage#   doc_url: https://www.anthropic.com/research/contextual-retrieval#further-boosting-performance-with-reranking
+
+  #show-how-sure-you-are# - id: ccdvp-word-retrieval-precision
+  #show-how-sure-you-are#   word: "retrieval precision"
+  #show-how-sure-you-are#   plain_sentence: "The share of found passages that were needed."
+  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
+  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
+  #show-how-sure-you-are#   beat_id: beat_4_score_apart
+  #show-how-sure-you-are#   step_number: 4
+  #show-how-sure-you-are#   doc_url: https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide
+
+  #release-and-roll-back# - id: ccdvp-word-rollback
+  #release-and-roll-back#   word: "rollback"
+  #release-and-roll-back#   plain_sentence: "Back to the last version that worked."
+  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
+  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
+  #release-and-roll-back#   beat_id: beat_4_what_stays_changed
+  #release-and-roll-back#   step_number: 4
+  #release-and-roll-back#   doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
+
+  #show-how-sure-you-are# - id: ccdvp-word-source-citation
+  #show-how-sure-you-are#   word: "source citation"
+  #show-how-sure-you-are#   plain_sentence: "Each claim points to the passage behind it."
+  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
+  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
+  #show-how-sure-you-are#   beat_id: beat_1_source_with_passage
+  #show-how-sure-you-are#   step_number: 1
+  #show-how-sure-you-are#   doc_url: https://platform.claude.com/docs/en/build-with-claude/search-results#how-it-works
+
+  #release-and-roll-back# - id: ccdvp-word-tool-and-schema-versioning
+  #release-and-roll-back#   word: "tool and schema versioning"
+  #release-and-roll-back#   plain_sentence: "A changed tool comes beside the old one."
+  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
+  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
+  #release-and-roll-back#   beat_id: beat_1_version_mcp_server
+  #release-and-roll-back#   step_number: 1
+  #release-and-roll-back#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#pin-mcp-tool-list
+
+  #show-how-sure-you-are# - id: ccdvp-word-uncertainty-declaration
+  #show-how-sure-you-are#   word: "uncertainty declaration"
+  #show-how-sure-you-are#   plain_sentence: "The app says what its documents don't answer."
+  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
+  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
+  #show-how-sure-you-are#   beat_id: beat_2_say_what_is_missing
+  #show-how-sure-you-are#   step_number: 2
+  #show-how-sure-you-are#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#basic-hallucination-minimization-strategies
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)

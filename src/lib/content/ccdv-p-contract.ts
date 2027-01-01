@@ -397,7 +397,178 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 4: ccdvp-releases-and-search (#279)
   {
     topicId: 'ccdvp-releases-and-search',
-    docs: [],
+    docs: [
+      // One release and the way back: ccdvp-release-and-roll-back
+      {
+        docSlug: 'platform/mcp-connector',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        docSlug: 'claude-docs/connectors-building',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+        page: {
+          docTitle: 'Claude Connectors — Build an MCP Server',
+          sourceUrl: 'https://claude.com/docs/connectors/building.md',
+          canonicalUrl: 'https://claude.com/docs/connectors/building',
+          sourcePortal: 'platform_docs',
+          productArea: 'mcp',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'claude-docs/connectors-building-authentication',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+        page: {
+          docTitle: 'Claude Connectors — Authentication',
+          sourceUrl: 'https://claude.com/docs/connectors/building/authentication.md',
+          canonicalUrl: 'https://claude.com/docs/connectors/building/authentication',
+          sourcePortal: 'platform_docs',
+          productArea: 'mcp',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'mcp/streamable-http',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        docSlug: 'mcp/authorization',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        docSlug: 'platform/model-ids-and-versions',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        docSlug: 'platform/model-deprecations',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        docSlug: 'platform/managed-agents-agent-setup',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        docSlug: 'platform/managed-agents-sessions',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        docSlug: 'platform/cookbook-managed-agents-prompt-versioning-and-rollback',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+        page: {
+          docTitle: 'Claude Cookbook — Prompt Versioning and Rollback',
+          sourceUrl:
+            'https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback',
+          canonicalUrl:
+            'https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/optimizing-for-cost-and-intelligence',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        docSlug: 'platform/preserved-thinking-prefix-checks',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      // From the question to the right passage: ccdvp-find-the-lost-passage
+      {
+        docSlug: 'anthropic-articles/effective-context-engineering',
+        taskStatements: [
+          'ccdvp-retrieval-and-knowledge-grounding-at-scale',
+          'ccdvp-context-and-memory-architecture',
+        ],
+      },
+      {
+        docSlug: 'anthropic-articles/building-agents-with-the-claude-agent-sdk',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+        page: {
+          docTitle: 'Anthropic — Building Agents with the Claude Agent SDK',
+          sourceUrl:
+            'https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk',
+          canonicalUrl:
+            'https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'agent-sdk',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/contextual-retrieval',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        docSlug: 'platform/embeddings',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+        page: {
+          docTitle: 'Claude API — Embeddings',
+          sourceUrl: 'https://platform.claude.com/docs/en/build-with-claude/embeddings.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/build-with-claude/embeddings',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/cookbook-contextual-embeddings-guide',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+        page: {
+          docTitle: 'Claude Cookbook — Enhancing RAG with Contextual Retrieval',
+          sourceUrl:
+            'https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide',
+          canonicalUrl:
+            'https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'html_article',
+        },
+      },
+      // Sources, limits and signs of trust: ccdvp-show-how-sure-you-are and topic-5-3-lesson-2
+      {
+        docSlug: 'platform/citations',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        docSlug: 'platform/search-results',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        docSlug: 'platform/reduce-hallucinations',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        docSlug: 'platform/cookbook-retrieval-augmented-generation-guide',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+        page: {
+          docTitle: 'Claude Cookbook — Retrieval Augmented Generation',
+          sourceUrl:
+            'https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide',
+          canonicalUrl:
+            'https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/demystifying-evals-for-ai-agents',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        docSlug: 'platform/compaction',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        docSlug: 'anthropic-research/multi-agent-research-system',
+        taskStatements: [
+          'ccdvp-production-mcp-and-change-management',
+          'ccdvp-retrieval-and-knowledge-grounding-at-scale',
+          'ccdvp-multi-agent-orchestration',
+        ],
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccdvp_q04_missing_citation',
@@ -409,6 +580,210 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
           'platform/citations#how-citations-work',
         ],
         expectedTerm: 'citation',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        id: 'ccdvp_q04_last_version_that_worked',
+        query: 'How do I go back to the last version of my prompt that worked?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/cookbook-managed-agents-prompt-versioning-and-rollback'],
+        expectedTerm: 'version',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_pin_sessions_to_a_version',
+        query: 'How do I keep some sessions on the old agent version while others get the new one?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/managed-agents-sessions'],
+        expectedSectionKeys: ['platform/managed-agents-sessions#creating-a-session'],
+        expectedTerm: 'version',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_new_version_on_update',
+        query: 'When does a change to my agent create a new version?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/managed-agents-agent-setup'],
+        expectedSectionKeys: [
+          'platform/managed-agents-agent-setup#update-an-agent',
+          'platform/managed-agents-agent-setup#update-semantics',
+        ],
+        expectedTerm: 'version',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_connector_token_refresh',
+        query: 'Who refreshes the access token when I use the MCP connector in the Messages API?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/mcp-connector'],
+        expectedSectionKeys: ['platform/mcp-connector#api-support'],
+        expectedTerm: 'authorization_token',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_apps_refresh_tokens',
+        query: 'When does Claude refresh the access token for my connector?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['claude-docs/connectors-building-authentication'],
+        expectedSectionKeys: ['claude-docs/connectors-building-authentication#token-refresh'],
+        expectedTerm: 'refresh',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_where_the_server_runs',
+        query: 'Where does a remote MCP server for Claude run?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['claude-docs/connectors-building'],
+        expectedSectionKeys: ['claude-docs/connectors-building#choose-where-the-server-runs'],
+        expectedTerm: 'remote server',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_origin_header',
+        query: 'What must a Streamable HTTP server do with a wrong Origin header?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['mcp/streamable-http'],
+        expectedSectionKeys: ['mcp/streamable-http#security-endpoint'],
+        expectedTerm: 'Origin',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_host_header',
+        query: 'How do I set which Host headers my MCP server accepts?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['mcp/authorization'],
+        expectedSectionKeys: ['mcp/authorization#deploying-beyond-localhost'],
+        expectedTerm: 'host',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_fixed_model_id',
+        query: 'Does a model ID without a date change to a newer model later?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/model-ids-and-versions'],
+        expectedSectionKeys: ['platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots'],
+        expectedTerm: 'snapshot',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_model_retires',
+        query: 'What happens to my requests when a model is retired?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/model-deprecations'],
+        expectedSectionKeys: ['platform/model-deprecations#migrating-to-replacements'],
+        expectedTerm: 'retire',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_test_before_cutover',
+        query: 'How do I test a cheaper model on live traffic before I switch?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/optimizing-for-cost-and-intelligence'],
+        expectedSectionKeys: [
+          'platform/optimizing-for-cost-and-intelligence#measure-on-your-own-workload',
+        ],
+        expectedTerm: 'traffic',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_change_tools_in_open_chat',
+        query: 'Why does a request fail after I change the tools in an open conversation?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/preserved-thinking-prefix-checks'],
+        expectedSectionKeys: [
+          'platform/preserved-thinking-prefix-checks#if-your-code-changes-the-system-prompt-tools-or-history',
+        ],
+        expectedTerm: 'prefix check',
+        taskStatements: ['ccdvp-production-mcp-and-change-management'],
+      },
+      {
+        id: 'ccdvp_q04_agentic_or_semantic_search',
+        query: 'Should I start with agentic search or semantic search?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['anthropic-articles/building-agents-with-the-claude-agent-sdk'],
+        expectedSectionKeys: [
+          'anthropic-articles/building-agents-with-the-claude-agent-sdk#semantic-search',
+          'anthropic-articles/building-agents-with-the-claude-agent-sdk#agentic-search-and-the-file-system',
+        ],
+        expectedTerm: 'semantic search',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        id: 'ccdvp_q04_load_when_needed',
+        query: 'How does an agent load data only when it needs it?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['anthropic-articles/effective-context-engineering'],
+        expectedSectionKeys: [
+          'anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search',
+        ],
+        expectedTerm: 'just in time',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        id: 'ccdvp_q04_exact_code_not_found',
+        query: 'Why does a search by meaning miss an exact error code?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['anthropic-research/contextual-retrieval'],
+        expectedSectionKeys: [
+          'anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases',
+        ],
+        expectedTerm: 'BM25',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        id: 'ccdvp_q04_embedding_model',
+        query: 'Which embedding model can I use with Claude?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/embeddings'],
+        expectedSectionKeys: ['platform/embeddings#how-to-get-embeddings-with-anthropic'],
+        expectedTerm: 'Voyage',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        id: 'ccdvp_q04_measure_found_passages',
+        query: 'How do I measure how often the right chunk is among the top results?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/cookbook-contextual-embeddings-guide'],
+        expectedTerm: 'Pass@',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        id: 'ccdvp_q04_search_finds_nothing',
+        query: 'What should my search tool return when it finds nothing?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/search-results'],
+        expectedSectionKeys: ['platform/search-results#general-best-practices'],
+        expectedTerm: 'No results found',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        id: 'ccdvp_q04_say_i_dont_know',
+        query: 'How do I let Claude say that it does not know?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/reduce-hallucinations'],
+        expectedSectionKeys: [
+          'platform/reduce-hallucinations#basic-hallucination-minimization-strategies',
+        ],
+        expectedTerm: 'uncertainty',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        id: 'ccdvp_q04_precision_of_retrieval',
+        query: 'How do I measure the precision and recall of my search apart from the answer?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['platform/cookbook-retrieval-augmented-generation-guide'],
+        expectedTerm: 'precision',
+        taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
+      },
+      {
+        id: 'ccdvp_q04_claims_with_a_source',
+        query: 'How do I check that each claim is supported by a source that was found?',
+        category: 'ccdvp_releases_and_search',
+        expectedDocSlugs: ['anthropic-research/demystifying-evals-for-ai-agents'],
+        expectedSectionKeys: [
+          'anthropic-research/demystifying-evals-for-ai-agents#evaluating-research-agents',
+        ],
+        expectedTerm: 'groundedness',
         taskStatements: ['ccdvp-retrieval-and-knowledge-grounding-at-scale'],
       },
     ],

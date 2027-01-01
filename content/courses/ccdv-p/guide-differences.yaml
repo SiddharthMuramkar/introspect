@@ -13,6 +13,65 @@ differences: []
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  #release-and-roll-back# - id: ccdvp-diff-mcp-token-refresh
+  #release-and-roll-back#   domain_id: ccdvp-d2
+  #release-and-roll-back#   exam_objective: ccdvp-production-mcp-and-change-management
+  #release-and-roll-back#   situation: "Refreshing access tokens for an MCP server"
+  #release-and-roll-back#   exam_guide_says: "Apply remote MCP authentication."
+  #release-and-roll-back#   today_says: "Claude's apps do it for you. With the Messages API's MCP connector, your app must do it."
+  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
+  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
+  #release-and-roll-back#   beat_id: beat_1_version_mcp_server
+  #release-and-roll-back#   step_number: 1
+  #release-and-roll-back#   doc_title: "MCP connector"
+  #release-and-roll-back#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#authentication
+  #release-and-roll-back#   doc_slug: platform/mcp-connector
+  #release-and-roll-back#   checked_date: "2027-01-01"
+
+  #release-and-roll-back# - id: ccdvp-diff-fixed-model-id
+  #release-and-roll-back#   domain_id: ccdvp-d2
+  #release-and-roll-back#   exam_objective: ccdvp-production-mcp-and-change-management
+  #release-and-roll-back#   situation: "Moving to a new model version"
+  #release-and-roll-back#   exam_guide_says: "Apply model version migrations."
+  #release-and-roll-back#   today_says: "From Claude 4.6 on, a model ID never moves to a newer model."
+  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
+  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
+  #release-and-roll-back#   beat_id: beat_2_one_release_version
+  #release-and-roll-back#   step_number: 2
+  #release-and-roll-back#   doc_title: "Model IDs and versioning"
+  #release-and-roll-back#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions#dateless-ids-are-pinned-snapshots
+  #release-and-roll-back#   doc_slug: platform/model-ids-and-versions
+  #release-and-roll-back#   checked_date: "2027-01-01"
+
+  #release-and-roll-back# - id: ccdvp-diff-prompt-in-open-chat
+  #release-and-roll-back#   domain_id: ccdvp-d2
+  #release-and-roll-back#   exam_objective: ccdvp-production-mcp-and-change-management
+  #release-and-roll-back#   situation: "Updating the prompt of an open chat"
+  #release-and-roll-back#   exam_guide_says: "Apply progressive rollout."
+  #release-and-roll-back#   today_says: "On newer models, changing the system prompt mid-chat can return a 400 error."
+  #release-and-roll-back#   lesson_id: ccdvp-release-and-roll-back
+  #release-and-roll-back#   lesson_title: "Release a new version and keep the way back"
+  #release-and-roll-back#   beat_id: beat_3_start_small
+  #release-and-roll-back#   step_number: 3
+  #release-and-roll-back#   doc_title: "Prefix checks on thinking blocks"
+  #release-and-roll-back#   doc_url: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks
+  #release-and-roll-back#   doc_slug: platform/preserved-thinking-prefix-checks
+  #release-and-roll-back#   checked_date: "2027-01-01"
+
+  #find-the-lost-passage# - id: ccdvp-diff-no-embedding-model
+  #find-the-lost-passage#   domain_id: ccdvp-d2
+  #find-the-lost-passage#   exam_objective: ccdvp-retrieval-and-knowledge-grounding-at-scale
+  #find-the-lost-passage#   situation: "Choosing an embedding model"
+  #find-the-lost-passage#   exam_guide_says: "Evaluate the embedding strategy."
+  #find-the-lost-passage#   today_says: "Anthropic has none of its own. Its docs use Voyage AI."
+  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
+  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
+  #find-the-lost-passage#   beat_id: beat_2_split_and_embed
+  #find-the-lost-passage#   step_number: 2
+  #find-the-lost-passage#   doc_title: "Embeddings"
+  #find-the-lost-passage#   doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings#how-to-get-embeddings-with-anthropic
+  #find-the-lost-passage#   doc_slug: platform/embeddings
+  #find-the-lost-passage#   checked_date: "2027-01-01"
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
