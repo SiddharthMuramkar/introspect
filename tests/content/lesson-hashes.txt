@@ -1,3 +1,6 @@
+a3d53e35b0a4cd6b26cb85fad74debce676f616d1ba1941b8a95025a50712b55  content/courses/ccar-p/lessons/ccarp-whole-design/ccarp-find-what-breaks-first.yaml
+04159aebafdbfa33184ef977d23fe5f24ae210ad683e1f77e70b9d4918037394  content/courses/ccar-p/lessons/ccarp-whole-design/ccarp-pay-for-what-helps.yaml
+2fe091965b52b5e0ec5629e8771581af0dcec12f2bb595b8394bd941036b2be2  content/courses/ccar-p/lessons/ccarp-whole-design/ccarp-pick-where-claude-runs.yaml
 d4a63102862e5fe6e707e2975234decd86cfb0420d61e6883ced4a420d53bd31  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml

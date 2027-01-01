@@ -226,7 +226,7 @@ teaching_beats:
       explain: |
         Each choice takes something away: a feature, a model, speed or money. For example, `inference_geo: "us"` costs more, needs Claude 4.6 or later, and can't move your requests to another country when the US is busy.
 
-        The **agent runtime** is the program that runs the agent's loop, such as the Agent SDK or Managed Agents. Your surface can rule one out: Google's version and Foundry have no Managed Agents. And if each agent starts in a new **container**, a closed-off box like in Docker, users wait for the box: the **cold start**.
+        The **agent runtime**, or *harness*, is the program that runs the agent's loop, such as the Agent SDK or Managed Agents. Your surface can rule one out: Google's version and Foundry have no Managed Agents. And if each agent starts in a new **container**, a closed-off box like in Docker, users wait for the box: the **cold start**.
 
         **HIPAA** is the US law that protects health data. On the Claude API, you need a HIPAA agreement with Anthropic, and it covers only some features.
       try_it: "Help a hospital group finish its plan. Make each decision, and read what it leads to."
