@@ -1,0 +1,50 @@
+asset_id: ccarp_data_rule_quiz_2_twin
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: concept_check
+title: "Twin 2: The sailing club's clause"
+check_id: chk_ccarp_data_rule_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_clause_to_control
+twin_of_asset_id: ccarp_data_rule_quiz_2
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+tutor_notes: >
+  Here the US setting is already in place, and the new clause asks how long. That turns the zero
+  data retention answer, wrong in the theater question, into the right one.
+prompt_markdown: >-
+  A sailing club's app sends `inference_geo: "us"` with each normal request to the Claude API, and
+  saves the value from each reply. Its members add one clause: after a reply, Anthropic stores
+  neither the question nor the answer. The club must be able to prove it. What answers this clause?
+options:
+  - option_id: opt_q3n8f5w7
+    label: "An access log in the club's app, with a line for each reply as proof"
+  - option_id: opt_k6y2t9c4
+    label: "Zero data retention from Anthropic, with the signed agreement as proof"
+  - option_id: opt_h7m4b8x3
+    label: "The US setting that it has, with the saved value of each reply as proof"
+  - option_id: opt_v5d9r2g6
+    label: "Placeholders for the members' names, with a test of each request as proof"
+server_only:
+  correct_option_ids:
+    - opt_k6y2t9c4
+  per_option_rationales:
+    opt_q3n8f5w7: >
+      This log shows what the club's own people did. It can't show what Anthropic stores.
+    opt_k6y2t9c4: >
+      The clause asks how long, and the answer is: not after the reply. For normal requests, this
+      agreement says so, and the club can show the paper.
+    opt_h7m4b8x3: >
+      The setting says where Claude ran. A text can stay in the US and be stored there for 30 days.
+    opt_v5d9r2g6: >
+      The questions and answers would have no names in them. They could be stored all the same.
+  explanation_summary: >
+    The clause asks how long, not where. The US setting was the right answer to another question.
+    Here only the agreement says that nothing is stored after the reply.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+      scope_constraint: standard

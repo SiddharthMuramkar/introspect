@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -34,7 +34,7 @@ lessons: []
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
   # Position 1: ccarp-keep-each-data-rule
-  #keep-each-data-rule# - lessons/ccarp-rules-and-risks/ccarp-keep-each-data-rule.yaml
+  - lessons/ccarp-rules-and-risks/ccarp-keep-each-data-rule.yaml
   # Position 2: ccarp-rank-the-risks
   #rank-the-risks# - lessons/ccarp-rules-and-risks/ccarp-rank-the-risks.yaml
   # Position 3: ccarp-find-where-bias-begins
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -75,16 +75,16 @@ widget_assets: []
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
   # Position 1: ccarp-keep-each-data-rule
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_one_person.yaml
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_clause_lab.yaml
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_copies_lab.yaml
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_smallest_set.yaml
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_1.yaml
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_2.yaml
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_3.yaml
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_1_twin.yaml
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_2_twin.yaml
-  #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_3_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_one_person.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_clause_lab.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_copies_lab.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_smallest_set.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_1.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_2.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_3.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_1_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_2_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_3_twin.yaml
   # Position 2: ccarp-rank-the-risks
   #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_unwritten.yaml
   #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_limit_lab.yaml

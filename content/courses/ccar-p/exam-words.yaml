@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -37,14 +37,14 @@ entries: []
   #rank-the-risks#   step_number: 1
   #rank-the-risks#   doc_url: https://www.anthropic.com/research/how-we-contain-claude
 
-  #keep-each-data-rule# - id: ccarp-word-audit-log
-  #keep-each-data-rule#   word: "audit log"
-  #keep-each-data-rule#   plain_sentence: "An app-maintained ID-only record of who accessed which record and when."
-  #keep-each-data-rule#   lesson_id: ccarp-keep-each-data-rule
-  #keep-each-data-rule#   lesson_title: "Match each data rule to a control"
-  #keep-each-data-rule#   beat_id: beat_1_follow_one_person
-  #keep-each-data-rule#   step_number: 1
-  #keep-each-data-rule#   doc_url: https://platform.claude.com/docs/en/manage-claude/compliance-integration-patterns
+  - id: ccarp-word-audit-log
+    word: "audit log"
+    plain_sentence: "An app-maintained ID-only record of who accessed which record and when."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_1_follow_one_person
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/compliance-integration-patterns
 
   #find-where-bias-begins# - id: ccarp-word-data-bias
   #find-where-bias-begins#   word: "data bias"
@@ -73,14 +73,14 @@ entries: []
   #find-where-bias-begins#   step_number: 3
   #find-where-bias-begins#   doc_url: https://www.anthropic.com/research/evaluating-ai-systems
 
-  #keep-each-data-rule# - id: ccarp-word-evidence
-  #keep-each-data-rule#   word: "evidence"
-  #keep-each-data-rule#   plain_sentence: "Proof that each compliance control was actually enforced."
-  #keep-each-data-rule#   lesson_id: ccarp-keep-each-data-rule
-  #keep-each-data-rule#   lesson_title: "Match each data rule to a control"
-  #keep-each-data-rule#   beat_id: beat_4_smallest_full_set
-  #keep-each-data-rule#   step_number: 4
-  #keep-each-data-rule#   doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
+  - id: ccarp-word-evidence
+    word: "evidence"
+    plain_sentence: "Proof that each compliance control was actually enforced."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_4_smallest_full_set
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
 
   #rank-the-risks# - id: ccarp-word-exposure
   #rank-the-risks#   word: "exposure"
@@ -100,14 +100,14 @@ entries: []
   #rank-the-risks#   step_number: 1
   #rank-the-risks#   doc_url: https://platform.claude.com/docs/en/api/errors
 
-  #keep-each-data-rule# - id: ccarp-word-pii-redaction
-  #keep-each-data-rule#   word: "PII redaction"
-  #keep-each-data-rule#   plain_sentence: "Swapping names and other personal data for placeholders before sending and scrubbing tool outputs/replies before logging."
-  #keep-each-data-rule#   lesson_id: ccarp-keep-each-data-rule
-  #keep-each-data-rule#   lesson_title: "Match each data rule to a control"
-  #keep-each-data-rule#   beat_id: beat_1_follow_one_person
-  #keep-each-data-rule#   step_number: 1
-  #keep-each-data-rule#   doc_url: https://www.anthropic.com/research/code-execution-with-mcp
+  - id: ccarp-word-pii-redaction
+    word: "PII redaction"
+    plain_sentence: "Swapping names and other personal data for placeholders before sending and scrubbing tool outputs/replies before logging."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_1_follow_one_person
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/code-execution-with-mcp
 
   #find-where-bias-begins# - id: ccarp-word-prompt-framing-bias
   #find-where-bias-begins#   word: "prompt-framing bias"
@@ -127,14 +127,14 @@ entries: []
   #rank-the-risks#   step_number: 2
   #rank-the-risks#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
 
-  #keep-each-data-rule# - id: ccarp-word-retention
-  #keep-each-data-rule#   word: "retention"
-  #keep-each-data-rule#   plain_sentence: "How long a provider or your app keeps data after a reply."
-  #keep-each-data-rule#   lesson_id: ccarp-keep-each-data-rule
-  #keep-each-data-rule#   lesson_title: "Match each data rule to a control"
-  #keep-each-data-rule#   beat_id: beat_3_every_kept_copy
-  #keep-each-data-rule#   step_number: 3
-  #keep-each-data-rule#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+  - id: ccarp-word-retention
+    word: "retention"
+    plain_sentence: "How long a provider or your app keeps data after a reply."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_3_every_kept_copy
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
 
   #rank-the-risks# - id: ccarp-word-supply-chain-risk
   #rank-the-risks#   word: "supply-chain risk"
@@ -145,14 +145,14 @@ entries: []
   #rank-the-risks#   step_number: 3
   #rank-the-risks#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security
 
-  #keep-each-data-rule# - id: ccarp-word-tenant-isolation
-  #keep-each-data-rule#   word: "tenant isolation"
-  #keep-each-data-rule#   plain_sentence: "Enforcing sign-in-derived tenant IDs across search, files, chats, and shared caches so one customer never sees another."
-  #keep-each-data-rule#   lesson_id: ccarp-keep-each-data-rule
-  #keep-each-data-rule#   lesson_title: "Match each data rule to a control"
-  #keep-each-data-rule#   beat_id: beat_1_follow_one_person
-  #keep-each-data-rule#   step_number: 1
-  #keep-each-data-rule#   doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
+  - id: ccarp-word-tenant-isolation
+    word: "tenant isolation"
+    plain_sentence: "Enforcing sign-in-derived tenant IDs across search, files, chats, and shared caches so one customer never sees another."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_1_follow_one_person
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
   # END Topic 9: ccarp-rules-and-risks
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)

@@ -1,0 +1,52 @@
+asset_id: ccarp_data_rule_quiz_1_twin
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: concept_check
+title: "Twin 1: The ski school's log"
+check_id: chk_ccarp_data_rule_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_follow_one_person
+twin_of_asset_id: ccarp_data_rule_quiz_1
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/code-execution-with-mcp"
+    scope_constraint: standard
+tutor_notes: >
+  Here the requests are already clean, and the names are in the log. That turns the log answer,
+  wrong in the wedding question, into the right one.
+prompt_markdown: >-
+  A ski school doesn't want children's names in its requests to Claude, and not in its own log
+  either. Its app swaps the names right before each request leaves, and a check of the requests
+  finds only placeholders. But the app logs each tool result as it comes in, and the log holds 300
+  real names. Which change is missing?
+options:
+  - option_id: opt_j7r4m2y8
+    label: "Delete each log entry after 30 days, so that no name stays for long"
+  - option_id: opt_e9d5k8w3
+    label: "Swap the names in each reply from Claude before the app shows the reply"
+  - option_id: opt_x2q6t7f4
+    label: "Swap the names in each tool result before the app writes it to the log"
+  - option_id: opt_b4v3n9h6
+    label: "Sign a zero data retention agreement that covers the requests and replies"
+server_only:
+  correct_option_ids:
+    - opt_x2q6t7f4
+  per_option_rationales:
+    opt_j7r4m2y8: >
+      For 30 days, each name is in the log. The school wants no names there at all.
+    opt_e9d5k8w3: >
+      Claude got only placeholders, so its replies hold no real names. The names in the log come
+      from another text: the tool result.
+    opt_x2q6t7f4: >
+      The names get into the log here, so the swap belongs here. Then both places hold only
+      placeholders.
+    opt_b4v3n9h6: >
+      This agreement is about what Anthropic stores. The log is the school's own file.
+  explanation_summary: >
+    Ask where the names were found. Here it is the app's own log, which is written before the swap.
+    Clean the text before each place where it stays or leaves.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/code-execution-with-mcp#privacy-preserving-operations"
+      scope_constraint: standard
