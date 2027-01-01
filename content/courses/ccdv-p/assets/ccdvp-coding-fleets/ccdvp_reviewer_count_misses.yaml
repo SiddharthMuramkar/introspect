@@ -31,7 +31,7 @@ lab:
       start: agreement
       options:
         - { id: agreement, label: "How often the reviewer was right" }
-        - { id: one_total, label: "Caught bugs and false alarms, in one total" }
+        - { id: one_total, label: "Caught, missed and false alarms, in one total" }
         - { id: each_kind, label: "Caught, missed and false alarms, for each kind of bug" }
     - type: options
       id: real_bugs
@@ -47,7 +47,7 @@ lab:
       options:
         - { id: everywhere, label: "Wherever it says \"bug\"" }
         - { id: logins_only, label: "Missing login checks" }
-        - { id: nowhere, label: "Nowhere yet, it only comments" }
+        - { id: nowhere, label: "Nowhere yet, it only watches" }
   guess:
     label: "How many of the three will go right?"
     options:
@@ -84,7 +84,7 @@ lab:
           text: "It blocks 12 changes, but 8 of them are fine. And 16 wrong prices get a green check."
         - when: { gate: [logins_only, nowhere] }
           right: true
-          text: "People decide about prices, as before. The reviewer stops no good change, and no change gets its green check."
+          text: "People decide, as before, and find 5 of 20 bugs. A gate here would find no other bug, and it would stop 8 good changes."
     - id: logins
       title: "Next month: missing login checks"
       outcomes:
@@ -116,13 +116,13 @@ lab:
       why: "360 of the 400 changes had no bug. A reviewer that always says \"fine\" would be right about 90%. So 93% says very little. And without a gate, nobody uses what it does well."
     - when: { counted: one_total, real_bugs: comments, gate: everywhere }
       line: "1 of 3 went right."
-      why: "Your report knows 19 bugs, but there were 40. The other 21 came out after the merge, because people had missed them too. And with prices, the gate stops more good changes than bad ones."
+      why: "Your report knows 19 bugs, but there were 40. The other 21 came out after the merge, because people had missed them. And with prices, the gate stops more good changes than bad ones."
     - when: { counted: one_total, real_bugs: comments, gate: logins_only }
       line: "2 of 3 went right."
-      why: "Your report knows 19 bugs, but there were 40. The other 21 came out after the merge, because people had missed them too. And one total can't explain why it may block at logins, but not at prices."
+      why: "Your report knows 19 bugs, but there were 40. The other 21 came out after the merge, because people had missed them. And one total can't explain why it may block at logins, but not at prices."
     - when: { counted: one_total, real_bugs: comments, gate: nowhere }
       line: "1 of 3 went right."
-      why: "Your report knows 19 bugs, but there were 40. The other 21 came out after the merge, because people had missed them too. And without a gate, nobody uses what the reviewer does well."
+      why: "Your report knows 19 bugs, but there were 40. The other 21 came out after the merge, because people had missed them. And without a gate, nobody uses what the reviewer does well."
     - when: { counted: one_total, real_bugs: and_later, gate: everywhere }
       line: "1 of 3 went right."
       why: "Now all 40 bugs are in your report. But 22 of 40 mixes one kind that it finds well with one that it nearly always misses. So nobody sees that the gate for prices does harm."
@@ -137,7 +137,7 @@ lab:
       why: "4 of 5 wrong prices looks good. But people had found only 5 of 20, and the other 15 came out later. People had missed login checks too: 5 of the 7 \"false alarms\" there were real bugs."
     - when: { counted: each_kind, real_bugs: comments, gate: logins_only }
       line: "2 of 3 went right."
-      why: "Your gate is right, but your report says 4 of 5 for prices. People had found only 5 of 20 wrong prices, and the other 15 came out later. So the boss will ask why it may not block there too."
+      why: "Your gate is right, but your report says 4 of 5 for prices. People had found only 5 of 20 wrong prices, and the other 15 came out later. So the boss thinks that the reviewer misses very little there."
     - when: { counted: each_kind, real_bugs: comments, gate: nowhere }
       line: "1 of 3 went right."
       why: "4 of 5 wrong prices looks good. But people had found only 5 of 20, and the other 15 came out later. And 5 of the 7 \"false alarms\" about logins were real bugs, so there the reviewer is better than your report says."
@@ -149,5 +149,5 @@ lab:
       why: "Your report shows that it caught 18 of 20 missing login checks, with 2 false alarms. That's better than people alone. But without a gate, a change with such a bug can be merged."
     - when: { counted: each_kind, real_bugs: and_later, gate: logins_only }
       line: "All 3 went right."
-      why: "At logins, the reviewer is better than people alone, so it may block there. At prices, it missed 16 of 20, so it only comments."
-      note: "Anthropic did something similar for its own reviews. Comments were too uneven for a test, so it used incidents and changes that had to be taken back. One more thing: people found only 5 of 20 wrong prices. So prices also need good tests."
+      why: "At logins, the reviewer is better than people alone, so it may block there. At prices, it missed 16 of 20, so there it only watches."
+      note: "Anthropic did something similar for its own reviews. It's hard to build a test on comments, so it used incidents and changes that had to be taken back. One more thing: people found only 5 of 20 wrong prices. So prices also need good tests."

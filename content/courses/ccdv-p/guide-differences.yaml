@@ -67,7 +67,7 @@ differences:
     exam_objective: ccdvp-verification-and-ai-code-review-operations
     situation: "Checking an AI reviewer"
     exam_guide_says: "Calibrate it against human review."
-    today_says: "Anthropic found review comments too inconsistent for this. It tested its reviewer on past incidents and reverts."
+    today_says: "Still right, but people miss bugs too. Anthropic built its test from past incidents and reverts."
     lesson_id: ccdvp-let-a-reviewer-earn-the-gate
     lesson_title: "Let an AI reviewer earn the right to block"
     beat_id: beat_3_count_misses

@@ -194,6 +194,13 @@ describe('ccdvp_reviewer_count_misses: 3 × 2 × 3 = 18 combinations', () => {
           `blocks ${caught + falseAlarms} changes, but ${falseAlarms} of them are fine. And ${missed} wrong prices`
         );
       }
+      if (!blocksPrices) {
+        // All the prices that the reviewer catches, people have found too
+        expect(RAW.prices.onlyAi).toBe(0);
+        const found = RAW.prices.both + RAW.prices.onlyPeople;
+        expect(prices.text, label).toContain(`find ${found} of 20 bugs`);
+        expect(prices.text, label).toContain(`stop ${RAW.prices.falseAlarms} good changes`);
+      }
       const peopleFound = RAW.logins.both + RAW.logins.onlyPeople;
       if (blocksLogins) {
         const { caught, falseAlarms } = real('logins');
@@ -378,13 +385,21 @@ describe('ccdvp-let-a-reviewer-earn-the-gate: the Lesson, its quiz and its recal
     }
   );
 
-  it('makes the tempting wrong answer of Quiz 3 right in its twin', () => {
-    const tempting = 'Merge the repair at once, because the security team has approved it';
+  it('opens the gate by hand in Quiz 3, where the verdict is missing, but not in its twin', () => {
     const quiz = check('ccdvp_reviewer_quiz_3');
     expect(quiz.pick_count).toBe(2);
-    expect(quiz.options.map((o) => o.label)).toContain(tempting);
-    expect(rightLabels('ccdvp_reviewer_quiz_3')).toHaveLength(2);
-    expect(rightLabels('ccdvp_reviewer_quiz_3')).not.toContain(tempting);
-    expect(rightLabels('ccdvp_reviewer_quiz_3_twin')).toEqual([tempting]);
+    expect(flat(quiz.prompt_markdown)).toContain('the repair has no verdict');
+    expect(rightLabels('ccdvp_reviewer_quiz_3')).toEqual([
+      'Let Eva open the gate for the repair and write down the reason',
+      'Let the reviewer go on blocking the other changes, just as before',
+    ]);
+    const twin = check('ccdvp_reviewer_quiz_3_twin');
+    expect(flat(twin.prompt_markdown)).toContain('the reviewer said "fine"');
+    expect(twin.options.map((o) => o.label)).toContain(
+      'Open the gate by hand, and note the reason for this emergency'
+    );
+    expect(rightLabels('ccdvp_reviewer_quiz_3_twin')).toEqual([
+      'Merge the repair at once, because Ana has approved it in GitHub',
+    ]);
   });
 });

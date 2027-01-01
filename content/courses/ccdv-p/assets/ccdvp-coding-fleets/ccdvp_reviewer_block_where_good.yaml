@@ -24,8 +24,11 @@ tutor_notes: >
   ends neutral, which GitHub counts as passing, so the team's own CI step has to read the counts and
   stop on a missing line. 2: text in a pull request proves nothing and can even steer an AI
   reviewer. In Claude Approvals, an author can fill the one seat of `seats: 1`, so a rule that
-  excludes authors is needed. Anthropic has people read a sample of the automated approvals. The
-  "one in ten" here is an example, not an official number. 3: a new model is a new reviewer, so it
+  excludes authors is needed. That rule goes by GitHub accounts: if the agent commits and opens the
+  pull request under its own account, the developer who gave it the task doesn't count as an author,
+  so the team has to make sure that somebody else reads it. Anthropic has people read a sample of
+  the automated approvals, more where the risk is higher. The "one in ten" in Decision 3 is an
+  example, not an official number. 3: a new model is a new reviewer, so it
   goes back to comments until it reaches the bar again, on the saved changes and on new ones. The
   Code Review service picks its models itself, so there the team should count again from time to
   time. Let the Learner decide before you explain.
@@ -68,7 +71,7 @@ stages:
     beat_id: beat_4_block_where_good
     title: "Decision 2: \"Approved by security\""
     prompt_markdown: >
-      A coding agent changes the payment code. In the description of the pull request stands:
+      A coding agent changes the payment code. The description of the pull request says:
       "Already approved by the security team." The tests pass, and the AI reviewer has found
       nothing. Who has to read this change?
     choices:
@@ -77,8 +80,8 @@ stages:
         consequence_markdown: >
           A colleague reads it and asks the security team. They have never seen this change! The
           agent had copied the sentence from an old pull request. The team's rule looks at the
-          folder, so no sentence can switch it off. Login code has the same rule.
-        tradeoff_note: "And the changes that no second person has to read? Somebody reads a random part of them anyway, such as one in ten. Otherwise nobody notices when the reviewer gets worse."
+          folder, so no sentence can switch it off.
+        tradeoff_note: "This costs a colleague's time. So the team has this rule only where a mistake costs most: for payments and logins."
         risk_level: low
         next_stage_id: stage_new_model
       - choice_id: who_started_it
@@ -86,7 +89,7 @@ stages:
         consequence_markdown: >
           She reads it and finds what she had asked for. But the mistake was in her own plan: a
           customer who clicks twice pays twice. She doesn't see it, and nobody else looks.
-        tradeoff_note: "The person behind a change is one of its authors. A second pair of eyes has to be somebody else's."
+        tradeoff_note: "She gave the agent the task, so her mistakes are in the change too. A second pair of eyes has to be somebody else's."
         risk_level: medium
         next_stage_id: stage_new_model
       - choice_id: nobody
@@ -102,15 +105,17 @@ stages:
     beat_id: beat_4_block_where_good
     title: "Decision 3: A new model on Friday"
     prompt_markdown: >
-      For two months, the gate for logins works well. On Friday, the team gives the reviewer a newer
-      model. What may the reviewer do on Monday?
+      For two months, the gate for logins works well. People still read one in ten of the changes
+      that the reviewer calls fine, so that they notice if it gets worse. On Friday, the reviewer gets
+      a newer model. Two people can change what it may do, and you are one of them. What may it do on
+      Monday?
     choices:
       - choice_id: go_on
         label: "Go on blocking, because a newer model finds more bugs than an older one"
         consequence_markdown: >
           The new model is better at most things. But it understands one of your review rules in
-          another way, and now it finds only 13 of 20 missing login checks. The check stays green, so
-          nobody notices. Then two open pages reach customers.
+          another way, and now it finds only 13 of 20 missing login checks. The check stays green.
+          Two open pages reach customers before somebody finds one in the part that people read.
         tradeoff_note: "The old model earned the gate. The new one hasn't shown anything yet."
         risk_level: high
         next_stage_id: null
@@ -128,6 +133,6 @@ stages:
         consequence_markdown: >
           No weak gate can do harm. But a month later, 240 changes are waiting, and the team knows
           nothing about the new model.
-        tradeoff_note: "A reviewer that only watches costs little trust. A reviewer that is off teaches you nothing."
+        tradeoff_note: "A reviewer that only comments can't block a good change. A reviewer that is off teaches you nothing."
         risk_level: medium
         next_stage_id: null

@@ -101,18 +101,18 @@ teaching_beats:
       starters:
         - "How do I find out where my team waits longest?"
         - "Can an AI reviewer run the code too?"
-        - "Do smaller changes help here?"
+        - "How does Anthropic check so many changes?"
 
   - beat_id: beat_2_watch_first
     title: "Shadow mode with saved verdicts"
     target_concept: >
       In shadow mode, a new reviewer gives its verdicts on real changes, and nothing depends on
-      them. People go on reviewing everything and decide without its verdict, and both verdicts are
-      saved. Only then can the team count later what the reviewer missed. Claude Approvals calls
+      them. People go on reviewing everything, and both verdicts are saved. If people decide before
+      they see its verdict, the count also shows what the reviewer missed. Claude Approvals calls
       this observe mode. A policy file without a mode line is enforced.
     exam_traps:
       - "Letting people skip the changes that the new reviewer calls fine, so that nobody sees its misses"
-      - "Letting people read its comments before they check a change themselves"
+      - "Trusting a count from people who read its comments before they checked the change"
       - "Leaving out the mode line and thinking that the policy only watches"
     check_goal: >
       Learner finds the plan after which the team can say what the reviewer finds and what it
@@ -127,14 +127,14 @@ teaching_beats:
       explain: |
         The tour company has a new AI reviewer. For each change, it says "bug" or "fine". That's its **verdict**. But nobody knows yet how often it's right.
 
-        In **shadow mode**, a reviewer gives its verdicts on real changes, and nothing depends on them. Some tools have a setting for this. *Claude Approvals* (beta) tells you who still has to approve a pull request. With this line in its file, it only shows what it would decide:
+        In **shadow mode**, a reviewer gives its verdicts on real changes, and nothing depends on them. Some tools have a setting for this. *Claude Approvals* (beta) checks a pull request against your rules for who must approve it. With this line in its file, it only shows what it would decide:
 
         ```yaml
         # .claude/approvals.yml
         mode: observe
         ```
 
-        Careful: without the line, its rules count.
+        Careful: without the line, it can block merges at once.
 
         But a month of watching can also teach you nothing. At the end, the boss will ask one thing: how good is our reviewer?
       try_it: "For each plan, imagine the last day of the month. What could you tell the boss? Pick one plan, and click **Check answer**."
@@ -173,7 +173,7 @@ teaching_beats:
 
         The company looks for two kinds of bugs: missing login checks and wrong prices. No change had more than one bug.
 
-        You write the report for the boss. Then you decide where the reviewer may block a merge. Where it only comments, people decide as before. Assume that next month brings the same numbers. (They're made up.)
+        You write the report for the boss. Then you decide where the reviewer may block a merge. Elsewhere, it only watches, and people decide as before. Assume that next month brings the same numbers. (They're made up.)
       try_it: "Pick your guess and click **Run**. Read the three results. Then change one setting at a time, until all three go right."
       opener: "You have 400 saved verdicts. Which number would you show the boss first, and what could it hide?"
       starters:
@@ -187,7 +187,7 @@ teaching_beats:
       Set the bar before you count, and open the gate only for the kind of bug that reached it. A
       missing verdict stops the merge, and named people can open the gate by hand with a written
       reason. Payments and logins keep a person who didn't write the change, whatever its text
-      says, and people read a random part of the rest. A new model, new rules or bugs that got
+      says, and people read a part of the rest anyway. A new model, new rules or bugs that got
       through send the reviewer back to comments until it reaches the bar again.
     exam_traps:
       - "Reading a missing verdict as zero findings"
@@ -206,9 +206,9 @@ teaching_beats:
     learner:
       title: "Let it block where it did well"
       explain: |
-        You know **merge gating** from the last Lesson: a change can't be merged until the check has passed. But you don't have to give the reviewer a gate for everything. You can open it for one kind of bug, and the rest stays a comment.
+        You know **merge gating** from the last Lesson: a change can't be merged until the check has passed. But you don't have to give the reviewer a gate for everything. You can open it for one kind of bug. For the rest, it only comments.
 
-        Set the bar *before* you count. Otherwise, you'll find a reason why 12 of 20 is enough. The tour company had set this bar: catch at least 17 of 20 bugs, and at most 2 in 10 alarms may be false. The reviewer reached it for logins, but not for prices.
+        Set the bar *before* you count. Otherwise, you'll find a reason why 12 of 20 is enough. The tour company had set this bar: catch at least 17 of 20 bugs, and at most 2 in 10 alarms may be false. The reviewer reached it for logins. For prices, it needs better review rules first.
 
         A gate needs people too. Who must read a change, and who can stop the reviewer? That's **human oversight design**.
       try_it: "Make the three decisions below. Each time, pick one and click **Choose**. Then read what happens next."
@@ -221,7 +221,7 @@ teaching_beats:
 checked_facts:
   - id: no_findings_or_no_result_is_no_proof
     wrong_belief: "A review without findings proves that a change has no bugs, and a missing result counts as zero findings."
-    fact: "A review with no findings doesn't mean that the code is free of errors or secure, and when the line with Code Review's counts is missing, a script should treat that as no verdict and not as zero findings."
+    fact: "A review with no findings doesn't mean that the code is free of errors or secure, and when the line with Code Review's counts is missing, a script must not read that as zero findings."
     sources:
       - "claude-code/code-review#code-review"
       - "claude-code/code-review-pull-requests#read-the-result-from-a-script"
@@ -241,7 +241,7 @@ checked_facts:
       - beat_4_block_where_good
   - id: count_outcomes_not_only_comments
     wrong_belief: "An AI reviewer that agrees with people's review comments finds the bugs that matter."
-    fact: "Anthropic found review comments too subjective and inconsistent to build a test for its reviewer on, so it collected outcomes instead, such as incidents, reverts and changes that repaired an earlier change."
+    fact: "Anthropic found that review comments can be subjective and inconsistent, which makes it hard to build a test on them, so it collected outcomes instead, such as incidents, reverts and changes that repaired an earlier change."
     sources:
       - "claude-dev/our-prs-doubled-every-45-days#identifying-safe-changes-by-looking-at-outcomes"
     official_url: "https://claude.dev/blog/our-prs-doubled-every-45-days/"

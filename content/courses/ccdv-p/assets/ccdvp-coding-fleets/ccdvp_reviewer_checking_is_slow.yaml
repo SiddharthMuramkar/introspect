@@ -32,9 +32,8 @@ tutor_notes: >
   different model. Don't name the right steps before they answer.
 prompt_markdown: >-
   The tour company's agents open 90 pull requests a week. The team can read 30 of them carefully.
-  After four weeks, 240 are waiting, and some people approve without reading. An AI reviewer is
-  ready, but nobody has tested it on this code yet. Which two ideas make the queue shorter and catch
-  most bugs?
+  After four weeks, 240 are waiting. From Monday, the team can use a new AI reviewer. Which two
+  ideas make the queue shorter and catch most bugs?
 options:
   - option_id: opt_c7w3k9mt
     label: "Merge a change at once if its tests pass and an AI reviewer finds nothing in it"
@@ -49,9 +48,9 @@ server_only:
     - opt_r5h8n2xv
     - opt_y4b6q8jd
   per_option_rationales:
-    opt_c7w3k9mt: "The queue would be gone. But \"no findings\" doesn't mean \"no bugs\", and nobody knows how much this reviewer misses. The rule would also merge a payment change that no person has seen."
-    opt_r5h8n2xv: "Tests run the code, so they find a page that crashes. The reviewer reads the code, so it can find a missing login check that has no test. And a new session doesn't share the ideas of the session that wrote the change."
-    opt_y4b6q8jd: "The team has time for 30 careful reads a week. Now they go where a mistake costs most. The other changes get the tests, the AI reviewer and a short look."
+    opt_c7w3k9mt: "The queue would be gone. But \"no findings\" doesn't mean \"no bugs\", and nobody knows how much this new reviewer misses. The rule would also merge a payment change that no person has seen."
+    opt_r5h8n2xv: "A change that fails its tests goes back before a person spends time on it. Tests run the code, so they find a page that crashes. The reviewer only reads the code, but it can find a missing login check that has no test. And a new session doesn't share the ideas of the session that wrote the change."
+    opt_y4b6q8jd: "The team has time for 30 careful reads a week. Now they go where a mistake costs most, and a change that is hard to understand can get one too. The other changes get the tests, the AI reviewer and a short look."
     opt_p2f9t6zs: "It can find a typo. But it believes its own ideas, so it tends to miss its own mistakes, as you saw in the last Lesson. It can't be the only reviewer."
   explanation_summary: >-
     Each check finds other bugs. So put them in a row: the tests, then a reviewer in a new session,
