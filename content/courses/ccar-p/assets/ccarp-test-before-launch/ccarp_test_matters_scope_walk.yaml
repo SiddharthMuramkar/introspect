@@ -16,23 +16,24 @@ source_refs:
     ref_value: "anthropic-research/april-23-postmortem"
     scope_constraint: standard
 tutor_notes: >
-  Plan 1: one skill changes, so its own cases run, the boundary cases of the neighboring skills (a
-  crack looks like a scratch), and a core set of the most common requests and each safety case. The
-  full suite still runs every night and before each release. Plan 2: no test can settle a rule that
-  two experts read in two ways. The 20 agreed cases are the easy ones, and star ratings mix other
-  causes and come too late. Plan 3: a new model and new database code need the full suite, up to the
-  saved choice, against a number that was set before the run. A change to the shared system prompt
-  needs the full suite too. Anthropic's April 2026 report says that each system prompt change to
-  Claude Code now runs a broad suite. Let the Learner choose before you explain.
+  Plan 1: the instructions of one skill change, so its own cases run, the boundary cases of the
+  neighboring skills (a customer may call a crack a scratch), and a core set of the most common
+  requests and each safety case. The full suite still runs every night and before each release. Plan
+  2: two experts read the rule in two ways. Writing cases shows this, but a score can't settle it.
+  The 20 agreed cases are the easy ones, and star ratings mix other causes and come too late. Plan
+  3: a new model and new database code need the full suite, up to the saved choice, against a number
+  that was set before the run. A change to the shared system prompt needs the full suite too.
+  Anthropic's April 2026 report says that each system prompt change to Claude Code now runs a broad
+  suite. Let the Learner choose before you explain.
 stages:
   - stage_id: stage_one_skill
     beat_id: beat_1_scope_to_change
     title: "Plan 1: Friendlier words about scratches"
     prompt_markdown: >
-      Claude has a **skill** for each kind of complaint. A skill is a text with instructions that
-      Claude loads only when it needs them. The shop rewrites the skill for scratches, so that these
-      replies sound warmer. The system prompt stays the same. The full suite has 600 cases and runs
-      for three hours. Which cases should run for this change?
+      Claude has a **skill** for each kind of complaint: instructions that Claude loads only when it
+      needs them. The shop rewrites the instructions for scratches, so that these replies sound
+      warmer. The system prompt stays the same. The full suite has 600 cases and runs for three
+      hours. Which cases should run for this change?
     choices:
       - choice_id: tone_only
         label: "The 40 cases about scratches, with a check for a warm tone"
@@ -45,9 +46,10 @@ stages:
       - choice_id: touched_plus_core
         label: "The cases about scratches and similar damage, the most common complaints and the safety cases"
         consequence_markdown: >
-          120 cases run in 36 minutes, and one fails. A customer has a **crack** in a chair leg, and
-          Claude now treats it like a scratch. Someone could fall. The shop corrects the skill before
-          a customer sees it. Checking that old cases still work is called **regression testing**.
+          120 cases run in 36 minutes. The new replies sound warmer, but one case fails. A customer
+          calls a **crack** in a chair leg a "deep scratch". The old text made Claude ask about
+          cracks, and the new one doesn't. Someone could fall. The shop corrects the skill in time.
+          Checking that old cases still work is called **regression testing**.
         tradeoff_note: "Run what the change can reach, plus a **core set**: fixed cases that must work after each change."
         risk_level: low
         next_stage_id: stage_new_rule
@@ -64,9 +66,11 @@ stages:
     beat_id: beat_1_scope_to_change
     title: "Plan 2: A new rule for refunds"
     prompt_markdown: >
-      The new rule says, "Give a refund when a repair makes no sense." The shop needs cases for it.
-      Two experienced workers read 40 old complaints, and each one writes down the right choice,
-      without talking to the other. They agree on only 20. What should the shop test with?
+      From now on, a change to one skill or one tool runs the cases that it can reach, and the **core
+      set**: the most common complaints and the safety cases. Next, the shop writes a new rule, "Give
+      a refund when a repair makes no sense." Two experienced workers read 40 old complaints. Each
+      one writes down the right choice, without talking to the other. They agree on only 20. What
+      should the shop test the new rule with?
     choices:
       - choice_id: agreed_half
         label: "The 20 complaints with the same answer from both workers"
@@ -75,14 +79,15 @@ stages:
           test, and there Claude gives one customer a refund and the next one a repair for the same
           damage.
         tradeoff_note: "Without the hard cases, a green test says little."
-        risk_level: high
+        risk_level: medium
         next_stage_id: stage_model_and_code
       - choice_id: clear_rule_first
-        label: "Nothing yet. The workers first make the rule clearer and try again"
+        label: "All 40 complaints, once the two workers agree on a clearer rule"
         consequence_markdown: >
-          They write, "Give a refund when the repair costs more than half of the price." Now they
-          agree on 39 of 40. These 39 become cases, and Claude gets the clearer rule too.
-        tradeoff_note: "If two experts can't agree, the rule isn't ready, and no test can change that."
+          They write, "Give a refund when the repair costs more than half of the price." Then each one
+          judges the 40 again, and they agree on 39. These become cases, and Claude gets the clearer
+          rule too.
+        tradeoff_note: "When two experts don't agree, the rule isn't ready. More cases can't change that."
         risk_level: low
         next_stage_id: stage_model_and_code
       - choice_id: star_ratings
@@ -92,7 +97,7 @@ stages:
           a refund that the shop didn't owe. The stars mix many causes, and they arrive four weeks
           too late to stop a bad version.
         tradeoff_note: "A fair test judges Claude's own work, and it does so before the launch."
-        risk_level: medium
+        risk_level: high
         next_stage_id: stage_model_and_code
 
   - stage_id: stage_model_and_code
@@ -114,8 +119,9 @@ stages:
       - choice_id: saved_choice_and_number
         label: "All 600 cases, up to the saved choice in the database. The team sets the number to reach today"
         consequence_markdown: >
-          Claude's replies are right, but 80 saved choices are wrong: the new code mixes up two
-          fields. The score is below the number, so the release waits, and nobody has to argue.
+          93% of Claude's replies are right, but only 80% of the saved choices. The new code mixes up
+          two fields. That's far below the number that the team set, so the release waits, and nobody
+          has to argue.
         tradeoff_note: "A new model can change each reply. So can a line in the shared system prompt, and then the full suite runs too."
         risk_level: low
         next_stage_id: null
@@ -125,6 +131,6 @@ stages:
           All 120 pass. But the new model reads *each* text in its own way. A rare complaint about a
           shelf that isn't straight now gets a refund, and the database gets wrong choices. Neither
           one was in this test.
-        tradeoff_note: "The small set fits a change to one skill. This change reaches everything."
+        tradeoff_note: "The small set fits a change to one skill. This change reaches everything, and so does a new line in the shared system prompt."
         risk_level: high
         next_stage_id: null

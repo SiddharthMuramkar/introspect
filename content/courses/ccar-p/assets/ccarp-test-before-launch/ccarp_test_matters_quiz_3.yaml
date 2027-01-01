@@ -17,7 +17,7 @@ tutor_notes: >-
 prompt_markdown: >-
   For each question, a bank's assistant gets one page from the bank's own search. Its only test
   compares the fee in each reply with the agreed answer, and 97% are right. Then a customer gets
-  this example reply: "The fee is $5, and you get it back if you close the account this year."
+  this reply: "The fee is $5, and you get it back if you close the account this year."
   The fee is right. The search brought the current page, but this page says nothing about
   getting money back. Which check would have caught this?
 options:

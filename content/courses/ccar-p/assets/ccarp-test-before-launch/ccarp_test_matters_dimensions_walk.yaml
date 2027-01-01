@@ -18,27 +18,34 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+    scope_constraint: standard
 tutor_notes: >
-  Failure 1: groundedness, plus a check of the retrieved passage. The three years are right, but from
-  Claude's training. Failure 2: the 95th percentile of the time, and the cost of each completed task.
-  A problem takes four replies at half the price, so it costs twice as much. Failure 3: refusals of
-  fair questions, next to harmful replies. Refused questions are not in the accuracy of answered
-  ones. Failure 4: security, with hidden instructions and the attack success rate. This is the prompt
-  injection of Topic 2. A guard is not a test. More cases of the same kind never help when nothing
-  measures the failure. Let the Learner choose before you name the dimension.
+  Failure 1: groundedness, plus a check of the retrieved passage. The three years are right, but
+  from Claude's training. Failure 2: the 95th percentile of the time, and the cost of each completed
+  task. A problem takes four replies at half the price, so it costs twice as much. Each wrong choice
+  sees only one of the two problems. Failure 3: refusals of fair questions, next to harmful replies.
+  Refused questions are not in the accuracy of answered ones. Failure 4: security, with hidden
+  instructions and the attack success rate. This is the prompt injection of Topic 2. A guard is not
+  a test. More cases of the same kind never help when nothing measures the failure. Let the Learner
+  choose before you name the dimension.
 stages:
   - stage_id: stage_promise
     beat_id: beat_3_six_dimensions
     title: "Failure 1: A promise about moving"
     prompt_markdown: >
       For each question, the app searches the help pages and gives Claude a passage. A customer asks
-      about the guarantee and gets this example reply: "You have three years, and moving to a new
+      about the guarantee and gets this reply: "You have three years, and moving to a new
       home is covered too." Three years is right. But the passage comes from an old page. It says two
       years, and nothing about moving. The test compares only the number of years with the agreed
       answer. What else should it check?
     choices:
       - choice_id: passage_and_claims
-        label: "If the passage is the right one, and if it backs each claim in the reply"
+        label: "If the passage is up to date, and if it says everything that the reply promises"
         consequence_markdown: >
           Both checks fail, so the team learns two things. The search brings an old page, and the
           promise about moving has no source. The three years came from Claude's training. That was
@@ -52,7 +59,7 @@ stages:
           They do, and the test is green again. It reads one number in each reply. It never looks at
           the passage or at the other promises.
         tradeoff_note: "More cases don't help when nothing measures the failure."
-        risk_level: high
+        risk_level: medium
         next_stage_id: stage_slow_and_costly
       - choice_id: ask_claude
         label: "If Claude says that it's sure about its answer"
@@ -60,7 +67,7 @@ stages:
           Claude says that it's 95% sure. That is a sentence about itself, and no proof. The old page
           and the invented promise stay hidden.
         tradeoff_note: "Compare the reply with the source, not with Claude's own opinion."
-        risk_level: medium
+        risk_level: high
         next_stage_id: stage_slow_and_costly
 
   - stage_id: stage_slow_and_costly
@@ -81,21 +88,21 @@ stages:
         tradeoff_note: "Look at the slow end, and at the price of a finished job."
         risk_level: low
         next_stage_id: stage_too_careful
-      - choice_id: daily_average
-        label: "The average time for each day of the week, and the cost of each reply"
+      - choice_id: p95_and_reply
+        label: "The 95th percentile of the time, and the cost of each reply"
         consequence_markdown: >
-          Each day, the average is near 2.5 seconds, and a reply costs half as much as before. Both
-          numbers look good while customers wait and the bill grows.
-        tradeoff_note: "An average of many fast replies hides the slow ones."
-        risk_level: high
+          The 95th percentile goes from 4 to 14 seconds, so the team sees the slow replies. But a
+          reply costs half as much as before, and that looks like good news. Nobody sees that a
+          problem now takes four of them.
+        tradeoff_note: "A low price for each reply isn't a low bill."
+        risk_level: medium
         next_stage_id: stage_too_careful
-      - choice_id: slowest_and_token
-        label: "The time of the slowest reply, and the price of a thousand tokens"
+      - choice_id: average_and_solved
+        label: "The average time for each day of the week, and the cost of each solved problem"
         consequence_markdown: >
-          One reply takes 30 seconds, but that happened with the old model too. It doesn't say how
-          many people wait. And the new tokens really are cheaper. Each problem just needs more of
-          them.
-        tradeoff_note: "One reply isn't a trend, and a low price isn't a low bill."
+          A solved problem costs twice as much, so the team sees the bill coming. But each day, the
+          average is near 2.5 seconds. Nobody sees that some customers wait for 14.
+        tradeoff_note: "An average of many fast replies hides the slow ones."
         risk_level: medium
         next_stage_id: stage_too_careful
 

@@ -22,7 +22,7 @@ prompt_markdown: >-
   A museum's assistant has six skills: tickets, tours, groups, lost things, parking and the
   shop. They all share one system prompt. The team adds a short line to it: "Answer in at most
   three sentences." The model stays the same. The full test suite has 500 cases and takes two
-  hours. Which cases should run before this line goes live?
+  hours. Which cases should run right after this change?
 options:
   - option_id: opt_z7f3r8wk
     label: "The cases for tours, because their replies are long"
@@ -42,8 +42,9 @@ server_only:
     opt_q9j5b3ny: "This shows that the replies are short. It doesn't show what the short replies leave out, and that is the risk here."
   explanation_summary: >-
     The size of the change doesn't decide, its reach does. One line in the shared system prompt
-    reaches each reply of each skill, so the full suite runs. For a new text in one skill, the
-    cases of this skill, similar cases of the others and the core set would be enough.
+    reaches each reply, so the full suite runs. For a new text in one skill, its own cases,
+    similar cases of the others and the core set would be enough now, and the full suite would
+    run tonight and before the release.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"

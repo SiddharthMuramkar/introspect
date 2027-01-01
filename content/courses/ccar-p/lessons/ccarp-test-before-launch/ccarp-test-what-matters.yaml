@@ -45,6 +45,12 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "platform/ticket-routing"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
 
 out_of_scope_guardrails: []
 
@@ -88,7 +94,7 @@ teaching_beats:
         You have cases with agreed answers. All your cases together are your **test suite**. Each time you plan a change, two questions come back:
 
         - **Which cases should run?** Each case costs time and money. But if you run too few, you can miss new damage. So look at the change first. Which replies can it reach?
-        - **Is the test fair?** It should judge Claude's own work. And two experts, each on their own, should give the same right answer.
+        - **Is the test fair?** It should judge Claude's own work, and there must be a right answer to compare it with.
 
         At a furniture shop, Claude answers complaints. It decides what the customer gets: a repair, a new part or a refund. The app saves this choice in its database. This month, the shop has three plans.
       try_it: "Read each plan and pick a test for it. Click **Choose**, and read what happens in the shop."
@@ -99,13 +105,15 @@ teaching_beats:
         - "How many cases does a test suite need?"
 
   - beat_id: beat_2_pass_mark_from_cost
-    title: "Work out the pass mark from the cost of errors"
+    title: "Work out the pass mark from error cost"
     target_concept: >
       Say what a mistake costs the business, work out how many mistakes it can afford, and turn that
       into a number before the test runs: the success criterion. A release gate keeps out each
       version below it. A number that is easy to count, such as chats closed without a person, can
-      rise while the business loses money. Targets on a docs page are examples. A gate of 100% also
-      keeps out versions that are much better than today's.
+      rise while the business loses money. Targets on a docs page are examples. The cost sets the
+      number, and benchmarks or earlier tests show if a version can reach it. A gate of 100% also
+      keeps out versions that are much better than today's. The support chat page asks for 100% only
+      on narrow facts: basic product information and price quotes.
     exam_traps:
       - "Gating on a number that is easy to count but doesn't follow the cost"
       - "Taking today's level, or a target from a docs page, as the pass mark"
@@ -121,7 +129,7 @@ teaching_beats:
     learner:
       title: "Work out the pass mark"
       explain: |
-        When is a score good enough? Decide before you test, or any score can look fine. The number that a version must reach is your **success criterion**, or *pass mark*. A test that a version has to pass before it goes live is a **release gate**.
+        When is a score good enough? Decide before you test, or any score can look fine. Your **success criterion** says what you count and the number to reach: the *pass mark*. A test that a version has to pass before it goes live is a **release gate**.
 
         Where does the number come from? Ask the business:
 
@@ -139,7 +147,7 @@ teaching_beats:
         - "When does a pass mark of 100% make sense?"
 
   - beat_id: beat_3_six_dimensions
-    title: "Check all six dimensions that a green test can miss"
+    title: "Check all six dimensions a green test can miss"
     target_concept: >
       One score speaks only for what it measures. The exam guide names six dimensions: accuracy,
       groundedness, latency, cost, safety and security. Tell the look-alikes apart. Accuracy asks if
@@ -188,7 +196,8 @@ teaching_beats:
       the rare and costly ones, which need cases of their own. People who read a sample notice what
       is hard to count. A small first group with a check of live replies catches what nobody wrote
       down. An A/B test shows which version does better with real users, but it needs days or weeks
-      and enough users. Saved cases must look like real use, and new situations go into the set.
+      and enough users. After the full launch, monitoring catches new kinds of questions and failures
+      that nobody expected. Saved cases must look like real use, and new situations go into the set.
     exam_traps:
       - "Expecting a random sample of old chats to hold a rare, critical case"
       - "Giving a new version to all users at once because the saved cases passed"
@@ -208,8 +217,9 @@ teaching_beats:
 
         - **Saved cases** run before each launch. Each one has an agreed answer.
         - **People** read a sample of the replies.
-        - **A small first group**, such as 5% of the users, gets the new version before everyone else (the docs say *canary*). You check a sample of its live replies.
-        - **An A/B test:** two groups of users get two versions, often for weeks, and you compare them.
+        - **A small first group** of users gets the new version before everyone else. It's also called a *canary*.
+        - **An A/B test:** two groups of users get two versions, often for days or weeks, and you compare them.
+        - **Monitoring** goes on after the full launch. You keep watching the live chats.
 
         Each kind has its own job, and each one is blind to something. So ask about every test in a plan: what can't it see?
       try_it: "Read the two worries of the energy company. Pick the plan that covers both, and click **Check answer**."
@@ -222,7 +232,7 @@ teaching_beats:
 checked_facts:
   - id: change_decides_the_cases
     wrong_belief: "The same set of cases fits each change to the app."
-    fact: "The change decides which cases run: a skill needs its own cases and its neighbors' boundary cases, a tool needs each case that calls it, and a shared system prompt needs the full suite, which should also run nightly and before every release."
+    fact: "The change decides which cases run on top of a core set of the most common requests and every safety case: a skill needs its own cases and its neighbors' boundary cases, a tool needs each case that calls it, and a shared system prompt needs the full suite, which should also run nightly and before every release."
     sources:
       - "anthropic-articles/the-anatomy-of-effective-commerce-agents#shipping-with-a-large-organization"
     official_url: "https://claude.com/resources/articles/the-anatomy-of-effective-commerce-agents"
@@ -230,7 +240,7 @@ checked_facts:
       - beat_1_scope_to_change
   - id: docs_targets_are_examples
     wrong_belief: "The docs say which score a support chat needs before it goes live."
-    fact: "The support chat page gives general benchmarks, such as 95 percent comprehension or 70 to 80 percent of chats handled without a person, but a good success criterion is specific, measurable, achievable and relevant to your own app's purpose."
+    fact: "The support chat page gives general benchmarks, such as 95 percent comprehension or 70 to 80 percent of chats successfully handled without a person, but a good success criterion is specific, measurable, achievable and relevant to your own app's purpose."
     sources:
       - "platform/customer-support-chat#establish-success-criteria"
       - "platform/develop-tests#define-your-success-criteria"

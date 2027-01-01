@@ -31,7 +31,7 @@ options:
   - option_id: opt_j2x7m5qc
     label: "At least 95% of the notes get the right reason"
   - option_id: opt_p8h3c9gy
-    label: "At least 97% of the notes get a reason in time"
+    label: "At least 97% of the notes get a reason from the shop's list"
 server_only:
   correct_option_ids:
     - opt_t9r4z6wf
@@ -39,11 +39,11 @@ server_only:
     opt_n5v8d3kb: "That allows 30 mistakes, or $60 a month. It sounds safe, but it keeps out versions that the shop could easily pay for."
     opt_t9r4z6wf: "$600 pays for 300 mistakes at $2 each. 300 of 3,000 notes is 10%, so 90% must be right."
     opt_j2x7m5qc: "That allows 150 mistakes, or $300 a month. A version with 92% would cost $480, and the shop could pay that. The number on the docs page is an example for another app."
-    opt_p8h3c9gy: "This counts speed. A version could put each note under \"too small\" in one second and pass."
+    opt_p8h3c9gy: "A reason can be on the list and still be the wrong one. A version could put each note under \"too small\" and pass."
   explanation_summary: >-
     Start with the money: $600 divided by $2 is 300 mistakes. 300 of 3,000 is 10%, so the gate
     is 90% right reasons. A higher number sounds better, but it keeps out versions that are good
-    enough. And a gate on something else, such as speed, doesn't see the mistakes.
+    enough. And a gate on something else, such as a reason from the list, doesn't see the mistakes.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/develop-tests"

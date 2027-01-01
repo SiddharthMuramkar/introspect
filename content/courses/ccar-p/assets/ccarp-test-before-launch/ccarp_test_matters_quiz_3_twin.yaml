@@ -18,26 +18,26 @@ tutor_notes: >-
 prompt_markdown: >-
   A bus company's assistant gets one page from the company's search for each question. Its only
   test asks a person if the replies are friendly. Then a customer asks for the price of a
-  monthly ticket and gets the example reply, "It costs $49." The page that Claude got says
+  monthly ticket and gets the reply, "It costs $49." The page that Claude got says
   exactly that. But it's last year's page, and the current page says $55. Which check would have
   caught this?
 options:
   - option_id: opt_h3c7t5vw
-    label: "If the page backs each of the claims in the reply"
+    label: "If the page that Claude got supports everything in the reply"
   - option_id: opt_k9f4x8rb
-    label: "If the search brings the current page for each question"
+    label: "If the search finds the right page for each question"
   - option_id: opt_m6p2j7gz
-    label: "If 95% of the replies arrive within three seconds"
+    label: "If five people who ask the same question get the same price"
   - option_id: opt_d8w5q3ny
-    label: "If hidden instructions make Claude show secret prices"
+    label: "If people also find the replies clear"
 server_only:
   correct_option_ids:
     - opt_k9f4x8rb
   per_option_rationales:
     opt_h3c7t5vw: "It does: the page says $49, and so does the reply. Groundedness compares the reply with the page, and it doesn't ask if the page is the right one."
     opt_k9f4x8rb: "The search brought last year's page, and Claude repeated it faithfully. So the fault is in the search, and only a look at the page shows it."
-    opt_m6p2j7gz: "This measures how long people wait. A wrong price can arrive quickly."
-    opt_d8w5q3ny: "This is a security test. Nobody attacked the app here. It just got an old page."
+    opt_m6p2j7gz: "They do. The search brings the same old page each time, so all five read $49. The replies agree with each other, and all of them are wrong."
+    opt_d8w5q3ny: "A clear and friendly reply can hold an old price. People who judge only the style don't notice it."
   explanation_summary: >-
     Claude did its part: the reply says what the page says. The page was the wrong one. So check
     the search by itself: does it bring the current page? If the page had been current and
