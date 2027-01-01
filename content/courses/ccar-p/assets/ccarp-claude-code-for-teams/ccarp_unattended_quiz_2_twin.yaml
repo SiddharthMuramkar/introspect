@@ -20,7 +20,7 @@ tutor_notes: >
   mode counts, and the helper needs Bash for npm run spelling. The rule in the settings approves that
   command in advance, so dontAsk lets it through and refuses the sed command.
 prompt_markdown: >-
-  A lighthouse museum's team leaves Claude Code open in the terminal overnight. The main session runs
+  A lighthouse club's web team leaves Claude Code open in the terminal overnight. The main session runs
   in `default`. A helper reports the spelling mistakes on each page. For that, it runs
   `npm run spelling`, and a rule in the settings allows this. But last night, it also wanted to change
   a page with `sed -i`. The question waited until the morning. The helper must not change a page or

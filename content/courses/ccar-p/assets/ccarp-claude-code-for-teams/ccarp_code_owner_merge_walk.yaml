@@ -41,6 +41,7 @@ stages:
           **At 9:10, the code is only a draft.** Claude may write it alone. Nobody has said yet that
           it is good, and nobody has to. A developer can take the draft over when it is ready.
         tradeoff_note: "Without drafts from Claude you lose the speed, and you still need a person for each change."
+        risk_level: medium
         next_stage_id: stage_2_next_repair
       - choice_id: choice_0940_opened
         label: "At 9:40, when the script opened the pull request"
@@ -49,6 +50,7 @@ stages:
           run the code or asked what a second click on "Pay" does. A developer who opens it has to
           know that, and is there when a guest calls.
         tradeoff_note: "It costs a developer some reading time for each change."
+        risk_level: low
         next_stage_id: stage_2_next_repair
       - choice_id: choice_0950_reviewed
         label: "At 9:50, when Code Review found nothing"
@@ -57,6 +59,7 @@ stages:
           no errors. But the person was missing before that: the change came to the review with nobody
           who could explain it.
         tradeoff_note: "A deeper review finds more bugs. It doesn't answer the guests."
+        risk_level: high
         next_stage_id: stage_2_next_repair
       - choice_id: choice_1000_merged
         label: "At 10:00, when the pull request merged by itself"
@@ -65,6 +68,7 @@ stages:
           earlier. A person who comes in now sees the code for the first time, next to green checks,
           and the author is a script that can't answer questions.
         tradeoff_note: "A lock at the merge is worth having too, but it comes late. Step 3 of this Lesson builds it."
+        risk_level: medium
         next_stage_id: stage_2_next_repair
 
   - stage_id: stage_2_next_repair

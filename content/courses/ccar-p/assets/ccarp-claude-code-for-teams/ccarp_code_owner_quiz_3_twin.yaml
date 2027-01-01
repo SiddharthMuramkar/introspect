@@ -20,7 +20,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Here the changes are few and all of them are dangerous, and people have time left. That turns two
-  yeses on each change, wrong in the music school question, into the right answer.
+  yeses on each change, wrong in the circus school question, into the right answer.
 prompt_markdown: >-
   A clinic's team gets 6 changes a week from Claude Code. All 6 touch the code that works out how
   much medicine a patient gets. Tests and Claude's review run first. Then one of two experts reads

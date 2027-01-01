@@ -15,7 +15,7 @@ tutor_notes: >
   Let the learner name what the helper has (Read, Grep, Bash) and which mode counts (the main
   session's). Then ask which of the three tools can change a file.
 prompt_markdown: >-
-  The website of a lighthouse museum is checked at night. The main session runs in a container in
+  The website of a lighthouse club is checked at night. The main session runs in a container in
   `bypassPermissions`. It starts a helper that should report links to pages that don't exist. For
   that, the helper reads and searches the files. But this morning, a page was changed, and the log
   says that the helper did it. This is the top of its file. Which change keeps the helper from

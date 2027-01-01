@@ -1,3 +1,6 @@
+29ddd1f5043786d098b5c14c9411025597220914d2a51dff6e7d97bb82df25da  content/courses/ccar-p/lessons/ccarp-claude-code-for-teams/ccarp-keep-code-owned.yaml
+574f4b6bd32a36f09e33276e8083d717a436b032533a4e199a3368237e9267b1  content/courses/ccar-p/lessons/ccarp-claude-code-for-teams/ccarp-package-and-lock-claude-code.yaml
+336ce2a9022777e1d94de3409b7ffa24dfb9b5ac81622e9eccf2228cd0d08eff  content/courses/ccar-p/lessons/ccarp-claude-code-for-teams/ccarp-run-with-nobody-watching.yaml
 d4a63102862e5fe6e707e2975234decd86cfb0420d61e6883ced4a420d53bd31  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml

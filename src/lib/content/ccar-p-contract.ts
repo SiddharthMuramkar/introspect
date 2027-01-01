@@ -996,7 +996,9 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
           'How do I require approval from one person other than the authors of a pull request?',
         category: 'ccarp_claude_code_for_teams',
         expectedDocSlugs: ['claude-code/approvals-github-rules'],
-        expectedSectionKeys: ['claude-code/approvals-github-rules#merges-without-human-review'],
+        expectedSectionKeys: [
+          'claude-code/approvals-github-rules#ask-for-a-person-who-isnt-an-author',
+        ],
         expectedTerm: '!pr/authors',
         taskStatements: ['ccarp-accountability-for-ai-generated-code'],
       },
@@ -1015,7 +1017,8 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         query: 'Who is responsible for reviewing proposed code and commands for safety?',
         category: 'ccarp_claude_code_for_teams',
         expectedDocSlugs: ['claude-code/security'],
-        expectedSectionKeys: ['claude-code/security#user-responsibility'],
+        // The page's short "User responsibility" part is stored with the section before it.
+        expectedSectionKeys: ['claude-code/security#built-in-protections'],
         expectedTerm: 'responsible',
         taskStatements: ['ccarp-accountability-for-ai-generated-code'],
       },

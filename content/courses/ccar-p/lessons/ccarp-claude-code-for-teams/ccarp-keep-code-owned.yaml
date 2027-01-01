@@ -213,7 +213,7 @@ checked_facts:
       - beat_2_check_or_owner
   - id: one_approval_can_miss_a_second_person
     wrong_belief: "A branch rule that requires one approval makes sure that a second person has looked."
-    fact: "GitHub can count Claude's approving review as the one required approval, and in Claude Approvals the author can count as the one person without approving, so require a person who isn't an author, ask for a new approval after a push, and keep Claude's GitHub app off the bypass list."
+    fact: "GitHub can count Claude's approving review as the one required approval, and in Claude Approvals the author can count as the one person, so require a person who isn't an author, ask for a new approval after a push, and keep Claude's GitHub app off the bypass list."
     sources:
       - "claude-code/approvals-github-rules#merges-without-human-review"
       - "claude-code/approvals-github-rules#ask-for-a-person-who-isnt-an-author"
