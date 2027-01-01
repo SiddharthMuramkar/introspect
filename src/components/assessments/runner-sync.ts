@@ -8,6 +8,7 @@ import {
 } from '@/lib/assessments/multi-response';
 import {
   getEntryServerAnswerMs,
+  getEntryUncertainAnswerFirstSentAtMs,
   getEntryUncertainAnswerSentAtMs,
   isEntryAnswerConfirmed,
   isEntryFlagConfirmed,
@@ -15,6 +16,7 @@ import {
   readAttemptOfflineBuffer,
   setAttemptOfflineUncertainAnswer,
   writeAttemptOfflineEntry,
+  type AttemptLocalState,
   type AttemptOfflineBuffer,
   type AttemptOfflineEntry,
 } from '@/lib/assessments/offline-buffer';
@@ -26,8 +28,66 @@ import type {
 
 export type LocalResponseMap = Record<number, AttemptResponseStateDTO>;
 
+/** Reads the `serverNow` of a page or reply, or `null` when it is missing or malformed. */
+export function parseServerNowMs(serverNow: string | null | undefined): number | null {
+  const serverNowMs = serverNow ? Date.parse(serverNow) : NaN;
+  return Number.isFinite(serverNowMs) ? serverNowMs : null;
+}
+
+type SavedServerClock = Pick<AttemptLocalState, 'serverOffsetMs' | 'serverNowMs'>;
+
 /**
- * Per question, the click time of the newest answer sent without a settled outcome.
+ * True when the server sent this page after everything else this device has seen from it. Its
+ * clock is then right even if the device clock was changed since. A page restored from cache is
+ * never newer, and state saved before `serverNowMs` existed cannot tell.
+ */
+export function isPageNewerThanSavedClock(
+  pageServerNow: string | null | undefined,
+  saved: SavedServerClock
+): boolean {
+  const pageServerNowMs = parseServerNowMs(pageServerNow);
+  return (
+    pageServerNowMs !== null && saved.serverNowMs !== null && pageServerNowMs > saved.serverNowMs
+  );
+}
+
+/**
+ * Picks the clock offset a page starts with: its own when the page is fresh, else the one saved
+ * on this device. A page's clock reading can only be too old, never too new, so a saved offset
+ * below the page's own is wrong.
+ */
+export function resolveStartOffsetMs(
+  pageOffsetMs: number,
+  pageServerNow: string | null | undefined,
+  saved: SavedServerClock | null
+): number {
+  if (!saved || saved.serverOffsetMs === null) return pageOffsetMs;
+  if (parseServerNowMs(pageServerNow) === null) return saved.serverOffsetMs;
+  if (isPageNewerThanSavedClock(pageServerNow, saved)) return pageOffsetMs;
+  return Math.max(pageOffsetMs, saved.serverOffsetMs);
+}
+
+/**
+ * Corrects `offsetMs`, the estimated server clock minus the device clock, with one reply.
+ *
+ * The server read its clock at some moment between sending and receiving, so a reply only
+ * proves that the offset lies between two bounds. An estimate within them stays: a slow
+ * reply proves little and must not replace a better estimate. Outside them (a page restored
+ * from cache, or a device clock that was changed) it moves to the nearest bound.
+ */
+export function adjustServerOffsetMs(
+  offsetMs: number,
+  serverNow: string | null | undefined,
+  sentAtMs: number,
+  receivedAtMs: number = Date.now()
+): number {
+  const serverNowMs = parseServerNowMs(serverNow);
+  if (serverNowMs === null) return offsetMs;
+  return Math.max(serverNowMs - receivedAtMs, Math.min(offsetMs, serverNowMs - sentAtMs));
+}
+
+/**
+ * Per question, the click times of the oldest and newest answer sent without a settled outcome.
  *
  * A save whose reply is lost may or may not have reached the server. Saves are ordered by
  * click time there, so the question is settled only once the server reports an answer at
@@ -35,9 +95,17 @@ export type LocalResponseMap = Record<number, AttemptResponseStateDTO>;
  * confirmed answer still has an unsaved change. Mirrored in the offline buffer so it
  * survives a reload; this copy covers browsers that block device storage.
  */
-export type UncertainAnswerSaves = Map<number, number>;
+export type UncertainAnswerSaves = Map<number, UncertainAnswerSave>;
 
-/** Call right before sending an answer, so even a reload mid-request remembers it. */
+interface UncertainAnswerSave {
+  firstAtMs: number;
+  lastAtMs: number;
+}
+
+/**
+ * Call right before sending an answer, so even a reload mid-request remembers it. Nothing leaves
+ * an offline device, so the outcome of such a try is known: it was not saved.
+ */
 export function trackSentAnswer(
   uncertainSaves: UncertainAnswerSaves,
   learnerId: string,
@@ -45,24 +113,30 @@ export function trackSentAnswer(
   itemPosition: number,
   sentAtMs: number
 ): void {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
-  const newest = Math.max(
-    sentAtMs,
-    getUncertainAnswerSentAtMs(uncertainSaves, itemPosition, buffered) ?? sentAtMs
-  );
-  uncertainSaves.set(itemPosition, newest);
-  setAttemptOfflineUncertainAnswer(learnerId, attemptId, itemPosition, newest);
+  const known = getUncertainAnswerSave(uncertainSaves, itemPosition, buffered);
+  const sent = {
+    firstAtMs: Math.min(sentAtMs, known?.firstAtMs ?? sentAtMs),
+    lastAtMs: Math.max(sentAtMs, known?.lastAtMs ?? sentAtMs),
+  };
+  uncertainSaves.set(itemPosition, sent);
+  setAttemptOfflineUncertainAnswer(learnerId, attemptId, itemPosition, sent);
 }
 
-function getUncertainAnswerSentAtMs(
+function getUncertainAnswerSave(
   uncertainSaves: UncertainAnswerSaves | undefined,
   itemPosition: number,
   buffered: AttemptOfflineEntry | undefined
-): number | null {
+): UncertainAnswerSave | null {
   const inTab = uncertainSaves?.get(itemPosition) ?? null;
-  const onDevice = getEntryUncertainAnswerSentAtMs(buffered);
-  if (inTab === null || onDevice === null) return inTab ?? onDevice;
-  return Math.max(inTab, onDevice);
+  const firstAtMs = getEntryUncertainAnswerFirstSentAtMs(buffered);
+  const lastAtMs = getEntryUncertainAnswerSentAtMs(buffered);
+  if (firstAtMs === null || lastAtMs === null) return inTab;
+  return {
+    firstAtMs: Math.min(firstAtMs, inTab?.firstAtMs ?? firstAtMs),
+    lastAtMs: Math.max(lastAtMs, inTab?.lastAtMs ?? lastAtMs),
+  };
 }
 
 /** True while the server may hold an answer other than the last one it confirmed. */
@@ -71,7 +145,17 @@ export function hasUncertainAnswerSave(
   itemPosition: number,
   buffered?: AttemptOfflineEntry
 ): boolean {
-  return getUncertainAnswerSentAtMs(uncertainSaves, itemPosition, buffered) !== null;
+  return getUncertainAnswerSave(uncertainSaves, itemPosition, buffered) !== null;
+}
+
+/** True while the server may hold an answer clicked before the one from `answerMs`. */
+export function mayHoldEarlierAnswer(
+  uncertainSaves: UncertainAnswerSaves,
+  itemPosition: number,
+  answerMs: number | null | undefined
+): boolean {
+  const sent = uncertainSaves.get(itemPosition);
+  return sent !== undefined && typeof answerMs === 'number' && sent.firstAtMs < answerMs;
 }
 
 /**
@@ -86,9 +170,9 @@ function settleSentAnswers(
   buffered: AttemptOfflineEntry | undefined,
   serverAnswerMs: number | null
 ): boolean {
-  const sentAtMs = getUncertainAnswerSentAtMs(uncertainSaves, itemPosition, buffered);
-  if (sentAtMs === null) return true;
-  if (serverAnswerMs === null || serverAnswerMs < sentAtMs) return false;
+  const sent = getUncertainAnswerSave(uncertainSaves, itemPosition, buffered);
+  if (sent === null) return true;
+  if (serverAnswerMs === null || serverAnswerMs < sent.lastAtMs) return false;
   uncertainSaves?.delete(itemPosition);
   setAttemptOfflineUncertainAnswer(learnerId, attemptId, itemPosition, null);
   return true;
@@ -567,15 +651,15 @@ export function mergeStorageBufferIntoResponses(
     const entryFlagConfirmed = isEntryFlagConfirmed(entry);
 
     // Another tab shares its sent answers, and settles this tab's once it confirms a newer one.
-    const sentAtMs = getUncertainAnswerSentAtMs(uncertainSaves, pos, entry);
+    const sent = getUncertainAnswerSave(uncertainSaves, pos, entry);
     const settledByOtherTab =
-      sentAtMs === null ||
+      sent === null ||
       (entryAnsConfirmed &&
         getEntryUncertainAnswerSentAtMs(entry) === null &&
         entryAnsTs !== null &&
-        entryAnsTs >= sentAtMs);
+        entryAnsTs >= sent.lastAtMs);
     if (settledByOtherTab) uncertainSaves?.delete(pos);
-    else uncertainSaves?.set(pos, sentAtMs);
+    else uncertainSaves?.set(pos, sent);
 
     if (
       entryAnsTs !== null &&
@@ -1051,8 +1135,8 @@ export function hydrateResponsesFromDeviceBuffer(
       }
     }
 
-    const sentAtMs = getUncertainAnswerSentAtMs(uncertainSaves, pos, buffered);
-    if (sentAtMs !== null) uncertainSaves?.set(pos, sentAtMs);
+    const sent = getUncertainAnswerSave(uncertainSaves, pos, buffered);
+    if (sent !== null) uncertainSaves?.set(pos, sent);
 
     const current = prev[pos] ?? item.response;
     const currentRev = current?.sequenceRev ?? 0;
@@ -1067,7 +1151,7 @@ export function hydrateResponsesFromDeviceBuffer(
 
     if (!useTs) {
       const hasAnswerDiff =
-        sentAtMs !== null || !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
+        sent !== null || !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
       if (
         buffered.sequenceRev > currentRev ||
         (buffered.sequenceRev === currentRev &&
@@ -1117,7 +1201,7 @@ export function hydrateResponsesFromDeviceBuffer(
       itemChanged = true;
     }
     const hasAnswerDiff =
-      sentAtMs !== null || !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
+      sent !== null || !sameAnswer(bufSel, serverConfirmedOptionIds[pos]);
     if (
       !bufAnsConfirmed &&
       hasAnswerDiff &&

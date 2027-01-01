@@ -11,6 +11,7 @@ import {
   getAttemptBufferStorageKey,
   getUnconfirmedAnswerOfflineEntries,
   getUnconfirmedFlagOfflineEntries,
+  isEntryAnswerConfirmed,
   readAttemptLocalState,
   readAttemptOfflineBuffer,
   writeAttemptLocalState,
@@ -59,6 +60,7 @@ import styles from './assessment-runner.module.css';
 import { AttemptAbandonDialog } from './AttemptAbandonDialog';
 import { PlainMarkdown } from './PlainMarkdown';
 import {
+  adjustServerOffsetMs,
   buildSaveResponseRequestBody,
   clearReviewHashIfDirect,
   hasPushedQuestionEntryBeforeReview,
@@ -68,10 +70,12 @@ import {
   isReviewHistoryActive,
   mergeServerItemsIntoResponses,
   mergeStorageBufferIntoResponses,
+  parseServerNowMs,
   pushReviewHistoryEntry,
   reconcileSavedResponse,
   resolveBaseResponseForMutation,
   resolveLastTouchedItemPosition,
+  resolveStartOffsetMs,
   trackSentAnswer,
   type LocalResponseMap,
   type ServerAnswerTimes,
@@ -246,6 +250,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   );
   const uncertainAnswerSavesRef = useRef<UncertainAnswerSaves>(new Map());
   const serverAnswerTimesRef = useRef<ServerAnswerTimes>(new Map());
+  const pageServerNowRef = useRef<string | undefined>(initialAttempt.serverNow);
   const serverOffsetMsRef = useRef<number>(
     initialAttempt.serverNow && Number.isFinite(Date.parse(initialAttempt.serverNow))
       ? Date.parse(initialAttempt.serverNow) - Date.now()
@@ -356,6 +361,18 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     lastClickServerMsRef.current = next;
     return next;
   }, []);
+
+  // Saved on this device too, so a page restored from cache starts from the best known clock.
+  const syncServerClock = useCallback(
+    (serverNow: string | undefined, sentAtMs: number) => {
+      const serverNowMs = parseServerNowMs(serverNow);
+      if (serverNowMs === null) return;
+      const offsetMs = adjustServerOffsetMs(serverOffsetMsRef.current, serverNow, sentAtMs);
+      serverOffsetMsRef.current = offsetMs;
+      writeAttemptLocalState(learnerId, attemptId, { serverOffsetMs: offsetMs, serverNowMs });
+    },
+    [attemptId, learnerId]
+  );
 
   const clearRetryForKey = useCallback((key: string) => {
     const existing = retryTimersRef.current.get(key);
@@ -526,6 +543,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       };
 
       try {
+        const sentAtMs = Date.now();
         const res = await fetchWithTimeout(
           `/api/attempts/${encodeURIComponent(attemptId)}`,
           {
@@ -551,9 +569,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         const fresh = (await res.json()) as ActiveAttemptDetailDTO;
         if (!isMountedRef.current || signal?.aborted || redirectedRef.current) return;
 
-        if (fresh.serverNow && Number.isFinite(Date.parse(fresh.serverNow))) {
-          serverOffsetMsRef.current = Date.parse(fresh.serverNow) - Date.now();
-        }
+        syncServerClock(fresh.serverNow, sentAtMs);
 
         if (fresh.status === 'submitted' || fresh.status === 'expired') {
           if (redirectOnEnded || submitNoReplyPollingRef.current) {
@@ -631,6 +647,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       replaceOutOfAttempt,
       resultsPath,
       sendUnsavedAnswers,
+      syncServerClock,
     ]
   );
 
@@ -691,6 +708,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
             );
           }
 
+          const sentAtMs = Date.now();
           const res = await fetchWithTimeout(
             `/api/attempts/${encodeURIComponent(attemptId)}/responses/${itemPosition}`,
             {
@@ -759,9 +777,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           const saved = (await res.json()) as SaveResponseResultDTO;
           if (!isMountedRef.current || redirectedRef.current) return false;
 
-          if (saved.serverNow && Number.isFinite(Date.parse(saved.serverNow))) {
-            serverOffsetMsRef.current = Date.parse(saved.serverNow) - Date.now();
-          }
+          syncServerClock(saved.serverNow, sentAtMs);
 
           const reconciled = reconcileSavedResponse({
             learnerId,
@@ -857,6 +873,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       learnerId,
       scheduleRetryForKey,
       syncAttemptWithServer,
+      syncServerClock,
     ]
   );
 
@@ -1014,7 +1031,16 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
     const savedState = readAttemptLocalState(learnerId, attemptId);
     const reviewHashActive = isReviewHistoryActive();
-    if (savedState) {
+    serverOffsetMsRef.current = resolveStartOffsetMs(
+      serverOffsetMsRef.current,
+      pageServerNowRef.current,
+      savedState
+    );
+    writeAttemptLocalState(learnerId, attemptId, {
+      serverOffsetMs: serverOffsetMsRef.current,
+      serverNowMs: parseServerNowMs(pageServerNowRef.current),
+    });
+    if (savedState && savedState.currentPosition !== null) {
       hasLocalPositionRef.current = true;
       const clampedPos = Math.max(
         0,
@@ -1486,7 +1512,10 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         [itemPosition]: updated,
       };
 
-      const answerStillConfirmed = !pendingAnswerPositionsRef.current.includes(itemPosition);
+      // Another tab may hold this answer as unsaved without it being pending here.
+      const answerStillConfirmed =
+        !pendingAnswerPositionsRef.current.includes(itemPosition) &&
+        (buffered === undefined || isEntryAnswerConfirmed(buffered));
       writeAttemptOfflineEntry(learnerId, attemptId, {
         itemPosition,
         selectedOptionId: baseSelection?.[0] ?? null,
@@ -1769,6 +1798,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     setReviewLoading(true);
 
     try {
+      const sentAtMs = Date.now();
       const res = await fetchWithTimeout(
         `/api/attempts/${encodeURIComponent(attemptId)}`,
         {
@@ -1788,9 +1818,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         if (!isMountedRef.current || redirectedRef.current || reviewFetchTokenRef.current !== token) {
           return;
         }
-        if (fresh.serverNow && Number.isFinite(Date.parse(fresh.serverNow))) {
-          serverOffsetMsRef.current = Date.parse(fresh.serverNow) - Date.now();
-        }
+        syncServerClock(fresh.serverNow, sentAtMs);
         if (fresh.status === 'submitted' || fresh.status === 'expired') {
           markEndedElsewhere('submitted', fresh.resultsUrl || resultsPath);
           return;
@@ -1853,6 +1881,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     resultsPath,
     reviewLoading,
     sendUnsavedAnswers,
+    syncServerClock,
   ]);
 
   const closeReviewToQuestion = useCallback(
@@ -2056,9 +2085,10 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     }
   }, [abandonDialogOpen, endedElsewhere, sessionExpired, visualSaveStatus]);
 
-  const blockedSubmitCopy = useMemo(() => {
+  const buildBlockedSubmitCopy = () => {
     const blankNumbers: number[] = [];
     const earlierNumbers: number[] = [];
+    const unsureNumbers: number[] = [];
     for (const pos of pendingAnswerPositions) {
       const resp = responses[pos];
       const localSelection = normalizeSelectedOptionIds(
@@ -2075,10 +2105,14 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         blankNumbers.push(pos + 1);
       } else if (diffKind === 'earlier') {
         earlierNumbers.push(pos + 1);
+      } else if (diffKind === 'unsure') {
+        unsureNumbers.push(pos + 1);
       }
     }
-    return formatBlockedSubmitBody(blankNumbers, earlierNumbers);
-  }, [pendingAnswerPositions, responses]);
+    return formatBlockedSubmitBody(blankNumbers, earlierNumbers, unsureNumbers);
+  };
+  // Not memoized: refs hold whether a save got its reply.
+  const blockedSubmitCopy = showBlockedSubmitBox ? buildBlockedSubmitCopy() : '';
 
   const isEndedElsewhere = endedElsewhere !== null;
   const isInteractionDisabled = isVerifying || isEndedElsewhere;

@@ -654,7 +654,7 @@ test.describe('Ticket #150 — Save every test answer, even on a bad connection'
       const submitBtn = page.getByTestId('confirm-submit-button');
       await expect(guard).toBeVisible();
       await expect(guard).toContainText(
-        "Questions 4 and 9 aren't saved yet. If you submit now, they count as blank."
+        'Questions 4 and 9 may not be saved yet. If you submit now, they may count as blank, or your earlier answers may count.'
       );
 
       // Give smooth/nearest scroll a frame to settle
