@@ -15,15 +15,18 @@ tutor_notes: >
   Ask which of the three numbers has reached its limit, and which work of the app makes it so
   high. Then ask which work can wait.
 prompt_markdown: >-
-  A travel agency's app answers questions in a live chat. It also writes long travel plans,
-  which customers get by e-mail on the next day. Every Monday at 10 a.m., the chat gets 429
-  errors. These are the numbers for that minute. Which change solves the problem?
+  A travel agency's app answers questions in a live chat. Each request holds the same travel guide.
+  The app also writes long travel plans, which customers get by e-mail on the next day. Every Monday
+  at 10 a.m., the chat gets 429 errors. These are the numbers for that minute. Which change solves
+  the problem?
 code_language: text
 code_snippet: |
   Per minute               Used       Limit
   Requests                  300       4,000
   Input, not cached     200,000   2,000,000
   Output                400,000     400,000
+   - travel plans       360,000
+   - chat                40,000
 options:
   - option_id: opt_c6m2v9x4
     label: "Send the questions of several customers in one request"
@@ -44,8 +47,8 @@ server_only:
       The cache makes the counted input smaller. But input is at 200,000 of 2,000,000, and the
       cache doesn't touch the text that Claude writes.
     opt_r9b4h7q2: >
-      Output is full, and long plans are what fills it. They can wait until the next day, and a
-      batch has limits of its own. So the chat gets its output back.
+      Output is full, and the plans take 360,000 of its 400,000 tokens. They can wait until the next
+      day, and a batch has limits of its own. So the chat gets its output back.
     opt_z5f3p8d6: >
       The random wait gets some answers through, but later. Next Monday at 10 a.m., the plans
       and the chat fill the same limit.

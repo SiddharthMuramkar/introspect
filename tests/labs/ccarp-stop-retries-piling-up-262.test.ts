@@ -105,7 +105,7 @@ describe("ccarp_retries_ease_limit_lab: 2 × 2 × 3 = 12 combinations (#262)", (
             [/^No 429/, /^One limit is full/, /^Two limits are full/][over]
           );
           expect(line, label).toMatch(
-            [/^Both limits have room/, /^One limit is too low/, /^Both limits are too low/][over]
+            [/^Both limits have room/, /^One limit is full/, /^Both limits are full/][over]
           );
 
           // Twice the limits come after five days, which is too late for tomorrow.

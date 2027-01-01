@@ -10,6 +10,9 @@ source_refs:
     ref_value: "platform/errors"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/managed-agents-webhooks"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -67,9 +70,10 @@ stages:
     beat_id: beat_3_retry_in_one_layer
     title: "Decision 2: 500 Calls in the Same Second"
     prompt_markdown: >
-      At midnight, 500 workers start together, and nearly all get a 429. Each worker waits 2 seconds,
-      then 4, then 8. The log shows nearly 500 calls in second 2, and two more high waves in seconds 6
-      and 14. Between them, it's quiet. What should the newspaper change?
+      At midnight, 500 workers start together, and nearly all get a 429 without a `retry-after`
+      header. Each worker waits 2 seconds, then 4, then 8. The log shows nearly 500 calls in second
+      2, and two more high waves in seconds 6 and 14. Between them, it's quiet. What should the
+      newspaper change?
     context_note: "Only one layer retries now, and it stops after a few tries."
     choices:
       - choice_id: double_waits
@@ -110,7 +114,7 @@ stages:
       - choice_id: api_setting
         label: "Turn on the API's own fallback setting, and keep calling."
         consequence_markdown: >
-          That setting runs only after a refusal, so when Claude declines to answer. A 529 comes back to
+          That setting runs only after a refusal, so when a safety check says no. A 529 comes back to
           your code as before. **All 2,000 articles use up their tries, and no summary appears.**
         tradeoff_note: "The setting is useful for refusals. For an overload, your own code has to change the model."
         risk_level: high
@@ -127,7 +131,7 @@ stages:
       - choice_id: no_limit
         label: "Take away the limit of 5 tries, so that no article gets lost."
         consequence_markdown: >
-          No article gets lost, but none gets a summary either. **For ten minutes, all workers keep
+          No article gets lost, but for ten minutes, none gets a summary either. **All workers keep
           calling a model that is too busy.** New articles wait behind the old ones, and readers see
           nothing.
         tradeoff_note: "Without a limit, a short problem can fill the queue for hours."

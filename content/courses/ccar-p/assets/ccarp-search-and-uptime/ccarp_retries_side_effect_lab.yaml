@@ -24,17 +24,18 @@ tutor_notes: >
   Round 2 is the trick: a rule in the system prompt changes nothing, because the wrapper repeats the
   call and Claude never sees the timeout. Round 3 (to A) has two solutions. To reconcile has three
   outcomes: done (use the result), surely never ran (retry with a limit), unknown or still running
-  (stop and tell a person). A lookup that finds nothing isn't proof. Don't name the deciding
-  sentence, the fact to switch or an order of the checks before the learner has tried. Anthropic's
-  endpoint that starts a Claude Code routine is a real example of a server without a key: a caller
-  that retries gets several sessions. `idempotentHint` describes a tool and enforces nothing.
+  (stop and tell a person). A status such as "refused" proves that it never ran. A lookup that finds
+  nothing proves nothing. Don't name the deciding sentence, the fact to switch or an order of the
+  checks before the learner has tried. Anthropic's endpoint that starts a Claude Code routine is a
+  real example of a server without a key: a caller that retries gets several sessions.
+  `idempotentHint` describes a tool and enforces nothing.
 lab:
   form: change_a_fact
   first_task: "B is the best answer now. Click the sentence that makes B safe."
   sentences:
     - id: case_line
-      text: "An agent works for a car workshop. Its wrapper repeats failed calls by itself and sends the saved key each time."
-      reply: "The wrapper does its part: it saves one key and sends it again. But that alone doesn't show what happens on the other side."
+      text: "An agent works for a car workshop. Its wrapper repeats failed calls by itself. It saved one key and sent it with the first call."
+      reply: "The wrapper does its part: it saved the key, so it can send the same one again. But that alone doesn't show what happens on the other side."
     - id: got_429
       text: "The call went out, and then it timed out."
       other: "The parts system refused the call with a 429, before it did anything."
@@ -47,17 +48,17 @@ lab:
       text: "The parts system stores each key with its first result. If the key comes again, it returns that result."
       other: "The parts system ignores keys."
       decides: true
-      reply: "Yes. Whatever happened to the first call, the same key can't reserve a second set. You get the first result, or the work is done now, once."
+      reply: "Yes. If the first call worked, the same key brings back its result and reserves nothing new. If it never arrived, the work is done now, once."
     - id: prompt_check_added
       text: "The system prompt says nothing about double reservations."
       other: "The system prompt tells Claude to look for an existing reservation first."
       reply: "A missing rule can't make anything safe. Look for the sentence about the other side."
   answers:
     - id: retry_as_is
-      text: "Send the same call again, up to the limit on tries"
+      text: "Send the call again. It needs no key, only a limit on tries"
       fits: "The call never ran, or it only reads. One of the two is enough."
     - id: same_key
-      text: "Send the call again with the same saved key"
+      text: "Send the call again, but only with the same saved key"
       fits: "The call changes something and may have run, and the server stores each key with its result."
     - id: reconcile
       text: "First find out what happened to the first call"
@@ -65,10 +66,10 @@ lab:
   results:
     - when: { got_429: other, read_only: start }
       best: retry_as_is
-      why: "The 429 came before the parts system did anything, so there is nothing to do twice. Wait as long as the response says, and stop after a few tries. A is best, with or without a key."
+      why: "The 429 came before the parts system did anything, so there is nothing to do twice. Wait as long as the response says, and stop after a few tries. A is best, because a key adds nothing here."
     - when: { got_429: start, read_only: other }
       best: retry_as_is
-      why: "The call may have run, but it only reads. Reading the stock twice changes nothing. A is best, with or without a key."
+      why: "The call may have run, but it only reads. Reading the stock twice changes nothing. A is best, because a key adds nothing here."
     - when: { got_429: other, read_only: other }
       best: retry_as_is
       why: "The call never ran, and it only reads. Each of these facts is enough for A."
@@ -80,16 +81,16 @@ lab:
       why: "The stored key makes the second call safe. The rule in the prompt adds nothing here: the wrapper repeats the call before Claude hears about the timeout."
     - when: { got_429: start, read_only: start, server_stores_key: other, prompt_check_added: start }
       best: reconcile
-      why: "The wrapper has to find out more. Is the first call done? Use its result. Did it surely never run? Call again, with a limit. Is it unknown or still running? Stop and tell a person. If a search finds no reservation, that isn't proof: the first call can still finish."
+      why: "The wrapper has to find out more. Is the first call done? Use its result. Did it surely never run? Call again, with a limit. Is it unknown or still running? Stop and tell a person. A status like \"refused\" would prove that it never ran. If a search finds no reservation, that isn't proof: the first call can still finish."
     - when: { got_429: start, read_only: start, server_stores_key: other, prompt_check_added: other }
       best: reconcile
-      why: "The rule is for Claude, but the wrapper repeats the call. So the wrapper has to check. Done? Use the result. Surely never ran? Call again, with a limit. Unknown or still running? Stop and tell a person. An empty search isn't proof: the first call can still finish."
+      why: "The rule is for Claude, but the wrapper repeats the call. So the wrapper has to check. Done? Use the result. Surely never ran? Call again, with a limit. Unknown or still running? Stop and tell a person. A status like \"refused\" would prove that it never ran. An empty search isn't proof: the first call can still finish."
   rounds:
     - type: switch
       task: "Change one fact so that C becomes the best answer."
       target: reconcile
       replies:
-        got_429: "Now the call never ran, so it can go out again as it is. A becomes the best answer."
+        got_429: "Now the call never ran, so nothing can happen twice, and it needs no key. A becomes the best answer."
         read_only: "Now the call only reads, and reading twice changes nothing. A becomes the best answer."
         server_stores_key: "The key arrives, but nobody stores it. A second call can reserve 4 more discs, so C is best. Is the first call done? Use its result. Did it surely never run? Call again, with a limit. Is it unknown or still running? Stop and tell a person."
         prompt_check_added: "The parts system still returns the first result for the same key. B stays the best answer."

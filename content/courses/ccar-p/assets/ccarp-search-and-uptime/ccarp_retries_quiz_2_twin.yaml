@@ -17,11 +17,13 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The deciding fact has changed: the number of calls for each bus is fine now, but all buses
-  call in the same seconds. Ask what the 600 buses have in common.
+  call in the same seconds. Each loop obeys `retry-after`, and that alone doesn't help. Ask what the
+  600 buses have in common.
 prompt_markdown: >-
-  At 7 a.m., the computers in 600 buses ask Claude for traffic tips. Nearly all get a 429. Each
-  bus makes 4 calls at most, as planned, and waits 2, 4 and 8 seconds between them. The log
-  shows four short waves of calls, and nothing in between. Which change breaks up the waves?
+  At 7 a.m., the computers in 600 buses ask Claude for traffic tips. Each one uses the SDK inside a
+  loop of its own. Nearly all get a 429 with `retry-after: 20`, and every loop waits exactly 20
+  seconds. The log shows 4 calls at most for each bus, as planned. But the calls come in short
+  waves, 20 seconds apart. Which change breaks up the later waves?
 options:
   - option_id: opt_v3c9t7k2
     label: "Make each wait of the loop twice as long"
@@ -36,11 +38,11 @@ server_only:
     - opt_m8x5d4w6
   per_option_rationales:
     opt_v3c9t7k2: >
-      The waves then come later. They are as high as before, because all buses still wait for
-      the same time.
+      The waves then come later. But all buses still wait for the same time, so they still come back
+      together.
     opt_m8x5d4w6: >
-      Now every bus comes back at its own moment, so the calls spread out and more of them get
-      through. This random time is called jitter.
+      Now every bus comes back at its own moment, and never before the 20 seconds are over. The
+      calls spread out, and more of them get through. This random time is called jitter.
     opt_b6q2j9r4: >
       All buses reach their last try in the same second. So the other model gets a wave, too.
     opt_h7n3f8p5: >

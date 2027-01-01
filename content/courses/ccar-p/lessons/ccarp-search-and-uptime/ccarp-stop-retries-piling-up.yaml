@@ -20,6 +20,9 @@ core_source_refs:
     ref_value: "platform/rate-limits"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/errors"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -73,7 +76,8 @@ teaching_beats:
       - "Treating every 429 as an error that clears after a short wait"
     check_goal: >
       Learner reads one app's log with four columns and a 429, and names the one limit that is full.
-      The other options are a limit with plenty of room, a ramp limit and the monthly spend cap.
+      The other options are the same limit with the cached text added, a ramp limit and the monthly
+      spend cap.
     asset_ids:
       - ccarp_retries_which_limit
     pinned_source_refs:
@@ -92,7 +96,7 @@ teaching_beats:
         A 429 can also come from a **ramp limit**: your use grew too fast. Then the error code is `ramp_limit_exceeded`.
 
         And you know the monthly spend cap (`enforced_spend_limit_reached`, no `retry-after`). In Architect – Foundations, a 429 was an error that clears soon. This one doesn't: every retry fails until somebody raises the cap or a new month begins.
-      try_it: "Read the log of the recipe app. Pick the limit that is full. Then click **Check answer**."
+      try_it: "Read the log of the recipe app. Pick the reason for the errors. Then click **Check answer**."
       opener: "Read the log of the recipe app from top to bottom. What is different in the minute when the errors begin?"
       starters:
         - "Where can I see these numbers for my own app?"
@@ -125,7 +129,7 @@ teaching_beats:
         - **The chat** sends 100 requests per minute at 9 a.m. Each one holds the same manual (5,000 tokens) and about 1,000 new tokens.
         - **The job** writes 30,000 product texts every morning. It sends 1,500 requests per minute, with 400 tokens each.
 
-        Rate limits belong to the whole company, so the chat and the job share them. At 9 a.m. both run, and the chat gets 429 errors.
+        Both use the same Claude model, so they share the company's rate limits for it. At 9 a.m. both run, and the chat gets 429 errors.
 
         Look at each limit on its own. Which number is too high, and who makes it so high? A change helps only if it touches that number.
 
@@ -133,7 +137,7 @@ teaching_beats:
       try_it: "Pick your guess and click **Run**. Then change the settings until you reach the goal."
       opener: "Pick your guess and click **Run** with the starting settings. Who fills each of the two limits?"
       starters:
-        - "How do I find out which app fills our limit?"
+        - "Does another Claude model have its own limits?"
         - "How do I ask for a higher limit?"
         - "Can I give each app its own share of the limit?"
 
@@ -159,9 +163,9 @@ teaching_beats:
       explain: |
         Retries can sit in several places. The Claude SDK sends a failed call up to three times. Many teams add a **wrapper**: their own code around the call, with its own loop. And a queue can start the whole job again. Each of these is a **layer**, one around the other.
 
-        Two more ideas for the time when many calls fail together:
+        Two ideas help when many calls fail together:
 
-        - **Jitter** is a small random extra time in each wait.
+        - **Jitter**, which you know: a small random extra time in each wait.
         - A **circuit breaker** is a switch in your code. After several errors in a row, it opens, and all calls stop for a while. Then it lets one call through as a test.
 
         Below, a newspaper lets Claude write a short summary of every article.
@@ -169,7 +173,7 @@ teaching_beats:
       opener: "Start with the first case. How often does Claude's API hear about this one article, and who repeats the call?"
       starters:
         - "How do I turn off the SDK's retries in PHP?"
-        - "How long should a circuit breaker stay open?"
+        - "How often does Claude Code repeat a failed call?"
         - "Does Claude Code change to another model by itself?"
 
   - beat_id: beat_4_no_double_effect
@@ -197,16 +201,16 @@ teaching_beats:
       explain: |
         A timeout says that no answer came. It doesn't say if the work was done. Maybe the other system did everything, and only its answer got lost.
 
-        You know the **idempotency key**: one saved ID for one action. Your code makes it once, before the first try, and sends the same key with every retry. A server that supports keys stores each one with the first result. When a key comes again, this server returns that result and doesn't act a second time.
+        You know the **idempotency key**: one saved ID for one action. Your code makes it once, before the first try, and sends the same key with every retry. But sending the key isn't always enough.
 
-        You can also **reconcile**: find out what happened to the first call before you send another one.
+        You can also **reconcile**: find out what happened to the first call before you send another one. For example, ask for its status: done, refused or still running.
 
         Below, a call to a parts system gets no answer. Nobody wants the same parts twice.
       try_it: "Read the case. Click the sentence that makes B safe. Then change one fact in each round."
       opener: "The call timed out. What do you know for certain about the 4 brake discs, and what don't you know?"
       starters:
-        - "Where should my code save the key?"
-        - "What does `idempotentHint` say about a tool?"
+        - "How do I know that a call never ran?"
+        - "Can a tool say that it's safe to call it twice?"
         - "How can a server recognize a repeated request?"
 
 checked_facts:

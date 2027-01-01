@@ -8,15 +8,19 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/rate-limits"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
 tutor_notes: >
   Don't name the winning settings before the learner reaches the goal. The sums per minute: the chat
-  sends 100 x 6,000 = 600,000 input tokens, or about 100,000 when the manual comes from the cache. The
-  job sends 1,500 x 400 = 600,000. At night, 30,000 texts in 10 hours are 50 requests per minute. The
-  higher limits would be 2,000 requests and 1,000,000 input tokens. All limits and the five days are
-  invented, and no official page says how long a request for higher limits takes. Output tokens are
-  left out to keep the case short. Writing the manual to the cache counts once every few minutes and
-  is left out, too. Caching the manual, and moving the job, are both needed. The higher limit never
-  decides. If asked: the docs say that support can help with urgent requests.
+  sends 100 x 6,000 = 600,000 input tokens, or about 100,000 when the manual comes from the cache.
+  The job sends 1,500 x 400 = 600,000. At night, 30,000 texts in 10 hours are 50 requests per
+  minute. The higher limits would be 2,000 requests and 1,000,000 input tokens. All limits and the
+  five days are invented, and no official page says how long a request for higher limits takes.
+  Output tokens are left out to keep the case short. Writing the manual to the cache counts once.
+  With 100 requests per minute it then stays there, so this is left out, too. Caching the manual,
+  and moving the job, are both needed. The higher limit never decides. If asked: the docs say that
+  support can help with urgent requests.
 lab:
   form: guess_and_run
   goal: "From tomorrow on, no customer in the chat gets a 429 at 9 a.m., and all 30,000 texts still get written every day."
@@ -36,7 +40,7 @@ lab:
         - { id: spread, label: "Spread over 10 hours at night" }
         - { id: batch, label: "As one Message Batch" }
   guess:
-    label: "How many of the two limits are too low tomorrow at 9 a.m.?"
+    label: "How many of the two limits are full tomorrow at 9 a.m.?"
     options:
       - { id: none_over, label: "None" }
       - { id: one_over, label: "One" }
@@ -72,9 +76,12 @@ lab:
     - id: chat_row
       title: "The live chat tomorrow at 9 a.m."
       outcomes:
-        - when: { job: at_once }
+        - when: { cache_manual: false, job: at_once }
           right: false
           text: "Two limits are full. Most customers get a 429 and wait."
+        - when: { cache_manual: true, job: at_once }
+          right: false
+          text: "Two limits are full. Many customers get a 429 and wait."
         - when: { cache_manual: false, job: [spread, batch] }
           right: false
           text: "One limit is full. Some customers get a 429 and wait."
@@ -107,16 +114,16 @@ lab:
           text: "Tomorrow. The higher limits come later, and nobody needs them yet."
   results:
     - when: { cache_manual: false, higher_limit: false, job: at_once }
-      line: "Both limits are too low."
+      line: "Both limits are full."
       why: "The chat and the job run at the same time. Together, they send too many requests and too many input tokens."
     - when: { cache_manual: false, higher_limit: true, job: at_once }
-      line: "Both limits are too low."
-      why: "A higher limit makes nothing smaller. It comes too late for tomorrow, and the input tokens don't fit even then. And if it does fit one day, the next big sale can fill it."
+      line: "Both limits are full."
+      why: "A higher limit makes nothing smaller. It comes too late for tomorrow, and even then, 1,200,000 input tokens don't fit. And a limit with room today can be full at the next big sale."
     - when: { cache_manual: true, job: at_once }
-      line: "Both limits are too low."
+      line: "Both limits are full."
       why: "The chat is small now, because text from the cache doesn't count. But the cache doesn't touch the job, and it never makes the number of requests smaller."
     - when: { cache_manual: false, job: [spread, batch] }
-      line: "One limit is too low."
+      line: "One limit is full."
       why: "The job is out of the way, so the requests fit. But the job was only half of the problem. The chat fills the input limit without any help."
     - when: { cache_manual: true, job: spread }
       line: "Both limits have room."

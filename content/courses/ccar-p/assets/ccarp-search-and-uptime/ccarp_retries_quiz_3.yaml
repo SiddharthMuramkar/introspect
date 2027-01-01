@@ -50,8 +50,8 @@ server_only:
       on its way.
     opt_q7b5v4t8: >
       The first order may have worked, and the company doesn't store the key. If the order is
-      done, use it. If it was refused, order again. If it's pending, wait and don't order a
-      second taxi.
+      done, use it. If it was refused, order again. If it's pending or isn't in the list, don't
+      order a second taxi: stop and tell a person.
     opt_s3h9m2x7: >
       The company ignores every key, old or new. And a new key would mean a new order even at a
       company that stores keys.

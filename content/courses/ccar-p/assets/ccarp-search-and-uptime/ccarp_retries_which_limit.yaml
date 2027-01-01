@@ -19,10 +19,11 @@ tutor_notes: >
   its cause. Don't name the option. The requests are at 20 percent of their limit and the output at
   15 percent. At 09:30, 1,590,000 input tokens went in and no error came, because 1,200,000 of them
   were read from the cache. New input here means `input_tokens` plus `cache_creation_input_tokens`.
-  A 529 would be something else again: the API is too busy for everybody, whatever your limits say.
+  A 529 would be something else again: the API is too busy, whatever your limits say.
 prompt_markdown: >-
   A recipe app answers cooking questions. This is its log for one morning. At 09:50, the first 429
-  errors come. "Input, new" is everything that wasn't read from the cache. Which limit is full?
+  errors come. "Input, new" is everything that wasn't read from the cache. What stops the app, and
+  why?
 code_language: text
 code_snippet: |
   Minute   Requests   Input, new   Input, cache    Output   Errors
@@ -35,9 +36,9 @@ code_snippet: |
   retry-after: 9       error_code: none
 options:
   - option_id: opt_q4n8x2v6
-    label: "Requests: 800 in one minute are too many"
+    label: "Input limit: new and cached text together fill it"
   - option_id: opt_b7t3k9m5
-    label: "Input tokens: too much new text goes in"
+    label: "Input limit: the new text alone fills it"
   - option_id: opt_w5c2j8r4
     label: "Ramp limit: the use grew too fast"
   - option_id: opt_h9z6p3d7
@@ -47,11 +48,11 @@ server_only:
     - opt_b7t3k9m5
   per_option_rationales:
     opt_q4n8x2v6: >
-      The app may send 4,000 requests per minute, and 800 is far below that. What fills a limit here
-      is how much text each request carries.
+      Look at 09:30. New and cached text together were 1,590,000 tokens, three times the limit, and
+      there was no error. By default, text from the cache doesn't count.
     opt_b7t3k9m5: >
       New input has reached 500,000, which is the whole limit. The text from the cache doesn't
-      count. Look at 09:30: nearly 1,600,000 tokens went in, and there was no error.
+      count, as 09:30 shows. Requests and output are far below their limits.
     opt_w5c2j8r4: >
       The use did grow. But then the error code would be `ramp_limit_exceeded`, and here there is no
       code. A ramp limit can also stop you while you are still below your limits. This app is not.
@@ -61,7 +62,7 @@ server_only:
   explanation_summary: >
     Compare each column with its own limit, and leave out what came from the cache. Then read the
     error code. Here one limit is full, and the other two have a lot of room. A 529 would be
-    different: it says that the API is too busy for everybody, not that your limit is full.
+    different: it says that the API is too busy, not that your limit is full.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/rate-limits"
