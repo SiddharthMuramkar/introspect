@@ -1,0 +1,130 @@
+asset_id: ccarp_test_matters_scope_walk
+lesson_id: ccarp-test-what-matters
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Three Plans at the Furniture Shop"
+subtitle: "Three changes, and each one needs another test."
+task_statement_ids:
+  - ccarp-deriving-evaluations-from-business-processes
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >
+  Plan 1: one skill changes, so its own cases run, the boundary cases of the neighboring skills (a
+  crack looks like a scratch), and a core set of the most common requests and each safety case. The
+  full suite still runs every night and before each release. Plan 2: no test can settle a rule that
+  two experts read in two ways. The 20 agreed cases are the easy ones, and star ratings mix other
+  causes and come too late. Plan 3: a new model and new database code need the full suite, up to the
+  saved choice, against a number that was set before the run. A change to the shared system prompt
+  needs the full suite too. Anthropic's April 2026 report says that each system prompt change to
+  Claude Code now runs a broad suite. Let the Learner choose before you explain.
+stages:
+  - stage_id: stage_one_skill
+    beat_id: beat_1_scope_to_change
+    title: "Plan 1: Friendlier words about scratches"
+    prompt_markdown: >
+      Claude has a **skill** for each kind of complaint. A skill is a text with instructions that
+      Claude loads only when it needs them. The shop rewrites the skill for scratches, so that these
+      replies sound warmer. The system prompt stays the same. The full suite has 600 cases and runs
+      for three hours. Which cases should run for this change?
+    choices:
+      - choice_id: tone_only
+        label: "The 40 cases about scratches, with a check for a warm tone"
+        consequence_markdown: >
+          All 40 replies sound warm, so the test is green. But five of them now offer a refund where
+          a repair is right. Nobody looked at the choice, because nobody wanted to change it.
+        tradeoff_note: "A change can damage things that you didn't mean to touch."
+        risk_level: high
+        next_stage_id: stage_new_rule
+      - choice_id: touched_plus_core
+        label: "The cases about scratches and similar damage, the most common complaints and the safety cases"
+        consequence_markdown: >
+          120 cases run in 36 minutes, and one fails. A customer has a **crack** in a chair leg, and
+          Claude now treats it like a scratch. Someone could fall. The shop corrects the skill before
+          a customer sees it. Checking that old cases still work is called **regression testing**.
+        tradeoff_note: "Run what the change can reach, and a fixed set that must work each time."
+        risk_level: low
+        next_stage_id: stage_new_rule
+      - choice_id: all_each_time
+        label: "All 600 cases, for this change and for each later change to a skill"
+        consequence_markdown: >
+          This finds new damage too. But the shop changes a skill ten times a week, and each time it
+          waits three hours. After a month, people skip the test to save time.
+        tradeoff_note: "Run the full suite every night and before each release, not for each small text."
+        risk_level: medium
+        next_stage_id: stage_new_rule
+
+  - stage_id: stage_new_rule
+    beat_id: beat_1_scope_to_change
+    title: "Plan 2: A new rule for refunds"
+    prompt_markdown: >
+      The new rule says, "Give a refund when a repair makes no sense." The shop needs cases for it.
+      Two experienced workers read 40 old complaints, and each one writes down the right choice,
+      without talking to the other. They agree on only 20. What should the shop test with?
+    choices:
+      - choice_id: agreed_half
+        label: "The 20 complaints with the same answer from both workers"
+        consequence_markdown: >
+          Claude gets 20 of 20. But these are the easy complaints. The other half never enters the
+          test, and there Claude gives one customer a refund and the next one a repair for the same
+          damage.
+        tradeoff_note: "Without the hard cases, a green test says little."
+        risk_level: high
+        next_stage_id: stage_model_and_code
+      - choice_id: clear_rule_first
+        label: "Nothing yet. The workers first make the rule clearer and try again"
+        consequence_markdown: >
+          They write, "Give a refund when the repair costs more than half of the price." Now they
+          agree on 39 of 40. These 39 become cases, and Claude gets the clearer rule too.
+        tradeoff_note: "If two experts can't agree, the rule isn't ready, and no test can change that."
+        risk_level: low
+        next_stage_id: stage_model_and_code
+      - choice_id: star_ratings
+        label: "The star ratings that customers give four weeks after the refund or repair"
+        consequence_markdown: >
+          One customer gives one star because the truck came late. Another one gives five stars for
+          a refund that the shop didn't owe. The stars mix many causes, and they arrive four weeks
+          too late to stop a bad version.
+        tradeoff_note: "A fair test judges Claude's own work, and it does so before the launch."
+        risk_level: medium
+        next_stage_id: stage_model_and_code
+
+  - stage_id: stage_model_and_code
+    beat_id: beat_1_scope_to_change
+    title: "Plan 3: A new model and new code"
+    prompt_markdown: >
+      On Friday, a new version goes live. It uses another Claude model. The code that saves Claude's
+      choice in the database is new too. All the texts for Claude stay the same. What should the
+      version pass before Friday?
+    choices:
+      - choice_id: reply_then_decide
+        label: "All 600 cases, up to Claude's reply. On Friday, the team decides if the score is good enough"
+        consequence_markdown: >
+          The score is 93%, and everyone is tired, so 93% is good enough. On Monday, the database says
+          "repair" for each refund. The new code saves the wrong field, and no case looked there.
+        tradeoff_note: "Without a number from before the run, any score can look fine."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: saved_choice_and_number
+        label: "All 600 cases, up to the saved choice in the database. The team sets the number to reach today"
+        consequence_markdown: >
+          Claude's replies are right, but 80 saved choices are wrong: the new code mixes up two
+          fields. The score is below the number, so the release waits, and nobody has to argue.
+        tradeoff_note: "A new model can change each reply. So can a line in the shared system prompt, and then the full suite runs too."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: small_set_again
+        label: "The 120 cases from Plan 1, because the skills and the system prompt are still the same"
+        consequence_markdown: >
+          All 120 pass. But the new model reads *each* text in its own way. A rare complaint about a
+          shelf that isn't straight now gets a refund, and the database gets wrong choices. Neither
+          one was in this test.
+        tradeoff_note: "The small set fits a change to one skill. This change reaches everything."
+        risk_level: high
+        next_stage_id: null

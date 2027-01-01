@@ -1,0 +1,47 @@
+asset_id: ccarp_test_matters_quiz_3
+lesson_id: ccarp-test-what-matters
+widget_kind: concept_check
+title: "Quiz 3: A Promise About a Bank Fee"
+check_id: chk_ccarp_test_matters_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_six_dimensions
+task_statement_ids:
+  - ccarp-evaluation-coverage-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the page is the right one and the fee is right, but the page doesn't back
+  the second claim. So groundedness is missing. A check of the search would pass here.
+prompt_markdown: >-
+  For each question, a bank's assistant gets one page from the bank's own search. Its only test
+  compares the fee in each reply with the agreed answer, and 97% are right. Then a customer gets
+  this example reply: "The fee is $5, and you get it back if you close the account this year."
+  The fee is right. The search brought the current page, but this page says nothing about
+  getting money back. Which check would have caught this?
+options:
+  - option_id: opt_x4n8g2mt
+    label: "If the search brings the current page for each question"
+  - option_id: opt_f7b3w9kp
+    label: "If more questions about fees also get the agreed answer"
+  - option_id: opt_v5d9r6cj
+    label: "If the page backs each of the claims in the reply"
+  - option_id: opt_s2z6h4qx
+    label: "If Claude refuses questions that the page could answer"
+server_only:
+  correct_option_ids:
+    - opt_v5d9r6cj
+  per_option_rationales:
+    opt_x4n8g2mt: "It did bring the current page here, so this check passes. The mistake happened later, when Claude wrote the reply."
+    opt_f7b3w9kp: "The fee in this reply is right, so more of the same questions don't help. Nobody looks at the second half of the sentence."
+    opt_v5d9r6cj: "The page backs the $5, but it doesn't back the promise about getting money back. This is groundedness, and the old test didn't measure it."
+    opt_s2z6h4qx: "This finds a version that is too careful. Here Claude did the opposite: it promised too much."
+  explanation_summary: >-
+    A reply can hold one right number and one invented promise. Accuracy looked at the number
+    only. Groundedness asks for each claim: does the given source say so? If the search had
+    brought an old page, you would need a check of the search too.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

@@ -1,0 +1,48 @@
+asset_id: ccarp_test_matters_quiz_3_twin
+lesson_id: ccarp-test-what-matters
+widget_kind: concept_check
+title: "Twin 3: Last Year's Bus Prices"
+check_id: chk_ccarp_test_matters_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_six_dimensions
+twin_of_asset_id: ccarp_test_matters_quiz_3
+task_statement_ids:
+  - ccarp-evaluation-coverage-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: each claim is backed by the given page, but the page is out of date. So the
+  check of the retrieved page is missing. A groundedness check passes here.
+prompt_markdown: >-
+  A bus company's assistant gets one page from the company's search for each question. Its only
+  test asks a person if the replies are friendly. Then a customer asks for the price of a
+  monthly ticket and gets the example reply, "It costs $49." The page that Claude got says
+  exactly that. But it's last year's page, and the current page says $55. Which check would have
+  caught this?
+options:
+  - option_id: opt_h3c7t5vw
+    label: "If the page backs each of the claims in the reply"
+  - option_id: opt_k9f4x8rb
+    label: "If the search brings the current page for each question"
+  - option_id: opt_m6p2j7gz
+    label: "If 95% of the replies arrive within three seconds"
+  - option_id: opt_d8w5q3ny
+    label: "If hidden instructions make Claude show secret prices"
+server_only:
+  correct_option_ids:
+    - opt_k9f4x8rb
+  per_option_rationales:
+    opt_h3c7t5vw: "It does: the page says $49, and so does the reply. Groundedness compares the reply with the page, and it doesn't ask if the page is the right one."
+    opt_k9f4x8rb: "The search brought last year's page, and Claude repeated it faithfully. So the fault is in the search, and only a look at the page shows it."
+    opt_m6p2j7gz: "This measures how long people wait. A wrong price can arrive quickly."
+    opt_d8w5q3ny: "This is a security test. Nobody attacked the app here. It just got an old page."
+  explanation_summary: >-
+    Claude did its part: the reply says what the page says. The page was the wrong one. So check
+    the search by itself: does it bring the current page? If the page had been current and
+    Claude had added a promise, a check of each claim would have caught it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

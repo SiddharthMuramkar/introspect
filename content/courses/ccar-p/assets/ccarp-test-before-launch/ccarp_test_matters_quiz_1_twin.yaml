@@ -1,0 +1,53 @@
+asset_id: ccarp_test_matters_quiz_1_twin
+lesson_id: ccarp-test-what-matters
+widget_kind: concept_check
+title: "Twin 1: One Line for the Museum"
+check_id: chk_ccarp_test_matters_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_scope_to_change
+twin_of_asset_id: ccarp_test_matters_quiz_1
+task_statement_ids:
+  - ccarp-deriving-evaluations-from-business-processes
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the line is in the system prompt, which all skills share. So the change can
+  reach each reply, and the full suite runs.
+prompt_markdown: >-
+  A museum's assistant has six skills: tickets, tours, groups, lost things, parking and the
+  shop. They all share one system prompt. The team adds a short line to it: "Answer in at most
+  three sentences." The model stays the same. The full test suite has 500 cases and takes two
+  hours. Which cases should run before this line goes live?
+options:
+  - option_id: opt_z7f3r8wk
+    label: "The cases for tours, because their replies are long"
+  - option_id: opt_d2p6v9hm
+    label: "The full suite of 500 cases, with the cases of all six skills"
+  - option_id: opt_k4c8t5xg
+    label: "The core set of the most common requests, and each of the safety cases"
+  - option_id: opt_q9j5b3ny
+    label: "New cases that count the sentences in each reply, for all six skills"
+server_only:
+  correct_option_ids:
+    - opt_d2p6v9hm
+  per_option_rationales:
+    opt_z7f3r8wk: "Tours are the likely place for damage, but not the only one. A short reply about a lost passport can leave out the one step that matters."
+    opt_d2p6v9hm: "Each skill works with this system prompt, so the line can change each reply. Two hours is a fair price. Such a line looked harmless at Anthropic too, in April 2026. Later, one test in a broader set showed a 3% drop."
+    opt_k4c8t5xg: "The core set is a good start for each change. But the line also reaches rare requests, for example about groups, and this set doesn't hold them."
+    opt_q9j5b3ny: "This shows that the replies are short. It doesn't show what the short replies leave out, and that is the risk here."
+  explanation_summary: >-
+    The size of the change doesn't decide, its reach does. One line in the shared system prompt
+    reaches each reply of each skill, so the full suite runs. For a new text in one skill, the
+    cases of this skill, similar cases of the others and the core set would be enough.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/april-23-postmortem"
+      scope_constraint: standard

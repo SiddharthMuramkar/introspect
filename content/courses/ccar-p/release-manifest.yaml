@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -16,7 +16,7 @@ lessons: []
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
   # Position 2: ccarp-test-what-matters
-  #test-what-matters# - lessons/ccarp-test-before-launch/ccarp-test-what-matters.yaml
+  - lessons/ccarp-test-before-launch/ccarp-test-what-matters.yaml
   # Position 3: ccarp-check-the-judge
   #check-the-judge# - lessons/ccarp-test-before-launch/ccarp-check-the-judge.yaml
   # Position 4: ccarp-compare-two-versions
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -57,16 +57,16 @@ widget_assets: []
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
   # ccarp-test-what-matters
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_scope_walk.yaml
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_pass_mark_lab.yaml
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_dimensions_walk.yaml
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_plan_check.yaml
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_1.yaml
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_2.yaml
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_3.yaml
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_1_twin.yaml
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_2_twin.yaml
-  #test-what-matters# - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_3_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_scope_walk.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_pass_mark_lab.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_dimensions_walk.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_plan_check.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_1.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_2.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_3.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_1_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_2_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_3_twin.yaml
   # ccarp-check-the-judge
   #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_labels_walk.yaml
   #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_bias_lab.yaml

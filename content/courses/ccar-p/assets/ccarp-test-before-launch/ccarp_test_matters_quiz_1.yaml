@@ -1,0 +1,48 @@
+asset_id: ccarp_test_matters_quiz_1
+lesson_id: ccarp-test-what-matters
+widget_kind: concept_check
+title: "Quiz 1: One Tool at the Bike Rental"
+check_id: chk_ccarp_test_matters_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_scope_to_change
+task_statement_ids:
+  - ccarp-deriving-evaluations-from-business-processes
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: one tool description changes, and the shared system prompt and the model
+  stay. So run each case that calls the tool, and the core set. The full suite already runs
+  every night.
+prompt_markdown: >-
+  A bike rental's assistant has nine tools. It sometimes calls the tool `find_station` with the
+  wrong city. So the team rewrites the description of this one tool. The model and the system
+  prompt stay the same. The full test suite has 800 cases, takes four hours and runs every
+  night. Which cases should also run right after this change?
+options:
+  - option_id: opt_m3x7c5rd
+    label: "The chats from last week in which the tool got the wrong city"
+  - option_id: opt_h8w4k2pj
+    label: "The full suite, up to the booking that the app saves at the end"
+  - option_id: opt_b6n9f3tz
+    label: "A new random sample of 100 cases from the full suite for each change"
+  - option_id: opt_y5q2g7vs
+    label: "Each case that calls this tool, and the core set of common and safety cases"
+server_only:
+  correct_option_ids:
+    - opt_y5q2g7vs
+  per_option_rationales:
+    opt_m3x7c5rd: "These show if the old mistake is gone. They don't show if the tool now fails for customers who got the right city before."
+    opt_h8w4k2pj: "This would find each problem too, but it takes four hours for one tool description. The full suite runs tonight anyway, and it should run again before a release."
+    opt_b6n9f3tz: "Chance decides what runs. Perhaps only five of the 100 cases call this tool. And when the sample changes each time, you can't compare the score with the last one."
+    opt_y5q2g7vs: "The change can reach the cases that call the tool, so all of them run. The core set is small, and it must work after each change. The rest can wait for tonight."
+  explanation_summary: >-
+    Ask what the change can reach. One tool description reaches the cases that call this tool.
+    Add the core set: the most common requests and the safety cases. The full suite is for the
+    night, for a release, and for a change that reaches each reply, such as the shared system
+    prompt.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+      scope_constraint: standard

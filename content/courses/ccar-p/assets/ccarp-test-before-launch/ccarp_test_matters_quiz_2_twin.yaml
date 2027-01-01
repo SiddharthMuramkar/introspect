@@ -1,0 +1,46 @@
+asset_id: ccarp_test_matters_quiz_2_twin
+lesson_id: ccarp-test-what-matters
+widget_kind: concept_check
+title: "Twin 2: Spare Parts on the Wrong Truck"
+check_id: chk_ccarp_test_matters_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_pass_mark_from_cost
+twin_of_asset_id: ccarp_test_matters_quiz_2
+task_statement_ids:
+  - ccarp-deriving-evaluations-from-business-processes
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: a mistake costs $20, not $2. $600 pays for 30 mistakes. 30 of 3,000 is 1%,
+  so 99% must be right.
+prompt_markdown: >-
+  Workshops send a spare parts dealer 3,000 orders a month by email. Claude reads each order and
+  picks the part number. A wrong part costs $20, because a truck drives twice. The dealer can
+  pay $600 a month for such mistakes. Today's version is right in 94% of the orders. Which
+  release gate lets in each version that the dealer can afford, and keeps out the rest?
+options:
+  - option_id: opt_w6k2f8vn
+    label: "At least 90% of the orders get the right part number"
+  - option_id: opt_c3t9x4jd
+    label: "At least 95% of the orders get the right part number"
+  - option_id: opt_r8m5b7zh
+    label: "At least 99% of the orders get the right part number"
+  - option_id: opt_g2q6p9ys
+    label: "At least 97% of the orders get a part number that exists"
+server_only:
+  correct_option_ids:
+    - opt_r8m5b7zh
+  per_option_rationales:
+    opt_w6k2f8vn: "That allows 300 wrong parts. At $20 each, they cost $6,000 a month, ten times as much as the dealer can pay."
+    opt_c3t9x4jd: "That is a little better than today, but it allows 150 wrong parts. They cost $3,000 a month, and the dealer can pay $600."
+    opt_r8m5b7zh: "$600 pays for 30 mistakes at $20 each. 30 of 3,000 orders is 1%, so 99% must be right."
+    opt_g2q6p9ys: "A number can exist and still be the wrong part. This gate doesn't see the mistake that sends a truck twice."
+  explanation_summary: >-
+    The same $600 now pays for only 30 mistakes, because each one costs $20. So the gate moves
+    up to 99%. The cost of a mistake sets the number, not today's version and not a feeling.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard

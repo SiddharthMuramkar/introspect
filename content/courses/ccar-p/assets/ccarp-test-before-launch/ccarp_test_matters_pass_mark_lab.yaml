@@ -1,0 +1,146 @@
+asset_id: ccarp_test_matters_pass_mark_lab
+lesson_id: ccarp-test-what-matters
+widget_kind: what_if_lab
+title: "A release gate for the furniture shop"
+task_statement_ids:
+  - ccarp-deriving-evaluations-from-business-processes
+  - ccarp-evaluation-coverage-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+    scope_constraint: standard
+tutor_notes: >
+  2,000 complaints a month, $50 for each wrong choice, at most $3,000 a month. That pays for 60
+  mistakes, which is 3%, so 97% of the choices must be right. A makes 40 wrong choices (98% right,
+  $2,000), B makes 100 like today (95%, $5,000), and C makes 180 (91%, $9,000). C is the most polite
+  one (99%) and closes the most chats without a person (97%), because it gives refunds quickly. A
+  row has a check mark when the right thing happens: A goes live, B and C stay out. Guide the Learner
+  to ask how many mistakes $3,000 pays for. Don't name the measure or the number before they have
+  run it.
+lab:
+  form: guess_and_run
+  goal: "Let in what the shop can afford, at most $3,000 a month, and keep out the rest."
+  controls:
+    - type: options
+      id: measure
+      label: "What the release gate measures"
+      start: polite
+      stacked: true
+      options:
+        - { id: polite, label: "Polite replies" }
+        - { id: closed, label: "Chats closed without a person" }
+        - { id: choices_made, label: "Right choices: repair, new part or refund" }
+    - type: options
+      id: mark
+      label: "Pass mark"
+      start: at_90
+      options:
+        - { id: at_90, label: "90%" }
+        - { id: at_95, label: "95%" }
+        - { id: at_97, label: "97%" }
+        - { id: at_100, label: "100%" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: only_a, label: "Only Version A goes live" }
+      - { id: costly_one, label: "A version that costs too much goes live" }
+      - { id: nobody, label: "No version goes live" }
+  rows:
+    - id: version_a
+      title: "Version A would lose $2,000 a month. It should go live."
+      outcomes:
+        - when: { measure: polite, mark: [at_90, at_95] }
+          right: true
+          text: "It goes live: 96% of its replies are polite."
+        - when: { measure: polite, mark: [at_97, at_100] }
+          right: false
+          text: "It stays out: only 96% of its replies are polite."
+        - when: { measure: closed, mark: [at_90, at_95, at_97, at_100] }
+          right: false
+          text: "It stays out: it closes only 86% of its chats without a person."
+        - when: { measure: choices_made, mark: [at_90, at_95, at_97] }
+          right: true
+          text: "It goes live: 98% of its choices are right."
+        - when: { measure: choices_made, mark: at_100 }
+          right: false
+          text: "It stays out: 98% of its choices are right, and that's not enough here."
+    - id: version_b
+      title: "Version B would lose $5,000 a month, like today. It should stay out."
+      outcomes:
+        - when: { measure: polite, mark: at_90 }
+          right: false
+          text: "It goes live: 94% of its replies are polite."
+        - when: { measure: polite, mark: [at_95, at_97, at_100] }
+          right: true
+          text: "It stays out: only 94% of its replies are polite."
+        - when: { measure: closed, mark: at_90 }
+          right: false
+          text: "It goes live: it closes 90% of its chats without a person."
+        - when: { measure: closed, mark: [at_95, at_97, at_100] }
+          right: true
+          text: "It stays out: it closes only 90% of its chats without a person."
+        - when: { measure: choices_made, mark: [at_90, at_95] }
+          right: false
+          text: "It goes live: 95% of its choices are right."
+        - when: { measure: choices_made, mark: [at_97, at_100] }
+          right: true
+          text: "It stays out: only 95% of its choices are right."
+    - id: version_c
+      title: "Version C would lose $9,000 a month. It should stay out."
+      outcomes:
+        - when: { measure: polite, mark: [at_90, at_95, at_97] }
+          right: false
+          text: "It goes live: 99% of its replies are polite."
+        - when: { measure: polite, mark: at_100 }
+          right: true
+          text: "It stays out: 99% of its replies are polite, and that's not enough here."
+        - when: { measure: closed, mark: [at_90, at_95, at_97] }
+          right: false
+          text: "It goes live: it closes 97% of its chats without a person."
+        - when: { measure: closed, mark: at_100 }
+          right: true
+          text: "It stays out: it closes 97% of its chats without a person, and that's not enough here."
+        - when: { measure: choices_made, mark: at_90 }
+          right: false
+          text: "It goes live: 91% of its choices are right."
+        - when: { measure: choices_made, mark: [at_95, at_97, at_100] }
+          right: true
+          text: "It stays out: only 91% of its choices are right."
+  results:
+    - when: { measure: polite, mark: at_90 }
+      line: "All three versions go live."
+      why: "A polite reply can hold an expensive mistake. Version C writes the nicest replies, and it loses the most money."
+    - when: { measure: polite, mark: at_95 }
+      line: "Versions A and C go live."
+      why: "Version C would lose $9,000 a month, and the gate doesn't notice. It looks at the words, not at what the customer gets."
+    - when: { measure: polite, mark: at_97 }
+      line: "Only Version C goes live."
+      why: "A higher pass mark makes it worse: the gate lets in the most expensive version and keeps out the best one."
+    - when: { measure: closed, mark: at_90 }
+      line: "Versions B and C go live."
+      why: "A chat also closes without a person when Claude gives a refund that the shop didn't owe. This number is easy to count, but it doesn't follow the money."
+    - when: { measure: closed, mark: [at_95, at_97] }
+      line: "Only Version C goes live."
+      why: "Version C closes the most chats because it gives refunds so quickly. The number goes up while the shop loses more money."
+    - when: { measure: [polite, closed], mark: at_100 }
+      line: "No version goes live."
+      why: "The shop keeps today's version and loses $5,000 a month. And even a version with 100% here could make expensive choices."
+    - when: { measure: choices_made, mark: at_90 }
+      line: "All three versions go live."
+      why: "Now the gate counts the expensive mistakes. But 90% right allows 200 wrong choices a month. How many can the shop pay for?"
+    - when: { measure: choices_made, mark: at_95 }
+      line: "Versions A and B go live."
+      why: "95% right allows 100 wrong choices a month. At $50 each, they cost $5,000. That's today's loss, and it's too much."
+    - when: { measure: choices_made, mark: at_97 }
+      line: "Only Version A goes live."
+      why: "$3,000 pays for 60 mistakes of $50 each. 60 of 2,000 complaints is 3%, so 97% of the choices must be right."
+      note: "Another shop gets another number. Targets on a docs page, such as 95%, are examples. Take yours from your own costs."
+    - when: { measure: choices_made, mark: at_100 }
+      line: "No version goes live."
+      why: "Nothing is perfect, so the shop keeps today's version and loses $5,000 a month. Version A would cut that to $2,000."
