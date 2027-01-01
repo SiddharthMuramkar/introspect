@@ -1,0 +1,167 @@
+asset_id: ccarp_cause_s2_match_the_fix
+lesson_id: ccarp-find-the-real-cause
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Four Times 9 to 5"
+subtitle: "Four customers ask a pharmacy about a holiday, and all read the same wrong hours. Decide what to change."
+task_statement_ids:
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+    scope_constraint: standard
+tutor_notes: >
+  The reply is the same four times, and only the trace tells the causes apart. 1: both passages
+  reached Claude, and no rule says which one counts, so the prompt needs a rule. 2: the notice never
+  reached Claude, so it is a retrieval failure: test the search on its own. 3: a timeout came back as
+  an empty list: return it with `is_error: true` and a reason. 4: no text in the request says 9 to 5,
+  so it is a hallucination: ask for the words that support the answer and allow "I don't know". You
+  write this into the prompt, too, but it changes how Claude answers. It lowers the risk and doesn't
+  remove it. Each wrong choice is a good repair for another cause. Let the learner choose before you
+  name the cause.
+stages:
+  - stage_id: stage_may_day
+    beat_id: beat_2_first_wrong_step
+    title: "Decision 1: May 1"
+    prompt_markdown: >
+      The system prompt says, "Answer from the passages." The search returns two passages: "Open every
+      day from 9 to 5" and "Holidays: open from 10 to 12". Example reply: "On May 1, we're open from 9
+      to 5." You run the same question ten times, and seven replies are wrong. What do you change?
+    choices:
+      - choice_id: more_passages
+        label: "The search: return five passages and not only two"
+        consequence_markdown: >
+          Most replies are still wrong. Claude had the holiday hours from the start. Three more
+          passages give it more to read, but they don't say which hours count.
+        tradeoff_note: "More passages help only when the right one is missing."
+        risk_level: medium
+        next_stage_id: stage_december
+      - choice_id: add_rule
+        label: "The prompt: say that a holiday notice replaces the normal hours"
+        consequence_markdown: >
+          All ten replies say 10 to 12. One passage says "every day" and the other says "holidays".
+          Nothing told Claude which one counts on May 1.
+        tradeoff_note: "The input was complete, but the same mistake came back. Then look for a missing or unclear rule."
+        risk_level: low
+        next_stage_id: stage_december
+      - choice_id: quote_passage
+        label: "The answer: make Claude copy the passage that it used"
+        consequence_markdown: >
+          Claude copies "Open every day from 9 to 5", word for word. The quote is correct, but it is from the
+          wrong passage, and the customer comes to a closed door in the afternoon.
+        tradeoff_note: "A quote shows where an answer comes from. It doesn't say which of two sources counts."
+        risk_level: medium
+        next_stage_id: stage_december
+
+  - stage_id: stage_december
+    beat_id: beat_2_first_wrong_step
+    title: "Decision 2: December 26"
+    prompt_markdown: >
+      The prompt now says, "A holiday notice replaces the normal hours." The folder holds a notice that
+      the pharmacy is closed on December 26. The search returns three passages: the normal hours, the
+      address and the parking rules. Example reply: "On December 26, we're open from 9 to 5." What do
+      you change?
+    choices:
+      - choice_id: louder_rule
+        label: "The prompt: write the rule about holidays in capital letters"
+        consequence_markdown: >
+          Nothing changes. Claude would follow the rule, but it has no holiday notice in front of it. So
+          it gives the only hours that it got.
+        tradeoff_note: "Better words can't replace a passage that never arrived."
+        risk_level: medium
+        next_stage_id: stage_new_year
+      - choice_id: allow_dont_know
+        label: "The answer: allow Claude to say \"I don't know\""
+        consequence_markdown: >
+          Claude still says 9 to 5. It found opening hours in its passages, so it has no reason to think
+          that something is missing.
+        tradeoff_note: "This helps when Claude can see that it has no answer. Here, it can't see that."
+        risk_level: medium
+        next_stage_id: stage_new_year
+      - choice_id: fix_search
+        label: "The search: test it alone until it returns the notice"
+        consequence_markdown: >
+          You see that the notice says "second day of Christmas" and never "December 26". You add the
+          date. Now the notice arrives, and Claude answers, "We're closed."
+        tradeoff_note: "This was a retrieval failure. Test the search apart from the answer, and you find it fast."
+        risk_level: low
+        next_stage_id: stage_new_year
+
+  - stage_id: stage_new_year
+    beat_id: beat_2_first_wrong_step
+    title: "Decision 3: January 1"
+    prompt_markdown: >
+      The holiday hours now come from a tool, `get_holiday_hours`. Claude calls it for January 1. The
+      log of your app says, "database timeout after 5 seconds". The tool result that Claude gets is
+      `[]`, an empty list. Example reply: "January 1 is a normal day for us. We're open from 9 to 5."
+      What do you change?
+    choices:
+      - choice_id: report_error
+        label: "The tool: send a failed call back with `is_error: true` and a reason"
+        consequence_markdown: >
+          Claude reads "database timeout", calls the tool again and gets "January 1: closed". If the
+          database stays down, Claude can say that it can't check the holiday hours now.
+        tradeoff_note: "An empty list means \"I looked and found nothing\". A timeout means \"I couldn't look\"."
+        risk_level: low
+        next_stage_id: stage_easter
+      - choice_id: only_tool_hours
+        label: "The prompt: use only the holiday hours that the tool returns"
+        consequence_markdown: >
+          Claude already does that. An empty list tells it that there are no special hours on January 1,
+          so the answer stays the same.
+        tradeoff_note: "Claude can't know that the list is empty because of an error."
+        risk_level: medium
+        next_stage_id: stage_easter
+      - choice_id: new_index
+        label: "The search: read all holiday notices into the index again"
+        consequence_markdown: >
+          The index is fresh, but the holiday hours don't come from the search anymore. At the next
+          timeout, a customer reads the same wrong hours.
+        tradeoff_note: "Repair the step that failed in this trace, not the one that failed last time."
+        risk_level: medium
+        next_stage_id: stage_easter
+
+  - stage_id: stage_easter
+    beat_id: beat_2_first_wrong_step
+    title: "Decision 4: Easter Monday"
+    prompt_markdown: >
+      Questions about holidays now go only to the tool, and it works. For Easter Monday, it returns "open
+      from 10 to 12". You read the whole request, and no other text in it has opening hours. Example
+      reply: "On Easter Monday, we're open from 9 to 5." What do you change?
+    choices:
+      - choice_id: repeat_rule
+        label: "The prompt: repeat the rule that a holiday notice comes first"
+        consequence_markdown: >
+          The next reply says 9 to 5 again. The rule helps Claude choose between two texts. Here, it had
+          only one text with hours, and it didn't use it.
+        tradeoff_note: "Ask what the rule would change. If the answer is \"nothing\", the cause is somewhere else."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: quote_first
+        label: "The answer: quote the words that support it, or say \"I don't know\""
+        consequence_markdown: >
+          This goes into the prompt, too, but it isn't a rule about holidays: it changes how Claude
+          answers. Claude quotes "open from 10 to 12" and uses these hours. No text in the request said 9
+          to 5, so the old answer was a hallucination.
+        tradeoff_note: "This makes invented answers rarer. It can't rule them out, so still check what matters most."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: add_normal_hours
+        label: "The tool: let it return the normal hours, too"
+        consequence_markdown: >
+          Now a text in the request really says 9 to 5. Claude has a second text that it can mix up with
+          the holiday hours, and the right one was there all the time.
+        tradeoff_note: "More text doesn't help when Claude already has the answer."
+        risk_level: high
+        next_stage_id: null
