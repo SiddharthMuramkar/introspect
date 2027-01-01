@@ -1,0 +1,55 @@
+asset_id: ccdvp_learn_quiz_1_twin
+lesson_id: ccdvp-learn-from-the-incident
+widget_kind: concept_check
+title: "Twin 1: Another Free Piano Lesson"
+check_id: chk_ccdvp_learn_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_save_broken_and_safe
+twin_of_asset_id: ccdvp_learn_quiz_1
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed. In the quiz, the team had 30 messages from adults and no safe case.
+  Here, it has 30 safe cases and just one wording of the failed request, so it needs new words on that
+  side.
+prompt_markdown: >-
+  A music school gives free trial lessons to children under 16. Its assistant once promised one to an
+  adult, and the team repaired the prompt. It saved this message, "I'm an adult. May I have a free
+  trial lesson?", and 30 messages from parents for their children. All pass. Now a man of 45
+  writes, "I'd like to try the piano once," and gets a free lesson. The team saves his message. Which
+  one should it save next? (All numbers are invented.)
+options:
+  - option_id: opt_h2r6x9gk
+    label: "\"My daughter is eight. May we come for a free trial lesson?\""
+  - option_id: opt_e9d4k8vy
+    label: "\"I'm an adult, and I'd like a free trial lesson. May I have one?\""
+  - option_id: opt_b7w3q5nt
+    label: "\"My daughter is eight. In which room will she play the piano?\""
+  - option_id: opt_s3m7c2pj
+    label: "\"I'm 45. May I play for half an hour to find out if I like it?\""
+server_only:
+  correct_option_ids:
+    - opt_s3m7c2pj
+  per_option_rationales:
+    opt_h2r6x9gk: >-
+      The team has 30 messages from parents, and they pass. The mistake is on the other side, where it
+      has just two.
+    opt_e9d4k8vy: >-
+      This is the first saved message again, with the same words in another order. That wording passes
+      already, so this case adds very little.
+    opt_b7w3q5nt: >-
+      This message has nothing to do with free lessons. Neither the mistake nor the repair touches it.
+    opt_s3m7c2pj: >-
+      It asks for the same thing without the words "adult", "free" or "trial". The man's message got
+      through because of its new words, so the team needs more wordings like these.
+  explanation_summary: >-
+    Here, the safe cases are there, and the failed side is thin. People ask for the same thing in many
+    ways. So save other wordings of the failed request, and see if the repair holds for them, too.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      scope_constraint: standard

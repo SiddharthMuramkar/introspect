@@ -22,23 +22,23 @@ entries:
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
-  #learn-from-the-incident# - id: ccdvp-word-blameless-postmortem
-  #learn-from-the-incident#   word: "blameless postmortem"
-  #learn-from-the-incident#   plain_sentence: "Timeline, impact, root and contributing causes, missed signals, and owned fixes without blaming people."
-  #learn-from-the-incident#   lesson_id: ccdvp-learn-from-the-incident
-  #learn-from-the-incident#   lesson_title: "Turn an incident into tests and a clear postmortem"
-  #learn-from-the-incident#   beat_id: beat_4_blameless_postmortem
-  #learn-from-the-incident#   step_number: 4
-  #learn-from-the-incident#   doc_url: https://sre.google/sre-book/postmortem-culture/
+  - id: ccdvp-word-blameless-postmortem
+    word: "blameless postmortem"
+    plain_sentence: "Timeline, impact, root and contributing causes, missed signals, and owned fixes without blaming people."
+    lesson_id: ccdvp-learn-from-the-incident
+    lesson_title: "Turn an incident into tests and a clear postmortem"
+    beat_id: beat_4_blameless_postmortem
+    step_number: 4
+    doc_url: https://sre.google/sre-book/postmortem-culture/
 
-  #learn-from-the-incident# - id: ccdvp-word-detection-gap
-  #learn-from-the-incident#   word: "detection gap"
-  #learn-from-the-incident#   plain_sentence: "Why existing tests and alerts missed a real failure."
-  #learn-from-the-incident#   lesson_id: ccdvp-learn-from-the-incident
-  #learn-from-the-incident#   lesson_title: "Turn an incident into tests and a clear postmortem"
-  #learn-from-the-incident#   beat_id: beat_3_close_the_gaps
-  #learn-from-the-incident#   step_number: 3
-  #learn-from-the-incident#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+  - id: ccdvp-word-detection-gap
+    word: "detection gap"
+    plain_sentence: "Why existing tests and alerts missed a real failure."
+    lesson_id: ccdvp-learn-from-the-incident
+    lesson_title: "Turn an incident into tests and a clear postmortem"
+    beat_id: beat_3_close_the_gaps
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
 
   - id: ccdvp-word-incident-communication
     word: "incident communication"
@@ -103,14 +103,14 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
 
-  #learn-from-the-incident# - id: ccdvp-word-regression-evaluation
-  #learn-from-the-incident#   word: "regression evaluation"
-  #learn-from-the-incident#   plain_sentence: "Failing requests plus nearby safe cases, saved and run after each change."
-  #learn-from-the-incident#   lesson_id: ccdvp-learn-from-the-incident
-  #learn-from-the-incident#   lesson_title: "Turn an incident into tests and a clear postmortem"
-  #learn-from-the-incident#   beat_id: beat_1_save_broken_and_safe
-  #learn-from-the-incident#   step_number: 1
-  #learn-from-the-incident#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvp-word-regression-evaluation
+    word: "regression evaluation"
+    plain_sentence: "Failing requests plus nearby safe cases, saved and run after each change."
+    lesson_id: ccdvp-learn-from-the-incident
+    lesson_title: "Turn an incident into tests and a clear postmortem"
+    beat_id: beat_1_save_broken_and_safe
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   - id: ccdvp-word-targeted-rollback
     word: "targeted rollback"
