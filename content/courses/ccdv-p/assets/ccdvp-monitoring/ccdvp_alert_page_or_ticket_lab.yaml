@@ -15,12 +15,12 @@ source_refs:
     ref_value: "claude-code/monitoring-usage"
     scope_constraint: standard
 tutor_notes: >
-  The story is invented. 1,000 chats a day at 98% over 28 days allow 560 bad chats, or 20 a day. 12 in
-  one hour is a burn rate of 14.4. 60 in three days is a burn rate of 1. Broken evening: 42 an hour for
-  three hours is 126, and the 12th comes after 17 minutes. Slow decline: 14 bad chats on day 1, then 4
-  more each day up to 50 on day 10, 320 in all. On day 4, the last three days hold 18 + 22 + 26 = 66,
-  and 80 of the 560 are used up. Don't name the winning rules before the learner finds them. Ask how
-  many bad chats each case has in one hour, and how many in three days.
+  The story is invented. 1,000 chats a day at 98% over 28 days allow 560 bad chats, or 20 a day. 12
+  in one hour is a burn rate of 14.4. 60 in three days is a burn rate of 1. Broken evening: 42 an
+  hour for three hours is 126, and the 12th comes after 17 minutes. Slow decline: 14 bad chats on
+  day 1, then 4 more each day up to 50 on day 10, 320 in all. On day 4, the last three days hold 18
+  + 22 + 26 = 66, and 80 of the 560 are used up. Don't name the winning rules before the learner
+  finds them. Ask how many bad chats each case has in one hour, and how many in three days.
 lab:
   form: guess_and_run
   goal: "Nobody gets up for nothing, a broken chat gets help at once, and a slow decline doesn't stay hidden."
@@ -105,7 +105,7 @@ lab:
     - when: { wake_rule: one_hour, ticket_rule: three_days }
       line: "3 of 3 right."
       why: "Both rules count the same bad chats, but over different times. One hour shows what needs a person now. Three days show what needs work this week."
-      note: "At 12 an hour, the burn rate is about 14, and the 560 misses last two days. At 60 in three days, it's 1. Your own app needs its own numbers."
+      note: "12 an hour would be 288 a day. That's a burn rate of about 14, and the 560 misses last two days. At 60 in three days, it's 1. Your own app needs its own numbers."
     - when: { wake_rule: no_wake, ticket_rule: no_ticket }
       line: "1 of 3 right: the quiet night."
       why: "Nobody gets up for nothing. But nobody hears about the broken evening and the slow decline either, until somebody complains."

@@ -15,17 +15,18 @@ source_refs:
     ref_value: "claude-code/monitoring-usage"
     scope_constraint: standard
 tutor_notes: >
-  The shop and all numbers are invented, for 30 days. Website key, search chat: 10,000 requests a day
-  become 20,000 at $0.010 each, so $3,000 becomes $6,000 (+100%). Mail key, mail replies: 1,000 a day,
-  each with 20,000 cached tokens, 520 uncached input tokens and 1,200 output tokens at the prices of
-  Claude Sonnet 5.6. Without the cache read, one costs $0.063 and not $0.015, so $451 becomes $1,891
-  (+319%). Partner key, also the search chat: 1,000 a day, 10 of them at night, then 100 at night, so
-  $300 becomes $327 (+9%). Total: $3,751 becomes $8,218. Split by feature, the partner disappears in
-  the search chat. Don't name the winning chart before the learner finds it. Ask what each row would
-  look like in the chart that they chose.
+  The shop and all numbers are invented, for 30 days. Website key, search chat: 10,000 requests a
+  day become 20,000 at $0.010 each, so $3,000 becomes $6,000 (+100%). Mail key, mail replies: 1,000
+  a day, each with 20,000 cached tokens, 520 uncached input tokens and 1,200 output tokens at the
+  prices of Claude Sonnet 5.6. Without the cache read, one costs $0.063 and not $0.015, so $451
+  becomes $1,891 (+319%). Partner key, also the search chat: 1,000 a day, 10 of them at night, then
+  100 at night, so $300 becomes $327 (+9%). Total: $3,751 becomes $8,218. Split by feature, the
+  partner disappears in the search chat. More requests at night on one key are a strong hint of a
+  leak, not a proof. Don't name the winning chart before the learner finds it. Ask what each row
+  would look like in the chart that they chose.
 lab:
   form: guess_and_run
-  goal: "Find a chart that shows the cause of all three surprises, so that nobody has to guess."
+  goal: "Find a chart that points to the cause of each of the three surprises."
   controls:
     - type: options
       id: split_by
@@ -115,7 +116,7 @@ lab:
           text: "The partner's key costs $327 instead of $300. A rise of 9% looks harmless."
         - when: { split_by: by_key, chart_shows: [per_request, token_kinds] }
           right: true
-          text: "The partner's key sends 100 questions a night instead of 10. By day, nothing changed. So somebody else uses it at night."
+          text: "The partner's key sends 100 questions a night instead of 10. By day, nothing changed. So somebody else probably uses it at night."
   results:
     - when: { split_by: no_split, chart_shows: cost_total }
       line: "0 of 3 causes."

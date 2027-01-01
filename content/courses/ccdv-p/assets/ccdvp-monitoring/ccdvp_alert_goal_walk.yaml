@@ -25,7 +25,7 @@ stages:
     prompt_markdown: >
       The hotel chat has 1,000 chats a day. Just 0.1% of them end with an HTTP error. But with
       refusals and cut-off answers, 97.9% are good. After a bad chat, the guest phones the front
-      desk. The front desk can take 20 more calls a day. Which goal does the team set?
+      desk. The front desk can take 20 of these calls a day. Which goal does the team set?
     choices:
       - choice_id: all_chats
         label: "100% of the guest chats are good, over 28 days"
@@ -48,9 +48,9 @@ stages:
       - choice_id: as_today
         label: "97.9% of the guest chats are good, over 28 days"
         consequence_markdown: >
-          Next month, 21 chats a day go wrong, and the dashboard is green. The front desk can't take
-          all those calls, so guests wait on the phone. **A goal that copies today's level also keeps
-          today's faults.**
+          Next month, 21 chats a day go wrong, and the dashboard is green. That's more calls than
+          the front desk can take, and nobody looks for the cause. **A goal that copies today's
+          level also keeps today's faults.**
         tradeoff_note: "You reach this goal without any work, and it tells you nothing."
         risk_level: medium
         next_stage_id: stage_night_job
@@ -75,7 +75,8 @@ stages:
         label: "They count together with the guest chats, under the goal of 98%"
         consequence_markdown: >
           One night, 25 summaries fail at 2:00 and work at 3:00. At 8:00, every manager has one. But
-          the goal counts 25 misses, **more than the guest chat may have in a whole day**.
+          the chat's goal counts each failed answer at once. That makes 25 misses, **more than the
+          guest chat may have in a whole day**.
         tradeoff_note: "One number for two kinds of users fits neither of them."
         risk_level: medium
         next_stage_id: stage_room_gone

@@ -20,17 +20,17 @@ tutor_notes: >
   the booking, the tempting wrong answer of the parent, is right here, and a complete text isn't
   enough. Ask how the customers of last week could read a good answer and still have no appointment.
 prompt_markdown: >
-  A bike workshop has a chat that makes appointments. The customer picks a time, and Claude calls the
-  tool `book_repair`. Last week, 12 customers read, "Your appointment is on Monday at 9." But the tool
-  had failed, and the workshop knew nothing about them. Customers can give stars at the end of the
-  chat. The team wants to count the good chats. When is a chat good?
+  A bike workshop has a chat that makes appointments. The customer picks a free time, and Claude
+  calls the tool `book_repair`. Last week, 12 customers read, "Your appointment is on Monday at 9."
+  But the tool had failed, and the workshop knew nothing about them. Customers can give stars at the
+  end of the chat. The team wants to count the good chats. When is a chat good?
 options:
   - option_id: opt_f8k3v6
     label: "The appointment is in the workshop's calendar."
   - option_id: opt_z5d9q4
-    label: "The customer reads a complete answer with a day and a time."
+    label: "The customer reads the day and the time of the appointment."
   - option_id: opt_h2w7n5
-    label: "The answer ends with `end_turn` within five seconds."
+    label: "Claude calls the tool `book_repair` with the right time."
   - option_id: opt_c3m6x8
     label: "The customer leaves four or five stars."
 server_only:
@@ -39,7 +39,7 @@ server_only:
   per_option_rationales:
     opt_f8k3v6: "The customer came for an appointment, and this counts who has one. The 12 chats of last week are misses, as they should be."
     opt_z5d9q4: "The 12 customers read exactly that, and nobody expected them on Monday. A nice text isn't the result here."
-    opt_h2w7n5: "The 12 wrong answers also ended with `end_turn`. It says that Claude finished its answer, not that the tool worked."
+    opt_h2w7n5: "Claude called the tool for the 12 customers too. But the tool failed, so a call doesn't mean that the customer has an appointment."
     opt_c3m6x8: "The customers give stars right after the chat. At that moment, the 12 customers thought that everything was fine."
   explanation_summary: >
     The deciding fact is what the user came for. If it's information, a complete answer is the

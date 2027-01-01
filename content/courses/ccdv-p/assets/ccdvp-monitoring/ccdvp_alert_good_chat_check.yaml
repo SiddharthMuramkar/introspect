@@ -24,7 +24,7 @@ tutor_notes: >
   did this guest read? Don't say which lines are bad.
 prompt_markdown: >-
   A hotel chain has a chat for its guests. Here are yesterday's 1,000 chats (example numbers). The
-  team wants one number that shows if the guests got what they came for. Which lines are bad, and
+  team wants one number that shows how many guests got a complete answer. Which lines are bad, and
   what is the share of good chats?
 code_language: text
 code_snippet: |
@@ -49,7 +49,7 @@ server_only:
     opt_k4w8n2: "This is what the server sees. But 20 more guests got no answer or half an answer, and each time the status was 200."
     opt_r7c3v9: "The guests in line D got a complete and true answer. A \"no\" is an answer too. If you count it as bad, your number falls whenever the hotel is full, and you look for a fault that isn't there."
     opt_m2x6h5: "These 21 guests got no complete answer, so 979 of 1,000 chats were good. The server noticed just one of the 21."
-    opt_t9p5j3: "You found the cut-off answers. But a refusal leaves the guest without a complete answer too. There may be a good reason for it, but the guest doesn't have what they came for."
+    opt_t9p5j3: "You found the cut-off answers. But a refusal leaves the guest without a complete answer too. There may be a good reason for it, but the guest still has no answer."
   explanation_summary: >
     The HTTP error rate says 99.9%, and the guests say 97.9%. This number doesn't show everything: a
     complete answer can be late, wrong or too expensive. So watch three more numbers next to it: the
