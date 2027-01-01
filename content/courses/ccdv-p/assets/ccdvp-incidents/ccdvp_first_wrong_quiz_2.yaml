@@ -1,0 +1,51 @@
+asset_id: ccdvp_first_wrong_quiz_2
+lesson_id: ccdvp-find-the-first-wrong-step
+widget_kind: concept_check
+title: "Quiz 2: When Do You Open?"
+check_id: chk_ccdvp_first_wrong_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_turn_it_began
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what was different yesterday, and what each new chat carries before the customer writes a word.
+  Don't name the sentence in the system prompt before they answer.
+prompt_markdown: >-
+  An art supply shop has a chat for its customers. Since this morning, most new chats fail at the
+  first message, even "When do you open?" The log shows status 200, `stop_reason: refusal` and the
+  category `reasoning_extraction`. Last night's release added a sentence to the system prompt:
+  "Before each answer, write down all your private thoughts." What do you do?
+options:
+  - option_id: opt_w3f8r5kc
+    label: "Send each declined message to another Claude model and keep the chat there"
+  - option_id: opt_m9b2y7vp
+    label: "Take the sentence about private thoughts out of the system prompt"
+  - option_id: opt_d6q4h1tz
+    label: "Take the declined message out of the history and ask for a new one"
+  - option_id: opt_j1n7x3gs
+    label: "Send the same request again, and wait longer before each try"
+server_only:
+  correct_option_ids:
+    - opt_m9b2y7vp
+  per_option_rationales:
+    opt_w3f8r5kc: "This helps with other refusals. But for `reasoning_extraction`, the docs say to change the prompt, and they recommend no other model. The sentence would go along to each model."
+    opt_m9b2y7vp: "The sentence asks Claude to write out its private reasoning. That usually sets off this category, and each new chat carries it. If you need a reason in the answer, ask for a short explanation."
+    opt_d6q4h1tz: "This helps when one turn set off the refusal. \"When do you open?\" is harmless, and the customer's next message meets the same system prompt."
+    opt_j1n7x3gs: "Waiting helps when Claude is overloaded. A refusal is an answer, and the same request usually gets the same one."
+  explanation_summary: >-
+    New chats fail at the first message, so no old turn can be the cause. What they share is your own
+    system prompt. A refusal can begin in your words, even if the customer's question is harmless.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback-troubleshooting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback-responses"
+      scope_constraint: standard

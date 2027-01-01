@@ -1,0 +1,106 @@
+asset_id: ccdvp_first_wrong_log_line
+lesson_id: ccdvp-find-the-first-wrong-step
+widget_kind: what_if_lab
+title: "$6 on the sign, $4 in the app"
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/troubleshooting-tool-use"
+    scope_constraint: standard
+tutor_notes: >
+  One case, four log lines, and at the start each of them is wrong. The first wrong line decides:
+  price table, then tool, then harness, and only then the prompt. Opening: A is best, and line 1
+  decides, because a table from early 2024 can't hold a price from October 2026. Round 1 (to B) needs
+  line 1, round 2 is the trick (a larger model changes nothing), round 3 (to C) needs line 2, and
+  round 4 (to D) needs line 3. In the old table and in the September result, Zone C costs $4. Without
+  Zone C in the tool result, Claude took the price of another zone. Don't name the deciding line or
+  the line to repair before the Learner has tried. If the harness had left out only the tool_result
+  and kept the tool_use block, the API would answer with status 400, so this harness sends an old
+  result instead.
+lab:
+  form: change_a_fact
+  first_task: "In which line did the fault begin? Click it."
+  sentences:
+    - id: sign
+      text: "Since October 2026, the street sign in Zone C says $6. In December, the app told a driver $4. Here is its log."
+      reply: "This is the damage. It shows that something went wrong, but not where it began."
+    - id: table
+      text: "1. Price table: version 2024-Q1, read without an error."
+      other: "1. Price table: version 2026-Q4, read without an error."
+      decides: true
+      reply: "Right. This table is from early 2024, so the new price isn't in it. No later step can find $6 there. The line has no error, and it's still the first wrong one."
+    - id: tool
+      text: "2. Tool `get_prices`: status ok, page 1 of 3, Zones A and B."
+      other: "2. Tool `get_prices`: status ok, all 3 pages, Zones A to F."
+      reply: "Zone C is missing, so this line is wrong too. But is it the first wrong line?"
+    - id: harness
+      text: "3. Harness: sent Claude a saved result from September."
+      other: "3. Harness: sent Claude the whole result of this run."
+      reply: "A result from September can't hold a price from October, so this line is wrong too. But is it the first wrong line?"
+    - id: claude
+      text: "4. Claude Haiku 5.5 wrote: \"Zone C costs $4.\""
+      other: "4. Claude Opus 5.6 wrote: \"Zone C costs $4.\""
+      reply: "The driver saw this line, so it looks guilty. But Claude can only use what the steps before it sent."
+  answers:
+    - id: new_table
+      text: "Load the newest price table"
+      fits: "The price table is older than the sign. It's the first line, so the others can wait."
+    - id: repair_tool
+      text: "Repair the tool `get_prices`"
+      fits: "The price table is new, but the tool stopped after page 1, and Zone C is missing."
+    - id: repair_harness
+      text: "Repair your harness code"
+      fits: "Price table and tool are right, but your harness sent a result from September."
+    - id: change_prompt
+      text: "Change the prompt"
+      fits: "The right price reached Claude, and Claude wrote another one."
+  results:
+    - when: { table: start }
+      best: new_table
+      why: "In the table from 2024, Zone C costs $4. Even a perfect tool and a perfect prompt would pass that old price on. Load the newest table, run the case again, and go on with line 2."
+    - when: { table: other, tool: start }
+      best: repair_tool
+      why: "The table has the new price, but the tool stopped after page 1, and Zone C isn't on it. `ok` says that the call worked. It doesn't say that the result is complete. Let the tool fetch each page."
+    - when: { table: other, tool: other, harness: start }
+      best: repair_harness
+      why: "Table and tool are right, but your harness sent a saved result from September. Claude read $4 there and wrote $4. Send the result of this run."
+    - when: { table: other, tool: other, harness: other }
+      best: change_prompt
+      why: "$6 was in the request, and Claude wrote $4. Each step before it did its job. Now it makes sense to work on the prompt."
+  rounds:
+    - type: switch
+      task: "Repair one line so that B becomes the best answer."
+      target: repair_tool
+      replies:
+        table: "The new table has $6 for Zone C. But the tool stopped after page 1, and Zone C isn't there. B is best."
+        tool: "Now the tool returns each page, but it reads them from the old table. A stays the best answer."
+        harness: "Now Claude gets the result of this run, but it comes from the old table. A stays the best answer."
+        claude: "Claude Opus 5.6 is a larger model, but it gets the same old input. A stays the best answer."
+    - type: trick
+      task: "Now Claude Opus 5.6, a larger model, writes the answer. What do you repair first?"
+      switches: claude
+      reply: "The same as before: B. A larger model can't read a page that the tool never fetched. Line 4 is the last one, and line 2 is the first wrong one."
+    - type: switch
+      task: "Repair one line so that C becomes the best answer."
+      target: repair_harness
+      replies:
+        table: "Now the old table is back, and it's the first line. A becomes the best answer."
+        tool: "Now the tool returns Zone C with $6. But your harness sends the saved result from September, so C is best."
+        harness: "Now Claude gets the result of this run, but Zone C isn't in it. The tool comes first, so B stays the best answer."
+        claude: "Claude Haiku 5.5 is back, and the tool still stops after page 1. B stays the best answer."
+    - type: switch
+      task: "Repair one line so that D becomes the best answer."
+      target: change_prompt
+      replies:
+        table: "Now the old table is back, and it's the first line. A becomes the best answer."
+        tool: "Now the tool stops after page 1 again. That comes before your harness, so B becomes the best answer."
+        harness: "Now $6 is in the request, and Claude still writes $4. Each line before it is right, so D is best."
+        claude: "Claude Haiku 5.5 is back. It gets the result from September too, so C stays the best answer."
+  free_task: "Now switch any line you like."

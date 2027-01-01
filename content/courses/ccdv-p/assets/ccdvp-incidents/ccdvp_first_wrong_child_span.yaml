@@ -1,0 +1,92 @@
+asset_id: ccdvp_first_wrong_child_span
+lesson_id: ccdvp-find-the-first-wrong-step
+widget_kind: scenario_walkthrough
+title: "Walkthrough: A Report without Zone C"
+subtitle: "Two agents count free parking spaces, and one zone gets lost."
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-threads"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+tutor_notes: >
+  Two decisions. 1: the supervisor's log says only that the worker started, finished and reported.
+  What the worker received, found and handed back stands in its own spans, and the run ID joins them
+  with the supervisor's log. 2: the worker received three zones, found three and handed back three,
+  so the supervisor lost Zone C when it wrote the report. The span lines are short, invented examples
+  and not the exact format of a product. Let the Learner choose before you name the worker's spans or
+  the supervisor's last step.
+stages:
+  - stage_id: stage_open_first
+    beat_id: beat_3_follow_child_span
+    title: "Decision 1: What Do You Open First?"
+    prompt_markdown: >
+      Each morning, a supervisor sends out a worker to count the free parking spaces. Then the
+      supervisor writes a report. Today, Zone C is missing. The supervisor's log says:
+      `worker started`, `worker finished: ok`, `report written: ok`. What do you open first?
+    context_note: "All log lines of this run carry the same run ID."
+    choices:
+      - choice_id: final_report
+        label: "The full text of the report, to see how the supervisor explains it"
+        consequence_markdown: >
+          You read `Zone A: 120 free. Zone B: 80 free.` It's well written, and it doesn't say that a
+          zone is missing. You know the damage now, but not who lost Zone C.
+        tradeoff_note: "The last text shows what is wrong. It rarely shows where that began."
+        risk_level: medium
+        next_stage_id: stage_repair
+      - choice_id: new_run
+        label: "A new run of the same report, this time with more logging"
+        consequence_markdown: >
+          You pay for a second run, and its report has all three zones. The agents worked in another
+          way this time. So you have a good report and no explanation for the bad one.
+        tradeoff_note: "First read the run that failed. Its steps are already recorded."
+        risk_level: medium
+        next_stage_id: stage_repair
+      - choice_id: worker_spans
+        label: "The child spans of the worker, found with the run ID"
+        consequence_markdown: >
+          You see three lines: `received: count A, B and C`, `found: 3 zones`, `handed back:
+          {"A": 120, "B": 80, "C": 45}`. Two questions are answered at once: the supervisor asked for
+          Zone C, and the worker didn't skip it.
+        tradeoff_note: "The supervisor's log said `ok` for the same worker, but it couldn't show you this."
+        risk_level: low
+        next_stage_id: stage_repair
+
+  - stage_id: stage_repair
+    beat_id: beat_3_follow_child_span
+    title: "Decision 2: Which Step Do You Repair?"
+    prompt_markdown: >
+      These are the worker's child spans: `received: count A, B and C`, `found: 3 zones`,
+      `handed back: {"A": 120, "B": 80, "C": 45}`. The report says: `Zone A: 120 free. Zone B: 80
+      free.` What do you repair?
+    choices:
+      - choice_id: the_brief
+        label: "The brief, so that it describes each of the three zones in more detail"
+        consequence_markdown: >
+          The next brief is twice as long: `received: count A (north), B (center) and C (harbor)`. The
+          worker counts three zones, as it did before. The report still has two.
+        tradeoff_note: "The worker had received all three zones. This hand-off was fine."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: last_step
+        label: "The supervisor's last step, where the JSON becomes a report"
+        consequence_markdown: >
+          Your code now compares the zones in the JSON with the zones in the report. It finds the gap
+          and sends the report back once. The new one has `Zone C: 45 free`.
+        tradeoff_note: "Each output fits its input until the report. That is the first step that doesn't."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: the_worker
+        label: "The worker, so that it counts each zone twice and compares the numbers"
+        consequence_markdown: >
+          The worker takes twice as long and costs more: `handed back: {"A": 120, "B": 80, "C": 45}`.
+          That is the same JSON as before, and the report still has two zones.
+        tradeoff_note: "You made a step better that had done its job."
+        risk_level: medium
+        next_stage_id: null

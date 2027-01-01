@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -22,20 +22,20 @@ differences: []
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
-  #find-the-first-wrong-step# - id: ccdvp-diff-incidents-reasoning-refusal
-  #find-the-first-wrong-step#   domain_id: ccdvp-d4
-  #find-the-first-wrong-step#   exam_objective: ccdvp-complex-failure-diagnosis
-  #find-the-first-wrong-step#   situation: "Recovering from a refusal"
-  #find-the-first-wrong-step#   exam_guide_says: "Model refusals are a failure class."
-  #find-the-first-wrong-step#   today_says: "Another model isn't the fix for a reasoning_extraction refusal. Change the wording that asks for Claude's reasoning."
-  #find-the-first-wrong-step#   lesson_id: ccdvp-find-the-first-wrong-step
-  #find-the-first-wrong-step#   lesson_title: "Find the first step that went wrong"
-  #find-the-first-wrong-step#   beat_id: beat_2_turn_it_began
-  #find-the-first-wrong-step#   step_number: 2
-  #find-the-first-wrong-step#   doc_title: "Refusal responses"
-  #find-the-first-wrong-step#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
-  #find-the-first-wrong-step#   doc_slug: platform/refusals-and-fallback-responses
-  #find-the-first-wrong-step#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-incidents-reasoning-refusal
+    domain_id: ccdvp-d4
+    exam_objective: ccdvp-complex-failure-diagnosis
+    situation: "Recovering from a refusal"
+    exam_guide_says: "Model refusals are a failure class."
+    today_says: "Another model isn't the fix for a reasoning_extraction refusal. Change the wording that asks for Claude's reasoning."
+    lesson_id: ccdvp-find-the-first-wrong-step
+    lesson_title: "Find the first step that went wrong"
+    beat_id: beat_2_turn_it_began
+    step_number: 2
+    doc_title: "Refusal responses"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
+    doc_slug: platform/refusals-and-fallback-responses
+    checked_date: "2027-01-01"
 
   #contain-and-roll-back# - id: ccdvp-diff-incidents-same-model-id
   #contain-and-roll-back#   domain_id: ccdvp-d4

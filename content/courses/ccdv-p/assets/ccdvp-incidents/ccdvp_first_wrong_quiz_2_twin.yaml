@@ -1,0 +1,53 @@
+asset_id: ccdvp_first_wrong_quiz_2_twin
+lesson_id: ccdvp-find-the-first-wrong-step
+widget_kind: concept_check
+title: "Twin 2: The Sick Fish"
+check_id: chk_ccdvp_first_wrong_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_turn_it_began
+twin_of_asset_id: ccdvp_first_wrong_quiz_2
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the category is `bio`, not `reasoning_extraction`, and nothing in the system
+  prompt changed. So a harmless question was declined, and another model is a good way out. It can
+  decline too.
+prompt_markdown: >-
+  A customer writes to the chat of an aquarium shop: "My fish has white spots. How much of the
+  medicine do I put in the tank?" The log shows status 200, `stop_reason: refusal` and the category
+  `bio`, which is about biology. Other chats work well. The system prompt has rules about fish
+  medicine, and it hasn't changed for months. What do you do for this customer?
+options:
+  - option_id: opt_t8g5k2xd
+    label: "Take the rules about fish medicine out of the system prompt"
+  - option_id: opt_c4v1z9jm
+    label: "Keep the question in the chat and wait for the customer's next one"
+  - option_id: opt_q7s3w6bh
+    label: "Send the question to another Claude model and keep the chat there"
+  - option_id: opt_f2p8n4ry
+    label: "Send the same question to the same model again, a little later each time"
+server_only:
+  correct_option_ids:
+    - opt_q7s3w6bh
+  per_option_rationales:
+    opt_t8g5k2xd: "These rules work in all the other chats, and they don't ask for Claude's reasoning. Without them, each customer gets worse answers."
+    opt_c4v1z9jm: "The chat would still hold the declined question. Then the same model usually declines the next question too."
+    opt_q7s3w6bh: "The question is harmless, and a safety check declined it by mistake. Another model may well answer it. Then the chat stays there, because the first model would decline it again."
+    opt_f2p8n4ry: "The same request to the same model usually gets another refusal. Time changes nothing."
+  explanation_summary: >-
+    One fact decides: the category. For `bio`, another model is a good way out, although it can decline
+    too. For `reasoning_extraction`, it isn't: there you have to change your own words.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback-troubleshooting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback-responses"
+      scope_constraint: standard
