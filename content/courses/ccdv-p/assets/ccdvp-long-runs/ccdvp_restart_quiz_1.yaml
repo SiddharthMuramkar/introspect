@@ -1,0 +1,71 @@
+asset_id: ccdvp_restart_quiz_1
+lesson_id: ccdvp-survive-a-restart
+widget_kind: concept_check
+title: "Quiz 1: Sixty Chapters in One Night"
+check_id: chk_ccdvp_restart_quiz_1
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_1_save_each_piece
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/effective-harnesses-for-long-running-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Two changes together are right, and the agent does the other two things already. Ask what
+  was outside the container at 4 a.m., and what the next run read first. Don't name either
+  change.
+prompt_markdown: >-
+  An agent translates a manual with 60 chapters in a container, and a session store keeps a
+  copy of its conversation. When a chapter has passed its checks, the agent adds it to a
+  progress file and commits both in the container. At 6 a.m., it pushes all commits to the
+  company's server. Last night, the container restarted at 4 a.m. The next run read the last
+  message, "Chapter 31 is translated", and went on with chapter 32. But nobody had checked
+  chapter 31. The next time, no finished chapter should be lost, and none should be skipped.
+  Which two changes does that need?
+options:
+  - option_id: opt_g4v8k2s6
+    label: "Copy the conversation to a session store after each chapter"
+  - option_id: opt_n7c3w9x5
+    label: "Push to the company's server after each chapter"
+  - option_id: opt_q2m6t8j4
+    label: "Start the next run with the progress file and a quick test"
+  - option_id: opt_d9r5b3z7
+    label: "Add a chapter to the progress file once its checks have passed"
+server_only:
+  correct_option_ids:
+    - opt_n7c3w9x5
+    - opt_q2m6t8j4
+  per_option_rationales:
+    opt_g4v8k2s6: >
+      The store had the whole conversation, up to the last message. What got lost are the
+      files: they were on the disk of the container.
+    opt_n7c3w9x5: >
+      At 4 a.m., all commits were on the disk of the container. With a push after each
+      chapter, the finished ones and the progress file are on the server when the restart
+      comes.
+    opt_q2m6t8j4: >
+      The last message said that chapter 31 was translated, not that it was checked. The
+      progress file has just the chapters that passed, so the run starts at the right one.
+      The test shows if the last of them is really in order.
+    opt_d9r5b3z7: >
+      The agent does this already, so the file was right. But it was on the lost disk, and
+      the next run didn't look for it.
+  explanation_summary: >
+    After a restart, a run has just what was saved outside the container. So each finished
+    piece goes out at once, and the next run starts with the list, not with the last
+    message.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/effective-harnesses-for-long-running-agents"
+      scope_constraint: standard

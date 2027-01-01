@@ -353,6 +353,10 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 5: ccdvp-agent-teams
 
   // BEGIN Topic 6: ccdvp-long-runs (#281)
+  // Position 1
+  'ccdvp-survive-a-restart',
+  // Position 2
+  'ccdvp-keep-a-long-run-small',
   // END Topic 6: ccdvp-long-runs
 
   // BEGIN Topic 7: ccdvp-incidents (#286)

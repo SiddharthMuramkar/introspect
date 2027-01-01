@@ -269,6 +269,50 @@ differences:
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  - id: ccdvp-diff-session-keeps-its-model
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-durable-execution-and-state-management
+    situation: "Moving a running agent to a new model"
+    exam_guide_says: "A long run must survive a model version change."
+    today_says: "A Managed Agents session can't change its model. Update the agent, then start a new session from the saved progress."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_4_move_to_new_model
+    step_number: 4
+    doc_title: "Managed Agents migration"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/migration#when-a-model-is-retired
+    doc_slug: platform/managed-agents-migration
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-compaction-before-editing
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-context-and-memory-architecture
+    situation: "Making room in a long run"
+    exam_guide_says: "Names compaction and editing side by side."
+    today_says: "Compaction is the main strategy, and context editing gives finer control. Both are in beta."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_1_clear_the_window
+    step_number: 1
+    doc_title: "Context editing"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+    doc_slug: platform/context-editing
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-changed-prompt-error
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-context-and-memory-architecture
+    situation: "Changing instructions during a run"
+    exam_guide_says: "Make the change cache-safe."
+    today_says: "On the newest models, an edited system prompt can also fail with a 400 error when earlier thinking is sent back."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_3_add_at_the_end
+    step_number: 3
+    doc_title: "Preserved thinking prefix checks"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#outcomes
+    doc_slug: platform/preserved-thinking-prefix-checks
+    checked_date: "2027-01-01"
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)

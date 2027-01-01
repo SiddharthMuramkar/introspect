@@ -1,0 +1,134 @@
+asset_id: ccdvp_restart_what_changed
+lesson_id: ccdvp-survive-a-restart
+widget_kind: scenario_walkthrough
+title: "Three nights at the garden shop"
+subtitle: "Decide how the agent goes on, or if it should"
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/desktop-scheduled-tasks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: a conversation with Claude's thinking in it keeps the prompt and the tools that it began
+  with, and new runs get the new version. Fable 5.2, Mythos 5.1 and 5.2, Opus 5.6 and Sonnet 5.6
+  answer a changed start with a 400. Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5 may do so, and
+  older models don't check. Claude Code and Managed Agents look after this themselves, and the Agent
+  SDK does as long as its system prompt stays the same. If asked: a beta setting,
+  `prefix_mismatch_behavior: "drop_block"`, leaves that thinking out instead of the error. Decision 2: old prices need a new session, and
+  an order without an answer needs a look at the supplier's side. `idempotentHint` is a claim of the
+  server, and the MCP rules say not to trust it unless the server is trusted. Decision 3: two runs must
+  not work on the same pages. Ask what changed while the run was away, and don't name the better choice
+  before the Learner decides.
+stages:
+  - stage_id: stage_1_new_version
+    beat_id: beat_3_what_changed
+    title: "Decision 1: A new version on Tuesday"
+    prompt_markdown: >
+      On Monday night, a run stops at page 30. It uses Opus 5.6, and your own code keeps its
+      conversation. Claude's thinking is in there, too: what it worked out before each answer. On
+      Tuesday you release a new system prompt and a changed tool. On Tuesday night, the run should go
+      on. What does your code send?
+    choices:
+      - choice_id: choice_all_new_bundle
+        label: "The whole conversation, with Tuesday's prompt and tool"
+        consequence_markdown: >
+          The API answers with a **400 error**, and page 31 has to wait. Claude's thinking belongs to
+          the exact prompt and tools that came before it. Opus 5.6 checks that they are the same.
+        tradeoff_note: "A new version is fine for a new run, not for a conversation that has already begun."
+        risk_level: high
+        next_stage_id: stage_2_open_order
+      - choice_id: choice_last_ten
+        label: "The last ten messages, with Tuesday's prompt and tool"
+        consequence_markdown: >
+          The same **400 error** comes back. These ten messages have thinking in them, too, and what
+          came before it is different now. And Claude wouldn't know what happened on the first pages.
+        tradeoff_note: "A shorter conversation has a changed start as well."
+        risk_level: high
+        next_stage_id: stage_2_open_order
+      - choice_id: choice_monday_bundle
+        label: "The whole conversation, with Monday's prompt and tool"
+        consequence_markdown: >
+          The run goes on at page 31 and ends with the version that it began with. All new runs get
+          Tuesday's version.
+        tradeoff_note: "Keep the old version until its last run has ended. If a new rule can't wait, put it in a new message at the end, or start a new session from the list of finished pages."
+        risk_level: low
+        next_stage_id: stage_2_open_order
+
+  - stage_id: stage_2_open_order
+    beat_id: beat_3_what_changed
+    title: "Decision 2: An order without an answer"
+    prompt_markdown: >
+      Another run was paused for a week. Last week's prices are in its conversation. At the very end,
+      it ordered 200 bags of soil from a supplier, through an MCP server that the shop found on the
+      internet. No answer came back. The order tool has the label `idempotentHint: true`. How does
+      the run go on?
+    choices:
+      - choice_id: choice_fresh_resend
+        label: "In a new session with a summary and today's prices. It sends the order again."
+        consequence_markdown: >
+          The prices are right. But the first order had arrived, and now **400 bags** are on their
+          way. The label is only a claim of the server, and nobody in the shop has checked this one.
+        tradeoff_note: "Trust such a label only if you trust the server that it comes from."
+        risk_level: high
+        next_stage_id: stage_3_two_runs
+      - choice_id: choice_old_chat_ask
+        label: "In the old conversation. It asks the supplier about the order first."
+        consequence_markdown: >
+          The supplier has the order, so it isn't sent twice. But Claude finds last week's prices in
+          the conversation and puts them on the next five pages.
+        tradeoff_note: "Old facts in a conversation look just as true as new ones. If just a few are old, name them, and Claude can get them again. Here, all the prices are old."
+        risk_level: medium
+        next_stage_id: stage_3_two_runs
+      - choice_id: choice_fresh_ask
+        label: "In a new session with a summary and today's prices. It asks the supplier first."
+        consequence_markdown: >
+          The supplier has the order, so it isn't sent twice. The new session works with today's
+          prices, and no old ones are in its way.
+        tradeoff_note: "Give each order an idempotency key before the first try. If the supplier supports such keys, a second try with the same key can't become a second order."
+        risk_level: low
+        next_stage_id: stage_3_two_runs
+
+  - stage_id: stage_3_two_runs
+    beat_id: beat_3_what_changed
+    title: "Decision 3: Two runs on one night"
+    prompt_markdown: >
+      The job starts each night at 10 p.m. and goes through the same 40 pages. Tonight, last night's
+      run is still working. It has just reached page 38 of 40. What should tonight's run do?
+    choices:
+      - choice_id: choice_share_work
+        label: "Help with the last pages, so that both runs are done sooner"
+        consequence_markdown: >
+          Both runs take page 39 and write to the same list. Each one overwrites what the other has
+          just saved, and nobody knows which text is in the shop.
+        tradeoff_note: "Two runs can share work only if each one knows which part is its own."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_kill_old
+        label: "Stop the other run, and do all 40 pages from the start"
+        consequence_markdown: >
+          37 finished pages are done a second time. If this run also needs more than a day, tomorrow's
+          run stops it in the same way, and the last pages are never done.
+        tradeoff_note: "Stop a run if it does harm, not because it is late."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: choice_log_and_end
+        label: "Write a line in the log and end"
+        consequence_markdown: >
+          Last night's run finishes its work alone, and the next run starts tomorrow. The line in the
+          log tells you that two runs met.
+          Scheduled tasks in the Claude Code desktop app skip a run in the same way while the last one
+          is in progress.
+        tradeoff_note: "If last night's run had stopped at its turn limit, nobody would be working. Then tonight's run could go on from the list of finished pages."
+        risk_level: low
+        next_stage_id: null

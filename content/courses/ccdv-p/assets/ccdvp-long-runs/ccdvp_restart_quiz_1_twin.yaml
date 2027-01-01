@@ -1,0 +1,62 @@
+asset_id: ccdvp_restart_quiz_1_twin
+lesson_id: ccdvp-survive-a-restart
+widget_kind: concept_check
+title: "Twin 1: The Joke in Film 12"
+check_id: chk_ccdvp_restart_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_save_each_piece
+twin_of_asset_id: ccdvp_restart_quiz_1
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: here the files and the list are safe, and the next run
+  started at the right film. What is missing is the reason for one decision. Ask where the
+  agent's reasons are kept.
+prompt_markdown: >-
+  An agent writes subtitles for 30 films in a container. When a film has passed its checks,
+  the agent pushes the subtitles and its list to the company's server. Last night, the
+  container restarted. The next run read the list, tested the last film and went on with the
+  right one. Now an editor asks the agent why it left out a joke in film 12, and it doesn't
+  know. Which change lets it answer such a question the next time?
+options:
+  - option_id: opt_w5k9p3h7
+    label: "Push the subtitles to the server after each scene"
+  - option_id: opt_c8t2x6n4
+    label: "Copy the conversation to a session store during the run"
+  - option_id: opt_j3z7m5q9
+    label: "Write a rule about jokes in films into `CLAUDE.md`"
+  - option_id: opt_r6b4v8d2
+    label: "Add a film to the list once it has passed its checks"
+server_only:
+  correct_option_ids:
+    - opt_c8t2x6n4
+  per_option_rationales:
+    opt_w5k9p3h7: >
+      The films were safe already. Subtitles show what the agent wrote, not why it wrote
+      that.
+    opt_c8t2x6n4: >
+      The reasons were in the conversation, and that was on the lost disk. With a copy
+      outside, the agent can resume it and look up what it did with film 12.
+    opt_j3z7m5q9: >
+      A rule says what to do with jokes from now on. It doesn't say why the agent left out
+      this one.
+    opt_r6b4v8d2: >
+      The agent does this already, and the list was right. A list says what is finished,
+      not why a joke is missing.
+  explanation_summary: >
+    Ask what is missing after the restart. The films and the list were safe. The reasons for
+    each step are in the conversation, so that needs a copy outside the container, too.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/sessions"
+      scope_constraint: standard

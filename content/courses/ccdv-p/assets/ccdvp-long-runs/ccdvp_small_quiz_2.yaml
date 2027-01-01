@@ -1,0 +1,56 @@
+asset_id: ccdvp_small_quiz_2
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: concept_check
+title: "Quiz 2: No room for yoga at 7"
+check_id: chk_ccdvp_small_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_memory_design
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+tutor_notes: >
+  Ask who has to write each of the two kinds of notes. Then ask what access a store has if
+  nobody sets it.
+prompt_markdown: >-
+  A gym chain's agent runs in Managed Agents and plans the timetable of all gyms. One memory
+  store holds this timetable and the wishes of all members. The team attached it without setting
+  `access`. The agent has to change the timetable each week. The office collects the wishes and
+  saves them. Yesterday, the agent found no free room for yoga at 7. So it changed forty wishes
+  from 7 to 9, and now they fit its new timetable. Which change fits best?
+options:
+  - option_id: opt_g4w9k2s7
+    label: "Give the wishes their own store, and set that to `read_only`"
+  - option_id: opt_t8c5n3h6
+    label: "Keep both in one store, and set its access to `read_only`"
+  - option_id: opt_x2v7f9m4
+    label: "Give the timetable its own store, and set that to `read_only`"
+  - option_id: opt_b6j3q8r5
+    label: "Give each gym a store for both, and leave it on `read_write`"
+server_only:
+  correct_option_ids:
+    - opt_g4w9k2s7
+  per_option_rationales:
+    opt_g4w9k2s7: >
+      Now the file system refuses each change that the agent tries to make to the wishes.
+      The agent can go on planning in the other store, and the office can go on saving
+      wishes.
+    opt_t8c5n3h6: >
+      This protects the wishes. But the agent can't change the timetable any more, and
+      that's its job.
+    opt_x2v7f9m4: >
+      That's right if the agent just reads the timetable. Here, it has to change it each
+      week. And the wishes stay in a store that the agent can change.
+    opt_b6j3q8r5: >
+      Then a wrong change reaches just one gym. But the agent can still change the wishes
+      there, so the same mistake can happen again.
+  explanation_summary: >
+    Notes that the agent writes and facts that it just reads need different access. A memory
+    store is attached with `read_write` unless you set something else, so facts that the agent
+    just reads get their own store with `read_only`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-memory"
+      scope_constraint: standard

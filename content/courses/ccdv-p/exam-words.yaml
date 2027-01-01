@@ -653,6 +653,95 @@ entries:
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  - id: ccdvp-word-cache-safe-instruction-change
+    word: "cache-safe instruction change"
+    plain_sentence: "A new rule at the end, so that the start stays saved."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_3_add_at_the_end
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages#combining-with-prompt-caching
+
+  - id: ccdvp-word-checkpointing
+    word: "checkpointing"
+    plain_sentence: "Saving progress so that a restart can go on from there."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_1_save_each_piece
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system#production-reliability-and-engineering-challenges
+
+  - id: ccdvp-word-compaction
+    word: "compaction"
+    plain_sentence: "The talk so far is replaced by a summary."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_1_clear_the_window
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction#choose-how-to-compact
+
+  - id: ccdvp-word-context-editing
+    word: "context editing"
+    plain_sentence: "Old tool results and old thinking are cleared, the talk stays."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_1_clear_the_window
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing#server-side-strategies
+
+  - id: ccdvp-word-durable-execution
+    word: "durable execution"
+    plain_sentence: "The work goes on after the process has died."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_1_save_each_piece
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system#production-reliability-and-engineering-challenges
+
+  - id: ccdvp-word-memory-architecture
+    word: "memory architecture"
+    plain_sentence: "Which kind of note is kept where."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_2_home_for_notes
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting#session-and-state-persistence
+
+  - id: ccdvp-word-persistent-memory
+    word: "persistent memory"
+    plain_sentence: "Notes that outlive the session."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_2_memory_design
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool#how-it-works
+
+  - id: ccdvp-word-programmatic-tool-calling
+    word: "programmatic tool calling"
+    plain_sentence: "One script runs many tool calls so large intermediate outputs stay outside the context window."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_4_check_the_summary
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context#programmatic-tool-calling
+
+  - id: ccdvp-word-resumability
+    word: "resumability"
+    plain_sentence: "A stopped run can be picked up again."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_3_what_changed
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/sessions#resume-by-id
+
+  - id: ccdvp-word-tool-search
+    word: "tool search"
+    plain_sentence: "Claude looks for a tool when it needs one."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_3_add_at_the_end
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#how-tool-search-works
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
