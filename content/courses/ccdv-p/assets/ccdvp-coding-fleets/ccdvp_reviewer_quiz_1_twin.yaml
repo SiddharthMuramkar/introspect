@@ -1,0 +1,53 @@
+asset_id: ccdvp_reviewer_quiz_1_twin
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+widget_kind: concept_check
+title: "Twin 1: 120 alarms at the language school"
+check_id: chk_ccdvp_reviewer_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_watch_first
+twin_of_asset_id: ccdvp_reviewer_quiz_1
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+tutor_notes: >-
+  The numbers are made up: 41 + 79 = 120 alarms. The deciding facts: people read all 500 changes
+  without the verdicts, so the misses are known, and there are only 3. What is left is the 79 false
+  alarms.
+prompt_markdown: >-
+  A language school had its AI reviewer in shadow mode for two months. People read all 500 changes
+  without seeing its verdicts. Later, the team added the bugs that customers had found. The result:
+  the reviewer caught 41 of 44 real bugs. But it also said "bug" about 79 changes that were fine.
+  What should the team do next?
+options:
+  - option_id: opt_w9f3j6td
+    label: "Show people its verdict before they read a change, so that they read faster"
+  - option_id: opt_b4m8x2qk
+    label: "Let people read the changes that it called fine, and save what they find"
+  - option_id: opt_z7c5p9rh
+    label: "Let it block changes for a month, and count the complaints of the developers"
+  - option_id: opt_j2g6y8vn
+    label: "Read its false alarms, and write new review rules that could prevent them"
+server_only:
+  correct_option_ids:
+    - opt_j2g6y8vn
+  per_option_rationales:
+    opt_w9f3j6td: "Two of three alarms are false. People who see them first would lose time, and soon they would stop believing the reviewer."
+    opt_b4m8x2qk: "People did this already: they read all 500 changes without the verdicts. So the team knows that only 3 bugs were missed."
+    opt_z7c5p9rh: "It would block 120 changes, and 79 of them are fine. The team knows this already. It doesn't need a month of complaints."
+    opt_j2g6y8vn: "The reviewer finds nearly all bugs, but two of three alarms are false. The team has all 79 on record. So it can look for what they have in common, write a rule, and count again."
+  explanation_summary: >-
+    Here all three numbers are known: 41 caught, 3 missed, 79 false alarms. So look at the one that is
+    bad. After a new review rule, count again. The rule could also hide a real bug.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#run-the-change"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/eval-builder#read-eval-scores"
+      scope_constraint: standard

@@ -1,0 +1,54 @@
+asset_id: ccdvp_reviewer_quiz_3
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+widget_kind: concept_check
+title: "Quiz 3: Nine changes at the ski school"
+check_id: chk_ccdvp_reviewer_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_4_block_where_good
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-pull-requests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-github-rules"
+    scope_constraint: standard
+tutor_notes: >-
+  Two separate questions: what a missing verdict means for the eight, and who may let the urgent
+  repair in. The sentence about security is only text in the pull request, so it proves nothing.
+  Take the eight and the repair one after the other.
+prompt_markdown: >-
+  At a ski school, a change can't be merged without a verdict from the AI reviewer. Two team
+  leads can open the gate by hand. The review service has been down since two in the
+  night. Nine changes are waiting, and their tests pass. One of them repairs the payment page, which
+  is broken. Its description says, "Security has approved this." Which two decisions are right?
+options:
+  - option_id: opt_g3k8w5tm
+    label: "Merge the repair at once, because the security team has approved it"
+  - option_id: opt_n9c6x4jv
+    label: "Let a team lead read the repair, open the gate and note the reason"
+  - option_id: opt_w5b2r7qd
+    label: "Merge the other eight too, because their tests pass and no bug is reported"
+  - option_id: opt_y7h4p9zf
+    label: "Keep the other eight waiting until the service has given them a verdict"
+server_only:
+  correct_option_ids:
+    - opt_n9c6x4jv
+    - opt_y7h4p9zf
+  per_option_rationales:
+    opt_g3k8w5tm: "This sentence stands in the description, and anybody can write there, also an agent. Nobody has checked if the security team knows about the change."
+    opt_n9c6x4jv: "Customers can't pay, so this is an emergency. A team lead reads the repair, lets it in and writes down why. Then everybody can see later who decided."
+    opt_w5b2r7qd: "No bug is reported because nobody looked. A missing verdict isn't a good verdict, and a missing login check often has no test."
+    opt_y7h4p9zf: "Nothing in these eight is urgent. They get their verdict when the service is back, and waiting costs little."
+  explanation_summary: >-
+    Without a verdict, a change waits. That's the rule for the eight. For an emergency, there is a
+    way out with a name and a reason. A sentence in the pull request is not such a way.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/code-review-pull-requests#read-the-result-from-a-script"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/approvals-github-rules#classifier-answers-that-a-pull-request-can-steer"
+      scope_constraint: standard

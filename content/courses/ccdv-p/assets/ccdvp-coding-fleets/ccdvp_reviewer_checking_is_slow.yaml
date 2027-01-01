@@ -1,0 +1,72 @@
+asset_id: ccdvp_reviewer_checking_is_slow
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+widget_kind: concept_check
+title: "Quick check: 240 changes in the queue"
+check_id: chk_ccdvp_reviewer_checking_is_slow
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_1_checking_is_slow
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-dev/our-prs-doubled-every-45-days"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review"
+    scope_constraint: standard
+tutor_notes: >
+  The numbers are made up: 90 come in, 30 get a careful read, so 60 more wait each week, 240 after
+  four weeks. The right pair puts the checks in a row (tests, a reviewer in a new session) and
+  spends people's attention where a mistake costs most. A review by the authoring session isn't
+  useless, but it can't be the only one. Merging without a person is a real practice: Anthropic does
+  it for low-risk changes, after it measured its reviewer, and keeps a monitor on the results. So
+  say "not yet, and not for payments", not "never". If the Learner asks about the model: a new
+  session of the same model can still go easy on its own kind of code, so compare it with a
+  different model. Don't name the right steps before they answer.
+prompt_markdown: >-
+  The tour company's agents open 90 pull requests a week. The team can read 30 of them carefully.
+  After four weeks, 240 are waiting, and some people approve without reading. An AI reviewer is
+  ready, but nobody has tested it on this code yet. Which two ideas make the queue shorter and catch
+  most bugs?
+options:
+  - option_id: opt_c7w3k9mt
+    label: "Merge a change at once if its tests pass and an AI reviewer finds nothing in it"
+  - option_id: opt_r5h8n2xv
+    label: "Run the tests first, then let an AI reviewer in a new session read what passes"
+  - option_id: opt_y4b6q8jd
+    label: "Let people read payments, logins and difficult changes closely, and the rest briefly"
+  - option_id: opt_p2f9t6zs
+    label: "Let the session that wrote a change review it, because it knows the code already"
+server_only:
+  correct_option_ids:
+    - opt_r5h8n2xv
+    - opt_y4b6q8jd
+  per_option_rationales:
+    opt_c7w3k9mt: "The queue would be gone. But \"no findings\" doesn't mean \"no bugs\", and nobody knows how much this reviewer misses. The rule would also merge a payment change that no person has seen."
+    opt_r5h8n2xv: "Tests run the code, so they find a page that crashes. The reviewer reads the code, so it can find a missing login check that has no test. And a new session doesn't share the ideas of the session that wrote the change."
+    opt_y4b6q8jd: "The team has time for 30 careful reads a week. Now they go where a mistake costs most. The other changes get the tests, the AI reviewer and a short look."
+    opt_p2f9t6zs: "It can find a typo. But it believes its own ideas, so it tends to miss its own mistakes, as you saw in the last Lesson. It can't be the only reviewer."
+  explanation_summary: >-
+    Each check finds other bugs. So put them in a row: the tests, then a reviewer in a new session,
+    then people where a mistake costs most. But don't trust a new AI reviewer yet. First find out how
+    good it is. That's what the next Steps are about.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-dev/our-prs-doubled-every-45-days#earlier-this-year-we-had-a-problem"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#set-your-risk-levels"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/best-practices#give-claude-a-check-to-run"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/code-review#code-review"
+      scope_constraint: standard
