@@ -46,6 +46,8 @@ class StubServer {
   flag = { flagged: false, atMs: null as number | null };
   answerPuts: (string[] | null)[] = [];
   submits = 0;
+  graded: string[] | null = null;
+  readsFail = false;
   constructor(
     private readonly multi: boolean,
     initialIds: string[]
@@ -110,9 +112,13 @@ class StubServer {
     if (!this.online) throw new TypeError('Failed to fetch');
     if (url.endsWith('/submit')) {
       this.submits += 1;
+      this.graded = this.answer.ids;
       return Response.json({ ok: true, resultsUrl: `/attempts/${ATTEMPT_ID}/results` });
     }
-    if (init?.method !== 'PUT') return Response.json(this.attempt(formKind));
+    if (init?.method !== 'PUT') {
+      if (this.readsFail) throw new TypeError('Failed to fetch');
+      return Response.json(this.attempt(formKind));
+    }
 
     const body = JSON.parse(String(init.body)) as {
       selectedOptionId?: string | null;
@@ -407,6 +413,175 @@ describe.each(CASES)(
       expect(status()).toBe('Saved');
       await goOnline();
       expect(server.answerPuts).toHaveLength(putsBefore);
+    });
+
+    const isRead = (init?: RequestInit) => init?.method !== 'PUT';
+    const isFlagSave = (init?: RequestInit) =>
+      init?.method === 'PUT' && String(init.body).includes('flagged');
+    const isAnswerSave = (init?: RequestInit) => init?.method === 'PUT' && !isFlagSave(init);
+
+    /** Delivers one reply late: the server has already handled the request. */
+    const holdReply = (matches: (init?: RequestInit) => boolean) => {
+      let release = () => {};
+      let held = false;
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        const reply = server.handle(formKind, String(url), init);
+        if (!held && matches(init)) {
+          held = true;
+          await new Promise<void>((resolve) => (release = resolve));
+        }
+        return reply;
+      });
+      return async () => {
+        await act(async () => release());
+        await settle();
+      };
+    };
+
+    const waitForStatus = (text: string) =>
+      vi.waitFor(async () => {
+        await settle();
+        expect(status()).toBe(text);
+      });
+
+    const LATE_REPLIES = [
+      {
+        late: 'server read',
+        matches: isRead,
+        request: () => act(async () => void dom.win.dispatchEvent(new MiniEvent('focus'))),
+      },
+      {
+        late: 'flag reply',
+        matches: isFlagSave,
+        request: () => click(container.findByTestId('flag-toggle-button')),
+      },
+    ];
+
+    it.each(LATE_REPLIES)(
+      'ignores the older answer in a $late that arrives after a newer save',
+      async ({ matches, request }) => {
+        const release = holdReply(matches);
+        await request();
+        await choose(away);
+        await release();
+        expect(shown()).toEqual(changed);
+        expect(status()).toBe('Saved');
+        expect(server.answerPuts).toHaveLength(1);
+
+        await goOffline();
+        await choose(back);
+        expect(status()).toBe(WAITING);
+        await goOnline();
+        await waitForStatus('Saved');
+        expect(server.answer.ids).toEqual(original);
+      }
+    );
+
+    it.each(LATE_REPLIES)(
+      'still ignores the older answer in a late $late after a reload',
+      async ({ matches, request }) => {
+        const cachedPage = cachedPageData();
+        const release = holdReply(matches);
+        await request();
+        await choose(away);
+        await release();
+        await goOffline();
+        await unmount();
+        await mount(cachedPage);
+        expect(shown()).toEqual(changed);
+        await choose(back);
+        expect(status()).toBe(WAITING);
+      }
+    );
+
+    it('ignores the older answer when two answer replies arrive out of order', async () => {
+      const release = holdReply(isAnswerSave);
+      await choose(away);
+      await choose('C');
+      const newest = server.answer.ids;
+      await release();
+      expect(shown()).toEqual(newest);
+      expect(status()).toBe('Saved');
+
+      // Return to the first of the two answers, which the server no longer holds.
+      await goOffline();
+      await choose(multi ? 'C' : away);
+      expect(shown()).toEqual(changed);
+      expect(status()).toBe(WAITING);
+    });
+
+    it('ignores an older server answer passed on by another tab', async () => {
+      const older = { ids: server.answer.ids, atMs: server.answer.atMs };
+      await choose(away);
+      expect(status()).toBe('Saved');
+      const key = getAttemptBufferStorageKey(LEARNER_ID, ATTEMPT_ID);
+      const newValue = JSON.stringify({
+        0: {
+          ...entry(),
+          serverConfirmedOptionId: older.ids![0],
+          serverConfirmedOptionIds: older.ids,
+          serverConfirmedAnswerMs: older.atMs,
+        },
+      });
+      await act(async () => void dom.win.dispatchEvent(new MiniEvent('storage', { key, newValue })));
+      await goOffline();
+      await choose(back);
+      expect(status()).toBe(WAITING);
+    });
+
+    describe('when another device saves a different answer while this one is offline', () => {
+      let cachedPage: ActiveAttemptDetailDTO;
+
+      beforeEach(async () => {
+        cachedPage = cachedPageData();
+        await goOffline();
+        // Newer than the answer this device knows, older than the clicks below.
+        server.answer = {
+          ids: multi ? ['C', 'D'] : ['C'],
+          atMs: server.answer.atMs + 1_000,
+          rev: 2,
+        };
+        await choose(away);
+        await choose(back);
+      });
+
+      it('sends the restored answer once back online', async () => {
+        await goOnline();
+        await vi.waitFor(async () => {
+          await settle();
+          expect(server.answer.ids).toEqual(original);
+        });
+        expect(shown()).toEqual(original);
+        await waitForStatus('Saved');
+      });
+
+      it('sends the restored answer before submitting, even if the server read failed', async () => {
+        server.readsFail = true;
+        await goOnline();
+        await click(container.findByTestId('review-submit-button'));
+        await click(container.findByTestId('confirm-submit-button'));
+        await vi.waitFor(async () => {
+          await settle();
+          expect(server.submits).toBe(1);
+        });
+        expect(server.graded).toEqual(original);
+      });
+
+      it('keeps the restored answer pending when sending it fails, also after a reload', async () => {
+        server.saveMode = 'never_arrives';
+        await goOnline();
+        await waitForStatus('Not saved yet. Trying again.');
+        await goOffline();
+        await unmount();
+        await mount(cachedPage);
+        expect(shown()).toEqual(original);
+        expect(status()).toBe(WAITING);
+
+        server.saveMode = 'ok';
+        await goOnline();
+        await waitForStatus('Saved');
+        expect(server.answer.ids).toEqual(original);
+      });
     });
 
     if (formKind === 'mock_exam') {

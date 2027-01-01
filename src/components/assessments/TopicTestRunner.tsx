@@ -62,6 +62,7 @@ import {
   buildSaveResponseRequestBody,
   clearReviewHashIfDirect,
   hasPushedQuestionEntryBeforeReview,
+  getAnswersNewerThanServer,
   hasUncertainAnswerSave,
   hydrateResponsesFromDeviceBuffer,
   isReviewHistoryActive,
@@ -73,6 +74,7 @@ import {
   resolveLastTouchedItemPosition,
   trackSentAnswer,
   type LocalResponseMap,
+  type ServerAnswerTimes,
   type UncertainAnswerSaves,
 } from './runner-sync';
 
@@ -243,6 +245,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     buildInitialServerConfirmedOptionIds(initialAttempt)
   );
   const uncertainAnswerSavesRef = useRef<UncertainAnswerSaves>(new Map());
+  const serverAnswerTimesRef = useRef<ServerAnswerTimes>(new Map());
   const serverOffsetMsRef = useRef<number>(
     initialAttempt.serverNow && Number.isFinite(Date.parse(initialAttempt.serverNow))
       ? Date.parse(initialAttempt.serverNow) - Date.now()
@@ -328,6 +331,21 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       }
     },
     []
+  );
+
+  const retrySinglePendingRef = useRef<
+    (itemPosition: number, kind: 'answer' | 'flag', options?: { force?: boolean }) => Promise<boolean>
+  >(async () => false);
+
+  const sendUnsavedAnswers = useCallback(
+    (positions: readonly number[]) => {
+      for (const pos of positions) {
+        if (pendingAnswerPositionsRef.current.includes(pos)) continue;
+        addPendingPosition('answer', pos);
+        void retrySinglePendingRef.current(pos, 'answer');
+      }
+    },
+    [addPendingPosition]
   );
 
   // `replacesMs` keeps a click newer than the answer it replaces even when a page restored
@@ -562,7 +580,8 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           fresh.items,
           learnerId,
           attemptId,
-          uncertainAnswerSavesRef.current
+          uncertainAnswerSavesRef.current,
+          serverAnswerTimesRef.current
         );
         for (const [posStr, ids] of Object.entries(merged.serverConfirmedOptionIds)) {
           serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
@@ -587,6 +606,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
             clearRetryForKey(`flag:${pos}`);
           }
         }
+        sendUnsavedAnswers(merged.unsavedAnswerPositions);
 
         if (!hasLocalPositionRef.current) {
           const serverPos = resolveLastTouchedItemPosition(fresh.items);
@@ -610,12 +630,9 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       navigateToResults,
       replaceOutOfAttempt,
       resultsPath,
+      sendUnsavedAnswers,
     ]
   );
-
-  const retrySinglePendingRef = useRef<
-    (itemPosition: number, kind: 'answer' | 'flag', options?: { force?: boolean }) => Promise<boolean>
-  >(async () => false);
 
   const scheduleRetryForKey = useCallback((itemPosition: number, kind: 'answer' | 'flag') => {
     if (!isMountedRef.current || redirectedRef.current || endedElsewhereRef.current) return;
@@ -745,11 +762,6 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           if (saved.serverNow && Number.isFinite(Date.parse(saved.serverNow))) {
             serverOffsetMsRef.current = Date.parse(saved.serverNow) - Date.now();
           }
-          serverConfirmedOptionIdsRef.current[itemPosition] = normalizeSelectedOptionIds(
-            saved.selectedOptionIds,
-            saved.selectedOptionId,
-            orderedOptionIds
-          );
 
           const reconciled = reconcileSavedResponse({
             learnerId,
@@ -763,7 +775,15 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
             sentFlagUpdatedAtMs: payload.flagUpdatedAtMs ?? null,
             orderedOptionIds,
             uncertainSaves: uncertainAnswerSavesRef.current,
+            serverAnswerTimes: serverAnswerTimesRef.current,
           });
+          if (reconciled.serverAnswerIsNewest) {
+            serverConfirmedOptionIdsRef.current[itemPosition] = normalizeSelectedOptionIds(
+              saved.selectedOptionIds,
+              saved.selectedOptionId,
+              orderedOptionIds
+            );
+          }
 
           if (reconciled.shouldUpdateState) {
             setResponses((prev) => {
@@ -873,15 +893,6 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           base.selectedOptionId,
           orderedOptionIds
         );
-        const serverConfirmed = serverConfirmedOptionIdsRef.current[itemPosition] ?? null;
-        if (
-          !hasUncertainAnswerSave(uncertainAnswerSavesRef.current, itemPosition, buffered) &&
-          sameAnswer(localSelection, serverConfirmed)
-        ) {
-          removePendingPosition('answer', itemPosition);
-          setFailedAnswerPositions((prev) => removeValue(prev, itemPosition));
-          return true;
-        }
         return persistSingleMutation(itemPosition, 'answer', {
           selectedOptionId: localSelection?.[0] ?? null,
           ...(isMultiResponse ? { selectedOptionIds: localSelection, isMultiResponse: true } : {}),
@@ -901,7 +912,6 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       attemptId,
       learnerId,
       persistSingleMutation,
-      removePendingPosition,
       scheduleRetryForKey,
     ]
   );
@@ -956,7 +966,8 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
       responsesRef.current,
       items,
       buffer,
-      uncertainAnswerSavesRef.current
+      uncertainAnswerSavesRef.current,
+      serverAnswerTimesRef.current
     );
     for (const [posStr, ids] of Object.entries(hydrated.serverConfirmedOptionIds)) {
       serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
@@ -1223,7 +1234,8 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           responsesRef.current,
           parsed as AttemptOfflineBuffer,
           items,
-          uncertainAnswerSavesRef.current
+          uncertainAnswerSavesRef.current,
+          serverAnswerTimesRef.current
         );
         for (const [posStr, ids] of Object.entries(merged.serverConfirmedOptionIds)) {
           serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
@@ -1325,10 +1337,10 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           flagged: base.flagged,
           sequenceRev: nextRev,
           updatedAt: nowIso,
-          confirmed: matchesServerWhileOffline && flagStillConfirmed,
+          confirmed: false,
           answerUpdatedAtMs: clickServerMs,
           flagUpdatedAtMs: base.flagUpdatedAtMs ?? null,
-          answerConfirmed: matchesServerWhileOffline,
+          answerConfirmed: false,
           flagConfirmed: flagStillConfirmed,
           serverConfirmedOptionId: serverConfirmed?.[0] ?? null,
           serverConfirmedOptionIds: serverConfirmed,
@@ -1408,10 +1420,10 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           flagged: base.flagged,
           sequenceRev: nextRev,
           updatedAt: nowIso,
-          confirmed: matchesServerWhileOffline && flagStillConfirmed,
+          confirmed: false,
           answerUpdatedAtMs: clickServerMs,
           flagUpdatedAtMs: base.flagUpdatedAtMs ?? null,
-          answerConfirmed: matchesServerWhileOffline,
+          answerConfirmed: false,
           flagConfirmed: flagStillConfirmed,
           serverConfirmedOptionId: serverConfirmed?.[0] ?? null,
           serverConfirmedOptionIds: serverConfirmed,
@@ -1581,6 +1593,12 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   const handleRequestSubmit = async () => {
     if (submitBusy || savingForSubmit || endedElsewhereRef.current) return;
 
+    for (const pos of getAnswersNewerThanServer(
+      responsesRef.current,
+      serverAnswerTimesRef.current
+    )) {
+      addPendingPosition('answer', pos);
+    }
     const currentPendingAnswers = [...pendingAnswerPositionsRef.current];
     if (currentPendingAnswers.length === 0) {
       await executeServerSubmit();
@@ -1787,7 +1805,8 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
           fresh.items,
           learnerId,
           attemptId,
-          uncertainAnswerSavesRef.current
+          uncertainAnswerSavesRef.current,
+          serverAnswerTimesRef.current
         );
         for (const [posStr, ids] of Object.entries(merged.serverConfirmedOptionIds)) {
           serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
@@ -1812,6 +1831,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
             clearRetryForKey(`flag:${pos}`);
           }
         }
+        sendUnsavedAnswers(merged.unsavedAnswerPositions);
       }
     } catch {
       // Offline or 5s timeout: open Review with device answers
@@ -1832,6 +1852,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     openReviewScreenImmediate,
     resultsPath,
     reviewLoading,
+    sendUnsavedAnswers,
   ]);
 
   const closeReviewToQuestion = useCallback(

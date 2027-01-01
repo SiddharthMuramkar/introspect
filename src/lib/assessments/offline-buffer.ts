@@ -17,6 +17,8 @@ export interface AttemptOfflineEntry {
   flagConfirmed?: boolean;
   serverConfirmedOptionId?: string | null;
   serverConfirmedOptionIds?: string[] | null;
+  /** Click time of the answer in `serverConfirmedOptionIds`, when the server reported one. */
+  serverConfirmedAnswerMs?: number | null;
   /**
    * Click time of the newest answer sent without a settled outcome. Until the server
    * reports an answer at least this new, it may hold something other than
@@ -54,6 +56,11 @@ export function getEntryUncertainAnswerSentAtMs(
 ): number | null {
   const sentAtMs = entry?.uncertainAnswerSentAtMs;
   return typeof sentAtMs === 'number' && Number.isFinite(sentAtMs) ? sentAtMs : null;
+}
+
+export function getEntryServerAnswerMs(entry: AttemptOfflineEntry | undefined): number | null {
+  const answerMs = entry?.serverConfirmedAnswerMs;
+  return typeof answerMs === 'number' && Number.isFinite(answerMs) ? answerMs : null;
 }
 
 export function isEntryAnswerUnconfirmed(entry: AttemptOfflineEntry): boolean {
@@ -210,8 +217,17 @@ export function writeAttemptOfflineEntry(
       }
     }
 
+    // Replies can arrive late, so an older server answer never replaces a newer one.
+    const existingServerAnswerMs = getEntryServerAnswerMs(existing);
+    const incomingServerAnswerMs = getEntryServerAnswerMs(entry);
     const hasIncomingServerConfirmed =
-      entry.serverConfirmedOptionIds !== undefined || entry.serverConfirmedOptionId !== undefined;
+      (entry.serverConfirmedOptionIds !== undefined ||
+        entry.serverConfirmedOptionId !== undefined) &&
+      (existingServerAnswerMs === null ||
+        (incomingServerAnswerMs !== null && incomingServerAnswerMs >= existingServerAnswerMs));
+    const serverConfirmedAnswerMs = hasIncomingServerConfirmed
+      ? incomingServerAnswerMs
+      : existingServerAnswerMs;
     const serverConfirmedOptionIds = hasIncomingServerConfirmed
       ? entry.serverConfirmedOptionIds !== undefined
         ? normalizeSelectedOptionIds(entry.serverConfirmedOptionIds, entry.serverConfirmedOptionId)
@@ -237,6 +253,7 @@ export function writeAttemptOfflineEntry(
       flagConfirmed,
       serverConfirmedOptionId,
       ...(serverConfirmedOptionIds !== undefined ? { serverConfirmedOptionIds } : {}),
+      ...(serverConfirmedAnswerMs !== null ? { serverConfirmedAnswerMs } : {}),
     };
   }
 
@@ -304,8 +321,19 @@ export function markAttemptOfflineEntryConfirmed(
   let flagConfirmed = isEntryFlagConfirmed(existing);
   let serverConfirmedOptionId = existing.serverConfirmedOptionId;
   let serverConfirmedOptionIds = existing.serverConfirmedOptionIds;
+  let serverConfirmedAnswerMs = getEntryServerAnswerMs(existing);
 
   const applyServerConfirmedUpdate = () => {
+    if (kind === 'answer') {
+      const confirmedTs = options?.confirmedTimestampMs ?? null;
+      if (
+        serverConfirmedAnswerMs !== null &&
+        (confirmedTs === null || confirmedTs < serverConfirmedAnswerMs)
+      ) {
+        return;
+      }
+      serverConfirmedAnswerMs = confirmedTs;
+    }
     if (options?.serverConfirmedOptionIds !== undefined) {
       const normalized = normalizeSelectedOptionIds(
         options.serverConfirmedOptionIds,
@@ -370,6 +398,9 @@ export function markAttemptOfflineEntryConfirmed(
     nextEntry.serverConfirmedOptionIds = serverConfirmedOptionIds;
   } else {
     delete nextEntry.serverConfirmedOptionIds;
+  }
+  if (serverConfirmedAnswerMs !== null) {
+    nextEntry.serverConfirmedAnswerMs = serverConfirmedAnswerMs;
   }
 
   const next: AttemptOfflineBuffer = {

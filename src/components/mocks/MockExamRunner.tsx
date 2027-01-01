@@ -80,6 +80,7 @@ import {
   buildSaveResponseRequestBody,
   clearReviewHashIfDirect,
   hasPushedQuestionEntryBeforeReview,
+  getAnswersNewerThanServer,
   hasUncertainAnswerSave,
   hydrateResponsesFromDeviceBuffer,
   isReviewHistoryActive,
@@ -91,6 +92,7 @@ import {
   resolveLastTouchedItemPosition,
   trackSentAnswer,
   type LocalResponseMap,
+  type ServerAnswerTimes,
   type UncertainAnswerSaves,
 } from '@/components/assessments/runner-sync';
 
@@ -506,6 +508,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
 
   const expiresAtMsRef = useRef<number>(safeInitialExpiresMs);
   const uncertainAnswerSavesRef = useRef<UncertainAnswerSaves>(new Map());
+  const serverAnswerTimesRef = useRef<ServerAnswerTimes>(new Map());
   const serverOffsetMsRef = useRef<number>(initialServerOffsetMs);
   const lastClickServerMsRef = useRef<number>(0);
 
@@ -669,6 +672,21 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       }
     },
     []
+  );
+
+  const retrySinglePendingRef = useRef<
+    (itemPosition: number, kind: 'answer' | 'flag', options?: { force?: boolean }) => Promise<boolean>
+  >(async () => false);
+
+  const sendUnsavedAnswers = useCallback(
+    (positions: readonly number[]) => {
+      for (const pos of positions) {
+        if (pendingAnswerPositionsRef.current.includes(pos)) continue;
+        addPendingPosition('answer', pos);
+        void retrySinglePendingRef.current(pos, 'answer');
+      }
+    },
+    [addPendingPosition]
   );
 
   // `replacesMs` keeps a click newer than the answer it replaces even when a page restored
@@ -1319,7 +1337,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           fresh.items,
           learnerId,
           attemptId,
-          uncertainAnswerSavesRef.current
+          uncertainAnswerSavesRef.current,
+          serverAnswerTimesRef.current
         );
         for (const [posStr, ids] of Object.entries(merged.serverConfirmedOptionIds)) {
           serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
@@ -1344,6 +1363,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             clearRetryForKey(`flag:${pos}`);
           }
         }
+        sendUnsavedAnswers(merged.unsavedAnswerPositions);
 
         if (!hasLocalPositionRef.current) {
           const serverPos = resolveLastTouchedItemPosition(fresh.items);
@@ -1418,6 +1438,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       resultsPath,
       router,
       scheduleExpiryRetry,
+      sendUnsavedAnswers,
       signInResultsHref,
     ]
   );
@@ -1470,10 +1491,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     captureExpiredUnsavedSnapshot();
     setExpiredLock(true);
   }, [captureExpiredUnsavedSnapshot, clearAllSaveRetryTimers]);
-
-  const retrySinglePendingRef = useRef<
-    (itemPosition: number, kind: 'answer' | 'flag', options?: { force?: boolean }) => Promise<boolean>
-  >(async () => false);
 
   const scheduleRetryForKey = useCallback((itemPosition: number, kind: 'answer' | 'flag') => {
     if (
@@ -1625,11 +1642,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           if (saved.serverNow && Number.isFinite(Date.parse(saved.serverNow))) {
             serverOffsetMsRef.current = Date.parse(saved.serverNow) - Date.now();
           }
-          serverConfirmedOptionIdsRef.current[itemPosition] = normalizeSelectedOptionIds(
-            saved.selectedOptionIds,
-            saved.selectedOptionId,
-            orderedOptionIds
-          );
 
           const reconciled = reconcileSavedResponse({
             learnerId,
@@ -1643,7 +1655,15 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             sentFlagUpdatedAtMs: payload.flagUpdatedAtMs ?? null,
             orderedOptionIds,
             uncertainSaves: uncertainAnswerSavesRef.current,
+            serverAnswerTimes: serverAnswerTimesRef.current,
           });
+          if (reconciled.serverAnswerIsNewest) {
+            serverConfirmedOptionIdsRef.current[itemPosition] = normalizeSelectedOptionIds(
+              saved.selectedOptionIds,
+              saved.selectedOptionId,
+              orderedOptionIds
+            );
+          }
 
           if (reconciled.shouldUpdateState) {
             setResponses((prev) => {
@@ -1761,15 +1781,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           base.selectedOptionId,
           orderedOptionIds
         );
-        const serverConfirmed = serverConfirmedOptionIdsRef.current[itemPosition] ?? null;
-        if (
-          !hasUncertainAnswerSave(uncertainAnswerSavesRef.current, itemPosition, buffered) &&
-          sameAnswer(localSelection, serverConfirmed)
-        ) {
-          removePendingPosition('answer', itemPosition);
-          setFailedAnswerPositions((prev) => removeValue(prev, itemPosition));
-          return true;
-        }
         return persistSingleMutation(itemPosition, 'answer', {
           selectedOptionId: localSelection?.[0] ?? null,
           ...(isMultiResponse ? { selectedOptionIds: localSelection, isMultiResponse: true } : {}),
@@ -1789,7 +1800,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       attemptId,
       learnerId,
       persistSingleMutation,
-      removePendingPosition,
       scheduleRetryForKey,
     ]
   );
@@ -1916,7 +1926,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           fresh.items,
           learnerId,
           attemptId,
-          uncertainAnswerSavesRef.current
+          uncertainAnswerSavesRef.current,
+          serverAnswerTimesRef.current
         );
         for (const [posStr, ids] of Object.entries(merged.serverConfirmedOptionIds)) {
           serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
@@ -1941,6 +1952,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
             clearRetryForKey(`flag:${pos}`);
           }
         }
+        sendUnsavedAnswers(merged.unsavedAnswerPositions);
 
         let nextExpiresAtMs = expiresAtMsRef.current;
         let nextServerOffsetMs = serverOffsetMsRef.current;
@@ -1974,6 +1986,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     openReviewScreenImmediate,
     resultsPath,
     reviewLoading,
+    sendUnsavedAnswers,
   ]);
 
   const closeReviewToQuestion = useCallback(
@@ -2119,7 +2132,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           responsesRef.current,
           parsed as AttemptOfflineBuffer,
           items,
-          uncertainAnswerSavesRef.current
+          uncertainAnswerSavesRef.current,
+          serverAnswerTimesRef.current
         );
         for (const [posStr, ids] of Object.entries(merged.serverConfirmedOptionIds)) {
           serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
@@ -2158,7 +2172,8 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       responsesRef.current,
       items,
       buffer,
-      uncertainAnswerSavesRef.current
+      uncertainAnswerSavesRef.current,
+      serverAnswerTimesRef.current
     );
     for (const [posStr, ids] of Object.entries(hydrated.serverConfirmedOptionIds)) {
       serverConfirmedOptionIdsRef.current[Number(posStr)] = ids;
@@ -2521,10 +2536,10 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           flagged: base.flagged,
           sequenceRev: nextRev,
           updatedAt: nowIso,
-          confirmed: matchesServerWhileOffline && flagStillConfirmed,
+          confirmed: false,
           answerUpdatedAtMs: clickServerMs,
           flagUpdatedAtMs: base.flagUpdatedAtMs ?? null,
-          answerConfirmed: matchesServerWhileOffline,
+          answerConfirmed: false,
           flagConfirmed: flagStillConfirmed,
           serverConfirmedOptionId: serverConfirmed?.[0] ?? null,
           serverConfirmedOptionIds: serverConfirmed,
@@ -2604,10 +2619,10 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
           flagged: base.flagged,
           sequenceRev: nextRev,
           updatedAt: nowIso,
-          confirmed: matchesServerWhileOffline && flagStillConfirmed,
+          confirmed: false,
           answerUpdatedAtMs: clickServerMs,
           flagUpdatedAtMs: base.flagUpdatedAtMs ?? null,
-          answerConfirmed: matchesServerWhileOffline,
+          answerConfirmed: false,
           flagConfirmed: flagStillConfirmed,
           serverConfirmedOptionId: serverConfirmed?.[0] ?? null,
           serverConfirmedOptionIds: serverConfirmed,
@@ -2777,6 +2792,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const handleRequestSubmit = async () => {
     if (submitBusy || savingForSubmit || expiredLockRef.current || endedElsewhereRef.current) return;
 
+    for (const pos of getAnswersNewerThanServer(
+      responsesRef.current,
+      serverAnswerTimesRef.current
+    )) {
+      addPendingPosition('answer', pos);
+    }
     const currentPendingAnswers = [...pendingAnswerPositionsRef.current];
     if (currentPendingAnswers.length === 0) {
       await executeServerSubmit();
