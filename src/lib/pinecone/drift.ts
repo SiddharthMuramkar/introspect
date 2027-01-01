@@ -762,6 +762,18 @@ function findAllNodes(
   return out;
 }
 
+/**
+ * anthropic.com articles are Next.js pages whose script data is split at different points on each
+ * request, so their raw HTML differs even when nothing changed. Hash the article's visible text.
+ */
+function hashOfficialPage(sourcePortal: string, body: string): string {
+  if (sourcePortal === 'anthropic_research') {
+    const article = findFirstNode(parseHtmlTree(body), (n) => n.tag === 'article');
+    if (article) return sha256Hex(getNodeText(article).replace(/\s+/g, ' ').trim());
+  }
+  return sha256Hex(body);
+}
+
 function resolveAnchorHref(node: MiniHtmlNode, baseUrl: string): string | null {
   const anchor =
     node.tag === 'a' && node.attrs.href
@@ -1124,16 +1136,18 @@ export async function fetchCertificationPageWithPlaywright(
         },
         { timeout: timeoutMs }
       );
-    } catch {
+    } catch (err) {
       const html = await page.content().catch(() => '');
       const parsed = parseExamGuideLinksFromCertificationHtml(html, page.url());
+      const timedOut = err instanceof Error && err.name === 'TimeoutError';
       return {
         status,
         html,
         url: page.url(),
-        error:
-          parsed.error ??
-          `Timed out after ${timeoutMs}ms waiting for #sj-cert-table hydration on ${url}`,
+        error: timedOut
+          ? (parsed.error ??
+            `Timed out after ${timeoutMs}ms waiting for #sj-cert-table hydration on ${url}`)
+          : `Could not check #sj-cert-table on ${url}: ${err instanceof Error ? err.message : String(err)}`,
       };
     }
 
@@ -2491,7 +2505,7 @@ export async function runDriftMonitor(
       continue;
     }
 
-    const actualHash = sha256Hex(res.body);
+    const actualHash = hashOfficialPage(entry.sourcePortal, res.body);
     if (actualHash !== entry.sha256) {
       driftedDocSlugs.add(entry.docSlug);
       for (const e of exams) affectedExamsSet.add(e);
