@@ -20,6 +20,7 @@ import type {
   GuessAndRunDraft,
   GuessAndRunScreen,
 } from '@/lib/labs/what-if-lab/guess-and-run/types';
+import type { LabAsset } from './lab-samples';
 
 /**
  * Ticket #287: every combination of the two labs of `ccdvp-make-it-faster`, checked against small
@@ -56,7 +57,7 @@ describe('Step 3: one morning at the airline (12 combinations)', () => {
   type Place = 'before_manual' | 'after_manual' | 'at_end';
   type Lifetime = 'five_minutes' | 'one_hour';
 
-  const open = () => createLabPlayer(readAsset(CACHE_LAB)) as unknown as Player;
+  const open = () => createLabPlayer(readAsset(CACHE_LAB) as LabAsset) as unknown as Player;
 
   const READ_MANUAL_SECONDS = 2;
   const FROM_CACHE_SECONDS = 0.5;
