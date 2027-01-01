@@ -48,7 +48,7 @@ stages:
           120 cases run in 36 minutes, and one fails. A customer has a **crack** in a chair leg, and
           Claude now treats it like a scratch. Someone could fall. The shop corrects the skill before
           a customer sees it. Checking that old cases still work is called **regression testing**.
-        tradeoff_note: "Run what the change can reach, and a fixed set that must work each time."
+        tradeoff_note: "Run what the change can reach, plus a **core set**: fixed cases that must work after each change."
         risk_level: low
         next_stage_id: stage_new_rule
       - choice_id: all_each_time
