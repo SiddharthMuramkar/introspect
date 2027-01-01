@@ -9,6 +9,7 @@ const SRC_ROOT = path.join(REPO_ROOT, 'src');
 
 const FORBIDDEN_CLIENT_TARGETS = [
   'src/lib/content/ccar-p-contract.ts',
+  'src/lib/content/ccdv-p-contract.ts',
   'src/lib/content/exam-contracts.ts',
   'src/lib/content/exam-registry.ts',
   'src/lib/content/exam-visibility.ts',
@@ -672,7 +673,7 @@ describe('Client bundle isolation guard for exam-contracts, exam-registry & exam
     expect(JSON.parse(directProbe.trim())).toEqual({
       code: 'ccar-f',
       guideVersion: '1.2',
-      prodCount: 3,
+      prodCount: 4,
       stripped: '1.2',
       visitorHidden: false,
       allFns: true,
