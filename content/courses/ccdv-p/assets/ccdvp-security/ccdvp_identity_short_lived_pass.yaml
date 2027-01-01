@@ -160,15 +160,15 @@ lab:
     # The job works with its pass, and each branch of its repository can get one.
     - when: { old_key: out_of_ci, rights: workspace, trust: this_repo }
       line: "It used the new pass. Checks that go right: 1 of 5."
-      why: "Whoever can open a pull request gets a pass, too, even from a fork, a copy of this repository. Nobody has to read the code first. And all these jobs have one name in the report."
+      why: "Anyone who opens a pull request can get a pass, too, even from a fork, a copy of this repository. Nobody has to read the code first. And all these jobs have one name in the report."
     - when:
         - { old_key: deleted, rights: workspace, trust: this_repo }
         - { old_key: out_of_ci, rights: call_claude, trust: this_repo }
       line: "It used the new pass. Checks that go right: 2 of 5."
-      why: "Whoever can open a pull request gets a pass, too, even from a fork, a copy of this repository. Nobody has to read the code first. And all these jobs have one name in the report."
+      why: "Anyone who opens a pull request can get a pass, too, even from a fork, a copy of this repository. Nobody has to read the code first. And all these jobs have one name in the report."
     - when: { old_key: deleted, rights: call_claude, trust: this_repo }
       line: "It used the new pass. Checks that go right: 3 of 5."
-      why: "The pass can do little, and the old key is dead. But whoever can open a pull request gets a pass, too, even from a fork, a copy of this repository. Nobody has to read the code first."
+      why: "The pass can do little, and the old key is dead. But anyone who opens a pull request can get a pass, too, even from a fork, a copy of this repository. Nobody has to read the code first."
     # The job works with its pass, and nobody else gets one.
     - when: { old_key: out_of_ci, rights: workspace, trust: this_main }
       line: "It used the new pass. Checks that go right: 3 of 5."
