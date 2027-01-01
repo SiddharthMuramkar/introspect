@@ -160,6 +160,9 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 5: ccarp-connections
 
   // BEGIN Topic 6: ccarp-search-and-uptime (#262)
+  // #pick-a-way-to-search# 'ccarp-pick-a-way-to-search',
+  // #stop-retries-piling-up# 'ccarp-stop-retries-piling-up',
+  // #notice-a-hidden-failure# 'ccarp-notice-a-hidden-failure',
   // END Topic 6: ccarp-search-and-uptime
 
   // BEGIN Topic 7: ccarp-whole-design (#267)
@@ -196,6 +199,8 @@ export const CCAR_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 5: ccarp-connections
 
   // BEGIN Topic 6: ccarp-search-and-uptime (#262)
+  'ccdvf-answer-from-documents',
+  'ccdvf-handle-api-errors',
   // END Topic 6: ccarp-search-and-uptime
 
   // BEGIN Topic 7: ccarp-whole-design (#267)

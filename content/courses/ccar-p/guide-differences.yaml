@@ -19,6 +19,50 @@ differences: []
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
+  #pick-a-way-to-search# - id: ccarp-diff-search-for-tools
+  #pick-a-way-to-search#   domain_id: ccarp-d3
+  #pick-a-way-to-search#   exam_objective: ccarp-progressive-discovery-vs-monolithic-context-loading
+  #pick-a-way-to-search#   situation: "Loading many tools"
+  #pick-a-way-to-search#   exam_guide_says: "You choose between progressive discovery and loading everything."
+  #pick-a-way-to-search#   today_says: "The Agent SDK searches for tools by default, so only a short list loads first."
+  #pick-a-way-to-search#   lesson_id: ccarp-pick-a-way-to-search
+  #pick-a-way-to-search#   lesson_title: "Choose how Claude finds the right page"
+  #pick-a-way-to-search#   beat_id: beat_2_rank_follow_or_load
+  #pick-a-way-to-search#   step_number: 2
+  #pick-a-way-to-search#   doc_title: "Scale to many tools with tool search"
+  #pick-a-way-to-search#   doc_url: https://code.claude.com/docs/en/agent-sdk/tool-search
+  #pick-a-way-to-search#   doc_slug: agent-sdk/tool-search
+  #pick-a-way-to-search#   checked_date: "2027-01-01"
+
+  #stop-retries-piling-up# - id: ccarp-diff-spend-cap-429
+  #stop-retries-piling-up#   domain_id: ccarp-d3
+  #stop-retries-piling-up#   exam_objective: ccarp-production-reliability-controls
+  #stop-retries-piling-up#   situation: "Retrying a 429"
+  #stop-retries-piling-up#   exam_guide_says: "Rate-limit handling is one reliability control."
+  #stop-retries-piling-up#   today_says: "A spend-cap 429 has no retry-after header. Retries fail until access resumes."
+  #stop-retries-piling-up#   lesson_id: ccarp-stop-retries-piling-up
+  #stop-retries-piling-up#   lesson_title: "Slow down without doing things twice"
+  #stop-retries-piling-up#   beat_id: beat_1_which_limit_is_full
+  #stop-retries-piling-up#   step_number: 1
+  #stop-retries-piling-up#   doc_title: "Rate limits"
+  #stop-retries-piling-up#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
+  #stop-retries-piling-up#   doc_slug: platform/rate-limits
+  #stop-retries-piling-up#   checked_date: "2027-01-01"
+
+  #stop-retries-piling-up# - id: ccarp-diff-fallback-after-overload
+  #stop-retries-piling-up#   domain_id: ccarp-d3
+  #stop-retries-piling-up#   exam_objective: ccarp-production-reliability-controls
+  #stop-retries-piling-up#   situation: "Falling back after an overload"
+  #stop-retries-piling-up#   exam_guide_says: "Fallback routing is one reliability control."
+  #stop-retries-piling-up#   today_says: "The API's own fallback runs only after a refusal. On overload, your code must switch models."
+  #stop-retries-piling-up#   lesson_id: ccarp-stop-retries-piling-up
+  #stop-retries-piling-up#   lesson_title: "Slow down without doing things twice"
+  #stop-retries-piling-up#   beat_id: beat_3_retry_in_one_layer
+  #stop-retries-piling-up#   step_number: 3
+  #stop-retries-piling-up#   doc_title: "Server-side fallback"
+  #stop-retries-piling-up#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback
+  #stop-retries-piling-up#   doc_slug: platform/server-side-fallback
+  #stop-retries-piling-up#   checked_date: "2027-01-01"
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)

@@ -3,7 +3,7 @@
 # `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
 schema_version: 1
 exam: ccar-p
-shared_lessons: []
+shared_lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -21,6 +21,21 @@ shared_lessons: []
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
+  # Both Home Lessons read the same in this Course, so neither needs a changed sentence.
+  - lesson_id: ccdvf-answer-from-documents
+    topic_id: ccarp-search-and-uptime
+    display_order: 1
+    skills:
+      - ccarp-retrieval-architecture-selection
+      - ccarp-root-cause-isolation-from-logs-and-traces
+    sentences: []
+  - lesson_id: ccdvf-handle-api-errors
+    topic_id: ccarp-search-and-uptime
+    display_order: 3
+    skills:
+      - ccarp-production-reliability-controls
+      - ccarp-instrumentation-and-monitoring-gaps
+    sentences: []
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
