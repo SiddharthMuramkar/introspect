@@ -543,6 +543,7 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
       { docSlug: 'platform/reduce-latency', taskStatements: ['ccarp-model-tier-selection'] },
       { docSlug: 'platform/develop-tests', taskStatements: ['ccarp-model-tier-selection'] },
       { docSlug: 'platform/api-and-data-retention', taskStatements: ['ccarp-model-tier-selection'] },
+      { docSlug: 'platform/batch-processing', taskStatements: ['ccarp-model-tier-selection'] },
       {
         docSlug: 'platform/pricing',
         taskStatements: [

@@ -37,7 +37,7 @@ server_only:
     - opt_y8d4m3m3
   per_option_rationales:
     opt_m3y2g3j9: "That message counts for the long chat, so the plan gets `low`. The helpers have chats of their own and never see it."
-    opt_t6y8g7f4: "This changes the wrong chat. The plan loses effort, its saved start may not match any more, and the helpers' requests stay as they are."
+    opt_t6y8g7f4: "This changes the wrong chat. The plan loses effort, its saved start might not match any more, and the helpers' requests stay as they are."
     opt_b2r6d9m8: "That can make the answers shorter, but it doesn't set a level. The helpers still work at the level of their own requests."
     opt_y8d4m3m3: "Each helper has its own requests, so the level belongs there. Their chats are empty, so no long saved start can be lost. The plan keeps `high`."
   explanation_summary: "A level counts for the chat that it is sent in. Helpers have their own requests, so set the level at the top of those. A message at the end is for a long cached chat that goes on with another level."

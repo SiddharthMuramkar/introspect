@@ -186,7 +186,7 @@ teaching_beats:
 
         Claude reuses a request only up to the first change. One changed tool or one more skill changes the start, and another model can't reuse anything.
 
-        **Automatic caching** marks the last block, which suits a growing chat. For single requests with the same start, mark the end of that start yourself. Four marks are the limit.
+        Automatic caching marks the last block, which suits a growing chat. For single requests with the same start, mark the end of that start yourself. Four marks are the limit.
 
         And 30 requests at once can't read what isn't saved yet. Send one, and wait until its reply starts.
       try_it: "Click **Send to Claude** twice and see what Claude reads again. Then move the parts with **Up** and **Down**, and send both messages again."

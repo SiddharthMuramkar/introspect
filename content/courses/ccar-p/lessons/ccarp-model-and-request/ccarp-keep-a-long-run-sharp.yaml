@@ -132,8 +132,8 @@ teaching_beats:
       prompt and the tool definitions aren't summarized. Recent turns stay word for word only if
       the app leaves them out of that request and puts them after the summary. The API can also
       compact at a size limit, inside an ordinary request; there, too, no recent turn stays by
-      itself. An earlier Lesson says that compaction keeps recent turns; on the API, that is the
-      app's job. Claude Code does this work itself with /compact. Facts and
+      itself. Architect – Foundations says that compaction keeps recent turns; on the API, that is
+      the app's job. Claude Code does this work itself with /compact. Facts and
       progress for a later chat belong in notes: the memory tool is stable and client-side, so
       Claude asks for a file action and the app runs it on its own storage.
     exam_traps:
@@ -179,7 +179,7 @@ teaching_beats:
       messages it sent and puts the summary in their place; newer turns stay after it. A summary
       can lose exact values. The app can send its own instructions that say what the summary must
       keep. It's safer to send exact values again in new user messages after the summary (the case
-      facts block of an earlier Lesson). Don't add them to the system prompt of a running chat:
+      facts block from Architect – Foundations). Don't add them to the system prompt of a running chat:
       that breaks the cache, and on models with preserved thinking, such as Opus 5.6, the request
       can return status 400. An effort level that was set by a message in the summarized part is
       gone afterwards, so the app has to set it again. One request can't compact on demand and

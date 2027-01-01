@@ -23,9 +23,9 @@ tutor_notes: >
   Claude need that text again, word for word? Don't name the fitting tool first. All token
   numbers are invented examples. After the third moment, contrast Claude Code with the Messages
   API: /compact replaces the conversation by itself, while on the API every message in the
-  compaction request is summarized and the app decides which turns stay out of it. An earlier
-  Lesson says that compaction keeps recent turns; on the API that is true only when the app holds
-  them back. Cleared results are still in the app's own history, and a summary request can't clear
+  compaction request is summarized and the app decides which turns stay out of it. Architect –
+  Foundations says that compaction keeps recent turns; on the API that is true only when the app
+  holds them back. Cleared results are still in the app's own history, and a summary request can't clear
   at the same time, so the app leaves the old files out of it. If the learner asks about copying a summary into tomorrow's chat: the app can do
   that, and then it has to store the summary itself. Context editing and compaction are in beta,
   the memory tool isn't.
@@ -116,7 +116,7 @@ stages:
         consequence_markdown: >
           It doesn't. The API summarizes every message in the request. The summary says "14 columns
           agreed", and Claude makes up new names.
-        tradeoff_note: "An earlier Lesson said that compaction keeps recent turns. In Claude Code, `/compact` does the work for you. On the API, your code has to hold them back."
+        tradeoff_note: "Architect – Foundations said that compaction keeps recent turns. In Claude Code, `/compact` does the work for you. On the API, your code has to hold them back."
         risk_level: high
         next_stage_id: stage_tomorrow
       - choice_id: long_talk_clear

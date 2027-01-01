@@ -20,9 +20,9 @@ source_refs:
 tutor_notes: >-
   Take the plans one by one and ask the same three questions: what happens to the cached
   start, how long does the customer wait, and where does the 420 euros stand afterwards? Don't
-  say which plan passes. An earlier Lesson says that compaction keeps recent turns; on the
-  Messages API the app has to hold them back. The same Lesson calls a text that the app sends
-  again with each turn a case facts block. Don't suggest the system prompt as a place for the
+  say which plan passes. Architect – Foundations says that compaction keeps recent turns; on
+  the Messages API the app has to hold them back. It calls a text that the app sends again with
+  each turn a case facts block. Don't suggest the system prompt as a place for the
   price: a change there in a running chat breaks the cache, and newer models such as Opus 5.6 can
   answer with status 400. The PHP SDK can't send the background request by itself. A queue job
   can, and that is our own advice, not from the official page.

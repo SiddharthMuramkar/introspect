@@ -37,7 +37,7 @@ server_only:
   correct_option_ids:
     - opt_n9y8r2b9
   per_option_rationales:
-    opt_t9r7s2h8: "Plan and helpers are fine. But a new level at the top counts from the first word of the request, so the saved start may not match any more. Claude then reads the long chat again while Mia waits."
+    opt_t9r7s2h8: "Plan and helpers are fine. But a new level at the top counts from the first word of the request, so the saved start might not match any more. Claude then reads the long chat again while Mia waits."
     opt_j2x5f4p9: "The plan gets the thought it needs. But 400 simple lookups now take longer and cost more, and Mia waits for thinking that a yes or no doesn't need."
     opt_n9y8r2b9: "Each job gets what it needs. The message stands at the end of the chat, next to Mia's question, so the saved start still matches and her answer comes fast. Add a message with `high` before the planning goes on."
     opt_r6t7q4k6: "Facts in the chat don't replace thought. The lookups and Mia's answer are fine, but a risky plan made at `low` can miss an order table."

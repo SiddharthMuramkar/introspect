@@ -176,11 +176,12 @@ lab:
     - when: { scope: nothing, format: three_points, unusual: nothing }
       line: "One of five replies is good."
       why: "One rule is too tight: it repairs the opening hours and spoils the price and the course. Two things are open, and Claude guesses there."
-    - when:
-        - { scope: hours_prices, format: three_points, unusual: front_desk }
-        - { scope: hours_prices, format: by_kind, unusual: decline }
+    - when: { scope: hours_prices, format: three_points, unusual: front_desk }
       line: "Three of five replies are good."
       why: "Two rules are too tight. A rule that you write for one bad reply also changes the good ones. Here, guests with normal questions lose."
+    - when: { scope: hours_prices, format: by_kind, unusual: decline }
+      line: "Three of five replies are good."
+      why: "Two rules are too tight. One stops the answer about the course, and that is a normal question. The other leaves the father without help."
     - when: { scope: whole_visit, format: three_points, unusual: decline }
       line: "Two of five replies are good."
       why: "Two rules are too tight. A rule that you write for one bad reply also changes the good ones. Here, guests with normal questions lose."
@@ -189,7 +190,7 @@ lab:
       why: "Two rules are too tight, so guests with normal questions lose. And one thing is open: the prompt doesn't say who can help the father."
     - when: { scope: hours_prices, format: nothing, unusual: decline }
       line: "Two of five replies are good."
-      why: "Two rules are too tight, so guests with normal questions lose. And where the prompt says nothing, Claude has to decide by itself."
+      why: "Two rules are too tight. One stops the answer about the course, and the other leaves the father without help. And where the prompt says nothing, Claude has to decide by itself."
     - when: { scope: nothing, format: three_points, unusual: decline }
       line: "One of five replies is good."
       why: "Two rules are too tight, so guests with normal questions lose. And the prompt doesn't say what it covers, so Claude makes up prices for another pool."
