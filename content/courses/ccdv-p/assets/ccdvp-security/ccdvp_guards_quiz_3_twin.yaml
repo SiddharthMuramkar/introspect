@@ -1,0 +1,55 @@
+asset_id: ccdvp_guards_quiz_3_twin
+lesson_id: ccdvp-choose-the-guards
+widget_kind: concept_check
+title: "Twin 3: Jokes for the Rescue Team"
+check_id: chk_ccdvp_guards_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_how_strict
+twin_of_asset_id: ccdvp_guards_quiz_3
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/claude-code-auto-mode"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/content-moderation"
+    scope_constraint: standard
+tutor_notes: >
+  The costs are the other way round: a stopped message can be somebody in the water, and a joke
+  costs a minute. That turns the loose level, wrong at the mountain club, into the right one.
+prompt_markdown: >-
+  People on a lake can call for help in a sailing club's chat. A classifier looks for jokes and
+  keeps them away from the rescue team, who need a minute for each joke. A message that it stops
+  is read the next morning. The club ran it in shadow mode at three levels. Which level fits?
+code_language: text
+code_snippet: |
+  Level  | Would stop real calls | Would let jokes through
+  Loose  | 0 of 200              | 30 of 50
+  Middle | 2 of 200              | 8 of 50
+  Strict | 12 of 200             | 1 of 50
+options:
+  - option_id: opt_c8w4n7kx
+    label: "Loose, because it stops the fewest real messages"
+  - option_id: opt_j5r9b2tg
+    label: "Middle, because it makes the fewest mistakes in all"
+  - option_id: opt_z3m6h8vd
+    label: "Strict, because it lets the fewest jokes in"
+  - option_id: opt_f2q7s4py
+    label: "Loose by day and strict by night, when few people sail"
+server_only:
+  correct_option_ids:
+    - opt_c8w4n7kx
+  per_option_rationales:
+    opt_c8w4n7kx: "The worse mistake decides. A joke costs the team one minute, and a stopped real call can be somebody in the water until morning."
+    opt_j5r9b2tg: "10 mistakes are the fewest, but they don't cost the same. Two real calls would wait until morning, and that costs far more than 22 more jokes."
+    opt_z3m6h8vd: "It saves about 29 minutes and stops 12 real calls. Nobody reads them before the next morning."
+    opt_f2q7s4py: "Few calls come at night, but each one can be somebody in the water. The strict level would leave some of them until morning."
+  explanation_summary: >
+    The same kind of table, and the other answer. Here a stopped message is the mistake that
+    nobody can repair, and a joke is a small loss. So the guard must be loose, and the team
+    accepts the jokes.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/claude-code-auto-mode#results"
+      scope_constraint: standard

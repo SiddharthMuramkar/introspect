@@ -591,6 +591,32 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
           kind: 'html_article',
         },
       },
+      {
+        docSlug: 'anthropic-research/code-execution-with-mcp',
+        taskStatements: ['ccdvp-runtime-guardrail-systems'],
+        page: {
+          docTitle: 'Anthropic Research — Code Execution with MCP',
+          sourceUrl: 'https://www.anthropic.com/research/code-execution-with-mcp',
+          canonicalUrl: 'https://www.anthropic.com/research/code-execution-with-mcp',
+          sourcePortal: 'anthropic_research',
+          productArea: 'mcp',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/inference-hooks-configuration',
+        taskStatements: ['ccdvp-runtime-guardrail-systems'],
+        page: {
+          docTitle: 'Claude Platform — Inference Hooks Configuration',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/manage-claude/inference-hooks-configuration.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/manage-claude/inference-hooks-configuration',
+          sourcePortal: 'platform_docs',
+          productArea: 'security-governance',
+          kind: 'markdown',
+        },
+      },
       // Ways in, ways out, MCP servers and test attacks: ccdvp-attack-your-own-agent
       {
         docSlug: 'platform/mitigate-jailbreaks',
@@ -841,6 +867,26 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         expectedDocSlugs: ['anthropic-research/claude-code-auto-mode'],
         expectedSectionKeys: ['anthropic-research/claude-code-auto-mode#results'],
         expectedTerm: 'false-negative',
+        taskStatements: ['ccdvp-runtime-guardrail-systems'],
+      },
+      {
+        id: 'ccdvp_q09_placeholder_and_back',
+        query: 'How does a placeholder such as [PHONE_1] become the real value again?',
+        category: 'ccdvp_security',
+        expectedDocSlugs: ['anthropic-research/code-execution-with-mcp'],
+        expectedSectionKeys: [
+          'anthropic-research/code-execution-with-mcp#privacy-preserving-operations',
+        ],
+        expectedTerm: 'untokenized',
+        taskStatements: ['ccdvp-runtime-guardrail-systems'],
+      },
+      {
+        id: 'ccdvp_q09_shadow_mode',
+        query: 'How do I see the verdicts of a guard in shadow mode without blocking anyone?',
+        category: 'ccdvp_security',
+        expectedDocSlugs: ['platform/inference-hooks-configuration'],
+        expectedSectionKeys: ['platform/inference-hooks-configuration#shadow-mode'],
+        expectedTerm: 'shadow mode',
         taskStatements: ['ccdvp-runtime-guardrail-systems'],
       },
       {

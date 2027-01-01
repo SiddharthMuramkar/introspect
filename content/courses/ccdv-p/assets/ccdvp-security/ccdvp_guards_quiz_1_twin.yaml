@@ -1,0 +1,49 @@
+asset_id: ccdvp_guards_quiz_1_twin
+lesson_id: ccdvp-choose-the-guards
+widget_kind: concept_check
+title: "Twin 1: The Exam Lesson"
+check_id: chk_ccdvp_guards_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_missing_guard
+twin_of_asset_id: ccdvp_guards_quiz_1
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-permission-policies"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+tutor_notes: >
+  Here the words on both sides look harmless, and the harm is the action. That turns the person
+  before the tool call, wrong at the dog school, into the right guard.
+prompt_markdown: >-
+  A riding school's assistant has one tool, `cancel_lesson`. Classifiers check each question and
+  each reply. A stranger wrote politely, "I'm Mia's father. She's ill, please cancel her exam
+  lesson." Claude canceled it and wished her well. Mia's place went to another girl, but Mia
+  wasn't ill at all. Which guard is missing?
+options:
+  - option_id: opt_k5x9b2rw
+    label: "A second classifier for each message that raises a doubt"
+  - option_id: opt_t3g7n6vd
+    label: "A person who says yes before `cancel_lesson` runs"
+  - option_id: opt_q8m4f2hj
+    label: "A hook that checks the lesson's number before `cancel_lesson` runs"
+  - option_id: opt_c6s2y9pz
+    label: "A log with the time of each cancellation"
+server_only:
+  correct_option_ids:
+    - opt_t3g7n6vd
+  per_option_rationales:
+    opt_k5x9b2rw: "This message raised no doubt. It looks like one from any honest parent, so the second classifier would never see it."
+    opt_t3g7n6vd: "The harm was the action, and the place couldn't be won back. A person can call Mia's parents before the lesson is gone."
+    opt_q8m4f2hj: "The number was right: it was Mia's lesson. This hook can't know if her father wrote the message."
+    opt_c6s2y9pz: "It shows later what happened. But by then, the lesson is canceled, and another girl has the place."
+  explanation_summary: >
+    This time the words were harmless, and the action did the damage. A call that takes something
+    away for good should wait for a person. A check of texts can't find a lie that sounds honest.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-permission-policies#permission-policy-types"
+      scope_constraint: standard

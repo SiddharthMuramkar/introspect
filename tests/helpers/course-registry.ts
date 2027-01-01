@@ -263,7 +263,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 9: ccdvp-security (#288)
   // Position 1
-  //#choose-the-guards# 'ccdvp-choose-the-guards',
+  'ccdvp-choose-the-guards',
   // Position 2
   //#attack-your-own-agent# 'ccdvp-attack-your-own-agent',
   // Position 3

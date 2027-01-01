@@ -1,0 +1,48 @@
+asset_id: ccdvp_guards_quiz_2_twin
+lesson_id: ccdvp-choose-the-guards
+widget_kind: concept_check
+title: "Twin 2: The Boat Plan"
+check_id: chk_ccdvp_guards_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_box_to_work_in
+twin_of_asset_id: ccdvp_guards_quiz_2
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  This time the agent needs the guest list, and the file site is left over from last year. That turns
+  the shorter list of sites, wrong at the ski school, into the right answer. Ask again what the job
+  needs.
+prompt_markdown: >-
+  A diving school's agent plans the boats. It needs the guest list: beginners and experts go to
+  different places. It works in a container. A proxy outside adds its keys. It can reach a weather
+  service, the booking system that takes each plan, and a file site that took last year's plans.
+  Hidden text on a weather page made it upload the guest list to a stranger's folder on the file
+  site. Which change stops this, and the boats still get planned?
+options:
+  - option_id: opt_m7f2x5kd
+    label: "Take the file site off the agent's list of sites"
+  - option_id: opt_b3n9w6ht
+    label: "Let the proxy add a new key to its requests each day"
+  - option_id: opt_v8q4c7rj
+    label: "Make all files in the container read-only"
+  - option_id: opt_s2k6z3py
+    label: "Leave the guest list out of the container"
+server_only:
+  correct_option_ids:
+    - opt_m7f2x5kd
+  per_option_rationales:
+    opt_m7f2x5kd: "The agent doesn't need this site anymore, so nothing is lost. It can still send data to the two other sites, so choose those with care."
+    opt_b3n9w6ht: "Nobody stole a key. The agent made the upload itself, and the proxy would add the new key to it too."
+    opt_v8q4c7rj: "The agent only has to read the list to send it. Read-only files are safe from changes, not from copies."
+    opt_s2k6z3py: "Then nothing leaks, but the agent can't plan the boats. It has to know who is a beginner."
+  explanation_summary: >
+    The agent needs the guest list, so you can't hide it. What you can limit is where it goes. Keep
+    only the sites that the job needs today, and remember that even those can receive data.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/secure-deployment#containers"
+      scope_constraint: standard

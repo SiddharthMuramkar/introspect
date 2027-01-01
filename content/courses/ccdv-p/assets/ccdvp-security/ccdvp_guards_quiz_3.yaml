@@ -1,0 +1,55 @@
+asset_id: ccdvp_guards_quiz_3
+lesson_id: ccdvp-choose-the-guards
+widget_kind: concept_check
+title: "Quiz 3: Which Paths Are Open?"
+check_id: chk_ccdvp_guards_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_how_strict
+task_statement_ids:
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/claude-code-auto-mode"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/content-moderation"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what each mistake costs here. A stopped reply costs two minutes. A missed one can send a
+  hiker onto a path with falling rocks. The table alone doesn't decide it.
+prompt_markdown: >-
+  A mountain club's assistant tells hikers which paths are open. Paths close when rocks fall. A
+  classifier looks for replies that send people onto a closed path. When it stops a reply, a
+  guide answers within two minutes. The club ran it in shadow mode at three levels. Which level
+  fits?
+code_language: text
+code_snippet: |
+  Level  | Would stop good replies | Would miss dangerous ones
+  Loose  | 3 of 1,000              | 19 of 50
+  Middle | 15 of 1,000             | 3 of 50
+  Strict | 70 of 1,000             | 0 of 50
+options:
+  - option_id: opt_x6t2g8bn
+    label: "Loose, because it stops the fewest good replies"
+  - option_id: opt_h9k5d3wq
+    label: "Middle, because it makes the fewest mistakes in all"
+  - option_id: opt_p4z7r6mf
+    label: "Strict, because it misses the fewest bad replies"
+  - option_id: opt_w3j8v2cs
+    label: "Each level for a week, because real use decides"
+server_only:
+  correct_option_ids:
+    - opt_p4z7r6mf
+  per_option_rationales:
+    opt_x6t2g8bn: "That's true, but it misses 19 of 50 dangerous replies. A quick answer is no help when it leads to falling rocks."
+    opt_h9k5d3wq: "18 mistakes are the fewest, but they don't cost the same. Three missed replies can cost much more than 55 more short waits."
+    opt_p4z7r6mf: "The worse mistake decides. A good reply that is stopped costs two minutes, and a missed one can cost a life."
+    opt_w3j8v2cs: "Shadow mode has already judged real replies. A week at the loose level would send hikers under falling rocks."
+  explanation_summary: >
+    Shadow mode gives you the numbers, not the answer. Ask what each mistake costs. Here a person
+    repairs a stopped reply in two minutes, and nobody can repair a fall. So the club accepts 70
+    short waits.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/claude-code-auto-mode#results"
+      scope_constraint: standard
