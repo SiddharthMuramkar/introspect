@@ -1,0 +1,53 @@
+asset_id: ccdvp_release_quiz_1
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Quiz 1: The rowing club after one hour"
+check_id: chk_ccdvp_release_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_version_mcp_server
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-docs/connectors-building-authentication"
+    scope_constraint: standard
+tutor_notes: >
+  The tempting wrong answer is that Claude gets the new token. That is true in claude.ai and
+  Claude Code, but not with the MCP connector of the Messages API. The third option mixes up 401
+  and 403.
+prompt_markdown: >
+  A rowing club has its own web app. The app calls the Messages API, and through the MCP
+  connector, Claude reads each member's training plan from an MCP server. Each member signs in to
+  that server once, in the morning. For one hour, all is well. After that, the server answers
+  every call with a 401. What has to change?
+options:
+  - option_id: opt_v3k8t6
+    label: "Claude should get the new token for each member, and the app should send the sign-in address along."
+  - option_id: opt_d9w2m5
+    label: "The app should ask each member for more rights, and send the same token again after that."
+  - option_id: opt_h6p4x7
+    label: "The app should get a new token for each member in time, and send that one with the next request."
+  - option_id: opt_b5r7c2
+    label: "The server should accept a key in its web address, and the app should use this address for everybody."
+server_only:
+  correct_option_ids:
+    - opt_h6p4x7
+  per_option_rationales:
+    opt_v3k8t6: "Claude does that in claude.ai and in Claude Code. With the MCP connector in the Messages API, it uses the token that your app sends, and nothing else."
+    opt_d9w2m5: "A missing right gives a 403. A 401 says that the token itself isn't good any more, so the same token fails again."
+    opt_h6p4x7: "The sign-in lasts longer than one token. Your app keeps what it needs to get the next token, and sends the new one in the connector's settings."
+    opt_b5r7c2: "Then all members share one key, and the address with the key ends up in logs. The server also can't tell whose plan it should show."
+  explanation_summary: >
+    401 after one hour means that the access token is too old. With the MCP connector in the
+    Messages API, your app gets the new token and sends it. In claude.ai and Claude Code, Claude
+    does this.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/mcp-connector#api-support"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-docs/connectors-building-authentication#token-refresh"
+      scope_constraint: standard

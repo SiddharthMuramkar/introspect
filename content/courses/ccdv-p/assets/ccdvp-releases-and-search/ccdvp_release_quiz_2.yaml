@@ -1,0 +1,51 @@
+asset_id: ccdvp_release_quiz_2
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Quiz 2: Two more questions at the nail studio"
+check_id: chk_ccdvp_release_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_start_small
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-sessions"
+    scope_constraint: standard
+tutor_notes: >
+  The team wants to know what customers do, so customers must see the new prompt. The run in the
+  background is the tempting wrong answer. Comparing with last week is weaker, because the days
+  differ and all customers are in the trial.
+prompt_markdown: >
+  A nail studio's chat helps customers book a time. A new prompt asks two more questions before it
+  shows the free times. In the saved cases, all its answers are right. The team has one worry
+  left: do more customers leave the chat before they book? What should the team do first?
+options:
+  - option_id: opt_k4n7b3
+    label: "Let the new prompt answer in the background for a week, and read its answers each evening."
+  - option_id: opt_r8d5w6
+    label: "Give the new prompt to all customers for a week, and compare the bookings with last week."
+  - option_id: opt_c2g9x4
+    label: "Run the saved cases with both prompts for a week, and compare the two scores each evening."
+  - option_id: opt_s6m3z8
+    label: "Give the new prompt to 1 in 10 customers for a week, and compare them with the other 9."
+server_only:
+  correct_option_ids:
+    - opt_s6m3z8
+  per_option_rationales:
+    opt_k4n7b3: "This shows if the answers are right. But no customer sees the two questions, so nobody can leave because of them."
+    opt_r8d5w6: "If bookings fall, it can be the prompt or a holiday, and nobody is left to compare with. And every customer is in the trial."
+    opt_c2g9x4: "Saved cases don't get tired of questions. They can show a wrong answer, but not a customer who leaves."
+    opt_s6m3z8: "Both groups write on the same days, and only the prompt differs. If more people leave, just a few customers were in the trial."
+  explanation_summary: >
+    Only real customers show what customers do. So start with a small share, and compare it with the
+    rest on the same days. A run in the background shows only if the answers are right.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-sessions#creating-a-session"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback#overview"
+      scope_constraint: standard

@@ -1,0 +1,133 @@
+asset_id: ccdvp_release_mcp_server_lab
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: what_if_lab
+title: "A bus company's ticket server"
+tutor_notes: >
+  The story and all amounts are invented. Each row depends on one setting. Row 1: an app that sends
+  no date gets an error, which everybody sees. The other app gets 1250 cents and shows 1,250 euros,
+  and no error says so. That one is the surprise, so don't name it before the first run. Row 2 is DNS
+  rebinding: the page's own domain name suddenly points at the colleague's computer, so her browser
+  sends its calls there. The MCP spec requires the `Origin` check for Streamable HTTP. The check of
+  `Host` is in the authorization tutorial. Row 3: with the MCP connector of the Messages API, the app
+  gets and refreshes the token for each user. The server also checks that a token was issued for it,
+  and it must not pass the token on to another system. Row 4: the connector needs a public address.
+  An outbound tunnel is another way to a private server. Ask which of the four rows nobody would
+  have reported.
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/streamable-http"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-docs/connectors-building-authentication"
+    scope_constraint: standard
+lab:
+  form: guess_and_run
+  goal: "A bus company's MCP server offers the tool `find_ticket`. Make all four rows go right."
+  controls:
+    - type: options
+      id: tool
+      label: "`find_ticket` must change: `date` is required, `price` is in cents"
+      start: replace
+      options:
+        - id: beside
+          label: "New tool, and keep the old one for now"
+        - id: replace
+          label: "Change the old tool itself"
+    - type: options
+      id: headers
+      label: "`Origin` and `Host` of each request"
+      start: open
+      options:
+        - id: open
+          label: "Don't check them"
+        - id: listed
+          label: "Accept only names on your own list"
+    - type: options
+      id: token
+      label: "New access token for your own app"
+      start: claude
+      options:
+        - id: claude
+          label: "Claude gets it"
+        - id: app
+          label: "Your app gets it, one for each user"
+    - type: options
+      id: booking
+      label: "A second server: the internal booking system"
+      start: private
+      options:
+        - id: private
+          label: "Keep it private"
+        - id: public
+          label: "Give it a public address"
+  guess:
+    label: "How many of the four rows will go right?"
+    options:
+      - id: all_four
+        label: "All 4"
+      - id: two_three
+        label: "2 or 3"
+      - id: zero_one
+        label: "0 or 1"
+  rows:
+    - id: old_apps
+      title: "Two partner apps call `find_ticket` as before"
+      outcomes:
+        - when: { tool: replace }
+          right: false
+          text: "One sends no date and gets an error. The other shows a 12.50 euro ticket for 1,250 euros."
+        - when: { tool: beside }
+          right: true
+          text: "Both get the answer that they know. The old tool goes when nobody calls it."
+    - id: strange_site
+      title: "A strange website calls the test copy on a colleague's laptop"
+      outcomes:
+        - when: { headers: open }
+          right: false
+          text: "She only opened the site. The test copy has no sign-in, so the site reads it through her browser."
+        - when: { headers: listed }
+          right: true
+          text: "The site's name isn't on your list, so the server answers 403."
+    - id: one_hour
+      title: "Your app uses the MCP connector, one hour after a sign-in"
+      outcomes:
+        - when: { token: claude }
+          right: false
+          text: "Error 401: the token is too old. Claude gets new ones in claude.ai and Claude Code, not here."
+        - when: { token: app }
+          right: true
+          text: "Your app sends a new token, made for this user and this server."
+    - id: booking_system
+      title: "No stranger can reach the booking system"
+      outcomes:
+        - when: { booking: private }
+          right: true
+          text: "Your app calls it inside your network, with its own MCP client."
+        - when: { booking: public }
+          right: false
+          text: "The MCP connector can reach it now. So can everybody else."
+  results:
+    - when: { tool: replace }
+      line: "A wrong price, and no error says so."
+      why: "A missing field gives an error. A new meaning doesn't. Only an extra, optional field is safe in the old tool."
+    - when: { tool: beside, token: claude }
+      line: "Your own app stops after one hour."
+      why: "401 means a bad or old token: get a new one. 403 means that a right is missing. Then a new token alone doesn't help."
+    - when: { tool: beside, token: app, headers: open }
+      line: "A website came in through a browser."
+      why: "A browser can reach computers that the internet can't. This trick is called DNS rebinding."
+    - when: { tool: beside, token: app, headers: listed, booking: public }
+      line: "One door is open that nobody needs."
+      why: "The MCP connector needs a public address. Your own MCP client doesn't, if it runs in the same network."
+    - when: { tool: beside, token: app, headers: listed, booking: private }
+      line: "All four rows are right."
+      why: "Old apps keep their tool, strange websites get a 403, your app gets its own tokens, and the booking system stays private."
+      note: "Never put a token or a key in a web address. Addresses end up in logs."

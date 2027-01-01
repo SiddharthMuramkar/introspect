@@ -1,0 +1,52 @@
+asset_id: ccdvp_release_quiz_3_twin
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Twin 3: An optician changes the release"
+check_id: chk_ccdvp_release_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_what_stays_changed
+twin_of_asset_id: ccdvp_release_quiz_3
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact: here the old release is good, and the new one only adds something. So the chats
+  may end on the release that they began with, which was the tempting wrong answer of the parent.
+prompt_markdown: >
+  An optician's app answers questions about glasses in a chat. Its old release works well. Today,
+  a new release goes to everybody, because it also knows contact lenses. 15 customers are still in
+  a chat that began on the old release, and they shouldn't have to repeat anything. The app keeps
+  the chats itself. What should happen with the 15 chats?
+options:
+  - option_id: opt_a7n4x2
+    label: "Start them again on the new release, and take along only facts that were checked."
+  - option_id: opt_l2v8g6
+    label: "Give them the new prompt from the next message on, and keep the chats as they are."
+  - option_id: opt_i9d5s3
+    label: "Close them today, and send each customer a link to the new release by email."
+  - option_id: opt_o5z3h9
+    label: "Let them end on the release that they began with, and keep it running until then."
+server_only:
+  correct_option_ids:
+    - opt_o5z3h9
+  per_option_rationales:
+    opt_a7n4x2: "That's the way after a bad release. Here the old answers are right, so these customers would repeat things for nothing."
+    opt_l2v8g6: "The system prompt would change inside an open chat. On newer models, such a request can end with error 400."
+    opt_i9d5s3: "Then 15 customers lose a chat that works well, and they have to ask everything again."
+    opt_o5z3h9: "Its answers are right, and nothing changes inside these chats. New chats start on the new release."
+  explanation_summary: >
+    The deciding fact is if the release that a chat began with is good. If it is, let the chat end
+    there. If it's bad, start a new chat with checked facts.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/preserved-thinking-prefix-checks#what-must-stay-the-same-and-why"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/preserved-thinking-prefix-checks#if-your-code-changes-the-system-prompt-tools-or-history"
+      scope_constraint: standard

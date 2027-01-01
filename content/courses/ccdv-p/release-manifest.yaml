@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -19,7 +19,7 @@ lessons: []
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
   # ccdvp-release-and-roll-back
-  #release-and-roll-back# - lessons/ccdvp-releases-and-search/ccdvp-release-and-roll-back.yaml
+  - lessons/ccdvp-releases-and-search/ccdvp-release-and-roll-back.yaml
   # ccdvp-find-the-lost-passage
   #find-the-lost-passage# - lessons/ccdvp-releases-and-search/ccdvp-find-the-lost-passage.yaml
   # ccdvp-show-how-sure-you-are
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -60,16 +60,16 @@ widget_assets: []
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
   # ccdvp-release-and-roll-back
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_mcp_server_lab.yaml
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_one_version.yaml
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_small_share_lab.yaml
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_what_stays.yaml
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_quiz_1.yaml
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_quiz_2.yaml
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_quiz_3.yaml
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_quiz_1_twin.yaml
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_quiz_2_twin.yaml
-  #release-and-roll-back# - assets/ccdvp-releases-and-search/ccdvp_release_quiz_3_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_mcp_server_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_one_version.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_small_share_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_what_stays.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_1.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_2.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_3.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_1_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_2_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_3_twin.yaml
   # ccdvp-find-the-lost-passage
   #find-the-lost-passage# - assets/ccdvp-releases-and-search/ccdvp_passage_index_or_live_lab.yaml
   #find-the-lost-passage# - assets/ccdvp-releases-and-search/ccdvp_passage_split_and_embed.yaml

@@ -1,0 +1,52 @@
+asset_id: ccdvp_release_quiz_1_twin
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Twin 1: The yoga studio in claude.ai"
+check_id: chk_ccdvp_release_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_version_mcp_server
+twin_of_asset_id: ccdvp_release_quiz_1
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-docs/connectors-building-authentication"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact: here the people use claude.ai and not an own app with the Messages API. So the
+  tempting wrong answer of the parent, that Claude gets the token, is right.
+prompt_markdown: >
+  The teachers of a yoga studio work in claude.ai. Each teacher has connected the studio's room
+  calendar there, an MCP server, and signed in to it once. The server's access tokens are good for
+  one hour. The studio has no app of its own. Who gets the next token when the first one is too
+  old?
+options:
+  - option_id: opt_m2x6k9
+    label: "The studio's server gets it and sends it to claude.ai, once every hour for each teacher."
+  - option_id: opt_f8c3v4
+    label: "Claude gets it from the server, and the teacher doesn't have to do anything for it."
+  - option_id: opt_w5j9n3
+    label: "The teacher gets it, with a new sign-in at the start of every hour of work."
+  - option_id: opt_q7t2h8
+    label: "Nobody gets it, because the server goes on with the first token until the teacher signs out."
+server_only:
+  correct_option_ids:
+    - opt_f8c3v4
+  per_option_rationales:
+    opt_m2x6k9: "The server gives out a token when somebody asks for it. It doesn't send one to claude.ai by itself."
+    opt_f8c3v4: "Claude's apps ask for the next token themselves, a little before the old one ends or after a 401. The server only has to support this."
+    opt_w5j9n3: "One sign-in is enough while the server gives out new tokens. A new sign-in is needed only when it refuses to do that."
+    opt_q7t2h8: "A token that is too old gets a 401, also in claude.ai. Somebody has to get the next one."
+  explanation_summary: >
+    The deciding fact is who calls the server. In claude.ai and Claude Code, Claude gets the next
+    token. In your own app with the MCP connector, your app has to do it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/mcp-connector#api-support"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-docs/connectors-building-authentication#token-refresh"
+      scope_constraint: standard
