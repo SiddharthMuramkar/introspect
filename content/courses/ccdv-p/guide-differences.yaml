@@ -25,6 +25,65 @@ differences: []
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  #forecast-the-bill# - id: ccdvp-diff-effort-before-cascade
+  #forecast-the-bill#   domain_id: ccdvp-d6
+  #forecast-the-bill#   exam_objective: ccdvp-cost-architecture-at-scale
+  #forecast-the-bill#   situation: "Adding a cheaper model"
+  #forecast-the-bill#   exam_guide_says: "Use model routing and cascades."
+  #forecast-the-bill#   today_says: "First test one model at lower effort, and re-run only failures at higher effort."
+  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
+  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
+  #forecast-the-bill#   beat_id: beat_3_cheap_model_first
+  #forecast-the-bill#   step_number: 3
+  #forecast-the-bill#   doc_title: "Optimizing for cost and intelligence"
+  #forecast-the-bill#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort
+  #forecast-the-bill#   doc_slug: platform/optimizing-for-cost-and-intelligence
+  #forecast-the-bill#   checked_date: "2027-01-01"
+
+  #share-limits-fairly# - id: ccdvp-diff-customer-budget-in-code
+  #share-limits-fairly#   domain_id: ccdvp-d6
+  #share-limits-fairly#   exam_objective: ccdvp-cost-architecture-at-scale
+  #share-limits-fairly#   situation: "Stopping one customer's spending"
+  #share-limits-fairly#   exam_guide_says: "Enforce a budget per tenant."
+  #share-limits-fairly#   today_says: "API spend limits cover an organization or workspace. Count each customer's spending in your own code."
+  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
+  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
+  #share-limits-fairly#   beat_id: beat_3_stop_at_budget
+  #share-limits-fairly#   step_number: 3
+  #share-limits-fairly#   doc_title: "Rate limits"
+  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit
+  #share-limits-fairly#   doc_slug: platform/rate-limits
+  #share-limits-fairly#   checked_date: "2027-01-01"
+
+  #share-limits-fairly# - id: ccdvp-diff-ramp-limit
+  #share-limits-fairly#   domain_id: ccdvp-d2
+  #share-limits-fairly#   exam_objective: ccdvp-scale-and-throughput-management
+  #share-limits-fairly#   situation: "Planning for a rush"
+  #share-limits-fairly#   exam_guide_says: "Plan capacity against rate limits."
+  #share-limits-fairly#   today_says: "Fast growth can return 429 even under your limits. Raise traffic step by step."
+  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
+  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
+  #share-limits-fairly#   beat_id: beat_4_busiest_minute
+  #share-limits-fairly#   step_number: 4
+  #share-limits-fairly#   doc_title: "Rate limits"
+  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#ramp-limits
+  #share-limits-fairly#   doc_slug: platform/rate-limits
+  #share-limits-fairly#   checked_date: "2027-01-01"
+
+  #make-it-faster# - id: ccdvp-diff-effort-keeps-cache
+  #make-it-faster#   domain_id: ccdvp-d6
+  #make-it-faster#   exam_objective: ccdvp-latency-engineering
+  #make-it-faster#   situation: "Lowering effort during a chat"
+  #make-it-faster#   exam_guide_says: "Tune the effort level."
+  #make-it-faster#   today_says: "A new top-level effort can break the cache. Per-message effort keeps it on models that support it."
+  #make-it-faster#   lesson_id: ccdvp-make-it-faster
+  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
+  #make-it-faster#   beat_id: beat_4_one_change_that_fits
+  #make-it-faster#   step_number: 4
+  #make-it-faster#   doc_title: "Effort"
+  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/build-with-claude/effort#change-effort-mid-conversation
+  #make-it-faster#   doc_slug: platform/effort
+  #make-it-faster#   checked_date: "2027-01-01"
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)

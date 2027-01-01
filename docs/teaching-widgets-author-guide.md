@@ -433,7 +433,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccdvp-incidents`: *(none yet)*
 
-- `ccdvp-cost-and-speed`: *(none yet)*
+- `ccdvp-cost-and-speed`: `platform/pricing`, `platform/optimizing-for-cost-and-intelligence`, `platform/usage-cost-analytics-api`, `platform/token-counting`, `anthropic-research/building-effective-agents`, `platform/prompt-caching-overview`, `platform/cache-diagnostics`, `platform/batch-processing`, `platform/rate-limits`, `platform/workspaces`, `platform/rate-limits-api`, `platform/claude-platform-on-aws`, `agent-sdk/hosting`, `platform/cookbook-latency-optimization`, `platform/reduce-latency`, `platform/glossary`, `platform/streaming`, `platform/thinking`, `platform/effort`, `platform/parallel-tool-use`, `agent-sdk/agent-loop`, `agent-sdk/observability`, `claude-code/monitoring-usage`
 
 - `ccdvp-security`: *(none yet)*
 

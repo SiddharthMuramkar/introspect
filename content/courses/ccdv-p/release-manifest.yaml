@@ -30,6 +30,12 @@ lessons: []
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  # Position 1: ccdvp-forecast-the-bill
+  #forecast-the-bill# - lessons/ccdvp-cost-and-speed/ccdvp-forecast-the-bill.yaml
+  # Position 2: ccdvp-share-limits-fairly
+  #share-limits-fairly# - lessons/ccdvp-cost-and-speed/ccdvp-share-limits-fairly.yaml
+  # Position 3: ccdvp-make-it-faster
+  #make-it-faster# - lessons/ccdvp-cost-and-speed/ccdvp-make-it-faster.yaml
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
@@ -65,6 +71,39 @@ widget_assets: []
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  # Position 1: ccdvp-forecast-the-bill
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_s1_biggest_line.yaml
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_s2_bill_lab.yaml
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_s3_cascade_lab.yaml
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_s4_shared_cache.yaml
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_1.yaml
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_1_twin.yaml
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_2.yaml
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_2_twin.yaml
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_3.yaml
+  #forecast-the-bill# - assets/ccdvp-cost-and-speed/ccdvp_forecast_quiz_3_twin.yaml
+  # Position 2: ccdvp-share-limits-fairly
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_s1_queue_lab.yaml
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_s2_where_share_is_kept.yaml
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_s3_budget_stop.yaml
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_s4_busiest_minute.yaml
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_1.yaml
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_1_twin.yaml
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_2.yaml
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_2_twin.yaml
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_3.yaml
+  #share-limits-fairly# - assets/ccdvp-cost-and-speed/ccdvp_share_quiz_3_twin.yaml
+  # Position 3: ccdvp-make-it-faster
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_s1_read_the_waits.yaml
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_s2_side_by_side.yaml
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_s3_cache_order.yaml
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_s4_fix_lab.yaml
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_1.yaml
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_1_twin.yaml
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_2.yaml
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_2_twin.yaml
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_3.yaml
+  #make-it-faster# - assets/ccdvp-cost-and-speed/ccdvp_faster_quiz_3_twin.yaml
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)

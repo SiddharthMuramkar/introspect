@@ -25,6 +25,131 @@ entries: []
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  #share-limits-fairly# - id: ccdvp-word-backpressure
+  #share-limits-fairly#   word: "backpressure"
+  #share-limits-fairly#   plain_sentence: "A full queue tells the sender to slow down."
+  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
+  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
+  #share-limits-fairly#   beat_id: beat_1_queue_between
+  #share-limits-fairly#   step_number: 1
+  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
+
+  #forecast-the-bill# - id: ccdvp-word-batch-versus-realtime
+  #forecast-the-bill#   word: "batch versus realtime"
+  #forecast-the-bill#   plain_sentence: "Half the price later, or the full price now."
+  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
+  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
+  #forecast-the-bill#   beat_id: beat_4_share_cache_and_batch
+  #forecast-the-bill#   step_number: 4
+  #forecast-the-bill#   doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
+
+  #make-it-faster# - id: ccdvp-word-cache-checkpoint
+  #make-it-faster#   word: "cache checkpoint"
+  #make-it-faster#   plain_sentence: "The guide's word for the mark up to which a start is saved."
+  #make-it-faster#   lesson_id: ccdvp-make-it-faster
+  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
+  #make-it-faster#   beat_id: beat_3_place_cache_marks
+  #make-it-faster#   step_number: 3
+  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  #share-limits-fairly# - id: ccdvp-word-capacity-planning
+  #share-limits-fairly#   word: "capacity planning"
+  #share-limits-fairly#   plain_sentence: "Compare the busiest minute with the limits before launch."
+  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
+  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
+  #share-limits-fairly#   beat_id: beat_4_busiest_minute
+  #share-limits-fairly#   step_number: 4
+  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
+
+  #forecast-the-bill# - id: ccdvp-word-cost-modeling
+  #forecast-the-bill#   word: "cost modeling"
+  #forecast-the-bill#   plain_sentence: "Tasks times cost per task, for each kind of token."
+  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
+  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
+  #forecast-the-bill#   beat_id: beat_2_forecast_from_tasks
+  #forecast-the-bill#   step_number: 2
+  #forecast-the-bill#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  #make-it-faster# - id: ccdvp-word-effort-level-tuning
+  #make-it-faster#   word: "effort-level tuning"
+  #make-it-faster#   plain_sentence: "Less work per answer where tests still pass."
+  #make-it-faster#   lesson_id: ccdvp-make-it-faster
+  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
+  #make-it-faster#   beat_id: beat_4_one_change_that_fits
+  #make-it-faster#   step_number: 4
+  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+
+  #forecast-the-bill# - id: ccdvp-word-model-cascade
+  #forecast-the-bill#   word: "model cascade"
+  #forecast-the-bill#   plain_sentence: "The cheap model tries first, failures go up."
+  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
+  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
+  #forecast-the-bill#   beat_id: beat_3_cheap_model_first
+  #forecast-the-bill#   step_number: 3
+  #forecast-the-bill#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#re-run-failures-at-higher-effort
+
+  #forecast-the-bill# - id: ccdvp-word-model-routing
+  #forecast-the-bill#   word: "model routing"
+  #forecast-the-bill#   plain_sentence: "Each request is sent to the model that fits it."
+  #forecast-the-bill#   lesson_id: ccdvp-forecast-the-bill
+  #forecast-the-bill#   lesson_title: "Work out next month's bill before it comes"
+  #forecast-the-bill#   beat_id: beat_3_cheap_model_first
+  #forecast-the-bill#   step_number: 3
+  #forecast-the-bill#   doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  #share-limits-fairly# - id: ccdvp-word-multi-tenant-quota
+  #share-limits-fairly#   word: "multi-tenant quota"
+  #share-limits-fairly#   plain_sentence: "A fixed share for each customer."
+  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
+  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
+  #share-limits-fairly#   beat_id: beat_2_where_share_is_kept
+  #share-limits-fairly#   step_number: 2
+  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+
+  #make-it-faster# - id: ccdvp-word-parallel-tool-execution
+  #make-it-faster#   word: "parallel tool execution"
+  #make-it-faster#   plain_sentence: "Your code runs independent tools at the same time."
+  #make-it-faster#   lesson_id: ccdvp-make-it-faster
+  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
+  #make-it-faster#   beat_id: beat_2_side_by_side
+  #make-it-faster#   step_number: 2
+  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+
+  #share-limits-fairly# - id: ccdvp-word-per-tenant-budget
+  #share-limits-fairly#   word: "per-tenant budget"
+  #share-limits-fairly#   plain_sentence: "A money limit for each customer that holds."
+  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
+  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
+  #share-limits-fairly#   beat_id: beat_3_stop_at_budget
+  #share-limits-fairly#   step_number: 3
+  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+
+  #share-limits-fairly# - id: ccdvp-word-tenant-isolation
+  #share-limits-fairly#   word: "tenant isolation"
+  #share-limits-fairly#   plain_sentence: "One customer's rush doesn't touch the others."
+  #share-limits-fairly#   lesson_id: ccdvp-share-limits-fairly
+  #share-limits-fairly#   lesson_title: "Keep one customer from using everyone's share"
+  #share-limits-fairly#   beat_id: beat_2_where_share_is_kept
+  #share-limits-fairly#   step_number: 2
+  #share-limits-fairly#   doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
+
+  #make-it-faster# - id: ccdvp-word-time-to-first-token
+  #make-it-faster#   word: "time to first token"
+  #make-it-faster#   plain_sentence: "The wait until the first piece of the answer."
+  #make-it-faster#   lesson_id: ccdvp-make-it-faster
+  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
+  #make-it-faster#   beat_id: beat_1_read_the_waits
+  #make-it-faster#   step_number: 1
+  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/about-claude/glossary#ttft-time-to-first-token
+
+  #make-it-faster# - id: ccdvp-word-total-latency
+  #make-it-faster#   word: "total latency"
+  #make-it-faster#   plain_sentence: "The wait until the answer is complete."
+  #make-it-faster#   lesson_id: ccdvp-make-it-faster
+  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
+  #make-it-faster#   beat_id: beat_1_read_the_waits
+  #make-it-faster#   step_number: 1
+  #make-it-faster#   doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization#measuring-latency
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
