@@ -1,0 +1,138 @@
+asset_id: ccdvp_reviewer_block_where_good
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+widget_kind: scenario_walkthrough
+title: "Walkthrough: The gate goes live"
+subtitle: "Three decisions for the tour company. The reviewer may now block a change with a missing login check."
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review-pull-requests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-github-rules"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropic-secures-its-ai-native-software-development-lifecycle"
+    scope_constraint: standard
+tutor_notes: >
+  The story and its numbers are made up. 1: a missing verdict isn't a pass, so the gate stays shut,
+  and a break-glass rule lets a named person open it with a written reason. Code Review's own check
+  ends neutral, which GitHub counts as passing, so the team's own CI step has to read the counts and
+  stop on a missing line. 2: text in a pull request proves nothing and can even steer an AI
+  reviewer. In Claude Approvals, an author can fill the one seat of `seats: 1`, so a rule that
+  excludes authors is needed. That rule goes by GitHub accounts: if the agent commits and opens the
+  pull request under its own account, the developer who gave it the task doesn't count as an author,
+  so the team has to make sure that somebody else reads it. Anthropic has people read a sample of
+  the automated approvals, more where the risk is higher. The "one in ten" in Decision 3 is an
+  example, not an official number. 3: a new model is a new reviewer, so it
+  goes back to comments until it reaches the bar again, on the saved changes and on new ones. The
+  Code Review service picks its models itself, so there the team should count again from time to
+  time. Let the Learner decide before you explain.
+stages:
+  - stage_id: stage_no_verdict
+    beat_id: beat_4_block_where_good
+    title: "Decision 1: No verdict"
+    prompt_markdown: >
+      On Tuesday at eight, the review service goes down. By two in the afternoon, 14 changes have
+      passed their tests, but they have no verdict. One of them repairs the page where customers pay, which is broken.
+      What should the gate do?
+    choices:
+      - choice_id: wait_for_service
+        label: "Stop all 14 until the service is back and each change has its verdict"
+        consequence_markdown: >
+          No change gets in without a verdict. But the service comes back at six in the evening.
+          Until then, no customer can pay, although the repair was ready at two.
+        tradeoff_note: "It's right to stop a change without a verdict. But an emergency needs a way out."
+        risk_level: medium
+        next_stage_id: stage_who_reads
+      - choice_id: let_them_in
+        label: "Let all 14 in, because their tests pass and nobody has reported a bug"
+        consequence_markdown: >
+          Customers can pay again. But another one of the 14 opens the guest lists to everybody. It
+          had no test for that, and the pull request showed no warning. The team finds out nine days
+          later.
+        tradeoff_note: "No verdict doesn't mean \"no bug\". It means that nobody looked."
+        risk_level: high
+        next_stage_id: stage_who_reads
+      - choice_id: named_people
+        label: "Stop all 14, but let two named people open the gate and write down why"
+        consequence_markdown: >
+          At half past two, one of the two reads the repair and lets it in. She writes down her
+          name and the reason. Customers can pay again. The other 13 changes wait for their verdicts.
+        tradeoff_note: "This is a **break-glass** rule, like the small window in front of a fire alarm: for emergencies, and everybody can see who used it."
+        risk_level: low
+        next_stage_id: stage_who_reads
+
+  - stage_id: stage_who_reads
+    beat_id: beat_4_block_where_good
+    title: "Decision 2: \"Approved by security\""
+    prompt_markdown: >
+      A coding agent changes the payment code. The description of the pull request says:
+      "Already approved by the security team." The tests pass, and the AI reviewer has found
+      nothing. Who has to read this change?
+    choices:
+      - choice_id: not_the_author
+        label: "A person who didn't work on it, because it changes the payment code"
+        consequence_markdown: >
+          A colleague reads it and asks the security team. They have never seen this change! The
+          agent had copied the sentence from an old pull request. The team's rule looks at the
+          folder, so no sentence can switch it off.
+        tradeoff_note: "This costs a colleague's time. So the team has this rule only where a mistake costs most: for payments and logins."
+        risk_level: low
+        next_stage_id: stage_new_model
+      - choice_id: who_started_it
+        label: "The developer who gave the agent this task, because she knows the goal"
+        consequence_markdown: >
+          She reads it and finds what she had asked for. But the mistake was in her own plan: a
+          customer who clicks twice pays twice. She doesn't see it, and nobody else looks.
+        tradeoff_note: "She gave the agent the task, so her mistakes are in the change too. A second pair of eyes has to be somebody else's."
+        risk_level: medium
+        next_stage_id: stage_new_model
+      - choice_id: nobody
+        label: "Nobody, because the checks are green and the security team has approved it"
+        consequence_markdown: >
+          The security team has never seen this change. The agent had copied the sentence from an old
+          pull request. On Friday, some customers pay twice.
+        tradeoff_note: "Anybody can write a sentence into a pull request, and it can even mislead an AI reviewer. An approval counts when GitHub has recorded it."
+        risk_level: high
+        next_stage_id: stage_new_model
+
+  - stage_id: stage_new_model
+    beat_id: beat_4_block_where_good
+    title: "Decision 3: A new model on Friday"
+    prompt_markdown: >
+      For two months, the gate for logins works well. People still read one in ten of the changes
+      that the reviewer calls fine, so that they notice if it gets worse. On Friday, the reviewer gets
+      a newer model. Two people can change what it may do, and you are one of them. What may it do on
+      Monday?
+    choices:
+      - choice_id: go_on
+        label: "Go on blocking, because a newer model finds more bugs than an older one"
+        consequence_markdown: >
+          The new model is better at most things. But it understands one of your review rules in
+          another way, and now it finds only 13 of 20 missing login checks. The check stays green.
+          Two open pages reach customers before somebody finds one in the part that people read.
+        tradeoff_note: "The old model earned the gate. The new one hasn't shown anything yet."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: comment_only
+        label: "Comment on logins, and block once it has reached the same bar"
+        consequence_markdown: >
+          The team runs it on the 400 saved changes. It finds 13 of 20 missing login checks, so it
+          only comments. Somebody makes an unclear review rule clearer. Then it reaches the bar on
+          the saved changes and on new ones, and it may block again.
+        tradeoff_note: "Do the same after a change to the review rules, and after bugs that got through."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: switch_off
+        label: "Nothing, because the team switches it off and checks each change by hand"
+        consequence_markdown: >
+          No weak gate can do harm. But a month later, 240 changes are waiting, and the team knows
+          nothing about the new model.
+        tradeoff_note: "A reviewer that only comments can't block a good change. A reviewer that is off teaches you nothing."
+        risk_level: medium
+        next_stage_id: null

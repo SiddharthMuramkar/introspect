@@ -1,0 +1,53 @@
+asset_id: ccdvp_reviewer_quiz_1
+lesson_id: ccdvp-let-a-reviewer-earn-the-gate
+widget_kind: concept_check
+title: "Quiz 1: 51 of 60 at the ferry company"
+check_id: chk_ccdvp_reviewer_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_watch_first
+task_statement_ids:
+  - ccdvp-verification-and-ai-code-review-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+tutor_notes: >-
+  The numbers are made up. The team knows 51 caught bugs and 9 false alarms, and it knows nothing
+  about the 340 changes that the reviewer called fine. Ask which of the three results from Step 3 is
+  missing here.
+prompt_markdown: >-
+  A ferry company tests a new AI reviewer. For six weeks, people read only the 60 changes where it
+  had said "bug". It was right about 51 of them. It called the other 340 changes fine, and nobody
+  read those. Now the manager asks, "How good is our reviewer?" What does the team have to do before
+  it can answer?
+options:
+  - option_id: opt_h3q7v9bw
+    label: "Read its false alarms, and write new review rules that could prevent them"
+  - option_id: opt_x6k2r8mf
+    label: "Run it again on the same changes, and compare the two sets of verdicts"
+  - option_id: opt_d5t9c4zj
+    label: "Let people read the changes that it called fine, and save what they find"
+  - option_id: opt_s8w4n7gp
+    label: "Let it block the kind of bug that it finds best, and comment on the rest"
+server_only:
+  correct_option_ids:
+    - opt_d5t9c4zj
+  per_option_rationales:
+    opt_h3q7v9bw: "That can remove some of the 9 false alarms. But the team already knows about these. It knows nothing about the other 340 changes."
+    opt_x6k2r8mf: "That shows if its verdicts stay the same. But nobody has read the 340 changes that it called fine, so its missed bugs stay unknown."
+    opt_d5t9c4zj: "51 of 60 says how often an alarm is right. It doesn't say how many bugs the reviewer missed. They are in the 340 changes that nobody read."
+    opt_s8w4n7gp: "The team can't know yet what it finds best. It knows 51 good alarms, but not how many bugs of each kind the reviewer missed."
+  explanation_summary: >-
+    The team can count caught bugs and false alarms, but not missed bugs. So in shadow mode, people
+    read every change, also the ones that the reviewer calls fine. Bugs that come out after the merge
+    belong in the count too.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#run-the-change"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/eval-builder#read-eval-scores"
+      scope_constraint: standard
