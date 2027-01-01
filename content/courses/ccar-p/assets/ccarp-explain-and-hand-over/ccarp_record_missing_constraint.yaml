@@ -1,0 +1,70 @@
+asset_id: ccarp_record_missing_constraint
+lesson_id: ccarp-write-a-decision-record
+widget_kind: concept_check
+title: "Quick check: Four people, one draft"
+check_id: chk_ccarp_record_missing_constraint
+check_kind: single_choice
+covers_beat_id: beat_1_missing_constraint
+task_statement_ids:
+  - ccarp-architecture-decision-records
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#05-design-the-acceptance-criteria"
+    scope_constraint: standard
+tutor_notes: >
+  Have the learner match each person's sentence with a line of the draft. Two sentences have no real
+  answer: finance's limit and the developer's wish. Ask which of these two people can stop the app.
+  The log with its price is the trap: it looks like an answer to finance. Don't say so before the
+  learner has answered.
+prompt_markdown: >-
+  An insurance company plans an assistant. It reads letters about claims (requests for money after
+  some damage) and drafts an answer. Which person can still stop the design, because the draft
+  doesn't answer them?
+code_language: text
+code_snippet: |
+  WHAT PEOPLE SAID
+  Finance:      We stop this app if it costs more than $2,000 a month.
+  Legal:        A person must read each answer before it goes out.
+  Head of IT:   We must be able to look up each call later.
+  Developer:    I'd love to work with the newest Opus.
+
+  DRAFT RECORD
+  Decision:     One call to Claude drafts each answer. Modern and simple.
+  Turned down:  An agent, because our steps are always the same.
+  Controls:     A person reads each draft before it's sent.
+                We log each call with its price.
+options:
+  - option_id: opt_d6m2w9k4
+    label: "The developer, who would love to work with the newest Opus"
+  - option_id: opt_s3v8c5r7
+    label: "Legal, who wants a person to read each answer before it goes out"
+  - option_id: opt_f9h4t2q6
+    label: "Finance, who stops the app above $2,000 a month"
+  - option_id: opt_j7b5x3n8
+    label: "The head of IT, who looks up calls later"
+server_only:
+  correct_option_ids:
+    - opt_f9h4t2q6
+  per_option_rationales:
+    opt_d6m2w9k4: >
+      The draft doesn't answer the developer either. But this is a wish: nobody stops the app
+      because it runs on another model. One line is enough: "Newest Opus: turned down", and why.
+    opt_s3v8c5r7: >
+      Answered. The draft says that a person reads each draft before it's sent.
+    opt_f9h4t2q6: >
+      The log looks like an answer, but it shows each price after the money is spent. The draft
+      doesn't say what a month will cost, or what happens at $2,000. So finance can still say stop.
+    opt_j7b5x3n8: >
+      Answered. The log keeps each call, so IT can look it up later.
+  explanation_summary: >
+    Go through the sentences one by one and ask two questions. Can this person stop the design? And
+    which line answers them? Here, a log solves the problem of IT, not the problem of finance. The
+    draft needs the expected cost per month and a control that acts before $2,000 is reached. "Modern
+    and simple" answers nobody.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+      scope_constraint: standard

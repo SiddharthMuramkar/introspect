@@ -1,0 +1,131 @@
+asset_id: ccarp_record_how_sure_you_are
+lesson_id: ccarp-write-a-decision-record
+widget_kind: scenario_walkthrough
+title: "One sentence at a time"
+subtitle: "Make three decisions for the record of an assistant that answers customers."
+task_statement_ids:
+  - ccarp-architecture-decision-records
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: section_key
+    ref_value: "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: ask which part of the app each sentence is about, Claude or code. Decision 2: ask who
+  can say stop, and when somebody looks again. Decision 3: ask which values `inference_geo` has, and
+  which other lines of the record depend on the choice. On the Claude API, `inference_geo` is
+  `global` or `us`, and data is stored in the US. Don't name the best choice before the learner has
+  tried one.
+stages:
+  - stage_id: stage_big_claim
+    beat_id: beat_3_how_sure_you_are
+    title: "Decision 1: What the assistant gets right"
+    prompt_markdown: >
+      The insurance company has a second assistant. It searches the company's rule book and answers
+      customers' questions. The draft says: "The search removes hallucinations." Which sentence do
+      you write instead?
+    context_note: "Ask of each sentence: what does the first wrong answer do to it?"
+    choices:
+      - choice_id: only_from_rules
+        label: "The assistant answers only from our rule book, so there is a rule behind each answer."
+        consequence_markdown: >
+          **The same promise in other words.** The search finds the right page. Claude can still add
+          a sentence that isn't on it. The first answer like this makes your record wrong.
+        tradeoff_note: "Sounds safe, and an angry customer will quote it first."
+        risk_level: high
+        next_stage_id: stage_who_accepts
+      - choice_id: can_be_wrong
+        label: "The assistant can make mistakes, as any AI can, so customers should read with care."
+        consequence_markdown: >
+          **True, but nobody can decide with it.** Is it 1 wrong answer in 1,000, or 1 in 5? Each
+          reader imagines another number.
+        tradeoff_note: "It warns the customers. It tells the people who sign nothing."
+        risk_level: medium
+        next_stage_id: stage_who_accepts
+      - choice_id: measured_and_enforced
+        label: "In our test, rules backed 288 of 300 answers. If the search finds no rule, our code asks a person."
+        consequence_markdown: >
+          **Two parts of the app, two kinds of sentences.** For Claude's part, you give the number and
+          the test behind it. For the part that is code, you can use firm words, such as "always" and
+          "can't".
+        tradeoff_note: "You need a test first. And the number holds only for questions like those in the test."
+        risk_level: low
+        next_stage_id: stage_who_accepts
+
+  - stage_id: stage_who_accepts
+    beat_id: beat_3_how_sure_you_are
+    title: "Decision 2: The other 12 answers"
+    prompt_markdown: >
+      The record now has the number from the test: 288 of 300. In each of the other 12 answers, one
+      part had no rule behind it, so a customer could miss a payment. The company wants to start anyway. What do you
+      write about these 12?
+    context_note: "Imagine that it's April, and a customer has missed a payment. What does the line tell you?"
+    choices:
+      - choice_id: stronger_model_later
+        label: "We plan to move to a stronger model next year, which should help."
+        consequence_markdown: >
+          **A plan for next year, and nothing for today.** Until then, some answers will be wrong, and
+          nobody has agreed to that. The new model needs its own test, too.
+        tradeoff_note: "Good to have as a plan. It doesn't say what you accept now."
+        risk_level: medium
+        next_stage_id: stage_new_limit
+      - choice_id: everybody_watches
+        label: "The whole team knows about this and keeps a close eye on it."
+        consequence_markdown: >
+          **When everybody watches, nobody has to act.** Who says stop when 12 become 30? And on which
+          day does somebody count again?
+        tradeoff_note: "Friendly, and nobody's job."
+        risk_level: medium
+        next_stage_id: stage_new_limit
+      - choice_id: named_owner
+        label: "Ms. Okoro, head of service, accepts this until the test in June."
+        consequence_markdown: >
+          **Now the risk has an owner and a date.** Ms. Okoro knows what can go wrong, and she can say
+          stop. In June she gets a new number and decides again.
+        tradeoff_note: "She has to agree first. You can't write her name in without asking her."
+        risk_level: low
+        next_stage_id: stage_new_limit
+
+  - stage_id: stage_new_limit
+    beat_id: beat_3_how_sure_you_are
+    title: "Decision 3: A new limit from legal"
+    prompt_markdown: >
+      Six weeks later, legal sets a new limit: Claude must process customers' data inside the EU. The
+      record says: "Decision: the Claude API. Turned down: Amazon Bedrock, because it needs more
+      setup." What do you do with the record?
+    context_note: "On the Claude API, `inference_geo` is the setting for the place where Claude runs."
+    choices:
+      - choice_id: add_limit_only
+        label: "Add the EU limit, and leave the decision and its reasons as they are."
+        consequence_markdown: >
+          **Now the record breaks its own limit.** On the Claude API, `inference_geo` can be `global`
+          or `us`. There is no value for the EU, so the limit and the decision don't fit together.
+        tradeoff_note: "Quick, and the next reader sees a record that says two different things."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: fix_the_geo
+        label: "Keep the Claude API, and add that `inference_geo` is fixed from now on."
+        consequence_markdown: >
+          **Fixed to what?** This setting has two values: `global` and `us`. It helps a company whose
+          data must be processed in the US. For the EU, it's a control for a different problem.
+        tradeoff_note: "Sounds exact, and doesn't meet the limit."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: revise_all
+        label: "Choose Bedrock in the EU, move the Claude API to turned down, and write the new costs."
+        consequence_markdown: >
+          **One new limit changes three lines.** On Bedrock, you choose the region, and you can choose
+          one in the EU. The Claude API is now turned down, with its reason: no EU setting. And the
+          bad sides are new: more setup, other prices, and maybe a feature that isn't there.
+        tradeoff_note: "More work. Keep the old version with its date, so that readers see what changed."
+        risk_level: low
+        next_stage_id: null

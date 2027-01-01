@@ -1,0 +1,156 @@
+asset_id: ccarp_record_four_sign_offs
+lesson_id: ccarp-write-a-decision-record
+widget_kind: what_if_lab
+title: "Three lines, four signatures"
+task_statement_ids:
+  - ccarp-architecture-decision-records
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/claude-code-auto-mode"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    scope_constraint: standard
+tutor_notes: >
+  The record opens with three lines that help nobody, so all four people send it back. Ask what each
+  person has to do after signing: answer for a wrong payout, plan money and hours, judge the risk,
+  build and test. A log with a good risk line gets two signatures, legal and IT, and that is the
+  tempting half-way point. Finance needs a control that explains the staff hours, so the price alone
+  isn't enough. Don't name the three winning lines before the learner has found them.
+lab:
+  form: guess_and_run
+  goal: "Choose three lines for the record, so that all four people sign it."
+  controls:
+    - type: options
+      id: rule
+      label: "Wrong payouts"
+      one_row: true
+      start: silent
+      options:
+        - { id: silent, label: "The record says nothing" }
+        - { id: logged, label: "The app logs each payout" }
+        - { id: approved, label: "A person approves each payout" }
+    - type: options
+      id: price
+      label: "Drawbacks of the new process"
+      one_row: true
+      start: no_price
+      options:
+        - { id: no_price, label: "None: the new process is better in every way" }
+        - { id: vague_price, label: "Some: a payout may take a little longer" }
+        - { id: clear_price, label: "Payouts wait up to a day, 2 staff hours daily" }
+    - type: options
+      id: risk
+      label: "What can still go wrong"
+      one_row: true
+      start: no_risk
+      options:
+        - { id: no_risk, label: "Nothing: people look at each letter, so no mistake gets through" }
+        - { id: vague_risk, label: "Something: AI can make mistakes, so we will all stay careful" }
+        - { id: clear_risk, label: "6 of 400 misread. The claims manager accepts it until the March test" }
+  guess:
+    label: "How many of the four will sign?"
+    options:
+      - { id: nobody, label: "Nobody" }
+      - { id: some, label: "One to three" }
+      - { id: everybody, label: "All four" }
+  rows:
+    - id: claims_manager
+      title: "Claims manager: \"I answer for each wrong payout.\""
+      outcomes:
+        - when: { rule: silent }
+          right: false
+          text: "Sends it back: \"What stops a wrong payout? I can't find a word about it.\""
+        - when: { rule: logged }
+          right: false
+          text: "Sends it back: \"A log shows me a wrong payout when the money is gone.\""
+        - when: { rule: approved }
+          right: true
+          text: "Signs: \"One of my people can stop a wrong payout before the money leaves.\""
+    - id: finance
+      title: "Finance: \"I plan the money and the hours.\""
+      outcomes:
+        - when: { price: no_price, rule: [silent, logged] }
+          right: false
+          text: "Sends it back: \"Each choice has a price. What is it here?\""
+        - when: { price: no_price, rule: approved }
+          right: false
+          text: "Sends it back: \"Somebody has to approve all these payouts. Is that free?\""
+        - when: { price: vague_price }
+          right: false
+          text: "Sends it back: \"An hour or a week? I can't plan with 'a little longer'.\""
+        - when: { price: clear_price, rule: silent }
+          right: false
+          text: "Sends it back: \"Two hours a day for what? The record names no work.\""
+        - when: { price: clear_price, rule: logged }
+          right: false
+          text: "Sends it back: \"Two hours a day for what? The app writes the log itself.\""
+        - when: { price: clear_price, rule: approved }
+          right: true
+          text: "Signs: \"One day of waiting, two hours of work a day. I can plan that.\""
+    - id: legal
+      title: "Legal: \"I need to know what can still go wrong.\""
+      outcomes:
+        - when: { risk: no_risk, rule: [silent, logged] }
+          right: false
+          text: "Sends it back: \"Which people? No other line says that anybody looks.\""
+        - when: { risk: no_risk, rule: approved }
+          right: false
+          text: "Sends it back: \"People miss things, too. What happens then?\""
+        - when: { risk: vague_risk }
+          right: false
+          text: "Sends it back: \"That is true for each AI. How often does it happen here?\""
+        - when: { risk: clear_risk }
+          right: true
+          text: "Signs: \"I see how often, who accepts it, and when we look again.\""
+    - id: head_of_it
+      title: "Head of IT: \"My team builds the controls and runs the tests.\""
+      outcomes:
+        - when: { rule: silent, risk: [no_risk, vague_risk] }
+          right: false
+          text: "Sends it back: \"There is nothing to build here, and no test to plan.\""
+        - when: { rule: silent, risk: clear_risk }
+          right: false
+          text: "Sends it back: \"A test in March, fine. But which control do we build?\""
+        - when: { rule: logged, risk: [no_risk, vague_risk] }
+          right: false
+          text: "Sends it back: \"We can build a log. But when do we test Claude again?\""
+        - when: { rule: approved, risk: [no_risk, vague_risk] }
+          right: false
+          text: "Sends it back: \"We can hold each payout. But when do we test Claude again?\""
+        - when: { rule: logged, risk: clear_risk }
+          right: true
+          text: "Signs: \"We build the log now, and test Claude again in March.\""
+        - when: { rule: approved, risk: clear_risk }
+          right: true
+          text: "Signs: \"Our code holds each payout until the yes. We test again in March.\""
+  results:
+    - when: { rule: silent, risk: [no_risk, vague_risk] }
+      line: "Signed: 0 of 4."
+      why: "Each of the four looks for an answer to their own question, and none of them finds it."
+    - when: { rule: silent, risk: clear_risk }
+      line: "Signed: 1 of 4."
+      why: "Legal can judge this risk. The others can't decide: the record names no control for wrong payouts."
+    - when: { rule: logged, risk: [no_risk, vague_risk] }
+      line: "Signed: 0 of 4."
+      why: "A log is a good control for another problem: it helps you find out what happened. It stops nothing."
+    - when: { rule: logged, risk: clear_risk }
+      line: "Signed: 2 of 4."
+      why: "Legal and IT can work with this. But a log stops no payout, and finance has no price that makes sense."
+    - when: { rule: approved, price: [no_price, vague_price], risk: [no_risk, vague_risk] }
+      line: "Signed: 1 of 4."
+      why: "The claims manager gets a stop before the money leaves. The others ask what it costs, and what it can miss."
+    - when: { rule: approved, price: clear_price, risk: [no_risk, vague_risk] }
+      line: "Signed: 2 of 4."
+      why: "The control and its price fit together now. But a check by people makes the risk smaller, not zero. What is left?"
+    - when: { rule: approved, price: [no_price, vague_price], risk: clear_risk }
+      line: "Signed: 3 of 4."
+      why: "Only finance is missing. Each approval takes somebody's time, and the record doesn't say how much."
+    - when: { rule: approved, price: clear_price, risk: clear_risk }
+      line: "Signed: 4 of 4."
+      why: "Each line gives somebody a thing to decide on: a stop, a price in hours, and a risk with a number, a name and a date."
+      note: "A tired person can still approve a misread letter. That is the residual risk, and somebody has accepted it."
