@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -92,20 +92,20 @@ differences: []
   #package-and-lock-claude-code#   doc_slug: claude-code/managed-settings
   #package-and-lock-claude-code#   checked_date: "2027-01-01"
   # merge-without-human
-  #keep-code-owned# - id: ccarp-diff-merge-without-human
-  #keep-code-owned#   domain_id: ccarp-d7
-  #keep-code-owned#   exam_objective: ccarp-accountability-for-ai-generated-code
-  #keep-code-owned#   situation: "Merging without review"
-  #keep-code-owned#   exam_guide_says: "Keep human ownership."
-  #keep-code-owned#   today_says: "About a third of changes to Claude's apps merged with no human review, where policy allowed."
-  #keep-code-owned#   lesson_id: ccarp-keep-code-owned
-  #keep-code-owned#   lesson_title: "Keep a person in charge of Claude's code"
-  #keep-code-owned#   beat_id: beat_4_spend_peoples_time
-  #keep-code-owned#   step_number: 4
-  #keep-code-owned#   doc_title: "Our PRs doubled every 45 days"
-  #keep-code-owned#   doc_url: https://claude.dev/blog/our-prs-doubled-every-45-days/
-  #keep-code-owned#   doc_slug: claude-dev/our-prs-doubled-every-45-days
-  #keep-code-owned#   checked_date: "2027-01-01"
+  - id: ccarp-diff-merge-without-human
+    domain_id: ccarp-d7
+    exam_objective: ccarp-accountability-for-ai-generated-code
+    situation: "Merging without review"
+    exam_guide_says: "Keep human ownership."
+    today_says: "About a third of changes to Claude's apps merged with no human review, where policy allowed."
+    lesson_id: ccarp-keep-code-owned
+    lesson_title: "Keep a person in charge of Claude's code"
+    beat_id: beat_4_spend_peoples_time
+    step_number: 4
+    doc_title: "Our PRs doubled every 45 days"
+    doc_url: https://claude.dev/blog/our-prs-doubled-every-45-days/
+    doc_slug: claude-dev/our-prs-doubled-every-45-days
+    checked_date: "2027-01-01"
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)

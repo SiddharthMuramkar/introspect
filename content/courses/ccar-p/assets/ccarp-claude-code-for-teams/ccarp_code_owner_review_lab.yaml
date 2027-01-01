@@ -1,0 +1,142 @@
+asset_id: ccarp_code_owner_review_lab
+lesson_id: ccarp-keep-code-owned
+widget_kind: what_if_lab
+title: "Four pull requests on a Friday evening"
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-github-rules"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/pr-steward-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-approvals"
+    scope_constraint: standard
+tutor_notes: >
+  The opening setting lets all four pull requests in. The three settings work together: a new yes
+  after a push doesn't help when Claude or the author may give it, and an agent that can't skip the
+  rule still gets in when a second Claude's yes counts. Guide the learner to one pull request at a
+  time: what does it need to get in, and who could give it that? Don't name the winning settings
+  before the learner has found them. Only after the goal, use the rule on the Claude Approvals page
+  as an example of a product that can do this.
+lab:
+  form: guess_and_run
+  goal: "No pull request gets in before a person who didn't write it has looked at its code and said yes."
+  controls:
+    - type: options
+      id: whose_yes
+      label: "Whose yes counts?"
+      one_row: true
+      start: anyone
+      options:
+        - { id: anyone, label: "Anyone, Claude too" }
+        - { id: any_person, label: "Any person, the author too" }
+        - { id: not_author, label: "A person who isn't an author" }
+    - type: options
+      id: after_push
+      label: "What happens to a yes when new code is pushed?"
+      one_row: true
+      start: stays
+      options:
+        - { id: stays, label: "It stays" }
+        - { id: new_yes, label: "A new yes is needed" }
+    - type: options
+      id: agent_skips
+      label: "May the agent's account skip the rule?"
+      one_row: true
+      start: may_skip
+      options:
+        - { id: may_skip, label: "Yes" }
+        - { id: no_skip, label: "No" }
+  guess:
+    label: "How many of the four pull requests will wait?"
+    options:
+      - { id: all_wait, label: "All four" }
+      - { id: some_wait, label: "Some of them" }
+      - { id: none_wait, label: "None" }
+  rows:
+    - id: claude_approved
+      title: "A second Claude said yes to it, and nobody else did"
+      outcomes:
+        - when: { whose_yes: anyone }
+          right: false
+          text: "Gets in: Claude's yes is enough."
+        - when: { whose_yes: [any_person, not_author] }
+          right: true
+          text: "Waits for a person."
+    - id: author_alone
+      title: "Ana wrote it with Claude, and says yes to it herself"
+      outcomes:
+        - when: { whose_yes: [anyone, any_person] }
+          right: false
+          text: "Gets in: her own yes is enough."
+        - when: { whose_yes: not_author }
+          right: true
+          text: "Waits for somebody who didn't write it."
+    - id: changed_later
+      title: "Ben read Ana's change and said yes, and then she pushed more code"
+      outcomes:
+        - when: { after_push: stays }
+          right: false
+          text: "Gets in: Ben's yes also covers code that he never saw."
+        - when: { after_push: new_yes, whose_yes: anyone }
+          right: false
+          text: "Can get in: Claude or Ana can give the new yes."
+        - when: { after_push: new_yes, whose_yes: any_person }
+          right: false
+          text: "Can get in: Ana can give the new yes herself."
+        - when: { after_push: new_yes, whose_yes: not_author }
+          right: true
+          text: "Waits until Ben or another colleague says yes to the new code."
+    - id: agent_merges
+      title: "An agent opened it, and tries to merge it at once"
+      outcomes:
+        - when: { agent_skips: may_skip }
+          right: false
+          text: "Gets in: the rule doesn't stop this account."
+        - when: { agent_skips: no_skip, whose_yes: anyone }
+          right: false
+          text: "Can get in: a second Claude can say yes to it."
+        - when: { agent_skips: no_skip, whose_yes: [any_person, not_author] }
+          right: true
+          text: "Waits: a person has to say yes first."
+  results:
+    - when: { whose_yes: anyone, after_push: stays, agent_skips: may_skip }
+      line: "0 of 4 wait for a colleague."
+      why: "There is a rule, and it asks for a yes. But each pull request finds a yes, or a way around it."
+    - when: { whose_yes: anyone, after_push: stays, agent_skips: no_skip }
+      line: "0 of 4 wait for a colleague."
+      why: "The agent can't skip the rule. But it doesn't have to: a second Claude can say yes, and that counts."
+    - when: { whose_yes: anyone, after_push: new_yes, agent_skips: may_skip }
+      line: "0 of 4 wait for a colleague."
+      why: "A push asks for a new yes. But Claude or the author can give it, so no colleague has to look."
+    - when: { whose_yes: anyone, after_push: new_yes, agent_skips: no_skip }
+      line: "0 of 4 wait for a colleague."
+      why: "Two settings are strict, and it makes no difference. As long as Claude's yes counts, no person has to look."
+    - when: { whose_yes: any_person, after_push: stays, agent_skips: may_skip }
+      line: "1 of 4 waits for a colleague."
+      why: "Claude's yes doesn't count. But the author's yes does, an old yes covers new code, and the agent goes around the rule."
+    - when: { whose_yes: any_person, after_push: stays, agent_skips: no_skip }
+      line: "2 of 4 wait for a colleague."
+      why: "Claude and the agent are stopped. But Ana can say yes to her own change, and Ben's yes covers code that he never saw."
+    - when: { whose_yes: any_person, after_push: new_yes, agent_skips: may_skip }
+      line: "1 of 4 waits for a colleague."
+      why: "Ana can give each yes herself, also the new one after a push. And the agent goes around the rule."
+    - when: { whose_yes: any_person, after_push: new_yes, agent_skips: no_skip }
+      line: "2 of 4 wait for a colleague."
+      why: "It looks strict, but Ana can give each yes herself. One person who wrote the code is enough for two of the four."
+    - when: { whose_yes: not_author, after_push: stays, agent_skips: may_skip }
+      line: "2 of 4 wait for a colleague."
+      why: "The right person has to say yes. But that yes can be old, and the agent doesn't need one."
+    - when: { whose_yes: not_author, after_push: stays, agent_skips: no_skip }
+      line: "3 of 4 wait for a colleague."
+      why: "Each change gets a yes from the right person. But Ben said it before the last push, so nobody has read the new code."
+    - when: { whose_yes: not_author, after_push: new_yes, agent_skips: may_skip }
+      line: "3 of 4 wait for a colleague."
+      why: "The rule is strict for people. But the agent's account doesn't have to follow it."
+    - when: { whose_yes: not_author, after_push: new_yes, agent_skips: no_skip }
+      line: "4 of 4 wait for a colleague."
+      why: "Each setting closes one way in, and together they leave none. No prompt and no habit is needed."
+      note: "Look at how your own tool counts. GitHub doesn't count an author's yes, but it can count Claude's. In Claude Approvals, Anthropic's check for such rules, the author can be the one person who has to say yes, unless you exclude authors. And a user account that a script drives can count as a person."

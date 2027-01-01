@@ -1,0 +1,62 @@
+asset_id: ccarp_code_owner_quiz_2
+lesson_id: ccarp-keep-code-owned
+widget_kind: concept_check
+title: "Quiz 2: The ski lesson at half price"
+check_id: chk_ccarp_code_owner_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_enforce_required_review
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-github-rules"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/pr-steward-setup"
+    scope_constraint: standard
+tutor_notes: >
+  The rule worked as written: a person said yes. That person was the author. Go through the days and
+  ask who had seen the code by Tuesday evening.
+prompt_markdown: >-
+  A ski school's repository has a rule: a change needs a yes from one person before it merges. On
+  Monday, Mia and Claude write a new price list, and she pushes it. On Tuesday, she reads it again,
+  says yes and merges it. On Wednesday, all lessons cost half. Nobody else had seen the change. What
+  should the school change in the rule?
+options:
+  - option_id: opt_k3x8d6t2
+    label: "A push deletes the yes, so new code always needs a new one"
+  - option_id: opt_m9f5c2w7
+    label: "The yes has to come from somebody who isn't an author of the change"
+  - option_id: opt_s4h7n9b5
+    label: "The change needs a second yes, and Claude can give it after a fresh review"
+  - option_id: opt_y6z2q4j8
+    label: "The agent's account comes off the bypass list, so it has to follow the rule"
+server_only:
+  correct_option_ids:
+    - opt_m9f5c2w7
+  per_option_rationales:
+    opt_k3x8d6t2: >
+      This closes a real hole, but not this one. Mia pushed on Monday and said yes on Tuesday, so
+      her yes was for the final code.
+    opt_m9f5c2w7: >
+      Mia's yes was enough, and she wrote the change. With this rule, the price list waits until a
+      colleague has looked at it.
+    opt_s4h7n9b5: >
+      Claude may find the wrong price, or may miss it. With a yes from Mia and a yes from Claude, the
+      change can still merge before a colleague has seen it.
+    opt_y6z2q4j8: >
+      This is a good idea for each repository. But here no agent went around the rule. Mia followed
+      it, and she merged the change herself.
+  explanation_summary: >
+    Look for the hole that was used. "One person" can mean the author, and some tools count it that
+    way. When you want a second pair of eyes, the rule has to say so: a person who isn't an author.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/approvals-github-rules#ask-for-a-person-who-isnt-an-author"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/approvals-github-rules#merges-without-human-review"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/pr-steward-setup#require-reviews-with-branch-rules"
+      scope_constraint: standard

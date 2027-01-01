@@ -1,0 +1,232 @@
+lesson_id: ccarp-keep-code-owned
+topic_id: ccarp-claude-code-for-teams
+title: "Keep a person in charge of Claude's code"
+learner_title: "Keep a person in charge of Claude's code"
+slug: ccarp-keep-code-owned
+display_order: 5
+is_lab: false
+learning_goal: >
+  Keep each AI-written change with a named developer who can explain and repair it, lock the
+  review rule into the repository, and give people's reading time to the changes with the most risk.
+summary: >
+  Follows one change from the request to the merge, sorts checks and records from ownership, closes
+  the holes in a required review, and shares out the reading when there are too many changes.
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-github-rules"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-approvals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/pr-steward-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings-reference"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/champion-kit"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/our-prs-doubled-every-45-days"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+
+widget_asset_ids:
+  - ccarp_code_owner_merge_walk
+  - ccarp_code_owner_owner_check
+  - ccarp_code_owner_review_lab
+  - ccarp_code_owner_time_lab
+
+quiz_asset_ids:
+  - ccarp_code_owner_quiz_1
+  - ccarp_code_owner_quiz_2
+  - ccarp_code_owner_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_nobody_answered
+    title: "The point where no person answers for a change"
+    target_concept: >
+      A change needs a named person who reads it, understands it and says yes before the merge. A
+      pull request that a script opens has no such person, whatever the checks say. The person who
+      opens it with their own name keeps it, and a commit trailer only records Claude's help.
+    exam_traps:
+      - "Taking green checks or Claude's review as the yes of a person"
+      - "Moving the change to the reviewer or to the team that runs the tool"
+      - "Reading a Co-Authored-By line as proof that somebody answers for the code"
+    check_goal: >
+      Learner finds the moment when a change lost its person, names who repairs the next one, and
+      says what the commit trailer is good for.
+    asset_ids:
+      - ccarp_code_owner_merge_walk
+    pinned_source_refs:
+      - "claude-code/code-review#code-review"
+    learner:
+      title: "Find the moment nobody answered for it"
+      explain: |
+        Claude Code can write a change, test it and open the pull request. So a change can look finished before a person has read one line of it.
+
+        Before the **merge** (the change goes into the main code), somebody has to answer for it: a named person who reads it, understands it and says yes. The exam calls this *human ownership*. To look for that person, follow the change from the request to the merge. At each stop, ask: who could explain this code to me?
+
+        By default, Claude Code ends its commits with a line like this:
+
+        `Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>`
+
+        Such a line is a **commit trailer**: a note that Git keeps with the commit.
+      try_it: "Read how one change went live. Make the three decisions below. After each choice, read what it means for the guests."
+      opener: "Let's go through that morning one time at a time. If a guest called at 9:10, 9:40, 9:50 or 10:00, what could the team say about the new code?"
+      starters:
+        - "What does it mean to answer for a change?"
+        - "What can I find out with a commit trailer?"
+        - "What should I check before I say yes?"
+
+  - beat_id: beat_2_check_or_owner
+    title: "Checks, records and ownership"
+    target_concept: >
+      Tests and a review by Claude find bugs, and trailers and logs keep a record. Code ownership is
+      different: a named developer understands the change, vouches for it and maintains it. A name on
+      a form isn't enough when that person hasn't read the change.
+    exam_traps:
+      - "Counting a review with no findings as proof that the code has no errors"
+      - "Counting a name in a log or on a duty list as ownership"
+    check_goal: >
+      Learner picks the one rule of four that gives each change a developer who understands it.
+    asset_ids:
+      - ccarp_code_owner_owner_check
+    pinned_source_refs:
+      - "claude-code/code-review#code-review"
+    learner:
+      title: "Tell a check from an owner"
+      explain: |
+        A team can put many useful things around a change. Each one does one of three jobs:
+
+        - **It finds bugs.** Tests do this, and so does Code Review, where Claude reads a pull request.
+        - **It keeps a record.** A commit trailer does this, and so does a log.
+        - **It gives the change an owner.**
+
+        **Code ownership** means that a named developer understands the change, *vouches* for it (says "this is good" with their own name) and maintains it (repairs it later).
+
+        Some rules sound like the third job, but aren't. So test each rule: the change breaks on Sunday. What do you have then: a report, a list, or a person who knows the code?
+      try_it: "Read the four rules below. Try the Sunday test on each one. Choose one and click Check answer."
+      opener: "Take the four rules one by one. The change breaks on Sunday: what does this rule give the team?"
+      starters:
+        - "What does it mean to vouch for code?"
+        - "What is a review by Claude good for?"
+        - "What does a log help with?"
+
+  - beat_id: beat_3_enforce_required_review
+    title: "A required review without a hole"
+    target_concept: >
+      A review rule belongs in the repository, where the merge happens. It holds only when the yes
+      must come from a person who isn't an author, a push asks for a new yes, and no account of an
+      agent may skip the rule. Each of the three alone leaves a way in.
+    exam_traps:
+      - "Trusting a prompt or a team habit to hold back a merge"
+      - "Requiring one approval and assuming that a second person gives it"
+      - "Keeping an old approval for code that was pushed after it"
+      - "Leaving the agent's account on the bypass list"
+    check_goal: >
+      Learner finds the one setting of the rule that makes all four pull requests wait for a person
+      who didn't write the change.
+    asset_ids:
+      - ccarp_code_owner_review_lab
+    pinned_source_refs:
+      - "claude-code/approvals-github-rules#merges-without-human-review"
+      - "claude-code/approvals-github-rules#ask-for-a-person-who-isnt-an-author"
+      - "claude-code/approvals-github-rules#required-reviews-and-codeowners"
+      - "claude-code/pr-steward-setup#require-reviews-with-branch-rules"
+    learner:
+      title: "Enforce required review in the repository"
+      explain: |
+        "Wait for a colleague before you merge" in a prompt is a request. Claude can miss it, and a tired person can too. So put the rule where the merge happens: in the repository.
+
+        GitHub calls this a **branch rule**: what a change needs before it goes into a branch. **Required review** is such a rule: no yes, no merge. But it can have holes:
+
+        - **Whose yes counts?** In some setups, Claude's yes counts too.
+        - **What happens after a push?** A yes for older code is a **stale approval**.
+        - **Who may skip the rule?** These accounts are on its **bypass list**.
+
+        On a quiet day, nobody notices a hole. Below, it is Friday evening.
+      try_it: "Pick your guess and click Run. Then change one setting at a time and run it again, until all four pull requests wait."
+      opener: "Pick one of the four pull requests. What does it need to get in, and who could give it that?"
+      starters:
+        - "Why isn't a line in the prompt enough?"
+        - "What is a stale approval?"
+        - "Who belongs on a bypass list?"
+
+  - beat_id: beat_4_spend_peoples_time
+    title: "Human review where the risk is"
+    target_concept: >
+      People can't read each change when agents write many. Asking for a yes on everything turns into
+      clicks, and asking for none leaves risky code to the checks. Let tests and Claude's review run
+      first, give risky changes to people who know that code, and let owners answer for the rest.
+    exam_traps:
+      - "Asking a person to approve everything, so that approvals become clicks"
+      - "Letting Claude's review decide on risky code because it finds many bugs"
+      - "Giving risky changes to whoever has time"
+    check_goal: >
+      Learner shares out 60 changes so that the experts read the risky ones, nothing waits longer
+      than a day and no yes is given unread.
+    asset_ids:
+      - ccarp_code_owner_time_lab
+    pinned_source_refs:
+      - "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#set-your-risk-levels"
+    learner:
+      title: "Spend people's time where it counts"
+      explain: |
+        Agents can write changes faster than people can read them. At Anthropic, some teams started to **stamp** changes: they quickly said yes for each other, so that the work could go on. Other teams kept to their reviews, and had weeks of changes waiting.
+
+        So look at the **risk** of a change first: how bad is it if this one is wrong? Then decide who reads what.
+
+        A hotel's team gets 60 changes a week: 12 to the payment code and 48 to test data (made-up guests for the tests). In a week, colleagues can really read 20. Each change has an owner who opened it and has read it. The question is who else looks.
+      try_it: "Pick your guess and click Run. Then change one setting at a time and run it again, until all four rows have a check mark."
+      opener: "Start with the numbers: 60 changes come in, and people can read 20. What happens to the other 40?"
+      starters:
+        - "What is wrong with a quick yes?"
+        - "How do I find out which changes are risky?"
+        - "What can go wrong with changes to test data?"
+
+checked_facts:
+  - id: claude_review_is_not_an_approval
+    wrong_belief: "Claude reviewed the pull request and found nothing, so it is approved and free of errors."
+    fact: "By itself, Claude Code's Code Review doesn't approve or block a pull request, and a review with no findings doesn't mean that the code is free of errors or secure."
+    sources:
+      - "claude-code/code-review#code-review"
+    official_url: "https://code.claude.com/docs/en/code-review"
+    steps:
+      - beat_1_nobody_answered
+      - beat_2_check_or_owner
+  - id: one_approval_can_miss_a_second_person
+    wrong_belief: "A branch rule that requires one approval makes sure that a second person has looked."
+    fact: "GitHub can count Claude's approving review as the one required approval, and in Claude Approvals the author can be the one person who approves, so require a person who isn't an author, ask for a new approval after a push, and keep Claude's GitHub app off the bypass list."
+    sources:
+      - "claude-code/approvals-github-rules#merges-without-human-review"
+      - "claude-code/approvals-github-rules#ask-for-a-person-who-isnt-an-author"
+      - "claude-code/approvals-github-rules#required-reviews-and-codeowners"
+      - "claude-code/pr-steward-setup#require-reviews-with-branch-rules"
+    official_url: "https://code.claude.com/docs/en/approvals-github-rules#merges-without-human-review"
+    steps:
+      - beat_3_enforce_required_review
+  - id: same_review_for_all_stays_slow
+    wrong_belief: "The safest rule is that each change gets the same approval from a person."
+    fact: "When each change gets the same level of review, changes keep waiting, so Anthropic's advice is to add stronger safeguards and a review by AI first, and then to focus people on the changes with the most risk."
+    sources:
+      - "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#set-your-risk-levels"
+    official_url: "https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    steps:
+      - beat_4_spend_peoples_time

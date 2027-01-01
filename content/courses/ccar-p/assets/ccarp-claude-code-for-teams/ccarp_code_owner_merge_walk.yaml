@@ -1,0 +1,143 @@
+asset_id: ccarp_code_owner_merge_walk
+lesson_id: ccarp-keep-code-owned
+widget_kind: scenario_walkthrough
+title: "Why the guests paid twice"
+subtitle: "Make three decisions about one change to a booking page"
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/champion-kit"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings-reference"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: the pull request is opened by a script, so from then on it looks finished and has no
+  developer behind it. Claude's draft before it and the checks after it are fine in themselves.
+  Decision 2: the change stays with the person who opened it, not with the reviewer and not with
+  the team that runs the tool. Decision 3: the trailer is a record of Claude's help. For each
+  choice, ask who could explain and repair the code. Don't name the better choice before the
+  learner has decided.
+stages:
+  - stage_id: stage_1_lost_person
+    beat_id: beat_1_nobody_answered
+    title: "Decision 1: Where the person went missing"
+    prompt_markdown: >
+      Since noon, guests of a small hotel pay twice. This is how the change went live. **9:00** The
+      manager asks in a ticket for payment with saved cards. **9:10** A script gives the ticket to
+      Claude, and Claude writes the code. **9:40** The script opens the pull request with its own
+      account. **9:50** Code Review, where Claude reads the change, has no findings. **10:00** All
+      checks are green, and the pull request merges by itself. When did this change first need a
+      person, and there was none?
+    context_note: "No developer looked at the code on that morning."
+    choices:
+      - choice_id: choice_0910_written
+        label: "At 9:10, when Claude wrote the code"
+        consequence_markdown: >
+          **At 9:10, the code is only a draft.** Claude may write it alone. Nobody has said yet that
+          it is good, and nobody has to. A developer can take the draft over when it is ready.
+        tradeoff_note: "Without drafts from Claude you lose the speed, and you still need a person for each change."
+        risk_level: medium
+        next_stage_id: stage_2_next_repair
+      - choice_id: choice_0940_opened
+        label: "At 9:40, when the script opened the pull request"
+        consequence_markdown: >
+          **At 9:40, the draft became an offer: "this is ready".** But a script said it. Nobody had
+          run the code or asked what a second click on "Pay" does. A developer who opens it has to
+          know that, and is there when a guest calls.
+        tradeoff_note: "It costs a developer some reading time for each change."
+        risk_level: low
+        next_stage_id: stage_2_next_repair
+      - choice_id: choice_0950_reviewed
+        label: "At 9:50, when Code Review found nothing"
+        consequence_markdown: >
+          **Code Review did its job and missed this bug.** That can happen: no findings doesn't mean
+          no errors. A developer's name on the review would not help much, because the change itself
+          has nobody who can explain it.
+        tradeoff_note: "A deeper review finds more bugs. It doesn't answer the guests."
+        risk_level: high
+        next_stage_id: stage_2_next_repair
+      - choice_id: choice_1000_merged
+        label: "At 10:00, when the pull request merged by itself"
+        consequence_markdown: >
+          **Nobody was there at 10:00 either, and a yes here would have helped.** But the gap began
+          earlier. A person who comes in now sees the code for the first time, next to green checks,
+          and the author is a script that can't answer questions.
+        tradeoff_note: "You want this lock too. Step 3 of this Lesson builds it."
+        risk_level: medium
+        next_stage_id: stage_2_next_repair
+
+  - stage_id: stage_2_next_repair
+    beat_id: beat_1_nobody_answered
+    title: "Decision 2: Who repairs it the next time"
+    prompt_markdown: >
+      The team changes its way of working. Claude writes the repair, and a developer, Noor, reads it,
+      runs it and opens the pull request in her own name. Ivo, her colleague, reads it too and
+      approves it. In March, guests with two rooms pay for only one. Who has to repair that?
+    context_note: "The platform team set up Claude Code for the whole company."
+    choices:
+      - choice_id: choice_ivo_approved
+        label: "Ivo, because his yes came last"
+        consequence_markdown: >
+          **Ivo looked for faults, and he does that for many changes a week.** If each yes made the
+          code his, he would soon have to look after half of the hotel's software. And he would
+          think twice before he reviews again.
+        tradeoff_note: "His yes counts, but the change stays where it came from."
+        risk_level: medium
+        next_stage_id: stage_3_trailer
+      - choice_id: choice_noor_opened
+        label: "Noor, because she opened it"
+        consequence_markdown: >
+          **Noor has read it, run it and put her name on it.** She finds the line fastest, and Claude
+          can help her. Anthropic gives teams the same advice: keep ownership "with whoever opened
+          the PR" (the pull request).
+        tradeoff_note: "So she should open only what she can explain."
+        risk_level: low
+        next_stage_id: stage_3_trailer
+      - choice_id: choice_platform_team
+        label: "The platform team, because it runs Claude Code"
+        consequence_markdown: >
+          **They know the tool, not the booking page.** They help when Claude Code itself doesn't
+          work. They have never seen how the page adds up two rooms, so they start from zero while
+          the hotel loses money.
+        tradeoff_note: "The shop that sells you a hammer doesn't repair your roof."
+        risk_level: high
+        next_stage_id: stage_3_trailer
+
+  - stage_id: stage_3_trailer
+    beat_id: beat_1_nobody_answered
+    title: "Decision 3: What to do with the commit trailer"
+    prompt_markdown: >
+      Noor's commits end with a `Co-Authored-By` line that names Claude. A new manager sees it and
+      says: "Good, then Claude is responsible for this code." What should the team do with the line?
+    context_note: "Claude Code adds the line by default. A setting can change it or switch it off."
+    choices:
+      - choice_id: choice_ask_claude
+        label: "Keep it, and ask Claude when the code fails"
+        consequence_markdown: >
+          **Claude can explain the code, because it can read it.** But it can't decide to stop all
+          payments, and it doesn't call a guest to say sorry. You get an explanation, and nobody
+          has answered for the change.
+        tradeoff_note: "Claude helps the person who answers. It doesn't replace that person."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: choice_keep_record
+        label: "Keep it as a record, and ask Noor when the code fails"
+        consequence_markdown: >
+          **The line has a job, and so does Noor.** `git log --grep` finds the commits with the line, so you can
+          count them or look for a pattern. And for questions there is Noor, who opened the change.
+        tradeoff_note: "The line says how the code was made. It doesn't say who answers for it."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: choice_switch_off
+        label: "Switch it off, so that nobody thinks of Claude as the owner"
+        consequence_markdown: >
+          **The wrong idea is gone, and so is the record.** In a year, nobody can say which commits
+          Claude helped with. And the manager still doesn't know whom to ask.
+        tradeoff_note: "One sentence to the manager solves it, and the record stays."
+        risk_level: medium
+        next_stage_id: null

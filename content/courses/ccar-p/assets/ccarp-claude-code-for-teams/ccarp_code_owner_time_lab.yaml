@@ -1,0 +1,159 @@
+asset_id: ccarp_code_owner_time_lab
+lesson_id: ccarp-keep-code-owned
+widget_kind: what_if_lab
+title: "60 changes, and time to read 20"
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/our-prs-doubled-every-45-days"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-approvals"
+    scope_constraint: standard
+tutor_notes: >
+  All numbers are invented: 12 payment changes and 48 test data changes a week, and time to read 20.
+  With "any colleague" for everything, 40 changes get a yes that nobody read, and about 4 of the 12
+  payment changes are really read. Guide the learner to count: how many changes ask for a yes, and
+  how many can people read? "Nobody" means nobody besides the owner, who has read the change. Don't
+  name the winning settings before the learner has found them.
+lab:
+  form: guess_and_run
+  goal: "People who know the payment code read each change to it. No change waits longer than a day, and nobody says yes without reading."
+  controls:
+    - type: options
+      id: payment_readers
+      label: "Besides the owner, who reads changes to the payment code?"
+      one_row: true
+      start: pay_colleague
+      options:
+        - { id: pay_nobody, label: "Nobody" }
+        - { id: pay_colleague, label: "Any colleague" }
+        - { id: pay_experts, label: "The two who know it" }
+    - type: options
+      id: data_readers
+      label: "Besides the owner, who reads changes to test data?"
+      one_row: true
+      start: data_colleague
+      options:
+        - { id: data_nobody, label: "Nobody" }
+        - { id: data_colleague, label: "Any colleague" }
+    - type: options
+      id: checks_first
+      label: "Do tests and a review by Claude run first?"
+      one_row: true
+      start: no_checks
+      options:
+        - { id: no_checks, label: "No" }
+        - { id: with_checks, label: "Yes" }
+  guess:
+    label: "How many of the four rows will go right?"
+    options:
+      - { id: all_right, label: "All four" }
+      - { id: some_right, label: "Some of them" }
+      - { id: none_right, label: "None" }
+  rows:
+    - id: payment_read
+      title: "12 payment changes, read by people who know that code"
+      outcomes:
+        - when: { payment_readers: pay_nobody }
+          right: false
+          text: "None of them: only the owner has read each one."
+        - when: { payment_readers: pay_colleague, data_readers: data_colleague }
+          right: false
+          text: "Not for sure: people really read about 4 of the 12, and it can be anybody."
+        - when: { payment_readers: pay_colleague, data_readers: data_nobody }
+          right: false
+          text: "Not for sure: all 12 are read, by whoever has time."
+        - when: { payment_readers: pay_experts }
+          right: true
+          text: "All 12."
+    - id: waiting_time
+      title: "How long a change waits for its yes"
+      outcomes:
+        - when: { data_readers: data_colleague, payment_readers: [pay_colleague, pay_experts] }
+          right: false
+          text: "Four days: 60 changes stand in line for people who can read 20."
+        - when: { data_readers: data_colleague, payment_readers: pay_nobody }
+          right: false
+          text: "Three days: 48 changes stand in line for people who can read 20."
+        - when: { data_readers: data_nobody, payment_readers: pay_nobody }
+          right: true
+          text: "No time at all: no colleague has to say yes."
+        - when: { data_readers: data_nobody, payment_readers: [pay_colleague, pay_experts], checks_first: no_checks }
+          right: false
+          text: "Two days: people send many back for small faults that a test can find."
+        - when: { data_readers: data_nobody, payment_readers: [pay_colleague, pay_experts], checks_first: with_checks }
+          right: true
+          text: "A few hours: the small faults are gone before a person starts to read."
+    - id: unread_yes
+      title: "Yes clicks without reading"
+      outcomes:
+        - when: { data_readers: data_colleague, payment_readers: pay_colleague }
+          right: false
+          text: "40: people read 20 of the 60 and click through the others."
+        - when: { data_readers: data_colleague, payment_readers: pay_experts }
+          right: false
+          text: "40: after the 12 payment changes, there is time for 8 of the 48 others."
+        - when: { data_readers: data_colleague, payment_readers: pay_nobody }
+          right: false
+          text: "28: people read 20 of the 48 and click through the others."
+        - when: { data_readers: data_nobody, payment_readers: [pay_colleague, pay_experts] }
+          right: true
+          text: "None: 12 changes need a yes, and there is time for 20."
+        - when: { data_readers: data_nobody, payment_readers: pay_nobody }
+          right: true
+          text: "None: nobody is asked for a yes."
+    - id: broken_data
+      title: "A change that breaks the test data"
+      outcomes:
+        - when: { checks_first: with_checks }
+          right: true
+          text: "Stopped: a test fails."
+        - when: { checks_first: no_checks, data_readers: data_colleague }
+          right: false
+          text: "Can get in with a quick yes."
+        - when: { checks_first: no_checks, data_readers: data_nobody }
+          right: false
+          text: "Can get in: the owner missed it, and nothing else looks."
+  results:
+    - when: { payment_readers: pay_colleague, data_readers: data_colleague, checks_first: no_checks }
+      line: "0 of 4 went right."
+      why: "Each change gets a yes, so it looks safe. But nobody has read 40 of the 60, and about 8 of those are payment changes."
+    - when: { payment_readers: pay_colleague, data_readers: data_colleague, checks_first: with_checks }
+      line: "1 of 4 went right."
+      why: "The tests stop the broken data. But 60 changes ask for a yes, and there is time to read 20."
+    - when: { payment_readers: pay_colleague, data_readers: data_nobody, checks_first: no_checks }
+      line: "1 of 4 went right."
+      why: "Each yes is a real one. But it can come from somebody who has never worked on payments, and it takes two days."
+    - when: { payment_readers: pay_colleague, data_readers: data_nobody, checks_first: with_checks }
+      line: "3 of 4 went right."
+      why: "It is fast, and people read before they say yes. But a colleague who doesn't know the payment code can miss a wrong price."
+    - when: { payment_readers: pay_experts, data_readers: data_colleague, checks_first: no_checks }
+      line: "1 of 4 went right."
+      why: "The two experts do their part. The others click through test data, and each change stands in the same long line."
+    - when: { payment_readers: pay_experts, data_readers: data_colleague, checks_first: with_checks }
+      line: "2 of 4 went right."
+      why: "The payment code and the test data are safe. But 40 clicks without reading add nothing except waiting time."
+    - when: { payment_readers: pay_experts, data_readers: data_nobody, checks_first: no_checks }
+      line: "2 of 4 went right."
+      why: "The right people read the right changes. But they lose time on small faults, and broken test data can get in."
+    - when: { payment_readers: pay_nobody, data_readers: data_colleague, checks_first: no_checks }
+      line: "0 of 4 went right."
+      why: "People spend their week on test data. A change to the payment code goes in, and only its owner has read it."
+    - when: { payment_readers: pay_nobody, data_readers: data_colleague, checks_first: with_checks }
+      line: "1 of 4 went right."
+      why: "People read test data that the tests check anyway. The payment code, where a fault costs money, gets no second reader."
+    - when: { payment_readers: pay_nobody, data_readers: data_nobody, checks_first: no_checks }
+      line: "2 of 4 went right."
+      why: "Nothing waits, because nothing looks: no colleague, no test and no review. That is fast, and it isn't safe."
+    - when: { payment_readers: pay_nobody, data_readers: data_nobody, checks_first: with_checks }
+      line: "3 of 4 went right."
+      why: "It is fast, and the checks find many faults. But no findings doesn't mean no errors, and no expert looks at the payment code."
+    - when: { payment_readers: pay_experts, data_readers: data_nobody, checks_first: with_checks }
+      line: "4 of 4 went right."
+      why: "Two experts get 12 changes that are worth their time. Tests and Claude look at all 60 first, and each change has an owner."
+      note: "Anthropic has gone further. By early November 2026, about a third of the changes to its Claude apps and Claude Code went in with no review by a person, where its rules allow it. On the exam, look for the control that keeps a named person in charge."

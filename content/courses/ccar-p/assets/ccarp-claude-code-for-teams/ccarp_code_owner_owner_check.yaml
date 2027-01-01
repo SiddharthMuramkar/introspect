@@ -1,0 +1,66 @@
+asset_id: ccarp_code_owner_owner_check
+lesson_id: ccarp-keep-code-owned
+widget_kind: concept_check
+title: "Four rules for a gym's app"
+check_id: chk_ccarp_code_owner_owner_check
+check_kind: single_choice
+covers_beat_id: beat_2_check_or_owner
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/champion-kit"
+    scope_constraint: standard
+tutor_notes: >
+  Three of the four rules put a name on the change, and only one of these people has to understand
+  it. Use the Sunday test on each rule: what does the team have when the change breaks? Don't say
+  which rule passes before the learner has answered.
+prompt_markdown: >-
+  Claude Code writes most changes to a gym's app. When something breaks, the developers look at each
+  other. They want an owner for each change, and they start with one new rule. Which rule gives each
+  change an owner?
+options:
+  - option_id: opt_h4t9m2w7
+    label: "Each pull request names the developer on duty, who gets a message when it merges"
+  - option_id: opt_c8k3v6p2
+    label: "Each pull request gets a Code Review by Claude, and waits until there are no findings"
+  - option_id: opt_x5r7b9d3
+    label: "Each pull request is opened by a developer who can walk the team through the code"
+  - option_id: opt_n2j6z4q8
+    label: "Each pull request stores the prompt, the model and the name of the person who typed it"
+server_only:
+  correct_option_ids:
+    - opt_x5r7b9d3
+  per_option_rationales:
+    opt_h4t9m2w7: >
+      There is a name, and the name belongs to a person who may never have seen the code. On Sunday,
+      this person gets a message and starts to read from zero.
+    opt_c8k3v6p2: >
+      This finds bugs, and it is worth having. But no findings doesn't mean no errors: Code Review
+      reads the code and doesn't run it. And when it has missed something, it gives you a report and
+      no person.
+    opt_x5r7b9d3: >
+      Who can explain each part has understood it, and who opens it has vouched for it. On Sunday you
+      know whom to call. Anthropic's advice is the same: if the author can't walk the team through a
+      pull request, it isn't ready to merge.
+    opt_n2j6z4q8: >
+      This is a record. It tells you who asked Claude for the change. But a person can type a prompt
+      and never read what came back.
+  explanation_summary: >
+    Three of these rules give you a name, and a name alone isn't ownership. An owner understands the
+    change, vouches for it and repairs it later. Keep the other three rules if you like: a review
+    finds bugs, a record helps you look back, and a message wakes somebody up. They work beside an
+    owner, not in place of one.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-dev/champion-kit"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/code-review#code-review"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/code-review#what-a-review-can-access"
+      scope_constraint: standard

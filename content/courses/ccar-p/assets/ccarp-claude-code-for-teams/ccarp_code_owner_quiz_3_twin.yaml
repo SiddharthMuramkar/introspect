@@ -1,0 +1,61 @@
+asset_id: ccarp_code_owner_quiz_3_twin
+lesson_id: ccarp-keep-code-owned
+widget_kind: concept_check
+title: "Twin 3: The clinic's 6 changes"
+check_id: chk_ccarp_code_owner_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_spend_peoples_time
+twin_of_asset_id: ccarp_code_owner_quiz_3
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/our-prs-doubled-every-45-days"
+    scope_constraint: standard
+tutor_notes: >
+  Here the changes are few and all of them are dangerous, and people have time left. That turns two
+  yeses on each change, wrong in the music school question, into the right answer.
+prompt_markdown: >-
+  A clinic's team gets 6 changes a week from Claude Code. All 6 touch the code that works out how
+  much medicine a patient gets. Tests and Claude's review run first. Then one of two experts reads
+  the change carefully and says yes. Together, they have time for 20 a week. Last week, one of them
+  missed a wrong unit. What should the team change?
+options:
+  - option_id: opt_x3d7f9k5
+    label: "Let the experts read the 2 longest changes, and let tests and Claude's review do the rest"
+  - option_id: opt_v6p2w8c4
+    label: "Share the 6 changes out to the whole team, so that the experts have more time for each one"
+  - option_id: opt_j9k4b6r3
+    label: "Let Claude give the yes after its review, because it doesn't get tired like an expert"
+  - option_id: opt_t5z8n2h7
+    label: "Ask both experts for a yes on each change, so that one sees what the other missed"
+server_only:
+  correct_option_ids:
+    - opt_t5z8n2h7
+  per_option_rationales:
+    opt_x3d7f9k5: >
+      A long change isn't always the dangerous one. All 6 touch the medicine, and a wrong unit fits
+      into one short line.
+    opt_v6p2w8c4: >
+      The experts already have time: 6 changes come in, and they can read 20. This gives the changes
+      to people who don't know the code.
+    opt_j9k4b6r3: >
+      Claude's review already runs, and it missed the wrong unit too. For code that can hurt a
+      patient, a person has to say yes.
+    opt_t5z8n2h7: >
+      That makes 12 careful looks a week, and there is time for 20. Each change can hurt somebody, so
+      a second expert is worth the time.
+  explanation_summary: >
+    Count first, and look at the risk. With 90 mostly harmless changes, two yeses on each one turn
+    into clicks. With 6 dangerous ones and time left, two experts who really read are the better
+    use of that time.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#set-your-risk-levels"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-dev/our-prs-doubled-every-45-days"
+      scope_constraint: standard
