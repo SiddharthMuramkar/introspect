@@ -1,4 +1,5 @@
 import { buildCcarPContract } from './ccar-p-contract';
+import { buildCcdvPContract } from './ccdv-p-contract';
 import {
   isTestExamEnvironment,
   normalizeExamCode,
@@ -6027,6 +6028,7 @@ interface ContractRegistryState {
   readonly ccarF: RegisteredExamContract;
   readonly ccdvF: RegisteredExamContract;
   readonly ccarP: RegisteredExamContract;
+  readonly ccdvP: RegisteredExamContract;
   readonly demoF: RegisteredExamContract;
   readonly productionContracts: readonly RegisteredExamContract[];
   readonly allContracts: readonly RegisteredExamContract[];
@@ -6052,8 +6054,9 @@ function getContractState(): ContractRegistryState {
   // Developer – Foundations first: its entry for prompt caching covers the whole page.
   const foundationsPages = [...ccdvF.corpusManifest, ...ccarF.corpusManifest];
   const ccarP: RegisteredExamContract = buildCcarPContract(foundationsPages);
+  const ccdvP: RegisteredExamContract = buildCcdvPContract(foundationsPages);
   const demoF: RegisteredExamContract = DEMO_F_V1_0_CONTRACT;
-  const productionContracts: readonly RegisteredExamContract[] = [ccarF, ccdvF, ccarP];
+  const productionContracts: readonly RegisteredExamContract[] = [ccarF, ccdvF, ccarP, ccdvP];
   const allContracts: readonly RegisteredExamContract[] = [...productionContracts, demoF];
   for (const contract of allContracts) {
     assertContractManifestReconciled(contract);
@@ -6068,6 +6071,7 @@ function getContractState(): ContractRegistryState {
     ccarF,
     ccdvF,
     ccarP,
+    ccdvP,
     demoF,
     productionContracts,
     allContracts,
