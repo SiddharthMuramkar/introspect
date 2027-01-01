@@ -14,15 +14,15 @@ source_refs:
 tutor_notes: >
   The night agent and the live chat of an orchestra's tour office share one organization. Three
   things drain the limits: a big night job, one booking that loops, and one guest who sends 5,000
-  messages a day. The opening gets 0 of 4 rows right. A workspace of its own for the night agent is
-  tempting, but alone it repairs no row, because the guest writes in the chat itself and the spend
-  cap belongs to the whole organization. Each setting stops one drain, and all three are needed.
-  Ask which drain causes each red row. Don't name the winning settings before the learner has found
-  them. All numbers are invented: the cap is 3,000 units, normal use takes 60 a day, the loop adds
-  150 a day and the guest adds 90 a day.
+  messages at 8 a.m. each day. The opening gets 0 of 4 rows right. A workspace of its own for the
+  night agent is tempting, but alone it repairs no row, because the guest writes in the chat itself
+  and the spend cap belongs to the whole organization. Each setting stops one drain, and all three
+  are needed. Ask which drain causes each red row. Don't name the winning settings before the
+  learner has found them. All numbers are invented: the cap is 3,000 units, normal use takes 60 a
+  day, the loop adds 150 a day (90 with the lower rate limit) and the guest adds 90 a day.
 lab:
   form: guess_and_run
-  goal: "Keep the chat and the night agent working all month. All numbers here are invented."
+  goal: "Keep the chat and the night agent working all month. Both use the same model. All numbers here are invented."
   controls:
     - type: options
       id: workspace
@@ -42,12 +42,12 @@ lab:
         - { id: fifty, label: "50 messages a day" }
     - type: options
       id: rounds
-      label: "When the night agent stops"
+      label: "When the night agent stops work on a booking"
       one_row: true
       start: when_done
       options:
         - { id: when_done, label: "When it says it's done" }
-        - { id: forty, label: "After 40 rounds, plus a spend alert" }
+        - { id: forty, label: "After 40 rounds, plus a spend alert by email" }
   guess:
     label: "How many of the four rows will go right?"
     options:
@@ -66,10 +66,10 @@ lab:
           text: "Guests wait. The night job takes the shared limit until 9."
         - when: { workspace: own, guest_limit: no_limit }
           right: false
-          text: "Guests wait. One guest's messages fill the chat's limit."
+          text: "Guests wait. One guest's 5,000 messages fill the chat's limit."
         - when: { workspace: own, guest_limit: fifty }
           right: true
-          text: "Quick answers. Nobody takes the chat's part."
+          text: "Quick answers. Nobody takes the chat's share."
     - id: night_job
       title: "Night agent updates 600 bookings"
       outcomes:
@@ -80,23 +80,29 @@ lab:
           right: true
           text: "Booking 12 is stopped and reported. 599 are done."
     - id: flood
-      title: "One guest sends 5,000 messages a day"
+      title: "One guest sends 5,000 messages each day at 8 a.m."
       outcomes:
         - when: { guest_limit: no_limit }
           right: false
-          text: "Claude answers all of them, and you pay for each."
+          text: "Claude answers them for hours, and you pay for each."
         - when: { guest_limit: fifty }
           right: true
           text: "Your app answers 50 and declines the rest."
     - id: spend_cap
       title: "Monthly spend cap"
       outcomes:
-        - when: { guest_limit: no_limit, rounds: when_done }
+        - when: { workspace: shared, guest_limit: no_limit, rounds: when_done }
           right: false
           text: "Reached on day 10. Both apps stop until next month."
-        - when: { guest_limit: fifty, rounds: when_done }
+        - when: { workspace: own, guest_limit: no_limit, rounds: when_done }
+          right: false
+          text: "Reached on day 13. Both apps stop until next month."
+        - when: { workspace: shared, guest_limit: fifty, rounds: when_done }
           right: false
           text: "Reached on day 15. Both apps stop until next month."
+        - when: { workspace: own, guest_limit: fifty, rounds: when_done }
+          right: false
+          text: "Reached on day 20. Both apps stop until next month."
         - when: { guest_limit: no_limit, rounds: forty }
           right: false
           text: "Reached on day 20. Both apps stop until next month."
@@ -106,25 +112,25 @@ lab:
   results:
     - when: { workspace: shared, guest_limit: no_limit, rounds: when_done }
       line: "0 of 4 rows go right."
-      why: "Two things use up the same limits: a booking that gets stuck each night, and one guest by day."
+      why: "Two things use up the same limits: a booking that gets stuck each night, and one guest each morning."
     - when: { workspace: own, guest_limit: no_limit, rounds: when_done }
       line: "0 of 4 rows go right."
-      why: "The night agent can't take the chat's minutes. But the guest writes in the chat itself, and the monthly cap belongs to the whole organization."
+      why: "The night agent can't take the chat's share of the limit. But the guest writes in the chat itself, and the monthly cap belongs to the whole organization."
     - when: { workspace: shared, guest_limit: fifty, rounds: when_done }
       line: "1 of 4 rows goes right."
       why: "The guest does no harm. The night agent does: it repeats itself, and it shares each limit with the chat."
     - when: { workspace: own, guest_limit: fifty, rounds: when_done }
       line: "2 of 4 rows go right."
-      why: "Each minute, the chat gets its part. But the stuck booking costs money each night, and both apps pay from the same monthly cap."
+      why: "Each minute, the chat gets its share. A lower limit slows the stuck booking down, but it still costs money each night, and both apps pay from the same monthly cap."
     - when: { workspace: shared, guest_limit: no_limit, rounds: forty }
       line: "1 of 4 rows goes right."
-      why: "The night agent finishes its job. But a big job and a busy guest both take minutes that the chat needs."
+      why: "The night agent finishes its job. But a big job and a busy guest both use up requests that the chat needs."
     - when: { workspace: own, guest_limit: no_limit, rounds: forty }
       line: "1 of 4 rows goes right."
       why: "The night agent does no harm. The guest does: these messages arrive in the chat itself, so a second workspace can't hold them back."
     - when: { workspace: shared, guest_limit: fifty, rounds: forty }
       line: "3 of 4 rows go right."
-      why: "Nothing runs wild, and the money lasts. But even a healthy night job is big, and it takes the chat's minutes."
+      why: "Nothing runs wild, and the money lasts. But even a healthy night job is big, and it takes the chat's share of the limit."
     - when: { workspace: own, guest_limit: fifty, rounds: forty }
       line: "4 of 4 rows go right."
       why: "Three causes need three limits: a big job beside the chat, a guest inside the chat, and a booking that never ends."

@@ -36,14 +36,15 @@ server_only:
     opt_k3w8r5nb: >
       The cap belongs to the organization, not to a key. A request with a new key gets the same 429.
     opt_t9m2x6hv: >
-      This helps when a big job takes the chat's minutes. Here the money for the month is used up,
-      and a new workspace is part of the same organization.
+      This helps when a big job uses up the requests per minute. Here the money for the month is
+      used up, and a new workspace is part of the same organization.
     opt_c5q7j4ze: >
       No `retry-after`, both apps at once, and no change after an hour: the organization has reached
       its monthly spend cap. API use starts again with a higher cap or on the first day of the next
       month.
     opt_g8d6p3yw: >
-      A limit per minute would have refilled long ago. The hour of waiting shows that it isn't one.
+      With a full limit per minute, some requests would get through within an hour, and the reply
+      would name a waiting time. Here, each request fails.
   explanation_summary: >
     Find out which limit ran out. A limit per minute refills all the time. A reached monthly spend
     cap stops the whole organization until the next month or until the cap is higher.

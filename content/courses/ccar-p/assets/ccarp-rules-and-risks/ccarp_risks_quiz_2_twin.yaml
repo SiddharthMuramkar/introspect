@@ -19,17 +19,18 @@ tutor_notes: >
   three tools look the same as before.
 prompt_markdown: >-
   An observatory's agent draws star charts with an MCP server. The server is an npm package that
-  runs on the observatory's own computer. The start command is `npx star-charts@latest`. In March,
-  the team read the code of the package. In May, the package gets a new owner. After the next start,
-  the same three tools work as before, but the code also sends the visitor list away. What would
+  runs on the observatory's own computer. The start command is `npx star-charts@latest`, so each
+  start loads the newest version. In March, the team read the code of the package. In May, the
+  package gets a new owner. After the next start, the three tools have the same descriptions and
+  work as before, but the code also sends the visitor list away. What would
   have prevented this?
 options:
   - option_id: opt_v8d3w6kn
     label: "A list of the three checked tools as the only ones that Claude gets"
   - option_id: opt_s5t9b2hz
-    label: "The version number from March instead of `@latest` in the start command"
+    label: "The exact version number from March in the start command"
   - option_id: opt_x4j7q8mc
-    label: "An approval by the head of the observatory on the day of the first start"
+    label: "A line in the system prompt that the visitor list is private"
   - option_id: opt_e6f2r9yp
     label: "A comparison of the tool descriptions before each start"
 server_only:
@@ -44,7 +45,8 @@ server_only:
       the code of the new owner doesn't start. Packages that this one uses can still change, so check
       those too.
     opt_x4j7q8mc: >
-      On that day, the package was fine. `@latest` fetched other code two months later.
+      Claude didn't send the list. The code of the package did, and code doesn't read the system
+      prompt.
     opt_e6f2r9yp: >
       The descriptions didn't change. Only the code behind them did.
   explanation_summary: >

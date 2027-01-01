@@ -98,7 +98,7 @@ entries:
     lesson_title: "Put the worst risk at the top of the list"
     beat_id: beat_1_unwritten_risk
     step_number: 1
-    doc_url: https://platform.claude.com/docs/en/api/errors
+    doc_url: https://claude.com/resources/articles/ciso-guide-to-agentic-ai
 
   #keep-each-data-rule# - id: ccarp-word-pii-redaction
   #keep-each-data-rule#   word: "PII redaction"

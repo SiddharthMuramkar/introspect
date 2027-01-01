@@ -33,7 +33,8 @@ const SOLVED = { workspace: 'own', guest_limit: 'fifty', rounds: 'forty' };
 /** Invented units from the lab's tutor notes. */
 const CAP = 3000;
 const NORMAL_PER_DAY = 60;
-const LOOP_PER_DAY = 150;
+/** The lower rate limit of the night agent's own workspace slows the loop down. */
+const LOOP_PER_DAY = { shared: 150, own: 90 };
 const GUEST_PER_DAY = 90;
 const DAYS = 30;
 
@@ -112,7 +113,9 @@ describe('ccarp-rank-the-risks Step 2 lab (8 combinations)', () => {
       const guestLimited = settings.guest_limit === 'fifty';
       const roundsLimited = settings.rounds === 'forty';
       const perDay =
-        NORMAL_PER_DAY + (guestLimited ? 0 : GUEST_PER_DAY) + (roundsLimited ? 0 : LOOP_PER_DAY);
+        NORMAL_PER_DAY +
+        (guestLimited ? 0 : GUEST_PER_DAY) +
+        (roundsLimited ? 0 : LOOP_PER_DAY[settings.workspace]);
       const capDay = Math.ceil(CAP / perDay);
 
       const expected = {
@@ -164,11 +167,11 @@ describe('ccarp-rank-the-risks twins flip the deciding fact', () => {
   it.each([
     ['ccarp_risks_quiz_1', 'workspace of its own', 'higher monthly spend cap'],
     ['ccarp_risks_quiz_2', 'version number', 'three checked tools'],
-    ['ccarp_risks_quiz_3', 'avalanche page', 'season passes'],
-  ])('%s: the tempting wrong answer is right in the twin', (quizId, tempting, quizRight) => {
+    ['ccarp_risks_quiz_3', 'weekly newsletter', 'season passes'],
+  ])('%s: an answer that is wrong in the quiz is right in the twin', (quizId, twinRight, quizRight) => {
     expect(rightLabel(quizId)).toContain(quizRight);
-    expect(labels(quizId).some((label) => label.includes(tempting))).toBe(true);
-    expect(rightLabel(`${quizId}_twin`)).toContain(tempting);
+    expect(labels(quizId).some((label) => label.includes(twinRight))).toBe(true);
+    expect(rightLabel(`${quizId}_twin`)).toContain(twinRight);
     expect(labels(`${quizId}_twin`).some((label) => label.includes(quizRight))).toBe(true);
   });
 });

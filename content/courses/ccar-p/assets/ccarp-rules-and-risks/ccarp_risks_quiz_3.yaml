@@ -20,16 +20,16 @@ tutor_notes: >
 prompt_markdown: >-
   A ski area opens on Monday with a new agent in its chat. The team can repair one thing before
   then. Which one goes first?
-code_language: text
+code_language: markdown
 code_snippet: |
-  SEASON PASSES    A guest asks, and the agent cancels a pass.
-                   Nobody checks who asks. A pass can't be restored.
+  SEASON PASSES    A guest types a name, and the agent cancels the pass
+                   of this person. It can't be restored.
   AVALANCHE PAGE   A guest asks the agent to change the warning level.
                    The agent can read this page. It has no tool to change it.
   SNOW REPORT      The report comes ten minutes late on busy days.
                    The old report stays on the page until then.
   NEWSLETTER       The agent can mix up two hotel names.
-                   The office reads each newsletter before it goes out.
+                   A correction goes out on the same day.
 options:
   - option_id: opt_a7m4k8wd
     label: "Changes to the avalanche page"
@@ -38,7 +38,7 @@ options:
   - option_id: opt_d6y2n7vs
     label: "Canceled season passes"
   - option_id: opt_l8b5g3xt
-    label: "Mistakes in the weekly newsletter"
+    label: "The weekly newsletter"
 server_only:
   correct_option_ids:
     - opt_d6y2n7vs
@@ -49,10 +49,11 @@ server_only:
     opt_u3z9h5cq: >
       This happens often, but the harm is small, and it ends by itself after ten minutes.
     opt_d6y2n7vs: >
-      Anyone in the chat can start it, nobody checks, and the pass can't be restored. No other line
-      has all three.
+      Any guest can type any name, nothing stops the agent, and the pass can't be restored. No other
+      line has all three.
     opt_l8b5g3xt: >
-      The office reads each newsletter first, and a wrong hotel name can be corrected.
+      A wrong hotel name reaches many people, but the harm is small, and a correction repairs it on
+      the same day.
   explanation_summary: >
     Look at the facts, not at the most frightening word: who can start it, how far it goes, can you
     undo it, and what already stops it.

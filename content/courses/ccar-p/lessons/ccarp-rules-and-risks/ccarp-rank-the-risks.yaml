@@ -62,14 +62,14 @@ teaching_beats:
     learner:
       title: "Find the risk nobody wrote down"
       explain: |
-        Before you launch, write down what can go wrong. Most lists hold only the risks that somebody thought of first. So look for four kinds:
+        Before you launch, write down what can go wrong. Most lists hold only the risks that somebody thought of first. Look for four kinds:
 
-        - **Somebody attacks.** List all places where an outsider can reach Claude or its tools. The exam calls them the **attack surface**.
+        - **Somebody attacks.** List all places where an outsider can reach Claude or its tools, and note what Claude can read, change or send. The exam calls these places the **attack surface**.
         - **A part fails.** It stops, or it gives a wrong result. Each way to fail is a **failure mode**.
         - **A limit runs out**, such as the requests per minute.
         - **Something borrowed turns bad:** a tool, a package or a model that other people made.
 
-        A useful line names the cause and the harm. Then ask one more question: who would notice, and when?
+        A useful line names the cause and the harm. Then ask who would notice, and when.
       try_it: "An orchestra has a draft list of risks. Make the three decisions below. After each choice, read what was missing."
       opener: "Think of the last app that you launched. Which of the four kinds would your team have forgotten?"
       starters:
@@ -80,10 +80,10 @@ teaching_beats:
   - beat_id: beat_2_share_one_limit
     title: "Token & Quota Exhaustion in a Shared Organization"
     target_concept: >
-      The rate limits and the monthly spend cap belong to the whole organization. Rate limits refill
-      all the time. A reached spend cap pauses API use until the first day of the next month or a
-      higher limit. A workspace can get lower limits, but it can't raise the organization's limits,
-      and it doesn't protect an app from its own heavy user.
+      The rate limits (counted for each model class) and the monthly spend cap belong to the whole
+      organization. Rate limits refill all the time. A reached spend cap pauses API use until the
+      first day of the next month or a higher limit. A workspace can get lower limits, but it can't
+      raise the organization's limits, and it doesn't protect an app from its own heavy user.
     exam_traps:
       - "Giving the batch job its own workspace and calling the chat safe, although one guest can still fill the limit"
       - "Treating a reached monthly spend cap like a full rate limit that refills within a minute"
@@ -98,9 +98,9 @@ teaching_beats:
     learner:
       title: "Share one limit without stopping the chat"
       explain: |
-        All apps of your company share one account at Anthropic, the **organization**, and its limits. So one app can use up what another one needs. The exam calls this **quota exhaustion**.
+        All apps of your company share one account, the **organization**, and its limits. So one app can use up what another one needs. The exam calls this **quota exhaustion**.
 
-        - **Per minute:** a rate limit refills all the time. A short wait is enough.
+        - **Per minute:** a rate limit refills all the time. The header `retry-after` says how long to wait.
         - **Per month:** the spend cap limits your costs. Once it's reached, each request fails until the next month starts or you get a higher cap.
 
         A **workspace** is a part of the organization with its own API keys. It can have lower limits.
@@ -118,10 +118,11 @@ teaching_beats:
   - beat_id: beat_3_check_third_parties
     title: "Supply-Chain Risk: MCP Servers, Skills & Models"
     target_concept: >
-      A borrowed part can be harmful from the start, change after approval, or disappear. For a
-      remote MCP server, enable only the needed tools by name, compare the tool list with the one
-      that was read, and treat results as outside text. A Skill is loaded to be followed, so read
-      each file, fix the reviewed version and review again before an update. A model has an end date.
+      A borrowed part can be harmful from the start, change after approval, or disappear. Connect
+      only a remote MCP server whose owner you trust, enable only the needed tools by name, let the
+      app compare the tool list with the one that was read, and treat results as outside text. A
+      Skill is loaded to be followed, so read each file, fix the reviewed version and review again
+      before an update. A model has an end date.
     exam_traps:
       - "Fixing the version of a remote MCP server, although somebody else runs it and can change it"
       - "Marking a third-party Skill as data, although Claude loads a Skill in order to follow it"
@@ -131,9 +132,9 @@ teaching_beats:
       - ccarp_risks_third_parties
     pinned_source_refs:
       - "anthropic-research/how-we-contain-claude#trusting-what-the-agent-reads"
-      - "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta"
       - "platform/mcp-connector#mixed-allowlist-with-per-tool-configuration"
       - "mcp/local-server-security#check-provenance-before-you-install"
+      - "mcp/local-server-security#treat-tool-definitions-as-untrusted-input"
       - "platform/agent-skills-enterprise#versioning-strategy"
     learner:
       title: "Check third-party Skills and MCP servers"
@@ -145,7 +146,7 @@ teaching_beats:
         - Claude reads the names and descriptions of a server's tools. Whoever runs the server writes them.
         - A Skill is a folder. Besides `SKILL.md`, it can hold scripts and other files. Claude loads a Skill in order to follow it.
 
-        For each borrowed thing, ask three questions. What can it reach here? Who can change it? What happens when it's gone?
+        For each borrowed thing, ask three questions. What can it reach here? Who can change it, and do you trust them? What happens when it's gone?
       try_it: "The tour office borrows three things. Decide how it should use each one, click **Choose**, and read what happens months later."
       opener: "Pick one thing that your own app borrows today. What would happen if its owner changed it tonight?"
       starters:
@@ -162,13 +163,14 @@ teaching_beats:
     exam_traps:
       - "Putting the risk with the most frightening title first, although a control already holds it"
       - "Keeping an old order after a control was added or removed"
-      - "Accepting the right entry for the wrong reason, such as last week's news"
-    check_goal: "Learner names the risk to handle first from the facts, although a colleague gives a bad reason for the same line."
+      - "Moving a risk to the top because it was in last week's news"
+    check_goal: "Learner names the risk to handle first from the facts, although a colleague and last week's news point to another line."
     asset_ids:
       - ccarp_risks_order
     pinned_source_refs:
       - "anthropic-research/how-we-contain-claude#how-we-contain-claude-across-products"
       - "anthropic-articles/ciso-guide-to-agentic-ai#four-questions-to-assess-agentic-ai-risk"
+      - "platform/managed-agents-secure-deployment#approve-risky-actions"
     learner:
       title: "Put the list in order by exposure, not headlines"
       explain: |
@@ -179,13 +181,13 @@ teaching_beats:
         3. Can you undo it?
         4. What already stops it today?
 
-        The exam calls the result **exposure**: how likely a harm is and how far it goes.
+        The exam ranks risks by **exposure**. Here, that means how likely a harm is and how far it goes.
 
         A frightening title isn't one of the four questions. Last week's news isn't one either. And the order isn't fixed. When you add or remove a safeguard, ask the questions again.
       try_it: "Read the four risks below. Ask the four questions about each one. Then pick the risk for the top of the list and click **Check answer**."
       opener: "Read the four risks once, and notice which one scares you. Does that come from its title or from its facts?"
       starters:
-        - "What if two risks look equally bad?"
+        - "Who may decide to accept a risk?"
         - "How do I make a blast radius smaller?"
         - "When can a risk stay on the list without a repair?"
 
@@ -202,22 +204,23 @@ checked_facts:
       - beat_2_share_one_limit
   - id: remote_server_changes_after_approval
     wrong_belief: "A fixed version protects you from each borrowed tool, also from an MCP server that somebody else runs."
-    fact: "A fixed version keeps the package or the Skill that you checked, but whoever runs a remote MCP server can change its tools at any time after you approved them, so enable only the tools that you need by name and compare the server's tool list with the one that you read."
+    fact: "A fixed version keeps the Skill or the package that you checked (but not the packages that it loads itself), while whoever runs a remote MCP server can change its tools at any time after you approved them, so enable only the tools that you need by name and let your app compare the server's tool list with the one that you read."
     sources:
       - "anthropic-research/how-we-contain-claude#trusting-what-the-agent-reads"
-      - "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta"
       - "platform/mcp-connector#mixed-allowlist-with-per-tool-configuration"
       - "mcp/local-server-security#check-provenance-before-you-install"
+      - "mcp/local-server-security#treat-tool-definitions-as-untrusted-input"
       - "platform/agent-skills-enterprise#versioning-strategy"
     official_url: "https://www.anthropic.com/research/how-we-contain-claude"
     steps:
       - beat_3_check_third_parties
   - id: exposure_is_likelihood_and_damage
     wrong_belief: "The risk that sounds worst, or that was in the news last week, belongs at the top of the list."
-    fact: "Anthropic describes the risk of an agent by how likely a failure is and how much damage it could do (the blast radius), so a risk's place on the list depends on who can start it, how far the harm goes and what already limits it, not on how frightening it sounds."
+    fact: "Anthropic describes the risk of an agent by how likely a failure is and how much damage it could do (the blast radius), so a risk's place on the list depends on who can start it, how far the harm goes, whether you can undo it and what already limits it, not on how frightening it sounds."
     sources:
       - "anthropic-research/how-we-contain-claude#how-we-contain-claude-across-products"
       - "anthropic-articles/ciso-guide-to-agentic-ai#four-questions-to-assess-agentic-ai-risk"
+      - "platform/managed-agents-secure-deployment#approve-risky-actions"
     official_url: "https://www.anthropic.com/research/how-we-contain-claude"
     steps:
       - beat_4_order_by_exposure

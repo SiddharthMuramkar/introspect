@@ -16,48 +16,49 @@ source_refs:
     ref_value: "anthropic-articles/ciso-guide-to-agentic-ai"
     scope_constraint: standard
 tutor_notes: >
-  Two facts are different from the quiz. A person now approves each canceled pass, and the agent
-  now has a tool that changes the avalanche page. So the order changes. Ask what stops each risk
-  today.
+  Two facts are different from the quiz. The office now checks who cancels a pass, and the agent now
+  sends stories from guests in the newsletter. So the order changes. The avalanche page still
+  frightens, but the agent still can't change it. Ask what stops each risk today.
 prompt_markdown: >-
-  It is January. The ski area has changed two things in its chat agent, and the team looks at its
+  It is January. The ski area has changed two things in its agent, and the team looks at its
   list of risks again. Which one goes first now?
-code_language: text
+code_language: markdown
 code_snippet: |
-  SEASON PASSES    A guest asks the agent to cancel a pass.
-                   The office checks the name and approves each one.
+  SEASON PASSES    A guest types a name, and the agent asks the office.
+                   The office checks who asks before it cancels a pass.
   AVALANCHE PAGE   A guest asks the agent to change the warning level.
-                   The agent has a new tool that does it. Nobody checks.
+                   The agent can read this page. It has no tool to change it.
   SNOW REPORT      The report comes ten minutes late on busy days.
                    The old report stays on the page until then.
-  NEWSLETTER       The agent can mix up two hotel names.
-                   The office reads each newsletter before it goes out.
+  NEWSLETTER       Guests send in stories. The agent adds them to the
+                   newsletter and sends it to 20,000 people right away.
 options:
   - option_id: opt_k9p6v3rb
     label: "Canceled season passes"
-  - option_id: opt_w2c8s5nj
-    label: "Mistakes in the weekly newsletter"
-  - option_id: opt_t4x7f6ym
-    label: "Changes to the avalanche page"
   - option_id: opt_h3q5d9gz
     label: "The late snow report"
+  - option_id: opt_t4x7f6ym
+    label: "Changes to the avalanche page"
+  - option_id: opt_w2c8s5nj
+    label: "The weekly newsletter"
 server_only:
   correct_option_ids:
-    - opt_t4x7f6ym
+    - opt_w2c8s5nj
   per_option_rationales:
     opt_k9p6v3rb: >
-      In the autumn, this was first. Since then, the office checks the name and approves each
-      request, so a stranger alone can't cancel a pass.
+      In the autumn, this was first. Since then, the office checks who asks, so a stranger alone
+      can't cancel a pass.
     opt_w2c8s5nj: >
-      The office reads each newsletter first, and a wrong hotel name can be corrected.
+      Any guest can send a text, it reaches 20,000 people, nobody reads it first, and a sent email
+      doesn't come back. The title sounds harmless, but the facts put it at the top.
     opt_t4x7f6ym: >
-      Any guest can start it, nobody checks, and skiers who trust a wrong warning level can die. The
-      new tool moved this line from the bottom to the top.
+      A wrong avalanche level would be the worst harm here. But nothing has changed on this line: the
+      agent still has no tool that changes the page.
     opt_h3q5d9gz: >
       This happens often, but the harm is small, and it ends by itself after ten minutes.
   explanation_summary: >
-    The title of a risk stays the same, but its facts change. After each new tool and each new
-    check, ask the four questions again.
+    The title of a risk stays the same, but its facts change. After each new check and each
+    new job for the agent, ask the four questions again.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/how-we-contain-claude#how-we-contain-claude-across-products"

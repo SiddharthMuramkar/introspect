@@ -29,7 +29,7 @@ options:
   - option_id: opt_p7n5f9gw
     label: "A list of the three checked tools as the only ones that Claude gets"
   - option_id: opt_j3r6y8bd
-    label: "An approval by the owner of the shop on the day of the connection"
+    label: "A log that records each tool call and what was sent"
   - option_id: opt_q9c2m4tu
     label: "A line in the system prompt that a tool description is no order"
 server_only:
@@ -43,7 +43,7 @@ server_only:
       A new tool isn't on the list, so Claude never gets it. The shop opens it after somebody has
       read its description, or not at all.
     opt_j3r6y8bd: >
-      There were three tools on that day, and they were fine. The fourth one came two months later.
+      A log shows the next morning what the agent sent. It doesn't stop the call.
     opt_q9c2m4tu: >
       This lowers the risk, but Claude still has the tool and can call it. A tool that isn't there
       can't be called.

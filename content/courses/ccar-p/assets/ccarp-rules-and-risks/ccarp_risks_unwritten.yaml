@@ -27,9 +27,10 @@ stages:
     title: "Decision 1: The kind without a line"
     prompt_markdown: >-
       An orchestra's tour office will launch two apps. A chat answers ticket holders. A night agent
-      reads emails from hotels and changes the tour plan. The draft list has three lines: a fake
-      email moves a hotel booking, the chat mixes up two cities, and the night agent uses up the
-      requests per minute. Which new line fills the kind that is still empty?
+      reads emails from hotels, asks a freight company's tool about the trucks, and changes the tour
+      plan. The draft list has three lines: a fake email moves a hotel booking, the chat mixes up
+      two cities, and the night agent uses up the requests per minute. Which new line fills the kind
+      that is still empty?
     choices:
       - choice_id: fake_page
         label: "A fake hotel page makes the night agent cancel 40 rooms"
@@ -41,7 +42,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_no_harm
       - choice_id: truck_tool
-        label: "The freight company changes the truck tool that we use"
+        label: "The freight company changes its truck tool overnight"
         consequence_markdown: >-
           The tool belongs to somebody else, and the night agent depends on it. One changed answer,
           and the instruments go to the wrong city. All four kinds have a line now.
@@ -74,7 +75,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_hidden
       - choice_id: beds_gone
-        label: "A fake email cancels 40 rooms, and the musicians have no beds"
+        label: "A fake email moves a hotel booking, and the musicians have no beds"
         consequence_markdown: >-
           This line is complete. The cause is a fake email, and the harm is a night without beds. The
           line without a harm is the one about the requests per minute.
@@ -82,10 +83,10 @@ stages:
         risk_level: medium
         next_stage_id: stage_hidden
       - choice_id: requests_gone
-        label: "The night agent uses up the requests per minute before 8 a.m."
+        label: "The night agent still uses all requests per minute at 8 a.m."
         consequence_markdown: >-
-          So what? The line doesn't say. Complete, it says: "The night agent uses up the requests per
-          minute, so 300 ticket holders get no answer on the morning of the concert."
+          So what? The line doesn't say. Complete, it says: "The night agent still uses all requests
+          per minute at 8 a.m., so 300 ticket holders get no answer on the morning of the concert."
         tradeoff_note: "Without a harm, a line looks like a small technical problem, and it gets forgotten."
         risk_level: low
         next_stage_id: stage_hidden
@@ -102,7 +103,7 @@ stages:
           The report comes on time and looks normal. The office finds the mistake weeks later, at the
           front desk of a hotel. This line needs a check of its own: compare the list with the
           hotels' confirmations.
-        tradeoff_note: "A check costs a few minutes per tour. An error message would have been free."
+        tradeoff_note: "A check costs a few minutes per tour. No error message warns you here."
         risk_level: low
         next_stage_id: null
       - choice_id: chat_error
@@ -116,8 +117,8 @@ stages:
       - choice_id: night_crash
         label: "The night agent crashes at 2 a.m., and no report arrives in the morning"
         consequence_markdown: >-
-          Somebody misses the report at 7. That is five hours, not five weeks. The hidden one is the
-          report about last year's hotel list, because it looks like a success.
+          At 7, somebody notices that the report is missing. That is five hours, not five weeks. The
+          hidden one is the report about last year's hotel list, because it looks like a success.
         tradeoff_note: "This works only if somebody waits for the report."
         risk_level: medium
         next_stage_id: null

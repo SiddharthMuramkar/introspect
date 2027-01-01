@@ -15,21 +15,22 @@ source_refs:
     ref_value: "anthropic-articles/ciso-guide-to-agentic-ai"
     scope_constraint: standard
 tutor_notes: >
-  The colleague names the right line for a wrong reason. Ask the learner to put the news aside and
-  to ask the four questions about each line: who can start it, how far it goes, can it be undone,
-  what stops it. The hotel line wins because any stranger can start it, nothing stops it and the
-  rooms are gone. Don't say before the answer that the colleague's line is right.
+  The colleague picks a line because of the news. Ask the learner to put the news aside and to ask
+  the four questions about each line: who can start it, how far it goes, can it be undone, what
+  stops it. The hotel line wins because any stranger can send an email, nothing stops the agent and
+  the rooms are gone. Don't say before the answer whether the colleague is right.
 prompt_markdown: >-
-  The orchestra's list has four risks. A colleague says, "Put the hotel rooms first. Email attacks
-  were in the news last week." Judge the facts for yourself. Which risk goes to the top?
-code_language: text
+  The orchestra's list has four risks. A colleague says, "Put the end of the model first. Last week,
+  that stopped a shop's app, and it was in all the news." Judge the facts for yourself. Which risk
+  goes to the top?
+code_language: markdown
 code_snippet: |
-  HOTEL ROOMS     An email from any stranger can cancel rooms.
-                  Nobody checks it. Canceled rooms are gone.
-  TOUR BROCHURE   Claude can write a wrong word in a draft.
+  HOTEL ROOMS     The night agent cancels rooms as soon as an email
+                  asks for it. The hotels give them to other guests.
+  TOUR BROCHURE   Claude writes a wrong word in every third draft.
                   Two people read each draft before it is printed.
-  STAFF LOOKUP    The staff's search can reach its limit per minute.
-                  Busiest hour so far: 15% of that limit.
+  STAFF LOOKUP    The staff's read-only search can reach its limit
+                  per minute. Busiest hour so far: 15% of that limit.
   END OF MODEL    The model ends, and both apps stop.
                   That is in 14 months. The switch is planned in 10.
 options:
@@ -46,18 +47,18 @@ server_only:
     - opt_r4k9w2mz
   per_option_rationales:
     opt_r4k9w2mz: >
-      Any stranger can start it, nothing stops it, and the rooms don't come back. That is why it's
-      first. Your colleague has the right line but a wrong reason. In a week without such news, the
-      order would be the same.
+      Any stranger can write an email, nothing checks it, and the rooms don't come back. No other
+      line has all three. That is why it's first, whatever was in the news.
     opt_b7x3n6qd: >
-      A wrong word happens easily, but two people read each draft. A mistake that gets through is
+      This happens most often, but two people read each draft. A mistake that gets through is
       small, and you can print a correction.
     opt_y2h8v5tc: >
       Only the staff can start it, and there is a lot of room left. A full limit per minute also
       refills by itself.
     opt_f6p4j9ga: >
-      It sounds worst, because both apps stop. But it's 14 months away, and the switch is already
-      planned. If nobody had a plan and the date were next month, this line would move up.
+      It sounds worst, because both apps stop, and the news makes it feel close. But it's 14 months
+      away, and the switch is already planned. If nobody had a plan and the date were next month,
+      this line would move up.
   explanation_summary: >
     Exposure is how likely a harm is and how far it goes. Ask who can start it, how far it goes,
     whether you can undo it and what already stops it. News and frightening words don't count. When

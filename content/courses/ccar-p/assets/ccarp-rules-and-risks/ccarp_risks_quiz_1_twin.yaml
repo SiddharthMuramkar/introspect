@@ -17,11 +17,12 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   In the quiz, the monthly cap was used up. Here the 429 comes with a waiting time, only during one
-  hour, and most of the month's money is left. So the big job takes the chat's minutes, and a
+  hour, and most of the month's money is left. So the big job uses up the requests per minute, and a
   workspace with a lower rate limit for the job helps.
 prompt_markdown: >-
-  A music school has two apps in one organization: a chat for parents, and a job that writes 4,000
-  practice plans each day from 9 to 10. In that hour, many chat requests get a 429 with the header
+  A music school has two apps in one organization: a chat for parents, and a job that writes
+  practice plans each day from 9 to 10. Both use the same model. In that hour, many chat requests
+  get a 429. The message names the limit of requests per minute, and the header is
   `retry-after: 20`. At 10, the chat works well. The school has used 30 percent of its monthly spend
   cap. What keeps the chat working from 9 to 10?
 options:
@@ -30,7 +31,7 @@ options:
   - option_id: opt_z2v7c8fq
     label: "Move the plans job to a workspace of its own and give it a lower rate limit"
   - option_id: opt_m5x3t6jr
-    label: "Create a second API key for the chat, so that it brings a full rate limit of its own"
+    label: "Create a second API key that only the chat uses"
   - option_id: opt_w9g4d7pa
     label: "Send each refused chat request again at once, up to five times"
 server_only:
@@ -49,8 +50,8 @@ server_only:
     opt_w9g4d7pa: >
       The header says to wait 20 seconds. Five more requests at once meet the same full limit.
   explanation_summary: >
-    A 429 with `retry-after` in one busy hour means a full rate limit. Give the big job a workspace
-    with a lower limit, so that it can't take the minutes of the chat.
+    Find out which limit ran out. Here the message names it: the requests per minute. Give the big
+    job a workspace with a lower limit, so that it can't take the chat's share.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/rate-limits#setting-lower-limits-for-workspaces"
