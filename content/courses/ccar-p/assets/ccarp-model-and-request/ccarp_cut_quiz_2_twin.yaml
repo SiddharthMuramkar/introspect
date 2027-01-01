@@ -1,0 +1,55 @@
+asset_id: ccarp_cut_quiz_2_twin
+lesson_id: ccarp-cut-what-costs-most
+widget_kind: concept_check
+title: "Twin 2: Points in a driving course"
+check_id: chk_ccarp_cut_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_fix_block_order
+twin_of_asset_id: ccarp_cut_quiz_2
+task_statement_ids:
+  - ccarp-cache-breakpoints-and-reusable-packaging
+  - ccarp-cost-and-latency-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding facts have changed: the points line already stands at the end of the newest
+  message, and 10 to 30 minutes pass between two messages. Nothing is read, not even the tools, so
+  the whole saved copy is gone. A longer lifetime is right here.
+prompt_markdown: >-
+  Students write in long chats in a driving course, with an exercise of 10 to 30 minutes between
+  two messages. The line `Points so far: 40` stands at the end of the newest message. Old messages
+  stay as sent. One mark stands after the tools, one after the old messages. A typical request has
+  0 tokens read from the cache, 28,000 saved and 60 others. A cache read costs a tenth of the
+  input price. Which change makes the bill smaller?
+options:
+  - option_id: opt_ncwktjc5
+    label: "Put the points line at the end of the system prompt, before the old messages"
+  - option_id: opt_42qnx926
+    label: "Set one more mark at the end of the newest message, after the points line"
+  - option_id: opt_6cvj4bpd
+    label: "Keep the saved parts for 1 hour instead of 5 minutes, at both of the marks"
+  - option_id: opt_8brzr4hv
+    label: "Put the points line in the newest message, but before the student's question"
+server_only:
+  correct_option_ids:
+    - opt_6cvj4bpd
+  per_option_rationales:
+    opt_ncwktjc5: "The line changes with each message. In the system prompt, it would change the text before all the old messages, so Claude could never reuse them."
+    opt_42qnx926: "One more mark saves more text, but for the same 5 minutes. The next message comes after 10 minutes or more, and by then that copy is gone too."
+    opt_6cvj4bpd: "The next message comes after 10 to 30 minutes, so a copy saved for 1 hour is there. Then Claude reads the 28,000 tokens for a tenth of the price."
+    opt_8brzr4hv: "The line stands after the last mark in both places, so it breaks nothing. The saved copies are gone before the next message comes."
+  explanation_summary: >-
+    Nothing was read, not even the tools at the very start. So it isn't a change in the text. The
+    saved copy is gone, because more than 5 minutes pass between two messages.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/optimizing-for-cost-and-intelligence#pick-the-cache-duration"
+      scope_constraint: standard

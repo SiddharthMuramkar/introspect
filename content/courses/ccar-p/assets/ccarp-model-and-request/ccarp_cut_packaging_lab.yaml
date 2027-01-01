@@ -1,0 +1,107 @@
+asset_id: ccarp_cut_packaging_lab
+lesson_id: ccarp-cut-what-costs-most
+widget_kind: what_if_lab
+title: "One guide for a museum's assistant"
+task_statement_ids:
+  - ccarp-cache-breakpoints-and-reusable-packaging
+  - ccarp-context-composition-and-token-economics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  The rule behind the lab: if few requests need the guide, C (on demand) is best, even when the
+  guide is new each time. Otherwise, if each request has its own guide, D (no cache) is best.
+  Otherwise, with 20 minutes between requests B (1 hour) is best, and with 1 minute A (5 minutes).
+  The length of the guide never changes the answer. The lab opens with C. Check `bestAnswerNow`
+  before you talk about the current case. While a round is open, don't say which fact to switch,
+  don't quote the deciding sentence and don't state the rule. Numbers for 100 requests with 8,000
+  tokens, in units of one normal input token: on demand about 8,000 for the one that needs it,
+  plus a short description in each request; read from a cache at 0.1, 80,000; without a cache
+  800,000. If the learner asks about a tool: a tool that returns the guide works like a skill here.
+lab:
+  form: change_a_fact
+  first_task: "C is the best answer for this case. Read from the top, and click the sentence where only C is left."
+  sentences:
+    - id: museum
+      text: "A museum's assistant has a guide to all its objects."
+      reply: "True, but the guide could stand in any of the four places. It depends on how the requests use it."
+    - id: length
+      text: "The guide has 8,000 tokens."
+      other: "The guide has 20,000 tokens."
+      reply: "The length changes the bill, but it rules out nothing. All four places can hold 8,000 tokens."
+    - id: wording
+      text: "The guide has been the same for months."
+      other: "A program writes a new guide for each request."
+      reply: "This rules out D, because a saved copy can be read again for much less. But A, B and C are all still possible."
+    - id: pace
+      text: "A request comes every 20 minutes."
+      other: "A request comes every minute."
+      reply: "This rules out A, because after 20 minutes a copy saved for 5 minutes is gone. But B and C are both still possible."
+    - id: need
+      text: "About 1 request in 100 needs the guide."
+      other: "Almost every request needs the guide."
+      decides: true
+      reply: "A and D were already out. Now B is out too: there, 100 requests pay for a guide that only 1 of them needs. With C, just that one pays."
+  answers:
+    - id: minutes
+      text: "At the start, saved for 5 minutes"
+      fits: "Almost every request needs the same text, and the next one comes within 5 minutes."
+    - id: hour
+      text: "At the start, saved for 1 hour"
+      fits: "Almost every request needs the same text, and the next one comes after more than 5 minutes, but within the hour."
+    - id: demand
+      text: "In a skill or behind a tool"
+      fits: "Few requests need the text."
+    - id: plain
+      text: "In each request, without a cache"
+      fits: "Almost every request needs the text, but it's different each time."
+  results:
+    - when: { need: start }
+      best: demand
+      why: "Few requests need the guide. In the other three places, every request would pay for all of it. On demand, most requests just carry a short description."
+    - when: { need: other, wording: other }
+      best: plain
+      why: "Almost every request needs the guide, but no two requests have the same one. A saved copy is never read, and saving it costs extra. On demand, almost every request would need one more step."
+    - when: { need: other, wording: start, pace: start }
+      best: hour
+      why: "Almost every request needs the same guide. After 20 minutes, a copy saved for 5 minutes is gone. One saved for 1 hour is there, and each read starts the hour again."
+    - when: { need: other, wording: start, pace: other }
+      best: minutes
+      why: "Almost every request needs the same guide, and the next one comes after 1 minute. Each read starts the 5 minutes again, so there is no need to pay more for 1 hour."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: hour
+      replies:
+        length: "The guide is longer, but 99 of 100 requests don't need it. C stays the best answer."
+        wording: "The guide is new each time, but 99 of 100 requests don't need it. C stays the best answer."
+        pace: "The requests come faster, but 99 of 100 don't need the guide. C stays the best answer."
+        need: "Now the guide pays off in every request. The next one comes after 20 minutes, and only a copy saved for 1 hour is there by then."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: minutes
+      replies:
+        length: "The guide is longer, but 20 minutes still pass between two requests. B stays the best answer."
+        wording: "No two requests have the same guide now, so a saved copy is never read. The tag moves to D."
+        pace: "The next request comes after 1 minute, and each read starts the 5 minutes again. The cheaper copy is enough."
+        need: "Now 99 of 100 requests don't need the guide. The tag goes back to C."
+    - type: trick
+      task: "The guide has grown to 20,000 tokens. Which answer is best now?"
+      switches: length
+      reply: "The length changes the bill, not the place. Almost every request needs the same guide, and the next one comes after 1 minute."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: plain
+      replies:
+        length: "The guide is shorter again, and that decides nothing either. A stays the best answer."
+        wording: "Each request has its own guide now. Nobody ever reads a saved copy, and saving costs more than the normal price."
+        pace: "Now 20 minutes pass between two requests, so a copy saved for 5 minutes is gone. The tag moves to B."
+        need: "Now 99 of 100 requests don't need the guide. The tag moves to C."
+  free_task: "Now switch any fact you like, and say which answer will get the tag before you click."

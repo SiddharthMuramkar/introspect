@@ -1,0 +1,229 @@
+asset_id: ccarp_cut_shops_lab
+lesson_id: ccarp-cut-what-costs-most
+widget_kind: what_if_lab
+title: "One setup for two shops (example numbers)"
+task_statement_ids:
+  - ccarp-context-composition-and-token-economics
+  - ccarp-cost-and-latency-optimization
+  - ccarp-model-tier-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Token counts and test results are example data. One unit is the price of one normal input token.
+  On Claude Sonnet 5, 1 million units cost $2, a cache read costs 0.1 units for each token, a write
+  1.25 (5 minutes) or 2 (1 hour), and output 5. Newer models read for even less. One mark stands
+  after the fixed start. The fixed start has 24,000 tokens (half the handbook is 6,000 of them, the
+  old rules are 3,000), the order record 6,000, of which 2,000 are needed, and the reply 300. The
+  few tokens of the time, of the skill's description and of the rare calls that open the skill are
+  left out of the sums. The busy shop has a call about every 4 seconds. The lab opens with the
+  skill, 5 minutes and the time before the start. Don't name the cut, the lifetime or the place of
+  the time before the learner has run it. Ask which of the three numbers of a shop is the largest
+  and why. If the learner asks about a cheaper model: every line gets cheaper, but the answers need
+  a new test. The same test decides for each cut.
+lab:
+  form: guess_and_run
+  goal: "Find one setup for both shops: less than 7,000 units a call in each, and at least 185 of 200 test answers right. One unit is the price of one normal input token."
+  controls:
+    - type: options
+      id: cut
+      label: "What you cut"
+      start: skill
+      options:
+        - { id: nothing, label: "Nothing" }
+        - {
+            id: skill,
+            label: "Put the half of the handbook that few calls need in a skill",
+          }
+        - {
+            id: trim,
+            label: "Delete the old rules and the unused fields of the order record",
+          }
+        - { id: shorter, label: "Ask for replies half as long" }
+    - type: options
+      id: lifetime
+      label: "Cache for the fixed start"
+      start: minutes5
+      options:
+        - { id: "off", label: "Off" }
+        - { id: minutes5, label: "5 minutes" }
+        - { id: hour1, label: "1 hour" }
+    - type: options
+      id: clock
+      label: "Where the time of day stands"
+      start: before
+      options:
+        - { id: before, label: "Before the fixed start" }
+        - { id: after, label: "After the fixed start" }
+  guess:
+    label: "How many of the three checks go right?"
+    options:
+      - { id: all_three, label: "All 3" }
+      - { id: one_or_two, label: "1 or 2" }
+      - { id: none, label: "None" }
+  rows:
+    - id: busy
+      title: "Busy shop: 20,000 calls a day"
+      detail: "On Claude Sonnet 5, 1 million units cost $2."
+      outcomes:
+        - when: { cut: nothing, lifetime: "off" }
+          right: false
+          text: "31,500 units a call, $1,260 a day. Start 24,000, order record 6,000, reply 1,500. Without a cache, each call pays the full price for the start."
+        - when: { cut: nothing, lifetime: [minutes5, hour1], clock: after }
+          right: false
+          text: "9,900 units a call, $396 a day. Start 2,400, order record 6,000, reply 1,500. Each call reads the start from the cache."
+        - when: { cut: nothing, lifetime: minutes5, clock: before }
+          right: false
+          text: "37,500 units a call, $1,500 a day. Start 30,000, order record 6,000, reply 1,500. The time before the start changes, so each call saves the start again."
+        - when: { cut: nothing, lifetime: hour1, clock: before }
+          right: false
+          text: "55,500 units a call, $2,220 a day. Start 48,000, order record 6,000, reply 1,500. The time before the start changes, so each call saves the start again, for 2 times the price."
+        - when: { cut: skill, lifetime: "off" }
+          right: false
+          text: "25,500 units a call, $1,020 a day. Start 18,000, order record 6,000, reply 1,500. Without a cache, each call pays the full price for the start."
+        - when: { cut: skill, lifetime: [minutes5, hour1], clock: after }
+          right: false
+          text: "9,300 units a call, $372 a day. Start 1,800, order record 6,000, reply 1,500. Each call reads the start from the cache."
+        - when: { cut: skill, lifetime: minutes5, clock: before }
+          right: false
+          text: "30,000 units a call, $1,200 a day. Start 22,500, order record 6,000, reply 1,500. The time before the start changes, so each call saves the start again."
+        - when: { cut: skill, lifetime: hour1, clock: before }
+          right: false
+          text: "43,500 units a call, $1,740 a day. Start 36,000, order record 6,000, reply 1,500. The time before the start changes, so each call saves the start again, for 2 times the price."
+        - when: { cut: trim, lifetime: "off" }
+          right: false
+          text: "24,500 units a call, $980 a day. Start 21,000, order record 2,000, reply 1,500. Without a cache, each call pays the full price for the start."
+        - when: { cut: trim, lifetime: [minutes5, hour1], clock: after }
+          right: true
+          text: "5,600 units a call, $224 a day. Start 2,100, order record 2,000, reply 1,500. Each call reads the start from the cache."
+        - when: { cut: trim, lifetime: minutes5, clock: before }
+          right: false
+          text: "29,750 units a call, $1,190 a day. Start 26,250, order record 2,000, reply 1,500. The time before the start changes, so each call saves the start again."
+        - when: { cut: trim, lifetime: hour1, clock: before }
+          right: false
+          text: "45,500 units a call, $1,820 a day. Start 42,000, order record 2,000, reply 1,500. The time before the start changes, so each call saves the start again, for 2 times the price."
+        - when: { cut: shorter, lifetime: "off" }
+          right: false
+          text: "30,750 units a call, $1,230 a day. Start 24,000, order record 6,000, reply 750. Without a cache, each call pays the full price for the start."
+        - when: { cut: shorter, lifetime: [minutes5, hour1], clock: after }
+          right: false
+          text: "9,150 units a call, $366 a day. Start 2,400, order record 6,000, reply 750. Each call reads the start from the cache."
+        - when: { cut: shorter, lifetime: minutes5, clock: before }
+          right: false
+          text: "36,750 units a call, $1,470 a day. Start 30,000, order record 6,000, reply 750. The time before the start changes, so each call saves the start again."
+        - when: { cut: shorter, lifetime: hour1, clock: before }
+          right: false
+          text: "54,750 units a call, $2,190 a day. Start 48,000, order record 6,000, reply 750. The time before the start changes, so each call saves the start again, for 2 times the price."
+    - id: quiet
+      title: "Quiet shop: one call every 20 minutes"
+      outcomes:
+        - when: { cut: nothing, lifetime: "off" }
+          right: false
+          text: "31,500 units a call. Start 24,000, order record 6,000, reply 1,500. Without a cache, each call pays the full price for the start."
+        - when: { cut: nothing, lifetime: hour1, clock: after }
+          right: false
+          text: "9,900 units a call. Start 2,400, order record 6,000, reply 1,500. After 20 minutes the saved start is there, and each call reads it."
+        - when: { cut: nothing, lifetime: minutes5, clock: after }
+          right: false
+          text: "37,500 units a call. Start 30,000, order record 6,000, reply 1,500. After 20 minutes the saved start is gone, so each call saves it again."
+        - when: { cut: nothing, lifetime: minutes5, clock: before }
+          right: false
+          text: "37,500 units a call. Start 30,000, order record 6,000, reply 1,500. The time before the start changes, so each call saves the start again. And after 20 minutes, the copy is gone anyway."
+        - when: { cut: nothing, lifetime: hour1, clock: before }
+          right: false
+          text: "55,500 units a call. Start 48,000, order record 6,000, reply 1,500. The time before the start changes, so each call saves the start again, for 2 times the price."
+        - when: { cut: skill, lifetime: "off" }
+          right: false
+          text: "25,500 units a call. Start 18,000, order record 6,000, reply 1,500. Without a cache, each call pays the full price for the start."
+        - when: { cut: skill, lifetime: hour1, clock: after }
+          right: false
+          text: "9,300 units a call. Start 1,800, order record 6,000, reply 1,500. After 20 minutes the saved start is there, and each call reads it."
+        - when: { cut: skill, lifetime: minutes5, clock: after }
+          right: false
+          text: "30,000 units a call. Start 22,500, order record 6,000, reply 1,500. After 20 minutes the saved start is gone, so each call saves it again."
+        - when: { cut: skill, lifetime: minutes5, clock: before }
+          right: false
+          text: "30,000 units a call. Start 22,500, order record 6,000, reply 1,500. The time before the start changes, so each call saves the start again. And after 20 minutes, the copy is gone anyway."
+        - when: { cut: skill, lifetime: hour1, clock: before }
+          right: false
+          text: "43,500 units a call. Start 36,000, order record 6,000, reply 1,500. The time before the start changes, so each call saves the start again, for 2 times the price."
+        - when: { cut: trim, lifetime: "off" }
+          right: false
+          text: "24,500 units a call. Start 21,000, order record 2,000, reply 1,500. Without a cache, each call pays the full price for the start."
+        - when: { cut: trim, lifetime: hour1, clock: after }
+          right: true
+          text: "5,600 units a call. Start 2,100, order record 2,000, reply 1,500. After 20 minutes the saved start is there, and each call reads it."
+        - when: { cut: trim, lifetime: minutes5, clock: after }
+          right: false
+          text: "29,750 units a call. Start 26,250, order record 2,000, reply 1,500. After 20 minutes the saved start is gone, so each call saves it again."
+        - when: { cut: trim, lifetime: minutes5, clock: before }
+          right: false
+          text: "29,750 units a call. Start 26,250, order record 2,000, reply 1,500. The time before the start changes, so each call saves the start again. And after 20 minutes, the copy is gone anyway."
+        - when: { cut: trim, lifetime: hour1, clock: before }
+          right: false
+          text: "45,500 units a call. Start 42,000, order record 2,000, reply 1,500. The time before the start changes, so each call saves the start again, for 2 times the price."
+        - when: { cut: shorter, lifetime: "off" }
+          right: false
+          text: "30,750 units a call. Start 24,000, order record 6,000, reply 750. Without a cache, each call pays the full price for the start."
+        - when: { cut: shorter, lifetime: hour1, clock: after }
+          right: false
+          text: "9,150 units a call. Start 2,400, order record 6,000, reply 750. After 20 minutes the saved start is there, and each call reads it."
+        - when: { cut: shorter, lifetime: minutes5, clock: after }
+          right: false
+          text: "36,750 units a call. Start 30,000, order record 6,000, reply 750. After 20 minutes the saved start is gone, so each call saves it again."
+        - when: { cut: shorter, lifetime: minutes5, clock: before }
+          right: false
+          text: "36,750 units a call. Start 30,000, order record 6,000, reply 750. The time before the start changes, so each call saves the start again. And after 20 minutes, the copy is gone anyway."
+        - when: { cut: shorter, lifetime: hour1, clock: before }
+          right: false
+          text: "54,750 units a call. Start 48,000, order record 6,000, reply 750. The time before the start changes, so each call saves the start again, for 2 times the price."
+    - id: answers
+      title: "Answers to 200 test questions"
+      outcomes:
+        - when: { cut: nothing }
+          right: true
+          text: "187 of 200 are right."
+        - when: { cut: skill }
+          right: true
+          text: "187 of 200 are right. Claude opens the skill for the few questions that need it."
+        - when: { cut: trim }
+          right: true
+          text: "189 of 200 are right. Claude needed none of the deleted text."
+        - when: { cut: shorter }
+          right: false
+          text: "171 of 200 are right. The short replies leave out steps that customers need."
+  results:
+    - when: { cut: [nothing, skill, trim], lifetime: "off" }
+      line: "1 of 3 right: the answers."
+      why: "In both shops, the start costs more than the order record and the reply together."
+    - when:
+        {
+          cut: [nothing, skill, trim],
+          lifetime: [minutes5, hour1],
+          clock: before,
+        }
+      line: "1 of 3 right: the answers."
+      why: "You pay for a cache, but no call ever reads from it. The start now costs more than without one."
+    - when: { cut: [nothing, skill], lifetime: minutes5, clock: after }
+      line: "1 of 3 right: the answers."
+      why: "In the busy shop, the start is cheap, but another part isn't. In the quiet shop, no call ever reads from the cache."
+    - when: { cut: [nothing, skill], lifetime: hour1, clock: after }
+      line: "1 of 3 right: the answers."
+      why: "The start is cheap in both shops. Compare the three numbers: which part costs the most now?"
+    - when: { cut: trim, lifetime: minutes5, clock: after }
+      line: "2 of 3 right. The quiet shop pays too much."
+      why: "The same setup costs about 5 times as much there, because more time passes between two calls."
+    - when: { cut: shorter }
+      line: "0 of 3 right."
+      why: "Half the reply saves just 750 units a call, and the answers get worse. Look for a bigger number in each shop."
+    - when: { cut: trim, lifetime: hour1, clock: after }
+      line: "3 of 3 right. Both shops pay 5,600 units a call."
+      why: "The order record is new in each call, so each token of it costs 10 times as much as a token read from the cache. Cutting 4,000 of them saves 4,000 units. Moving 6,000 tokens of the handbook saves just 600."
+      note: "The busy shop now pays $224 a day, not $1,200 as in the first setup. Work that nobody waits for, such as a report at night, costs half as much in a batch."

@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -14,34 +14,34 @@ entries: []
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
   # cache hit rate
-  #cut-what-costs-most# - id: ccarp-word-cache-hit-rate
-  #cut-what-costs-most#   word: "cache hit rate"
-  #cut-what-costs-most#   plain_sentence: "The share of the input that was read from the cache."
-  #cut-what-costs-most#   lesson_id: ccarp-cut-what-costs-most
-  #cut-what-costs-most#   lesson_title: "Cut the part you pay for most"
-  #cut-what-costs-most#   beat_id: beat_3_fix_block_order
-  #cut-what-costs-most#   step_number: 3
-  #cut-what-costs-most#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  - id: ccarp-word-cache-hit-rate
+    word: "cache hit rate"
+    plain_sentence: "The share of the input that was read from the cache."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_3_fix_block_order
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
   # cache lifetime (TTL)
-  #cut-what-costs-most# - id: ccarp-word-cache-lifetime
-  #cut-what-costs-most#   word: "cache lifetime (TTL)"
-  #cut-what-costs-most#   plain_sentence: "How long a saved start stays in the cache: 5 minutes or 1 hour."
-  #cut-what-costs-most#   lesson_id: ccarp-cut-what-costs-most
-  #cut-what-costs-most#   lesson_title: "Cut the part you pay for most"
-  #cut-what-costs-most#   beat_id: beat_2_match_call_frequency
-  #cut-what-costs-most#   step_number: 2
-  #cut-what-costs-most#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  - id: ccarp-word-cache-lifetime
+    word: "cache lifetime (TTL)"
+    plain_sentence: "How long a saved start stays in the cache: 5 minutes or 1 hour."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_2_match_call_frequency
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
   # call volume
-  #cut-what-costs-most# - id: ccarp-word-call-volume
-  #cut-what-costs-most#   word: "call volume"
-  #cut-what-costs-most#   plain_sentence: "How many calls you make in a day."
-  #cut-what-costs-most#   lesson_id: ccarp-cut-what-costs-most
-  #cut-what-costs-most#   lesson_title: "Cut the part you pay for most"
-  #cut-what-costs-most#   beat_id: beat_4_cut_that_pays
-  #cut-what-costs-most#   step_number: 4
-  #cut-what-costs-most#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+  - id: ccarp-word-call-volume
+    word: "call volume"
+    plain_sentence: "How many calls you make in a day."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_4_cut_that_pays
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
   # compaction
   #keep-a-long-run-sharp# - id: ccarp-word-compaction
@@ -104,14 +104,14 @@ entries: []
   #fix-what-fails#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
   # token budget
-  #cut-what-costs-most# - id: ccarp-word-token-budget
-  #cut-what-costs-most#   word: "token budget"
-  #cut-what-costs-most#   plain_sentence: "The number of tokens you allow for one request."
-  #cut-what-costs-most#   lesson_id: ccarp-cut-what-costs-most
-  #cut-what-costs-most#   lesson_title: "Cut the part you pay for most"
-  #cut-what-costs-most#   beat_id: beat_1_what_fills_the_bill
-  #cut-what-costs-most#   step_number: 1
-  #cut-what-costs-most#   doc_url: https://platform.claude.com/docs/en/build-with-claude/token-counting
+  - id: ccarp-word-token-budget
+    word: "token budget"
+    plain_sentence: "The number of tokens you allow for one request."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_1_what_fills_the_bill
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/token-counting
 
   # underspecification
   #fix-what-fails# - id: ccarp-word-underspecification

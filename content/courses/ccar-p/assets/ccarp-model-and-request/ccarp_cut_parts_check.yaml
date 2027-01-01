@@ -1,0 +1,70 @@
+asset_id: ccarp_cut_parts_check
+lesson_id: ccarp-cut-what-costs-most
+widget_kind: concept_check
+title: "A hotel's assistant at message 10"
+check_id: chk_ccarp_cut_parts
+check_kind: single_choice
+covers_beat_id: beat_1_what_fills_the_bill
+task_statement_ids:
+  - ccarp-context-composition-and-token-economics
+  - ccarp-cost-and-latency-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  The token counts are example data. Message 10 needs 5,000 + 9,000 + 11,000 + 300 + 5,000 =
+  30,300 tokens. Without the tokens from the cache it would be 16,300, and without the room for
+  the output 25,300: both mistakes make it look as if it fits. Bill in units, where one unit is
+  the price of one normal input token: cache reads 14,000 x 0.1 = 1,400, new input 11,300 x 1 =
+  11,300, thinking 3,000 x 5 = 15,000, reply 500 x 5 = 2,500. The room of 5,000 is a limit, and
+  only the 3,500 tokens that Claude wrote are billed. Before the learner answers, ask which rows
+  belong in the sum, and don't say that tokens from the cache count. Cutting the 1,000 tokens of
+  old rules gives 29,300.
+prompt_markdown: >
+  Each request of this assistant has a token budget of 30,000, with the room for the output. The
+  tools and the system prompt come from the cache, at 0.1 times the input price. The old messages
+  don't. What is true for message 10?
+code_language: text
+code_snippet: |
+  Tokens                         Message 1   Message 10
+  Tools                              5,000        5,000
+  System prompt                      9,000        9,000
+  Old messages, tool results             0       11,000
+  New message                          300          300
+  Room for the output                5,000        5,000
+
+  In the system prompt: 1,000 tokens of rules
+  for a booking system that the hotel no longer has.
+  Output of message 10: 3,000 thinking, 500 reply.
+options:
+  - option_id: opt_c4x8m2vt
+    label: "It's over the budget, and the old messages are the biggest line of the bill."
+  - option_id: opt_r9h3w6kz
+    label: "It's within the budget, and the thinking is the biggest line of the bill."
+  - option_id: opt_p7d5n1qs
+    label: "It's over the budget, and the thinking is the biggest line of the bill."
+  - option_id: opt_y2g6b8jf
+    label: "It's within the budget, and the old messages are the biggest line of the bill."
+server_only:
+  correct_option_ids:
+    - opt_p7d5n1qs
+  per_option_rationales:
+    opt_c4x8m2vt: "It is over the budget: all parts together are 30,300 tokens. But the old messages cost 11,000 × 1 = 11,000, and the thinking costs 3,000 × 5 = 15,000."
+    opt_r9h3w6kz: "The thinking is the biggest line. But the request is over the budget. Tokens from the cache count too, and so does the room for the output: 5,000 + 9,000 + 11,000 + 300 + 5,000 = 30,300."
+    opt_p7d5n1qs: "All parts count, also those from the cache: 30,300 tokens. The thinking costs 3,000 × 5 = 15,000. That's more than the old messages (11,000), the reply (2,500) and the cache reads (1,400)."
+    opt_y2g6b8jf: "Tokens from the cache count too, and so does the room for the output, so the sum is 30,300. And the old messages cost 11,000, less than the thinking with 3,000 × 5 = 15,000."
+  explanation_summary: >
+    What fills a request and what fills the bill can be two different parts. The old messages grew
+    the most since message 1. But the first cut is the old rules in the system prompt: without
+    those 1,000 tokens, message 10 has 29,300 and fits, and no guest gets a worse answer.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/context-windows#how-the-context-window-works"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#pricing"
+      scope_constraint: standard

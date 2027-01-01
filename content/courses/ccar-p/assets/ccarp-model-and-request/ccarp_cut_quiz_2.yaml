@@ -1,0 +1,55 @@
+asset_id: ccarp_cut_quiz_2
+lesson_id: ccarp-cut-what-costs-most
+widget_kind: concept_check
+title: "Quiz 2: Points in a tutoring chat"
+check_id: chk_ccarp_cut_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_fix_block_order
+task_statement_ids:
+  - ccarp-cache-breakpoints-and-reusable-packaging
+  - ccarp-cost-and-latency-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the points line changes with each message and stands before the old messages.
+  The students answer within a minute, so the lifetime is not the problem. The 6,000 tokens read
+  are the tools.
+prompt_markdown: >-
+  Students write in long chats on a tutoring site, and each answer comes within a minute. The
+  system prompt ends with the line `Points so far: 40`, and the number changes with each message.
+  One mark stands after the tools and one after the old messages. For a typical request, `usage`
+  shows 6,000 tokens read from the cache, 22,000 saved and 40 other input tokens. A cache read
+  costs a tenth of the input price. Which change makes the bill smaller?
+options:
+  - option_id: opt_p5xgfgs4
+    label: "Put the points line at the end of the newest message, after the last mark"
+  - option_id: opt_mssb3qwm
+    label: "Put the points line at the top of the system prompt, before the rules"
+  - option_id: opt_r5h3z4r8
+    label: "Keep the saved parts for 1 hour instead of 5 minutes, at both of the marks"
+  - option_id: opt_tfd288dt
+    label: "Set one more mark in the system prompt, right after the line with the points"
+server_only:
+  correct_option_ids:
+    - opt_p5xgfgs4
+  per_option_rationales:
+    opt_p5xgfgs4: "Then the system prompt and the old messages are the same each time. Claude reads them from the cache, and just the last few lines are new."
+    opt_mssb3qwm: "The line changes with each message, and even more text comes after it there. Everything after it is saved again each time."
+    opt_r5h3z4r8: "The next message comes within a minute, so 5 minutes are long enough. The saved text is there, but it doesn't match, because the points line has changed."
+    opt_tfd288dt: "A mark after the changing line saves a start that never comes again. The old messages after it are saved again too."
+  explanation_summary: >-
+    6,000 tokens read and 22,000 saved in each request: something in the middle changes. Claude
+    reuses a request only up to the first change, and in a chat all old messages come after the
+    system prompt.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/optimizing-for-cost-and-intelligence#what-breaks-the-cache"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#what-invalidates-the-cache"
+      scope_constraint: standard

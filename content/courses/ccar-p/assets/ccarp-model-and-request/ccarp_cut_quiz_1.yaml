@@ -1,0 +1,52 @@
+asset_id: ccarp_cut_quiz_1
+lesson_id: ccarp-cut-what-costs-most
+widget_kind: concept_check
+title: "Quiz 1: A table for a vet practice"
+check_id: chk_ccarp_cut_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_match_call_frequency
+task_statement_ids:
+  - ccarp-cache-breakpoints-and-reusable-packaging
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: 2 requests in 100 need the table. For 100 requests with 12,000 tokens: read
+  from the cache at a tenth, 120,000 tokens at the full price; on demand, 24,000 and a short
+  description in each request. The 15 minutes between requests make the 1-hour cache look right.
+prompt_markdown: >-
+  A vet practice answers pet owners with Claude. The assistant has a table of vaccinations with
+  12,000 tokens, and the table changes once a year. A request comes every 15 minutes, and about 2
+  requests in 100 need the table. A cache read costs a tenth of the input price. Where should the
+  table go to keep the bill small?
+options:
+  - option_id: opt_khvjqk38
+    label: "At the start of each request, in a cache with a lifetime of 5 minutes"
+  - option_id: opt_rz4r8k4s
+    label: "In a skill with a short description, opened when Claude needs it"
+  - option_id: opt_42zrgnrz
+    label: "At the end of each new message, at the normal price without a cache"
+  - option_id: opt_nmzy9h2z
+    label: "At the start of each request, in a cache with a lifetime of 1 hour"
+server_only:
+  correct_option_ids:
+    - opt_rz4r8k4s
+  per_option_rationales:
+    opt_khvjqk38: "After 15 minutes, this copy is gone. So each request would save the table again, for 1.25 times the normal price, and 98 of 100 don't need it."
+    opt_rz4r8k4s: "Only 2 requests in 100 pay for the 12,000 tokens. The others just carry the short description."
+    opt_42zrgnrz: "Each request would pay the full price for 12,000 tokens, and 98 of 100 don't need them."
+    opt_nmzy9h2z: "The copy would be there after 15 minutes. But all 100 requests would read it, at a tenth of the price. That costs as much as 10 full tables, and only 2 requests need one."
+  explanation_summary: >-
+    First ask how many requests need the text. For a text that few requests need, even a cheap
+    read in every request costs more than loading it when it's needed.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/agent-skills-overview#how-skills-work"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#pricing"
+      scope_constraint: standard
