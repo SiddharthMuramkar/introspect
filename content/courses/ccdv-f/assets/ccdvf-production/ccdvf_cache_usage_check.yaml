@@ -1,0 +1,62 @@
+asset_id: ccdvf_cache_usage_check
+lesson_id: ccdvf-place-cache-marks
+widget_kind: concept_check
+title: "Quick check: Two Questions About One City"
+check_id: chk_ccdvf_cache_usage_check
+check_kind: single_choice
+covers_beat_id: beat_1_read_cache_usage
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. `input_tokens` counts just the tokens after the last mark, so 120 is the question
+  and not the whole input. The second request sent 120 + 0 + 9,000 = 9,120 tokens. Before they
+  answer, let the Learner say where the 9,000 tokens of the guide show up in each request. Don't say
+  that `input_tokens` leaves out the cached part.
+prompt_markdown: >-
+  A travel app sends the same city guide of 9,000 tokens with every question. The guide has a mark
+  at its end. Two people ask a question, one minute apart. The code shows `usage` of both replies.
+  A teammate says about the second one: "Just 120 input tokens? Then the guide wasn't sent." What
+  really happened in the second request?
+code_language: json
+code_snippet: |
+  {
+    "first_request": {
+      "input_tokens": 80,
+      "cache_creation_input_tokens": 9000,
+      "cache_read_input_tokens": 0
+    },
+    "second_request": {
+      "input_tokens": 120,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 9000
+    }
+  }
+options:
+  - option_id: opt_q7n4d8wk
+    label: "The guide was not sent, because Claude still had it from the first request"
+  - option_id: opt_b3x9f6tm
+    label: "The guide was sent, and Claude read it again at the normal price"
+  - option_id: opt_v5j2k8rz
+    label: "The guide was sent, and Claude reused its reading at the low price"
+  - option_id: opt_c8h6p3ys
+    label: "The guide was sent, and Claude saved it a second time at the higher price"
+server_only:
+  correct_option_ids:
+    - opt_v5j2k8rz
+  per_option_rationales:
+    opt_q7n4d8wk: "Your code sends the whole text in every request. The cache saves reading work, but it doesn't send anything for you. The 9,000 tokens are there, under `cache_read_input_tokens`."
+    opt_b3x9f6tm: "Then the 9,000 tokens would be in `input_tokens`. That number is 120: just the question after the mark."
+    opt_v5j2k8rz: "`cache_read_input_tokens` is 9,000, so the guide came from the cache. `input_tokens` counts just the text after the last mark: the question."
+    opt_c8h6p3ys: "Then `cache_creation_input_tokens` would be 9,000 again. It's 0 in the second request, so nothing new was saved."
+  explanation_summary: >
+    `input_tokens` isn't everything that you sent. It counts just the text after the last mark. Add
+    all three numbers to get the whole input: 120 + 0 + 9,000 = 9,120 tokens. Most of it cost a
+    tenth of the normal price or less.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#tracking-cache-performance"
+      scope_constraint: standard

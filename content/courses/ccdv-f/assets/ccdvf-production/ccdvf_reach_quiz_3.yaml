@@ -1,0 +1,46 @@
+asset_id: ccdvf_reach_quiz_3
+lesson_id: ccdvf-what-reaches-claude
+widget_kind: concept_check
+title: "Quiz 3: A Progress Page for the Weather Station"
+check_id: chk_ccdvf_reach_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_change_to_ci
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/github-actions"
+    scope_constraint: standard
+tutor_notes: >-
+  The reader of the output decides. Ask when the page needs its first piece of data: during the run or after it. Both JSON formats are easy to read for a program, so that alone doesn't decide.
+prompt_markdown: >-
+  A weather station has a CI job. In it, `claude -p` repairs the code that reads 30 sensors, and this takes about 25 minutes. The team wants a small web page that shows each step while Claude is still working. Which output should the page read?
+options:
+  - option_id: opt_s3v7k2hd
+    label: "`--output-format json`, because a web page can read its fields"
+  - option_id: opt_f9n4b6tx
+    label: "`--output-format text`, because people read the page"
+  - option_id: opt_w2j8r5gm
+    label: "`--output-format json` with `--json-schema`, with one field for each step"
+  - option_id: opt_c7q3y9pz
+    label: "`--output-format stream-json`, because each line is its own JSON object"
+server_only:
+  correct_option_ids:
+    - opt_c7q3y9pz
+  per_option_rationales:
+    opt_s3v7k2hd: "A program can read this well, but it is one result at the end. The page would stay empty for 25 minutes."
+    opt_f9n4b6tx: "People look at the page, but a program has to fill it. This output prints Claude's answer, not each step on the way."
+    opt_w2j8r5gm: "A schema gives the final result a fixed shape. That result still comes when the work is done."
+    opt_c7q3y9pz: 'The page gets a new line for each thing that happens, so it can show the step at once. The final answer is in the line with `type: "result"`.'
+  explanation_summary: "Choose the output by who reads it, and when. `text` is for people, `json` is for a script that waits for the end, and `stream-json` is for a program that follows the work live."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/headless"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/github-actions"
+      scope_constraint: standard

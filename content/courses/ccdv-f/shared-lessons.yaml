@@ -461,5 +461,37 @@ shared_lessons:
         leave_out: true
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
+  - lesson_id: topic-4-3-lesson-1
+    topic_id: ccdvf-production
+    display_order: 2
+    skills:
+      - ccdvf-messages-api-mechanics
+    sentences:
+      # True here too: the v1.1 guide also says "deterministic".
+      - step: beat_1_sla_workload_matching
+        home_says: "(the exam says *deterministic*: same result every time)"
+        stays: true
+  - lesson_id: topic-3-4-lesson-1
+    topic_id: ccdvf-production
+    display_order: 3
+    skills:
+      - ccdvf-configuration-and-sdlc-integration
+      - ccdvf-claude-code-operation
+      - ccdvf-application-boundary-and-surface-behavior
+    sentences:
+      # The v1.1 guide names headless use and CI integration, never `-p`.
+      - step: beat_1_headless_print_mode
+        home_says: "The exam guide uses `-p` to stop a job from hanging while it waits for input."
+        this_exam_says: "With `-p`, a job can't hang while it waits for input."
+      - step: beat_1_headless_print_mode
+        field: target_concept
+        home_says: "The exam guide's reason for `-p` is to prevent interactive input hangs."
+        this_exam_says: "Passing `-p` prevents interactive input hangs in CI and scripts."
+      # True here too: the v1.1 guide also says "deterministic".
+      - step: beat_2_structured_json_schema
+        home_says: "(the exam says *deterministic*)"
+        stays: true
+      - fact: no_terminal_also_means_no_chat
+        this_exam_says: "Passing -p keeps a CI job from waiting for input on every runner, and today Claude Code also runs non-interactively by itself when its output does not go to a terminal."
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)

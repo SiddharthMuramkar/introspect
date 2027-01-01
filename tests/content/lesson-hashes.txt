@@ -6,6 +6,9 @@ e48beaa4bf6ad0746ac9fdf258cecb5766bada57968b99ea5e332a1b66ad91c5  content/course
 c8ab41b4ba6072b723b684c70ad48020525dd73db790e19677461880e26f5763  content/courses/ccdv-f/lessons/ccdvf-claude-code/ccdvf-where-claude-code-runs.yaml
 68ed53ef255678da2e5fe8ab61d608f8a77a99d748b9372353a7338851b8f557  content/courses/ccdv-f/lessons/ccdvf-documents-and-long-chats/ccdvf-answer-from-documents.yaml
 e406d0c24d27ce6a5435f8e1faaf51ceb679d41a40313ddd3ffea67a2d636be8  content/courses/ccdv-f/lessons/ccdvf-documents-and-long-chats/ccdvf-clean-up-a-long-chat.yaml
+113ed8d712a153749d1fd8e41d7d49f93a92d235cbbfb2f3f5c8b3e5fc7176a0  content/courses/ccdv-f/lessons/ccdvf-production/ccdvf-pin-versions.yaml
+48327b11eab8511807b65095bf12ad9fe4915d6167297b408cb476876ee023d9  content/courses/ccdv-f/lessons/ccdvf-production/ccdvf-place-cache-marks.yaml
+e6af788a74d961702e09b2dd4c4e2cd8d6437ce9df9dbb63c855e86935783b9a  content/courses/ccdv-f/lessons/ccdvf-production/ccdvf-what-reaches-claude.yaml
 d773a851dd5915c15d0ac54d84c70dedb0d3d4d17d6ee2ff23e1ce37581ec197  content/courses/ccdv-f/lessons/ccdvf-prompts-and-data/ccdvf-check-before-you-save.yaml
 0c6122e9f4ca135c0f9877ad16feb124c16179507f40c96e1250f9fd2b3b8a7a  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-build-a-request.yaml
 3a6c6385fd06a6b3b5c8679ab4e5e96a80dfe8a185a1281ec7a1284a45a1a27e  content/courses/ccdv-f/lessons/ccdvf-requests/ccdvf-handle-api-errors.yaml

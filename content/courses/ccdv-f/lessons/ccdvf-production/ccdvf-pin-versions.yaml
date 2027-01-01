@@ -1,0 +1,261 @@
+lesson_id: ccdvf-pin-versions
+topic_id: ccdvf-production
+title: "Pin Versions: Exact Model IDs, Numbered Prompts, Plugin Dependency Ranges and a Safe Model Upgrade"
+learner_title: "Keep updates from surprising your live app"
+slug: ccdvf-pin-versions
+display_order: 5
+is_lab: false
+learning_goal: >
+  Name the exact version of each model, prompt and plugin that your live app uses, and move to a
+  new one only after it passes your saved cases.
+summary: >
+  Which model names can move and which stay fixed, how to number prompts and go back to an
+  earlier one, how to limit the versions of a plugin that you depend on, and how to test a new
+  model so that no problem stays hidden.
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-f-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-agent-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-dependencies"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_pin_model_names
+  - ccdvf_pin_prompt_walkthrough
+  - ccdvf_pin_plugin_bug
+  - ccdvf_pin_upgrade_lab
+
+quiz_asset_ids:
+  - ccdvf_pin_quiz_1
+  - ccdvf_pin_quiz_2
+  - ccdvf_pin_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_exact_model
+    title: "Exact Model IDs, Aliases and Which Setting Wins"
+    target_concept: >
+      Model version pinning means naming one exact model ID. From the Claude 4.6 generation on,
+      an ID without a date is already one fixed snapshot. Before that, the exact ID ends in a
+      date, and the short form without the date is an alias. The Claude Code aliases `opus`,
+      `sonnet` and `haiku` point to newer models after an update of Claude Code. For one session,
+      `--model` beats `ANTHROPIC_MODEL`, and both beat the `model` key in the settings files. A
+      pinned model can still show small differences, because the servers around it change, and
+      requests fail once it retires.
+    exam_traps:
+      - "Treating every model ID without a date as a name that moves"
+      - "Pinning a model in the settings file while a flag or a variable names an alias"
+      - "Treating a pinned model as safe forever, although every model retires"
+    check_goal: >
+      Learner finds the name that wins in three places, and picks the place where that name is an
+      alias.
+    asset_ids:
+      - ccdvf_pin_model_names
+    pinned_source_refs:
+      - "platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
+      - "platform/model-ids-and-versions#before-the-46-generation"
+      - "platform/model-ids-and-versions#model-weights-versus-serving-infrastructure"
+      - "claude-code/model-config#model-aliases"
+    learner:
+      title: "Name the exact model"
+      explain: |
+        In Claude Code you can write `opus`, `sonnet` or `haiku`. Such a short name is an **alias**. After an update of Claude Code, it can point to a newer model.
+
+        **Model version pinning** stops that: your app names one exact model ID.
+
+        - From Claude 4.6 on, the exact ID has no date: `claude-sonnet-4-6`.
+        - Before 4.6, it ends in a date: `claude-haiku-4-5-20251001`. Without the date, `claude-haiku-4-5` is an alias too.
+
+        An exact ID stays on one model until Anthropic retires that model. Then requests to it fail.
+
+        Claude Code can find a model name in several places. The flag `--model` beats the variable `ANTHROPIC_MODEL`, and both beat the settings files.
+      try_it: "Read the three places. Then pick the place where Claude moves to a newer model."
+      opener: "Look at the three places. In each one, which model name does Claude really use?"
+      starters:
+        - "Why is an alias useful at all?"
+        - "What happens when a model retires?"
+        - "Can a pinned model still answer differently?"
+
+  - beat_id: beat_2_prompt_version
+    title: "Prompt Versioning and the Way Back"
+    target_concept: >
+      Prompt versioning means that each prompt has a number and the live app asks for one of them.
+      In a Messages API app, the prompt lives in the code and Git keeps its versions. In Managed
+      Agents, the system prompt is part of the agent: each change makes a new version, and the
+      old ones stay. An agent ID alone starts a session with the latest version, so pin it with
+      type, id and version. Test a new version on saved cases first. To go back, name the earlier
+      number again.
+    exam_traps:
+      - "Starting live sessions with the agent ID alone, so that each edit goes live at once"
+      - "Writing a new prompt under pressure while a good earlier version is there"
+      - "Expecting a copied agent to stay the same, although its ID also means its latest version"
+    check_goal: >
+      Learner decides how a ticket shop's app asks for its prompt, and what the shop does first when
+      a new version gives wrong replies.
+    asset_ids:
+      - ccdvf_pin_prompt_walkthrough
+    pinned_source_refs:
+      - "platform/managed-agents-sessions#creating-a-session"
+      - "claude-code/plugins-dependencies#declare-dependencies"
+      - "claude-code/plugins-dependencies#declare-a-dependency-with-a-version-constraint"
+    learner:
+      title: "Give each prompt a version"
+      explain: |
+        A small edit to a live system prompt can change every reply. With **prompt versioning**, each prompt has a number, and the app asks for one of them.
+
+        - **Messages API:** keep the prompt in your code. Git stores every version, and a deploy brings one of them live.
+        - **Managed Agents**, where Anthropic runs the agent: the prompt is part of the agent. Every change makes a new version, and the old ones stay.
+
+        With only the agent ID, a new chat gets the latest version. You can also name a number:
+
+        ```json
+        "agent": { "type": "agent", "id": "agent_123", "version": 3 }
+        ```
+
+        Run your saved cases on a new version before customers get it.
+      try_it: "Make two decisions for a ticket shop. Read what happens after each one."
+      opener: "Imagine a colleague edits your live prompt on a Friday evening. Who finds out first, you or your customers?"
+      starters:
+        - "Where do I keep prompts in a Laravel app?"
+        - "What else is part of an agent version?"
+        - "How do I test a new prompt version?"
+
+  - beat_id: beat_3_pin_plugins
+    title: "Plugin Dependencies and Version Ranges"
+    target_concept: >
+      A plugin dependency is a plugin that another plugin needs, listed under `dependencies` in
+      `plugin.json`. A bare name accepts any new release, even one that renames a tool. A range
+      such as `~2.1.0` keeps 2.1 versions, and `^2.1.0` keeps versions that start with 2. Claude
+      Code installs a missing dependency together with the plugin that needs it. A range is
+      matched against the release tags in the dependency's Git repository. npm packages that a
+      plugin's own code needs are a separate topic.
+    exam_traps:
+      - "Listing a dependency by name alone and expecting it to stay on the tested version"
+      - "Thinking that `^` lets in a version with a new first number"
+      - "Blaming a missing install, although Claude Code installs dependencies itself"
+    check_goal: >
+      Learner finds the line in a `plugin.json` that let in a release with a new first number.
+    asset_ids:
+      - ccdvf_pin_plugin_bug
+    pinned_source_refs:
+      - "platform/managed-agents-sessions#creating-a-session"
+      - "claude-code/plugins-dependencies#declare-dependencies"
+      - "claude-code/plugins-dependencies#declare-a-dependency-with-a-version-constraint"
+    learner:
+      title: "Pin the plugins you build on"
+      explain: |
+        A Claude Code plugin can use a tool from another plugin. This is a **plugin dependency**: a plugin that needs another plugin. The file `plugin.json` lists what it needs.
+
+        A version has three numbers, such as 2.1.4. By custom, the first number goes up when a release can break the code of others. In the list, you can say which versions you accept:
+
+        - `~2.1.0`: every 2.1 version from 2.1.0 on. Small fixes still arrive.
+        - `^2.1.0`: every version from 2.1.0 on that starts with 2.
+
+        Both keep a new first number out until you have tested it and changed the list.
+
+        When somebody installs your plugin, Claude Code also installs the plugins that it needs.
+      try_it: "Read the file, then find the line that let the new version in."
+      opener: "Read the list in the file. For each line, which new versions would it accept?"
+      starters:
+        - "What is the difference between ~ and ^?"
+        - "How do I move to a new version on purpose?"
+        - "What if two plugins need the same plugin?"
+
+  - beat_id: beat_4_safe_model_move
+    title: "Release Planning for a Model Upgrade"
+    target_concept: >
+      Release planning means: test first, then move, and keep the way back. A new model can refuse
+      settings that the old one accepted, so changing only the ID can cause HTTP 400 errors: work
+      through the migration guide. Run the same saved cases on both models. A higher overall
+      average can hide a small group that got worse, and one run can hide a case that passes only
+      sometimes. The same text counts about 30% more tokens on Claude 4.7 and later than on
+      earlier models, so count again and check `max_tokens`. Before the learner has run the lab,
+      never name the settings that find every problem.
+    exam_traps:
+      - "Changing only the model ID and expecting every request to work"
+      - "Moving because the overall average went up"
+      - "Trusting one run of a case that passes only sometimes"
+      - "Removing the old model ID on the day of the move"
+    check_goal: >
+      Learner tries ways to test a model upgrade until the test runs and shows every problem.
+    asset_ids:
+      - ccdvf_pin_upgrade_lab
+    pinned_source_refs:
+      - "platform/optimizing-for-cost-and-intelligence#upgrade-the-model"
+      - "platform/model-deprecations#migrating-to-replacements"
+    learner:
+      title: "Move to a new model safely"
+      explain: |
+        Every model retires one day, so plan the move. **Release planning** means: test first, then move, and keep the way back.
+
+        - Anthropic writes a **migration guide** for each new model. It lists what changed since the older ones.
+        - Run the same saved cases on the old and the new model, and compare the results.
+        - Keep the old model ID ready. If customers get bad replies after the move, change back.
+
+        Count your tokens again too. The same text can count about 30% more tokens on a newer model. Then a reply reaches `max_tokens` sooner and can stop in the middle.
+      try_it: "Guess how many of the four rows will be OK, and click **Run**. Then change one setting and run again."
+      opener: "Read the four rows first. Which problem would be the easiest one to miss in a test?"
+      starters:
+        - "What does a migration guide tell me?"
+        - "How long should I keep the old model ID?"
+        - "Why can the same text count more tokens?"
+
+checked_facts:
+  - id: model_id_without_date_is_fixed
+    wrong_belief: "A model ID without a date, such as claude-sonnet-4-6, moves to a newer model by itself, so only an ID with a date is pinned."
+    fact: "From the Claude 4.6 generation on, a model ID without a date is one fixed snapshot, while the short names of Claude 4.5 models, such as claude-haiku-4-5, and the Claude Code aliases opus, sonnet and haiku can move, and even a fixed ID can show small differences in behavior because the servers around the model change."
+    sources:
+      - "platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
+      - "platform/model-ids-and-versions#before-the-46-generation"
+      - "platform/model-ids-and-versions#model-weights-versus-serving-infrastructure"
+      - "claude-code/model-config#model-aliases"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
+    steps:
+      - beat_1_exact_model
+  - id: name_alone_takes_any_new_version
+    wrong_belief: "An agent ID or a plugin name alone stays on the version that the team tested."
+    fact: "A Managed Agents session that gets only an agent ID starts with the latest version of that agent, and a plugin dependency without a version range accepts any new release, so pin the agent with its type, id and version, and give the dependency a range such as ~2.1.0."
+    sources:
+      - "platform/managed-agents-sessions#creating-a-session"
+      - "claude-code/plugins-dependencies#declare-dependencies"
+      - "claude-code/plugins-dependencies#declare-a-dependency-with-a-version-constraint"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/sessions#creating-a-session"
+    steps:
+      - beat_2_prompt_version
+      - beat_3_pin_plugins
+  - id: new_model_id_alone_can_fail
+    wrong_belief: "A move to a new model needs only a new model ID, and the same text always counts the same number of tokens."
+    fact: "Changing only the model ID can cause errors, so work through the migration guide of the new model and test it well before the old one retires, and count tokens again, because the same text counts about 30% more tokens on Claude 4.7 and later models than on earlier ones."
+    sources:
+      - "platform/optimizing-for-cost-and-intelligence#upgrade-the-model"
+      - "platform/model-deprecations#migrating-to-replacements"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#upgrade-the-model"
+    steps:
+      - beat_4_safe_model_move
