@@ -1,0 +1,129 @@
+asset_id: ccarp_pays_ceiling_walkthrough
+lesson_id: ccarp-pay-for-what-helps
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Locked out at midnight"
+subtitle: "Three decisions for a locksmith company. All numbers are made-up examples."
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: an agreement for each customer is checked with the slowest case, so the agent is out
+  although it is usually fast enough and makes the fewest mistakes. Decision 2: "at most" is a
+  ceiling, "ideally" is a wish. Decision 3: one call is ($200 + 400 × $3) ÷ 2,000 = $0.70, three calls
+  are ($600 + 120 × $3) ÷ 2,000 = $0.48. Dividing Claude's bill by the right prices alone is the rule
+  for a model whose failed jobs are thrown away. Here, staff finish them. Let the Learner choose
+  before you explain any of this.
+stages:
+  - stage_id: stage_cross_out
+    beat_id: beat_2_ceiling_or_wish
+    title: "Decision 1: Which design is out?"
+    prompt_markdown: >
+      You're locked out. You send a locksmith a photo of the lock, and Claude works out the price. The
+      company's agreement says: each customer gets a price within 20 seconds. The team tried three
+      designs with the same 1,000 photos. **One call:** usually 4 seconds, at worst 7, and 80% of the
+      prices are right. **Three calls in a row:** usually 9, at worst 15, and 94% are right. **One
+      agent:** usually 14, at worst 48, and 98% are right. What do you cross out?
+    context_note: "If a call failed, the program tried again. That time is included."
+    choices:
+      - choice_id: nothing_out
+        label: "Nothing yet, because all three usually take less than 20 seconds"
+        consequence_markdown: >
+          On a cold night, a customer waits 48 seconds. The agreement is broken, because it says *each*
+          customer, not most of them. **Still on the list: one call and three calls.**
+        tradeoff_note: "The usual wait tells you how it feels on a good day. A ceiling must hold on a bad one."
+        risk_level: high
+        next_stage_id: stage_ideally
+      - choice_id: agent_out
+        label: "The agent, because one of its prices took 48 seconds"
+        consequence_markdown: >
+          It made the fewest mistakes, and it's out anyway. The other two stay below 20 seconds, even
+          when a call fails and runs again. **Still on the list: one call and three calls.**
+        tradeoff_note: "The company gives up the best prices, because a late one breaks the agreement."
+        risk_level: low
+        next_stage_id: stage_ideally
+      - choice_id: one_call_out
+        label: "One call, because it gets 200 of the 1,000 prices wrong"
+        consequence_markdown: >
+          Those mistakes cost money, and you'll count them in Decision 3. But no ceiling says how many
+          prices must be right. The ceiling is 20 seconds, and one call keeps it. The agent doesn't.
+          **Still on the list: one call and three calls.**
+        tradeoff_note: "A weak point makes a design worse. Only a broken ceiling removes it."
+        risk_level: medium
+        next_stage_id: stage_ideally
+
+  - stage_id: stage_ideally
+    beat_id: beat_2_ceiling_or_wish
+    title: "Decision 2: What does the boss want?"
+    prompt_markdown: >
+      Each month, 2,000 customers send a photo. Claude's bill is $200 with one call and $600 with three
+      calls. The boss writes: "We can spend $900 a month on Claude at most. Ideally, we stay under
+      $500." What do you do with the $500?
+    choices:
+      - choice_id: weigh_wish
+        label: "Keep both, although three calls cost $100 more than the boss would like"
+        consequence_markdown: >
+          "At most" is a ceiling, and both designs keep it. "Ideally" is a wish. So the $100 is a point
+          against the three calls, and they have to be worth it. Are they? **Still on the list: one call
+          and three calls.**
+        tradeoff_note: "You may go over a wish if you can say what the company gets for it."
+        risk_level: low
+        next_stage_id: stage_cost_per_case
+      - choice_id: five_hundred_ceiling
+        label: "Cross out the three calls, because $600 is more than $500"
+        consequence_markdown: >
+          Now the company is left with 400 wrong prices a month, and nobody asked for that. The boss did
+          set a limit, but it's $900. **Still on the list: one call and three calls.**
+        tradeoff_note: "If you treat each wish as a ceiling, you soon have no design left."
+        risk_level: high
+        next_stage_id: stage_cost_per_case
+      - choice_id: ignore_wish
+        label: "Forget the $500, because both designs cost less than $900"
+        consequence_markdown: >
+          Both designs stay, and that's right. But the boss told you something, and your plan doesn't
+          answer it. Sooner or later, you'll hear: "And why is it $600?" **Still on the list: one call
+          and three calls.**
+        tradeoff_note: "A wish removes nothing, but it still counts when you compare."
+        risk_level: medium
+        next_stage_id: stage_cost_per_case
+
+  - stage_id: stage_cost_per_case
+    beat_id: beat_2_ceiling_or_wish
+    title: "Decision 3: What does one finished case cost?"
+    prompt_markdown: >
+      Staff correct each wrong price on the phone, so all 2,000 cases get finished. One correction takes
+      6 minutes and costs $3. **One call:** Claude's bill is $200, and 400 prices are wrong. **Three
+      calls:** the bill is $600, and 120 prices are wrong. What does one finished case cost?
+    choices:
+      - choice_id: bill_only
+        label: "10 cents with one call, and 30 cents with three calls"
+        consequence_markdown: >
+          That's Claude's bill ÷ 2,000. But with one call, staff correct 400 prices for $3 each. That's
+          $1,200 a month, six times Claude's bill, and it isn't in your number.
+        tradeoff_note: "The cheapest calls can hide the most expensive work."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: bill_by_right_prices
+        label: "12.5 cents with one call, and 32 cents with three calls"
+        consequence_markdown: >
+          You divided Claude's bill by the right prices. That works if the wrong ones are thrown away.
+          Here, staff finish them, so divide by all 2,000 cases, and add the staff time to the bill.
+        tradeoff_note: "Ask who finishes the failed cases. Their time is part of the cost."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: bill_and_staff
+        label: "70 cents with one call, and 48 cents with three calls"
+        consequence_markdown: >
+          One call: $200 + 400 × $3 = $1,400. Three calls: $600 + 120 × $3 = $960. Divide both by
+          2,000. The design with the bigger bill from Claude is the cheaper one for the company.
+        tradeoff_note: "Three calls cost $400 more for Claude and save $840 of staff time. Now you can answer the boss."
+        risk_level: low
+        next_stage_id: null

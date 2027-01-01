@@ -1,0 +1,61 @@
+asset_id: ccarp_pays_quiz_1
+lesson_id: ccarp-pay-for-what-helps
+widget_kind: concept_check
+title: "Quiz 1: A moving company in spring"
+check_id: chk_ccarp_pays_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_wish_to_number
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >
+  Two lines are real business numbers with a start and a target. Ask which one is about the problem
+  that the director has named: customers who were turned away.
+prompt_markdown: >-
+  A moving company writes an offer for each customer who asks. Last spring, its four office workers
+  couldn't write them all, and 400 customers were sent away. The director says: "An offer may cost what
+  it costs today. But next spring, I want an offer for everyone, and I can't hire anybody." Claude will help to
+  write the offers. Which goal belongs in the plan?
+options:
+  - option_id: opt_c8w3k5tz
+    label: "From 90% to 97% right prices in our test by March"
+  - option_id: opt_n4r7y2hb
+    label: "From $9 to $7 of cost for each offer by March"
+  - option_id: opt_x6j9d4vm
+    label: "Many more offers a day than last spring"
+  - option_id: opt_f3q5s8gp
+    label: "From 60 to 90 finished offers a day by March"
+server_only:
+  correct_option_ids:
+    - opt_f3q5s8gp
+  per_option_rationales:
+    opt_c8w3k5tz: >
+      This is a test score. Right prices matter, but an assistant with 97% can still be too slow to
+      write one more offer a day.
+    opt_n4r7y2hb: >
+      This is a real business number, with a start and a target. But it's the number for another goal. The
+      cost can fall to $7 while the office still writes 60 offers a day. Then customers are sent away
+      again, and the director was fine with $9.
+    opt_x6j9d4vm: >
+      This is the right thing to count, but "many more" isn't a number. In March, nobody can say if the
+      company got there.
+    opt_f3q5s8gp: >
+      The company lost customers because it couldn't write enough offers. This counts exactly that, with
+      a start, a target and a date.
+  explanation_summary: >
+    First find the goal that the business has named, here more offers with the same team. Then look for
+    the line that counts it with a start, a target and a date. A good number for another goal doesn't
+    help.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard

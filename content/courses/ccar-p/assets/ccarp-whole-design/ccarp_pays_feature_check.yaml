@@ -1,0 +1,67 @@
+asset_id: ccarp_pays_feature_check
+lesson_id: ccarp-pay-for-what-helps
+widget_kind: concept_check
+title: "Quick check: Four ideas for the elevator company"
+check_id: chk_ccarp_pays_feature_check
+check_kind: single_choice
+covers_beat_id: beat_4_drop_goalless_feature
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+tutor_notes: >
+  Job sheet: 4,000 × 3 = 12,000 minutes, or 200 hours. Part number: 300 × 15 = 4,500 minutes, or 75
+  hours. Complaints: 150 × 20 = 3,000 minutes, or 50 hours. Voice: no staff time, and no faster answer.
+  Help with one row at a time, and don't name the winner before the Learner answers.
+prompt_markdown: >-
+  The elevator company's assistant is live. The company has named two goals: less staff time, and an
+  answer to each customer within a minute. Answers take 40 seconds today, and none of the new ideas
+  changes that. Each idea takes two weeks to build. In the meeting, everybody loved the voice. Which
+  idea do you build first?
+code_language: markdown
+code_snippet: |
+  | Idea                | Cases a month | Saves staff, each | Costs a month |
+  | ------------------- | ------------- | ----------------- | ------------- |
+  | Warm voice          | 5,000         | no time           | $200          |
+  | Job sheet           | 4,000         | 3 minutes         | $150          |
+  | Part number         | 300           | 15 minutes        | $75           |
+  | Complaints          | 150           | 20 minutes        | $50           |
+options:
+  - option_id: opt_m5x9c2tk
+    label: "Read each answer aloud in a warm voice"
+  - option_id: opt_b8d3q6wn
+    label: "Fill in the technician's job sheet"
+  - option_id: opt_h2v7j4rf
+    label: "Find the part number in a photo"
+  - option_id: opt_z6s5g8py
+    label: "Draft the replies to complaints"
+server_only:
+  correct_option_ids:
+    - opt_b8d3q6wn
+  per_option_rationales:
+    opt_m5x9c2tk: >
+      It reaches the most customers, and everybody loved it. But it saves staff no time, and no answer
+      comes sooner. It serves neither goal, so it would come last even if it were free. If the company
+      wants friendlier answers, it has to name that goal and count it.
+    opt_b8d3q6wn: >
+      4,000 sheets × 3 minutes are 12,000 minutes, or 200 hours a month. Each sheet saves only a
+      little, but there are so many of them that no other idea comes close.
+    opt_h2v7j4rf: >
+      300 × 15 minutes are 75 hours a month. That's a good second idea. It saves a lot each time, but
+      it doesn't come up often enough to be the first.
+    opt_z6s5g8py: >
+      20 minutes is the biggest gain for one case. But with 150 complaints, that's 50 hours a month.
+      It's the third idea on the list.
+  explanation_summary: >
+    The gains are 200, 75, 50 and zero hours a month, so the order is: job sheet, part number,
+    complaints. The voice waits until the company names a goal for it. The idea with the most users,
+    the one with the biggest gain for each case and the cheapest one all lose.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
