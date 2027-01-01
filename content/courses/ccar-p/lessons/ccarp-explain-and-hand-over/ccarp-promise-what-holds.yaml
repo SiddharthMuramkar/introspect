@@ -38,6 +38,9 @@ core_source_refs:
     ref_value: "platform/service-tiers"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "anthropic-legal/commercial-terms"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/model-deprecations"
     scope_constraint: standard
   - ref_type: doc_slug

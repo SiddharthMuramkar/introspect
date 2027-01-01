@@ -12,6 +12,9 @@ source_refs:
     ref_value: "platform/service-tiers"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "anthropic-legal/commercial-terms"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/model-deprecations"
     scope_constraint: standard
 tutor_notes: >
@@ -19,8 +22,8 @@ tutor_notes: >
   Don't add the numbers for them. 0.1 percent plus 0.2 percent is 0.3 percent without service, so 99.7
   percent for both together, and a promise needs room below that. Both percentages are invented: the
   docs name no uptime number for normal Claude API requests, only best effort, and send customers who
-  need guaranteed capacity to sales. Priority Tier (99.5 percent was its target) is no longer sold.
-  Line 4.2 can't stand either, because models are retired.
+  need guaranteed capacity to sales. The commercial terms offer the services
+  "as is" and "as available". Priority Tier (99.5 percent was its target) is no longer sold. Line 4.2 can't stand either, because models are retired.
 prompt_markdown: >-
   A cinema wants a chat that answers questions about its films. Without the AI service, the chat can't
   answer. Last year, your own servers worked 99.9 percent of the time, and the AI service worked 99.8
