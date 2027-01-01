@@ -31,14 +31,14 @@ entries:
     step_number: 2
     doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
 
-  #show-how-sure-you-are# - id: ccdvp-word-confidence-signal
-  #show-how-sure-you-are#   word: "confidence signal"
-  #show-how-sure-you-are#   plain_sentence: "A sign of trust that your code can check."
-  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
-  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
-  #show-how-sure-you-are#   beat_id: beat_3_sign_to_check
-  #show-how-sure-you-are#   step_number: 3
-  #show-how-sure-you-are#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#advanced-techniques
+  - id: ccdvp-word-confidence-signal
+    word: "confidence signal"
+    plain_sentence: "A sign of trust that your code can check."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_3_sign_to_check
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#advanced-techniques
 
   - id: ccdvp-word-embedding
     word: "embedding"
@@ -49,14 +49,14 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings
 
-  #show-how-sure-you-are# - id: ccdvp-word-groundedness
-  #show-how-sure-you-are#   word: "groundedness"
-  #show-how-sure-you-are#   plain_sentence: "The share of claims with a passage behind them."
-  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
-  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
-  #show-how-sure-you-are#   beat_id: beat_4_score_apart
-  #show-how-sure-you-are#   step_number: 4
-  #show-how-sure-you-are#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents#evaluating-research-agents
+  - id: ccdvp-word-groundedness
+    word: "groundedness"
+    plain_sentence: "The share of claims with a passage behind them."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_4_score_apart
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents#evaluating-research-agents
 
   - id: ccdvp-word-hybrid-search
     word: "hybrid search"
@@ -121,14 +121,14 @@ entries:
     step_number: 3
     doc_url: https://www.anthropic.com/research/contextual-retrieval#further-boosting-performance-with-reranking
 
-  #show-how-sure-you-are# - id: ccdvp-word-retrieval-precision
-  #show-how-sure-you-are#   word: "retrieval precision"
-  #show-how-sure-you-are#   plain_sentence: "The share of found passages that were needed."
-  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
-  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
-  #show-how-sure-you-are#   beat_id: beat_4_score_apart
-  #show-how-sure-you-are#   step_number: 4
-  #show-how-sure-you-are#   doc_url: https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide
+  - id: ccdvp-word-retrieval-precision
+    word: "retrieval precision"
+    plain_sentence: "The share of found passages that were needed."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_4_score_apart
+    step_number: 4
+    doc_url: https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide
 
   - id: ccdvp-word-rollback
     word: "rollback"
@@ -139,14 +139,14 @@ entries:
     step_number: 4
     doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
 
-  #show-how-sure-you-are# - id: ccdvp-word-source-citation
-  #show-how-sure-you-are#   word: "source citation"
-  #show-how-sure-you-are#   plain_sentence: "Each claim points to the passage behind it."
-  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
-  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
-  #show-how-sure-you-are#   beat_id: beat_1_source_with_passage
-  #show-how-sure-you-are#   step_number: 1
-  #show-how-sure-you-are#   doc_url: https://platform.claude.com/docs/en/build-with-claude/search-results#how-it-works
+  - id: ccdvp-word-source-citation
+    word: "source citation"
+    plain_sentence: "Each claim points to the passage behind it."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_1_source_with_passage
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/search-results#how-it-works
 
   - id: ccdvp-word-tool-and-schema-versioning
     word: "tool and schema versioning"
@@ -157,14 +157,14 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#pin-mcp-tool-list
 
-  #show-how-sure-you-are# - id: ccdvp-word-uncertainty-declaration
-  #show-how-sure-you-are#   word: "uncertainty declaration"
-  #show-how-sure-you-are#   plain_sentence: "The app says what its documents don't answer."
-  #show-how-sure-you-are#   lesson_id: ccdvp-show-how-sure-you-are
-  #show-how-sure-you-are#   lesson_title: "Show how far an answer can be trusted"
-  #show-how-sure-you-are#   beat_id: beat_2_say_what_is_missing
-  #show-how-sure-you-are#   step_number: 2
-  #show-how-sure-you-are#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#basic-hallucination-minimization-strategies
+  - id: ccdvp-word-uncertainty-declaration
+    word: "uncertainty declaration"
+    plain_sentence: "The app says what its documents don't answer."
+    lesson_id: ccdvp-show-how-sure-you-are
+    lesson_title: "Show how far an answer can be trusted"
+    beat_id: beat_2_say_what_is_missing
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#basic-hallucination-minimization-strategies
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)

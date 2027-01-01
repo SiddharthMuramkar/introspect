@@ -1,0 +1,61 @@
+asset_id: ccdvp_trust_quiz_1
+lesson_id: ccdvp-show-how-sure-you-are
+widget_kind: concept_check
+title: "Quiz 1: A New Battery for a Camera"
+check_id: chk_ccdvp_trust_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_say_what_is_missing
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >-
+  Two facts decide: the search worked, and no passage is about her camera. Ask which of the
+  three cases this is: answered, not covered, or not searched. A real citation doesn't make a
+  passage fit.
+prompt_markdown: >-
+  A camera shop's website answers from the makers' manuals. A customer asks how to change the
+  battery of her Lumo 5. The search works and finds three passages. All three come from the
+  manual of the Lumo 4, and none of them mentions the Lumo 5. On the photos, the two cameras
+  look alike. What should the answer give her?
+options:
+  - option_id: opt_k4w8t2rn
+    label: "The steps for the Lumo 4, with a citation that leads to the passage"
+  - option_id: opt_z9f3m6qc
+    label: "A note that no passage covers the Lumo 5, and the address of the service desk"
+  - option_id: opt_p7x5b2hd
+    label: "A note that the search is down at the moment, and the advice to try again later"
+  - option_id: opt_g2v6j8ys
+    label: "The steps that most cameras share, with a warning that hers may differ"
+server_only:
+  correct_option_ids:
+    - opt_z9f3m6qc
+  per_option_rationales:
+    opt_k4w8t2rn: >-
+      The citation is real, but it leads to another camera. Nothing here says that the steps
+      are the same. She may open the wrong part and break it.
+    opt_z9f3m6qc: >-
+      The passages don't answer her question, and the answer says so. Now she knows what is
+      missing and who can help.
+    opt_p7x5b2hd: >-
+      The search worked. It only found nothing about her camera. If she tries again, she
+      gets the same three passages.
+    opt_g2v6j8ys: >-
+      No manual says this. It comes from Claude's general knowledge, and the warning doesn't
+      tell her which step is different.
+  explanation_summary: >-
+    Keep three cases apart: the documents answer the question, they don't cover it, or the
+    search failed. Here, the search worked, and no passage is about the Lumo 5. A passage
+    about something similar isn't an answer, even if its citation is real.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/search-results"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

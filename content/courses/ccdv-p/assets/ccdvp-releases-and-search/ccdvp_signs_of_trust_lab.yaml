@@ -1,0 +1,159 @@
+asset_id: ccdvp_signs_of_trust_lab
+lesson_id: ccdvp-show-how-sure-you-are
+widget_kind: what_if_lab
+title: "Which answers may go out?"
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/embeddings"
+    scope_constraint: standard
+tutor_notes: >
+  Two of the five answers are right and three are wrong. All numbers are invented. From top to bottom,
+  Claude's own percentages are 82, 96, 94, 93 and 95, and the search scores are 93, 95, 92, 71 and 81.
+  In the town's test of 200 checked answers, no line on Claude's percentage separated right from wrong.
+  For the search score, the test gave 78. The search score says how similar a passage is to the
+  question. Code sees only if a claim has a citation, not if the passage fits. Each sign catches a
+  mistake that the others miss. Ask what each sign can't see. Don't name the best settings before the
+  learner has run a few.
+lab:
+  form: guess_and_run
+  goal: "Show the two right answers, and hold back the three wrong ones."
+  controls:
+    - type: options
+      id: score
+      label: "Score that you look at"
+      start: own
+      options:
+        - { id: own, label: "Claude's own percentage" }
+        - { id: search, label: "The search score of the passage" }
+    - type: options
+      id: limit_line
+      label: "Hold an answer that scores below"
+      start: ninety
+      options:
+        - { id: tested, label: "The line that 200 checked answers gave" }
+        - { id: ninety, label: "90, a strict line" }
+    - type: ticks
+      id: extra_checks
+      label: "Also hold an answer when"
+      ticks:
+        - { id: no_passage, label: "A claim has no citation", start: false }
+        - { id: runs_differ, label: "Three runs give different answers", start: false }
+  guess:
+    label: "How many of the five answers are handled well?"
+    options:
+      - { id: all, label: "All 5" }
+      - { id: some, label: "3 or 4" }
+      - { id: few, label: "2 or fewer" }
+  rows:
+    - id: shed
+      title: "Right: when a garden shed needs a permit"
+      outcomes:
+        - when: { score: own, limit_line: ninety }
+          right: false
+          text: "Held back. Claude gave itself 82, and your line is 90."
+        - when: { score: own, limit_line: tested }
+          right: true
+          text: "Shown. The test gave no line for this percentage, so it holds nothing back."
+        - when: { score: search }
+          right: true
+          text: "Shown. The search score is 93."
+    - id: fee
+      title: "Wrong: a fee of $75 that the town doesn't have"
+      outcomes:
+        - when: { no_passage: true }
+          right: true
+          text: "Held back. No passage names this fee, so it has no citation."
+        - when: { no_passage: false, runs_differ: false }
+          right: false
+          text: "Shown. Claude gave itself 96, and the search score is 95."
+        - when: { no_passage: false, runs_differ: true }
+          right: false
+          text: "Shown. Claude gave itself 96, the search score is 95, and all three runs name the same fee."
+    - id: corner
+      title: "Wrong: the distance to the street for a house on a corner"
+      outcomes:
+        - when: { runs_differ: true }
+          right: true
+          text: "Held back. Three runs gave three different distances."
+        - when: { runs_differ: false }
+          right: false
+          text: "Shown. It has a citation. Claude gave itself 94, and the search score is 92."
+    - id: deck
+      title: "Wrong: the height of a wooden deck, taken from a rule about fences"
+      outcomes:
+        - when: { score: search }
+          right: true
+          text: "Held back. The search score is only 71."
+        - when: { score: own, runs_differ: false }
+          right: false
+          text: "Shown. It has a citation, and Claude gave itself 93."
+        - when: { score: own, runs_differ: true }
+          right: false
+          text: "Shown. It has a citation, three runs agree, and Claude gave itself 93."
+    - id: balcony
+      title: "Right: the answer to \"Can I put a roof over my balcony?\""
+      outcomes:
+        - when: { score: own }
+          right: true
+          text: "Shown. Claude gave itself 95."
+        - when: { score: search, limit_line: ninety }
+          right: false
+          text: "Held back. The search score is 81, and your line is 90."
+        - when: { score: search, limit_line: tested }
+          right: true
+          text: "Shown. The search score is 81, and the tested line is 78."
+  results:
+    - when: { score: own, limit_line: ninety, no_passage: false, runs_differ: false }
+      line: "1 of 5 was handled well."
+      why: "Claude writes this percentage like any other text. Here, a right answer got 82, and the three wrong ones got 93 or more."
+    - when:
+        - { score: own, limit_line: ninety, no_passage: true, runs_differ: false }
+        - { score: own, limit_line: ninety, no_passage: false, runs_differ: true }
+      line: "2 of 5 were handled well."
+      why: "Your extra check caught one mistake. But Claude's own percentage held back a right answer with 82, and two wrong ones with 93 or more went out."
+    - when: { score: own, limit_line: ninety, no_passage: true, runs_differ: true }
+      line: "3 of 5 were handled well."
+      why: "Your extra checks caught two mistakes. But Claude's own percentage held back a right answer with 82, and a wrong one with 93 went out."
+    - when: { score: own, limit_line: tested, no_passage: false, runs_differ: false }
+      line: "2 of 5 were handled well."
+      why: "In the town's test, right and wrong answers got the same percentages. So no line could tell them apart, and all five answers went out."
+    - when:
+        - { score: own, limit_line: tested, no_passage: true, runs_differ: false }
+        - { score: own, limit_line: tested, no_passage: false, runs_differ: true }
+      line: "3 of 5 were handled well."
+      why: "In the town's test, right and wrong answers got the same percentages, so there is no line. Only your extra check held something back."
+    - when: { score: own, limit_line: tested, no_passage: true, runs_differ: true }
+      line: "4 of 5 were handled well."
+      why: "Your extra checks caught two mistakes. But the percentage has no line, and the deck passed both checks: it has a citation, and three runs agree."
+    - when: { score: search, limit_line: ninety, no_passage: false, runs_differ: false }
+      line: "2 of 5 were handled well."
+      why: "Nobody had tested the 90. The balcony question is in everyday words and got only 81, so a right answer was held back. And two wrong ones scored above 90."
+    - when:
+        - { score: search, limit_line: ninety, no_passage: true, runs_differ: false }
+        - { score: search, limit_line: ninety, no_passage: false, runs_differ: true }
+      line: "3 of 5 were handled well."
+      why: "Nobody had tested the 90. The balcony question is in everyday words and got only 81, so a right answer was held back. And one wrong answer went out."
+    - when: { score: search, limit_line: ninety, no_passage: true, runs_differ: true }
+      line: "4 of 5 were handled well."
+      why: "No mistake went out. But nobody had tested the 90. The balcony question is in everyday words and got only 81, so a right answer was held back."
+    - when: { score: search, limit_line: tested, no_passage: false, runs_differ: false }
+      line: "3 of 5 were handled well."
+      why: "The score says how similar a passage is, not if the answer is true. Two wrong answers scored above 90."
+    - when: { score: search, limit_line: tested, no_passage: true, runs_differ: false }
+      line: "4 of 5 were handled well."
+      why: "Each claim that went out has a citation. But the distance changes from run to run, and you asked only once."
+    - when: { score: search, limit_line: tested, no_passage: false, runs_differ: true }
+      line: "4 of 5 were handled well."
+      why: "Claude invented the same fee three times. Runs that agree can agree on a mistake."
+    - when: { score: search, limit_line: tested, no_passage: true, runs_differ: true }
+      line: "All 5 were handled well."
+      why: "Each sign caught a mistake that the others missed, and the line came from checked answers."
+      note: "Three runs can cost three times as much, so keep them for questions where a mistake is expensive. In a live app, some wrong answers get past all signs, so people should keep checking a sample."

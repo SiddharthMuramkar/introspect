@@ -252,7 +252,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 2
   'ccdvp-find-the-lost-passage',
   // Position 4
-  //#show-how-sure-you-are# 'ccdvp-show-how-sure-you-are',
+  'ccdvp-show-how-sure-you-are',
   // END Topic 4: ccdvp-releases-and-search
 
   // BEGIN Topic 5: ccdvp-agent-teams (#280)
