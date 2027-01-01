@@ -1,0 +1,182 @@
+asset_id: ccdvp_identity_short_lived_pass
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: what_if_lab
+title: "A pass for the publisher's build job"
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/wif-reference"
+    scope_constraint: standard
+tutor_notes: >
+  In the opening, the job works, and that hides the problem: the SDK reads the old key first, so the
+  pass is never used. When the key is gone, the widest pass turns out to be useless for the job: it
+  manages the account and can't call Claude, so the job gets a 403. After that, each check needs one
+  setting: the branch rule stops the pull request, the narrow scope makes a copied pass harmless, and
+  deleting the key in the Console kills old copies. Don't say before the first run which one the job
+  uses. Don't name the winning settings before the learner has found them.
+lab:
+  form: guess_and_run
+  goal: "The build job on main gets what it needs, and nobody else gets anything useful."
+  controls:
+    - type: options
+      id: trust
+      label: "Who gets a pass"
+      one_row: true
+      start: this_repo
+      options:
+        - { id: each_repo, label: "Each repository of the company" }
+        - { id: this_repo, label: "This repository" }
+        - { id: this_main, label: "This repository, just its branch main" }
+    - type: options
+      id: rights
+      label: "What the pass may do"
+      one_row: true
+      start: manage
+      options:
+        - { id: manage, label: "Manage the company's Claude account" }
+        - { id: workspace, label: "Do all work in one workspace" }
+        - { id: call_claude, label: "Just call Claude in one workspace" }
+    - type: options
+      id: old_key
+      label: "The old API key"
+      one_row: true
+      start: in_ci
+      options:
+        - { id: in_ci, label: "Still set in CI" }
+        - { id: out_of_ci, label: "Taken out of CI" }
+        - { id: deleted, label: "Taken out of CI, and deleted in the Console" }
+  guess:
+    label: "What will the build job use to call Claude?"
+    options:
+      - { id: new_pass, label: "The new pass" }
+      - { id: old_one, label: "The old key" }
+      - { id: nothing, label: "Neither, it stops with an error" }
+  rows:
+    - id: main_job
+      title: "The build job on main calls Claude"
+      outcomes:
+        - when: { old_key: in_ci }
+          right: true
+          text: "Works, but with the old key."
+        - when: { old_key: [out_of_ci, deleted], rights: manage }
+          right: false
+          text: "Gets a 403: this pass may not call Claude."
+        - when: { old_key: [out_of_ci, deleted], rights: [workspace, call_claude] }
+          right: true
+          text: "Works with a pass that soon ends."
+    - id: pull_request
+      title: "A pull request from an unchecked branch"
+      outcomes:
+        - when: { old_key: in_ci }
+          right: false
+          text: "Its job gets the old key from CI."
+        - when: { old_key: [out_of_ci, deleted], trust: each_repo }
+          right: false
+          text: "Gets a pass, like each branch of each repository."
+        - when: { old_key: [out_of_ci, deleted], trust: this_repo }
+          right: false
+          text: "Gets a pass, like each branch of this repository."
+        - when: { old_key: [out_of_ci, deleted], trust: this_main }
+          right: true
+          text: "Gets a 401, and no pass."
+    - id: copied_pass
+      title: "A thief copies a pass"
+      outcomes:
+        - when: { rights: manage }
+          right: false
+          text: "He can invite people and read the bills."
+        - when: { rights: workspace }
+          right: false
+          text: "He can also delete files and Skills."
+        - when: { rights: call_claude }
+          right: true
+          text: "He can call Claude until it ends, nothing else."
+    - id: old_copy
+      title: "A copy of the old key from an old log"
+      outcomes:
+        - when: { old_key: in_ci }
+          right: false
+          text: "Works. Nobody has stopped this key."
+        - when: { old_key: out_of_ci }
+          right: false
+          text: "Works. Anthropic still accepts this key."
+        - when: { old_key: deleted }
+          right: true
+          text: "Dead. Anthropic refuses it."
+    - id: usage_name
+      title: "The usage report names the build job"
+      outcomes:
+        - when: { old_key: in_ci }
+          right: false
+          text: "It shows the old key."
+        - when: { old_key: [out_of_ci, deleted], rights: manage }
+          right: false
+          text: "It shows nothing: no call got through."
+        - when: { old_key: [out_of_ci, deleted], rights: [workspace, call_claude], trust: each_repo }
+          right: false
+          text: "It shows one account for all repositories."
+        - when: { old_key: [out_of_ci, deleted], rights: [workspace, call_claude], trust: [this_repo, this_main] }
+          right: true
+          text: "It shows the job's service account."
+  results:
+    # The old key is still set: it wins over the pass.
+    - when: { old_key: in_ci, rights: [manage, workspace] }
+      line: "It used the old key. Checks that go right: 1 of 5."
+      why: "The program looks for an API key first and for a pass second. It found the old key, so nobody asked your new rule. And each branch of this repository can read that key."
+    - when: { old_key: in_ci, rights: call_claude }
+      line: "It used the old key. Checks that go right: 2 of 5."
+      why: "The program looks for an API key first and for a pass second. It found the old key. Small rights make a copied pass harmless, but this job doesn't even use a pass."
+    # The pass manages the account, and the job needs it for Claude.
+    - when: { old_key: out_of_ci, rights: manage, trust: [each_repo, this_repo] }
+      line: "It stopped with an error. Checks that go right: 0 of 5."
+      why: "Without the old key, the job uses its pass. A 403 means: the pass is good, but it has no right to do this. Managing the account and calling Claude are two different rights."
+    - when:
+        - { old_key: out_of_ci, rights: manage, trust: this_main }
+        - { old_key: deleted, rights: manage, trust: [each_repo, this_repo] }
+      line: "It stopped with an error. Checks that go right: 1 of 5."
+      why: "Without the old key, the job uses its pass. A 403 means: the pass is good, but it has no right to do this. Managing the account and calling Claude are two different rights."
+    - when: { old_key: deleted, rights: manage, trust: this_main }
+      line: "It stopped with an error. Checks that go right: 2 of 5."
+      why: "The right job gets the pass, and the old key is dead. But a 403 means: the pass is good, but it has no right to do this. Managing the account and calling Claude are two different rights."
+    # The job works with its pass, and each repository can get the same one.
+    - when: { old_key: out_of_ci, rights: workspace, trust: each_repo }
+      line: "It used the new pass. Checks that go right: 1 of 5."
+      why: "Each repository of the company can get a pass for this service account. So its name in the report no longer tells you who made a call."
+    - when:
+        - { old_key: deleted, rights: workspace, trust: each_repo }
+        - { old_key: out_of_ci, rights: call_claude, trust: each_repo }
+      line: "It used the new pass. Checks that go right: 2 of 5."
+      why: "Each repository of the company can get a pass for this service account. So its name in the report no longer tells you who made a call."
+    - when: { old_key: deleted, rights: call_claude, trust: each_repo }
+      line: "It used the new pass. Checks that go right: 3 of 5."
+      why: "The pass can do little, and the old key is dead. But each repository of the company can get a pass for this service account, so its name no longer tells you who made a call."
+    # The job works with its pass, and each branch of its repository can get one.
+    - when: { old_key: out_of_ci, rights: workspace, trust: this_repo }
+      line: "It used the new pass. Checks that go right: 2 of 5."
+      why: "Whoever can open a pull request from a branch of this repository gets a pass, too. And nobody has to read the code on that branch first."
+    - when:
+        - { old_key: deleted, rights: workspace, trust: this_repo }
+        - { old_key: out_of_ci, rights: call_claude, trust: this_repo }
+      line: "It used the new pass. Checks that go right: 3 of 5."
+      why: "Whoever can open a pull request from a branch of this repository gets a pass, too. And nobody has to read the code on that branch first."
+    - when: { old_key: deleted, rights: call_claude, trust: this_repo }
+      line: "It used the new pass. Checks that go right: 4 of 5."
+      why: "The pass can do little, and the old key is dead. But a job on any branch of this repository gets a pass, and nobody has to read the code on that branch first."
+    # The job works with its pass, and nobody else gets one.
+    - when: { old_key: out_of_ci, rights: workspace, trust: this_main }
+      line: "It used the new pass. Checks that go right: 3 of 5."
+      why: "Now just one branch gets a pass. Two things can still hurt you: what a thief can do with a copy of it, and the old key, which may be in more places than CI."
+    - when: { old_key: deleted, rights: workspace, trust: this_main }
+      line: "It used the new pass. Checks that go right: 4 of 5."
+      why: "Just one branch gets a pass, and the old key is dead. But the job only calls Claude, and a copy of its pass can do more than that."
+    - when: { old_key: out_of_ci, rights: call_claude, trust: this_main }
+      line: "It used the new pass. Checks that go right: 4 of 5."
+      why: "Just one branch gets a pass, and the pass can do little. But CI was only one of the places where the old key may be, and a copy of it works everywhere."
+    - when: { old_key: deleted, rights: call_claude, trust: this_main }
+      line: "It used the new pass. Checks that go right: 5 of 5."
+      why: "One branch gets a pass that soon ends and just calls Claude. A 401 means that Anthropic gave out no pass. A 403 means that the pass is good, but has no right to do this."
+      note: "In the Console, this scope is `workspace:inference`. The default is the wider `workspace:developer`. On a live job, delete the old key last, when the pass works."

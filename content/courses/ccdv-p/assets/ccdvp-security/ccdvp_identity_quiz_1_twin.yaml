@@ -1,0 +1,61 @@
+asset_id: ccdvp_identity_quiz_1_twin
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Twin 1: The same reports, at three in the morning"
+check_id: chk_ccdvp_identity_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_who_it_acts_as
+twin_of_asset_id: ccdvp_identity_quiz_1
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+tutor_notes: >
+  The flipped fact: nobody is signed in, and the job needs the reports of all four groups. So the
+  new service account, wrong in the quiz, is right here. Ask whose token could be there at three in
+  the morning.
+prompt_markdown: >-
+  A mountain rescue service has an agent that works at three each morning. It reads the new reports of
+  all four groups and writes one page of numbers. Nobody is signed in at that time. The agent uses the
+  personal key of Pavel, who wrote the script, and Pavel leaves next month. Who should this agent act
+  as?
+options:
+  - option_id: opt_h8c2y6k4
+    label: "As a new service account that no other program uses"
+  - option_id: opt_n3w7b5j9
+    label: "As the member who wrote the newest report, with their token"
+  - option_id: opt_v6t4m8x2
+    label: "As the head of the service, who isn't leaving"
+  - option_id: opt_s9r5d3q7
+    label: "As the service account of the website, which can read all reports"
+server_only:
+  correct_option_ids:
+    - opt_h8c2y6k4
+  per_option_rationales:
+    opt_h8c2y6k4: >
+      It has its own name in the log, it can get the right to read reports and nothing more, and it
+      goes on when a person leaves.
+    opt_n3w7b5j9: >
+      This member isn't signed in at three in the morning and hasn't asked for anything. And they
+      may read one group's reports, not all four.
+    opt_v6t4m8x2: >
+      Then the log names a person who was asleep, and the agent gets all the head's rights. When the
+      head leaves, it stops, just as with Pavel.
+    opt_s9r5d3q7: >
+      It would work. But then the log shows one name for the website and the agent, and you can't stop
+      one of them alone.
+  explanation_summary: >
+    A job without a user has no user's token to work with. It gets a service account of its own,
+    with just the rights that it needs. A person's key stops when that person leaves.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/workload-identity-federation#service-accounts"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/api-keys#key-types"
+      scope_constraint: standard

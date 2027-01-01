@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -28,14 +28,14 @@ entries: []
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
-  #give-agents-an-identity# - id: ccdvp-word-agent-identity
-  #give-agents-an-identity#   word: "agent identity"
-  #give-agents-an-identity#   plain_sentence: "The name under which an agent acts."
-  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
-  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
-  #give-agents-an-identity#   beat_id: beat_1_who_it_acts_as
-  #give-agents-an-identity#   step_number: 1
-  #give-agents-an-identity#   doc_url: https://www.anthropic.com/research/how-we-contain-claude#looking-ahead
+  - id: ccdvp-word-agent-identity
+    word: "agent identity"
+    plain_sentence: "The name under which an agent acts."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_1_who_it_acts_as
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude#looking-ahead
 
   #choose-the-guards# - id: ccdvp-word-approval-gate
   #choose-the-guards#   word: "approval gate"
@@ -55,14 +55,14 @@ entries: []
   #attack-your-own-agent#   step_number: 1
   #attack-your-own-agent#   doc_url: https://www.anthropic.com/research/how-we-contain-claude#trusting-what-the-agent-reads
 
-  #give-agents-an-identity# - id: ccdvp-word-audit-logging
-  #give-agents-an-identity#   word: "audit logging"
-  #give-agents-an-identity#   plain_sentence: "A record of who did what, for whom, and who allowed it."
-  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
-  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
-  #give-agents-an-identity#   beat_id: beat_4_useful_record
-  #give-agents-an-identity#   step_number: 4
-  #give-agents-an-identity#   doc_url: https://code.claude.com/docs/en/monitoring-usage#audit-security-events
+  - id: ccdvp-word-audit-logging
+    word: "audit logging"
+    plain_sentence: "A record of who did what, for whom, and who allowed it."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_4_useful_record
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/monitoring-usage#audit-security-events
 
   #attack-your-own-agent# - id: ccdvp-word-data-exfiltration
   #attack-your-own-agent#   word: "data exfiltration"
@@ -100,14 +100,14 @@ entries: []
   #choose-the-guards#   step_number: 1
   #choose-the-guards#   doc_url: https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat#strengthen-input-and-output-guardrails
 
-  #give-agents-an-identity# - id: ccdvp-word-least-privilege-tool-permissioning
-  #give-agents-an-identity#   word: "least-privilege tool permissioning"
-  #give-agents-an-identity#   plain_sentence: "Only the tools and rights that the job needs."
-  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
-  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
-  #give-agents-an-identity#   beat_id: beat_3_keys_out_of_reach
-  #give-agents-an-identity#   step_number: 3
-  #give-agents-an-identity#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment#give-the-agent-the-smallest-tool-set
+  - id: ccdvp-word-least-privilege-tool-permissioning
+    word: "least-privilege tool permissioning"
+    plain_sentence: "Only the tools and rights that the job needs."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_3_keys_out_of_reach
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment#give-the-agent-the-smallest-tool-set
 
   #attack-your-own-agent# - id: ccdvp-word-memory-poisoning
   #attack-your-own-agent#   word: "memory poisoning"
@@ -163,23 +163,23 @@ entries: []
   #choose-the-guards#   step_number: 3
   #choose-the-guards#   doc_url: https://code.claude.com/docs/en/sandboxing
 
-  #give-agents-an-identity# - id: ccdvp-word-secrets-management
-  #give-agents-an-identity#   word: "secrets management"
-  #give-agents-an-identity#   plain_sentence: "Where keys live, who can read them and when they end."
-  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
-  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
-  #give-agents-an-identity#   beat_id: beat_3_keys_out_of_reach
-  #give-agents-an-identity#   step_number: 3
-  #give-agents-an-identity#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys#keep-a-key-safe
+  - id: ccdvp-word-secrets-management
+    word: "secrets management"
+    plain_sentence: "Where keys live, who can read them and when they end."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_3_keys_out_of_reach
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys#keep-a-key-safe
 
-  #give-agents-an-identity# - id: ccdvp-word-service-account
-  #give-agents-an-identity#   word: "service account"
-  #give-agents-an-identity#   plain_sentence: "An account for a program, not for a person."
-  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
-  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
-  #give-agents-an-identity#   beat_id: beat_1_who_it_acts_as
-  #give-agents-an-identity#   step_number: 1
-  #give-agents-an-identity#   doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#service-accounts
+  - id: ccdvp-word-service-account
+    word: "service account"
+    plain_sentence: "An account for a program, not for a person."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_1_who_it_acts_as
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#service-accounts
 
   #attack-your-own-agent# - id: ccdvp-word-tool-poisoning
   #attack-your-own-agent#   word: "tool poisoning"
@@ -199,14 +199,14 @@ entries: []
   #attack-your-own-agent#   step_number: 1
   #attack-your-own-agent#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment#least-privilege
 
-  #give-agents-an-identity# - id: ccdvp-word-workload-identity-federation
-  #give-agents-an-identity#   word: "workload identity federation"
-  #give-agents-an-identity#   plain_sentence: "The platform vouches for the job, so no key is stored."
-  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
-  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
-  #give-agents-an-identity#   beat_id: beat_2_short_lived_pass
-  #give-agents-an-identity#   step_number: 2
-  #give-agents-an-identity#   doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#how-it-works
+  - id: ccdvp-word-workload-identity-federation
+    word: "workload identity federation"
+    plain_sentence: "The platform vouches for the job, so no key is stored."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_2_short_lived_pass
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#how-it-works
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)

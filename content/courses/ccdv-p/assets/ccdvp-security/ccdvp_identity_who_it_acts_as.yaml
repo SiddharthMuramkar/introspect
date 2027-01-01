@@ -1,0 +1,63 @@
+asset_id: ccdvp_identity_who_it_acts_as
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Who deleted the manuscript?"
+check_id: chk_ccdvp_identity_who_it_acts_as
+check_kind: single_choice
+covers_beat_id: beat_1_who_it_acts_as
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+tutor_notes: >
+  Two questions decide: which name does the store write down, and what stops when you switch that
+  name off? A new key for one shared account changes neither. An editor's key names a person who was
+  asleep. A line that the agent writes itself is no proof. Don't say that each agent needs its own
+  account before the learner has answered.
+prompt_markdown: >-
+  A publisher has four agents. They sort, check, translate and clean up files in the manuscript
+  store, at night and without a user. All four open the store with the same key. Last night, one of
+  them deleted a manuscript. The store's log shows just the key. Next time, the log should name the
+  agent, and the publisher wants to stop that agent while the other three go on. What should change?
+options:
+  - option_id: opt_m4t8k2v6
+    label: "One service account for the four agents, with a new key each night"
+  - option_id: opt_c9x3p7w5
+    label: "The editor's own key for the four agents, as she set them up"
+  - option_id: opt_r6h2n9b4
+    label: "A service account for each agent, with rights that fit its work"
+  - option_id: opt_j5q7z3d8
+    label: "The same key, and a log line in which each agent writes its name"
+server_only:
+  correct_option_ids:
+    - opt_r6h2n9b4
+  per_option_rationales:
+    opt_m4t8k2v6: >
+      A new key each night helps after a leak. But the log still shows one name for four agents, and
+      when you switch the account off, all four stop.
+    opt_c9x3p7w5: >
+      Then the log names the editor, who was asleep. The agents get all her rights, and they stop when
+      she leaves the company. A person's own sign-in is right in another case: when an agent works for
+      that one user, so it can't see more than she may see.
+    opt_r6h2n9b4: >
+      The store writes down which account it was, whatever the agent says. You can switch that account
+      off, and the other three go on. And an agent that just checks spelling needs no right to delete.
+    opt_j5q7z3d8: >
+      The agent writes this line itself. A mistake or a planted text can leave it out or change the
+      name. And when you switch the key off, all four stop.
+  explanation_summary: >
+    The key or the sign-in decides which name the other system sees. An agent that works alone gets a
+    service account of its own. An agent that works for one signed-in user acts with that user's
+    token, so that the other system can check what this user may do.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/workload-identity-federation#service-accounts"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/api-keys#key-types"
+      scope_constraint: standard

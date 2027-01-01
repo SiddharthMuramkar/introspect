@@ -1,0 +1,123 @@
+asset_id: ccdvp_identity_keys_out_of_reach
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: scenario_walkthrough
+title: "The publisher's archive agent"
+subtitle: "It finds old books at night and orders new prints. Decide what it can reach."
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-permission-policies"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions. 1: the printing house accepts just a fixed key, so federation is no way out, and a
+  rule against one command leaves many other ways to read a variable. Outside the agent's reach means
+  a vault or a proxy, and the key still needs an end date or a rotation. 2: Managed Agents runs
+  built-in and custom tools without asking by default, and MCP tools ask. First decide which tools
+  exist, then which of them wait for a person. 3: the rights of the database account decide, not the
+  description and not a list of words. Let the learner choose before you explain a result.
+stages:
+  - stage_id: where_the_key_lives
+    beat_id: beat_3_keys_out_of_reach
+    title: "Decision 1: Where does the printing house's key live?"
+    prompt_markdown: >
+      The agent orders new prints from a printing house. Its service accepts one fixed key in a header,
+      and no other sign-in. The agent can run commands in its sandbox. Where do you keep the key?
+    choices:
+      - choice_id: deny_env
+        label: "In an environment variable, and a deny rule stops the command `env`"
+        consequence_markdown: >
+          A planted text asks for a small script, and the script reads the same variable. The rule
+          looks for `env` and lets it run. The key is in the chat, and it never ends.
+        tradeoff_note: "A rule stops one command. There are many ways to read a variable."
+        risk_level: high
+        next_stage_id: which_tools_exist
+      - choice_id: no_key_needed
+        label: "Nowhere. The agent gets a short-lived pass, as the build job did"
+        consequence_markdown: >
+          Anthropic accepts such a pass, but the printing house doesn't know it. Each order comes back
+          with a 401, and no book is printed.
+        tradeoff_note: "Federation needs a service that accepts it. Many accept just a fixed key."
+        risk_level: medium
+        next_stage_id: which_tools_exist
+      - choice_id: outside_the_sandbox
+        label: "In a vault, a locked store for keys. A proxy adds it on the way out"
+        consequence_markdown: >
+          The proxy is a program outside the sandbox that passes each order on. The agent sends the order
+          without a key, and the proxy adds it. No command in the sandbox can print it. You also change
+          the key every three months, because this one doesn't end by itself.
+        tradeoff_note: "The agent can use the key, but it can't read it or send it away."
+        risk_level: low
+        next_stage_id: which_tools_exist
+
+  - stage_id: which_tools_exist
+    beat_id: beat_3_keys_out_of_reach
+    title: "Decision 2: Which tools does it get?"
+    prompt_markdown: >
+      So far, the agent ran in Claude Code in Manual mode. When a call needed approval, it waited for
+      Jonas, who runs the archive. Now the agent moves to Managed Agents and works at night. It needs to
+      read files, search in files and call your own tool `order_print`. What do you set?
+    choices:
+      - choice_id: as_before
+        label: "Nothing. A tool that nobody has approved asks first, as before"
+        consequence_markdown: >
+          Here, built-in tools and your own tools run without asking, unless you change that. At two in
+          the morning, a planted text gets a command to run, and nobody is asked. Just the tools of MCP
+          servers would wait.
+        tradeoff_note: "Look up the default of each place. Manual mode doesn't move with the agent."
+        risk_level: high
+        next_stage_id: what_the_account_can_do
+      - choice_id: ask_for_all
+        label: "Each tool waits for Jonas. So nothing happens without him"
+        consequence_markdown: >
+          The first read waits at ten in the evening, and Jonas is at home. In the morning, no book has
+          been found. And tools that the job never needs are still there.
+        tradeoff_note: "A question helps when somebody can answer it, and when it's rare."
+        risk_level: medium
+        next_stage_id: what_the_account_can_do
+      - choice_id: three_tools
+        label: "All tools off, then these three on. Just an order waits for Jonas"
+        consequence_markdown: >
+          There's no `bash` and no web tool that a planted text could use. The agent searches through the
+          night, and at the end it asks for one order. In the morning, Jonas reads it and says yes.
+        tradeoff_note: "First decide which tools exist. Then decide which calls wait for a person."
+        risk_level: low
+        next_stage_id: what_the_account_can_do
+
+  - stage_id: what_the_account_can_do
+    beat_id: beat_3_keys_out_of_reach
+    title: "Decision 3: A tool that \"just reads\""
+    prompt_markdown: >
+      The agent gets one more tool, `find_title`. Its description says, "Reads the archive's database."
+      It signs in to the database with an account that can also delete tables. What do you change?
+    choices:
+      - choice_id: better_description
+        label: "The description: \"Reads only. Must never change or delete anything\""
+        consequence_markdown: >
+          Claude reads this line, and the database doesn't. One day, a query with a mistake in it
+          reaches the database, and the account is allowed to run it. The table of titles is gone.
+        tradeoff_note: "A description tells Claude what a tool is for. It takes no right away."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: forbidden_word
+        label: "The tool's code: it refuses each query with the word `DROP` in it"
+        consequence_markdown: >
+          A query with `TRUNCATE` comes through and empties the table. You add that word, and then
+          somebody thinks of `DELETE`.
+        tradeoff_note: "A list of forbidden words always misses one."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: reading_account
+        label: "The account: the tool signs in with one that can just read"
+        consequence_markdown: >
+          The same bad query arrives, and the database refuses it. It doesn't matter who wrote the query,
+          or why.
+        tradeoff_note: "Limit the key behind the tool. Then the limit holds for each call."
+        risk_level: low
+        next_stage_id: null

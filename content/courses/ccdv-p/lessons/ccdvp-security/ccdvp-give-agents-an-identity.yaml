@@ -1,0 +1,268 @@
+lesson_id: ccdvp-give-agents-an-identity
+topic_id: ccdvp-security
+title: "Agent identity, workload identity federation, secrets, tool rights and audit logs"
+learner_title: "Give each agent its own identity"
+slug: ccdvp-give-agents-an-identity
+display_order: 3
+is_lab: false
+learning_goal: >
+  Choose who an agent acts as, replace a stored API key with a short-lived pass that fits one job,
+  keep other keys and unneeded tools out of the agent's reach, and write a record that answers an
+  investigator's questions.
+summary: >
+  Each agent acts under a name of its own, with a short-lived pass and few rights, so that you can
+  limit it, switch it off and see what it did.
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/wif-reference"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-permission-policies"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_identity_who_it_acts_as
+  - ccdvp_identity_short_lived_pass
+  - ccdvp_identity_keys_out_of_reach
+  - ccdvp_identity_useful_record
+
+quiz_asset_ids:
+  - ccdvp_identity_quiz_1
+  - ccdvp_identity_quiz_2
+  - ccdvp_identity_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_who_it_acts_as
+    title: "A person's key, a shared key, a service account or the user's own sign-in"
+    target_concept: >
+      The identity under which an agent acts decides what it may do and which name stands in the
+      logs. A personal key acts as its owner and stops when that person leaves. A shared key hides
+      who did what, and switching it off stops everybody who uses it. A job that runs alone gets a
+      service account of its own: one name, its own rights, and it can be stopped alone. An agent
+      that works for one signed-in user acts with that user's own token, so it can't see more than
+      the user may see.
+    exam_traps:
+      - "Letting several agents share one key or one service account"
+      - "Running an unattended agent with the personal key of the developer who wrote it"
+      - "Giving an agent that answers many users one account that can read everything"
+    check_goal: >
+      Learner finds the change with which the store's log names the agent and with which one agent
+      can be stopped alone. Don't say that each agent needs an account of its own before they answer.
+    asset_ids:
+      - ccdvp_identity_who_it_acts_as
+    pinned_source_refs:
+      - "platform/api-keys#key-types"
+      - "platform/workload-identity-federation#service-accounts"
+      - "claude-code/monitoring-usage#add-user-identity-to-api-key-and-cloud-provider-sessions"
+    learner:
+      title: "Decide who the agent acts as"
+      explain: |
+        When an agent opens or deletes a file, the other system writes down a name: the one behind the key or sign-in that the agent used. This name is the **agent identity**.
+
+        An agent can act as:
+
+        - **A person**, with that person's key or sign-in and that person's rights. A personal Claude API key stops working when its owner leaves the company.
+        - **A service account**: an account for a program, not for a person, with its own name and rights. You create one in the Claude Console, and many other systems have them, too.
+
+        Often, several programs share one key.
+
+        After an accident, you need two answers: who did it, and how do you stop that one?
+      try_it: "Read what happened at the publisher last night. Pick the change that you would make, and click **Check answer**."
+      opener: "The store's log shows a key, but no agent. What would you need to know before you could stop just one of the four?"
+      starters:
+        - "What is the difference between a service account and a personal key?"
+        - "How do I create a service account in the Claude Console?"
+        - "What happens to a key when a person leaves?"
+
+  - beat_id: beat_2_short_lived_pass
+    title: "Workload identity federation: trust rule, scope and the leftover key"
+    target_concept: >
+      In workload identity federation, the CI platform signs a JWT for the job, Anthropic compares it
+      with a federation rule, and returns a short-lived access token for a service account. The rule
+      should fit one repository and one branch. Its scope sets what the token may do:
+      `workspace:inference` just calls Claude, `workspace:developer` is the default and does
+      everything in one workspace that isn't administration, and `org:admin` manages the
+      organization and can't call Claude. The SDKs read `ANTHROPIC_API_KEY` before federation, so a
+      leftover key silently wins until it is unset everywhere the job runs, and a leaked copy works
+      until the key is deleted in the Claude Console. A refused exchange is a 401 with the same
+      message for each cause. A call outside the scope is a 403. Order for a live job: set up the
+      rule, unset the key, check which credential wins, then delete the key.
+    exam_traps:
+      - "Leaving the old `ANTHROPIC_API_KEY` in CI next to federation and expecting the pass to win"
+      - "Trusting a whole company or each branch of a repository, when one branch is enough"
+      - "Taking the key out of CI, but not deleting it in the Claude Console"
+      - "Reading a 403 as a refused exchange"
+    check_goal: >
+      Learner finds the one setting of trust rule, rights and old key with which all five checks go
+      right. Don't say which credential wins, or that the widest pass can't call Claude, before the
+      first run.
+    asset_ids:
+      - ccdvp_identity_short_lived_pass
+    pinned_source_refs:
+      - "platform/workload-identity-federation#credential-precedence"
+      - "platform/workload-identity-federation#migrate-from-api-keys"
+      - "platform/wif-reference#oauth-scopes"
+    learner:
+      title: "Swap the key for a short-lived pass"
+      explain: |
+        In Developer Foundations, your CI job read an API key from a CI secret. That key stays the same for months, and a copy of it works anywhere.
+
+        **Workload identity federation** works without a stored key:
+
+        1. Your CI platform signs a short note, a JWT: in which repository and on which branch the job runs.
+        2. Anthropic compares the note with your **trust rule**.
+        3. If it fits, the job gets a **pass**: an access token for a service account. It can end after minutes.
+
+        The rule also sets the **scope**: what the pass may do.
+
+        Below, a publisher has set up a rule for its build job, which runs on the branch `main`.
+      try_it: "Pick a guess and click **Run**. Then change the settings until all five checks go right."
+      opener: "The job now has two ways to reach Claude: the old key and the new pass. Which one will it use? Pick a guess and run it."
+      starters:
+        - "What exactly is in the note from the CI platform?"
+        - "Where do I create a trust rule?"
+        - "What happens when a pass ends during a long job?"
+
+  - beat_id: beat_3_keys_out_of_reach
+    title: "Vaults, proxies, deny by default and narrow rights behind a tool"
+    target_concept: >
+      Code in the agent's environment can read each environment variable, in many ways. So a key that
+      another service needs is kept outside: in a vault (a locked store for keys) or in a proxy that
+      adds the key to the request on its way out. A static key also needs an end date or a rotation.
+      Tools are switched off first, and then the few that the job needs are switched on. On the Claude
+      API, Managed Agents runs built-in and custom tools without a check by default and asks only for
+      MCP tools, while Claude Code in Manual mode asks a person for a call that needs approval. A
+      description like "reads only" limits nothing: the rights of the credential behind the tool do.
+    exam_traps:
+      - "Blocking the command `env` and leaving the key in the environment variable"
+      - "Expecting Managed Agents to ask before an unapproved built-in or custom tool"
+      - "Trusting a tool's description or a list of forbidden words, when its account can delete tables"
+    check_goal: >
+      Learner makes three decisions for the publisher's archive agent: where a fixed key lives, which
+      tools exist, and what the account behind a tool may do. Don't name a vault or a proxy as the
+      answer before decision 1.
+    asset_ids:
+      - ccdvp_identity_keys_out_of_reach
+    pinned_source_refs:
+      - "platform/managed-agents-permission-policies#permission-policy-types"
+    learner:
+      title: "Keep other keys and tools out of reach"
+      explain: |
+        Your agent doesn't just talk to Claude. It also prints, mails or searches, and many of those services accept nothing but a fixed key.
+
+        An agent that runs commands can read environment variables. The command `env` prints them all, and a planted text can ask for exactly that.
+
+        **Secrets management** answers three questions: where a key lives, who can read it and when it ends.
+
+        Tools need the same care. **Least-privilege tool permissioning** means that the agent gets only the tools and rights that the job needs.
+
+        It also matters where the agent runs. In Claude Code's Manual mode, a call that needs approval waits for a person.
+      try_it: "Make three decisions for the publisher's archive agent. After each one, read what every choice would lead to."
+      opener: "Imagine that a planted text controls the archive agent for one minute. Which keys and which tools could it use?"
+      starters:
+        - "In which ways can a command read an environment variable?"
+        - "How does a proxy add a key to a request?"
+        - "How often should I change a fixed key?"
+
+  - beat_id: beat_4_useful_record
+    title: "Audit logs: agent, user, tool, decision, time and session, without keys or private text"
+    target_concept: >
+      An audit log helps to find a bad call, not to stop it. It names the agent's service account and
+      the user it worked for, the tool, the target, the time and the session, and it holds refused
+      calls too, with what refused them. It leaves out keys and file contents. Anthropic knows the key
+      or the service account, not the customer's user. In Claude Code, the event `tool_decision` says
+      whether a call was accepted or rejected and where the decision came from (a setting, a hook or
+      the user). With an API key, the events carry just `user.id` and `session.id`, so the person must
+      be added with `OTEL_RESOURCE_ATTRIBUTES`. Most reads that a deny rule refuses send no
+      `tool_decision` event.
+    exam_traps:
+      - "Logging just the calls that ran"
+      - "Copying file contents or tokens into the log so that it's complete"
+      - "Expecting Anthropic's records to name the user behind a call"
+    check_goal: >
+      Learner picks the three things that answer the investigator's questions without creating a new
+      leak. Don't list the fields of a good record before they answer.
+    asset_ids:
+      - ccdvp_identity_useful_record
+    pinned_source_refs:
+      - "platform/api-keys#key-types"
+      - "platform/workload-identity-federation#service-accounts"
+      - "claude-code/monitoring-usage#add-user-identity-to-api-key-and-cloud-provider-sessions"
+    learner:
+      title: "Write a record that answers questions"
+      explain: |
+        **Audit logging** is a record of who did what, for whom, and who allowed it. You read it after an accident, sometimes months later. It helps you find a bad call. It doesn't stop one.
+
+        Some records exist already:
+
+        - Anthropic's **usage report** counts tokens for each key or service account.
+        - **Claude Code** can send an event for each tool call to your monitoring system.
+        - The other system, such as a file store, may have its own log.
+
+        None of them tells the whole story, so your own code writes a log, too.
+
+        You can't add a field afterwards. So think ahead: what will somebody want to know after an accident? And who can read this log?
+      try_it: "An investigator has three questions about a salary file. Pick the three things that the log needs, and click **Check answer**."
+      opener: "Take the investigator's three questions one by one. Which of them could the logs of your own app answer today?"
+      starters:
+        - "How do I switch on these events in Claude Code?"
+        - "How long should I keep an audit log?"
+        - "What does the usage report show for a service account?"
+
+checked_facts:
+  - id: name_behind_the_key
+    wrong_belief: "It doesn't matter whose key an agent uses, because Anthropic's records show which person or agent was behind each call."
+    fact: "A personal Claude API key acts as its owner and stops working when that person leaves the organization, a service account is a named identity for a program, and a Claude Code session with an API key reports just `user.id` and `session.id`, so give each unattended agent a service account of its own and add the person it works for to the record yourself."
+    sources:
+      - "platform/api-keys#key-types"
+      - "platform/workload-identity-federation#service-accounts"
+      - "claude-code/monitoring-usage#add-user-identity-to-api-key-and-cloud-provider-sessions"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/api-keys#key-types"
+    steps:
+      - beat_1_who_it_acts_as
+      - beat_4_useful_record
+  - id: leftover_key_wins
+    wrong_belief: "As soon as federation is set up, the job uses its short-lived pass, and the widest scope is the safest way to make it work."
+    fact: "The SDKs read `ANTHROPIC_API_KEY` before they try federation, so a leftover key silently wins until you unset it everywhere the job runs and then delete it in the Claude Console, and a pass with the scope `workspace:inference` can just call Claude, while a call outside the scope of a pass gets a 403."
+    sources:
+      - "platform/workload-identity-federation#credential-precedence"
+      - "platform/workload-identity-federation#migrate-from-api-keys"
+      - "platform/wif-reference#oauth-scopes"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#credential-precedence"
+    steps:
+      - beat_2_short_lived_pass
+  - id: managed_agents_run_tools_by_default
+    wrong_belief: "Managed Agents asks a person before each tool that I haven't approved, just like Claude Code in Manual mode."
+    fact: "On the Claude API, Managed Agents runs built-in and custom tools without a check by default (`always_allow`) and asks for approval by default just for MCP tools (`always_ask`), so disable each tool that the job doesn't need."
+    sources:
+      - "platform/managed-agents-permission-policies#permission-policy-types"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/permission-policies#permission-policy-types"
+    steps:
+      - beat_3_keys_out_of_reach

@@ -267,7 +267,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 2
   //#attack-your-own-agent# 'ccdvp-attack-your-own-agent',
   // Position 3
-  //#give-agents-an-identity# 'ccdvp-give-agents-an-identity',
+  'ccdvp-give-agents-an-identity',
   // END Topic 9: ccdvp-security
 
   // BEGIN Topic 10: ccdvp-coding-fleets (#289)

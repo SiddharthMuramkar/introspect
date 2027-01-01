@@ -1,0 +1,60 @@
+asset_id: ccdvp_identity_quiz_3_twin
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Twin 3: The zoo's newsletter"
+check_id: chk_ccdvp_identity_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_keys_out_of_reach
+twin_of_asset_id: ccdvp_identity_quiz_3
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  The flipped fact: the service behind the key is Anthropic, and it accepts a pass from the CI
+  platform. So the answer that was wrong for the delivery company is right here. The proxy hides a
+  key from the job, but the key is still stored somewhere, and the zoo wants none.
+prompt_markdown: >-
+  Each Friday, a zoo's CI job writes a newsletter with Claude. Its Claude API key is a CI secret. Last
+  week, the build script printed the key into a log that forty people can read. The zoo has deleted
+  this key. From now on, it wants no long-lived key for this job, in any place. What should it do?
+options:
+  - option_id: opt_a7n3c9k5
+    label: "Let a proxy outside of the job add a new key to each request"
+  - option_id: opt_e2t8w4h6
+    label: "Let the CI platform sign a note for the job, which then gets a short pass"
+  - option_id: opt_z9q5m7r3
+    label: "Put a new key into a vault, which the job opens at the start of each run"
+  - option_id: opt_u4y6b2v8
+    label: "Make a new key for one workspace, and replace it on the first of each month"
+server_only:
+  correct_option_ids:
+    - opt_e2t8w4h6
+  per_option_rationales:
+    opt_a7n3c9k5: >
+      The job can't print the key anymore. But the proxy has to store it, and the zoo wants no
+      stored key at all.
+    opt_e2t8w4h6: >
+      This is workload identity federation. Anthropic accepts it, so there is no stored key. A pass
+      that gets into a log is useless after some minutes.
+    opt_z9q5m7r3: >
+      A vault is a better home than a log. But the key is still stored, and the build script can
+      print it again.
+    opt_u4y6b2v8: >
+      One workspace limits what a stranger can do with the key. But it's stored again, and a copy
+      works until the month ends.
+  explanation_summary: >
+    If the service accepts federation, no key has to be stored. If it accepts just a fixed key, keep
+    that key out of the agent's reach, limit its rights and change it from time to time.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/workload-identity-federation#how-it-works"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/workload-identity-federation#migrate-from-api-keys"
+      scope_constraint: standard

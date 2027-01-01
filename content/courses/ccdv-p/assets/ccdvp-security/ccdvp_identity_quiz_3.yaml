@@ -1,0 +1,63 @@
+asset_id: ccdvp_identity_quiz_3
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Quiz 3: The zoo's parcels"
+check_id: chk_ccdvp_identity_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_3_keys_out_of_reach
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  Two wishes, one change for each. Match each option with a wish. A rule against one command leaves
+  other ways to read the variable. Federation needs a service that accepts it, and this company
+  accepts just its own key.
+prompt_markdown: >-
+  A zoo's agent orders parcels from a delivery company, which accepts one fixed key and no other
+  sign-in. The key is in an environment variable, and the agent can run commands. Whoever has the key
+  can order parcels, and can also change the zoo's bank details. Last week, a planted text made the
+  agent print the key. Now the zoo has a new key and two wishes. First, no text can make the agent read
+  the key. Second, a stolen key does no harm to the bank details. Which two changes does the zoo need?
+options:
+  - option_id: opt_k5d9f3s7
+    label: "A deny rule stops the agent's command that prints all the variables"
+  - option_id: opt_w8p2j6y4
+    label: "A proxy outside of the agent's sandbox adds the key to its orders"
+  - option_id: opt_r3v7t5b9
+    label: "The CI platform gives the agent a short-lived pass for its orders"
+  - option_id: opt_m6x4g8c2
+    label: "The delivery company limits the new key to the ordering of parcels"
+server_only:
+  correct_option_ids:
+    - opt_w8p2j6y4
+    - opt_m6x4g8c2
+  per_option_rationales:
+    opt_k5d9f3s7: >
+      The agent can read the variable in many other ways, for example with a small script. The key
+      is still there.
+    opt_w8p2j6y4: >
+      This is for the first wish. The key isn't in the sandbox anymore, so no command and no script
+      there can read it.
+    opt_r3v7t5b9: >
+      This works with Anthropic. But the delivery company accepts its own key and no other sign-in,
+      so each order would fail.
+    opt_m6x4g8c2: >
+      This is for the second wish. The company's system refuses a change to the bank details, no
+      matter who uses the key.
+  explanation_summary: >
+    Ask two questions about each key: who can read it, and what can it do? A proxy or a vault keeps
+    it out of the agent's reach. Narrow rights limit the harm if it gets out after all.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/secure-deployment#the-proxy-pattern"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/secure-deployment#least-privilege"
+      scope_constraint: standard

@@ -1,0 +1,72 @@
+asset_id: ccdvp_identity_useful_record
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Who wanted to see the salaries?"
+check_id: chk_ccdvp_identity_useful_record
+check_kind: multi_select
+pick_count: 3
+covers_beat_id: beat_4_useful_record
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  Match each option with one of the three questions: who, for whom, refused or not. The option
+  that copies file text and tokens answers none of them better, and it creates a second place from
+  which salaries and tokens can leak. Don't name it before the learner has answered.
+prompt_markdown: >-
+  A publisher's assistant answers questions from the staff. In March, somebody used it to try to open
+  the file with all salaries. In June, an investigator asks three questions: Who tried to open it? For
+  whom? And was the call refused? Nobody remembers. Which three things belong in the audit log?
+options:
+  - option_id: opt_w7c3m9x2
+    label: "The agent's service account, and the ID of the user it worked for"
+  - option_id: opt_k2v6r8t4
+    label: "What each call read and the token it used, so that one log is enough"
+  - option_id: opt_b8n4h5q9
+    label: "Refused calls as well as allowed ones, and what made the decision"
+  - option_id: opt_z3g9d6p5
+    label: "The tool, the name of the file, the time and the session's ID, for all calls"
+server_only:
+  correct_option_ids:
+    - opt_w7c3m9x2
+    - opt_b8n4h5q9
+    - opt_z3g9d6p5
+  per_option_rationales:
+    opt_w7c3m9x2: >
+      This answers "who" and "for whom". Anthropic can't tell you the second part: its usage report
+      knows your key or your service account, not your user. And when Claude Code works with an API
+      key, its events hold IDs for the installation and the session, but no person. You have to add
+      the person yourself.
+    opt_k2v6r8t4: >
+      Now the log is a second salary file, and more people can read it than the first one. Whoever
+      finds a token there can use it until it ends. IDs are enough: with them, the investigator finds
+      the rest in the system where it belongs.
+    opt_b8n4h5q9: >
+      This answers "was it refused". A log of allowed calls wouldn't show this attempt at all. In
+      Claude Code, the event `tool_decision` says if a call was allowed, and if a setting, a hook or
+      the user decided. But most reads that a deny rule refuses don't send it. So try one, and look at
+      your log.
+    opt_z3g9d6p5: >
+      With these fields, the investigator finds the one call among thousands, and the session's ID
+      leads to the steps around it. By default, Claude Code's events leave file names out. So check
+      which fields you really get.
+  explanation_summary: >
+    Start from the questions: which agent, for which user, with which tool, on what, when, and who
+    allowed or refused it. Keep keys and private text out. The log finds the bad call afterwards. The
+    rights of the account and your guards have to stop it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/monitoring-usage#attribute-actions-to-users"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/monitoring-usage#tool-decision-event"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/monitoring-usage#security-and-privacy"
+      scope_constraint: standard

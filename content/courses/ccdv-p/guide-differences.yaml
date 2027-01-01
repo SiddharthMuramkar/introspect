@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -58,20 +58,20 @@ differences: []
   #attack-your-own-agent#   doc_slug: owasp/llm-top-10
   #attack-your-own-agent#   checked_date: "2027-01-01"
 
-  #give-agents-an-identity# - id: ccdvp-diff-leftover-key
-  #give-agents-an-identity#   domain_id: ccdvp-d7
-  #give-agents-an-identity#   exam_objective: ccdvp-identity-secrets-and-audit-at-scale
-  #give-agents-an-identity#   situation: "Replacing a static key"
-  #give-agents-an-identity#   exam_guide_says: "Workload identity federation replaces static API keys."
-  #give-agents-an-identity#   today_says: "A leftover ANTHROPIC_API_KEY still wins. Remove it everywhere, then delete the key."
-  #give-agents-an-identity#   lesson_id: ccdvp-give-agents-an-identity
-  #give-agents-an-identity#   lesson_title: "Give each agent its own identity"
-  #give-agents-an-identity#   beat_id: beat_2_short_lived_pass
-  #give-agents-an-identity#   step_number: 2
-  #give-agents-an-identity#   doc_title: "Workload Identity Federation"
-  #give-agents-an-identity#   doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#credential-precedence
-  #give-agents-an-identity#   doc_slug: platform/workload-identity-federation
-  #give-agents-an-identity#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-leftover-key
+    domain_id: ccdvp-d7
+    exam_objective: ccdvp-identity-secrets-and-audit-at-scale
+    situation: "Replacing a static key"
+    exam_guide_says: "Workload identity federation replaces static API keys."
+    today_says: "A leftover ANTHROPIC_API_KEY still wins. Remove it everywhere, then delete the key."
+    lesson_id: ccdvp-give-agents-an-identity
+    lesson_title: "Give each agent its own identity"
+    beat_id: beat_2_short_lived_pass
+    step_number: 2
+    doc_title: "Workload Identity Federation"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#credential-precedence
+    doc_slug: platform/workload-identity-federation
+    checked_date: "2027-01-01"
   # END Topic 9: ccdvp-security
 
   # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)

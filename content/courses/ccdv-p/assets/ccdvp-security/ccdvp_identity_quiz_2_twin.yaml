@@ -1,0 +1,61 @@
+asset_id: ccdvp_identity_quiz_2_twin
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Twin 2: The last step of the night"
+check_id: chk_ccdvp_identity_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_short_lived_pass
+twin_of_asset_id: ccdvp_identity_quiz_2
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/wif-reference"
+    scope_constraint: standard
+tutor_notes: >
+  The flipped fact: the old key is gone, the calls to Claude work under the service account, and one
+  step gets a 403. So the pass is good, and a right is missing. That was the tempting wrong answer
+  in the quiz. Ask what a 401 would mean.
+prompt_markdown: >-
+  A puppet theater's CI job writes the program for each evening with Claude. The old API key is
+  deleted, and all of the job's calls to Claude work under its service account. Since yesterday, a
+  last step stores the program with Anthropic's Files API. This step ends with a 403 each time. What
+  explains this?
+options:
+  - option_id: opt_y3m7k9d5
+    label: "The old key is still set where the job runs, so it comes first"
+  - option_id: opt_c8w4r2h6
+    label: "The trust rule doesn't name the branch of the job, so no pass comes"
+  - option_id: opt_t5q9x3n7
+    label: "The pass ends before the last step, so the job has nothing to show"
+  - option_id: opt_l6b2v8z4
+    label: "The pass has too few rights for this step, so Anthropic refuses it"
+server_only:
+  correct_option_ids:
+    - opt_l6b2v8z4
+  per_option_rationales:
+    opt_y3m7k9d5: >
+      A deleted key that is still set would break each call, also the ones to Claude. But those
+      work, under the service account.
+    opt_c8w4r2h6: >
+      Then there would be no pass at all: the exchange ends with a 401, and the calls to Claude
+      fail, too.
+    opt_t5q9x3n7: >
+      The SDK gets a new pass before the old one ends. And a 403 isn't about time. It says that a
+      right is missing.
+    opt_l6b2v8z4: >
+      A 403 means that the pass is good, but has no right to do this. A scope that just calls Claude
+      doesn't include files. The team can choose a wider scope, or store the program somewhere else.
+  explanation_summary: >
+    A 401 from the exchange means that Anthropic gave out no pass. A 403 afterwards means that the
+    pass is good, but its scope doesn't cover this call.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/wif-reference#oauth-scopes"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/wif-reference#common-sdk-side-failures"
+      scope_constraint: standard

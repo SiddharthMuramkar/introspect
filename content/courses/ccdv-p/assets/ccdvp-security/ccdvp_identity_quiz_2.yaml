@@ -1,0 +1,61 @@
+asset_id: ccdvp_identity_quiz_2
+lesson_id: ccdvp-give-agents-an-identity
+widget_kind: concept_check
+title: "Quiz 2: The key in the report"
+check_id: chk_ccdvp_identity_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_short_lived_pass
+task_statement_ids:
+  - ccdvp-identity-secrets-and-audit-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/wif-reference"
+    scope_constraint: standard
+tutor_notes: >
+  The job works, and that is the trap: each call is under the old key, from the first one on. So the
+  pass was never used. Ask in which order the SDK looks for a key and for a pass. A refused pass or
+  a missing right would end in an error, not in a change to another key.
+prompt_markdown: >-
+  A puppet theater's CI job writes the program for each evening with Claude. Last week, the team set
+  up workload identity federation for it. The trust rule names the branch on which the job runs.
+  Each program is finished on time. But in the usage report, all of the job's calls are under last
+  year's API key, and there is no call under its service account. What explains this?
+options:
+  - option_id: opt_p4x8c6w2
+    label: "The pass has too few rights for this work, so the key steps in"
+  - option_id: opt_g9k3t7m5
+    label: "The pass ends after some minutes, so the key does the rest"
+  - option_id: opt_b2z6n4r8
+    label: "The old key is still set where the job runs, so it comes first"
+  - option_id: opt_j7h5v9q3
+    label: "The report still counts a service account under the key it replaced"
+server_only:
+  correct_option_ids:
+    - opt_b2z6n4r8
+  per_option_rationales:
+    opt_p4x8c6w2: >
+      The SDK doesn't try a second way in when a right is missing. The call would end with a 403,
+      and the program wouldn't be finished.
+    opt_g9k3t7m5: >
+      Then the first calls would be under the service account. And the SDK gets a new pass before
+      the old one ends.
+    opt_b2z6n4r8: >
+      The SDK looks for `ANTHROPIC_API_KEY` before it looks at federation. As long as it finds the
+      key, it never asks for a pass, and it doesn't warn you.
+    opt_j7h5v9q3: >
+      The report shows what each call used. A new service account doesn't take over the name of an
+      old key.
+  explanation_summary: >
+    A job that works proves nothing about its pass. Look at which name the calls are under. Take the
+    old key out everywhere the job runs, and when the pass works, delete the key in the Claude
+    Console.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/workload-identity-federation#credential-precedence"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/wif-reference#common-sdk-side-failures"
+      scope_constraint: standard
