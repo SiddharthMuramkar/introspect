@@ -3,12 +3,52 @@
 # `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
 schema_version: 1
 exam: ccar-p
-shared_lessons: []
+shared_lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
+  # "The last Lesson" in Step 1 of ccdvf-stop-the-damage means ccdvf-outside-text, so keep them together.
+  - lesson_id: ccdvf-outside-text
+    topic_id: ccarp-stop-misuse
+    display_order: 1
+    skills:
+      - ccarp-prompt-injection-surface-and-controls
+      - ccarp-guardrail-placement
+      - ccarp-assess-and-rank-risks
+    sentences:
+      - step: beat_1_who_attacks
+        home_says: "The exam calls this a **jailbreak**."
+        this_exam_says: "This is a **jailbreak**."
+      # True here too: the v1.1 guide also says "prompt injection".
+      - step: beat_1_who_attacks
+        home_says: "The exam calls this **prompt injection**."
+        stays: true
+      - step: beat_4_check_first
+        home_says: "The exam calls this **input sanitization**. The docs say *validation* and *screening*."
+        this_exam_says: "The docs call this *validation* and *screening*."
+  - lesson_id: ccdvf-stop-the-damage
+    topic_id: ccarp-stop-misuse
+    display_order: 2
+    skills:
+      - ccarp-guardrail-placement
+      - ccarp-prompt-injection-surface-and-controls
+      - ccarp-assess-and-rank-risks
+    sentences:
+      - step: beat_1_what_still_holds
+        home_says: "doesn't matter (the exam says *deterministic guardrail*)."
+        this_exam_says: "doesn't matter."
+      # True here too: the v1.1 guide also says "least privilege".
+      - step: beat_2_command_reach
+        home_says: "(the exam says *least privilege*)"
+        stays: true
+      - step: beat_3_close_ways_out
+        home_says: "in many ways (the exam says *data leakage*):"
+        this_exam_says: "in many ways:"
+      - step: beat_4_stack_the_limits
+        home_says: "the next one can hold (the exam says *guardrail layering*)."
+        this_exam_says: "the next one can hold."
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)

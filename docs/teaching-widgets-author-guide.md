@@ -322,7 +322,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccarp-who-does-what`: *(none yet)*
 
-- `ccarp-stop-misuse`: *(none yet)*
+- `ccarp-stop-misuse`: `platform/mitigate-jailbreaks`, `platform/managed-agents-secure-deployment`, `platform/managed-agents-secure-deployment-risks`, `platform/web-fetch-tool`, `platform/prompting-claude-sonnet-5-6`, `platform/handle-tool-calls`, `platform/refusals-and-fallback`, `platform/mid-conversation-system-messages`, `platform/mcp-connector`, `agent-sdk/secure-deployment`, `claude-code/hooks`, `claude-code/sandboxing`, `claude-code/sandbox-environments`, `claude-code/permissions`, `platform/bash-tool`, `platform/reduce-prompt-leak`, `platform/errors`, `agent-sdk/permissions`, `agent-sdk/hooks`, `agent-sdk/user-input`, `claude-code/permission-modes`, `platform/claude-prompting-best-practices`, `anthropic-research/building-effective-agents`, `anthropic-research/how-we-contain-claude`, `anthropic-research/trustworthy-agents`, `anthropic-research/claude-code-auto-mode`, `anthropic-research/constitutional-classifiers`, `help-center/api-safeguards-tools`, `platform/managed-agents-async-tools-safety`, `anthropic-research/measuring-agent-autonomy`, `anthropic-news/our-framework-for-developing-safe-and-trustworthy-agents`, `anthropic-articles/ciso-guide-to-agentic-ai`
 
 - `ccarp-test-before-launch`: *(none yet)*
 

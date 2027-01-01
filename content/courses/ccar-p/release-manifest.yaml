@@ -12,6 +12,11 @@ lessons: []
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
+  # Positions 1 and 2 are Shared Lessons: see shared-lessons.yaml.
+  # Position 3: ccarp-put-the-guard-in-the-way
+  #put-the-guard-in-the-way# - lessons/ccarp-stop-misuse/ccarp-put-the-guard-in-the-way.yaml
+  # Position 4: ccarp-pause-where-it-counts
+  #pause-where-it-counts# - lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
@@ -47,6 +52,28 @@ widget_assets: []
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
+  # ccarp-put-the-guard-in-the-way
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_trace_walk.yaml
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_paths_lab.yaml
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_returns_check.yaml
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_screen_lab.yaml
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_quiz_1.yaml
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_quiz_2.yaml
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_quiz_3.yaml
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_quiz_1_twin.yaml
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_quiz_2_twin.yaml
+  #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_quiz_3_twin.yaml
+  # ccarp-pause-where-it-counts
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_tool_check.yaml
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_place_lab.yaml
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_lighter_walk.yaml
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_long_wait_lab.yaml
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_1.yaml
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_2.yaml
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_3.yaml
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_1_twin.yaml
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_2_twin.yaml
+  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_3_twin.yaml
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
@@ -80,5 +107,5 @@ topic_tests: []
 mock_exams: []
 exam_words: exam-words.yaml
 guide_differences: guide-differences.yaml
-# shared_lessons: shared-lessons.yaml
+shared_lessons: shared-lessons.yaml
 approvals: private:approvals/ccar-p/approvals.yaml
