@@ -33,7 +33,7 @@ server_only:
     - opt_f7q3z9cm
   per_option_rationales:
     opt_t9g7d2hy: "This counts just the last reply. Its `usage` doesn't include the reply before it, so 12,000 tokens are missing."
-    opt_b5s1x4jp: "This splits the 12,000 between the four messages. But each of them shows the usage of the whole reply."
+    opt_b5s1x4jp: "This counts a quarter of the 12,000, as if each message held its own share. But each of them shows the usage of the whole reply."
     opt_f7q3z9cm: "The four messages with one ID are one reply with 12,000 tokens. The fifth is another reply with 15,000. So each ID counts once."
     opt_n2k6v8rw: "This adds up all five messages. The first four are parts of one reply, so its 12,000 tokens count four times here."
   explanation_summary: >-
