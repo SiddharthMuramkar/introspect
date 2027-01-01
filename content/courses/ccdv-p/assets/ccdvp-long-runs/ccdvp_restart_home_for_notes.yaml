@@ -1,0 +1,74 @@
+asset_id: ccdvp_restart_home_for_notes
+lesson_id: ccdvp-survive-a-restart
+widget_kind: concept_check
+title: "Quick check: The shop that began to shout"
+check_id: chk_ccdvp_restart_home_for_notes
+check_kind: single_choice
+covers_beat_id: beat_2_home_for_notes
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask for each note what the new run would do wrong without it. Don't say
+  which one is missing. The tone is a rule from the owner for every text, so it is needed at the start
+  of each run. Progress says what is done, memory holds what the agent found out by itself, and the
+  conversation explains one night. If asked: the system prompt can hold the rule, too, as long as each
+  new run gets it from outside the container.
+prompt_markdown: >-
+  The garden shop's container restarts again. The next run opens a fresh session and does this:
+
+
+  - It names all 23 finished pages.
+
+  - It finds the 23 pages in the repo.
+
+  - It writes page 24: "WOW!!! Buy this rake NOW!!!"
+
+
+  The owner is angry. Before the first night, she wrote down how each text in her shop should sound.
+  Which missing note explains this text, and where does this note belong?
+options:
+  - option_id: opt_t6w2r9k4
+    label: "The conversation of the last night. It belongs in a session store."
+  - option_id: opt_b3n8x5q7
+    label: "The progress. It belongs in a file in the repo."
+  - option_id: opt_h9c4m2v6
+    label: "A rule that always holds. It belongs in `CLAUDE.md`."
+  - option_id: opt_z5j7p3d8
+    label: "A lesson from an earlier night. It belongs in memory."
+server_only:
+  correct_option_ids:
+    - opt_h9c4m2v6
+  per_option_rationales:
+    opt_t6w2r9k4: >
+      Without this note, the new run can't say why it chose a photo or what it tried on page 12. The
+      tone isn't about one night: a rule that is only in a chat is missing in each fresh session.
+    opt_b3n8x5q7: >
+      Without this note, the run would start at page 1. But it knows its 23 pages. Such a file says
+      what is done, not how a text should sound.
+    opt_h9c4m2v6: >
+      The owner's tone holds for each text, so each run needs it from its first word. `CLAUDE.md` is
+      read at the start of a session. It has to come from the repo too, not only from the old disk.
+    opt_z5j7p3d8: >
+      Memory is for what the agent finds out by itself, such as a photo server that is slow at night.
+      Without this note, it finds that out again. The tone came from the owner and was fixed before
+      the first night.
+  explanation_summary: >
+    Look at what the new run does wrong, then ask which note would have told it. A rule for each run
+    has to be there at each start.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard

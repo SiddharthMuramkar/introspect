@@ -1,0 +1,59 @@
+asset_id: ccdvp_restart_quiz_3
+lesson_id: ccdvp-survive-a-restart
+widget_kind: concept_check
+title: "Quiz 3: Boxes of Old Meter Cards"
+check_id: chk_ccdvp_restart_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_move_to_new_model
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-migration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  Ask the two questions of the Step in order: does the work end before the model is retired,
+  and who keeps the conversation? Don't name the way out.
+prompt_markdown: >-
+  A power company's agent reads 90,000 old meter cards in one Managed Agents session. The work
+  needs two more weeks, and the agent's model will be retired in five weeks. After each box of
+  cards, the agent saves the results and a list of the finished boxes. The company wants one
+  model to read all cards, so that it can compare the results. What should it do?
+options:
+  - option_id: opt_s6c2m8v4
+    label: "Switch this session to the new model, and keep its history"
+  - option_id: opt_w8z4d2x6
+    label: "Send the whole conversation to the new model with the next request"
+  - option_id: opt_h3k7t9p5
+    label: "Start a new session on the new model, and give it the list"
+  - option_id: opt_f5r9b3n7
+    label: "Let the session finish, and give new work to the new model"
+server_only:
+  correct_option_ids:
+    - opt_f5r9b3n7
+  per_option_rationales:
+    opt_s6c2m8v4: >
+      A Managed Agents session can't change its model. And here it doesn't have to: the
+      work ends three weeks before the model is retired.
+    opt_w8z4d2x6: >
+      That works if your own code keeps the conversation and the run is longer than the
+      life of its model. Here Anthropic keeps it, and the run ends in time.
+    opt_h3k7t9p5: >
+      This is right when the work needs more time than the model has. Here it brings extra
+      work, and two models would read the cards.
+    opt_f5r9b3n7: >
+      The work ends in two weeks, and the model is there for five. Nothing has to move,
+      and one model reads all cards.
+  explanation_summary: >
+    Ask first if the work ends before its model is retired. If it does, let it finish. Who
+    keeps the conversation matters only for work that has to move.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-migration"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard
