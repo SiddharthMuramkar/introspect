@@ -1,0 +1,54 @@
+asset_id: ccdvp_team_shape_quiz_1
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: concept_check
+title: "Quiz 1: Three texts about one play"
+check_id: chk_ccdvp_team_shape_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_does_a_team_pay
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+tutor_notes: >
+  Everything fits in one window and nobody is in a hurry, so a team has no reason here. Don't say
+  this before the Learner answers. Ask how often the play gets read in each setup, and who pays for
+  that.
+prompt_markdown: >-
+  A theatre needs three texts about its next play: a poster, a summary for the website and a page
+  for schools. The play has 90 pages and fits easily into one context window. All three texts need
+  the same details from it. The first night is in two months. Which setup is the best?
+options:
+  - option_id: opt_k7m3v9t2
+    label: "Three agents that start together, so that each one reads the play and writes one text"
+  - option_id: opt_d5x8r2h6
+    label: "One agent that first sums up each act, and then writes the texts from its summaries"
+  - option_id: opt_w2q6n4b8
+    label: "One agent that reads the whole play, and then writes one text after the other"
+  - option_id: opt_f9j4c7p3
+    label: "Three agents in a row, so that one reads the play, one writes and one checks the texts"
+server_only:
+  correct_option_ids:
+    - opt_w2q6n4b8
+  per_option_rationales:
+    opt_k7m3v9t2: >
+      This works, but the play gets read and paid for three times. You save only a few minutes,
+      and there are two months. And three agents can tell the story in three different ways.
+    opt_d5x8r2h6: >
+      The play fits into the window, so there's no need to make it shorter. A detail that isn't
+      in the summaries is missing in all three texts.
+    opt_w2q6n4b8: >
+      The play is read once, and every detail is in view for all three texts. None of the
+      reasons for a team is there: it isn't too much to read, and nobody is in a hurry.
+    opt_f9j4c7p3: >
+      The one that writes has never seen the play. It only knows what the first one passed on,
+      and a detail can get lost at each handover. You pay more for a weaker text.
+  explanation_summary: >
+    A team needs a reason: work that can be done side by side when time counts, too much for one
+    window, or too many tools for one agent. Three texts alone aren't a reason. Here, one agent
+    does the same work for less.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+      scope_constraint: standard

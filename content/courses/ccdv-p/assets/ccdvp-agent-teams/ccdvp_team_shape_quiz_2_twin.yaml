@@ -1,0 +1,61 @@
+asset_id: ccdvp_team_shape_quiz_2_twin
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: concept_check
+title: "Twin 2: A town's report for the year"
+check_id: chk_ccdvp_team_shape_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_pick_the_shape
+twin_of_asset_id: ccdvp_team_shape_quiz_2
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: no chapter needs anything from another one. So nothing has to reach
+  the others during the work, and a supervisor is enough. Ask what two of the agents would tell each
+  other.
+prompt_markdown: >-
+  A town writes its report for the year. It has four chapters: schools, roads, parks and
+  money. Each chapter has papers of its own, and they fill most of a context window. No chapter
+  needs anything from another one. Each chapter needs other questions, and they come up only during
+  the reading. Which setup is the best?
+options:
+  - option_id: opt_b9n4s7c2
+    label: "A supervisor with four workers: each one sends back its chapter, and it puts them together"
+  - option_id: opt_q3z6f8t5
+    label: "Four agents, one for each chapter: they write to each other about what they find on the way"
+  - option_id: opt_j7w2m5r8
+    label: "One agent that writes all four chapters, so that they sound as if one person wrote them"
+  - option_id: opt_x5k9p3v4
+    label: "A script that starts an agent for each chapter with the same questions, so that nothing is missed"
+server_only:
+  correct_option_ids:
+    - opt_b9n4s7c2
+  per_option_rationales:
+    opt_b9n4s7c2: >
+      The parts are clear and don't need each other. Each worker reads its own papers, asks its
+      own questions and sends back a short chapter. The supervisor needs only the chapters.
+    opt_q3z6f8t5: >
+      They have nothing to tell each other, because no chapter needs another one. Each message
+      only costs money and takes room in a window.
+    opt_j7w2m5r8: >
+      The papers of four chapters are far too much for one window. The supervisor can still give
+      the four chapters one style at the end, because they are short.
+    opt_x5k9p3v4: >
+      Each chapter needs other questions, and nobody knows them in advance. The same list for
+      all four would leave out the important things.
+  explanation_summary: >
+    Clear parts that don't need each other are the best case for a supervisor with workers. Agents
+    that write to each other pay only if a find has to reach the others during the work.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/workflows"
+      scope_constraint: standard

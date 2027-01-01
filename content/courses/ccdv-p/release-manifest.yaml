@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -22,7 +22,7 @@ lessons: []
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
   # Position 1: ccdvp-choose-a-team-shape
-  #choose-a-team-shape# - lessons/ccdvp-agent-teams/ccdvp-choose-a-team-shape.yaml
+  - lessons/ccdvp-agent-teams/ccdvp-choose-a-team-shape.yaml
   # Position 2: topic-5-2-lesson-2, in shared-lessons.yaml
   # Position 3: ccarp-check-a-team-of-agents, in shared-lessons.yaml
   # Position 4: ccdvp-hold-a-workers-call
@@ -49,7 +49,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -65,16 +65,16 @@ widget_assets: []
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
   # ccdvp-choose-a-team-shape
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_split_check.yaml
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_facts_lab.yaml
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_worker_bug.yaml
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_findings_walkthrough.yaml
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_1.yaml
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_1_twin.yaml
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_2.yaml
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_2_twin.yaml
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3.yaml
-  #choose-a-team-shape# - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_split_check.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_facts_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_worker_bug.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_findings_walkthrough.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_1.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_1_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_2.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_2_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3.yaml
+  - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3_twin.yaml
   # ccdvp-hold-a-workers-call
   #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_place.yaml
   #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_lab.yaml

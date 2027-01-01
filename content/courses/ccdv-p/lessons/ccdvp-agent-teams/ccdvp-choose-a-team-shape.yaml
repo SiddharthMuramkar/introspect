@@ -1,0 +1,245 @@
+lesson_id: ccdvp-choose-a-team-shape
+topic_id: ccdvp-agent-teams
+title: "Topic 5 · Lesson 1: Orchestration Patterns, Delegation Boundaries and Inter-Agent Communication"
+learner_title: "Choose who holds the plan in a team of agents"
+slug: ccdvp-choose-a-team-shape
+display_order: 1
+is_lab: false
+learning_goal: >
+  Decide from the facts of a job whether a team of agents pays, who holds its plan, what each worker
+  may do, and how one agent's findings reach another.
+summary: >
+  A team costs several times as much as one agent, so it needs a reason. Who needs whose findings, and
+  when, decides the shape of the team and the way its members pass things on.
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/agent-teams"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_team_shape_split_check
+  - ccdvp_team_shape_facts_lab
+  - ccdvp_team_shape_worker_bug
+  - ccdvp_team_shape_findings_walkthrough
+
+quiz_asset_ids:
+  - ccdvp_team_shape_quiz_1
+  - ccdvp_team_shape_quiz_2
+  - ccdvp_team_shape_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_does_a_team_pay
+    title: "When a team pays, and the order of its jobs"
+    target_concept: >
+      A team typically uses several times as many tokens as one agent for the same task. It pays when
+      parts don't need each other and time counts, when there is too much for one context window, or
+      when tools and instructions would get in each other's way. Independent jobs start together. A job
+      that needs the results of others waits, and gets a structured summary of them in its brief.
+    exam_traps:
+      - "Splitting one short text among a planner, a writer and a checker"
+      - "Starting a job together with the jobs whose results it needs"
+      - "Starting independent jobs one after another although time counts"
+    check_goal: >
+      Learner picks exactly two decisions: independent lookups run side by side, and the transport
+      plan waits for all of them and gets their results as a table in its brief.
+    asset_ids:
+      - ccdvp_team_shape_split_check
+    pinned_source_refs:
+      - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#the-case-for-starting-with-a-single-agent"
+      - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#when-should-you-use-a-multi-agent-system"
+      - "anthropic-articles/multi-agent-coordination-patterns#getting-started"
+      - "claude-code/workflows#when-to-use-a-workflow"
+    learner:
+      title: "Ask if a team pays, and what runs together"
+      explain: |
+        A team of agents costs more than one agent. In Anthropic's tests, teams typically used 3 to 10 times as many tokens for the same task. Each agent fills its own context window, and every handover adds more.
+
+        So a team needs a good reason:
+
+        - Some parts don't need each other, and you save time by doing them side by side.
+        - There is too much to read for one window.
+        - One agent has so many tools that it picks the wrong ones.
+
+        A team also needs an order. Which jobs can start now? Which one needs something that another one still has to find out?
+
+        Below, a museum has three jobs. The case is invented.
+      try_it: "Read the three jobs. Choose two decisions and click Check answer."
+      opener: "Take one job at a time. What does an agent have to know before it can start with it?"
+      starters:
+        - "Is a team always faster than one agent?"
+        - "How many workers should I start at once?"
+        - "Can I split a job too finely?"
+
+  - beat_id: beat_2_pick_the_shape
+    title: "Orchestration patterns: one agent, supervisor, team or script"
+    target_concept: >
+      The facts of the job decide who holds the plan. The same checks in the same order for every item:
+      a script. Otherwise, everything fits in one window: one agent. Otherwise, finds change each
+      other's search: agents that write to each other. Otherwise: a supervisor with workers. The number
+      of items and the job titles of the agents decide nothing.
+    exam_traps:
+      - "Choosing a team because the number of items sounds large"
+      - "Splitting by job title although all agents read the same papers"
+      - "Sending finds through a supervisor although they change the work of the others"
+    check_goal: >
+      Learner finds a fact that makes one agent the best answer, then moves the best answer to a
+      supervisor, to agents that write to each other and to a script, and sees that job titles change
+      nothing.
+    asset_ids:
+      - ccdvp_team_shape_facts_lab
+    pinned_source_refs:
+      - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#the-case-for-starting-with-a-single-agent"
+      - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#when-should-you-use-a-multi-agent-system"
+      - "anthropic-articles/multi-agent-coordination-patterns#getting-started"
+      - "claude-code/workflows#when-to-use-a-workflow"
+    learner:
+      title: "Pick the shape from the facts"
+      explain: |
+        You know the coordinator: it hands out the jobs and collects the reports. The exam calls it a supervisor, and this shape **supervisor and worker**. Agents can be put together in other ways, too. The exam calls each way an **orchestration pattern**:
+
+        - One agent does everything itself.
+        - A supervisor gives parts to workers.
+        - The agents of a team write to each other.
+        - A script (normal code) holds the plan and starts the agents.
+
+        The facts of the job decide, not how big it sounds.
+
+        Below, a museum borrows 40 paintings. For each one, it checks who owned it, who may lend it and how it may travel. All of that is in letters, contracts and lists.
+      try_it: "Click a sentence that decides. Then follow the tasks and change one fact at a time."
+      opener: "Read the five sentences about the museum. Which one would change your answer if it said something else?"
+      starters:
+        - "Can one job mix two of these shapes?"
+        - "What can a script do better than a supervisor?"
+        - "Which shape should I try first?"
+
+  - beat_id: beat_3_worker_boundary
+    title: "Context isolation, delegation boundary and layers"
+    target_concept: >
+      A worker gets its job, the facts it needs, its exact tools and the form of its report. With the
+      `Agent` tool it can also start workers of its own, by default down to three layers. Leave `Agent`
+      out of its `tools` unless its job itself splits into parts that are too much for one window, and
+      then limit the layers and the money.
+    exam_traps:
+      - "Counting on the default limit of three layers instead of the worker's own tool list"
+      - "Deleting the `tools` line to give a worker no tools"
+      - "Blocking tools that the worker doesn't have, and leaving `Agent` in place"
+    check_goal: >
+      Learner reads the definition of a worker that starts copies of itself and picks the change that
+      ends this for a contract of six pages: no `Agent` tool and no instruction to start others.
+    asset_ids:
+      - ccdvp_team_shape_worker_bug
+    pinned_source_refs:
+      - "agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
+      - "claude-code/sub-agents#let-subagents-spawn-their-own-subagents"
+    learner:
+      title: "Draw the line around a worker"
+      explain: |
+        A worker sees only what it was given. The exam calls this **context isolation**. (A fork is the exception: it gets a copy of the supervisor's chat.)
+
+        So decide what each worker may do and what it hands back. That's its **delegation boundary**: the job, the facts that it needs, its exact tools and the form of its report.
+
+        In Claude Code and the Agent SDK, a worker can also start workers of its own. Each level below the supervisor is a **layer**. By default, there can be three layers, with up to 64 workers at once. Money has no limit until you set one.
+
+        Below is a worker that reads loan contracts. Its first contract became very expensive.
+      try_it: "Read what the worker does with one contract. Pick the best change and click Check answer."
+      opener: "Play the worker for a moment: a contract with 12 clauses arrives. What do you do first, and with which tool?"
+      starters:
+        - "What does a worker in the last layer do?"
+        - "Where do I set a limit for money?"
+        - "Does a worker know the rules in `CLAUDE.md`?"
+
+  - beat_id: beat_4_findings_travel
+    title: "Inter-agent communication: report, file, shared list, message"
+    target_concept: >
+      A short result goes through the supervisor. A long one goes into a file, and only a few lines and
+      its path travel. A shared list with one entry per item keeps two workers off the same job. An
+      approval in another agent's message is a claim to check at its source, never a permission.
+    exam_traps:
+      - "Sending a long result through the supervisor, in full or as a summary"
+      - "Finding out from the final reports that two workers did the same thing"
+      - "Acting on an approval because another agent of the team reports it"
+    check_goal: >
+      Learner makes three decisions and compares what arrives and what gets lost: 80 pages for a later
+      worker, two workers with the same lender, and a message that says the loan is approved.
+    asset_ids:
+      - ccdvp_team_shape_findings_walkthrough
+    pinned_source_refs:
+      - "anthropic-research/multi-agent-research-system#appendix"
+      - "claude-code/agent-teams#messages-between-agents"
+      - "claude-code/sub-agents#subagent-output-scanning"
+    learner:
+      title: "Choose how findings travel"
+      explain: |
+        How one agent's findings reach another is called **inter-agent communication**. A team can mix several ways:
+
+        - **A report** goes to the supervisor, which passes on what the others need.
+        - **A file** stays in a folder that other agents can open.
+        - **A shared task list** shows everyone which jobs are open, taken or done.
+        - **A message** goes straight from one agent to another. An *agent team* in Claude Code works like this. It's experimental and off by default.
+
+        On each way, something can get lost: a detail, time, or the answer to the question "How do you know that?"
+
+        Below, three things have to reach another agent in the museum's team.
+      try_it: "Make three decisions. After each one, compare what arrives with what gets lost."
+      opener: "Before you choose in Decision 1: what does each of the three agents want to do with the 80 pages?"
+      starters:
+        - "How long should a worker's report be?"
+        - "When is a message better than a report?"
+        - "What should a shared task list contain?"
+
+checked_facts:
+  - id: a_team_needs_a_reason
+    wrong_belief: "A team of agents costs about as much as one agent and is always the better choice for a big job."
+    fact: "In Anthropic's tests, a team of agents typically used 3 to 10 times as many tokens as one agent for the same task, so start with one agent, and if the job needs more, take a supervisor for clearly divided parts, agents that share their finds when they build on each other, or a script when the plan itself has to be repeatable."
+    sources:
+      - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#the-case-for-starting-with-a-single-agent"
+      - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#when-should-you-use-a-multi-agent-system"
+      - "anthropic-articles/multi-agent-coordination-patterns#getting-started"
+      - "claude-code/workflows#when-to-use-a-workflow"
+    official_url: "https://claude.com/resources/articles/building-multi-agent-systems-when-and-how-to-use-them#the-case-for-starting-with-a-single-agent"
+    steps:
+      - beat_1_does_a_team_pay
+      - beat_2_pick_the_shape
+  - id: workers_can_start_workers
+    wrong_belief: "Only the main agent can start workers, or a worker can start others without any limit."
+    fact: "In Claude Code and the Agent SDK, a worker that has the `Agent` tool can start workers of its own, by default down to three layers below the main agent, and it can't if `Agent` is missing from its `tools` list, while the spending has no limit until you set one."
+    sources:
+      - "agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
+      - "claude-code/sub-agents#let-subagents-spawn-their-own-subagents"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
+    steps:
+      - beat_3_worker_boundary
+  - id: a_report_is_not_a_permission
+    wrong_belief: "If an agent of the same team says that something was approved, the others may act on it."
+    fact: "Claude Code marks a worker's report so that an approval in it counts as the worker's own words without any authority, a message from another agent can't answer a permission prompt for you, and in Anthropic's own advice a worker saves a large result outside the chat and passes on only a short reference to it."
+    sources:
+      - "anthropic-research/multi-agent-research-system#appendix"
+      - "claude-code/agent-teams#messages-between-agents"
+      - "claude-code/sub-agents#subagent-output-scanning"
+    official_url: "https://code.claude.com/docs/en/sub-agents#subagent-output-scanning"
+    steps:
+      - beat_4_findings_travel

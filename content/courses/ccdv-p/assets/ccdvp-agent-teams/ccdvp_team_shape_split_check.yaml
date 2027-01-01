@@ -1,0 +1,71 @@
+asset_id: ccdvp_team_shape_split_check
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: concept_check
+title: "Three jobs for one exhibition"
+check_id: chk_ccdvp_team_shape_split
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_1_does_a_team_pay
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/agent-teams"
+    scope_constraint: standard
+tutor_notes: >
+  The 60 lookups need nothing from each other, and Friday is close, so they run side by side. The
+  transport plan needs all 60 results, so it waits and gets them as a table in its brief. The wall text
+  is one short job from one page, so a team doesn't pay. Before the Learner answers, don't say which job
+  waits and don't say which one is too small. Ask what each job needs to know before it can start.
+prompt_markdown: >-
+  A museum borrows 60 paintings from 60 owners. The contracts have to go out on Friday. There are three
+  jobs. **The owners:** find out where each painting is now and what it's worth. No lookup helps with
+  another one. **The transport:** plan one tour for the truck and one insurance for everything. This
+  needs all 60 places and values. **The wall text:** write 80 words for the entrance from one page of
+  notes. Which two decisions fit?
+options:
+  - option_id: opt_w3n8k5r2
+    label: "Divide the wall text among a planner, a writer and a checker, who all get the page of notes"
+  - option_id: opt_c6t2v9m4
+    label: "Let several workers look up the owners at the same time, each with its own part of the list"
+  - option_id: opt_j8h5q3x7
+    label: "Start the transport worker together with the lookups, and send it each new place and value"
+  - option_id: opt_p4d9z7b6
+    label: "Start the transport worker after the last lookup, and put a table of the results into its brief"
+server_only:
+  correct_option_ids:
+    - opt_c6t2v9m4
+    - opt_p4d9z7b6
+  per_option_rationales:
+    opt_w3n8k5r2: >
+      All three would read the same page, so there is nothing to divide. You'd pay for three context
+      windows and two handovers to get 80 words. One agent is enough for this.
+    opt_c6t2v9m4: >
+      No lookup needs another one, and Friday is close. Side by side, you wait about as long as the
+      slowest worker takes. It needn't be 60 workers. A few, each with a longer list, are often enough.
+    opt_j8h5q3x7: >
+      One tour and one insurance depend on all 60 results. With ten addresses, the worker plans a tour
+      that the eleventh one breaks. It starts again and again, you pay for each try, and it still can't
+      finish before the last lookup.
+    opt_p4d9z7b6: >
+      The transport worker can't see what the others found. So the supervisor gives it what it needs: one
+      row for each painting, with the place, the value and the source. The 60 full reports would only
+      fill its window.
+  explanation_summary: >
+    Ask what each job has to know before it can start. Nothing from the others? Then it can start now,
+    side by side with them if that saves time. The results of other jobs? Then it waits, and a short,
+    ordered summary of these results goes into its brief. And a short text from one page is no job for a
+    team at all.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard

@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -43,14 +43,14 @@ entries: []
   #hold-a-workers-call#   step_number: 3
   #hold-a-workers-call#   doc_url: https://www.anthropic.com/research/building-effective-agents
 
-  #choose-a-team-shape# - id: ccdvp-word-context-isolation
-  #choose-a-team-shape#   word: "context isolation"
-  #choose-a-team-shape#   plain_sentence: "A worker sees only what it was given."
-  #choose-a-team-shape#   lesson_id: ccdvp-choose-a-team-shape
-  #choose-a-team-shape#   lesson_title: "Choose who holds the plan in a team of agents"
-  #choose-a-team-shape#   beat_id: beat_3_worker_boundary
-  #choose-a-team-shape#   step_number: 3
-  #choose-a-team-shape#   doc_url: https://code.claude.com/docs/en/agent-sdk/subagents
+  - id: ccdvp-word-context-isolation
+    word: "context isolation"
+    plain_sentence: "A worker sees only what it was given."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_3_worker_boundary
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/subagents
 
   #let-the-numbers-decide# - id: ccdvp-word-cost-per-finished-task
   #let-the-numbers-decide#   word: "cost per finished task"
@@ -61,14 +61,14 @@ entries: []
   #let-the-numbers-decide#   step_number: 1
   #let-the-numbers-decide#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
-  #choose-a-team-shape# - id: ccdvp-word-delegation-boundary
-  #choose-a-team-shape#   word: "delegation boundary"
-  #choose-a-team-shape#   plain_sentence: "What a worker may do and what it hands back."
-  #choose-a-team-shape#   lesson_id: ccdvp-choose-a-team-shape
-  #choose-a-team-shape#   lesson_title: "Choose who holds the plan in a team of agents"
-  #choose-a-team-shape#   beat_id: beat_3_worker_boundary
-  #choose-a-team-shape#   step_number: 3
-  #choose-a-team-shape#   doc_url: https://www.anthropic.com/research/multi-agent-research-system
+  - id: ccdvp-word-delegation-boundary
+    word: "delegation boundary"
+    plain_sentence: "What a worker may do and what it hands back."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_3_worker_boundary
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system
 
   #let-the-numbers-decide# - id: ccdvp-word-framework
   #let-the-numbers-decide#   word: "framework"
@@ -88,14 +88,14 @@ entries: []
   #hold-a-workers-call#   step_number: 1
   #hold-a-workers-call#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
 
-  #choose-a-team-shape# - id: ccdvp-word-inter-agent-communication
-  #choose-a-team-shape#   word: "inter-agent communication"
-  #choose-a-team-shape#   plain_sentence: "How one agent's findings reach another."
-  #choose-a-team-shape#   lesson_id: ccdvp-choose-a-team-shape
-  #choose-a-team-shape#   lesson_title: "Choose who holds the plan in a team of agents"
-  #choose-a-team-shape#   beat_id: beat_4_findings_travel
-  #choose-a-team-shape#   step_number: 4
-  #choose-a-team-shape#   doc_url: https://code.claude.com/docs/en/agent-teams
+  - id: ccdvp-word-inter-agent-communication
+    word: "inter-agent communication"
+    plain_sentence: "How one agent's findings reach another."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_4_findings_travel
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-teams
 
   #hold-a-workers-call# - id: ccdvp-word-irreversible
   #hold-a-workers-call#   word: "irreversible"
@@ -106,23 +106,23 @@ entries: []
   #hold-a-workers-call#   step_number: 1
   #hold-a-workers-call#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
 
-  #choose-a-team-shape# - id: ccdvp-word-orchestration-pattern
-  #choose-a-team-shape#   word: "orchestration pattern"
-  #choose-a-team-shape#   plain_sentence: "The way the agents are put together."
-  #choose-a-team-shape#   lesson_id: ccdvp-choose-a-team-shape
-  #choose-a-team-shape#   lesson_title: "Choose who holds the plan in a team of agents"
-  #choose-a-team-shape#   beat_id: beat_2_pick_the_shape
-  #choose-a-team-shape#   step_number: 2
-  #choose-a-team-shape#   doc_url: https://claude.com/resources/articles/multi-agent-coordination-patterns
+  - id: ccdvp-word-orchestration-pattern
+    word: "orchestration pattern"
+    plain_sentence: "The way the agents are put together."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_2_pick_the_shape
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/multi-agent-coordination-patterns
 
-  #choose-a-team-shape# - id: ccdvp-word-supervisor-and-worker
-  #choose-a-team-shape#   word: "supervisor and worker"
-  #choose-a-team-shape#   plain_sentence: "One agent holds the plan and hands out jobs."
-  #choose-a-team-shape#   lesson_id: ccdvp-choose-a-team-shape
-  #choose-a-team-shape#   lesson_title: "Choose who holds the plan in a team of agents"
-  #choose-a-team-shape#   beat_id: beat_2_pick_the_shape
-  #choose-a-team-shape#   step_number: 2
-  #choose-a-team-shape#   doc_url: https://claude.com/resources/articles/multi-agent-coordination-patterns
+  - id: ccdvp-word-supervisor-and-worker
+    word: "supervisor and worker"
+    plain_sentence: "One agent holds the plan and hands out jobs."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_2_pick_the_shape
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/multi-agent-coordination-patterns
 
   #let-the-numbers-decide# - id: ccdvp-word-workflow-versus-agentic-pattern
   #let-the-numbers-decide#   word: "workflow versus agentic pattern"

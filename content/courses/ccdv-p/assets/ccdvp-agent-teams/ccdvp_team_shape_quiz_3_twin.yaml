@@ -1,0 +1,60 @@
+asset_id: ccdvp_team_shape_quiz_3_twin
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: concept_check
+title: "Twin 3: Three broken lamps"
+check_id: chk_ccdvp_team_shape_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_findings_travel
+twin_of_asset_id: ccdvp_team_shape_quiz_3
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding facts have changed: the result is three lines, and B can't open files. What was too
+  heavy before is now the simplest way. Ask what B can see when it starts.
+prompt_markdown: >-
+  A train company has a team of agents. Worker A goes through the photos of 300 small stations. It
+  finds just three broken lamps and writes down their exact places. When A is done, worker B plans
+  the repairs and needs these places. B's only tool is `save_plan`, so it can't open files or
+  receive messages. How should the result get to B?
+options:
+  - option_id: opt_u3r8j5w4
+    label: "A saves the result in the folder and reports that it's done, and the brief for B names the file"
+  - option_id: opt_e7k2v9h6
+    label: "A reports that three lamps are broken, and the supervisor puts this sentence into the brief for B"
+  - option_id: opt_a5t6n2x8
+    label: "A puts the full result into its report, and the supervisor copies all of it into the brief for B"
+  - option_id: opt_l9c4q7d3
+    label: "A sends B a message about each lamp right after it finds it, so that B knows about it early"
+server_only:
+  correct_option_ids:
+    - opt_a5t6n2x8
+  per_option_rationales:
+    opt_u3r8j5w4: >
+      B can't open the file, because it only has `save_plan`. It would know that there is a
+      file, and plan without the places.
+    opt_e7k2v9h6: >
+      B sees only its brief, and there are no places in it. It has to guess where the lamps are,
+      or it can't plan anything.
+    opt_a5t6n2x8: >
+      Three places are only a few lines, so they don't fill anyone's window. And the brief is
+      the one thing that B can read.
+    opt_l9c4q7d3: >
+      B can't receive messages. And it doesn't start before A is done, so early news wouldn't
+      help.
+  explanation_summary: >
+    A short result can go through the supervisor. Before you choose a way, look at what the reader
+    can open. A file is no help for a worker without a tool that reads it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard

@@ -251,7 +251,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 5: ccdvp-agent-teams (#280)
   // Position 1
-  //#choose-a-team-shape# 'ccdvp-choose-a-team-shape',
+  'ccdvp-choose-a-team-shape',
   // Position 4. Positions 2 and 3 are Shared Lessons.
   //#hold-a-workers-call# 'ccdvp-hold-a-workers-call',
   // Position 5

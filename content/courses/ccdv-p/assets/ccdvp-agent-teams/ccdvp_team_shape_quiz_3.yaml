@@ -1,0 +1,59 @@
+asset_id: ccdvp_team_shape_quiz_3
+lesson_id: ccdvp-choose-a-team-shape
+widget_kind: concept_check
+title: "Quiz 3: Broken lamps at 300 stations"
+check_id: chk_ccdvp_team_shape_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_findings_travel
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >
+  B needs every place exactly, and the supervisor needs almost nothing. All of them can open the
+  same folder. Ask through whose window the 70 pages travel in each option.
+prompt_markdown: >-
+  A train company has a team of agents. Worker A goes through the photos of 300 small stations. Its
+  result has 70 pages: every broken lamp and its exact place. When A is done, worker B plans the
+  repairs and needs all of these places. The supervisor only wants to know if the planning can
+  start. All three can open files in the same folder. How should the result get to B?
+options:
+  - option_id: opt_g6h3y8n5
+    label: "A reports a table of the darkest places, and the supervisor puts this table into the brief for B"
+  - option_id: opt_p2d7t4k9
+    label: "A saves the result in the folder and reports that it's done, and the brief for B names the file"
+  - option_id: opt_z8x5b3q6
+    label: "A puts the full result into its report, and the supervisor copies all of it into the brief for B"
+  - option_id: opt_s4m9f6c7
+    label: "A sends B a message about each station right after the check, so that B knows about it early"
+server_only:
+  correct_option_ids:
+    - opt_p2d7t4k9
+  per_option_rationales:
+    opt_g6h3y8n5: >
+      The plan needs every lamp, and only some of them would be in it. Nobody would repair the
+      others.
+    opt_p2d7t4k9: >
+      B gets every place exactly as A wrote it down. The supervisor reads two lines, and its
+      window stays free.
+    opt_z8x5b3q6: >
+      All places arrive, but the supervisor has to read 70 pages and write them again. It needs
+      none of them, they fill its window, and it can make a mistake in a long copy.
+    opt_s4m9f6c7: >
+      B doesn't start before A is done, so early news doesn't help. 300 messages would fill its
+      window before it plans the first repair.
+  explanation_summary: >
+    Ask who really needs the details. A long result that only one other worker needs goes into a
+    file. Its path and a few lines are enough for everyone else.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard
