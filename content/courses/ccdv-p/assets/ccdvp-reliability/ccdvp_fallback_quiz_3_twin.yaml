@@ -1,0 +1,55 @@
+asset_id: ccdvp_fallback_quiz_3_twin
+lesson_id: ccdvp-pick-a-fallback
+widget_kind: concept_check
+title: "Twin 3: The Animal Clinic's Second Platform"
+check_id: chk_ccdvp_fallback_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_gateway_drops
+twin_of_asset_id: ccdvp_fallback_quiz_3
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: this gateway passes everything on, so nothing gets lost on the way.
+  The other platform has no MCP connector, and a gateway can't add it.
+prompt_markdown: >-
+  An animal clinic's app calls Claude's API through a gateway, which passes on all fields. Claude uses
+  the clinic's own MCP server through the MCP connector. In a test, the gateway sent the requests to
+  Amazon Bedrock. Requests without tools got good answers from the right model. But requests that need
+  the tools of the MCP server never worked there. What repairs the cause?
+options:
+  - option_id: opt_p5t8w3jb
+    label: "Let the gateway pass on all fields that it doesn't know"
+  - option_id: opt_y2n6k9hz
+    label: "Let the app's own code call the clinic's MCP server"
+  - option_id: opt_c7d4q8xs
+    label: "Let the gateway send Bedrock its own form of the model ID"
+  - option_id: opt_m3g9v5rf
+    label: "Open the MCP server for calls from Bedrock"
+server_only:
+  correct_option_ids:
+    - opt_y2n6k9hz
+  per_option_rationales:
+    opt_p5t8w3jb: >
+      It does that already. Nothing gets lost on the way, but the feature is missing at the other end.
+    opt_y2n6k9hz: >
+      Bedrock has no MCP connector, so nothing there calls the server. Bedrock does support tools that
+      the app's own code runs.
+    opt_c7d4q8xs: >
+      The right model answered, so Bedrock knows the ID that it gets.
+    opt_m3g9v5rf: >
+      That would help if something at Bedrock called the server. But without an MCP connector, no call
+      comes from there.
+  explanation_summary: >
+    First ask if something gets lost on the way, then if the platform has the feature at all. A
+    gateway can pass everything on, but it can't add a feature that the platform doesn't have.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/claude-in-amazon-bedrock#features-not-supported"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/claude-in-amazon-bedrock#supported-feature-highlights"
+      scope_constraint: standard
