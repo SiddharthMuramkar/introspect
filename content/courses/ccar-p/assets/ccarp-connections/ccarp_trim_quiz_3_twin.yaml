@@ -15,40 +15,42 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/mcp-connector"
     scope_constraint: standard
-tutor_notes: >
-  The account can only read already, so the tea shop's answer changes nothing here. The harm is
-  in the reading. Ask which data one call can reach.
+tutor_notes: >-
+  The account can only read already, so the tea shop's answer changes nothing here. The harm is in
+  the reading. Ask what comes back from one call in each answer, and who chooses the guest or the
+  booking. Don't name the answer first.
 prompt_markdown: >-
   A caravan park's agent tells guests how long their place is booked. It has one tool,
   `run_query`, which sends a database query from Claude to the guest database. The tool signs in
-  with an account that can read all tables and change nothing. In a test, a guest's message made
-  Claude show the home addresses of other guests. Which change stops this for every message?
+  with an account that can read all tables and change nothing. Each record holds a guest's home
+  address and dates. In a test, a guest's message made Claude ask for other guests' records and
+  show their addresses. Which change makes sure that no message can bring out an address again?
 options:
   - option_id: opt_c8y3h7t6
     label: "Let `run_query` sign in with an account that can't change or delete a guest"
   - option_id: opt_p4k9s2v7
-    label: "Describe `run_query` as a tool for looking up the booking of one guest"
+    label: "Let `run_query` take its key from a safe place that Claude can't open"
   - option_id: opt_b2x6q5n4
-    label: "Load `run_query` on demand, when a guest's message is about a booking"
+    label: "Replace `run_query` with a tool that returns the record of one guest"
   - option_id: opt_w6d8j3m9
-    label: "Replace `run_query` with a tool that looks up the dates of one booking"
+    label: "Replace `run_query` with a tool that returns the dates of any booking"
 server_only:
   correct_option_ids:
     - opt_w6d8j3m9
   per_option_rationales:
-    opt_c8y3h7t6: >
+    opt_c8y3h7t6: >-
       The account can't do that today either. Nothing was changed in the test: the harm came from
       reading.
-    opt_p4k9s2v7: >
-      A description tells Claude how to use a tool. The tool still sends every query, also one
-      that asks for all addresses.
-    opt_b2x6q5n4: >
-      Claude finds the tool when it looks for it, and then it can read every table. This saves
-      room only.
-    opt_w6d8j3m9: >
-      No query can ask for an address anymore: the new tool returns dates, whatever Claude asks
-      for. Your code decides which data a call can touch.
-  explanation_summary: >
+    opt_p4k9s2v7: >-
+      Nobody saw the key in the test. The tool would still sign in with an account that can read
+      each address.
+    opt_b2x6q5n4: >-
+      That's one address at a time and not all of them. But Claude fills in which guest it wants,
+      so a message can still lead it to another guest's record.
+    opt_w6d8j3m9: >-
+      The new tool returns dates and nothing else, whichever booking Claude asks for. So no
+      message can bring out an address. Your code decides which data leaves the database.
+  explanation_summary: >-
     A tool that only reads can still do harm. Limit the key, and limit also which data the tool
     gives back.
   grading_source_refs:

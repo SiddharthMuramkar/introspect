@@ -14,42 +14,45 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/subagents"
     scope_constraint: standard
-tutor_notes: >
+tutor_notes: >-
   Ask which tools this subagent has today, and where its file says so. Then ask what is left after
-  each change. Taking some tools away and naming the tools it gets aren't the same.
+  each change, and if the job still works with it. Taking some tools away and naming the tools it
+  gets aren't the same. Don't name the answer first.
 prompt_markdown: >-
-  An art gallery's web team uses a subagent in Claude Code. It should read the pages of the
-  website and report spelling mistakes. Above its instructions, the file sets `name`,
+  An art gallery's web team uses a subagent in Claude Code. The main agent gives it the file names
+  of a few pages. The subagent reads them, compares each artist's name with the artist's own
+  website, and reports spelling mistakes. Above its instructions, the file sets `name`,
   `description` and `model`. Yesterday it wrote its corrections over the original pages. Which
-  change makes sure that it can't change or delete a page?
+  change makes sure that it can't change or delete a page, and still lets it do its whole job?
 options:
   - option_id: opt_v3k7r9d2
-    label: "Add `disallowedTools`, a line that takes away `Edit`, `Write` and `NotebookEdit`"
+    label: "Add the line `disallowedTools: Edit, Write, NotebookEdit`"
   - option_id: opt_m8q2x5t4
-    label: "Add to the instructions that it must report mistakes and leave the pages alone"
+    label: "Add the line `tools: Read, Grep, Glob`"
   - option_id: opt_b6n4w8j3
-    label: "Add `tools`, a line that gives the subagent `Read`, `Grep` and `Glob`"
+    label: "Add the line `tools: Read, WebFetch`"
   - option_id: opt_y5f9c2h6
-    label: "Set `model` to a larger model that follows instructions more closely"
+    label: "Add the line `disallowedTools: Bash, NotebookEdit`"
 server_only:
   correct_option_ids:
     - opt_b6n4w8j3
   per_option_rationales:
-    opt_v3k7r9d2: >
+    opt_v3k7r9d2: >-
       This takes three tools away, and all the others stay. One of them is `Bash`, and a command
       can overwrite or delete a page. The tools of your MCP servers stay too.
-    opt_m8q2x5t4: >
-      The instructions say what the subagent should do. It still has the tools to do something
-      else, and yesterday it did.
-    opt_b6n4w8j3: >
-      Now it has three tools, and none of them can change a file. The file had no `tools` line, so
-      the subagent had every tool that a subagent can have.
-    opt_y5f9c2h6: >
-      A larger model makes fewer mistakes, but it still has tools that can change a page. One
-      mistake is enough.
-  explanation_summary: >
-    Without a `tools` line, a subagent gets every tool that is available to subagents. Name the
-    tools that the job needs. A list of forbidden tools stops only what you thought of.
+    opt_m8q2x5t4: >-
+      With these three, it can't change a page. But it can't open an artist's website either, so
+      half of its job is gone. And it doesn't have to search for the pages, because it gets their
+      names.
+    opt_b6n4w8j3: >-
+      `Read` opens the pages, `WebFetch` looks at the artists' websites, and neither can change a
+      file. Without a `tools` line, the subagent had every tool that is available to subagents.
+    opt_y5f9c2h6: >-
+      Now it can't run commands, but `Edit` and `Write` are still there. The file has no `tools`
+      line, so the subagent keeps everything that you don't take away.
+  explanation_summary: >-
+    Without a `tools` line, a subagent gets every tool that is available to subagents. Ask what
+    the job needs, and name these tools. A list of forbidden tools stops only what you thought of.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "claude-code/sub-agents#available-tools"

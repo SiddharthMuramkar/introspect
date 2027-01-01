@@ -15,42 +15,44 @@ source_refs:
     ref_value: "agent-sdk/hosting"
     scope_constraint: standard
 tutor_notes: >-
-  The check in code is there and works, and Claude has no part in the mistake. Ask the learner which
-  number the code checks, and who can change that number. Don't name the fix first.
+  The check in code is there and works, and Claude has no part in the mistake. Ask the learner
+  which number the code checks, and who can change that number on its way. Don't name the fix
+  first.
 prompt_markdown: >-
-  Tenants sign in to a housing company's site and ask an assistant about their repair bills. The
-  address of the page ends with `?tenant=318`. The app reads the number there and gives it to the
-  tool, so Claude can't get it wrong. The tool's code opens a bill only if it belongs to that number.
-  One tenant changed the address in his browser and read his neighbor's bills. What should the team
-  change?
+  Tenants sign in to a housing company's site and ask an assistant about their repair bills. At
+  the sign-in, the app looks up the tenant's number and keeps a copy. It also writes the number
+  into the address of the page, which ends with `?tenant=318`. For each question, the app reads
+  the number there and gives it to the tool. The tool's code opens a bill only if it belongs to
+  that number. One tenant changed the address in his browser and read his neighbor's bills. What
+  should the team change?
 options:
   - option_id: opt_xdfwmphs
     label: "Let the tool's code compare each bill with the tenant number"
   - option_id: opt_bzhbxn52
-    label: "Give the tool an account that can only read bills"
+    label: "Let the tool sign in with an account that can only read bills"
   - option_id: opt_gms5dk3a
-    label: "Let the app take the tenant number from the sign-in"
+    label: "Let the app send its own copy of the tenant number to the tool"
   - option_id: opt_rtyawad8
-    label: "Let Claude ask for the tenant's birthday as well"
+    label: "Let the app check the sign-in again before each answer"
 server_only:
   correct_option_ids:
     - opt_gms5dk3a
   per_option_rationales:
     opt_xdfwmphs: >-
-      The code does this already, and the bill did belong to the number. The number belonged to the
-      wrong person.
+      The code does this already, and the bill did belong to the number. The number belonged to
+      the wrong person.
     opt_bzhbxn52: >-
       Nobody changed a bill here. The neighbor's data leaked because somebody read it, and this
       account can still read every bill.
     opt_gms5dk3a: >-
-      The sign-in has already proven who he is. Then the code compares each bill with the right
-      person, and a changed address changes nothing.
+      This copy comes from the sign-in, which has already proven who he is. He can't change it in
+      his browser. So the code compares each bill with the right person.
     opt_rtyawad8: >-
-      A neighbor may know the birthday too. And Claude would do the checking, from words that somebody
-      typed.
+      He did sign in, and with his own name, so this check finds nothing wrong. The wrong number
+      is in the address, and the app would still read it there.
   explanation_summary: >-
-    A check is only as good as the ID that it checks. What the user can write himself, in a chat or in
-    an address, is a claim. So take the ID from the sign-in.
+    A check is only as good as the ID that it checks. What the user can write himself, in a chat
+    or in an address, is a claim. So take the ID from the sign-in.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/security-best-practices"

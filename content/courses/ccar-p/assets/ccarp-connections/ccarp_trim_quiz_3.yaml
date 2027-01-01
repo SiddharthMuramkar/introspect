@@ -14,42 +14,45 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/mcp-connector"
     scope_constraint: standard
-tutor_notes: >
+tutor_notes: >-
   The tool list has one tool already, so a shorter list isn't the answer. Ask who carries out the
-  query, and what that system allows.
+  query, and what that system allows. Then list what the job needs: what must this agent be able
+  to do with an order? Don't name the answer first.
 prompt_markdown: >-
-  A tea shop's agent tells customers where their order is. It has one tool, `run_query`, which
-  sends a database query from Claude to the order database. The tool signs in with the account of
-  the back office, which can also change and delete orders. In a test, a customer's message made
-  Claude delete an order. Which change stops this for every message?
+  A tea shop's agent tells customers where their order is. When they ask for it, it also moves an
+  order to another delivery day. It has one tool, `run_query`, which sends a database query from
+  Claude to the order database. The tool signs in with the account of the back office, which has
+  three rights: to read, change and delete orders. In a test, a customer's message made Claude
+  delete an order. Which change makes sure that no message can lead to this again, and still lets
+  the agent do its whole job?
 options:
   - option_id: opt_f3t8k6y2
-    label: "Allow one call of `run_query` for each message that the agent answers"
+    label: "Let `run_query` send one query for each message and then stop"
   - option_id: opt_r9c4w7p5
-    label: "Let `run_query` sign in with another account that can only read orders"
+    label: "Let `run_query` sign in with an account that can read and change orders"
   - option_id: opt_z5g2m8x3
-    label: "Describe `run_query` as a tool for looking up orders with `SELECT` queries"
+    label: "Let `run_query` take its key from a safe place that Claude can't open"
   - option_id: opt_j7n6b4d9
-    label: "Load `run_query` on demand, when a customer's message is about an order"
+    label: "Let `run_query` sign in with an account that can only read orders"
 server_only:
   correct_option_ids:
     - opt_r9c4w7p5
   per_option_rationales:
-    opt_f3t8k6y2: >
-      One call is enough to delete an order. This limits how often the agent acts, not what it can
-      do.
-    opt_r9c4w7p5: >
-      Claude can write any query, and the database refuses each one that changes an order. The
-      limit doesn't depend on what Claude believes.
-    opt_z5g2m8x3: >
-      A description tells Claude how to use a tool. The tool still sends every query that Claude
-      writes, also a `DELETE`.
-    opt_j7n6b4d9: >
-      Each of these customers writes about an order, so the tool will be there. Loading on demand
-      changes when Claude sees a tool, not what the tool can do.
-  explanation_summary: >
+    opt_f3t8k6y2: >-
+      One query is enough to delete an order. This limits how often the agent acts, not what it
+      can do.
+    opt_r9c4w7p5: >-
+      Claude can write any query, and the database refuses each one that deletes an order. A new
+      delivery day is a change, so the job still works.
+    opt_z5g2m8x3: >-
+      It's good to keep a key away from Claude. But the tool would still sign in with the same
+      powerful account, and the database would still delete the order.
+    opt_j7n6b4d9: >-
+      Then nothing can be deleted. But the agent also moves orders to another day, and this
+      account can't do that.
+  explanation_summary: >-
     A short tool list doesn't help when a powerful key stands behind it. The agent can do anything
-    that the key allows, so give it the rights that the job needs.
+    that the key allows. So give the key the rights that the job needs, no more and no fewer.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"

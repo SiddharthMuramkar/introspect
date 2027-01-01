@@ -17,42 +17,43 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   The deciding facts are changed: the job needs judgment, and there are three days for it. Ask
-  what the hard limit is now. It's the room in the assistant's chat, not the time. Don't name
-  the answer first.
+  what the hard limit is now. It's the room in the assistant's chat, not the time. Then ask how
+  many times somebody has to read the 250 pages in each answer. Don't name the answer first.
 prompt_markdown: >-
-  A charity gives money to 60 projects. Today it got 250 pages of new rules, and it wants to
-  know which projects could break one of them, and why. Nobody can write down the steps for
-  this. The answer is needed in three days. The charity's assistant answers questions from
-  donors all day, and its chat must stay short. Who should do the job?
+  A charity gives money to 60 projects. Today it got 250 pages of new rules, and it wants to know
+  which projects could break one of them, and why. Nobody can write down the steps for this. The
+  answer is needed in three days, and the job should use as few tokens as possible. The charity's
+  assistant answers questions from donors all day, and its chat must stay short. How should the
+  charity do the job?
 options:
   - option_id: opt_t3k6w9hb
-    label: "The assistant, with tools that open the rules and the projects"
+    label: "Six more agents read the rules, and each one checks ten of the projects"
   - option_id: opt_c8n4z7xp
-    label: "The charity's own code, with a list of important words from the rules"
+    label: "The charity's code looks for the key words of the rules in each project"
   - option_id: opt_j5d2v8rm
-    label: "A second agent for the rules, and the assistant for the 60 projects"
+    label: "A second agent sums up the rules, and the assistant checks the projects"
   - option_id: opt_q9f7b3gs
-    label: "A second agent, with tools that open the rules and the projects"
+    label: "A second agent reads all of the rules and checks all of the projects"
 server_only:
   correct_option_ids:
     - opt_q9f7b3gs
   per_option_rationales:
     opt_t3k6w9hb: >-
-      Each page that it opens stays in its chat after Claude has read it. The chat fills up, and
-      donors can get worse answers.
+      This would be faster, but there are three days. And each of the six has to read all 250
+      pages first, which takes many more tokens.
     opt_c8n4z7xp: >-
-      Code is fast, but speed isn't the problem here. Whether a project breaks a rule is a
-      question of judgment, and a list of words can't answer it.
+      Code is fast and uses no tokens. But whether a project breaks a rule is a question of
+      judgment, and a search for words can't answer it.
     opt_j5d2v8rm: >-
-      Then 60 projects go through the assistant's chat, and that one must stay short. And
-      whoever looks for a broken rule needs the rules and the project together.
+      Then 60 projects go through the assistant's chat, and that one must stay short. And a
+      summary can leave out the one rule that a project breaks.
     opt_q9f7b3gs: >-
-      This is a whole job with many steps and a lot of judgment. The second agent can read
-      for hours, and only its report comes back to the assistant.
+      This is a whole job with many steps and a lot of judgment. The second agent works in a chat
+      of its own and reads the rules once. Only its report comes back to the assistant.
   explanation_summary: >-
-    At the gate, each run of Claude was too slow for one fixed step. Here there are three
-    days, the steps are open, and the assistant's chat must stay short, so a handoff is the
-    right way.
+    At the gate, each run of Claude was too slow for one fixed step. Here there are three days,
+    the steps are open, and the assistant's chat must stay short. So a handoff to one second agent
+    is the right way. More agents would be faster, but they would use more tokens.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"

@@ -18,41 +18,43 @@ source_refs:
 tutor_notes: >-
   The deciding fact is changed: here it's a command line and not an MCP server. A shell session
   does remember its folder and its variables, as long as it's open. Ask what ends between the
-  first and the third command. Don't name the answer first.
+  first and the third command, and where the program looks for the number. Don't name the answer
+  first.
 prompt_markdown: >-
   An agent on a laptop prints hiking maps with a command line program. There's no server and no
-  MCP. The first command goes to the folder of the map and puts the map's number in a variable.
-  The third command reads this variable, and it answers `no map selected`. You find out that the
-  agent's app opens a new shell for each command. Which change solves this?
+  MCP. The first command puts the number of the map in a variable. The third command starts the
+  program, which reads the number from this variable and from nowhere else. It answers `no map
+  selected`. You find out that the agent's app opens a new shell for each command. Which change
+  solves this?
 options:
   - option_id: opt_v5p8k2xg
-    label: "The maps move to a database that every shell can read"
+    label: "The map's number goes into a database that each command can open"
   - option_id: opt_n4h7w3cb
-    label: "All commands for one map run in the same open shell"
+    label: "The agent's app keeps one shell open for all commands of a map"
   - option_id: opt_d9s6r2mt
-    label: "The agent sets the variable again, in a command of its own before the third one"
+    label: "The agent sets the number again, in an extra command before the third"
   - option_id: opt_g2y5j8zq
-    label: "Each map gets a variable with a name of its own"
+    label: "The agent writes the map's number behind each command that it runs"
 server_only:
   correct_option_ids:
     - opt_n4h7w3cb
   per_option_rationales:
     opt_v5p8k2xg: >-
-      The maps aren't lost, and the program doesn't look in a database. It reads a variable,
-      and this variable is empty in each new shell.
+      On a server with several copies, a shared place would help. But this program doesn't look in
+      a database. It reads a variable, and this variable is empty in each new shell.
     opt_n4h7w3cb: >-
-      A shell keeps its folder and its variables while it's open. With one shell for the
-      whole map, the third command finds what the first one set.
+      A shell keeps its folder and its variables while it's open. With one shell for the whole
+      map, the third command finds what the first one set.
     opt_d9s6r2mt: >-
-      This command gets a shell of its own, too, and that shell closes again. The third command
-      starts in a new one, without the variable.
+      The extra command gets a shell of its own, too, and that shell closes again. The third
+      command starts in a new one, without the variable.
     opt_g2y5j8zq: >-
-      That would help if two maps got mixed up. But here the variable is gone when the third
-      command starts, whatever its name is.
+      Many programs take a number this way, and with MCP, a job over several calls needs an ID in
+      each of them. But this program reads the number from its variable and from nowhere else.
   explanation_summary: >-
-    An open connection keeps nothing for you in MCP, but an open shell does keep its folder
-    and variables. So here the fix is one session for all commands. When that session ends,
-    they are gone.
+    An open connection keeps nothing for you in MCP, but an open shell does keep its folder and
+    variables. So here the fix is one session for all commands. When that session ends, they are
+    gone.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/bash-tool"

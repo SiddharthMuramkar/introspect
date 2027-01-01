@@ -14,42 +14,47 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/tool-search-tool"
     scope_constraint: standard
-tutor_notes: >
-  Ask which of the two tests this tool fails, harm or room. Then ask of each change whether Claude
-  could run the tool afterwards.
+tutor_notes: >-
+  Ask for each of the two tools which test it fails, harm or room, and if the job needs it. The
+  names don't tell, so look at what each tool does. Then ask of each answer whether Claude could
+  still run the tool afterwards. Don't name the answer first.
 prompt_markdown: >-
-  A diving school's agent moves lessons to another day. Its MCP server also has the tool
-  `refund_all`, which pays back every lesson of the season. The agent's job never needs it. Last
-  week a guest wrote a clever message, and Claude called `refund_all`. Which change makes sure
-  that no message can lead to this again?
+  A diving school's agent moves lessons and answers questions about prices. Tool search is on. Two
+  tools of its MCP server cause trouble. `season_report` writes a report and also pays back every
+  lesson of the season. The agent's job never needs it, but last week a guest's clever message
+  made Claude call it. `price_changes` reads the public list of new prices. Guests ask for it
+  about once a week, and its long description crowds the context window in every chat. Which
+  settings solve both problems and keep the job possible?
 options:
   - option_id: opt_k5s9p3w7
-    label: "Describe `refund_all` more clearly, as a tool for the end of the season"
+    label: "Set `enabled: false` for `price_changes` and `defer_loading: true` for `season_report`"
   - option_id: opt_x2h6t8q4
-    label: "Set `enabled: false` for `refund_all`, and change nothing for the other tools"
+    label: "Set `enabled: false` for `season_report` and `defer_loading: true` for `price_changes`"
   - option_id: opt_d7v4b9m3
-    label: "Write into the system prompt that refunds need a yes from the manager"
+    label: "Set `enabled: false` for `season_report` and `enabled: false` for `price_changes`"
   - option_id: opt_n3j8c5f2
-    label: "Add tool search and `defer_loading: true`, so that no chat starts with `refund_all`"
+    label: "Set `defer_loading: true` for `season_report` and `defer_loading: true` for `price_changes`"
 server_only:
   correct_option_ids:
     - opt_x2h6t8q4
   per_option_rationales:
-    opt_k5s9p3w7: >
-      A clear description helps Claude to choose well. A clever message can still lead it to the
-      wrong choice, and the tool will run.
-    opt_x2h6t8q4: >
-      Now the agent doesn't have the tool, so no message can make Claude run it. Moving lessons
-      works as before.
-    opt_d7v4b9m3: >
-      That is a request to Claude. The guest's message was a request too, and last week Claude
-      followed it.
-    opt_n3j8c5f2: >
-      Its description is out of the context window at the start. But Claude can search for the
-      tool, find it and run it. This saves room and takes no power away.
-  explanation_summary: >
-    This tool fails the harm test, and the job doesn't need it. Switch it off. Loading on demand
-    is for tools that may stay and take too much room.
+    opt_k5s9p3w7: >-
+      The names are misleading. `price_changes` only reads a public list, and now guests get no
+      answer about prices. Claude can still search for `season_report`, find it and run it.
+    opt_x2h6t8q4: >-
+      No message can make Claude run a tool that the agent doesn't have. The long description
+      stays out of the context window until a guest asks about prices, and then Claude finds the
+      tool.
+    opt_d7v4b9m3: >-
+      This stops the refunds and frees the room. But guests ask about new prices each week, and
+      the agent couldn't answer them anymore.
+    opt_n3j8c5f2: >-
+      Both descriptions are out of the context window at the start. But Claude can search for
+      `season_report`, find it and run it. This saves room and takes no power away.
+  explanation_summary: >-
+    Test each tool twice, and look at what it does, not at its name. A tool that can do harm and
+    that the job doesn't need is switched off. Loading on demand is for tools that may stay and
+    take too much room.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/mcp-connector#tool-configuration-options"
