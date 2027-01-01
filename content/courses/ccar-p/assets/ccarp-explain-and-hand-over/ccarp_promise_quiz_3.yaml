@@ -21,7 +21,7 @@ tutor_notes: >
   Let the Learner find, for each line, the row of the design that has to keep it. One line has a row that
   nobody at the hotel or in the team controls.
 prompt_markdown: >-
-  A hotel wants a chat that can refund bookings. Below is your design, and the draft agreement is for
+  A hotel wants a chat that can refund bookings. Above is your design, and the draft agreement is for
   four years. Which line of the draft can't you sign with this design?
 code_language: text
 code_snippet: |

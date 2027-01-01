@@ -24,7 +24,7 @@ tutor_notes: >
   deny rule for a parameter compares a value or a pattern, not "more than 100". Don't point to the
   weak line or the right change before the learner has answered.
 prompt_markdown: >-
-  The night desk of a hotel has an assistant, built with the Agent SDK. It loads the Skill below
+  The night desk of a hotel has an assistant, built with the Agent SDK. It loads the Skill above
   from `.claude/skills/`. Credits of up to 100 euros should go out without a question, because the
   clerk at the desk is alone. Anything above needs a yes from the duty manager. Last night, a guest
   got 180 euros, and nobody was asked. The team trusted one line too much. Which line was it, and
