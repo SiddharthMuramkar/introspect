@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -10,20 +10,20 @@ differences: []
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
-  #stop-calling-a-dead-service# - id: ccdvp-diff-spend-cap-429
-  #stop-calling-a-dead-service#   domain_id: ccdvp-d2
-  #stop-calling-a-dead-service#   exam_objective: ccdvp-reliability-engineering-for-claude-services
-  #stop-calling-a-dead-service#   situation: "Retrying a 429"
-  #stop-calling-a-dead-service#   exam_guide_says: "Design retries with backoff."
-  #stop-calling-a-dead-service#   today_says: "Your tier's monthly spend cap also returns a 429. Retries fail until access resumes."
-  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
-  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
-  #stop-calling-a-dead-service#   beat_id: beat_1_path_per_cause
-  #stop-calling-a-dead-service#   step_number: 1
-  #stop-calling-a-dead-service#   doc_title: "Rate limits"
-  #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#reaching-your-spend-cap
-  #stop-calling-a-dead-service#   doc_slug: platform/rate-limits
-  #stop-calling-a-dead-service#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-spend-cap-429
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-reliability-engineering-for-claude-services
+    situation: "Retrying a 429"
+    exam_guide_says: "Design retries with backoff."
+    today_says: "Your tier's monthly spend cap also returns a 429. Retries fail until access resumes."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_1_path_per_cause
+    step_number: 1
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#reaching-your-spend-cap
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
 
   #pick-a-fallback# - id: ccdvp-diff-overload-fallback
   #pick-a-fallback#   domain_id: ccdvp-d2

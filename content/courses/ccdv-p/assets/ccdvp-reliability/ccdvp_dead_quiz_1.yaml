@@ -1,0 +1,60 @@
+asset_id: ccdvp_dead_quiz_1
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Quiz 1: A letter from the law office"
+check_id: chk_ccdvp_dead_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_path_per_cause
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is the stop_reason. A complete tool_use block doesn't make a refused reply
+  safe.
+prompt_markdown: >-
+  A law office streams Claude's replies. One reply brings two sentences and a complete `tool_use`
+  block for the tool `send_letter`. Then the stream ends with `stop_reason: "refusal"`. The HTTP
+  status is 200. What should the code do next?
+options:
+  - option_id: opt_k3n8v5q2
+    label: "Keep the two sentences, and ask the same model to go on from there"
+  - option_id: opt_d7x4m9t6
+    label: "Remove the two sentences and the tool call, and ask a fallback model"
+  - option_id: opt_r2w6c8h9
+    label: "Run the tool and send its result back, so that Claude can go on"
+  - option_id: opt_g5z9b3j7
+    label: "Wait a few seconds, and then send the same request to the same model"
+server_only:
+  correct_option_ids:
+    - opt_d7x4m9t6
+  per_option_rationales:
+    opt_k3n8v5q2: >
+      The sentences come from a reply that a safety check stopped, so the page must not keep
+      them. And the same model usually refuses again while the refused question is in the
+      history.
+    opt_d7x4m9t6: >
+      A refusal stops the whole reply, also a tool call that looks complete. Each model has
+      its own safety checks, so another one can often answer the same request.
+    opt_r2w6c8h9: >
+      This is right after `stop_reason: "tool_use"`. Here, the refusal came after the block.
+      The letter would go out from a reply that a safety check stopped.
+    opt_g5z9b3j7: >
+      Waiting helps when the service is busy. Here, the service works and the answer was no.
+      The same request to the same model usually gets the same no.
+  explanation_summary: >
+    Read `stop_reason` before you use anything from a reply. After a refusal, throw the text and
+    the tool call away. Then send the request to another model, or change what you ask.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback-responses"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback"
+      scope_constraint: standard

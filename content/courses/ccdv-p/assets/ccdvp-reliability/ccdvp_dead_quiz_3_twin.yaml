@@ -1,0 +1,59 @@
+asset_id: ccdvp_dead_quiz_3_twin
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Twin 3: The bakery chat is shut"
+check_id: chk_ccdvp_dead_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_circuit_breaker
+twin_of_asset_id: ccdvp_dead_quiz_3
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "aws/circuit-breaker"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the breaker counts only real errors, but one of them is enough to
+  open it.
+prompt_markdown: >-
+  A bakery's chat has a circuit breaker that opens after 1 failure. It opens many times a day,
+  and then the chat is shut for 2 minutes. The log shows the same each time: one 529, with
+  good answers just before and just after it. Refusals don't count as failures. Which change
+  keeps this from happening again?
+options:
+  - option_id: opt_z4m8q3r6
+    label: "Count outage errors such as a 529 and leave out the refusals"
+  - option_id: opt_k7x2g9v5
+    label: "Open the breaker after a higher number of failures in a row"
+  - option_id: opt_d5h9t4n3
+    label: "Test with a single question each time the breaker is half open"
+  - option_id: opt_r8b6c2w7
+    label: "Count the failures of all guests together in one number"
+server_only:
+  correct_option_ids:
+    - opt_k7x2g9v5
+  per_option_rationales:
+    opt_z4m8q3r6: >
+      The breaker does this already. Each time, it was a 529 that opened it.
+    opt_k7x2g9v5: >
+      One 529 between good answers is a short error, and a retry can deal with it. Several in
+      a row are a sign of an outage.
+    opt_d5h9t4n3: >
+      This is a good rule for the end of an outage. Here, the breaker should not have opened
+      at all.
+    opt_r8b6c2w7: >
+      One failure is enough to open it, so adding up the failures of all guests changes
+      nothing.
+  explanation_summary: >
+    One error alone is no outage. Let a retry deal with it, and open the breaker when failures
+    keep coming.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "aws/circuit-breaker"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

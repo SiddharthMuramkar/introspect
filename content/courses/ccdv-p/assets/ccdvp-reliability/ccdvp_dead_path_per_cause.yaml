@@ -1,0 +1,150 @@
+asset_id: ccdvp_dead_path_per_cause
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: what_if_lab
+title: "One night in a travel site's log"
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+  - ccdvp-reliability-engineering-for-claude-services
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-streaming-refusals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Don't name the winning rules before the learner reaches the goal. While the code checks only the
+  HTTP status, the rules for stop_reason never run, so changing them changes nothing. Say that if the
+  learner is stuck. The spend cap of the tier returns a 429 with the code enforced_spend_limit_reached
+  and no retry-after. A spend limit that the organization sets itself returns a 400 instead. The last
+  row isn't a refusal: Claude said no in its own words, so the API's fallback doesn't run either.
+  Better wording of the prompt or a tool can help there. When a traveler has a wish that the app can't
+  fulfill, a person has to take over. Making the history shorter when the window is full is general
+  practice: the page on stop reasons says only that the reply was cut off and must be treated so.
+lab:
+  form: guess_and_run
+  goal: "Give each of the four cases an ending that fits its cause."
+  controls:
+    - type: options
+      id: checks
+      label: "Your code checks"
+      start: status_only
+      options:
+        - { id: status_only, label: "The HTTP status" }
+        - { id: status_and_reason, label: "The HTTP status and `stop_reason`" }
+    - type: options
+      id: after_429
+      label: "After a 429"
+      start: wait_longer
+      options:
+        - { id: wait_longer, label: "Wait longer each time, up to 5 tries" }
+        - { id: read_code, label: "Read the error code before any retry" }
+    - type: options
+      id: after_refusal
+      label: "After `stop_reason: \"refusal\"`"
+      start: same_model
+      options:
+        - { id: same_model, label: "Send the same request to the same model" }
+        - { id: keep_reply, label: "Keep the text and run the tool call" }
+        - { id: drop_reply, label: "Drop the reply and ask another model" }
+    - type: options
+      id: after_full
+      label: "After `stop_reason: \"model_context_window_exceeded\"`"
+      start: raise_max
+      options:
+        - { id: raise_max, label: "Raise `max_tokens` and try again" }
+        - { id: shorten, label: "Shorten the history and try again" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_four, label: "All four end well" }
+      - { id: some, label: "Two or three end well" }
+      - { id: few, label: "One or none ends well" }
+  rows:
+    - id: spend_cap
+      title: "Status 429, no `retry-after`: the month's spend cap is reached"
+      outcomes:
+        - when: { after_429: wait_longer }
+          right: false
+          text: "5 tries, 5 errors. The traveler waits more than a minute for nothing."
+        - when: { after_429: read_code }
+          right: true
+          text: "1 call. The code names the spend cap, so your code stops and tells the team."
+    - id: full_window
+      title: "Status 200: the answer in a very long chat is cut off"
+      outcomes:
+        - when: { checks: status_only }
+          right: false
+          text: "Your code takes the 200 as success and shows half an answer as a whole one."
+        - when: { checks: status_and_reason, after_full: raise_max }
+          right: false
+          text: "Cut off again. A higher `max_tokens` doesn't make the window bigger."
+        - when: { checks: status_and_reason, after_full: shorten }
+          right: true
+          text: "The old messages take less room, so the new answer fits and is complete."
+    - id: refused
+      title: "Status 200: refused after some text and a whole `book_hotel` call"
+      outcomes:
+        - when: { checks: status_only }
+          right: false
+          text: "Your code takes the 200 as success, keeps the text and books the hotel."
+        - when: { checks: status_and_reason, after_refusal: same_model }
+          right: false
+          text: "The same model usually refuses the same request again. No answer."
+        - when: { checks: status_and_reason, after_refusal: keep_reply }
+          right: false
+          text: "Half an answer stays on the page, and a stopped reply books a hotel."
+        - when: { checks: status_and_reason, after_refusal: drop_reply }
+          right: true
+          text: "The text goes, no hotel is booked, and another model answers the traveler."
+    - id: polite_no
+      title: "Status 200: Claude writes that it can't change a plane ticket"
+      outcomes:
+        - when: { checks: status_only }
+          right: false
+          text: "Your log shows a 200, the same as for the refusal. Nobody can tell them apart."
+        - when: { checks: status_and_reason }
+          right: true
+          text: "`end_turn`: no safety check stopped it. The traveler reads Claude's answer."
+  results:
+    - when: { checks: status_only, spend_cap: false }
+      line: "None of the four ends well."
+      why: "Your code takes each 200 as success, so it never uses your rules for `stop_reason`. And waiting doesn't move a monthly cap."
+    - when: { checks: status_only, spend_cap: true }
+      line: "One of four ends well."
+      why: "The 429 has its own path. But your code takes each 200 as success, so it never uses your rules for `stop_reason`."
+    - when: { checks: status_and_reason, spend_cap: false, full_window: false, refused: false }
+      line: "One of four ends well."
+      why: "Your code sees each cause, but three rules don't fit. Ask for each one: what has to change before this can work?"
+    - when:
+        - { checks: status_and_reason, spend_cap: true, full_window: false, refused: false }
+        - { checks: status_and_reason, spend_cap: false, full_window: true, refused: false }
+        - { checks: status_and_reason, spend_cap: false, full_window: false, refused: true }
+      line: "Two of four end well."
+      why: "Your code sees each cause, but two rules don't fit. Ask for each one: what has to change before this can work?"
+    - when: { checks: status_and_reason, spend_cap: false, full_window: true, refused: true }
+      line: "Three of four end well."
+      why: "This 429 has the code `enforced_spend_limit_reached`. It goes away when the next month begins or when you get a higher limit, not after a minute."
+    - when: { checks: status_and_reason, spend_cap: true, full_window: false, refused: true }
+      line: "Three of four end well."
+      why: "The context window holds the old messages and the new answer together. `max_tokens` only limits the new answer."
+    - when: { checks: status_and_reason, spend_cap: true, full_window: true, refused: false }
+      line: "Three of four end well."
+      why: "A refusal stops the whole reply, also a tool call that looks complete. And the same request usually gets the same refusal."
+    - when: { checks: status_and_reason, spend_cap: true, full_window: true, refused: true }
+      line: "All four end well."
+      why: "Each cause has its own path."
+      note: "Two more habits: count refusals apart from outages, and take a refused question out of the history before the first model sees it again. If Claude often says no in normal words, improve the prompt or offer a person."

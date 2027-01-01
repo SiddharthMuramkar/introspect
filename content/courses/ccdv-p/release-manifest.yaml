@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -16,7 +16,7 @@ lessons: []
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
   # ccdvp-stop-calling-a-dead-service
-  #stop-calling-a-dead-service# - lessons/ccdvp-reliability/ccdvp-stop-calling-a-dead-service.yaml
+  - lessons/ccdvp-reliability/ccdvp-stop-calling-a-dead-service.yaml
   # ccdvp-pick-a-fallback
   #pick-a-fallback# - lessons/ccdvp-reliability/ccdvp-pick-a-fallback.yaml
   # ccdvp-find-the-full-limit
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -57,16 +57,16 @@ widget_assets: []
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
   # ccdvp-stop-calling-a-dead-service
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_path_per_cause.yaml
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_count_real_calls.yaml
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_circuit_breaker.yaml
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_give_less.yaml
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_quiz_1.yaml
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_quiz_2.yaml
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_quiz_3.yaml
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_quiz_1_twin.yaml
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_quiz_2_twin.yaml
-  #stop-calling-a-dead-service# - assets/ccdvp-reliability/ccdvp_dead_quiz_3_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_path_per_cause.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_count_real_calls.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_circuit_breaker.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_give_less.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_1.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_2.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_3.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_1_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_2_twin.yaml
+  - assets/ccdvp-reliability/ccdvp_dead_quiz_3_twin.yaml
   # ccdvp-pick-a-fallback
   #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_which_fallback_runs.yaml
   #pick-a-fallback# - assets/ccdvp-reliability/ccdvp_fallback_what_they_share.yaml

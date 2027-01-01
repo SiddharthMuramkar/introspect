@@ -1,0 +1,60 @@
+asset_id: ccdvp_dead_quiz_1_twin
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Twin 1: Roses for the flower shop"
+check_id: chk_ccdvp_dead_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_path_per_cause
+twin_of_asset_id: ccdvp_dead_quiz_1
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+  - ccdvp-runtime-guardrail-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: this reply ends with stop_reason tool_use, so the tool call is
+  the normal next step.
+prompt_markdown: >-
+  A flower shop streams Claude's replies. One reply brings two sentences and a complete `tool_use`
+  block for the tool `order_roses`. Then the stream ends with `stop_reason: "tool_use"`. The HTTP
+  status is 200. What should the code do next?
+options:
+  - option_id: opt_v8f2k6s4
+    label: "Remove the two sentences and the tool call, and ask a fallback model"
+  - option_id: opt_p3j7t5x9
+    label: "Wait a few seconds, and then send the same request to the same model"
+  - option_id: opt_c6m4h8w2
+    label: "Keep the two sentences, and ask the same model to go on from there"
+  - option_id: opt_y9q5r3n7
+    label: "Run the tool and send its result back, so that Claude can go on"
+server_only:
+  correct_option_ids:
+    - opt_y9q5r3n7
+  per_option_rationales:
+    opt_v8f2k6s4: >
+      This is right after a refusal. Here, no safety check stopped the reply. Claude just
+      waits for the result of its tool.
+    opt_p3j7t5x9: >
+      Nothing failed here, so there is nothing to wait for. Claude has done its part, and now
+      your code has to run the tool.
+    opt_c6m4h8w2: >
+      Claude can't go on without the result of its tool. Nobody has ordered the roses yet, and Claude
+      waits for your code to do it.
+    opt_y9q5r3n7: >
+      `stop_reason: "tool_use"` means that Claude asks for the tool and waits for its result.
+      With the result, it can finish the reply.
+  explanation_summary: >
+    The `stop_reason` decides, not the look of the block. With `tool_use`, your code runs the
+    tool and sends the result back. With `refusal`, the same block must not run.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback-responses"
+      scope_constraint: standard

@@ -1,0 +1,236 @@
+lesson_id: ccdvp-stop-calling-a-dead-service
+topic_id: ccdvp-reliability
+title: "Topic 3 · Lesson 1: Failure Paths, Retry Budgets and Circuit Breakers"
+learner_title: "Stop calling a service that is down"
+slug: ccdvp-stop-calling-a-dead-service
+display_order: 1
+is_lab: false
+learning_goal: >
+  Find out why a call stopped before you try again, count the attempts of all layers together, stop
+  calling a service that keeps failing and test it with care, and give people the best honest answer
+  that you still have.
+summary: >
+  Each cause needs its own path. When tries keep failing, a circuit breaker stops the calls for
+  everybody, and the app does less and says so.
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+  - ccdvp-complex-failure-diagnosis
+  - ccdvp-runtime-guardrail-systems
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-streaming-refusals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "aws/circuit-breaker"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_dead_path_per_cause
+  - ccdvp_dead_count_real_calls
+  - ccdvp_dead_circuit_breaker
+  - ccdvp_dead_give_less
+
+quiz_asset_ids:
+  - ccdvp_dead_quiz_1
+  - ccdvp_dead_quiz_2
+  - ccdvp_dead_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_path_per_cause
+    title: "Spend cap, full context window, refusal and polite decline"
+    target_concept: >
+      The HTTP status alone misses many failures. A spend-cap 429 doesn't clear with retries. A full
+      context window and a refusal both arrive with status 200, and only stop_reason shows them. A
+      reply that says no in normal words ends with end_turn and is no refusal. Nothing from a refused
+      reply may be used, and refusals are counted apart from outages.
+    exam_traps:
+      - "Taking every status 200 as success"
+      - "Running a complete tool call from a reply that ended with a refusal"
+      - "Raising max_tokens when the context window is full"
+      - "Backing off on a 429 that comes from the monthly spend cap"
+    check_goal: >
+      Learner finds the four rules that give a spend-cap 429, a full context window, a refusal in the
+      middle of a stream and a polite no in normal words each an ending that fits.
+    asset_ids:
+      - ccdvp_dead_path_per_cause
+    pinned_source_refs:
+      - "platform/refusals-and-fallback-responses#when-a-refusal-arrives"
+    learner:
+      title: "Give each cause its own path"
+      explain: |
+        You know how to treat an API error. But in a live app, many failures arrive with HTTP status 200, and only `stop_reason` shows the cause:
+
+        - `model_context_window_exceeded`: Claude stopped because the context window was full, a **context-window stop**.
+        - `refusal`: a safety check stopped the reply. In a stream, this can come late, after some text or even a whole tool call.
+
+        Claude can also say no in normal words. Then `stop_reason` is `end_turn`, as in any finished answer.
+
+        A request that Claude declined needs a path of its own, called **refusal handling**. It isn't the path for an **outage**, when the service itself is down.
+
+        Below are four cases from one night on a travel site.
+      try_it: "Pick your guess and click **Run**. Then change the rules until all four cases end well."
+      opener: "Pick your guess and click **Run** with the starting rules. Which cases end badly, and what do they have in common?"
+      starters:
+        - "Where does `stop_reason` arrive in a stream?"
+        - "What is in `stop_details`?"
+        - "When does our spend cap start again?"
+
+  - beat_id: beat_2_count_real_calls
+    title: "SDK retries, app loop and queue job multiply"
+    target_concept: >
+      Layers that retry multiply. The SDK makes up to three attempts by default, so a loop of three
+      inside a job with three runs sends 27 calls. Retry in one layer only, or combine quick retries
+      with a late queue retry under one shared retry budget, a deadline and an idempotency key. Jitter
+      keeps many clients from coming back at the same moment.
+    exam_traps:
+      - "Counting only the retries of your own loop"
+      - "Giving the queue more tries while the layers below it retry, too"
+      - "The same fixed wait for every job, so that all of them come back together"
+    check_goal: >
+      Learner reads a PHP queue job, works out that one email sends up to 27 calls in an outage, and
+      picks the change that lets the email survive a long outage without more calls.
+    asset_ids:
+      - ccdvp_dead_count_real_calls
+    pinned_source_refs:
+      - "platform/errors#retries"
+    learner:
+      title: "Count how often you really call"
+      explain: |
+        When a call fails, a retry often helps. But do you know how many calls your app sends then?
+
+        The first call and all its retries together are the **attempts**. In a PHP app, more than one part can retry:
+
+        - The SDK retries by itself, up to two times by default.
+        - Your own code may have a loop around the call.
+        - A queue can run a failed job again.
+
+        None of them knows about the others.
+
+        The waits matter, too. With **exponential backoff**, each wait is longer than the last. Jitter adds a little chance to it, so that many jobs don't all come back at the same moment.
+      try_it: "Read the queue job. Count the calls for one email, pick the change that fits and click Check answer."
+      opener: "Read the job and count the calls for one email. Which three numbers did you use?"
+      starters:
+        - "How do I change the SDK's retries in PHP?"
+        - "Which errors does the SDK retry?"
+        - "How long does the SDK wait between attempts?"
+
+  - beat_id: beat_3_circuit_breaker
+    title: "Closed, open and half open"
+    target_concept: >
+      A circuit breaker counts failures for all requests. Closed: calls go through. Open: nobody
+      calls, and people get another answer at once. Half open: one test call finds out if the service
+      is back. It opens after several outage errors in a row, and refusals don't count.
+    exam_traps:
+      - "Retries alone in a long outage, so that every user waits and fails"
+      - "A breaker that opens after one short error"
+      - "Counting refusals with status 200 as an outage"
+      - "Letting all waiting requests through at once when the breaker is half open"
+    check_goal: >
+      Learner finds the settings of a cinema's breaker that stop the failed calls and the long waits
+      in a ten-minute outage, give guests an honest page, and never shut the chat while Claude works.
+    asset_ids:
+      - ccdvp_dead_circuit_breaker
+    pinned_source_refs:
+      - "aws/circuit-breaker#high-level-architecture"
+    learner:
+      title: "Cut off calls until the service recovers"
+      explain: |
+        A retry rule looks at one request. But in an outage, every guest starts a new one, and each one waits and fails.
+
+        A **circuit breaker** is a switch that all requests share. It counts failures for everybody, and it has three states:
+
+        - **Closed**: calls go through.
+        - **Open**: nobody calls. People get another answer at once, and their questions wait.
+        - **Half open**: after some time, the breaker tests if the service is back.
+
+        Below is one evening of a cinema's chat. At 19:00, one call gets a short 529. At 19:30, one guest gets five refusals in a row. From 20:00 to 20:10, every call gets a 529.
+      try_it: "Pick your guess and click **Run**. Then change the breaker until all four rows go well."
+      opener: "Pick your guess and click **Run** with the starting settings. What happens to a guest who asks at 20:05?"
+      starters:
+        - "Where do I keep the count in PHP?"
+        - "How long should a breaker stay open?"
+        - "Why does \"closed\" mean that calls go through?"
+
+  - beat_id: beat_4_give_less
+    title: "Graceful degradation at the cinema"
+    target_concept: >
+      Graceful degradation keeps the part that people came for, switches off only the part with Claude,
+      puts work that can wait in a queue with a time, and says what works and what doesn't. Half an
+      answer is never shown as a whole one. The team tries the plan out before it needs it.
+    exam_traps:
+      - "One error page for everything, although the main job doesn't need Claude"
+      - "Sending a half-finished answer as if it were complete"
+      - "Trying out the plan for the first time during a real outage"
+    check_goal: >
+      Learner makes three decisions for a cinema while Claude is down: the booking page, a complaint
+      letter, and the line that guests read.
+    asset_ids:
+      - ccdvp_dead_give_less
+    learner:
+      title: "Give less, and say so"
+      explain: |
+        The breaker is open, so no call goes out. What do people get in the meantime?
+
+        With **graceful degradation**, the app does less, says so, and keeps its main job going. "Graceful" means in a good way, and "degradation" means that something gets worse.
+
+        Three questions help you plan it:
+
+        1. What did people come for, and does that part need Claude?
+        2. Which work can wait, and until when?
+        3. What do people have to know?
+
+        At the cinema, people come to book seats. Claude does two other jobs there: it writes a film tip for each guest, and it answers complaint letters. Now Claude is down, and nobody knows for how long.
+      try_it: "Decide for the cinema, one step after the other. After each choice, read what it costs."
+      opener: "Make the first decision for the booking page. Which part of that page needs Claude?"
+      starters:
+        - "What if the outage lasts longer than we promised?"
+        - "How do I start the waiting jobs again?"
+        - "How can a team practice an outage?"
+
+checked_facts:
+  - id: refused_tool_call_must_not_run
+    wrong_belief: "If a reply holds a complete `tool_use` block, the tool call can run, whatever the `stop_reason` is."
+    fact: "A refusal has HTTP status 200 and can come after a complete `tool_use` block, and a tool call from a refused response must not run."
+    sources:
+      - "platform/refusals-and-fallback-responses#when-a-refusal-arrives"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses#when-a-refusal-arrives"
+    steps:
+      - beat_1_path_per_cause
+  - id: sdk_makes_three_attempts
+    wrong_belief: "One call in your code is one request to the API, unless you write a retry loop yourself."
+    fact: "By default, the SDK retries a failed request up to two times, so one call in your code can send three requests, also for a 429 or a 529."
+    sources:
+      - "platform/errors#retries"
+    official_url: "https://platform.claude.com/docs/en/api/errors#retries"
+    steps:
+      - beat_2_count_real_calls
+  - id: open_breaker_fails_at_once
+    wrong_belief: "A circuit breaker sends each failed call again and again until the service answers."
+    fact: "While a circuit breaker is open, it doesn't pass calls on but returns a failure at once, and it tries from time to time if the service works again."
+    sources:
+      - "aws/circuit-breaker#high-level-architecture"
+    official_url: "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html"
+    steps:
+      - beat_3_circuit_breaker

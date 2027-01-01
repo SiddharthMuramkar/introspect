@@ -1,0 +1,50 @@
+asset_id: ccdvp_dead_quiz_2_twin
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Twin 2: Reminders from the swimming club"
+check_id: chk_ccdvp_dead_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_count_real_calls
+twin_of_asset_id: ccdvp_dead_quiz_2
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: maxRetries is 0, so the SDK sends each request once.
+prompt_markdown: >-
+  A swimming club writes reminders with Claude. Each reminder is one job in a queue, and the queue
+  runs a failed job up to 3 times. The job calls Claude once, through the SDK with `maxRetries:
+  0`. Today, each request gets a 529. How many requests does the API get for one reminder?
+options:
+  - option_id: opt_f9k3s6m5
+    label: "6 requests, 2 from the SDK in each run of the job"
+  - option_id: opt_b5t8x2v7
+    label: "3 requests, 1 from the SDK in each run of the job"
+  - option_id: opt_q7g4j9c3
+    label: "9 requests, 3 from the SDK in each run of the job"
+  - option_id: opt_n2z6d8h4
+    label: "5 requests, 3 from the job and 2 from the SDK"
+server_only:
+  correct_option_ids:
+    - opt_b5t8x2v7
+  per_option_rationales:
+    opt_f9k3s6m5: >
+      Two retries are the default, and the first call would come on top. This client has no
+      retries at all.
+    opt_b5t8x2v7: >
+      With `maxRetries: 0`, the SDK doesn't send a failed request again. So each run sends 1
+      request, and the queue runs the job 3 times.
+    opt_q7g4j9c3: >
+      This is right with default settings. Here, the SDK's retries are turned off.
+    opt_n2z6d8h4: >
+      The SDK adds none here. And where two layers retry, their numbers multiply.
+  explanation_summary: >
+    `maxRetries: 0` turns the SDK's retries off. Then one layer retries, the queue, and its
+    number is the number of requests.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

@@ -1,0 +1,58 @@
+asset_id: ccdvp_dead_quiz_3
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Quiz 3: The hotel chat is shut"
+check_id: chk_ccdvp_dead_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_circuit_breaker
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "aws/circuit-breaker"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is what the breaker counted. Refusals are replies with status 200 from a
+  service that works.
+prompt_markdown: >-
+  A hotel's chat has a circuit breaker that opens after 5 failures in a row. At noon it
+  opened, and the chat was shut for 2 minutes. The log shows 5 replies just before that, each
+  with status 200 and `stop_reason: "refusal"`. Which change keeps this from happening again?
+options:
+  - option_id: opt_h8r3w5b9
+    label: "Count the failures of all guests together in one number"
+  - option_id: opt_s6p9f4k2
+    label: "Open the breaker after a higher number of failures in a row"
+  - option_id: opt_c3v7n2x8
+    label: "Test with a single question each time the breaker is half open"
+  - option_id: opt_w9d5j6t4
+    label: "Count outage errors such as a 529 and leave out the refusals"
+server_only:
+  correct_option_ids:
+    - opt_w9d5j6t4
+  per_option_rationales:
+    opt_h8r3w5b9: >
+      It does that already, because the chat was shut for everybody. The question is what it
+      counts.
+    opt_s6p9f4k2: >
+      That only moves the problem. One guest who asks 10 times gets 10 refusals, and the chat
+      shuts again.
+    opt_c3v7n2x8: >
+      This is a good rule for the end of an outage. But here, there was no outage. The mistake
+      happened when the breaker opened.
+    opt_w9d5j6t4: >
+      A refusal is a reply from a service that works, so it says nothing about an outage.
+      Count refusals for themselves, and give them a path of their own.
+  explanation_summary: >
+    A breaker is for a service that is down. Errors such as a 529 or a timeout count. A refusal
+    has status 200: the service worked, and a safety check said no.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "aws/circuit-breaker"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/refusals-and-fallback"
+      scope_constraint: standard

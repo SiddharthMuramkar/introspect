@@ -1,0 +1,52 @@
+asset_id: ccdvp_dead_quiz_2
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Quiz 2: The newspaper at night"
+check_id: chk_ccdvp_dead_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_count_real_calls
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  The SDK with default settings makes up to 3 attempts for each call in the code, and the queue
+  runs the job 3 times.
+prompt_markdown: >-
+  A newspaper translates its articles at night. Each article is one job in a queue, and the queue
+  runs a failed job up to 3 times. The job calls Claude once, through the SDK with its default
+  settings. Tonight, each request gets a 529. How many requests does the API get for one article?
+options:
+  - option_id: opt_t6b2n9k4
+    label: "3 requests, 1 from the SDK in each run of the job"
+  - option_id: opt_m8h5v3z7
+    label: "5 requests, 3 from the job and 2 from the SDK"
+  - option_id: opt_x4c9q7d2
+    label: "9 requests, 3 from the SDK in each run of the job"
+  - option_id: opt_j2w7r5g8
+    label: "6 requests, 2 from the SDK in each run of the job"
+server_only:
+  correct_option_ids:
+    - opt_x4c9q7d2
+  per_option_rationales:
+    opt_t6b2n9k4: >
+      This leaves out the SDK. With default settings, it sends a failed request again by
+      itself, up to two times.
+    opt_m8h5v3z7: >
+      The layers don't add up, they multiply. The SDK starts its count again in each run of
+      the job.
+    opt_x4c9q7d2: >
+      The first call and two retries make 3 attempts. The queue runs the job 3 times, and 3 x
+      3 = 9.
+    opt_j2w7r5g8: >
+      Two is the number of retries, and the first call comes on top. So each run sends 3
+      requests.
+  explanation_summary: >
+    Count attempts, not retries: two retries by default mean three attempts. Then multiply by
+    each layer above the SDK. Here, 3 attempts x 3 runs = 9 requests.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

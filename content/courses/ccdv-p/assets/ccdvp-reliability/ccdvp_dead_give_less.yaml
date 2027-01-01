@@ -1,0 +1,125 @@
+asset_id: ccdvp_dead_give_less
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Friday Night at the Cinema"
+subtitle: "Make three decisions while Claude is down. After each one, see what it costs."
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "aws/circuit-breaker"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  Don't name the good choice before the learner chooses. Decision 1 is about the main job: the booking
+  doesn't need Claude. Decision 2 is about work that can wait: never send half an answer as a whole
+  one, and name a time. Decision 3 is about the message: what works, what doesn't and until when. The
+  last part shows why a team tries the plan out early. This Step is general engineering practice. The
+  AWS page on the circuit breaker covers the failure at once while the breaker is open, not what the
+  app shows instead. A queue job that can run twice needs an ID that stays the same, so that the guest
+  gets only one letter.
+stages:
+  - stage_id: stage_booking_page
+    beat_id: beat_4_give_less
+    title: "Decision 1: The Booking Page"
+    prompt_markdown: >
+      It is Friday, 20:00. The booking page first gets a film tip for the guest from Claude, and then
+      it shows the films and the seats. Claude is down. What should the page do in an outage?
+    choices:
+      - choice_id: close_page
+        label: "Show a friendly error page until Claude is back"
+        consequence_markdown: >
+          Nobody can book, although films, seats and payment don't need Claude. **The cinema loses:
+          each booking of this evening.**
+        tradeoff_note: "This is quick to build. But an extra takes the main job down with it."
+        risk_level: high
+        next_stage_id: stage_complaint
+      - choice_id: wait_for_tip
+        label: "Wait up to 30 seconds for the tip, then show the seats"
+        consequence_markdown: >
+          Each guest looks at an empty page for 30 seconds, and the tip can't come. Some guests give
+          up. **The cinema loses: the guests who don't like to wait.**
+        tradeoff_note: "A time limit is useful. But nobody should wait for an extra before the main job."
+        risk_level: medium
+        next_stage_id: stage_complaint
+      - choice_id: seats_first
+        label: "Show the films and the seats at once, without a tip"
+        consequence_markdown: >
+          Guests book as on any other evening. **The cinema loses: a film tip for each guest.**
+        tradeoff_note: "Page and tip have to load apart from each other. Build that on a normal day, not tonight."
+        risk_level: low
+        next_stage_id: stage_complaint
+
+  - stage_id: stage_complaint
+    beat_id: beat_4_give_less
+    title: "Decision 2: A Complaint Letter"
+    prompt_markdown: >
+      Ms. Haddad wrote to the cinema about a broken seat. Claude was writing the answer when the
+      outage began, and it stopped after three sentences. What should the app do with her letter?
+    context_note: "On normal days, the answer goes out as soon as Claude has finished it."
+    choices:
+      - choice_id: send_part
+        label: "Send her the three sentences, so that she gets an answer tonight"
+        consequence_markdown: >
+          Her answer ends with "For the broken seat, you will get". She can't know that the rest is
+          missing. **Ms. Haddad has: half an answer that looks like a whole one.**
+        tradeoff_note: "Throw the three sentences away. Writing them again costs less than a wrong promise."
+        risk_level: high
+        next_stage_id: stage_line
+      - choice_id: retry_each_second
+        label: "Try again each second until Claude has written the whole answer"
+        consequence_markdown: >
+          That is 3,600 calls an hour to a service that is down. And if the server restarts, the
+          letter is lost. **Ms. Haddad has: no answer, and no idea when it comes.**
+        tradeoff_note: "The breaker stops calls like these. The letter needs a place where it can wait."
+        risk_level: high
+        next_stage_id: stage_line
+      - choice_id: queue_with_time
+        label: "Put the letter in a queue, and tell her when the answer comes"
+        consequence_markdown: >
+          She reads: "We have your letter. You will get our answer by Monday, 12:00." When the breaker
+          is closed again, the job starts from the beginning. **Ms. Haddad has: a date that she can
+          trust.**
+        tradeoff_note: "Keep the promise without Claude, too: if it is still down on Monday morning, an employee writes the answer."
+        risk_level: low
+        next_stage_id: stage_line
+
+  - stage_id: stage_line
+    beat_id: beat_4_give_less
+    title: "Decision 3: The Line on the Page"
+    prompt_markdown: >
+      The team's plan for an outage: booking works without tips, and letters wait in a queue. What
+      should the top of the page say while Claude is down?
+    choices:
+      - choice_id: no_line
+        label: "Nothing, because most guests won't notice a missing tip"
+        consequence_markdown: >
+          Some guests do notice. They miss their tip, wait for a letter and call the cinema. **Guests
+          know: nothing.** One more thing: last Tuesday, a quiet day, the team switched Claude off to
+          test its plan. The letters went into the queue, but after the test no job started again.
+          That was one test letter. Tonight, it would have been forty guests.
+        tradeoff_note: "An app that does less has to say so. And a plan that nobody has tried is only a hope."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: technical_line
+        label: "\"Our AI service returns error 529. We are working on it.\""
+        consequence_markdown: >
+          It is true, but it doesn't help. Can guests book? Will their letter get an answer? **Guests
+          know: something is broken.** One more thing: last Tuesday, a quiet day, the team switched
+          Claude off to test its plan. The letters went into the queue, but after the test no job
+          started again. That was one test letter. Tonight, it would have been forty guests.
+        tradeoff_note: "Error codes belong in your log. And a plan that nobody has tried is only a hope."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: clear_line
+        label: "\"You can book as usual. No film tips tonight. Letters: answers by Monday, 12:00.\""
+        consequence_markdown: >
+          **Guests know: what works, what doesn't, and until when.** One more thing: last Tuesday, a
+          quiet day, the team switched Claude off to test its plan. The letters went into the queue,
+          but after the test no job started again. That was one test letter. Tonight, it would have
+          been forty guests.
+        tradeoff_note: "Connect this line to the breaker, so that it comes and goes by itself. And try the whole plan on a quiet day."
+        risk_level: low
+        next_stage_id: null
