@@ -63,7 +63,7 @@ stages:
         label: "Show the answer word by word, as soon as Claude writes it"
         consequence_markdown: >
           This helps with long answers, because the nurse can read along. But Claude writes its first word
-          only after the container has started, and that is 4 seconds too late.
+          only after the container has started, and that takes 4 seconds.
         tradeoff_note: "Showing words early helps only once there are words."
         risk_level: medium
         next_stage_id: stage_fast_mode
