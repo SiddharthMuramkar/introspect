@@ -30,7 +30,7 @@ options:
   - option_id: opt_m8d4y6hr
     label: "The developers have settings of their own, which come before the file"
   - option_id: opt_j3z9f5pk
-    label: "Claude Code couldn't read the file and started without it"
+    label: "The file wasn't valid JSON, so Claude Code started without it"
 server_only:
   correct_option_ids:
     - opt_c2g7q9vb
@@ -40,14 +40,14 @@ server_only:
       arrived. So it's the right organization.
     opt_c2g7q9vb: >
       `(remote)` means the rules from the admin page. By default, only the highest place counts, and the
-      admin page is above the file. IT can add the rule on the admin page for this team, or turn on
+      admin page is above the file. IT can add the rule to the others on the admin page, or turn on
       merging.
     opt_m8d4y6hr: >
       It's the other way round: managed settings come before the files of a developer. And a developer's
       file can't remove a managed rule that forbids something.
     opt_j3z9f5pk: >
-      If a managed settings file can't be read, Claude Code doesn't start. Here it started and named
-      another place.
+      If a managed settings file isn't valid JSON, Claude Code refuses to start. Here it started, and
+      `/status` named another place.
   explanation_summary: >
     Rules in two places aren't added together by default. `/status` names the place that counts, so look
     there before you change the rule itself.

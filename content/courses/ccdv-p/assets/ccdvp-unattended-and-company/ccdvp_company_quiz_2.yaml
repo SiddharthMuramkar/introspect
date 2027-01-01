@@ -16,49 +16,52 @@ source_refs:
     ref_value: "claude-code/managed-settings"
     scope_constraint: standard
 tutor_notes: >
-  Two right answers. Ask what the entry compares, and who else can write a list with this name. Don't
-  name the two before the answer.
+  Two right answers, one for each of Ada's two tricks. Ask what the entry in the list compares, and
+  what the flag starts. Don't name the two before the answer, and don't say that the settings already
+  have one of the four.
 prompt_markdown: >-
   A ferry company sends the managed settings below to all developers. Only its own MCP server should
-  load. But Ada loads a server that she found on the internet. The company wants to stop that, no
-  matter which name she gives the server and what she writes into her own settings. Choose the **two**
-  changes that it needs.
+  load, and nobody should be able to switch off Claude's questions. Ada gets around both rules. She
+  gives a server from the internet the name `timetable`, and she starts
+  `claude --dangerously-skip-permissions`. Choose the **two** changes that the company needs.
 code_language: json
 code_snippet: |-
   {
     "allowedMcpServers": [
       { "serverName": "timetable" }
-    ]
+    ],
+    "allowManagedMcpServersOnly": true
   }
 options:
   - option_id: opt_q7c3w9kd
-    label: "Let only managed permission rules count (`allowManagedPermissionRulesOnly`)"
+    label: "Ignore the permission rules of developers (`allowManagedPermissionRulesOnly`)"
   - option_id: opt_n2y6r4tb
-    label: "Describe the company's server by its address (`serverUrl`), not by its name"
+    label: "Describe the company's server by its address (`serverUrl`)"
   - option_id: opt_g5m8x2jh
-    label: "Describe the company's server in each repository's `.mcp.json`, not here"
+    label: "Take away the mode that skips the questions (`disableBypassPermissionsMode`)"
   - option_id: opt_v9k4p7zf
-    label: "Let only the managed list of servers count (`allowManagedMcpServersOnly`)"
+    label: "Ignore the server lists of developers (`allowManagedMcpServersOnly`)"
 server_only:
   correct_option_ids:
     - opt_n2y6r4tb
-    - opt_v9k4p7zf
+    - opt_g5m8x2jh
   per_option_rationales:
     opt_q7c3w9kd: >
-      This closes the list of permission rules: what Claude may do without a question. Ada's server comes
-      in through another list, and that one stays open.
+      This closes the list of permission rules. But Ada didn't write a rule. Her flag starts a mode in
+      which Claude hardly ever asks, with or without rules.
     opt_n2y6r4tb: >
       Ada can call her server `timetable`, and the name fits. She can't give it the address of the
       company's server.
     opt_g5m8x2jh: >
-      A `.mcp.json` says which servers a project would like to use. It doesn't forbid any other server.
-      Without an allowlist in the managed settings, all servers are allowed.
+      The mode is called `bypassPermissions`, and the flag starts it. With
+      `permissions.disableBypassPermissionsMode` set to `disable`, Claude Code ignores the flag and
+      starts in another mode.
     opt_v9k4p7zf: >
-      Without this key, Claude Code adds the allowlist from Ada's own settings to the company's list. Then
-      she can allow her server herself.
+      This is set already, in the last line. It keeps Ada from adding to the list. But she didn't add
+      anything. She used a name that is on it.
   explanation_summary: >
-    Ask two questions about a list: what does it compare, and who else can write to it? Each of the two
-    changes answers one of them, and one alone leaves the other way open.
+    Each lock closes only its own hole. So look at what the developer did, and find the setting that it
+    went through: here a name that anybody can use, and a mode that anybody can start.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/managed-mcp"

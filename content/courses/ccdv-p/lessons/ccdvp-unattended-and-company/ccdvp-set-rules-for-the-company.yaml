@@ -102,7 +102,7 @@ teaching_beats:
         2. **A program that manages the company's computers.** IT people call it MDM.
         3. **A file** in a system folder of the computer that runs Claude Code.
 
-        If there are rules in several places, only the highest in this list counts, unless the company turns on merging. `/status` shows which one a session uses.
+        If several places have rules, only the highest in this list counts for most settings, unless the company turns on merging. `/status` shows which one a session uses.
 
         But a rule can miss a session. So ask for each session: which of these places does it reach?
       try_it: "Read what happened in the two sessions. Pick the two changes that fix them. Then click Check answer."
@@ -150,19 +150,20 @@ teaching_beats:
       starters:
         - "What's the difference between an allowlist and a denylist?"
         - "Which other managed settings are only a start value?"
-        - "How can a developer ask for a new server?"
+        - "When do I use `managed-mcp.json` and not an allowlist?"
 
   - beat_id: beat_3_gateway_and_telemetry
     title: "One gateway, and numbers from every session"
     target_concept: >
       With gateway routing, all requests leave through one address of the company. The gateway holds
       the provider's credential, each developer holds a credential for the gateway, and budgets are
-      kept there, so a change of provider doesn't touch the laptops. A gateway address in a shell
-      variable is easy to go around: pin it in the managed `env`, limit `allowedProviders`, and close
-      the network's other ways out. OpenTelemetry metrics count sessions, tokens and cost (an
-      approximation), and events show refused tool calls, blocking hooks and failed requests. Prompt
-      text stays out unless `OTEL_LOG_USER_PROMPTS=1`. CI can't sign in to Claude apps gateway,
-      because that needs a browser.
+      kept there, so a change of provider doesn't touch the laptops if the gateway keeps one address
+      in Anthropic's format. A gateway address in a shell variable is easy to go around: pin it in the
+      managed `env`, limit `allowedProviders`, and close the network's other ways out. OpenTelemetry
+      metrics count sessions, tokens and cost (an approximation), and events show refused tool calls,
+      blocking hooks and failed requests. Prompt text stays out by default, and
+      `OTEL_LOG_USER_PROMPTS=1` sends it. CI can't sign in to Claude apps gateway, because that needs
+      a browser.
     exam_traps:
       - "Believing that `ANTHROPIC_BASE_URL` in a developer's shell enforces the gateway"
       - "Believing that telemetry has to record prompts to show blocked calls"
@@ -177,19 +178,19 @@ teaching_beats:
     learner:
       title: "One gateway, and numbers from every session"
       explain: |
-        You know a gateway: one address that passes your requests on. With **gateway routing**, all requests leave through one address of the company. It's a good place for keys and budgets. Claude Code finds it through the variable `ANTHROPIC_BASE_URL`.
+        You know a gateway: one address that passes your requests on. With **gateway routing**, all requests to the model leave through one address of the company. Claude Code can find it through the variable `ANTHROPIC_BASE_URL`. So ask what belongs in the gateway, and what belongs on a laptop.
 
         The company also wants to see what happens. That's **telemetry**: numbers and events from every session, sent to one place. (Fleet telemetry compares agents. This covers each developer's own sessions too.)
 
         - **A number** says how much: sessions, tokens, cost. The cost is only an estimate.
-        - **An event** says what happened: a hook blocked a call, or a request failed.
+        - **An event** says what happened: Claude used a tool, for example.
 
         The text of the prompts stays out, unless somebody turns it on.
       try_it: "Guess how many of the four wishes come true at the start. Click Run. Then change the plan until all four do."
       opener: "The bank has a gateway and some numbers already. Which of the four wishes would you check first?"
       starters:
         - "How do I turn telemetry on for all developers?"
-        - "What does a gateway cost me in speed?"
+        - "Which gateways work with Claude Code?"
         - "How can I see the numbers of one team?"
 
   - beat_id: beat_4_share_a_skill
@@ -201,7 +202,8 @@ teaching_beats:
       description that is too wide takes requests from another Skill. Then it gets an owner, a fixed
       version and the previous version as a way back. One versioned plugin in the company's
       marketplace beats copied text and one agent per team, which nobody owns as a whole.
-      `autoUpdate: false` on a managed marketplace keeps new versions from arriving by themselves.
+      `autoUpdate: false` on a managed marketplace stops updates in the background, and a second
+      marketplace can give a new version to one group first.
     exam_traps:
       - "Letting the author of a Skill be its only reviewer"
       - "Testing a new version alone and not next to the Skills that are already in use"
@@ -225,7 +227,7 @@ teaching_beats:
       starters:
         - "How many tests does a skill need?"
         - "What should the company's list of skills say about each one?"
-        - "How do I check an MCP server before I share it?"
+        - "How do I check a plugin before I install it?"
 
 checked_facts:
   - id: admin_page_rules_miss_sessions
@@ -251,7 +253,7 @@ checked_facts:
       - beat_2_close_the_holes
   - id: gateway_keys_and_prompt_text
     wrong_belief: "Each developer needs the provider's key behind a gateway, and telemetry sends the text of every prompt and the exact bill."
-    fact: "Behind a gateway the provider's credential stays in the gateway and each developer has a credential for the gateway only, while Claude Code's telemetry records just the length of a prompt unless `OTEL_LOG_USER_PROMPTS=1` is set, and its cost metrics are approximations."
+    fact: "Behind a gateway the provider's credential stays in the gateway and each developer has a credential for the gateway only, while Claude Code's telemetry by default records just the length of a prompt (`OTEL_LOG_USER_PROMPTS=1` adds its text), and its cost metrics are approximations."
     sources:
       - "claude-code/gateways#how-a-gateway-works"
       - "claude-code/monitoring-usage#security-and-privacy"

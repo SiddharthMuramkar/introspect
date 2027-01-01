@@ -2,7 +2,7 @@ asset_id: ccdvp_company_share_a_skill
 lesson_id: ccdvp-set-rules-for-the-company
 widget_kind: scenario_walkthrough
 title: "One refund skill for 40 teams"
-subtitle: "Decide three times for the bank: let it in, share it, and repair Monday."
+subtitle: "Decide three times for the bank: let it in, share it, and repair Monday. The numbers are invented."
 task_statement_ids:
   - ccdvp-organization-wide-coding-agent-configuration
   - ccdvp-architecture-selection-at-scale
@@ -24,7 +24,8 @@ tutor_notes: >
   as the only reviewer, so it goes back. 2: one plugin with an owner and a version in the bank's own
   marketplace beats copied text and one agent per team, which nobody owns as a whole. 3: go back to
   the last good version first, then add the missing test next to the other skills. With
-  `autoUpdate: false` on the managed marketplace, a new version doesn't arrive by itself. Let the
+  `autoUpdate: false` on the managed marketplace, a new version doesn't arrive by itself. Laptops take
+  an update if the version number is another one, so the old files go out under a new number. Let the
   Learner choose before you explain any of this.
 stages:
   - stage_id: stage_let_it_in
@@ -122,10 +123,11 @@ stages:
       - choice_id: old_version_back
         label: "Offer version 2 again, and then test version 3 next to the other skills"
         consequence_markdown: >
-          With version 2, loan questions go to `loan-check` again. Then you run the test questions of all
-          skills, with all of them installed. Version 3 fails until its description says "Use for
+          The files of version 2 go out under a new version number. So all laptops take the update, and
+          loan questions go to `loan-check` again. Then you run the test questions of all skills, with all
+          of them installed. Version 3 fails until its description says "Use for
           refunds." This test should have run before Friday, so it becomes part of the bar.
-        tradeoff_note: "With `autoUpdate: false` in the managed settings, a new version can wait for your OK."
+        tradeoff_note: "Better next time: the laptops stay on a fixed version, and one team tries the new one from a second marketplace."
         risk_level: low
         next_stage_id: null
       - choice_id: start_by_hand

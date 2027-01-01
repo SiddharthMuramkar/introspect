@@ -157,7 +157,7 @@ describe('ccdvp-set-rules-for-the-company (#290)', () => {
     const flipped = [
       [1, /^The key belongs to another organization/, /^The laptops belong to another organization/],
       [2, /allowManagedPermissionRulesOnly/, /allowManagedPermissionRulesOnly/],
-      [3, /for addresses outside the agency$/, /for addresses outside the company$/],
+      [3, /in a sandbox, and look at each address/, /in a sandbox, and look at each address/],
     ] as const;
     for (const [n, twinRight, quizWrong] of flipped) {
       const quiz = readAsset(`ccdvp_company_quiz_${n}`);

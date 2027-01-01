@@ -31,7 +31,7 @@ prompt_markdown: |-
   Choose the **two** changes that fix this.
 options:
   - option_id: opt_r7k2m9xd
-    label: "Copy the rules into `.claude/settings.json` in each repository"
+    label: "Copy the rules into `.claude/settings.json` in each repository, for the job and the laptops"
   - option_id: opt_h4w8t3qz
     label: "Put a managed settings file into the image from which the CI job starts"
   - option_id: opt_b6n5c2yj
@@ -55,12 +55,14 @@ server_only:
       key, and a key from the Claude Console belongs to another organization than the admin page.
     opt_p9f3v7gs: >
       The key is `forceRemoteSettingsRefresh`, set to `true` in the laptop's file or by the MDM program,
-      so that it's there before the first fetch. It has a price: if Anthropic's server can't be reached,
-      nobody can start Claude Code.
+      so that it's there before the first fetch. Claude Code obeys this key in each of the three places,
+      also in one that doesn't count for other settings. It has a price: if Anthropic's server can't be
+      reached, nobody can start Claude Code.
   explanation_summary: >
-    The rules follow the login, so a session with another kind of key needs them from another place. And
-    a failed fetch has to stop the session. After such a change, open a session on a laptop and type
-    `/status`: it names the place that counts.
+    The rules follow the login, so a session with another kind of key needs them from another place. So
+    does a session that runs through Amazon Bedrock or Google Cloud. And a failed fetch has to stop the
+    session. After such a change, type `/status` on a laptop. It names the place that counts: `(remote)`
+    means the admin page, and `(file)` means a file.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/server-managed-settings"

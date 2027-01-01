@@ -16,8 +16,8 @@ source_refs:
     ref_value: "claude-code/managed-mcp"
     scope_constraint: standard
 tutor_notes: >
-  Changed fact: the list of servers is closed already, and the hole is in the permission rules. So the
-  key that was wrong in Quiz 2 is right here.
+  Changed fact: the servers and the mode are closed already, and the hole is an allow rule. So the key
+  that was wrong in Quiz 2 is right here.
 prompt_markdown: >-
   A theater's managed settings describe its MCP servers by address, and no other list of servers
   counts. Nobody can use the mode `bypassPermissions`. But Ben writes `"allow": ["Bash"]` into his own

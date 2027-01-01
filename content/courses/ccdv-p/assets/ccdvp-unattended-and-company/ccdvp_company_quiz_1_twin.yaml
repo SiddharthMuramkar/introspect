@@ -20,8 +20,9 @@ tutor_notes: >
   Console, not the company's login. So the reason that was wrong in Quiz 1 is right here.
 prompt_markdown: >-
   A print shop keeps its Claude Code rules on the admin page on claude.ai, and nowhere else. They hold
-  on every laptop. A job on the build server also runs Claude Code. It uses an API key from the Claude
-  Console, and there the rules don't hold. What is the reason?
+  on every laptop. A job on the build server also runs Claude Code, with an API key from the Claude
+  Console. The server reaches Anthropic without errors, but the rules don't hold there. What is the
+  reason?
 options:
   - option_id: opt_w6b2n8ft
     label: "Claude Code found rules in two places and used only one of them"
@@ -30,7 +31,7 @@ options:
   - option_id: opt_k4v7j2xq
     label: "The key belongs to another organization than the one with the rules"
   - option_id: opt_d8p3g6zs
-    label: "Claude Code couldn't read the rules and started without them"
+    label: "The fetch of the rules failed, so Claude Code started without them"
 server_only:
   correct_option_ids:
     - opt_k4v7j2xq
@@ -45,8 +46,8 @@ server_only:
       organization from the company's claude.ai account. A managed settings file on the server brings the
       rules there.
     opt_d8p3g6zs: >
-      There is no file with rules on this server. And if a managed settings file can't be read, Claude Code
-      doesn't start.
+      That can happen, but here the server reaches Anthropic without errors. Claude Code asks for the
+      rules of the organization that owns the key, and that isn't the one with the rules.
   explanation_summary: >
     Rules from the admin page follow the company's login. A job with a key from the Claude Console needs
     them from a file on its own computer.

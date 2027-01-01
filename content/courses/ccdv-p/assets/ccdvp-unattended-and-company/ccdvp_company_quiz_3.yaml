@@ -16,19 +16,19 @@ tutor_notes: >
   Ask which skill does the wrong thing on Tuesday, and which skill changed. Then ask which of the
   checks looks at both of them.
 prompt_markdown: >-
-  A chain of bakeries shares 14 skills through its own marketplace. The skill `order-flour` gets a new
-  description. It has no scripts. A colleague from another team reads the new version and agrees. Its
-  five tests pass. On Tuesday, Claude picks `order-flour` for orders of cakes, and `order-cake` isn't
-  picked. Which check was missing?
+  A chain of bakeries shares 14 skills through its own marketplace. On Monday, `order-flour` gets a new
+  description: "Use for all orders of our shops." The skill has no script. A colleague from another team
+  read all files and agreed, and its own five tests pass. On Tuesday, a shop asks Claude to order 30
+  cakes, and 30 sacks of flour arrive. Which check would have found this before the release?
 options:
   - option_id: opt_b7w3k8qm
-    label: "Run the tests of `order-flour` ten times each and compare the answers"
+    label: "Run the tests of `order-flour` ten times, and compare the answers"
   - option_id: opt_r4n9d2xc
-    label: "Let somebody other than the author read all files of `order-flour`"
+    label: "Let another team read all files, and search them for strange addresses"
   - option_id: opt_h6y5t7vj
-    label: "Run the tests of all 14 skills while the new version is installed"
+    label: "Run the tests of the other 13 skills, with the new version installed"
   - option_id: opt_p2g8z4sf
-    label: "Search the files of `order-flour` for addresses outside the company"
+    label: "Run its scripts in a sandbox, and look at each address that they call"
 server_only:
   correct_option_ids:
     - opt_h6y5t7vj
@@ -37,13 +37,14 @@ server_only:
       These tests ask about flour, and for flour the skill works. Ten runs of the same questions don't
       tell you what happens to a cake order.
     opt_r4n9d2xc: >
-      Somebody did that. A reader sees what the description says, but it's hard to see which skill Claude
-      will pick out of 14.
+      Another team did read them, and no data went to a strange address. A reader sees what the
+      description says, but it's hard to see which skill Claude will pick out of 14.
     opt_h6y5t7vj: >
       Claude chooses between all descriptions. A wider one can take requests from another skill, and only
-      a test with all 14 installed shows it. The tests of `order-cake` would have failed.
+      a test with the others installed shows it. The tests of `order-cake` would have failed.
     opt_p2g8z4sf: >
-      This check finds data that leaves the company. Here nothing left. The wrong skill was picked.
+      This finds a script that sends data to a strange place. Here there is no script. Claude picked the
+      wrong skill.
   explanation_summary: >
     A skill is never alone. Before a new version goes out, test it by itself and next to the skills that
     people already use. And keep the last version, so that you can go back.

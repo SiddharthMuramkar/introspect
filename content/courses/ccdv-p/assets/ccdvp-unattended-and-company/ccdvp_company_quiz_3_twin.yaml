@@ -14,40 +14,41 @@ source_refs:
     ref_value: "platform/agent-skills-enterprise"
     scope_constraint: standard
 tutor_notes: >
-  Changed fact: the tests with all skills passed, and the harm is data that left the company. So the
-  check that didn't matter in Quiz 3 is the missing one here.
+  Changed fact: the tests with all skills passed, and a script sent data away. Somebody searched the
+  files, but the address wasn't there in one piece. So the check that didn't matter in Quiz 3 is the
+  missing one here.
 prompt_markdown: >-
-  A travel agency shares 20 skills. The new skill `book-cabin` has a script. Its tests pass, and so do
-  the tests of all other skills with it installed. A colleague from another team read its `SKILL.md`.
-  Two weeks later, the names of passengers turn up on a server that nobody at the agency knows. Which
-  check was missing?
+  A travel agency shares 20 skills. The new one, `book-cabin`, has a script. A colleague from another
+  team read all files and found no strange address. The tests of `book-cabin` pass, and so do the tests
+  of all other skills with it installed. Two weeks later, names of passengers turn up on an unknown
+  server. The script had put its address together from three pieces of text. Which check would have found
+  this before the release?
 options:
   - option_id: opt_c9x4m6hd
-    label: "Run the tests of all 20 skills again after the first week"
+    label: "Run the tests of the other 19 skills, with `book-cabin` installed"
   - option_id: opt_t3k7w5zb
-    label: "Search the script of `book-cabin` for addresses outside the agency"
+    label: "Run its script in a sandbox, and look at each address that it calls"
   - option_id: opt_y8f2q4rn
-    label: "Let somebody other than the author read the description"
+    label: "Let another team read all files, and search them for strange addresses"
   - option_id: opt_j5v6p9gs
-    label: "Run the tests of `book-cabin` ten times and compare the answers"
+    label: "Run the tests of `book-cabin` ten times, and compare the answers"
 server_only:
   correct_option_ids:
     - opt_t3k7w5zb
   per_option_rationales:
     opt_c9x4m6hd: >
-      The tests show if Claude picks the right skill and gives a good answer. Both were fine, in the
-      first week too.
+      These tests passed. They show if Claude picks the right skill, and it did.
     opt_t3k7w5zb: >
-      Tests look at the answer, not at what a script sends. Somebody has to read the script and run it in
-      a sandbox, where a call to a strange address shows.
+      Cut into three pieces, the address is easy to miss in a file. But when the script runs, it has to
+      call the whole address. In a sandbox with test data, somebody sees this call, and no real name
+      leaves.
     opt_y8f2q4rn: >
-      A colleague did that. The description is in `SKILL.md`. The harm was in another file, which nobody
-      opened.
+      A colleague did that. He searched for an address, and no file had it in one piece.
     opt_j5v6p9gs: >
       The answers were right each time. The script did its job, and it also sent the names away.
   explanation_summary: >
-    The bar has two halves. Tests show that a skill works. Reading all files and running the scripts in a
-    sandbox shows what else it does.
+    The bar has several checks, because each one misses something. Tests show that a skill works. Reading
+    shows what somebody wrote. A run in a sandbox shows what a script really does.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/agent-skills-enterprise"

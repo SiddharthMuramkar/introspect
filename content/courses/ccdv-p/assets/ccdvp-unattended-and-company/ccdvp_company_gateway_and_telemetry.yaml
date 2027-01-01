@@ -20,14 +20,15 @@ source_refs:
 tutor_notes: >
   At the start none of the four wishes comes true. Events make two of them possible: a hook that
   blocks (`hook_execution_complete` with `num_blocking`) and a failed request (`api_error` with
-  `status_code`, and `request_id` if the response carried one). Managed settings plus a firewall rule
+  `status_code`, and `request_id` if the response carried one). The gateway's own log then shows if
+  the gateway or the provider failed. Managed settings plus a firewall rule
   keep requests on the gateway. A gateway key on the laptop makes a change of provider possible in
   one place. Before the Learner has run it, don't say which setting helps which wish. Ask where the
   thing that has to change, or has to be seen, is kept. Prompt text stays out in every setting here.
   400 laptops and 40 teams are invented numbers.
 lab:
   form: guess_and_run
-  goal: "A bank has 40 teams with 400 laptops, and a gateway that works. It has four wishes. Change the plan until all four come true. The text of the prompts must stay out of the numbers and events."
+  goal: "A bank has 40 teams with 400 laptops (invented numbers), and a gateway that works. It has four wishes. Change the plan until all four come true. The text of the prompts must stay out of the numbers and events."
   controls:
     - type: options
       id: sent_data
@@ -65,7 +66,7 @@ lab:
           text: "It sees more sessions and a higher cost. None of these numbers counts blocked calls."
         - when: { sent_data: with_events }
           right: true
-          text: "An event says which hook blocked. From a prompt, only the length is sent."
+          text: "An event counts the hooks that blocked. From a prompt, only the length is sent."
     - id: private_key
       title: "Tom can't go around the gateway with his private Anthropic key"
       outcomes:
@@ -74,7 +75,7 @@ lab:
           text: "He deletes the variable and uses his key. His requests go straight to Anthropic."
         - when: { gateway_rule: managed_rule }
           right: true
-          text: "Claude Code refuses to go straight to Anthropic, and the firewall stops other tools."
+          text: "The managed settings allow only the gateway (`allowedProviders`), and the firewall stops other tools."
     - id: change_provider
       title: "The bank changes the model provider and touches no laptop"
       outcomes:
@@ -92,7 +93,7 @@ lab:
           text: "The numbers only add up what was used. A single failed request isn't in them."
         - when: { sent_data: with_events }
           right: true
-          text: "The event has the status, and the provider's request ID if there was one. No ID? Check the gateway first."
+          text: "An event has the status, the time and any request ID. With these, the gateway's log shows where it failed."
   results:
     - when: { sent_data: numbers_only, gateway_rule: shell_variable, laptop_key: provider_key }
       line: "None of the four comes true."
@@ -122,4 +123,4 @@ lab:
     - when: { sent_data: with_events, gateway_rule: managed_rule, laptop_key: gateway_key }
       line: "All four come true."
       why: "Each wish needed something in the right place: what happened is in the events, the address is where Tom can't change it, and the provider's key is in the gateway."
-      note: "A CI job can't sign in to Anthropic's own gateway, because that needs a browser. So it goes straight to the provider, and the firewall has to let it out."
+      note: "If the firewall blocks Anthropic's server, the rules from the admin page can't arrive either. Then the bank sends them as a file or with its MDM program."
