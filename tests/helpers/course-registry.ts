@@ -156,7 +156,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // Topic 3, position 3
   //#check-the-judge# 'ccarp-check-the-judge',
   // Topic 3, position 4
-  //#compare-two-versions# 'ccarp-compare-two-versions',
+  'ccarp-compare-two-versions',
   // END Topic 3: ccarp-test-before-launch
 
   // BEGIN Topic 4: ccarp-model-and-request (#260)

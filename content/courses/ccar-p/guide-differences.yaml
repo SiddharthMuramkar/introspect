@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -40,20 +40,20 @@ differences: []
   #check-the-judge#   doc_slug: platform/model-ids-and-versions
   #check-the-judge#   checked_date: "2027-01-01"
 
-  #compare-two-versions# - id: ccarp-diff-trials-per-case
-  #compare-two-versions#   domain_id: ccarp-d4
-  #compare-two-versions#   exam_objective: ccarp-experimental-design-for-configuration-comparison
-  #compare-two-versions#   situation: "Runs for each test case"
-  #compare-two-versions#   exam_guide_says: "Choose the number of trials per case that the comparison needs."
-  #compare-two-versions#   today_says: "No page gives one number for every test. Plugin evals run each case three times by default."
-  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
-  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
-  #compare-two-versions#   beat_id: beat_3_test_you_can_pay
-  #compare-two-versions#   step_number: 3
-  #compare-two-versions#   doc_title: "Plugin evals"
-  #compare-two-versions#   doc_url: https://code.claude.com/docs/en/plugin-evals
-  #compare-two-versions#   doc_slug: claude-code/plugin-evals
-  #compare-two-versions#   checked_date: "2027-01-01"
+  - id: ccarp-diff-trials-per-case
+    domain_id: ccarp-d4
+    exam_objective: ccarp-experimental-design-for-configuration-comparison
+    situation: "Runs for each test case"
+    exam_guide_says: "Choose the number of trials per case that the comparison needs."
+    today_says: "No page gives one number for every test. Plugin evals run each case three times by default."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_3_test_you_can_pay
+    step_number: 3
+    doc_title: "Plugin evals"
+    doc_url: https://code.claude.com/docs/en/plugin-evals
+    doc_slug: claude-code/plugin-evals
+    checked_date: "2027-01-01"
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)

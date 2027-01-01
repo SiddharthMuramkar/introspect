@@ -1,0 +1,61 @@
+asset_id: ccarp_compare_versions_quiz_1_twin
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "Twin 1: The Rail Company"
+check_id: chk_ccarp_compare_versions_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_second_change
+twin_of_asset_id: ccarp_compare_versions_quiz_1
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: here both versions answered the same 150 questions. So the prompt is the only
+  difference, and the lead of 7 points is bigger than the movement of 2.
+prompt_markdown: >-
+  A rail company has an app that explains its tickets and refunds. The team has 150 questions from
+  travelers. The live version answered them three times and got 74%, 75% and 73%. Then the team
+  wrote a new prompt. The version with this prompt answered the same 150 questions three times and
+  got 81%, 82% and 80%. The model and the judge were the same. What do the scores say about the new
+  prompt?
+options:
+  - option_id: opt_z6t7s4tk
+    label: "It's better, because the lead is bigger than each version's own movement"
+  - option_id: opt_p5n7j5jv
+    label: "It's better, because a score above 80% shows that a prompt is good"
+  - option_id: opt_q3v2n9dn
+    label: "We can't tell, because three runs of each version may be too few"
+  - option_id: opt_q9n8d2jn
+    label: "We can't tell, because the live version answered these questions before"
+server_only:
+  correct_option_ids:
+    - opt_z6t7s4tk
+  per_option_rationales:
+    opt_z6t7s4tk: >-
+      Only the prompt changed, so only the prompt can explain the lead. And 7 points are much more
+      than the 2 points that each version moves by itself.
+    opt_p5n7j5jv: >-
+      80% isn't a magic number. If the live version got 85%, the same 81% would be a step back. What
+      counts is the lead over the live version.
+    opt_q3v2n9dn: >-
+      The three runs of each version are only 2 points apart, and the lead is 7. More runs would
+      make the numbers a bit more exact, but the picture is clear.
+    opt_q9n8d2jn: >-
+      Claude remembers nothing from one request to the next. So it's no problem if a version
+      answered a question before. Both versions need the same questions.
+  explanation_summary: >-
+    One change, the same questions for both, and a lead that is clearly bigger than the movement
+    from run to run: this comparison answers its question.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/eval-builder"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard

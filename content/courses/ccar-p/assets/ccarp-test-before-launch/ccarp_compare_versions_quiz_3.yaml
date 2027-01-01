@@ -1,0 +1,67 @@
+asset_id: ccarp_compare_versions_quiz_3
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "Question 3: The Museum"
+check_id: chk_ccarp_compare_versions_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_say_what_it_shows
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+  - ccarp-model-tier-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >-
+  No clear difference overall, none on the hardest questions, and both keep the 90%. Then the price
+  decides.
+prompt_markdown: >-
+  A museum's app answers its visitors. At least 90% of the answers must be right, in total and for
+  the 80 hardest questions. Version A is live. Version B has a bigger model and costs four times as
+  much. Both answered the same 300 questions three times: A got 93%, 94% and 92%, B 94%, 95% and
+  93%. On the hardest questions, each got 91%. The test is big enough to show a 3-point lead. What
+  should the museum do?
+options:
+  - option_id: opt_t4x7t3dj
+    label: "Move to B, because its average is 1 point higher than that of A"
+  - option_id: opt_s7c7x4hd
+    label: "Keep A, because it costs less and B has no clear lead"
+  - option_id: opt_v3f6d5zk
+    label: "Test more, because neither of the two has a clear lead yet"
+  - option_id: opt_m4h8x7wv
+    label: "Use B for the hardest questions, because its model is bigger"
+server_only:
+  correct_option_ids:
+    - opt_s7c7x4hd
+  per_option_rationales:
+    opt_t4x7t3dj: >-
+      A moves by 2 points alone, so 1 point can be luck. And for this point, the museum would pay
+      four times as much.
+    opt_s7c7x4hd: >-
+      Both versions keep the 90%, in total and for the hardest questions. B shows no lead that
+      matters here, so the cheaper version wins.
+    opt_v3f6d5zk: >-
+      The test was big enough to show a lead of 3 points, and there is none. To find a smaller one
+      costs more money, and A is good enough already.
+    opt_m4h8x7wv: >-
+      A bigger model can help with hard questions. But here it doesn't: both versions got 91% of
+      them right.
+  explanation_summary: >-
+    "No clear difference" is a result too. If the test was big enough and both versions are good
+    enough, keep the one that costs less.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard

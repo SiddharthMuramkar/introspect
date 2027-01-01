@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -20,7 +20,7 @@ lessons: []
   # Position 3: ccarp-check-the-judge
   #check-the-judge# - lessons/ccarp-test-before-launch/ccarp-check-the-judge.yaml
   # Position 4: ccarp-compare-two-versions
-  #compare-two-versions# - lessons/ccarp-test-before-launch/ccarp-compare-two-versions.yaml
+  - lessons/ccarp-test-before-launch/ccarp-compare-two-versions.yaml
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -79,16 +79,16 @@ widget_assets: []
   #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_2_twin.yaml
   #check-the-judge# - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_3_twin.yaml
   # ccarp-compare-two-versions
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_second_change_check.yaml
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_baseline_walk.yaml
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_budget_lab.yaml
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_verdict_check.yaml
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_1.yaml
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_2.yaml
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_3.yaml
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_1_twin.yaml
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_2_twin.yaml
-  #compare-two-versions# - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_3_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_second_change_check.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_baseline_walk.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_budget_lab.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_verdict_check.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_1.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_2.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_3.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_1_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_2_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_3_twin.yaml
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)

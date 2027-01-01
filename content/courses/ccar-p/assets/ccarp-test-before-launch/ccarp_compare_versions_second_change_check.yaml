@@ -1,0 +1,76 @@
+asset_id: ccarp_compare_versions_second_change_check
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "The Plan for the Shorter Prompt"
+check_id: chk_ccarp_compare_versions_second_change_check
+check_kind: spot_the_bug
+covers_beat_id: beat_1_second_change
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/infrastructure-noise"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. The prompt differs on purpose, because it is what the colleague tests. The model
+  differs too, because the company plans to move there. Guide the Learner through the plan line by
+  line: is it the same for A and B, and should it be? Don't name the two model lines before they
+  answer. If they say that B goes live with both changes anyway: that is a fair question too, but it
+  isn't hers, and one score can't say which change helped. The same goes for a hidden change of the
+  tickets, the judge or the machines. Anthropic kept model, harness and task set the same and still
+  saw 6 points between the setups with the least and the most computing resources.
+prompt_markdown: >-
+  The colleague wants to know if her shorter prompt gives better answers. A small program reads this
+  plan, runs both versions and prints one score for each. What has to change first, so that the two
+  scores can answer her question?
+code_language: yaml
+code_snippet: |
+  question: Does the shorter prompt give better answers?
+  tickets: tickets/spring.csv    # 120 real tickets, for A and B
+  runs_per_ticket: 3             # for A and B
+  judge: claude-opus-5-6         # marks A and B
+  version_a:
+    model: claude-sonnet-5-5
+    prompt: prompts/live.md
+  version_b:
+    model: claude-sonnet-5-6     # we move there next month
+    prompt: prompts/short.md     # 300 words shorter
+options:
+  - option_id: opt_w7x2j2rc
+    label: "`tickets`: other tickets for version B, so that no ticket is answered twice"
+  - option_id: opt_q4z5n9fk
+    label: "`runs_per_ticket`: ten runs, since three can't show a small difference"
+  - option_id: opt_c8z2w8xm
+    label: "`version_b`: the model of version A, together with the shorter prompt"
+  - option_id: opt_p3b5k6ws
+    label: "No line: B goes live with both changes, so the test needs both too"
+server_only:
+  correct_option_ids:
+    - opt_c8z2w8xm
+  per_option_rationales:
+    opt_w7x2j2rc: >
+      That adds one more difference. If B's tickets are easier, B gets more points, and the prompt
+      has nothing to do with it. A and B need the same tickets.
+    opt_q4z5n9fk: >
+      More runs make both scores steadier. But B still has a new prompt and a new model, and ten
+      runs can't say which of the two helped.
+    opt_c8z2w8xm: >
+      Now only the prompt is different, so only the prompt can explain a better score. The new model
+      gets its own test later. Then the model changes, and the prompt stays the same.
+    opt_p3b5k6ws: >
+      That test answers another question: is the new pair better than the old one? Maybe the model
+      brings 5 points, and the shorter prompt costs 3. She would see a plus and keep a bad prompt.
+  explanation_summary: >
+    One question, one change. Everything else stays the same: the tickets, the judge, the runs, and
+    even the machines. Anthropic once gave the same model more computing power in a coding test, and
+    the score went up by 6 points. Nobody had touched the model or the tasks.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/eval-builder"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/infrastructure-noise"
+      scope_constraint: standard

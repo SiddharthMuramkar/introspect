@@ -1,0 +1,255 @@
+lesson_id: ccarp-compare-two-versions
+topic_id: ccarp-test-before-launch
+title: "One change at a time, a repeated baseline, trials per case and honest verdicts"
+learner_title: "Find out if the new version is really better"
+slug: ccarp-compare-two-versions
+display_order: 4
+is_lab: false
+learning_goal: >
+  Plan a comparison of two prompts or models that has one possible cause, measure how far the old
+  version moves by itself, fit cases and trials into a fixed budget, and claim no more than the
+  result shows.
+summary: >
+  Covers hidden second changes, a baseline that runs against itself, why temperature 0 is no way
+  out, cases and trials within a budget, the same cases for both versions, and three verdicts: B is
+  better, no clear difference, or too small to tell.
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+  - ccarp-deriving-evaluations-from-business-processes
+  - ccarp-model-tier-selection
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/infrastructure-noise"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_compare_versions_second_change_check
+  - ccarp_compare_versions_baseline_walk
+  - ccarp_compare_versions_budget_lab
+  - ccarp_compare_versions_verdict_check
+
+quiz_asset_ids:
+  - ccarp_compare_versions_quiz_1
+  - ccarp_compare_versions_quiz_2
+  - ccarp_compare_versions_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_second_change
+    title: "A comparison with one possible cause"
+    target_concept: >
+      A comparison can name a cause only if one thing differs between the two configurations. Change
+      the prompt, or the model, or the effort level, and keep the cases, the judge, the number of
+      trials and the rest of the setup the same. A second change is often a reasonable one, such as
+      a model that the team plans to use anyway.
+    exam_traps:
+      - "Testing a new prompt and a new model together, and giving the prompt the credit"
+      - "Giving each version its own test cases"
+      - "Hoping that more runs make up for a second change"
+    check_goal: >
+      Learner reads a test plan and finds the change that keeps it from answering its own question.
+      Don't say which lines differ before they answer.
+    asset_ids:
+      - ccarp_compare_versions_second_change_check
+    pinned_source_refs:
+      - "claude-code/eval-builder#tune-reviewmd"
+      - "anthropic-research/infrastructure-noise#how-we-got-here"
+    learner:
+      title: "Spot the second change"
+      explain: |
+        Your app works. Then somebody has an idea: a new prompt, a newer model, one more tool. So you make a version B and test it against version A, the one that is live.
+
+        The model, the prompt and all other settings of a version are its **configuration**. Each version answers your test cases, a judge marks the answers, and you compare the two scores. But a score is only a number. When it goes up, it doesn't tell you why.
+
+        A company sells online backups, and Claude answers its support tickets. A colleague wrote a shorter prompt. Her question is: does it give better answers? Below is her plan for the test.
+      try_it: "Read the plan line by line. Pick what has to change first, so that the test can answer her question. Then click **Check answer**."
+      opener: "Take the plan line by line. What could each line do to the score of version A, and what to the score of version B?"
+      starters:
+        - "What if the new prompt only works well with the new model?"
+        - "Can I compare three versions in one test?"
+        - "Should the judge be a different model than A and B?"
+
+  - beat_id: beat_2_old_against_itself
+    title: "The baseline against itself: run-to-run variance"
+    target_concept: >
+      One unchanged configuration gets a different score each time (run-to-run variance). Run the
+      baseline again on the same cases, with nothing changed, and judge the gap between A and B
+      against that movement. Temperature 0 is no way out: the answers can still differ, and Claude
+      4.7 and later refuse a changed temperature.
+    exam_traps:
+      - "Calling a small lead a win after one run of each version"
+      - "Running the baseline again on other cases, which mixes two causes"
+      - "Setting the temperature to 0 to make each run the same"
+    check_goal: >
+      Learner decides twice what to tell the boss: after one run of each version, and after A has run
+      three times. Don't say how far A moves by itself before the first decision.
+    asset_ids:
+      - ccarp_compare_versions_baseline_walk
+    pinned_source_refs:
+      - "claude-code/eval-builder#tune-reviewmd"
+      - "platform/glossary#temperature"
+      - "platform/optimizing-for-cost-and-intelligence#automate-the-search-with-the-claude-api-skill"
+    learner:
+      title: "Run the old version against itself"
+      explain: |
+        The backup company from Step 1 has repaired its plan. Now A and B differ in one thing: the prompt.
+
+        But send Claude the same ticket twice, and you can get two different answers, one right and one wrong. So the score of a version can move, although nobody changed anything. This is called **run-to-run variance**.
+
+        Can't you switch it off? An old tip says: set the *temperature* to 0. This setting controls how random the answers are. But even at 0, they can differ. And newer Claude models don't accept it: the request fails.
+
+        The version that you compare with is your **baseline**. Usually it's the one that is live, so here it's A.
+      try_it: "Make the two decisions below. Each time, pick what you would tell the boss, and click **Choose**. Then read what happens."
+      opener: "Imagine that you send the same ticket to Claude ten times. What would you expect to see in the ten answers?"
+      starters:
+        - "Why do the answers change when nothing else changes?"
+        - "Can the judge's marks move from run to run too?"
+        - "Does a bigger model give steadier answers?"
+
+  - beat_id: beat_3_test_you_can_pay
+    title: "Cases, trials per case and a fixed budget"
+    target_concept: >
+      The price of a comparison is cases x trials per case x 2 configurations, plus the judge's
+      calls. Different cases usually teach more than extra trials of the same few, several trials
+      show the run-to-run variance, and the same cases for both versions take the difficulty of the
+      cases out of the comparison. No page gives one right number of trials: it depends on the
+      expected gap and on how much the results move.
+    exam_traps:
+      - "Spending the whole budget on many trials of a few cases"
+      - "Giving each version its own cases to see more of them"
+      - "Running each case once, so that luck stays invisible"
+    check_goal: >
+      Learner finds the plan that costs at most 1,200 replies and can show a lead of 6 points. Don't
+      name the winning numbers, and don't say that cases beat trials, before they have run it.
+    asset_ids:
+      - ccarp_compare_versions_budget_lab
+    pinned_source_refs:
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-3-reduce-variance-within-questions"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-4-analyze-paired-differences"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis"
+      - "claude-code/plugin-evals#how-a-case-is-scored"
+    learner:
+      title: "Plan a test you can pay for"
+      explain: |
+        The backup company wants a bigger test now. One run of one ticket is a **trial**. Each trial gives you one reply, and you pay for each reply. So the company has to decide three things first:
+
+        - How many tickets?
+        - How many trials for each ticket?
+        - The same tickets for both versions, or different ones?
+
+        These three set the price: *tickets × trials × 2 versions*. They also decide how small a lead the test can show. If a lead is smaller than that, it can be luck.
+
+        The company hopes that B gets about 6 points more than A. It can pay for 1,200 replies.
+      try_it: "Pick your guess and click **Run**. Look at the smallest lead that the test can show. Then change one setting at a time, until all rows are right."
+      opener: "You can pay for 1,200 replies. Would you spend them on more tickets, or on more trials of each ticket? What makes you think so?"
+      starters:
+        - "What can I do if I only have 30 real tickets?"
+        - "How do I know how big a lead I need?"
+        - "Is there a normal number of trials?"
+
+  - beat_id: beat_4_say_what_it_shows
+    title: "Three verdicts and the next move"
+    target_concept: >
+      A comparison ends in one of three verdicts: B is better, no clear difference, or too small to
+      tell. Read important groups on their own, because a better total can hide a regression. Then
+      choose the next move: release, keep the cheaper version, or spend more on the open question. A
+      win is checked once more on fresh runs.
+    exam_traps:
+      - "Releasing because the total went up, although an important group got worse"
+      - "Taking a result from a handful of cases as proof, in either direction"
+      - "Paying for a stronger model that adds nothing the work needs"
+    check_goal: >
+      Learner picks the next move for a version that wins overall and looks worse on 14 tickets about
+      lost data. Don't point to that row before they answer.
+    asset_ids:
+      - ccarp_compare_versions_verdict_check
+    pinned_source_refs:
+      - "claude-code/eval-builder#tune-reviewmd"
+      - "platform/glossary#temperature"
+      - "platform/optimizing-for-cost-and-intelligence#automate-the-search-with-the-claude-api-skill"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-3-reduce-variance-within-questions"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-4-analyze-paired-differences"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis"
+      - "claude-code/plugin-evals#how-a-case-is-scored"
+    learner:
+      title: "Say only what the test shows"
+      explain: |
+        The test is done. Both versions answered 200 tickets, with three trials each. What do you tell the boss? There are three verdicts, not two:
+
+        - **B is better.** Its lead is clearly bigger than what A moves by itself.
+        - **No clear difference.** The test was big enough to show a lead that matters, and there is none. Then keep the version that costs less.
+        - **Too small to tell.** B may be better or worse, but this test can't show it.
+
+        There's one more word to know. Something that worked before and doesn't work now is a **regression**.
+
+        Here are the results of the backup company.
+      try_it: "Read the whole table. Then pick what the team should do next, and click **Check answer**."
+      opener: "Which of the three verdicts would you give here, and which numbers make you sure?"
+      starters:
+        - "What if B is better but costs twice as much?"
+        - "How many tickets does a small group need?"
+        - "When can I stop testing and release?"
+
+checked_facts:
+  - id: one_change_same_setup
+    wrong_belief: "If version B has a new prompt and a newer model, its higher score proves that the new prompt is better."
+    fact: "A comparison shows what one change does only if the rest of the setup stays the same, and in one Anthropic test the computing resources alone moved the score by 6 points."
+    sources:
+      - "claude-code/eval-builder#tune-reviewmd"
+      - "anthropic-research/infrastructure-noise#how-we-got-here"
+    official_url: "https://www.anthropic.com/research/infrastructure-noise"
+    steps:
+      - beat_1_second_change
+  - id: old_version_moves_too
+    wrong_belief: "One run of each version shows which one is better, and temperature 0 makes all runs the same."
+    fact: "One unchanged version gets different scores in identical runs, and temperature 0 doesn't prevent that, so run the old version at least twice and compare the new version's lead with that movement."
+    sources:
+      - "claude-code/eval-builder#tune-reviewmd"
+      - "platform/glossary#temperature"
+      - "platform/optimizing-for-cost-and-intelligence#automate-the-search-with-the-claude-api-skill"
+    official_url: "https://code.claude.com/docs/en/eval-builder#tune-review-md"
+    steps:
+      - beat_2_old_against_itself
+      - beat_4_say_what_it_shows
+  - id: few_cases_hide_small_leads
+    wrong_belief: "Many trials of a few cases show a small difference as well as many different cases do."
+    fact: "A test with few cases will probably miss a small difference, so use enough different cases, give both versions the same ones, and run each case several times."
+    sources:
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-3-reduce-variance-within-questions"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-4-analyze-paired-differences"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis"
+      - "claude-code/plugin-evals#how-a-case-is-scored"
+    official_url: "https://www.anthropic.com/research/statistical-approach-to-model-evals"
+    steps:
+      - beat_3_test_you_can_pay
+      - beat_4_say_what_it_shows
