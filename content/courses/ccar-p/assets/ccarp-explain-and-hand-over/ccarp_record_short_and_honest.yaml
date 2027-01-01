@@ -1,0 +1,55 @@
+asset_id: ccarp_record_short_and_honest
+lesson_id: ccarp-write-a-decision-record
+widget_kind: concept_check
+title: "Quick check: Sara asks why"
+check_id: chk_ccarp_record_short_and_honest
+check_kind: single_choice
+covers_beat_id: beat_4_short_and_honest
+task_statement_ids:
+  - ccarp-architecture-decision-records
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    scope_constraint: standard
+tutor_notes: >
+  Have the learner say what Sara needs: the reason why there is no search, and if this reason still
+  holds. The list of settings is the strongest wrong choice, because it is exact and complete. Ask
+  where in it a reason could stand. Don't name the right document before the learner has answered.
+prompt_markdown: >-
+  A university has an assistant for questions about its rules. Two years ago, the team put all 12
+  pages of rules into each request. Now more departments have joined, and there are 900 pages. Sara is
+  new in the team. She asks: "Why is there no search? And is that still a good idea?" Which document
+  answers both questions in five minutes?
+options:
+  - option_id: opt_g5r9k2w7
+    label: "The full setup: each prompt, the model ID, each tool and each setting, with the date of every change"
+  - option_id: opt_n4c8t6b3
+    label: "One page from that time: the limits, the choice, two designs that lost and the reasons, the weak points"
+  - option_id: opt_v2x7h5m9
+    label: "The chat of the design week: why each person liked or disliked each idea, in the order in which it came up"
+  - option_id: opt_q8d3j6p4
+    label: "One page for the university's board: what students can ask, how many do, and how happy they are"
+server_only:
+  correct_option_ids:
+    - opt_n4c8t6b3
+  per_option_rationales:
+    opt_g5r9k2w7: >
+      It shows what the team built, down to the last setting. It doesn't say why there is no search.
+      Sara would have to guess if somebody forgot it or decided against it.
+    opt_n4c8t6b3: >
+      It says: "Search: turned down. There are only 12 pages, so Claude can read all of them each
+      time." Now there are 900. Sara sees that this reason is gone, and that she may decide again.
+    opt_v2x7h5m9: >
+      The reason is probably in there, somewhere between 400 messages. But Sara has to read a week of
+      talk, and she can't be sure which idea won in the end.
+    opt_q8d3j6p4: >
+      Nice to read, and maybe all of it is true. But it names no other design and no weak point, so it
+      can't tell Sara what the team gave up.
+  explanation_summary: >
+    Settings show what was built, and a chat shows what was said. A decision record says why, on one
+    page: the limits, the choice, the designs that were turned down with their reasons, the bad sides
+    and the risk that somebody accepted. A written reason can be checked again when a fact changes.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+      scope_constraint: standard

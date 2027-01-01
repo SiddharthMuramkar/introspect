@@ -1126,4 +1126,93 @@ entries:
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
+  - id: ccarp-word-architecture-decision-record
+    word: "architecture decision record"
+    plain_sentence: "A concise record of one design decision, its constraints, rejected options, and consequences."
+    lesson_id: ccarp-write-a-decision-record
+    lesson_title: "Write down why you chose a design"
+    beat_id: beat_1_missing_constraint
+    step_number: 1
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-availability
+    word: "availability"
+    plain_sentence: "The share of time in which a service works."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_3_parts_you_dont_run
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/api/service-tiers#standard-tier
+
+  - id: ccarp-word-commitment
+    word: "commitment"
+    plain_sentence: "A promise in the agreement that somebody will check."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_1_impossible_line
+    step_number: 1
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-dependency
+    word: "dependency"
+    plain_sentence: "An external key, quota, pinned Skill, or model schedule that the system needs to keep running."
+    lesson_id: ccarp-hand-over-a-live-app
+    lesson_title: "Hand a live app over so it runs without you"
+    beat_id: beat_2_dependency_and_owner
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations#notifications
+
+  - id: ccarp-word-operational-assumption
+    word: "operational assumption"
+    plain_sentence: "A condition (volume, language, staffing) the system was tested under, paired with a break trigger."
+    lesson_id: ccarp-hand-over-a-live-app
+    lesson_title: "Hand a live app over so it runs without you"
+    beat_id: beat_1_assumption_and_trigger
+    step_number: 1
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-requirement-clarification
+    word: "requirement clarification"
+    plain_sentence: "Asking what the stakeholder really needs and writing it down clearly."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_4_ask_or_change_design
+    step_number: 4
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-residual-risk
+    word: "residual risk"
+    plain_sentence: "What can still go wrong after all controls, paired with an owner and review trigger."
+    lesson_id: ccarp-write-a-decision-record
+    lesson_title: "Write down why you chose a design"
+    beat_id: beat_2_four_sign_offs
+    step_number: 2
+    doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf#page=13
+
+  - id: ccarp-word-runbook
+    word: "runbook"
+    plain_sentence: "A concise action page telling the on-call engineer what to check, stop, roll back, and escalate."
+    lesson_id: ccarp-hand-over-a-live-app
+    lesson_title: "Hand a live app over so it runs without you"
+    beat_id: beat_3_one_action_card
+    step_number: 3
+    doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-5-sustain
+
+  - id: ccarp-word-sla
+    word: "SLA"
+    plain_sentence: "A measurable agreement on speed, uptime, or quality."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_2_make_fast_checkable
+    step_number: 2
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-stakeholder
+    word: "stakeholder"
+    plain_sentence: "A person or group who can block a design or must live with its trade-offs."
+    lesson_id: ccarp-write-a-decision-record
+    lesson_title: "Write down why you chose a design"
+    beat_id: beat_1_missing_constraint
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-4-go-live
   # END Topic 11: ccarp-explain-and-hand-over

@@ -1,0 +1,60 @@
+asset_id: ccarp_record_quiz_2
+lesson_id: ccarp-write-a-decision-record
+widget_kind: concept_check
+title: "Quiz 2: Nine wrong amounts"
+check_id: chk_ccarp_record_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_four_sign_offs
+task_statement_ids:
+  - ccarp-architecture-decision-records
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "anthropic-research/claude-code-auto-mode#results"
+    scope_constraint: standard
+tutor_notes: >
+  Each option has a line for the cost and a line for the risk. Hold them against the facts of the
+  story: who looks at which amounts, who has agreed to what, and until when.
+prompt_markdown: >-
+  A moving company lets Claude read photos of broken furniture and propose a repayment. In a test
+  with 300 photos, 9 amounts were too high. A person now approves each amount above 200 euros, which
+  takes an hour a day. Smaller amounts go out unread. The head of claims agrees to that until a new
+  test in June. Which lines belong in the decision record?
+options:
+  - option_id: opt_k2v6r9t4
+    label: "Cost: one hour a day. Risk: 9 of 300 were too high, but a stronger model takes over in June and makes fewer mistakes."
+  - option_id: opt_x8c3m5j7
+    label: "Cost: one hour a day. Risk: 9 of 300 were too high, and the head of claims accepts until June that small ones go out unread."
+  - option_id: opt_f4w7b2h9
+    label: "Cost: one hour a day. Risk: 9 of 300 were too high, so until the test in June, a person approves each amount before it goes out."
+  - option_id: opt_q6d9n3s5
+    label: "Cost: one hour a day. Risk: 9 of 300 were too high, and until June, the head of claims checks the small ones before they go out."
+server_only:
+  correct_option_ids:
+    - opt_x8c3m5j7
+  per_option_rationales:
+    opt_k2v6r9t4: >
+      June brings a new test. Nobody has decided on a new model. And the line doesn't say that small
+      amounts go out unread until then, or who agreed to that.
+    opt_x8c3m5j7: >
+      It names the price, what the control doesn't catch, how often Claude was wrong, who accepts that
+      and until when.
+    opt_f4w7b2h9: >
+      A person approves only the amounts above 200 euros. The smaller ones go out unread. The head of
+      claims agreed to exactly that, and this line hides it.
+    opt_q6d9n3s5: >
+      The head of claims agreed that the small ones go out unread. Nobody checks them. With this line, a
+      reader would think that somebody does.
+  explanation_summary: >
+    A control makes a risk smaller. The record says what is left: what the control misses, how often,
+    who accepts it and when somebody looks again.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/claude-code-auto-mode#results"
+      scope_constraint: standard

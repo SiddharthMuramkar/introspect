@@ -569,4 +569,48 @@ differences:
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
+  - id: ccarp-diff-zero-retention-promise
+    domain_id: ccarp-d6
+    exam_objective: ccarp-unsupportable-commitments-in-requirements-and-slas
+    situation: "Promising that nothing is stored"
+    exam_guide_says: "Zero data retention is one control to weigh (Domain 5)."
+    today_says: "Claude Opus 5.6 needs 30 days of retention unless your organization qualifies. Flagged content can be kept either way."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_1_impossible_line
+    step_number: 1
+    doc_title: "API and data retention"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements
+    doc_slug: platform/api-and-data-retention
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-uptime-promise
+    domain_id: ccarp-d6
+    exam_objective: ccarp-unsupportable-commitments-in-requirements-and-slas
+    situation: "Promising uptime"
+    exam_guide_says: "An SLA must be one that the design can meet."
+    today_says: "The standard tier is best effort. Priority Tier, with its 99.5% target, is no longer sold."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_3_parts_you_dont_run
+    step_number: 3
+    doc_title: "Service tiers"
+    doc_url: https://platform.claude.com/docs/en/api/service-tiers
+    doc_slug: platform/service-tiers
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-key-of-a-leaver
+    domain_id: ccarp-d6
+    exam_objective: ccarp-operational-handoff-completeness
+    situation: "Handing over an API key"
+    exam_guide_says: "Find the missing dependency."
+    today_says: "A personal key stops when its owner leaves. A service account key doesn't depend on one person."
+    lesson_id: ccarp-hand-over-a-live-app
+    lesson_title: "Hand a live app over so it runs without you"
+    beat_id: beat_2_dependency_and_owner
+    step_number: 2
+    doc_title: "API keys"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys#key-types
+    doc_slug: platform/api-keys
+    checked_date: "2027-01-01"
   # END Topic 11: ccarp-explain-and-hand-over
