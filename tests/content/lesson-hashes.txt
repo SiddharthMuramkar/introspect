@@ -1,3 +1,6 @@
+3bbc4316fa279a78a0b35cd671ba31c00340fc25aea1f26cf382cc080e50c22a  content/courses/ccar-p/lessons/ccarp-connections/ccarp-check-who-is-asking.yaml
+f2a2cd270de4863e4b5d74f758e75dbc59cf585fcbe30952cde4cdcf5033e123  content/courses/ccar-p/lessons/ccarp-connections/ccarp-pick-the-connection.yaml
+e73ea911708e915cc39ba3fd98a432f8256c36f09e109a6c7a88e8b824c85b25  content/courses/ccar-p/lessons/ccarp-connections/ccarp-trim-an-agents-tools.yaml
 d4a63102862e5fe6e707e2975234decd86cfb0420d61e6883ced4a420d53bd31  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
