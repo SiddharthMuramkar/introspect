@@ -45,9 +45,9 @@ server_only:
     opt_a7c4h9zv: "350 faults of each kind are enough to see the gap. More of them would only measure the same gap again."
     opt_q9f6n2xg: "Two people already checked the right answers and agree with them. Nothing here says that the test is wrong."
   explanation_summary: >-
-    The gap didn't move when the line went out, so a new line about the same thing won't close it.
-    The clue that is left is the group that is almost missing among the examples. This is data bias:
-    add real cases with the right marks, and then measure both groups again.
+    The gap didn't move when the line went out, so the line isn't its source. The clue that is left
+    is the group that is almost missing among the examples. This is data bias: add real cases with
+    the right marks, and then measure both groups again.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/claude-prompting-best-practices"
