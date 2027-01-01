@@ -17,14 +17,14 @@ tutor_notes: >
   has the real values. That turns the plan answer, wrong in the furniture shop, into the right one.
 prompt_markdown: >-
   A garden center's agent looks for old plants. It has no tool that orders anything: it can just
-  write a list with plant numbers. At noon, your code reads this list and orders the compost truck
-  for exactly these 40 plants, one order for each plant. The manager has time for one question a
-  day. Where does her yes belong?
+  write a list with plant numbers. At 11:00 the list is locked. At noon, your code reads it and
+  orders the compost truck for exactly these 40 plants, one order for each plant. The manager has
+  time for one question a day. Where does her yes belong?
 options:
   - option_id: opt_f3j7p5w8
     label: "On each order, before your code sends it to the truck company"
   - option_id: opt_m8v2z6k4
-    label: "On the finished list, before your code reads the numbers in it"
+    label: "On the locked list, before your code reads the numbers in it"
   - option_id: opt_h6c9r4t2
     label: "On the agent's task, before it has looked at the first plant"
   - option_id: opt_x5n3b8d7
@@ -37,8 +37,8 @@ server_only:
       That would be 40 questions, and she has time for one. The orders have the same numbers as the
       list, so they tell her nothing new.
     opt_m8v2z6k4: >
-      The code orders exactly what is on the list, and Claude can't change it afterwards. So the
-      list already shows her the real values, and nothing is ordered before her yes.
+      The code orders exactly what is on the list, and nobody can change a locked list. So it
+      already shows her the real values, and nothing is ordered before her yes.
     opt_h6c9r4t2: >
       At that moment, there are no plant numbers yet. She would say yes to something that she can't
       see.

@@ -90,10 +90,10 @@ teaching_beats:
       explain: |
         Two kinds of step deserve a pause. One is **irreversible**: it can't be undone. The other does serious harm when it goes wrong. Either one is enough.
 
-        For such a step, you want a **human in the loop**: a person has to say yes before it runs. That has a price. In Claude Code, users approved about 93% of the permission prompts. And the more of them people see, the less closely they look. So ask a person rarely, and ask well.
+        For such a step, you want a **human in the loop**: a person has to say yes before it runs. That has a price. Anthropic found that Claude Code users approved about 93% of the permission prompts. And the more prompts people see, the less closely they look. So ask a person rarely, and ask well.
 
         There is a second problem, and it's harder to see. An app can ask a person and still not stop anything. So test each design: what happens if Claude doesn't do what you expect?
-      try_it: "Read the four designs below. Look for the one that holds the right calls back. Choose it and click Check answer."
+      try_it: "Read the four designs below and test each one. Which one would you trust with a real order? Choose it and click Check answer."
       opener: "Take one design at a time. The agent is about to order a drug, and no vet has answered yet. What happens next?"
       starters:
         - "What counts as serious harm?"
@@ -105,7 +105,8 @@ teaching_beats:
     target_concept: >
       A checkpoint belongs right before the risky call, where a person sees its real values. A yes
       to the plan isn't a yes to the call, because an agent changes its way when something
-      unexpected happens. Each extra checkpoint costs waiting time.
+      unexpected happens. A yes to a finished list is enough if plain code carries out exactly that
+      list. Each extra checkpoint costs waiting time.
     exam_traps:
       - "Letting a yes to the plan stand in for a yes to the call"
       - "Ticking each step to be safe, so that the work stands still for days"
@@ -123,7 +124,7 @@ teaching_beats:
       explain: |
         A **checkpoint** is a place where the work stops until a person says yes.
 
-        A coach company's agent moves a school trip to another day. It makes five calls. It looks up free buses, holds a new bus, gives the old bus back, changes the bill and writes to the parents. As soon as a bus is given back, another school can book it.
+        A coach company's agent moves a school trip to another day. It makes five calls. It looks up free buses, reserves a new bus, gives the old bus back, changes the bill and writes to the parents. As soon as a bus is given back, another school can book it.
 
         The manager can approve the plan, and she can approve each call. With a call, she sees which bus, which amount or which addresses it has. Each yes takes about three working hours, because she's often on the road. Meanwhile, the school waits.
 
@@ -164,7 +165,7 @@ teaching_beats:
         - It can be undone, and the change is recorded.
         - Code limits what it can do.
 
-        The exam calls such steps an **acceptable-risk path**. Many steps can be one. When Anthropic studied what real agents do, only 0.8% of their actions seemed irreversible.
+        The exam calls such steps an **acceptable-risk path**. Many steps belong on it. When Anthropic studied what real agents do, only 0.8% of their actions seemed irreversible.
 
         But be strict with your reasons. "It has always worked" isn't on the list. Ask: if this step goes wrong tonight, what exactly keeps the damage small?
       try_it: "Make the three decisions below. After each choice, read what happens on a bad day."
@@ -196,17 +197,19 @@ teaching_beats:
     learner:
       title: "Plan for an answer that takes hours"
       explain: |
-        In the Agent SDK, `canUseTool` (your function that asks a person) stays open until it has an answer. Can't your program run that long? Then a `PreToolUse` hook can return `defer`: the run stops, and your app continues it later. In Managed Agents (Anthropic runs the agent for you), a paused run waits without a time limit.
+        On Monday, the coach company's agent moves ten trips. At 9:00, it asks whether it may give one old bus back. The manager says yes at 14:00.
 
-        So waiting is possible. But you have to plan it: what stands still, where the open request is kept, and what happens if nobody answers.
+        On Tuesday, it asks about another trip, whose new bus is reserved until midnight. This time, nobody answers.
 
-        Back to the coach company. On Monday at 9:00, the agent asks whether it may give a bus back. The server restarts at 11:00. The manager says yes at 14:00. On Tuesday, nobody answers.
+        An agent can wait that long. In the Agent SDK, `canUseTool` (your function that asks a person) waits for the answer. If your program can't run for hours, a `PreToolUse` hook can return `defer`: the run stops, and your app continues it later. In Managed Agents (Anthropic runs the agent for you), a paused run waits without a time limit.
+
+        But plan what stands still, where the open request is kept, and what silence means.
       try_it: "Pick your guess and click Run. Then change one setting at a time and run it again, until each row has a check mark."
-      opener: "It's Monday, 11:00, and the server restarts. What does your app still know about the question from 9:00?"
+      opener: "It's Monday, 9:00, and the agent has just asked its question. What could go wrong before the manager answers?"
       starters:
         - "What does `defer` do to a run?"
         - "How long can a paused run wait?"
-        - "What is lost when a server restarts?"
+        - "What can happen to an app while it waits?"
 
 checked_facts:
   - id: approval_sits_on_the_action
@@ -221,7 +224,7 @@ checked_facts:
       - beat_2_place_the_pause
   - id: auto_is_not_a_human_checkpoint
     wrong_belief: "The `auto` policy of Managed Agents makes sure that a person sees each risky call."
-    fact: "Anthropic recommends the `auto` policy for most Managed Agents tools that change something, but `auto` can allow a call without a person and isn't a human checkpoint, so a tool whose changes can't be undone outside the sandbox, or that can move money, needs `always_ask`."
+    fact: "Anthropic recommends the `auto` policy for most Managed Agents tools, but `auto` can allow a call without a person and isn't a human checkpoint, so a tool whose changes can't be undone outside the sandbox, or that can move money, needs `always_ask`."
     sources:
       - "platform/managed-agents-secure-deployment#approve-risky-actions"
     official_url: "https://platform.claude.com/docs/en/managed-agents/secure-deployment#approve-risky-actions"

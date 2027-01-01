@@ -18,10 +18,10 @@ source_refs:
 tutor_notes: >
   For each choice, ask what keeps the damage small on a bad day. Decision 1: code fills in the
   values, so a mix-up can't reach a parent. A limit on the number doesn't help, because the danger
-  is where the letters go. Decision 2: the saved old amount makes the change undoable. A
-  confidence number and a written reason prove nothing. Decision 3: judgment about a step that
-  can't be undone stays with a named person, and a second model is still a model. Don't name the
-  best choice before the learner has tried one.
+  is where the letters go. Decision 2: the saved old amount makes the change undoable. A confidence
+  number and a written reason prove nothing. A change that moves money at once would keep its pause.
+  Decision 3: judgment about a step that can't be undone stays with a named person, and a second
+  model is still a model. Don't name the best choice before the learner has tried one.
 stages:
   - stage_id: stage_letters
     beat_id: beat_3_lighter_than_a_pause
@@ -45,7 +45,7 @@ stages:
         consequence_markdown: >
           Claude can only start the letters for this trip. Your code takes the day, the bus and the
           addresses from the booking that the school has confirmed. Claude can still mix up two
-          classes, but no family notices.
+          classes, but no wrong letter goes out.
         tradeoff_note: "Code limits what the step can do, so it can run alone."
         risk_level: low
         next_stage_id: stage_bill
@@ -55,16 +55,16 @@ stages:
           In the evening, she finds 25 letters to the wrong families. The log is complete, and the
           letters have been read since noon.
         tradeoff_note: "A record helps if you can still undo the step. Here you can't."
-        risk_level: medium
+        risk_level: high
         next_stage_id: stage_bill
 
   - stage_id: stage_bill
     beat_id: beat_3_lighter_than_a_pause
     title: "Decision 2: The bill"
     prompt_markdown: >
-      The agent changes the bill when a trip moves. In the last Step, a wrong amount could be put
-      right the next day. The manager wants to drop her pause for all bills. What must be in place
-      first?
+      The agent changes the bill when a trip moves. The school pays at the end of the month, so a
+      wrong amount can be put right until then. The manager wants to drop her pause for all bills.
+      What must be in place first?
     context_note: "Imagine that a wrong amount gets through tonight."
     choices:
       - choice_id: confidence_number
@@ -88,7 +88,7 @@ stages:
         consequence_markdown: >
           The school complains. The office sees the old amount and when it was changed, and puts it
           back in a minute. The manager wasn't needed.
-        tradeoff_note: "It can be undone, and the change is recorded."
+        tradeoff_note: "It can be undone, and the change is recorded. If money moved at once, the pause would stay."
         risk_level: low
         next_stage_id: stage_old_bus
 
@@ -115,9 +115,8 @@ stages:
         label: "A second model that reads the booking and the call, and answers yes or no"
         consequence_markdown: >
           It catches many mistakes. Then both models overlook that the new bus has no place for a
-          wheelchair, and the old bus is gone. Managed Agents (Anthropic runs the agent for you)
-          has an automatic check too, the setting `auto`. Its docs say that it "is not a human
-          checkpoint".
+          wheelchair, and the old bus is gone. Managed Agents has an automatic check too, the
+          setting `auto`. Its docs say that it "is not a human checkpoint".
         tradeoff_note: "Fine in front of a step that can be undone. Too weak for this one."
         risk_level: high
         next_stage_id: null

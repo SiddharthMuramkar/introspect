@@ -23,7 +23,7 @@ entries:
     lesson_title: "Pause only the step you can't take back"
     beat_id: beat_2_place_the_pause
     step_number: 2
-    doc_url: https://platform.claude.com/docs/en/managed-agents/async-tools-safety
+    doc_url: https://www.anthropic.com/research/building-effective-agents
 
   #put-the-guard-in-the-way# - id: ccarp-word-false-positive
   #put-the-guard-in-the-way#   word: "false positive"

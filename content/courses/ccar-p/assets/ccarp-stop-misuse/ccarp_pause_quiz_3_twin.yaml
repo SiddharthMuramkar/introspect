@@ -14,7 +14,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The question survived the night, and his yes finds it. What has changed is the file. Ask which
-  poster the foreman had in front of him when he said yes.
+  poster the boss had in front of him when he said yes.
 prompt_markdown: >-
   A copy shop's agent asks at 20:00 whether it may print 5,000 posters from the customer's file.
   The question and the run are in the database, so a restart does no harm. At 23:00 the customer
@@ -22,20 +22,20 @@ prompt_markdown: >-
   night. What should the app do with this yes?
 options:
   - option_id: opt_n2z7f4v6
-    label: "Print the new file, because it is the one that the customer wants"
+    label: "Print the new file, and tell the boss about it"
   - option_id: opt_b4x6m9t7
-    label: "Print the old file, because it is the one that the boss was asked about"
+    label: "Print the old file, and tell the customer about it"
   - option_id: opt_j5c8w3k9
-    label: "Show the boss the new file, because he was asked about the old one"
+    label: "Ask the boss about the new file, and print nothing yet"
   - option_id: opt_r8h3q5g2
-    label: "Ask the customer which file to print, because he has sent two"
+    label: "Ask the customer about both files, and print nothing yet"
 server_only:
   correct_option_ids:
     - opt_j5c8w3k9
   per_option_rationales:
     opt_n2z7f4v6: >
-      The boss has never seen the new file. A yes covers the values that he was shown, and the file
-      is the value that counts here.
+      The boss has never seen the new file, and telling him isn't asking him. A yes covers the
+      values that he was shown, and the file is the value that counts here.
     opt_b4x6m9t7: >
       That is what he approved, and it would print 5,000 posters that the customer doesn't want
       anymore.

@@ -110,6 +110,16 @@ describe('ccarp-pause-where-it-counts Step 2 lab (64 combinations)', () => {
     expect(run.why).toContain('a wrong bill can still be put right');
   });
 
+  it('says that nobody saw the bus and the letters just where she approved neither', () => {
+    const unseen = allSettings.filter(({ checkpoints }) =>
+      runWith(checkpoints).why.includes('Nobody saw which bus it gave back or which parents')
+    );
+    expect(unseen).toHaveLength(7);
+    for (const { checkpoints } of unseen) {
+      expect(checkpoints).toMatchObject({ plan: false, give_back: false, write_parents: false });
+    }
+  });
+
   it('says that she answered three questions just where it was three', () => {
     const counted = allSettings.filter(({ checkpoints }) =>
       runWith(checkpoints).why.includes('She answered three questions')

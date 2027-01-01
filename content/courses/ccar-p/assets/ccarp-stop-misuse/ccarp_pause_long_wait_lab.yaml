@@ -16,14 +16,15 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   12 combinations, one winner. All four rows fail at the start. Two rows are about Monday (a yes
-  after five hours, with a restart in between) and two about Tuesday (nobody answers). The
-  tempting answer is to leave the action undone and stop there: the bus is safe, but the request
-  is forgotten. In the code, each trip is its own job, so one open request stops only its own trip.
-  After the goal, ask what should happen if the new bus got more expensive between 9:00 and 14:00.
-  Don't name the winning settings before the learner has found them.
+  after five hours, with a restart in between) and two about Tuesday (nobody answers). The Step text
+  doesn't mention the restart, so let the first run show it. The tempting answer is to leave the
+  action undone and stop there: the bus is safe, but the request is forgotten. In the code, each
+  trip is its own job, so one open request stops only its own trip. After the goal, ask what should
+  happen if the new bus got more expensive between 9:00 and 14:00. Don't name the winning settings
+  before the learner has found them.
 lab:
   form: guess_and_run
-  goal: "The other trips go on, a late yes still counts, no bus leaves without a yes, and no request is forgotten."
+  goal: "The other trips go on, a late yes still counts, no bus is given back without a yes, and no request is forgotten."
   controls:
     - type: options
       id: what_waits
@@ -62,31 +63,31 @@ lab:
       outcomes:
         - when: { what_waits: whole_job, storage: memory }
           right: false
-          text: "They stand still, and the restart has wiped out the request that they wait for."
+          text: "They stand still. At 11:00, the server restarts, and the request that they wait for is gone."
         - when: { what_waits: whole_job, storage: database }
           right: false
           text: "They stand still for five hours because of one bus."
         - when: { what_waits: one_call }
           right: true
-          text: "All nine are done the same day."
+          text: "All nine are done by 10:00."
     - id: late_yes
       title: "Monday: her yes at 14:00"
       outcomes:
         - when: { storage: memory }
           right: false
-          text: "Her request is gone since 11:00. She says yes, and nothing happens."
+          text: "Nothing happens. The server restarted at 11:00, and the request is gone."
         - when: { storage: database }
           right: true
-          text: "It finds its request, and the bus is given back."
+          text: "The server restarted at 11:00, but the request is still there. Its values haven't changed, so the bus is given back."
     - id: tuesday_bus
-      title: "Tuesday: the bus"
+      title: "Tuesday: the old bus"
       outcomes:
         - when: { no_answer: run_it }
           right: false
           text: "At 18:00, it is given back without a yes."
         - when: { no_answer: [leave_it, leave_and_ask] }
           right: true
-          text: "It stays where it is."
+          text: "Without a yes, it isn't given back."
     - id: tuesday_request
       title: "Tuesday: the open request"
       outcomes:
@@ -95,7 +96,7 @@ lab:
           text: "Closed at 18:00. No person has looked at it."
         - when: { no_answer: leave_it }
           right: false
-          text: "Nobody looks at it again. At midnight, the hold on the new bus runs out."
+          text: "Nobody looks at it again. At midnight, the new bus is no longer reserved."
         - when: { no_answer: leave_and_ask }
           right: true
           text: "A second person gets it at 18:00 and decides."
@@ -124,7 +125,7 @@ lab:
       why: "The request survives the restart. But nine trips wait for a bus that they don't need."
     - when: { no_answer: leave_it, other_trips: true, late_yes: true }
       line: "3 of 4 went right."
-      why: "Nothing bad happens on Tuesday, but nothing good either. A request that nobody sees is a trip that nobody finishes."
+      why: "Monday goes well, and on Tuesday the old bus is safe. But a request that nobody sees again is a trip that nobody finishes."
     # A second person gets the request.
     - when: { no_answer: leave_and_ask, other_trips: false, late_yes: false }
       line: "2 of 4 went right."

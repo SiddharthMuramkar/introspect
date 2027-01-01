@@ -16,9 +16,9 @@ tutor_notes: >
   need for that. Then ask which answer gives it to her.
 prompt_markdown: >-
   Sellers at a city market write in when they want another place. An agent moves their stalls on a
-  plan, which is printed on Friday. Until then a wrong move does no harm, if somebody can put the
-  stall back. But nobody writes down where a stall stood before. So one clerk approves each of 80
-  moves, and sellers wait for days. What should the city change?
+  plan, which is printed on Friday. Until then, a wrong move does no harm if it is noticed and put
+  right. Last month that took hours, because nobody knew where the stall had stood. So now one clerk
+  approves each of 80 moves, and sellers wait for days. What should the city change?
 options:
   - option_id: opt_d2r8x5k7
     label: "Save the old place with each move, and let the moves run"
@@ -27,7 +27,7 @@ options:
   - option_id: opt_p3t7h2v9
     label: "Show the clerk both places on a map, and wait for her yes"
   - option_id: opt_z8k5n4b6
-    label: "Let Claude say how sure it is, and run the sure ones"
+    label: "Save Claude's reason with each move, and let the moves run"
 server_only:
   correct_option_ids:
     - opt_d2r8x5k7
@@ -42,7 +42,8 @@ server_only:
       Each single yes gets better. But 80 moves still wait for one clerk, and this is a step that
       could be undone.
     opt_z8k5n4b6: >
-      Claude can sound very sure and still be wrong. And then nobody knows the old place.
+      A reason can sound good and still be wrong. And after a wrong move, still nobody knows the old
+      place.
   explanation_summary: >
     Before you take a pause away, name what makes the step acceptable without a person. Here the
     way back was missing: save the old value, and the step can be undone.

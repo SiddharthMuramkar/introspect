@@ -17,15 +17,15 @@ tutor_notes: >
   the old place doesn't help anymore. That turns the clerk's yes, wrong at the city market, into
   the right answer.
 prompt_markdown: >-
-  At a beach market, an agent moves stalls too. As soon as a place is free, the next seller on the
-  waiting list gets it, with a contract for the whole summer. The moves run without a person, and
-  the old place is saved with each one. Last week, three sellers lost their place by mistake. What
+  At a beach market, an agent moves the sellers' stalls. As soon as a place is free, the next seller
+  on the waiting list gets it, with a contract for the whole summer. Each move runs at once, and the
+  old place is saved with it. Last week, three sellers lost their place by mistake. What
   should the market change?
 options:
   - option_id: opt_t4b9f6m2
     label: "Save the reason for each move beside the old place"
   - option_id: opt_g7x3k8c5
-    label: "Tell each seller about a move in the same minute"
+    label: "Let a clerk check each day's moves in the evening"
   - option_id: opt_s5v2j9r8
     label: "Ask a clerk before each move, with both places in view"
   - option_id: opt_a9p6d3w4
@@ -38,7 +38,8 @@ server_only:
       The record gets longer, and the place is still gone. Someone else has a contract for it, so
       knowing the old place doesn't bring it back.
     opt_g7x3k8c5: >
-      The seller learns about it quickly, and can't do anything. The place already has a contract.
+      In the evening, somebody else already has a contract for the place. A check after the step
+      can't bring it back.
     opt_s5v2j9r8: >
       This move can't be undone, so a person has to see it before it runs. The wait is worth it
       here: a mistake costs a seller the whole summer.

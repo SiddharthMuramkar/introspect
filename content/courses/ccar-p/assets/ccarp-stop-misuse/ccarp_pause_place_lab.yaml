@@ -16,12 +16,12 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   64 combinations, one winner. On this trip the planned new bus is full, so the agent leaves its
-  plan and three calls get wrong values: the old bus, the amount and the class list. Don't tell the
-  learner about the three mistakes before the first runs show them. The opening is safe and slow.
-  Let the learner take one tick away at a time and ask what this yes protected. A yes to the plan
-  alone is the tempting wrong answer: the plan was right, and the calls were not. The bill is the
-  second trap: its mistake is real, but it can be put right. Don't name the winning ticks before
-  the learner has found them.
+  plan, searches again and mixes this trip up with another one. Three calls get the values of the
+  other trip: the old bus, the amount and the class list. Don't tell the learner about the three
+  mistakes before the first runs show them. The opening is safe and slow. Let the learner take one
+  tick away at a time and ask what this yes protected. A yes to the plan alone is the tempting wrong
+  answer: the plan was right, and the calls were not. The bill is the second trap: its mistake is
+  real, but it can be put right. Don't name the winning ticks before the learner has found them.
 lab:
   form: guess_and_run
   goal: "No mistake stays, and the school has its answer the same day."
@@ -32,7 +32,7 @@ lab:
       ticks:
         - { id: plan, label: "To the plan, before the agent starts", start: true }
         - { id: look_up, label: "To looking up free buses", start: true }
-        - { id: hold, label: "To holding the new bus", start: true }
+        - { id: hold, label: "To reserving the new bus", start: true }
         - { id: give_back, label: "To giving the old bus back", start: true }
         - { id: bill_change, label: "To changing the bill", start: true }
         - { id: write_parents, label: "To writing to the parents", start: true }
@@ -60,7 +60,7 @@ lab:
           text: "She sees the wrong amount and corrects it."
         - when: { bill_change: false }
           right: true
-          text: "The amount is wrong. The office puts it right the next day."
+          text: "The amount is wrong. The office corrects it the next day, before anyone pays."
     - id: letters
       title: "The letters"
       outcomes:
@@ -169,17 +169,17 @@ lab:
     - when: { old_bus: true, letters: true, wait: true }
       line: "4 of 4 went right."
       why: "She had two questions, and both were about a mistake that nobody could have put right later. The wrong bill was corrected the next day."
-      note: "The plan named the right bus and the right class. The calls didn't, and the calls are what she saw."
+      note: "The plan named the right bus and class, but the agent left it. If plain code carried out an approved list exactly, a yes to the list would be enough."
     # Both are safe, but the school waits too long. Name one pause that protected nothing.
     - when: { old_bus: true, letters: true, wait: false, look_up: true }
       line: "3 of 4 went right."
       why: "No mistake stayed. But looking up buses changes nothing, so this yes took three hours and protected nobody."
     - when: { old_bus: true, letters: true, wait: false, look_up: false, hold: true }
       line: "3 of 4 went right."
-      why: "No mistake stayed. But a bus on hold can be let go again, so this yes took three hours and protected very little."
+      why: "No mistake stayed. But a reserved bus can be let go again, so this yes took three hours and protected very little."
     - when: { old_bus: true, letters: true, wait: false, look_up: false, hold: false, plan: true }
       line: "3 of 4 went right."
-      why: "No mistake stayed. But she approved a plan that the agent had to change an hour later, and that yes took three hours."
+      why: "No mistake stayed. But the plan was out of date an hour later, and her yes to it took three hours."
     - when: { old_bus: true, letters: true, wait: false, look_up: false, hold: false, plan: false }
       line: "3 of 4 went right."
       why: "No mistake stayed. But compare the mistakes: a wrong bill can still be put right the next day, and its yes took three hours."
@@ -199,10 +199,10 @@ lab:
     # The letters are safe, the bus isn't.
     - when: { old_bus: false, letters: true, plan: true, wait: true }
       line: "3 of 4 went right."
-      why: "The plan named the right bus. Then the new bus was full, the agent changed its way, and nobody saw which bus it gave back."
+      why: "The plan named the right bus. Then the new bus was full, the agent mixed up two trips, and nobody saw which bus it gave back."
     - when: { old_bus: false, letters: true, plan: true, wait: false }
       line: "2 of 4 went right."
-      why: "The plan named the right bus. Then the new bus was full, the agent changed its way, and nobody saw which bus it gave back."
+      why: "The plan named the right bus. Then the new bus was full, the agent mixed up two trips, and nobody saw which bus it gave back."
     - when: { old_bus: false, letters: true, plan: false, wait: true }
       line: "3 of 4 went right."
       why: "The letters are right. But nobody saw which bus the agent gave back, and now it's too late."
@@ -212,13 +212,13 @@ lab:
     # Neither is safe.
     - when: { old_bus: false, letters: false, plan: true, wait: true }
       line: "2 of 4 went right."
-      why: "She approved a good plan. Then the new bus was full, the agent changed its way, and the calls had other values than the plan."
+      why: "She approved a good plan. Then the new bus was full, the agent searched again, and its calls had the values of another trip."
     - when: { old_bus: false, letters: false, plan: true, wait: false }
       line: "1 of 4 went right."
-      why: "She approved a good plan. Then the new bus was full, the agent changed its way, and the calls had other values than the plan."
+      why: "She approved a good plan. Then the new bus was full, the agent searched again, and its calls had the values of another trip."
     - when: { old_bus: false, letters: false, plan: false, wait: true }
       line: "2 of 4 went right."
-      why: "The new bus was full, so the agent took another one and mixed up some values. Nobody saw them before it was too late."
+      why: "The new bus was full. The agent searched again and mixed up two trips. Nobody saw which bus it gave back or which parents it wrote to."
     - when: { old_bus: false, letters: false, plan: false, wait: false }
       line: "1 of 4 went right."
       why: "She answered three questions, and none of them was about a mistake that stays."
