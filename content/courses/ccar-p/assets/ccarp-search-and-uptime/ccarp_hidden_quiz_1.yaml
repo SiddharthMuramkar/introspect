@@ -21,28 +21,28 @@ prompt_markdown: >-
   A moving company's app plans about 30 moves at the same time. For each move, an orchestrator
   starts three workers, and each worker calls several tools. Each part writes its own log: the name
   of the call, the start and the length. One plan took six minutes instead of one. The team wants to
-  follow this one move through all parts, but it can't. What should it change?
+  follow this one move through all parts, but it can't. What should it change for that?
 options:
   - option_id: opt_w5n3k8tb
-    label: "Write the full prompts and tool results of each call into these logs"
+    label: "Record the full prompt and the tool results of each call"
   - option_id: opt_c2j9v6mr
-    label: "Give each move its own ID, and pass it on to each worker and each tool"
+    label: "Record the number of the move next to the name of each call"
   - option_id: opt_x7f4q3hd
-    label: "Collect all the logs in one place, and sort their lines by start time"
+    label: "Record each call that fails, even when the next try works"
   - option_id: opt_g8p6z2yk
-    label: "Add a last line with the total time and the number of calls of a move"
+    label: "Record the total time of each move, and send an alert when it's high"
 server_only:
   correct_option_ids:
     - opt_c2j9v6mr
   per_option_rationales:
     opt_w5n3k8tb: "More text helps you understand a call after you have found it. But a call such as `check_trucks` doesn't say for which of the 30 moves it runs."
-    opt_c2j9v6mr: "All the calls are recorded, but nothing says which ones belong together. With an ID that travels along, the calls of this move become one trace, and the slow one stands out."
-    opt_x7f4q3hd: "Thirty moves run at the same time, so their lines are mixed. The start time can't tell you which line belongs to which move."
-    opt_g8p6z2yk: "This says once more that the plan was slow. It doesn't say which worker or which tool took the time."
+    opt_c2j9v6mr: "All the calls are recorded, but nothing says which ones belong together. With the same number in each line, the calls of this move become one trace, and the slow one stands out. For this, each part has to pass the number on to the next part."
+    opt_x7f4q3hd: "Failed calls cost time, so this can help later. But a failed call doesn't say for which of the 30 moves it ran, either."
+    opt_g8p6z2yk: "With an alert, the team hears about a slow plan sooner. But it already knows that this plan was slow. It still can't see which worker or which tool took the time."
   explanation_summary: >-
-    The steps are recorded, but they aren't joined. That decides. One trace ID, passed on from part to
-    part, joins them. If the steps were joined already and you wanted to know what they said, you
-    would need the text instead.
+    The steps are recorded, but they aren't joined. That decides. One number for the whole move, passed
+    on from part to part, joins them. In a trace, this is the trace ID. If the steps were joined already
+    and you wanted to know what they said, you would need the text instead.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/opentelemetry"

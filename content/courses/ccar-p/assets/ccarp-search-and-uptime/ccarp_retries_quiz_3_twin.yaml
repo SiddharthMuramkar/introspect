@@ -30,13 +30,13 @@ code_snippet: |
   GET  /pickups   Not available.
 options:
   - option_id: opt_e5n2w8k4
-    label: "Look up what happened to the first pickup"
+    label: "Look up the first pickup, and order again only if it's missing"
   - option_id: opt_u9c7j3f6
-    label: "Make a new key and send the order again"
+    label: "Make a new key, and send the same order again with it"
   - option_id: opt_a4x6t2d9
-    label: "Send the order again with the same saved key"
+    label: "Send exactly the same request again, and change nothing in it"
   - option_id: opt_l8v3p5m7
-    label: "Tell the shop that the pickup order has failed"
+    label: "Stop here, and let a person ask the delivery company first"
 server_only:
   correct_option_ids:
     - opt_a4x6t2d9
@@ -47,13 +47,14 @@ server_only:
     opt_u9c7j3f6: >
       For the company, a new key is a new order. If the first one worked, two drivers come.
     opt_a4x6t2d9: >
-      The company stores each key with its first result. If the first order worked, you get that
-      result. If it never arrived, the pickup is ordered now. In both cases, one driver comes.
+      The same request holds the same saved key, and the company stores each key with its first
+      result. If the first order worked, you get that result. If it never arrived, the pickup is
+      ordered now. In both cases, one driver comes.
     opt_l8v3p5m7: >
-      Nobody knows that yet, and the code can find out safely: the same key brings back the
-      first result.
+      That would be right if the code had no safe way to go on. Here it has one: the same key
+      brings back the first result, and no second driver comes.
   explanation_summary: >
-    This server stores the key with the first result, so the same key makes a second call safe.
+    This server stores the key with the first result, so it's safe to send the same request again.
     Use the saved key, not a new one.
   grading_source_refs:
     - ref_type: doc_slug

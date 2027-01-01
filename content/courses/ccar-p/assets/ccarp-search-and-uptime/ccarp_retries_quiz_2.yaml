@@ -13,38 +13,40 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Ask who else repeats a failed call, apart from the loop. 4 tries with up to 3 calls each are
-  12 calls.
+  12 calls. Then let the learner count the calls that are left with each option.
 prompt_markdown: >-
   A pharmacy's app calls Claude with the SDK, inside a loop of its own. The loop stops after 4
   tries. One request gets a 529 every time, and the log shows 12 calls for it. The team wants 4
   calls at most. What should it change?
 options:
   - option_id: opt_n4k7x2c8
-    label: "Turn off the SDK's own retries and keep the loop"
+    label: "Let the loop stop after one try instead of 4"
   - option_id: opt_t6p3w9v5
-    label: "Add a different random time to each wait of the loop"
+    label: "Let the loop double each wait and add a random time"
   - option_id: opt_f2j8b5m3
-    label: "Make each wait of the loop twice as long"
+    label: "Let the loop stop after 2 tries instead of 4"
   - option_id: opt_d9r4q6h7
-    label: "Use another model after the loop's last try"
+    label: "Let the loop use another model after its last try"
 server_only:
   correct_option_ids:
     - opt_n4k7x2c8
   per_option_rationales:
     opt_n4k7x2c8: >
       The SDK sends a failed call up to three times, and the loop does that 4 times: 3 × 4 = 12.
-      With one layer left, 4 tries are 4 calls.
+      With one try of the loop, only the SDK still repeats the call. That makes 3 calls at most.
     opt_t6p3w9v5: >
-      Random waits help when many clients come back together. Here one request makes 12 calls,
-      and it still makes 12 with other waits.
+      Longer waits are kinder to a busy API, and random waits help when many clients come back
+      together. But the number of calls stays the same: this request still makes 12.
     opt_f2j8b5m3: >
-      The calls then come more slowly, but there are still 12 of them.
+      That halves the calls, but 2 × 3 = 6 is still more than 4. Inside each try of the loop, the
+      SDK still makes up to three calls.
     opt_d9r4q6h7: >
       Another model can give the answer in the end. But before that, the first model still gets
       12 calls.
   explanation_summary: >
     Retries in two layers multiply. Count what one try of the outer layer really sends. Then let
-    only one layer repeat the call.
+    only one layer repeat the call. Here that is the SDK. You could also turn off the SDK's retries
+    and keep the 4 tries of the loop.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/errors"

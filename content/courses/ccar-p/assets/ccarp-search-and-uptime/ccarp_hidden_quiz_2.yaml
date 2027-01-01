@@ -21,27 +21,27 @@ prompt_markdown: >-
   A ferry company's assistant uses 40 tools. An alert counts the tool calls whose span has the
   status ERROR, and it goes to the person on duty. For two days, the timetable server was down. The
   tool `get_delays` caught each error and returned "No delays". So customers read that their ferry
-  was on time, and no alert came. What makes this alert work the next time?
+  was on time, and no alert came. What makes this alert go out the next time this happens?
 options:
   - option_id: opt_k3y8c5wd
-    label: "Count the errors of each tool apart, and not in one total for all 40"
+    label: "Count the errors of each tool apart, and not in one total"
   - option_id: opt_v9m2g7xj
-    label: "Let the tool try three times before it gives up on a lookup"
+    label: "Test the alert each month with an error made on purpose"
   - option_id: opt_p6h4b8zt
-    label: "Send the alert to the whole team, and not only to the person on duty"
+    label: "Let the tool show the last known delays, with their time"
   - option_id: opt_s2q7n3rf
-    label: "Let the tool return a lookup that failed as an error result"
+    label: "Let the tool call fail when the timetable server is down"
 server_only:
   correct_option_ids:
     - opt_s2q7n3rf
   per_option_rationales:
     opt_k3y8c5wd: "A small number can get lost in a total. But this tool had no errors at all in these two days: each of its spans said OK."
-    opt_v9m2g7xj: "The server was down for two days, so three tries fail as well. Then the tool says \"No delays\" again, and its span says OK."
-    opt_p6h4b8zt: "No alert went out, so nobody missed it. A longer list of people doesn't change that."
-    opt_s2q7n3rf: "An alert can count only what the tool reports. With an error result, the span says ERROR, and the alert has something to count. Claude can then also say that it doesn't know."
+    opt_v9m2g7xj: "This test goes well: a call whose span says ERROR sets off the alert. But the tool still hides its real errors, so there is nothing to count."
+    opt_p6h4b8zt: "Customers then see that the delays are old. But the tool still returns a normal result, so its span says OK. No alert goes out, and nobody repairs the server."
+    opt_s2q7n3rf: "An alert can count only what the tool reports. When the tool raises the error or returns it as an error result, the span says ERROR, and the alert has something to count. Claude can then also say that it doesn't know."
   explanation_summary: >-
     A failure that looks like a normal result counts as a success. Then no number moves, however you
-    count and whoever gets the message. First make the failure visible. If the spans had said ERROR
+    count and however often you test the alert. First make the failure visible. If the spans had said ERROR
     and no alert had come, you would look at how the alert counts.
   grading_source_refs:
     - ref_type: section_key
