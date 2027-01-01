@@ -316,6 +316,125 @@ entries:
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
+  # cache hit rate
+  - id: ccarp-word-cache-hit-rate
+    word: "cache hit rate"
+    plain_sentence: "The share of the input that was read from the cache."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_3_fix_block_order
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  # cache lifetime (TTL)
+  - id: ccarp-word-cache-lifetime
+    word: "cache lifetime (TTL)"
+    plain_sentence: "How long a saved start stays in the cache: 5 minutes or 1 hour."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_2_match_call_frequency
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  # call volume
+  - id: ccarp-word-call-volume
+    word: "call volume"
+    plain_sentence: "How many calls you make in a day."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_4_cut_that_pays
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  # compaction
+  - id: ccarp-word-compaction
+    word: "compaction"
+    plain_sentence: "Summarizing the messages sent to a compaction call (in the Messages API, all passed messages unless your app holds recent turns out)."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand
+
+  # context editing
+  - id: ccarp-word-context-editing
+    word: "context editing"
+    plain_sentence: "Removing old tool results from the chat before Claude reads it again."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+
+  # few-shot
+  - id: ccarp-word-few-shot
+    word: "few-shot"
+    plain_sentence: "Instructions with a few worked examples to steer tone, layout, or close calls."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_3_match_fix_to_mistake
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  # memory tool
+  - id: ccarp-word-memory-tool
+    word: "memory tool"
+    plain_sentence: "A client-run tool with which Claude keeps notes in files that your app stores and scopes."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+
+  # native thinking
+  - id: ccarp-word-native-thinking
+    word: "native thinking"
+    plain_sentence: "Built-in model reasoning (adaptive thinking), steered by effort."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
+
+  # prompted reasoning
+  - id: ccarp-word-prompted-reasoning
+    word: "prompted reasoning"
+    plain_sentence: "Asking Claude to work out steps in scratchpad tags when native thinking is off."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  # token budget
+  - id: ccarp-word-token-budget
+    word: "token budget"
+    plain_sentence: "The number of tokens you allow for one request."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_1_what_fills_the_bill
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/token-counting
+
+  # underspecification
+  - id: ccarp-word-underspecification
+    word: "underspecification"
+    plain_sentence: "The prompt leaves something open that Claude has to guess."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_1_open_or_contradicting
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  # zero-shot
+  - id: ccarp-word-zero-shot
+    word: "zero-shot"
+    plain_sentence: "Clear instructions without examples."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)

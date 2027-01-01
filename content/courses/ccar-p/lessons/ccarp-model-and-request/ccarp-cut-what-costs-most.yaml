@@ -1,0 +1,273 @@
+lesson_id: ccarp-cut-what-costs-most
+topic_id: ccarp-model-and-request
+title: "Context composition and cache economics: token budget, packaging, block order and the cut that pays"
+learner_title: "Cut the part you pay for most"
+slug: ccarp-cut-what-costs-most
+display_order: 5
+is_lab: false
+learning_goal: >
+  Check a request against a token budget, choose where a repeated text belongs, keep a changing
+  value from breaking the cache, and pick the cut that saves most without making answers worse.
+summary: >
+  What a part costs is its size times its price times the number of calls, so the biggest part is
+  often not the one to cut.
+task_statement_ids:
+  - ccarp-context-composition-and-token-economics
+  - ccarp-cache-breakpoints-and-reusable-packaging
+  - ccarp-cost-and-latency-optimization
+  - ccarp-model-tier-selection
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/token-counting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/skills-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/manage-tool-context"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_cut_parts_check
+  - ccarp_cut_packaging_lab
+  - ccarp_cut_order_lab
+  - ccarp_cut_shops_lab
+
+quiz_asset_ids:
+  - ccarp_cut_quiz_1
+  - ccarp_cut_quiz_2
+  - ccarp_cut_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_what_fills_the_bill
+    title: "What fills one request and one bill"
+    target_concept: >
+      A request holds tool definitions, the system prompt, old turns with their tool results and the
+      new message, and the output with its thinking needs room too. Tokens read from the cache count
+      toward the context window and toward a token budget. The bill sorts the same tokens by price:
+      on current models, output with thinking costs 5 times the input price, a five-minute write
+      1.25, a one-hour write 2, and a cache read 0.1 or less. So the part that breaks the budget and
+      the line that costs most can be two different things. Text that no longer applies, such as
+      rules for a system that was replaced, is the first thing to cut.
+    exam_traps:
+      - "Leaving cached tokens, or the room for the reply, out of the token budget"
+      - "Naming the line with the most tokens as the line that costs most"
+      - "Forgetting that thinking is billed as output"
+    check_goal: >
+      Learner adds up one request against its budget and prices each line of its bill. Don't say
+      that cached tokens count, and don't name the most expensive line, before they answer.
+    asset_ids:
+      - ccarp_cut_parts_check
+    pinned_source_refs:
+      - "platform/context-windows#how-the-context-window-works"
+      - "platform/prompt-caching-overview#pricing"
+    learner:
+      title: "See what fills a request and a bill"
+      explain: |
+        In each request, Claude reads the tools, the system prompt, the old messages with their tool results, and the new message. Then it thinks and writes the reply.
+
+        A **token budget** is the number of tokens you allow for one request. It also needs room for what Claude still has to write.
+
+        The bill sorts the same tokens by price. Compared with normal input, one token costs:
+
+        - **new input**: 1
+        - **saved in the cache**: 1.25 for 5 minutes, 2 for 1 hour
+        - **read from the cache**: 0.1 or less
+        - **output** (thinking, tool calls and the reply): 5
+
+        So each part raises two questions. Does it fit? And what does it cost?
+      try_it: "Look at message 10 in the table. Add up the whole request. Then work out each line of the bill. Pick an answer and click **Check answer**."
+      opener: "The requests of a chat get bigger, and so does the bill. How would you find out which part is behind each of the two?"
+      starters:
+        - "How do I count the tokens before I send a request?"
+        - "Where can I see how many tokens came from the cache?"
+        - "What happens when a request is too big for the context window?"
+
+  - beat_id: beat_2_match_call_frequency
+    title: "The place of a repeated text: cached start, skill, or neither"
+    target_concept: >
+      A text that few calls need belongs on demand, in a skill or behind a tool: until then, each
+      request carries just a short description. A text that nearly every call needs belongs in the
+      cached start: with the 5-minute lifetime when calls come within 5 minutes, because each read
+      starts the time again, and with the 1-hour lifetime when they come later than that but within
+      the hour. A text that is rewritten for every call can't be reused, so saving it just costs
+      extra. Size changes the bill, not the choice. At a read price of 0.1, the cached start and the
+      skill cost about the same when 1 request in 10 needs the text. Moving parts of a prompt into
+      modules or skills is what the exam guide calls modular or Skill-based packaging. Caching
+      doesn't free room in the context window, and a skill does.
+    exam_traps:
+      - "Caching a long text just because it is long, although few calls need it"
+      - "Buying the 1-hour lifetime for calls that come seconds or minutes apart"
+      - "Saving a text that is new in each call"
+    check_goal: >
+      Learner changes one fact at a time until each of the four places wins once. Don't give an
+      order of questions, and don't say which fact to change.
+    asset_ids:
+      - ccarp_cut_packaging_lab
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+      - "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      - "platform/prompt-caching-overview#pricing"
+    learner:
+      title: "Find the right place for a long text"
+      explain: |
+        Many requests may need the same long text, such as a handbook. You can put it:
+
+        - **At the start of each request, with a cache.** The **cache lifetime (TTL)** is how long the saved start stays there: 5 minutes or 1 hour. Each read starts this time again. Saving costs 1.25 times the normal price for 5 minutes, and 2 times for 1 hour.
+        - **In a skill or behind a tool.** Each request has just a short description. Claude loads the text when it needs it. The exam guide says *Skill-based packaging*.
+        - **In each request, without a cache.** You pay the normal price each time.
+
+        The best place depends on your app.
+      try_it: "Read the case. Click the sentence that leaves just one answer. Then change one fact in each round and watch the best answer move."
+      opener: "A museum has one long guide for its assistant. What would you ask about the requests before you choose a place for it?"
+      starters:
+        - "How does Claude know when to open a skill?"
+        - "From which moment does the cache lifetime count?"
+        - "Can one request use both lifetimes?"
+
+  - beat_id: beat_3_fix_block_order
+    title: "Block order, hit rate and what breaks the cached start"
+    target_concept: >
+      Claude reuses a request only up to the first change, in the order tools, system prompt,
+      messages. In a chat, the old messages come after the system prompt, so a value that changes
+      with each message must not stand anywhere in the system prompt, not even at its end. It goes
+      at the end of the newest user turn, after the last breakpoint, and old turns keep their old
+      value. A changed tool definition or Skills list, or another order of them, also changes the
+      start. Another model can't use the saved text at all, and another effort level or
+      `tool_choice` can break the cache for the messages. A request allows four breakpoints.
+      Automatic caching marks the last block: good for a growing chat, wrong for one-shot prompts
+      whose last block is always new. A cache entry can be read only after the first response has
+      started, so send one request before many parallel ones. The cache hit rate is cache reads
+      divided by the whole input.
+    exam_traps:
+      - "Putting a value that changes with each message at the end of the system prompt of a chat"
+      - "Buying a longer lifetime for a start that never matches"
+      - "Sending many parallel requests before the first one has saved the start"
+    check_goal: >
+      Learner moves the parts until the second message reads tools, system prompt and chat from the
+      cache. Don't say where the time belongs before they find it.
+    asset_ids:
+      - ccarp_cut_order_lab
+    pinned_source_refs:
+      - "platform/optimizing-for-cost-and-intelligence#what-breaks-the-cache"
+      - "platform/skills-guide#prompt-caching-considerations"
+    learner:
+      title: "Keep the start of a long chat the same"
+      explain: |
+        In a long chat, most of a request is old: tools, system prompt and old messages. The **cache hit rate** is the share of the input that was read from the cache. Below about 80% in a long agent run, look for a fault.
+
+        Claude reuses a request only up to the first change. One changed tool or one more skill changes the start, and another model can't reuse anything.
+
+        Automatic caching marks the last block, which suits a growing chat. For single requests with the same start, mark the end of that start yourself. Four marks are the limit.
+
+        And 30 requests at once can't read what isn't saved yet. Send one, and wait until its reply starts.
+      try_it: "Click **Send to Claude** twice and see what Claude reads again. Then move the parts with **Up** and **Down**, and send both messages again."
+      opener: "A guest writes two messages within two minutes. Which parts of the second request are the same as before?"
+      starters:
+        - "How do I work out the hit rate from `usage`?"
+        - "How can I find the spot where two requests differ?"
+        - "Can I add a tool during a chat and keep the cache?"
+
+  - beat_id: beat_4_cut_that_pays
+    title: "The cut that pays: size, price and call volume"
+    target_concept: >
+      Multiply each part's tokens by its price and by the calls that pay this price, and compare
+      cuts by that product, not by size. Text that is new in each call costs 10 times as much per
+      token as text read at 0.1, so a small cut there can beat a large cut in the cached start. This
+      holds only while the cache works: the lifetime must cover the gaps between calls, and nothing
+      before the breakpoint may change. Shorter output and a cheaper model act on high prices but
+      can lower quality, so check each cut on a test set and keep the biggest saving that stays
+      above the quality floor. Compare models by cost per completed task, because you pay for failed
+      attempts too. Work that nobody waits for costs half in a batch, cached tokens too.
+    exam_traps:
+      - "Cutting the biggest part first, although it is read from the cache"
+      - "Picking a lifetime that fits the busy app and not the quiet one"
+      - "Counting a cut as a saving without testing the answers"
+    check_goal: >
+      Learner finds the one setup that brings both shops under the limit with the answers intact.
+      Don't name the cut, the lifetime or the place of the time before they find them.
+    asset_ids:
+      - ccarp_cut_shops_lab
+    pinned_source_refs:
+      - "platform/context-windows#how-the-context-window-works"
+      - "platform/prompt-caching-overview#pricing"
+    learner:
+      title: "Pick the cut that saves most"
+      explain: |
+        Two shoe shops use the same assistant. One sends Claude 20,000 calls a day, the other one call every 20 minutes. The number of calls a day is the **call volume**.
+
+        Each call has:
+
+        - a fixed start, 24,000 tokens: a handbook and rules. 3,000 are old rules that no longer apply
+        - one customer's order record, 6,000 tokens
+        - the time, such as 14:02:37
+        - a reply, 300 tokens
+
+        To compare cuts, multiply tokens × price × calls. New input costs 1, a cache write 1.25 or 2, a cache read 0.1, output 5.
+
+        A cut can remove something Claude needs. A cheaper model can fail more often, and you pay for failed attempts too. So test each change.
+      try_it: "Make a guess and click **Run**. Look at the three numbers for each shop. Then change one setting at a time until all three checks go right."
+      opener: "Both shops send the same request, but not equally often. How could that change what the request costs?"
+      starters:
+        - "How do I measure what each part of my request costs?"
+        - "Which of these calls could go in a batch?"
+        - "When is a cheaper model a better idea than a cut?"
+
+checked_facts:
+  - id: cached_text_takes_room_but_costs_little
+    wrong_belief: "Text that comes from the cache takes no room in the request, so just the new text counts."
+    fact: "Tokens read from the cache count toward the context window like all other input, but each one costs a tenth of the input price or less, so the biggest part of a request is often not the biggest line of the bill."
+    sources:
+      - "platform/context-windows#how-the-context-window-works"
+      - "platform/prompt-caching-overview#pricing"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/context-windows#how-the-context-window-works"
+    steps:
+      - beat_1_what_fills_the_bill
+      - beat_4_cut_that_pays
+  - id: lifetime_counts_from_the_request
+    wrong_belief: "The 5 minutes of the cache start when Claude has finished its reply."
+    fact: "The cache lifetime counts from the start of the last request that saved or read the text, not from the end of its reply, so a text that comes back later than 5 minutes but within the hour is gone from a 5-minute cache and still there in a 1-hour cache, which costs 2 times the input price to save instead of 1.25 times."
+    sources:
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+      - "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      - "platform/prompt-caching-overview#pricing"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#when-to-use-the-1-hour-cache"
+    steps:
+      - beat_2_match_call_frequency
+  - id: one_change_breaks_all_that_follows
+    wrong_belief: "A small value that changes, such as the time, does no harm at the end of the system prompt, because Claude reads just that line again."
+    fact: "A change anywhere in the tools, the system prompt or the messages makes the cache useless for everything after it, so put a value that changes with each request at the end of the newest user turn, after the last mark, and keep the Skills list and its order the same."
+    sources:
+      - "platform/optimizing-for-cost-and-intelligence#what-breaks-the-cache"
+      - "platform/skills-guide#prompt-caching-considerations"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#what-breaks-the-cache"
+    steps:
+      - beat_3_fix_block_order

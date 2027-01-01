@@ -1,0 +1,156 @@
+asset_id: ccarp_fix_prompt_walk
+lesson_id: ccarp-fix-what-fails
+widget_kind: scenario_walkthrough
+title: "Four bad replies at a bike repair shop"
+subtitle: "An assistant answers customers on the shop's website. Pick one change for each bad reply."
+task_statement_ids:
+  - ccarp-system-prompt-diagnosis-and-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+tutor_notes: >
+  Four causes, one per reply. 1: the word "soon" has no meaning in the prompt. 2: no rule covers a bike
+  from another shop. 3: the price table is named but never sent. 4: two wanted rules clash, so say where
+  each one holds (scope) and which one goes first (precedence). Before each choice, ask what Claude could
+  see and what it had to guess. Don't name the cause first. Afterwards, contrast 2 and 3: a missing case
+  needs a rule, a missing fact needs data. In 4, both rules stay, because the shop wants both.
+stages:
+  - stage_id: stage_soon
+    beat_id: beat_1_open_or_contradicting
+    title: "Reply 1: When is my bike ready?"
+    context_note: "The prompt says, \"Tell customers that their repair will be ready soon.\""
+    prompt_markdown: >
+      Two customers bring in the same repair and ask when they can pick up their bike. The assistant
+      tells one of them "tomorrow" and the other one "next week". What do you change?
+    choices:
+      - choice_id: soon_be_exact
+        label: "Add: \"Be exact. Customers plan their week around this date.\""
+        consequence_markdown: >
+          The replies name exact days now, but they are still guesses. The prompt asks for a date and
+          doesn't say how long a repair takes.
+        tradeoff_note: "An exact guess is worse than a vague one, because customers trust it."
+        risk_level: high
+        next_stage_id: stage_other_shop
+      - choice_id: soon_three_days
+        label: "Replace \"soon\" with \"within three working days\""
+        consequence_markdown: >
+          Both customers get the same answer, and it's true. The shop knew what it meant by "soon", but
+          Claude couldn't know that.
+        tradeoff_note: "A word that is clear to your team can be open to everyone else."
+        risk_level: low
+        next_stage_id: stage_other_shop
+      - choice_id: soon_remove
+        label: "Take the sentence out, so that Claude promises nothing"
+        consequence_markdown: >
+          Customers ask anyway. With no rule at all, Claude names a day in some replies and avoids the
+          question in others.
+        tradeoff_note: "Less text in the prompt can also leave more open."
+        risk_level: medium
+        next_stage_id: stage_other_shop
+
+  - stage_id: stage_other_shop
+    beat_id: beat_1_open_or_contradicting
+    title: "Reply 2: Can you check my bike?"
+    context_note: "The prompt says, \"Bikes that we sold get a free checkup. Book it for the customer.\""
+    prompt_markdown: >
+      A customer writes, "I bought my bike in another shop. Can you check it?" The assistant answers,
+      "Sorry, we only check bikes that we sold." In fact, the shop checks every bike, but not
+      every checkup is free. What do you change?
+    choices:
+      - choice_id: other_add_rule
+        label: "Add: \"We also check bikes from other shops, for 30 euros\""
+        consequence_markdown: >
+          The customer gets an appointment and knows the price. No rule covered such a bike before, so
+          Claude guessed from the one rule that it had.
+        tradeoff_note: "Look for the cases that your rule doesn't name."
+        risk_level: low
+        next_stage_id: stage_price
+      - choice_id: other_be_helpful
+        label: "Add: \"Be helpful, and don't send any customer away\""
+        consequence_markdown: >
+          Claude books the checkup and says that it's free. The prompt names just one kind of checkup,
+          the free one. For other bikes, the shop takes 30 euros, and now it has to tell the customer.
+        tradeoff_note: "A friendly wish doesn't say what to do in this case."
+        risk_level: high
+        next_stage_id: stage_price
+      - choice_id: other_add_example
+        label: "Add an example: a bike from our shop gets a free checkup"
+        consequence_markdown: >
+          Nothing changes. The example shows the case that the rule covers already, and not the bike from
+          another shop.
+        tradeoff_note: "An example helps only if it shows the open case."
+        risk_level: medium
+        next_stage_id: stage_price
+
+  - stage_id: stage_price
+    beat_id: beat_1_open_or_contradicting
+    title: "Reply 3: What does a new chain cost?"
+    context_note: "The prompt says, \"Use our price table for questions about prices.\" Each request holds this prompt and the customer's question."
+    prompt_markdown: >
+      A customer asks what a new chain costs. The assistant answers, "45 euros." The right price is 32
+      euros. What do you change?
+    choices:
+      - choice_id: price_strong_words
+        label: "Write: \"Use ONLY our price table. NEVER invent a price.\""
+        consequence_markdown: >
+          Claude stops naming wrong prices. It now tells each customer that it can't find the price
+          table, because nobody sends it.
+        tradeoff_note: "Strong words can stop a guess, but they can't replace a fact."
+        risk_level: medium
+        next_stage_id: stage_crack
+      - choice_id: price_more_effort
+        label: "Raise the effort, so that Claude thinks longer about the price"
+        consequence_markdown: >
+          The answers take longer, and the prices are still wrong. Claude can't find out by thinking what
+          this shop charges.
+        tradeoff_note: "Thinking adds no facts."
+        risk_level: high
+        next_stage_id: stage_crack
+      - choice_id: price_send_table
+        label: "Put the price table into the request"
+        consequence_markdown: >
+          "32 euros." The rule was fine all the time. Claude just never got the table that the rule talks
+          about.
+        tradeoff_note: "Check what is really in the request, and not what you think is in it."
+        risk_level: low
+        next_stage_id: stage_crack
+
+  - stage_id: stage_crack
+    beat_id: beat_1_open_or_contradicting
+    title: "Reply 4: My frame has a crack"
+    context_note: "The prompt says, \"Always quote an exact price\" and \"Never quote a price for frame damage before we have seen the bike.\" The shop needs both rules."
+    prompt_markdown: >
+      Two customers ask what it costs to repair a cracked frame. The assistant tells one of them "120
+      euros". It tells the other one to bring the bike in first. What do you change?
+    choices:
+      - choice_id: crack_delete_rule
+        label: "Take the second rule out, so that each customer gets a price"
+        consequence_markdown: >
+          Both customers hear "120 euros". One of the frames can't be repaired at all, and the shop has to
+          break its promise. It wanted this rule for a good reason.
+        tradeoff_note: "Delete a rule when you don't need it anymore, and not because it's in the way of another one."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: crack_scope_order
+        label: "Write: \"Quote exact prices. Frame damage goes first: no price before we have seen it\""
+        consequence_markdown: >
+          Both customers are asked to bring the bike in. All others still get an exact price. Now the
+          prompt says where each rule holds (its **scope**) and which one goes first (**precedence**).
+        tradeoff_note: "Two rules that clash need a border and an order."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: crack_capitals
+        label: "Write ALWAYS and NEVER in capital letters, so that Claude follows both rules"
+        consequence_markdown: >
+          The next two customers get two different answers again. Claude can't do both for the same bike,
+          however loud the rules are.
+        tradeoff_note: "Louder rules are still two rules that clash."
+        risk_level: high
+        next_stage_id: null

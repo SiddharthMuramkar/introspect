@@ -1,0 +1,51 @@
+asset_id: ccarp_run_quiz_3_twin
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Twin 3: Notes for a whole team"
+check_id: chk_ccarp_run_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_notes_outlive_chat
+twin_of_asset_id: ccarp_run_quiz_3
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+tutor_notes: >-
+  In the school question, one teacher's notes had to stay private. Here, ask who works on the
+  same job, which folder stands behind `/memories` in Ben's chat, and who decides that. Then
+  ask what the app should do with a path that contains `..`.
+prompt_markdown: >-
+  Five planners prepare a city festival together. Each has a login and works with Claude in
+  separate chats. The app gives Claude the memory tool and connects `/memories` to a separate
+  folder for each login. Yesterday Claude noted in Ana's chat that the stage moves to the
+  park. Today, in Ben's chat, Claude doesn't know this. What should the team change?
+options:
+  - option_id: opt_g4x3z4m5
+    label: "Let Claude ask for `/memories/../ana/stage.md` in Ben's chat, and have the app send that file back"
+  - option_id: opt_p9q5b3w8
+    label: "Have Ana's chat summarized at the end of each day"
+  - option_id: opt_n7k2x6y8
+    label: "Connect `/memories` to one folder that all logins of this team share"
+  - option_id: opt_y4j3b9z9
+    label: "Tell Claude in the prompt of Ben's chat to read the notes of all five planners first"
+server_only:
+  correct_option_ids:
+    - opt_n7k2x6y8
+  per_option_rationales:
+    opt_g4x3z4m5: "That path leads out of Ben's folder. An app that allows this can also send back any other file on the server, so it must refuse such a path."
+    opt_p9q5b3w8: "A summary stands in Ana's chat only. Ben's chat still can't see it."
+    opt_n7k2x6y8: "Your app decides what `/memories` stands for. These five work on one job, so they can share one folder, and people outside the team still can't reach it."
+    opt_y4j3b9z9: "Claude sees only what the app sends back. In Ben's chat that is Ben's folder, whatever the prompt says."
+  explanation_summary: "The app decides whose notes stand behind `/memories`: one person's or one team's. Claude can't widen that with a prompt, and the app must refuse a path that leads out of it."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/memory-tool"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard

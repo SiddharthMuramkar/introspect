@@ -1,0 +1,53 @@
+asset_id: ccarp_cut_quiz_1_twin
+lesson_id: ccarp-cut-what-costs-most
+widget_kind: concept_check
+title: "Twin 1: A table for an insurance office"
+check_id: chk_ccarp_cut_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_match_call_frequency
+twin_of_asset_id: ccarp_cut_quiz_1
+task_statement_ids:
+  - ccarp-cache-breakpoints-and-reusable-packaging
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: almost every request needs the table. Now the start of the
+  request is right, and the 15 minutes between requests call for the 1-hour lifetime.
+prompt_markdown: >-
+  An insurance office answers customers with Claude. The assistant has a table of damage rules
+  with 12,000 tokens, and the table changes once a year. A request comes every 15 minutes, each
+  one from a new customer, and almost every request needs the table. A cache read costs a tenth of
+  the input price. Where should the table go to keep the bill small?
+options:
+  - option_id: opt_nd4jtrxp
+    label: "At the end of each message, without a cache and at the normal price"
+  - option_id: opt_mn6m8np6
+    label: "At the start of each request, in a cache that keeps it for 5 minutes"
+  - option_id: opt_k9qfvjcp
+    label: "In a skill that Claude opens when a customer's question needs it"
+  - option_id: opt_kkt8d8mj
+    label: "At the start of each request, in a cache that keeps it for 1 hour"
+server_only:
+  correct_option_ids:
+    - opt_kkt8d8mj
+  per_option_rationales:
+    opt_nd4jtrxp: "Each request would pay the full price for 12,000 tokens. The table is the same each time, so a saved copy can be read for a tenth of that."
+    opt_mn6m8np6: "After 15 minutes, this copy is gone. Each request would save the table again, for 1.25 times the normal price, and never read it."
+    opt_k9qfvjcp: "Almost every question needs it. So almost every new chat would load the 12,000 tokens at more than the cheap read price, with one more step before the answer."
+    opt_kkt8d8mj: "The next request comes after 15 minutes, and the copy is there. It reads the table for a tenth of the price, and the hour starts again."
+  explanation_summary: >-
+    Almost every request needs the same text, so it belongs in the cached start. The time between
+    two requests then decides the lifetime: 15 minutes are more than 5 minutes and less than 1
+    hour.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#pricing"
+      scope_constraint: standard

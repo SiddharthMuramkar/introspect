@@ -1,0 +1,53 @@
+asset_id: ccarp_run_notes_check
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Quick check: A note in the wrong chat"
+check_id: chk_ccarp_run_notes_check
+check_kind: single_choice
+covers_beat_id: beat_4_notes_outlive_chat
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask the learner to read two lines for each client: what Claude asked for, and what the app
+  did. Then let them check each answer against the log, also the last two lines. Don't name
+  the cause. After the answer, ask where the app should get the client's ID from. Our own advice
+  is the login, not the path that Claude sends.
+prompt_markdown: >-
+  A law firm's app gives Claude the memory tool. Today the chat with client B opened with
+  details from client A's divorce. A developer looks into the app's log. Where is the fault?
+code_language: yaml
+code_snippet: |
+  - chat: client A, 09:10
+    claude_asks: create /memories/client.md
+    app_writes: storage/notes/client.md
+  - chat: client B, 11:42
+    claude_asks: view /memories/client.md
+    app_reads: storage/notes/client.md
+    tokens_in_chat: 6200
+    summaries_in_chat: none
+options:
+  - option_id: opt_k9f4v4d3
+    label: "Claude mixed up the two clients and asked for the wrong file"
+  - option_id: opt_w2g6b4b3
+    label: "A summary of client A's chat was put into the chat with client B"
+  - option_id: opt_b6p3j5c9
+    label: "The chat with client B got so long that Claude forgot whose case it was working on"
+  - option_id: opt_m8k7h4g5
+    label: "The app keeps the notes of both clients in the same folder"
+server_only:
+  correct_option_ids:
+    - opt_m8k7h4g5
+  per_option_rationales:
+    opt_k9f4v4d3: "Claude asked for `/memories/client.md` both times. It can't see which client's notes stand behind that path. It reads what the app sends back."
+    opt_w2g6b4b3: "The log shows no summary in client B's chat. The details came from a file that the app read."
+    opt_b6p3j5c9: "The chat had 6,200 tokens, which is very short. Length can't bring in details that were never in this chat."
+    opt_m8k7h4g5: "Both requests ended at `storage/notes/client.md`. The app has to give each client a place of their own, and it must take the client from the login."
+  explanation_summary: "Claude asks for a file action, and the app decides which file that means. Here the app used one folder for everyone. Give each user a separate place behind `/memories`, chosen by the login, and refuse paths that lead out of it."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/memory-tool"
+      scope_constraint: standard

@@ -1,0 +1,61 @@
+asset_id: ccarp_run_clearing_check
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Quick check: A fast reply and an exact price"
+check_id: chk_ccarp_run_clearing_check
+check_kind: single_choice
+covers_beat_id: beat_3_cost_of_clearing
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-background"
+    scope_constraint: standard
+tutor_notes: >-
+  Take the plans one by one and ask the same three questions: what happens to the cached
+  start, how long does the customer wait, and where does the 420 euros stand afterwards? Don't
+  say which plan passes. Architect – Foundations says that compaction keeps recent turns; on
+  the Messages API the app has to hold them back. It calls a text that the app sends again with
+  each turn a case facts block. Don't suggest the system prompt as a place for the
+  price: a change there in a running chat breaks the cache, and newer models such as Opus 5.6 can
+  answer with status 400. The PHP SDK can't send the background request by itself. A queue job
+  can, and that is our own advice, not from the official page.
+prompt_markdown: >-
+  A heating company's support chat runs all day, and old tool results and long talk both pile
+  up in it. Each reply has to come within 5 seconds. This morning Claude and the customer
+  agreed on a repair price of 420 euros, and that number must stay right. Which plan do you
+  choose?
+options:
+  - option_id: opt_q2c2m5h2
+    label: "After each reply, clear the oldest tool result, and let your app add the 420 euros to each new message"
+  - option_id: opt_n2b5y8n3
+    label: "Clear many old results at once, let your app add the 420 euros to each new message, and have older messages summarized in the background"
+  - option_id: opt_s3w4c7q2
+    label: "Before each reply, have the older messages summarized, and tell Claude to copy the 420 euros into the summary"
+  - option_id: opt_d4d7z2r3
+    label: "When the chat is nearly full, have all of it summarized in the background; the API keeps the last five turns and the 420 euros word for word"
+server_only:
+  correct_option_ids:
+    - opt_n2b5y8n3
+  per_option_rationales:
+    opt_q2c2m5h2: "The price is safe. But each clearing breaks the cached text after that point, so Claude reads most of the chat anew for each reply, which costs more and takes longer. And the long talk stays, so the chat still grows."
+    opt_n2b5y8n3: "The price stands in each new message, after the summary, so it stays exact. The cache breaks rarely, the customer never waits for a summary, and the newest turns stay as they are."
+    opt_s3w4c7q2: "It helps to say what a summary must keep. But the customer waits for two requests each time, and 5 seconds aren't enough for that. Each new summary can also still lose the price."
+    opt_d4d7z2r3: "The API doesn't keep any turn by itself. It summarizes every message in that request, and the message with the price is one of them. And a chat that is nearly full has little room for the messages that arrive in the meantime."
+  explanation_summary: "Clearing costs a cache write each time, so clear many results at once. A summary costs a request, so don't make the customer wait for it. It covers every message that you send, so leave the newest turns out, and send exact values again after it."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/context-editing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-background"
+      scope_constraint: standard

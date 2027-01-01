@@ -1,3 +1,6 @@
+1d74bc0931878ce94c94c4fe7272389de22f5473338105de5cd25f887aac9b92  content/courses/ccar-p/lessons/ccarp-model-and-request/ccarp-cut-what-costs-most.yaml
+0848a626c8065b896689b14d5202dc2699bbaf676b5b0d1760bb0e7dd6d2a327  content/courses/ccar-p/lessons/ccarp-model-and-request/ccarp-fix-what-fails.yaml
+b13135a09bda8e1024061b7401286ac40b8f4799de87b84a6504cdd9b67dd75a  content/courses/ccar-p/lessons/ccarp-model-and-request/ccarp-keep-a-long-run-sharp.yaml
 6b1ee10c4e367c99c3343c582fbc087d6d51c51a31c9cf9976ce404b3e4a2edb  content/courses/ccar-p/lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
 d63ca13313830ab996991083b8c7be9e2b6db54124bccd7287a0d8224bd9fa59  content/courses/ccar-p/lessons/ccarp-stop-misuse/ccarp-put-the-guard-in-the-way.yaml
 619a9391695a77f1f0470a753c6378e1c329918ab48db1a4b20c7fa05889cd97  content/courses/ccar-p/lessons/ccarp-test-before-launch/ccarp-check-the-judge.yaml
