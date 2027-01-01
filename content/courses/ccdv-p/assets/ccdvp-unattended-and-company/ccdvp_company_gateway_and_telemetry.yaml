@@ -28,7 +28,7 @@ tutor_notes: >
   400 laptops and 40 teams are invented numbers.
 lab:
   form: guess_and_run
-  goal: "A bank has 40 teams with 400 laptops (invented numbers), and a gateway that works. It has four wishes. Change the plan until all four come true. The text of the prompts must stay out of the numbers and events."
+  goal: "A bank has 40 teams (400 laptops, invented) and a gateway. Meet all four wishes while keeping prompt text out."
   controls:
     - type: options
       id: sent_data
@@ -36,21 +36,21 @@ lab:
       start: numbers_only
       options:
         - { id: numbers_only, label: "Numbers: sessions, tokens, cost" }
-        - { id: with_events, label: "These numbers, and events from tools, hooks and requests" }
+        - { id: with_events, label: "Numbers plus tool, hook & request events" }
     - type: options
       id: gateway_rule
       label: "Where the address of the gateway is set"
       start: shell_variable
       options:
-        - { id: managed_rule, label: "In the managed settings, with a firewall rule" }
-        - { id: shell_variable, label: "In a variable in each developer's shell" }
+        - { id: managed_rule, label: "Managed settings + firewall rule" }
+        - { id: shell_variable, label: "Developer's shell variable" }
     - type: options
       id: laptop_key
       label: "The key on each laptop"
       start: provider_key
       options:
-        - { id: provider_key, label: "A key from the model provider" }
-        - { id: gateway_key, label: "A key from the gateway, with a budget for the team" }
+        - { id: provider_key, label: "Model provider key" }
+        - { id: gateway_key, label: "Gateway key with team budget" }
   guess:
     label: "How many of the four wishes come true?"
     options:
@@ -122,5 +122,5 @@ lab:
       why: "The bank sees everything that it asked for, and nobody goes around the gateway. But the provider's key is in 400 places, not in one."
     - when: { sent_data: with_events, gateway_rule: managed_rule, laptop_key: gateway_key }
       line: "All four come true."
-      why: "Each wish needed something in the right place: what happened is in the events, the address is where Tom can't change it, and the provider's key is in the gateway."
-      note: "If the firewall blocks Anthropic's server, the rules from the admin page can't arrive either. Then the bank sends them as a file or with its MDM program."
+      why: "Events report what happened, managed settings and firewall enforce the gateway, and provider keys stay on the gateway."
+      note: "If the firewall blocks Anthropic's server, admin-page rules can't sync; deliver them by file or MDM instead."

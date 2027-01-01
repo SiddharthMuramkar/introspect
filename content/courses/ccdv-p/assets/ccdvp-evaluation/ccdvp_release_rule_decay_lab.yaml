@@ -45,8 +45,8 @@ lab:
       decides: true
       reply: "Claude reads these 12 answers in each request. So the 99% doesn't say how it handles a new question. Leaked answers come first in the order, so B is best."
     - id: gift_cards
-      text: "Customers complain about wrong answers on gift cards. No case asks about gift cards."
-      other: "Customers complained about wrong answers on gift cards. Since then, 10 of the 100 cases ask about gift cards."
+      text: "Customers complain about gift cards. No case asks about gift cards."
+      other: "Customers complained about gift cards; 10 of 100 cases now ask about them."
       reply: "That's a real fault: a case is missing. But it's last in the order. Is there one that comes before it?"
   answers:
     - id: from_complaints
@@ -64,16 +64,16 @@ lab:
   results:
     - when: { leak: start }
       best: held_out
-      why: "12 answers leaked, so part of the 99% is copied. Until that's repaired, the score can't tell you much about anything else. Take these cases out, and measure with cases that nobody has used. Then look at the score again."
+      why: "12 answers leaked, so part of the 99% is copied. Remove them and measure with held-out cases first."
     - when: { leak: other, weak_version: start }
       best: harder_cases
-      why: "Nothing leaked. But a weak version gets 99% too, so the score can't show if the next version is better. Keep the old cases, because they still show what breaks. Add some that today's assistant gets wrong."
+      why: "Nothing leaked, but a weak version gets 99% too. Keep old cases for regressions and add harder ones."
     - when: { leak: other, weak_version: other, gift_cards: start }
       best: from_complaints
-      why: "Nothing leaked, and a weak version gets a clearly lower score. But the score knows nothing about gift cards. Take real questions from the complaints, and agree on the right answers. Another team could do this earlier, because customers notice it today."
+      why: "Nothing leaked and a weak version scores lower, but the score knows nothing about gift cards. Add cases from real complaints."
     - when: { leak: other, weak_version: other, gift_cards: other }
       best: trust_score
-      why: "Nothing leaked, a weak version gets a clearly lower score, and gift cards are covered. So the 99% means something. Still read some of the answers yourself now and then. Each fault can come back, and a check can be wrong."
+      why: "No leaks, a weak version scores lower, and gift cards are covered, so the 99% means something. Still spot-check answers."
   rounds:
     - type: switch
       task: "Change one fact so that D becomes the best answer."

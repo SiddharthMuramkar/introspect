@@ -30,35 +30,35 @@ tutor_notes: >
   agent. Don't name the winning settings before the learner has run some of their own.
 lab:
   form: guess_and_run
-  goal: "Claude repairs the cinema's red tests alone at 3 a.m., and its allow list stays the same. Set four limits, so that all four bad nights end well."
+  goal: "Set four limits so Claude's 3 a.m. repair runs handle all four bad nights."
   controls:
     - type: options
       id: push_target
       label: "Where it may push"
       start: any_branch
       options:
-        - { id: any_branch, label: "Any branch; the prompt forbids main" }
-        - { id: own_branch, label: "Its own branch; GitHub protects main" }
+        - { id: any_branch, label: "Any branch; prompt forbids main" }
+        - { id: own_branch, label: "Own branch; GitHub protects main" }
     - type: options
       id: run_cap
       label: "What limits the cost"
       start: month_alert
       options:
-        - { id: per_run_cap, label: "20 turns and 5 dollars per run" }
-        - { id: month_alert, label: "An alert when the month's budget is gone" }
+        - { id: per_run_cap, label: "20 turns and $5 per run" }
+        - { id: month_alert, label: "Alert when monthly budget ends" }
     - type: options
       id: machine
       label: "Where it runs"
       start: shared_server
       options:
-        - { id: shared_server, label: "The team's server, with full internet" }
-        - { id: container, label: "A container: no live keys, few open addresses" }
+        - { id: shared_server, label: "Team server, full internet" }
+        - { id: container, label: "Container: no keys, few hosts" }
     - type: options
       id: first_runs
       label: "How it begins"
       start: tonight
       options:
-        - { id: by_day, label: "Two weeks by day, with Tom watching" }
+        - { id: by_day, label: "Two weeks by day with Tom" }
         - { id: tonight, label: "Alone at 3 a.m. from tonight" }
   guess:
     label: "How many of the four nights end well?"
@@ -111,7 +111,7 @@ lab:
           text: "Tom saw this on the second day. He allowed it, for the test database only."
         - when: { first_runs: by_day, machine: container }
           right: true
-          text: "On day two, Tom saw this, and that the test payment server was blocked. He allowed both."
+          text: "Day 2: Tom saw this and the blocked test host, and allowed both."
   results:
     - when: { main_safe: false, budget_safe: false, keys_safe: false, missing_call_found: false }
       line: "0 of 4 nights end well."
@@ -146,5 +146,5 @@ lab:
       why: "Three limits keep the harm small. But nobody knew that the job needs one more command, because nobody had watched it."
     - when: { main_safe: true, budget_safe: true, keys_safe: true, missing_call_found: true }
       line: "All 4 nights end well."
-      why: "GitHub, Claude Code and the container say no, whatever Claude reads. The two weeks by day showed what was missing."
-      note: "Without `dontAsk`, `claude -p` also refuses a call that needs somebody's OK. But a team can add a program that asks a person for it (`canUseTool` or `--permission-prompt-tool`). Then the run waits, maybe all night. `--permission-prompts none` prevents that."
+      why: "GitHub, Claude Code and the container enforce limits; daytime runs reveal missing calls."
+      note: "`claude -p` refuses unapproved calls unless `canUseTool` or `--permission-prompt-tool` asks a human and waits; `--permission-prompts none` stops that."

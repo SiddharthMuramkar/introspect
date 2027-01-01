@@ -26,9 +26,9 @@ lab:
     start: average
     options:
     - id: no_rule
-      label: 'No rule yet: look and decide'
+      label: 'No rule: look and decide'
     - id: each_kind
-      label: Any one kind of claim gets worse
+      label: Any claim type gets worse
     - id: average
       label: The average gets worse
   - type: options
@@ -40,7 +40,7 @@ lab:
     - id: stay
       label: Finish on the old prompt
     - id: switch
-      label: Swap their prompt for the new one
+      label: Swap to the new prompt
   - type: options
     id: old
     label: Old version, once everyone has moved
@@ -214,8 +214,8 @@ lab:
       open_chats: stay
       old: keep
     line: All 5 checks passed.
-    why: A few customers, a rule for each kind of claim, open chats left alone, and an old version that still runs.
-    note: 'You also saw that 35% give up. Your rule didn''t ask about that, so add one for it. And you can do both: first the background, then a few customers.'
+    why: A few customers, a rule per claim type, open chats left on the old prompt, and the old version kept running.
+    note: '35% give up, so add a rule for that too. You can also run background first, then a small share.'
 task_statement_ids:
 - ccdvp-production-mcp-and-change-management
 source_refs:

@@ -35,23 +35,23 @@ lab:
       label: "A change of your own broke something. What do you bring back?"
       start: everything
       options:
-        - { id: nothing, label: "Nothing yet. First find the fault" }
-        - { id: everything, label: "The last full copy: prompt, model and tools" }
+        - { id: nothing, label: "Nothing yet; find the fault" }
+        - { id: everything, label: "Last full copy (prompt, model, tools)" }
         - { id: changed_part, label: "Just the part that changed" }
     - type: options
       id: no_change
       label: "You changed nothing. What do you do?"
       start: older_prompts
       options:
-        - { id: older_prompts, label: "Go back to older prompts, one by one" }
-        - { id: move_on, label: "Use another tested model, and write to Anthropic" }
+        - { id: older_prompts, label: "Try older prompts one by one" }
+        - { id: move_on, label: "Switch to a tested model; tell Anthropic" }
     - type: options
       id: open_again
       label: "When do all passengers get the chat back?"
       start: deploy_done
       options:
-        - { id: deploy_done, label: "When the deploy is finished without an error" }
-        - { id: answers_right, label: "When test questions about the islands get right answers" }
+        - { id: deploy_done, label: "When the deploy finishes cleanly" }
+        - { id: answers_right, label: "When island test questions pass" }
   guess:
     label: "How many of the four incidents will end well?"
     options:
@@ -60,86 +60,83 @@ lab:
       - { id: one_or_none, label: "One or none" }
   rows:
     - id: island_fares
-      title: "A new prompt breaks the island fares"
-      detail: "It went live 10 minutes ago. The last full copy is from yesterday. This morning, another release stopped double payments."
+      title: "New prompt breaks island fares (10m live; morning fix stopped double pay)"
       outcomes:
         - when: { bring_back: nothing }
           right: false
-          text: "You search for two hours. In that time, 60 passengers pay a wrong fare."
+          text: "Two hours searching; 60 passengers pay a wrong fare."
         - when: { bring_back: everything }
           right: false
-          text: "The fares are right. But this morning's fix is gone too, and 14 passengers pay twice."
+          text: "Fares recover, but this morning's fix is gone and 14 passengers pay twice."
         - when: { bring_back: changed_part }
           right: true
-          text: "The old prompt is back in 3 minutes. The fares are right, and nobody pays twice."
+          text: "Old prompt back in 3 minutes; fares work and nobody pays twice."
     - id: ticket_search
-      title: "A tool update breaks the ticket search"
-      detail: "The tool's schema changed today. The last full copy is from May, and its model is retired now."
+      title: "Tool schema breaks ticket search (last full copy uses a retired model)"
       outcomes:
         - when: { bring_back: nothing }
           right: false
-          text: "You search for 90 minutes. In that time, nobody can find a ticket in the chat."
+          text: "90 minutes searching while nobody can find a ticket."
         - when: { bring_back: everything }
           right: false
-          text: "That copy still names the retired model. Each call ends with a 404, and the whole chat is silent."
+          text: "Retired model returns 404 on every call; the whole chat stops."
         - when: { bring_back: changed_part }
           right: true
-          text: "The old schema is back, and passengers find their tickets. The new model stays."
+          text: "Old schema returns, tickets work, and the new model stays."
     - id: same_id
-      title: "The answers get worse, and your release list is empty"
-      detail: "Three weeks without a release. The model ID, the data and the test questions are the same."
+      title: "Answers degrade after 3 weeks with no release (same model, data, tests)"
       outcomes:
         - when: { no_change: older_prompts }
           right: false
-          text: "You try three older prompts in two hours, and the answers stay as bad. Your prompt was never the fault."
+          text: "Three older prompts in 2 hours change nothing; the prompt wasn't at fault."
         - when: { no_change: move_on }
           right: true
-          text: "The other model gets the test questions right and takes over after 10 minutes. Anthropic gets five bad examples with their request IDs."
+          text: "Another tested model takes over in 10 minutes; Anthropic gets 5 bad request IDs."
     - id: open_doors
       title: "The bad prompt is gone. Can everybody come back?"
-      detail: "The chat runs on four servers. At the moment, it's open for your team only."
+      detail: "Runs on four servers, currently team-only."
       outcomes:
         - when: { open_again: deploy_done }
           right: false
-          text: "One of the four servers still has the bad prompt in its cache. In the next hour, 25 passengers get a wrong fare."
+          text: "One server still caches the bad prompt; 25 passengers get wrong fares."
         - when: { open_again: answers_right }
           right: true
-          text: "3 of 12 test answers are wrong: one server still has the bad prompt in its cache. You clear it, test again and open 15 minutes later."
+          text: "3 of 12 test answers are wrong: one server cached the bad prompt. Cleared and verified."
   results:
     - when: { bring_back: everything, no_change: older_prompts, open_again: deploy_done }
       line: "None of the four incidents ends well."
-      why: "Going back feels safe. But it took a good fix away, brought a retired model back, and changed nothing where your prompt wasn't the fault."
+      why: "A full rollback drops a good fix, restores a retired model, and can't fix a fault outside your prompt."
     - when: { bring_back: nothing, no_change: older_prompts, open_again: deploy_done }
       line: "None of the four incidents ends well."
-      why: "You find your own faults in the end. But the harm goes on for as long as you search."
+      why: "You find your own faults eventually, but harm continues while you search."
     - when: { bring_back: everything, no_change: move_on, open_again: deploy_done }
       line: "One of the four incidents ends well."
-      why: "Where you had nothing to bring back, another model helped. Your own two changes still end badly: you undo much more than what broke."
+      why: "Another model helped where nothing changed, but full rollbacks undo much more than what broke."
     - when: { bring_back: everything, no_change: older_prompts, open_again: answers_right }
       line: "One of the four incidents ends well."
-      why: "The test questions found a server that the deploy had missed. But each time you go back, you take away the wrong thing."
+      why: "Test questions caught the stale server, but full rollbacks drop unrelated fixes and models."
     - when: { bring_back: everything, no_change: move_on, open_again: answers_right }
       line: "Two of the four incidents end well."
-      why: "The last two are fine. In the first two, the last full copy brings its old problems back: double payments and a retired model."
+      why: "The last two work, but full rollbacks bring back double payments and a retired model."
     - when: { bring_back: nothing, no_change: move_on, open_again: deploy_done }
       line: "One of the four incidents ends well."
-      why: "Another model helped where you had nothing to bring back. But after your own two changes, passengers wait while you search."
+      why: "Another model helped where nothing changed, but passengers wait while you debug your own changes."
     - when: { bring_back: nothing, no_change: older_prompts, open_again: answers_right }
       line: "One of the four incidents ends well."
-      why: "The test questions found a server that the deploy had missed. In the other three, the harm goes on for hours."
+      why: "Test questions caught the stale server, but harm continues for hours in the other three."
     - when: { bring_back: nothing, no_change: move_on, open_again: answers_right }
       line: "Two of the four incidents end well."
-      why: "The last two are fine. In the first two, you know what changed and when, but the change stays live while you search."
+      why: "The last two work, but leaving broken changes live while searching extends the harm."
     - when: { bring_back: changed_part, no_change: older_prompts, open_again: deploy_done }
       line: "Two of the four incidents end well."
-      why: "Your own two changes are undone, and nothing else is lost. But an older prompt can't repair a fault outside your app, and a finished deploy doesn't show what passengers read."
+      why: "Targeted rollbacks worked, but older prompts can't fix external faults and deploy status doesn't check answers."
     - when: { bring_back: changed_part, no_change: move_on, open_again: deploy_done }
       line: "Three of the four incidents end well."
-      why: "Just one is left. The deploy tells you that it's finished. It doesn't read the answers."
+      why: "Just one is left. A clean deploy doesn't verify what passengers actually see."
     - when: { bring_back: changed_part, no_change: older_prompts, open_again: answers_right }
       line: "Three of the four incidents end well."
-      why: "Just one is left. Nothing of yours changed on that day, so you search for the fault in the wrong place."
+      why: "Just one is left. Nothing of yours changed, so reverting prompts looks in the wrong place."
     - when: { bring_back: changed_part, no_change: move_on, open_again: answers_right }
       line: "All four incidents end well."
-      why: "You undo what you changed and nothing more. Where you changed nothing, you move away from the fault. And you look at the answers before everybody comes back."
-      note: "If one release changed the prompt and the model together, the safe way is to bring both back. No other tested model? Then offer less for a while, for example just the timetable."
+      why: "Revert only what changed, switch models when nothing of yours changed, and verify answers before reopening."
+      note: "If one release changed prompt and model together, revert both. With no backup model, degrade gracefully (e.g., timetable only)."

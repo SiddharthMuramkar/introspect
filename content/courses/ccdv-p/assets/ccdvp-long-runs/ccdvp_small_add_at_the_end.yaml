@@ -32,20 +32,20 @@ tutor_notes: >
   sent a request.
 lab:
   form: size
-  goal: "Claude gives no discount and calls `get_contract` without a search first. It reads the two hours of talk from the cache. The request stays under 110,000 of the app's 200,000 tokens, so that two more hours of talk fit."
+  goal: "No discount, `get_contract` without searching first, cached talk, and under 110,000 of 200,000 tokens."
   limit_tokens: 200000
   controls:
     - type: options
       id: new_rule
-      label: "How does your app add the new rule \"No more discounts today\"?"
+      label: "How does your app add \"No more discounts today\"?"
       start: edit_prompt
       options:
-        - { id: edit_prompt, label: "Change the system prompt" }
-        - { id: user_message, label: "Add a `user` message at the end" }
-        - { id: system_message, label: "Add a `system` message at the end" }
+        - { id: edit_prompt, label: "Edit the system prompt" }
+        - { id: user_message, label: "Add a `user` message" }
+        - { id: system_message, label: "Add a `system` message" }
     - type: options
       id: tool_setting
-      label: "Since the first request, how do you send the 60 tools? Almost every case needs the same 4."
+      label: "How do you send the 60 tools? (Most cases need the same 4.)"
       start: load_all
       options:
         - { id: load_all, label: "Load all 60" }
@@ -61,36 +61,36 @@ lab:
       name: "Tools, from the cache"
       when: { tool_setting: defer_all }
       pieces:
-        - { text: '"tools": [ tool search, …60 tools with "defer_loading": true… ]', tokens: 600 }
+        - { text: '"tools": [ tool search, …60 deferred tools… ]', tokens: 600 }
     - id: tools_mixed
       name: "Tools, from the cache"
       when: { tool_setting: load_four }
       pieces:
-        - { text: '"tools": [ tool search, 4 tools, …56 with "defer_loading": true… ]', tokens: 3400 }
+        - { text: '"tools": [ tool search, 4 tools, …56 deferred… ]', tokens: 3400 }
     - id: prompt_old
-      name: "System prompt, from the cache"
+      name: "System prompt, cached"
       when: { new_rule: [user_message, system_message] }
       pieces:
-        - { text: '"system": "You help our customers. After an outage, offer up to 10% off. …"', tokens: 6000 }
+        - { text: '"system": "After an outage, offer up to 10% off. …"', tokens: 6000 }
     - id: prompt_new
-      name: "System prompt, saved again (1.25 times the input price)"
+      name: "System prompt, saved again"
       when: { new_rule: edit_prompt }
       pieces:
-        - { text: '"system": "You help our customers. No more discounts today. …"', tokens: 6000 }
+        - { text: '"system": "No more discounts today. …"', tokens: 6000 }
     - id: talk_cached
-      name: "Two hours of talk, from the cache (0.1 times the input price)"
+      name: "Two hours of talk, from the cache"
       when: { new_rule: [user_message, system_message] }
       pieces:
         - { text: '{ "role": "user", "content": "My line is dead." }, …', tokens: 90000 }
     - id: talk_saved_again
-      name: "Two hours of talk, saved again (1.25 times the input price)"
+      name: "Two hours of talk, saved again"
       when: { new_rule: edit_prompt }
       pieces:
         - { text: '{ "role": "user", "content": "My line is dead." }, …', tokens: 90000 }
     - id: customer_message
-      name: "Customer's new message"
+      name: "Customer message"
       pieces:
-        - { text: '{ "role": "user", "content": "What does my plan cost? And can I get 10% off?" }', tokens: 100 }
+        - { text: '{ "role": "user", "content": "Plan cost? Can I get 10% off?" }', tokens: 100 }
     - id: rule_as_user
       name: "New rule"
       when: { new_rule: user_message }
@@ -105,59 +105,53 @@ lab:
     - id: edit_load_all
       when: { new_rule: edit_prompt, tool_setting: load_all }
       code: &no_discount |
-        {
-          "role": "assistant",
-          "content": [
-            { "type": "text", "text": "I can't give a discount today. Let me look up your plan." },
-            { "type": "tool_use", "name": "get_contract", "input": { "customer": 4711 } }
-          ]
-        }
-      why: "Claude follows the rule. But the talk stands after the edited prompt, so Claude saves it again, for more than 12 times the price of reading it. Newer models, such as Opus 5.6, answer with a 400 if such a request also holds Claude's earlier thinking. Also, 60 tools take 42,000 tokens, because the API loads each tool in full unless you defer it."
+        { "role": "assistant", "content": [
+          { "type": "text", "text": "No discount today. Checking your plan." },
+          { "type": "tool_use", "name": "get_contract", "input": { "customer": 4711 } }
+        ] }
+      why: "Claude follows the rule, but editing the prompt saves it again for over 12x the cache read cost (Opus 5.6 can return 400 with earlier thinking). All 60 loaded tools take 42,000 tokens."
     - id: edit_defer_all
       when: { new_rule: edit_prompt, tool_setting: defer_all }
       adds_parts:
-        - { id: search_edit, name: "Claude searches for a tool", code: &search_code '{ "type": "server_tool_use", … "query": "contract price" }', tokens: 100 }
-        - { id: found_edit, name: "The API loads up to 5 tools", code: &found_code '{ "type": "tool_search_tool_result", … "get_contract", … }', tokens: 3600 }
+        - { id: search_edit, name: "Tool search", code: &search_code '{ "type": "server_tool_use", … "query": "contract price" }', tokens: 100 }
+        - { id: found_edit, name: "API loads 5 tools", code: &found_code '{ "type": "tool_search_tool_result", … "get_contract" … }', tokens: 3600 }
       code: *no_discount
-      why: "Claude follows the rule, and the window stays small. But Claude needed `get_contract` for the first time in this chat, so it had to search first. Also, the talk stands after the edited prompt, so Claude saves it again, for more than 12 times the price of reading it. Newer models, such as Opus 5.6, answer with a 400 if such a request also holds Claude's earlier thinking."
+      why: "Small window and no discount, but Claude had to search first for `get_contract`. Editing the prompt also saves it again at over 12x read cost (and can trigger a 400 on Opus 5.6 with thinking)."
     - id: edit_load_four
       when: { new_rule: edit_prompt, tool_setting: load_four }
       code: *no_discount
-      why: "Claude follows the rule, `get_contract` was ready, and the window stays small. But the talk stands after the edited prompt, so Claude saves it again, for more than 12 times the price of reading it. Newer models, such as Opus 5.6, answer with a 400 if such a request also holds Claude's earlier thinking."
+      why: "No discount, `get_contract` ready, and a small window. Still, editing the prompt breaks the cache and saves it again at over 12x read cost (and can cause a 400 on Opus 5.6 with thinking)."
     - id: user_load_all
       when: { new_rule: user_message, tool_setting: load_all }
       code: &discount |
-        {
-          "role": "assistant",
-          "content": [
-            { "type": "text", "text": "Yes, you get 10% off. Let me look up your plan." },
-            { "type": "tool_use", "name": "get_contract", "input": { "customer": 4711 } }
-          ]
-        }
-      why: "The talk comes from the cache. But Claude takes a `user` message for the customer's words, and your system prompt, which counts more, still offers 10% off. Also, 60 tools take 42,000 tokens, because the API loads each tool in full unless you defer it."
+        { "role": "assistant", "content": [
+          { "type": "text", "text": "Yes, you get 10% off. Checking your plan." },
+          { "type": "tool_use", "name": "get_contract", "input": { "customer": 4711 } }
+        ] }
+      why: "Talk stays cached, but Claude treats a `user` message as the customer's words, so the system prompt still offers 10% off. Loading all 60 tools also takes 42,000 tokens."
     - id: user_defer_all
       when: { new_rule: user_message, tool_setting: defer_all }
       adds_parts:
-        - { id: search_user, name: "Claude searches for a tool", code: *search_code, tokens: 100 }
-        - { id: found_user, name: "The API loads up to 5 tools", code: *found_code, tokens: 3600 }
+        - { id: search_user, name: "Tool search", code: *search_code, tokens: 100 }
+        - { id: found_user, name: "API loads 5 tools", code: *found_code, tokens: 3600 }
       code: *discount
-      why: "The talk comes from the cache, and the window stays small. But Claude needed `get_contract` for the first time in this chat, so it had to search first. Also, Claude takes a `user` message for the customer's words, and your system prompt, which counts more, still offers 10% off."
+      why: "Talk stays cached and the window is small, but Claude had to search first for `get_contract`, and the system prompt outranks a `user` message so it still offers 10% off."
     - id: user_load_four
       when: { new_rule: user_message, tool_setting: load_four }
       code: *discount
-      why: "The talk comes from the cache, `get_contract` was ready, and the window stays small. But Claude takes a `user` message for the customer's words, and your system prompt, which counts more, still offers 10% off."
+      why: "Talk stays cached, `get_contract` is ready, and the window stays small. But Claude treats a `user` message as the customer's words, so the system prompt still offers 10% off."
     - id: system_load_all
       when: { new_rule: system_message, tool_setting: load_all }
       code: *no_discount
-      why: "Claude follows the rule, and the talk comes from the cache. But 60 tools take 42,000 tokens, and this case needs one of them. The API loads each tool in full unless you defer it, also a tool from an MCP server. Claude Code is different: it defers MCP tools by itself."
+      why: "No discount and cached talk, but 60 loaded tools take 42,000 tokens. The API loads every non-deferred tool (including MCP tools), unlike Claude Code which defers MCP tools automatically."
     - id: system_defer_all
       when: { new_rule: system_message, tool_setting: defer_all }
       adds_parts:
-        - { id: search_system, name: "Claude searches for a tool", code: *search_code, tokens: 100 }
-        - { id: found_system, name: "The API loads up to 5 tools", code: *found_code, tokens: 3600 }
+        - { id: search_system, name: "Tool search", code: *search_code, tokens: 100 }
+        - { id: found_system, name: "API loads 5 tools", code: *found_code, tokens: 3600 }
       code: *no_discount
-      why: "Claude follows the rule, the talk comes from the cache, and the window stays small. But Claude needed `get_contract` for the first time in this chat, so it had to search first. Almost every case needs this tool, so almost every new chat would start with a search."
+      why: "No discount, cached talk, and a small window. Still, Claude had to search first for `get_contract`, which means nearly every new chat pays an extra search turn."
     - id: system_load_four
       when: { new_rule: system_message, tool_setting: load_four }
       code: *no_discount
-      why: "You reached the goal. The rule stands at the end, so nothing before it changed, and Claude takes a `system` message for your app's words. `get_contract` was ready. The other 56 tools stay out of the window, and Claude can find them by their names and descriptions."
+      why: "You reached the goal. Adding a `system` message at the end keeps the cache and overrides the old rule. `get_contract` stays ready while the other 56 tools stay deferred."

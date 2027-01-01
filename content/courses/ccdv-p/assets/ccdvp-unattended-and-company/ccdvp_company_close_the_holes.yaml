@@ -26,22 +26,22 @@ tutor_notes: >
   auto-compact window are start values, and other managed keys limit them.
 lab:
   form: guess_and_run
-  goal: "A bank sent managed settings to all its laptops. Its MCP allowlist has two servers, `tickets` and `docs`. Tom is a developer there. He tries four ways around the rules. Change the policy until all four are blocked."
+  goal: "Lock managed settings to `tickets` and `docs` and block Tom's four bypasses."
   controls:
     - type: options
       id: match_by
       label: "How the bank's list describes its two servers"
       start: by_name
       options:
-        - { id: by_name, label: "By name (`serverName`)" }
-        - { id: by_address, label: "By address or command (`serverUrl`, `serverCommand`)" }
+        - { id: by_name, label: "By `serverName`" }
+        - { id: by_address, label: "By `serverUrl` / `serverCommand`" }
     - type: options
       id: server_lists
-      label: "Server lists that count"
+      label: "Server lists (`allowManagedMcpServersOnly`)"
       start: all_lists
       options:
-        - { id: bank_list, label: "Only the bank's list (`allowManagedMcpServersOnly`)" }
-        - { id: all_lists, label: "The lists from all settings files" }
+        - { id: bank_list, label: "Managed list only" }
+        - { id: all_lists, label: "All settings files" }
     - type: options
       id: bypass_mode
       label: "`permissions.disableBypassPermissionsMode`"
@@ -51,11 +51,11 @@ lab:
         - { id: disabled, label: "Set to `disable`" }
     - type: options
       id: rule_lists
-      label: "Permission rules that count"
+      label: "Permission rules (`allowManagedPermissionRulesOnly`)"
       start: all_rules
       options:
-        - { id: bank_rules, label: "Only the bank's rules (`allowManagedPermissionRulesOnly`)" }
-        - { id: all_rules, label: "The rules from all settings files" }
+        - { id: bank_rules, label: "Managed rules only" }
+        - { id: all_rules, label: "All settings files" }
   guess:
     label: "How many of Tom's four tries are blocked?"
     options:
@@ -73,7 +73,7 @@ lab:
           right: true
           text: "Blocked. The name fits, but the address of his server isn't on the list."
     - id: longer_list
-      title: "Tom adds a new server to `.mcp.json`, and to an allowlist in his own settings"
+      title: "Tom adds a server in `.mcp.json` and his own allowlist"
       outcomes:
         - when: { server_lists: all_lists }
           right: false
@@ -152,5 +152,5 @@ lab:
       why: "Only the bank can write to its lists. But one of them asks for a name, and each developer chooses the names of his own servers."
     - when: { match_by: by_address, server_lists: bank_list, bypass_mode: disabled, rule_lists: bank_rules }
       line: "All four are blocked."
-      why: "Each hole has its own lock: the list compares something that Tom can't choose, only the bank can write to the two lists, and the flag is ignored."
-      note: "It has a price. Teams can't allow `php artisan test` by themselves, and their own `deny` and `ask` rules don't count. The bank has to add them."
+      why: "Each hole has its own lock: match by URL/command, lock both lists to managed settings, and disable bypass mode."
+      note: "Trade-off: teams can't add `php artisan test`, and their own `deny` and `ask` rules stop applying until the bank adds them."

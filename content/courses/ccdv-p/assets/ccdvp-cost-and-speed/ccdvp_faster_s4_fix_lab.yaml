@@ -30,8 +30,8 @@ lab:
   first_task: "An airline's app takes 24 seconds for one answer (invented times). Click the sentence that decides which change saves the most."
   sentences:
     - id: manual
-      text: "Claude replies three times and reads a 150,000-token manual each time, 2 seconds per reply."
-      other: "Claude replies three times, and the 150,000-token manual comes from the cache, half a second per reply."
+      text: "Claude replies three times, reading a 150,000-token manual each time (2s each)."
+      other: "Claude replies three times; the 150,000-token manual is cached (0.5s each)."
       reply: "True, that's 6 seconds. A cache mark (B) would cut them to 1.5, because other passengers keep the manual saved. But another part is longer."
     - id: thinking
       text: "Before it answers, Claude thinks for 3 seconds, or about 1 with a lower effort."
@@ -102,6 +102,6 @@ lab:
       replies:
         manual: "Claude reads the manual three times again, which takes 6 seconds. B becomes the best answer."
         lookups: "Four lookups run one after another again and take 12 seconds, so A becomes the best answer."
-        reader: "The program needs the complete answer, so streaming saves nothing. Thinking is what you can still cut: D. Set the level inside `messages` if your model accepts it. Everything before it stays the same, so the saved text still matches. A new level for the whole request changes the prompt itself and can cost you saved text."
+        reader: "The program needs the full answer, so streaming saves nothing. Thinking is what you can still cut: D. Set effort inside `messages` where supported so cached prefix text still matches; a top-level change can break the cache."
         field_name: "The name still takes no time, and a passenger still waits. C stays the best answer."
   free_task: "Now switch any fact you like."

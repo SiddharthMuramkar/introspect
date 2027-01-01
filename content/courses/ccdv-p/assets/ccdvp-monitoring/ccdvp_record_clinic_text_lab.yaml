@@ -39,16 +39,16 @@ tutor_notes: >
   before the learner has found them. The clinic, the passage and the version numbers are invented.
 lab:
   form: guess_and_run
-  goal: "Explain the wrong opening hours, and keep patients' words private. The team's dashboard shows the traces of all real chats. The clinic has a zero data retention agreement with Anthropic."
+  goal: "Explain the wrong hours without leaking patient text (ZDR agreement)."
   controls:
     - type: options
       id: chat_text
       label: "Questions and replies in your own traces"
       start: full_shared
       options:
-        - { id: ids_only, label: "None, and you keep no tests either" }
-        - { id: full_shared, label: "All of them, in the team's dashboard" }
-        - { id: tests_locked, label: "Only from tests with made-up patients, in a locked store" }
+        - { id: ids_only, label: "None, and no saved tests" }
+        - { id: full_shared, label: "All chats, on the dashboard" }
+        - { id: tests_locked, label: "Made-up tests only, locked" }
     - type: options
       id: source_fields
       label: "What you save about the source"
@@ -62,8 +62,8 @@ lab:
       label: "Tools and thinking in your own traces"
       start: raw_live
       options:
-        - { id: raw_live, label: "Raw tool output and thinking summaries of real chats" }
-        - { id: tests_only, label: "Tool names, status, stop reason. Thinking summaries in tests only" }
+        - { id: raw_live, label: "Raw tool output & live summaries" }
+        - { id: tests_only, label: "Names/status; test summaries only" }
     - type: options
       id: api_feature
       label: "How patients' questions and files reach Claude"
@@ -176,5 +176,5 @@ lab:
       why: "A made-up test hints at why Claude searched the documents, without a real patient in it. But you can't tell which passage was wrong, or which version of the document Claude read."
     - when: { finds_passage: true, explains_tool: true, hides_patients: true, inside_agreement: true }
       line: "All 4 checks pass."
-      why: "The passage ID finds the mistake, and a made-up test hints at why Claude searched the documents. No patient's words are in the dashboard."
-      note: "Two traps stay: a trace records tool output before your hook changes it, and the agreement doesn't cover Message Batches or the Files API. Claude Opus 5.6 needs 30 days of storage, unless your organization qualifies. The telemetry of Claude Code and the events of Managed Agents hold no thinking text. There, follow the tool calls and stop reasons."
+      why: "Passage ID finds the text, a test hints why, and no patient words reach the dashboard."
+      note: "Traps: traces capture tool output before your hook changes it; ZDR doesn't cover Message Batches, Files API or Managed Agents (Opus 5.6 needs 30-day storage unless eligible). Claude Code and Managed Agents omit thinking; follow tools and stop reasons."
