@@ -204,12 +204,43 @@ const articleMarkdown = new NodeHtmlMarkdown(
   }
 );
 
+/** Approved outside pages without an `<article>` of their own, and the ID of the element with their text. */
+const CONTENT_ELEMENT_ID_BY_URL: ReadonlyMap<string, string> = new Map([
+  ['https://genai.owasp.org/llm-top-10/', 'content'],
+  [
+    'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html',
+    'main-col-body',
+  ],
+]);
+
+/** The HTML inside the only element with this ID, or `null`. */
+function innerHtmlById(html: string, id: string): string | null {
+  // Script text may hold tags that would break the count below.
+  const markup = html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, '');
+  const openings = [...markup.matchAll(new RegExp(`<([a-z][a-z0-9-]*)\\b[^>]*\\sid="${id}"[^>]*>`, 'gi'))];
+  if (openings.length !== 1) return null;
+  const [opening] = openings;
+  const start = opening.index + opening[0].length;
+  const sameTag = new RegExp(`<(/?)${opening[1]}\\b[^>]*>`, 'gi');
+  sameTag.lastIndex = start;
+  let depth = 1;
+  for (let tag = sameTag.exec(markup); tag; tag = sameTag.exec(markup)) {
+    depth += tag[1] ? -1 : 1;
+    if (depth === 0) return markup.slice(start, tag.index);
+  }
+  return null;
+}
+
 function extractArticleMarkdown(html: string, sourceUrl: string): string {
-  const articles = [...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article\s*>/gi)];
-  if (articles.length !== 1) {
+  const contentId = CONTENT_ELEMENT_ID_BY_URL.get(sourceUrl);
+  const bodies = contentId
+    ? [innerHtmlById(html, contentId)]
+    : [...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article\s*>/gi)].map((m) => m[1]);
+  const [body] = bodies;
+  if (bodies.length !== 1 || body === null) {
     throw new Error(`Expected one official article body at ${sourceUrl}`);
   }
-  const markdown = articleMarkdown.translate(articles[0][1]).trim();
+  const markdown = articleMarkdown.translate(body).trim();
   if (!markdown) {
     throw new Error(`Official article body is empty at ${sourceUrl}`);
   }
