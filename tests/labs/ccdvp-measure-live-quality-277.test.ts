@@ -199,6 +199,9 @@ describe('the numbers around the lab', () => {
     // ... and in the mix of 150 flagged and 250 random answers, more than a third is flagged
     expect(quizText('ccdvp_live_quality_quiz_1')).toContain('more than a third of this mix');
     expect(150 / (150 + 250)).toBeGreaterThan(1 / 3);
+    // ... and with 100 of each of four kinds, the biggest kind is a quarter, not most of the answers
+    expect(quizText('ccdvp_live_quality_quiz_1')).toContain('they are only a quarter');
+    expect(100 / (4 * 100)).toBe(0.25);
     // Quiz 3: 97% of five fields leaves 15 points, enough for one field that is wrong in 1 of 10
     expect(quizText('ccdvp_live_quality_quiz_3')).toContain('wrong in 1 of 10 orders');
     expect(5 * (100 - 97)).toBeGreaterThanOrEqual(10);
