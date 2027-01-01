@@ -160,7 +160,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 5: ccarp-connections
 
   // BEGIN Topic 6: ccarp-search-and-uptime (#262)
-  // #pick-a-way-to-search# 'ccarp-pick-a-way-to-search',
+  'ccarp-pick-a-way-to-search',
   // #stop-retries-piling-up# 'ccarp-stop-retries-piling-up',
   // #notice-a-hidden-failure# 'ccarp-notice-a-hidden-failure',
   // END Topic 6: ccarp-search-and-uptime

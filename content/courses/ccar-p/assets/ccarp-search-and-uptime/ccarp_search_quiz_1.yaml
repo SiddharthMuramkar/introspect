@@ -1,0 +1,59 @@
+asset_id: ccarp_search_quiz_1
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: concept_check
+title: "Quiz 1: Repair Guides for Coffee Machines"
+check_id: chk_ccarp_search_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_rank_follow_or_load
+task_statement_ids:
+  - ccarp-progressive-discovery-vs-monolithic-context-loading
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >-
+  Two facts decide: almost every question needs a guide, and the questions come fast enough to keep
+  the cache filled. Ask what a short list would save here, and what it would add.
+prompt_markdown: >-
+  A maker of coffee machines lets customers ask Claude about its 15 repair guides. All 15 fit easily
+  in one request, and they rarely change. A question comes every few seconds, and 9 in 10 questions
+  need one of the guides. Customers want a fast answer, and the bill should stay small. What fits
+  best?
+options:
+  - option_id: opt_w2k7r4m9
+    label: "Send a list of the guides, and let Claude open the one that it needs"
+  - option_id: opt_d6x3t8b5
+    label: "Send all the guides with each question, and read them from the cache"
+  - option_id: opt_p9h4v2q7
+    label: "Search an index of the guides, and send the 20 best chunks"
+  - option_id: opt_j5n8c3z6
+    label: "Send the three guides that customers ask about most, and leave out the other twelve"
+server_only:
+  correct_option_ids:
+    - opt_d6x3t8b5
+  per_option_rationales:
+    opt_w2k7r4m9: >-
+      With this, 9 in 10 customers wait for a second round. And each opened guide is read at the full
+      price, so the bill grows, too.
+    opt_d6x3t8b5: >-
+      One request is enough for each question. The guides stay in the cache, because questions come
+      all the time, and reading from the cache costs little.
+    opt_p9h4v2q7: >-
+      An index is for a set that is too big to send. Here, it's one more system to keep up to date,
+      and a repair step that the search misses is missing in the answer.
+    opt_j5n8c3z6: >-
+      The requests get smaller. But a customer with a question about one of the other guides gets no
+      answer.
+  explanation_summary: >-
+    Ask how many questions need the full text. If most of them do, and the set fits and stays in the
+    cache, send it up front. A short list only pays when most questions don't go past it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

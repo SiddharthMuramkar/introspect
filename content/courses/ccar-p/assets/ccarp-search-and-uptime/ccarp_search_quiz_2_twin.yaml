@@ -1,0 +1,53 @@
+asset_id: ccarp_search_quiz_2_twin
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: concept_check
+title: "Twin 2: Dry Skin at the Soap Maker's"
+check_id: chk_ccarp_search_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_repair_each_miss
+twin_of_asset_id: ccarp_search_quiz_2
+task_statement_ids:
+  - ccarp-retrieval-architecture-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: the right chunk was found but never sent. Ask where it was in the
+  results, and how many chunks the code sends.
+prompt_markdown: >-
+  A soap maker's assistant answers from 900 product pages. A customer asks, "What helps when my skin
+  gets dry in winter?" The assistant says that it found nothing. You read the log. The right chunk
+  says which soap it is about. The search found it at place 45, and your code sends the first 20.
+  What do you change first?
+options:
+  - option_id: opt_h4p9c6t3
+    label: "Add a search for exact words (BM25), so that names and codes are found, too"
+  - option_id: opt_v8k2z5m7
+    label: "Tell Claude to answer only from the chunks and to quote the one it uses"
+  - option_id: opt_r3j7d4x9
+    label: "Fetch 150 chunks for each question, rerank them and send the best 20"
+  - option_id: opt_c5w6q8n2
+    label: "Put a source note on each chunk, and build the index again"
+server_only:
+  correct_option_ids:
+    - opt_r3j7d4x9
+  per_option_rationales:
+    opt_h4p9c6t3: >-
+      The question has no name and no code in it. And the search did find the chunk, only too far
+      down.
+    opt_v8k2z5m7: >-
+      Claude never got the chunk, so there is nothing to quote. "Found nothing" was an honest answer.
+    opt_r3j7d4x9: >-
+      Place 45 is among the 150. The reranker compares each chunk with the question, so the right one
+      can move up into the 20 that you send.
+    opt_c5w6q8n2: >-
+      A note helps a chunk that doesn't say what it is about. This one does, and the search found it.
+  explanation_summary: >-
+    Follow the chunk through the four places: it was in the index and it was found, but it was ranked
+    too low to be sent. Fetching more and reranking repairs exactly that. It adds a small wait and a
+    small cost to each question.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard

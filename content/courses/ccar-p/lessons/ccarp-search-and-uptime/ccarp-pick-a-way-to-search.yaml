@@ -1,0 +1,274 @@
+lesson_id: ccarp-pick-a-way-to-search
+topic_id: ccarp-search-and-uptime
+title: "Retrieval architecture, progressive discovery and search fallbacks"
+learner_title: "Choose how Claude finds the right page"
+slug: ccarp-pick-a-way-to-search
+display_order: 2
+is_lab: false
+learning_goal: >
+  Ask if everything fits, then if one search finds the whole answer. Send it all, search an index
+  first, or let Claude search step by step. Find the place where a passage got lost and repair only
+  that, and plan what the app does when a part of the search is down.
+summary: >
+  Covers the index of a RAG pipeline (chunks, source notes, meaning search and BM25), reranking and
+  agentic search at question time, progressive discovery against a cached full set by share of
+  questions, traffic and waiting time, the four places where a passage can get lost, and a fallback
+  for each part of the search.
+task_statement_ids:
+  - ccarp-retrieval-architecture-selection
+  - ccarp-progressive-discovery-vs-monolithic-context-loading
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/tool-search"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/manage-tool-context"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/client-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-contextual-embeddings-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_search_index_design
+  - ccarp_search_rank_or_load
+  - ccarp_search_repair_lab
+  - ccarp_search_degrade
+
+quiz_asset_ids:
+  - ccarp_search_quiz_1
+  - ccarp_search_quiz_2
+  - ccarp_search_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_index_meaning_and_words
+    title: "Index chunks so that meaning and exact words both match"
+    target_concept: >
+      A set that is too large for one request is cut into chunks, and code searches an index of
+      them first. This is a RAG pipeline; the exam guide says "pre-built RAG pipeline". Cutting
+      takes context away, so contextual retrieval puts a short source note in front of each chunk
+      before the embeddings and the BM25 index are made. Meaning search finds other words for the
+      same thing, and BM25 finds exact codes and names. The notes cost money once, at indexing. In
+      Anthropic's test of September 2024, failed searches fell from 5.7% to 3.7% with notes in the
+      embeddings, and to 2.9% with BM25 as well. Those are results of one test, so a team measures
+      on its own questions.
+    exam_traps:
+      - "Adding the source note to the chunks that a search returned, when the miss has already happened"
+      - "Replacing the meaning search with BM25 instead of using both"
+      - "Sending more chunks when the right one isn't among the results at all"
+      - "Building an index for a small set that fits in one request"
+    check_goal: >
+      Learner reads two kinds of misses and picks one index design that fits both. Don't say when
+      the note has to be added, or that both searches are needed, before the learner answers.
+    asset_ids:
+      - ccarp_search_index_design
+    pinned_source_refs:
+      - "anthropic-research/contextual-retrieval#introducing-contextual-retrieval-1"
+      - "anthropic-research/contextual-retrieval#performance-improvements"
+    learner:
+      title: "Look inside the search index"
+      explain: |
+        In the last Lesson, a search picked the passages for Claude. Now look at how it finds them. First, three exam words:
+
+        - **RAG pipeline:** your code searches an index first and passes the best passages to Claude. The docs call these passages *chunks*.
+        - **BM25:** a search for exact words. A meaning search is different: it finds text that says the same in other words.
+        - **Contextual retrieval:** each chunk gets a short note that says where it comes from and what it is about.
+
+        Why a note? In the full document, "It costs $40 a year" is clear. In a chunk of its own, nobody knows what "it" is.
+      try_it: "Read the two misses that the test found. Pick the index design that fits both, and click **Check answer**."
+      opener: "Look at the two misses of the building office. What went wrong in each one, and is it the same problem?"
+      starters:
+        - "How does a meaning search work?"
+        - "How long should a chunk be?"
+        - "Who writes the notes for thousands of chunks?"
+
+  - beat_id: beat_2_rank_follow_or_load
+    title: "Rank wide, follow up, or load everything up front"
+    target_concept: >
+      With an index, a wider first search plus reranking helps when the right chunk is found but
+      ranked too low. Agentic search helps when one answer leads to the next lookup. A hybrid does a
+      first search for every question and adds a search tool for the ones that need more. If the set
+      fits in one request, compare progressive discovery (a short list first, details on demand;
+      Anthropic's pages also say progressive disclosure or just in time) with loading everything up
+      front from the cache. The share of questions that need a document, how often questions come,
+      whether a task needs the whole set, and the time limit decide. Each lookup adds a round. The
+      same choice exists for tool definitions. Official pages give different thresholds, so teach
+      the reasons, not one number.
+    exam_traps:
+      - "Believing that a short list first is always cheaper, whatever share of questions needs the full text"
+      - "Counting on the cache when the time between two questions is longer than the cache lasts"
+      - "Letting Claude search step by step when the task needs every document at once"
+      - "Deferring a handful of small tools, which only adds a round"
+    check_goal: >
+      Learner makes four decisions and finds the fact in each case that decides. Don't name the
+      fact or the prices of the other options before the learner chooses.
+    asset_ids:
+      - ccarp_search_rank_or_load
+    pinned_source_refs:
+      - "agent-sdk/tool-search#how-tool-search-works"
+    learner:
+      title: "Decide what Claude gets, and when"
+      explain: |
+        A question comes in. With an index, you can add two things:
+
+        - **Reranking:** the search fetches many more chunks than you need. A second model compares each one with the question, and your code sends the best.
+        - **Agentic search:** Claude gets a search tool, reads what comes back and decides what to look up next. Each lookup is one more round.
+
+        If the whole set fits in one request, you need no index. Then there are two other ways:
+
+        - **Up front:** send everything with each question, and read it from the cache.
+        - **Progressive discovery:** send a short list first. Claude opens the full text when it needs it. Tool search does this with tools.
+      try_it: "Make the four decisions below. Each time, look for the fact that decides, pick an option and click **Choose**."
+      opener: "Start with the building office. What do its two test results tell you about the search?"
+      starters:
+        - "Why not just send Claude more chunks?"
+        - "How long does the cache last?"
+        - "How do I find out how many questions need a document?"
+
+  - beat_id: beat_3_repair_each_miss
+    title: "Repair each kind of search miss"
+    target_concept: >
+      A passage can get lost at four places: it isn't in the index with its context, the search
+      doesn't find it, it is ranked too low to be sent, or Claude gets it and doesn't use it. Each
+      place has its own repair: source notes, BM25, a wider search with reranking, and grounding
+      rules or citations. A question that needs a second lookup needs a second search. Work from the
+      first place to the last, change one thing, and measure on the same questions again. A second
+      search for every weak first search costs a round each time, so a better index also keeps the
+      second search rare.
+    exam_traps:
+      - "Switching on a second search to make up for a weak index"
+      - "Changing the search although the right passage was sent and ignored"
+      - "Changing several things at once, so that nobody knows which one helped"
+      - "Treating 'not found' as a repair; it only makes the miss honest"
+    check_goal: >
+      Learner runs a weak search for four questions, reads in each row where the chunk got lost, and
+      finds the settings that answer all four within two limits. Don't connect a row with a setting
+      before the learner has run the lab.
+    asset_ids:
+      - ccarp_search_repair_lab
+    pinned_source_refs:
+      - "anthropic-research/contextual-retrieval#introducing-contextual-retrieval-1"
+      - "anthropic-research/contextual-retrieval#performance-improvements"
+      - "anthropic-research/contextual-retrieval#further-boosting-performance-with-reranking"
+      - "anthropic-research/contextual-retrieval#performance-improvements-2"
+      - "anthropic-research/contextual-retrieval#cost-and-latency-considerations"
+    learner:
+      title: "Find the place where the page got lost"
+      explain: |
+        A garden center's assistant answers from the shop's plant guides, and some answers are wrong. Don't change anything yet. First find out where the right chunk got lost. It has to get through four places:
+
+        1. **In the index:** does the chunk say what it is about?
+        2. **Found:** is it anywhere in the search results?
+        3. **Ranked:** is it among the 20 chunks that your code sends?
+        4. **Used:** does Claude answer from it?
+
+        Start at the first place. If a chunk fails there, a change at a later place can't help it.
+
+        Then change one thing and ask the same questions again. Otherwise, you don't know which change helped.
+      try_it: "Guess how many of the four customers get a right answer, and click **Run**. Then change one setting at a time, until all six rows are right."
+      opener: "Run the garden center's search as it is. Which of the four answers would worry you most, and why?"
+      starters:
+        - "How do I see which chunks were sent to Claude?"
+        - "What if Claude ignores the right chunk?"
+        - "How many test questions do I need?"
+
+  - beat_id: beat_4_degrade_safely
+    title: "Degrade safely when a search component is down"
+    target_concept: >
+      A fallback is what the app does when a stage of the search fails or finds nothing. Plan one
+      for each part. If the reranker fails, the search still has its own order, so the app sends
+      those chunks and records that it runs with less than usual (degraded mode). Anthropic's RAG
+      cookbook does the same: when reranking fails, it returns the first results without reranking.
+      The answer still comes from the supplied documents. General knowledge isn't a fallback, and a
+      whole archive of 4,000 pages doesn't fit in a request. The exam guide says "fallback
+      configuration"; no official page defines one for retrieval.
+    exam_traps:
+      - "Stopping every answer because one optional part is down"
+      - "Filling the gap from general knowledge"
+      - "Degrading without a word in the log, so that nobody repairs the part"
+      - "Reporting a failed part as 'nothing found'"
+    check_goal: >
+      Learner picks what the app does while the reranker is down. Don't say what the remaining parts
+      can do, or what belongs in the log, before the learner answers.
+    asset_ids:
+      - ccarp_search_degrade
+    pinned_source_refs:
+      - "anthropic-research/contextual-retrieval#further-boosting-performance-with-reranking"
+      - "anthropic-research/contextual-retrieval#performance-improvements-2"
+      - "anthropic-research/contextual-retrieval#cost-and-latency-considerations"
+    learner:
+      title: "Plan for a part that is down"
+      explain: |
+        Your search now has several parts: a meaning search, BM25, a reranker and perhaps a search tool for Claude. Each part can be down for some minutes.
+
+        A **fallback** is what your app does when one part fails or finds nothing. Plan it before you go live, and plan it for each part. The parts do different jobs, so one plan doesn't fit them all. Ask three questions:
+
+        - Which job does this part do?
+        - Which parts come before it, and which come after it?
+        - What would a user read if nobody had planned for this?
+
+        And remember the last Lesson: a search that finds nothing has worked. A search that is down hasn't.
+      try_it: "Read what happens at the tram museum. Pick what its app should do in these ten minutes, and click **Check answer**."
+      opener: "The museum's reranker is down. Which job did it do, and what does the app have without it?"
+      starters:
+        - "What if the meaning search is down, too?"
+        - "Should the visitor know about it?"
+        - "How do I test a fallback before I go live?"
+
+checked_facts:
+  - id: note_before_both_indexes
+    wrong_belief: "It's enough to add a source note to the chunks that a search has returned."
+    fact: "Contextual retrieval puts a short note in front of each chunk before the embeddings and the BM25 index are made, and in Anthropic's test of 2024, this cut failed searches from 5.7% to 2.9%."
+    sources:
+      - "anthropic-research/contextual-retrieval#introducing-contextual-retrieval-1"
+      - "anthropic-research/contextual-retrieval#performance-improvements"
+    official_url: "https://www.anthropic.com/research/contextual-retrieval"
+    steps:
+      - beat_1_index_meaning_and_words
+      - beat_3_repair_each_miss
+  - id: short_list_first_adds_a_round
+    wrong_belief: "A short list first is always faster, so an agent should search for its tools even when it has only five."
+    fact: "Tool search is on by default in the Agent SDK and adds one round trip for each search, so with fewer than about 10 tools that fit easily in the context window, loading them all up front is typically faster."
+    sources:
+      - "agent-sdk/tool-search#how-tool-search-works"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/tool-search"
+    steps:
+      - beat_2_rank_follow_or_load
+  - id: reranking_is_an_extra_step
+    wrong_belief: "The reranker finds the chunks, so while it's down, the app has nothing to send to Claude."
+    fact: "Reranking is an extra step after the search: it scores the first results again and keeps the best, and together with source notes and BM25 it cut failed searches from 5.7% to 1.9% in Anthropic's test of 2024, but it adds a small wait and a cost to each question."
+    sources:
+      - "anthropic-research/contextual-retrieval#further-boosting-performance-with-reranking"
+      - "anthropic-research/contextual-retrieval#performance-improvements-2"
+      - "anthropic-research/contextual-retrieval#cost-and-latency-considerations"
+    official_url: "https://www.anthropic.com/research/contextual-retrieval"
+    steps:
+      - beat_3_repair_each_miss
+      - beat_4_degrade_safely

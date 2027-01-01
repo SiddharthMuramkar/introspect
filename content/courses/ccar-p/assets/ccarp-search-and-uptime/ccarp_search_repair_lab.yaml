@@ -1,0 +1,247 @@
+asset_id: ccarp_search_repair_lab
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: what_if_lab
+title: "Four questions for the garden center"
+task_statement_ids:
+  - ccarp-retrieval-architecture-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-contextual-embeddings-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  The lab opens with a meaning search and nothing else, so all four questions fail. The rose answer
+  is made up. Each row shows where its chunk got lost: the fig's chunk names no plant (in the
+  index), HX-204 never comes back (found), the hedge rule is at place 30 (ranked), and the rose
+  needs two lookups. Ask which place a row points to before you talk about a setting, and don't name
+  the winning settings. The tempting first move is the second search: it repairs only the rose and
+  breaks both limits, because each weak first search then costs an extra round. Only when the first
+  search answers three questions is there just one extra round. The seconds are examples: 2.0 for
+  one round, 0.2 for the reranker, and 0.5 on average for each extra round among four questions. The
+  fourth place, "Used", has no row. If the right chunk was sent and ignored, the repair is in the
+  prompt: quotes, citations, "answer only from these chunks".
+lab:
+  form: guess_and_run
+  goal: "Give all four customers a right answer, and stay within both limits."
+  controls:
+    - type: ticks
+      id: search_parts
+      label: "The search"
+      ticks:
+        - { id: notes, label: "Put a source note on each chunk before indexing", start: false }
+        - { id: exact_words, label: "Search for exact words, too (BM25)", start: false }
+        - { id: rerank, label: "Fetch 150 chunks, rerank them and send the best 20", start: false }
+    - type: options
+      id: when_unsure
+      label: "If the first search finds too little"
+      one_row: true
+      start: answer_anyway
+      options:
+        - { id: answer_anyway, label: "Claude answers anyway" }
+        - { id: not_found, label: "Claude says \"not found\"" }
+        - { id: search_again, label: "Claude searches again" }
+  guess:
+    label: "How many customers get a right answer?"
+    options:
+      - { id: nobody, label: "None" }
+      - { id: one_or_two, label: "One or two" }
+      - { id: three_or_four, label: "Three or four" }
+  rows:
+    - id: fig_water
+      title: "How often do I water my fig?"
+      outcomes:
+        - when: { notes: true }
+          right: true
+          text: "Once a week: the chunk says that it's about figs."
+        - when: { notes: false, when_unsure: answer_anyway }
+          right: false
+          text: "Gets the cactus rule: the fig's chunk names no plant."
+        - when: { notes: false, when_unsure: not_found }
+          right: false
+          text: "No answer: the fig's chunk names no plant."
+        - when: { notes: false, when_unsure: search_again }
+          right: false
+          text: "Two searches, no answer: the fig's chunk names no plant."
+    - id: filter_code
+      title: "Which pump takes filter HX-204?"
+      outcomes:
+        - when: { exact_words: true }
+          right: true
+          text: "The right pump: the search found HX-204."
+        - when: { exact_words: false, when_unsure: answer_anyway }
+          right: false
+          text: "Gets the wrong pump: the search found HX-240."
+        - when: { exact_words: false, when_unsure: not_found }
+          right: false
+          text: "No answer: the search found only HX-240."
+        - when: { exact_words: false, when_unsure: search_again }
+          right: false
+          text: "Two searches, no answer: both found only HX-240."
+    - id: dead_hedge
+      title: "Can I return a dead hedge?"
+      outcomes:
+        - when: { rerank: true }
+          right: true
+          text: "Yes, within a year: the shop's rule is at place 2."
+        - when: { rerank: false, when_unsure: answer_anyway }
+          right: false
+          text: "Gets general advice: the shop's rule is at place 30."
+        - when: { rerank: false, when_unsure: not_found }
+          right: false
+          text: "No answer: the shop's rule is at place 30."
+        - when: { rerank: false, when_unsure: search_again }
+          right: false
+          text: "Two searches, no answer: the shop's rule is at place 30."
+    - id: prize_rose
+      title: "What do I feed last year's prize rose?"
+      outcomes:
+        - when: { when_unsure: search_again }
+          right: true
+          text: "Right: Claude finds its name first, then its feed."
+        - when: { when_unsure: answer_anyway }
+          right: false
+          text: "Gets a made-up feed: the chunks give only its name."
+        - when: { when_unsure: not_found }
+          right: false
+          text: "No answer: the chunks give only its name."
+    - id: cost_limit
+      title: "Cost: at most 1 extra round"
+      outcomes:
+        - when: { when_unsure: [answer_anyway, not_found], rerank: false }
+          right: true
+          text: "No extra round."
+        - when: { when_unsure: [answer_anyway, not_found], rerank: true }
+          right: true
+          text: "No extra round. The reranker takes a small fee."
+        - when: { when_unsure: search_again, notes: false, exact_words: false, rerank: false }
+          right: false
+          text: "4 extra rounds, one for each question."
+        - when:
+            - { when_unsure: search_again, notes: true, exact_words: false, rerank: false }
+            - { when_unsure: search_again, notes: false, exact_words: true, rerank: false }
+          right: false
+          text: "3 extra rounds."
+        - when: { when_unsure: search_again, notes: false, exact_words: false, rerank: true }
+          right: false
+          text: "3 extra rounds. The reranker takes a small fee."
+        - when: { when_unsure: search_again, notes: true, exact_words: true, rerank: false }
+          right: false
+          text: "2 extra rounds."
+        - when:
+            - { when_unsure: search_again, notes: true, exact_words: false, rerank: true }
+            - { when_unsure: search_again, notes: false, exact_words: true, rerank: true }
+          right: false
+          text: "2 extra rounds. The reranker takes a small fee."
+        - when: { when_unsure: search_again, notes: true, exact_words: true, rerank: true }
+          right: true
+          text: "1 extra round. The reranker takes a small fee."
+    - id: wait_limit
+      title: "Average wait: at most 3 seconds"
+      outcomes:
+        - when: { when_unsure: [answer_anyway, not_found], rerank: false }
+          right: true
+          text: "2.0 seconds."
+        - when: { when_unsure: [answer_anyway, not_found], rerank: true }
+          right: true
+          text: "2.2 seconds."
+        - when: { when_unsure: search_again, notes: false, exact_words: false, rerank: false }
+          right: false
+          text: "4.0 seconds."
+        - when:
+            - { when_unsure: search_again, notes: true, exact_words: false, rerank: false }
+            - { when_unsure: search_again, notes: false, exact_words: true, rerank: false }
+          right: false
+          text: "3.5 seconds."
+        - when: { when_unsure: search_again, notes: false, exact_words: false, rerank: true }
+          right: false
+          text: "3.7 seconds."
+        - when: { when_unsure: search_again, notes: true, exact_words: true, rerank: false }
+          right: true
+          text: "3.0 seconds."
+        - when:
+            - { when_unsure: search_again, notes: true, exact_words: false, rerank: true }
+            - { when_unsure: search_again, notes: false, exact_words: true, rerank: true }
+          right: false
+          text: "3.2 seconds."
+        - when: { when_unsure: search_again, notes: true, exact_words: true, rerank: true }
+          right: true
+          text: "2.7 seconds."
+  results:
+    # Claude answers anyway.
+    - when: { when_unsure: answer_anyway, notes: false, exact_words: false, rerank: false }
+      line: "0 of 4 answers are right."
+      why: "All four answers sound sure, and all four are wrong. Take them one by one. The fig's chunk is in the index, but it names no plant. So a search for figs can't find it."
+    - when:
+        - { when_unsure: answer_anyway, notes: false, exact_words: true, rerank: false }
+        - { when_unsure: answer_anyway, notes: false, exact_words: false, rerank: true }
+      line: "1 of 4 answers is right."
+      why: "This helps one customer. The fig question fails at the first place: its chunk is in the index, but it names no plant. So a search for figs can't find it."
+    - when: { when_unsure: answer_anyway, notes: false, exact_words: true, rerank: true }
+      line: "2 of 4 answers are right."
+      why: "The search finds the filter's code, and the hedge rule is ranked high enough. But the fig's chunk names no plant, so a search for figs can't find it."
+    - when: { when_unsure: answer_anyway, notes: true, exact_words: false, rerank: false }
+      line: "1 of 4 answers is right."
+      why: "The fig's chunk says what it is about, so the search finds it. The filter question fails at the second place: a meaning search can take HX-240 for HX-204, because both look like filter codes."
+    - when: { when_unsure: answer_anyway, notes: true, exact_words: false, rerank: true }
+      line: "2 of 4 answers are right."
+      why: "The search finds the fig, and the hedge rule is ranked high enough. But the chunk with HX-204 isn't even among the 150: for a meaning search, one filter code looks like another."
+    - when: { when_unsure: answer_anyway, notes: true, exact_words: true, rerank: false }
+      line: "2 of 4 answers are right."
+      why: "The search finds the fig and the filter. The hedge question fails at the third place: the search finds the shop's rule, too, but at place 30, and your code sends 20 chunks."
+    - when: { when_unsure: answer_anyway, notes: true, exact_words: true, rerank: true }
+      line: "3 of 4 answers are right."
+      why: "One search is enough for three questions. The rose needs two lookups: first its name, then its feed. When your code searches, it doesn't know the name yet. So Claude fills the gap with a guess."
+    # Claude says "not found".
+    - when: { when_unsure: not_found, notes: false, exact_words: false, rerank: false }
+      line: "0 of 4 answers are right."
+      why: "Nobody gets wrong advice, and that is safer. But nobody gets help, although the guides hold all four answers. Take them one by one: the fig's chunk names no plant, so a search for figs can't find it."
+    - when:
+        - { when_unsure: not_found, notes: false, exact_words: true, rerank: false }
+        - { when_unsure: not_found, notes: false, exact_words: false, rerank: true }
+      line: "1 of 4 answers is right."
+      why: "Three customers get no answer. The fig question fails at the first place: its chunk is in the index, but it names no plant. So a search for figs can't find it."
+    - when: { when_unsure: not_found, notes: false, exact_words: true, rerank: true }
+      line: "2 of 4 answers are right."
+      why: "Two customers get no answer. The fig question fails at the first place: its chunk names no plant. So a search for figs can't find it, and the reranker never sees it."
+    - when: { when_unsure: not_found, notes: true, exact_words: false, rerank: false }
+      line: "1 of 4 answers is right."
+      why: "Three customers get no answer. The filter question fails at the second place: the guides name HX-204, but the meaning search brings only chunks about HX-240."
+    - when: { when_unsure: not_found, notes: true, exact_words: false, rerank: true }
+      line: "2 of 4 answers are right."
+      why: "Two customers get no answer. The filter question fails at the second place: the chunk with HX-204 isn't among the 150. A reranker can only sort what the search found."
+    - when: { when_unsure: not_found, notes: true, exact_words: true, rerank: false }
+      line: "2 of 4 answers are right."
+      why: "Two customers get no answer. The hedge question fails at the third place: the search finds the shop's rule, but at place 30, and your code sends 20 chunks."
+    - when: { when_unsure: not_found, notes: true, exact_words: true, rerank: true }
+      line: "3 of 4 answers are right."
+      why: "Nobody gets wrong advice. But the guides do hold the answer about the rose. It takes two lookups: first its name, then its feed."
+    # Claude searches again.
+    - when: { when_unsure: search_again, notes: false, exact_words: false, rerank: false }
+      line: "1 of 4 answers is right, and both limits are broken."
+      why: "Each first search finds too little, so each question takes an extra round. That helps only the rose. For the other three, the second search has the same gaps as the first one."
+    - when:
+        - { when_unsure: search_again, notes: false, exact_words: true, rerank: false }
+        - { when_unsure: search_again, notes: false, exact_words: false, rerank: true }
+      line: "2 of 4 answers are right, and both limits are broken."
+      why: "Three questions take an extra round, but it helps only the rose. The fig's chunk names no plant, so no search for figs can find it, however often Claude tries."
+    - when: { when_unsure: search_again, notes: false, exact_words: true, rerank: true }
+      line: "3 of 4 answers are right, and both limits are broken."
+      why: "Two questions take an extra round. The rose needs it. For the fig, it's wasted: the chunk names no plant, so the second search can't find it either."
+    - when: { when_unsure: search_again, notes: true, exact_words: false, rerank: false }
+      line: "2 of 4 answers are right, and both limits are broken."
+      why: "Three questions take an extra round, but it helps only the rose. The filter question fails at the second place: both searches go by meaning, and both bring HX-240."
+    - when: { when_unsure: search_again, notes: true, exact_words: false, rerank: true }
+      line: "3 of 4 answers are right, and both limits are broken."
+      why: "Two questions take an extra round. The rose needs it. For the filter, it's wasted: both searches go by meaning, and both bring HX-240."
+    - when: { when_unsure: search_again, notes: true, exact_words: true, rerank: false }
+      line: "3 of 4 answers are right, and one limit is broken."
+      why: "Two questions take an extra round. The rose needs it. For the hedge, it's wasted: both searches find the shop's rule at place 30, and your code sends 20 chunks."
+    - when: { when_unsure: search_again, notes: true, exact_words: true, rerank: true }
+      line: "4 of 4 answers are right, and both limits hold."
+      why: "Each change helps at one place. And because the first search is enough for three questions, only the rose takes an extra round."
+      note: "If the right chunk was sent and Claude didn't use it, leave the search alone and change the prompt: ask for quotes or citations. Then measure again. The seconds are examples."
