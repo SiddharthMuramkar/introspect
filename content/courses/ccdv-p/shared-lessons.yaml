@@ -51,7 +51,7 @@ shared_lessons:
   #check-a-team-of-agents#     - ccdvp-multi-agent-orchestration
   #check-a-team-of-agents#   sentences:
   #check-a-team-of-agents#     - step: beat_1_read_the_plan
-  #check-a-team-of-agents#       home_says: "The **orchestrator** hands out the work and puts the results together. When Claude does this, you know it as the *coordinator*."
+  #check-a-team-of-agents#       home_says: "The **orchestrator** hands out the work and puts the results together. If Claude does that, you also know it as the *coordinator*."
   #check-a-team-of-agents#       this_exam_says: "The supervisor hands out the work and puts the results together. The plan below says *orchestrator*, and you also know the name *coordinator*."
   #check-a-team-of-agents#     - step: beat_1_read_the_plan
   #check-a-team-of-agents#       home_says: "The line where one job ends and the next one begins is the **task boundary**."
