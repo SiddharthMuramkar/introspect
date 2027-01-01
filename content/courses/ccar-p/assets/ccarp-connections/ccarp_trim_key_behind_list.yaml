@@ -1,0 +1,94 @@
+asset_id: ccarp_trim_key_behind_list
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "One request, two servers"
+check_id: chk_ccarp_trim_key_behind_list
+check_kind: spot_the_bug
+covers_beat_id: beat_4_key_behind_the_list
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  Two places give more than the job needs: the key for the bookings and the toolset of the
+  weather server, where every tool is on. Ask what the worst day looks like for each of them.
+  The list for the bookings looks strict, but its one tool runs any query that Claude writes. Ask
+  what the bookings system would answer to a query that deletes rows. Don't point to a line
+  before the learner has answered.
+prompt_markdown: >-
+  A houseboat rental's agent answers questions from the staff. It also reads guests' emails, so a
+  stranger can try to fool it. `query_bookings` runs the database query that Claude writes. The
+  weather server is public and has no private data. Your app puts the real key where the code says
+  `$BOOKINGS_KEY`. The office uses the same key to add, change and delete bookings. Which change
+  makes sure that a fooled Claude can't delete a booking?
+code_language: json
+code_snippet: |
+  {
+    "system": "Answer questions from our staff. Never delete anything.",
+    "mcp_servers": [
+      {
+        "type": "url",
+        "name": "bookings",
+        "url": "https://mcp.houseboats.example",
+        "authorization_token": "$BOOKINGS_KEY"
+      },
+      { "type": "url", "name": "weather", "url": "https://mcp.weather.example" }
+    ],
+    "tools": [
+      {
+        "type": "mcp_toolset",
+        "mcp_server_name": "bookings",
+        "default_config": { "enabled": false },
+        "configs": { "query_bookings": { "enabled": true } }
+      },
+      { "type": "mcp_toolset", "mcp_server_name": "weather" }
+    ]
+  }
+options:
+  - option_id: opt_r4m8x2k7
+    label: "In `system`: a longer rule, which also explains why a booking has to stay"
+  - option_id: opt_z6c3p9w5
+    label: "In the toolset of `weather`: a list, so that the forecast tool is on and the rest is off"
+  - option_id: opt_h2t7n4v8
+    label: "In `mcp_servers`: another key for `bookings`, one that can only read bookings"
+  - option_id: opt_j9b5d3q6
+    label: "In `tools`: tool search, and `defer_loading: true` for the tool that runs the queries"
+server_only:
+  correct_option_ids:
+    - opt_h2t7n4v8
+  per_option_rationales:
+    opt_r4m8x2k7: >
+      The prompt already says it. A longer rule is a request to Claude too, and a stranger's email
+      can talk Claude out of it.
+    opt_z6c3p9w5: >
+      A good idea, but not for this danger. Without a list, every weather tool is on, also each
+      one that the server adds later. That server can't touch the bookings, though.
+    opt_h2t7n4v8: >
+      The tool list looks strict, but its one tool runs any query. With the old key, the bookings
+      system would delete a row when a query asks for it. With a key that can only read, it says
+      no, whatever Claude believes. This key opens the bookings. It isn't your API key for Claude.
+    opt_j9b5d3q6: >
+      This saves room in the context window. Claude can still find the tool and run a query that
+      deletes a booking.
+  explanation_summary: >
+    Tool, data and key work together. The list decides what Claude can ask for, the tool decides
+    which data a call can touch, and the key decides what the other system allows. Limit all
+    three, so that another one holds when one fails.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/mcp-connector#tool-configuration-options"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
+      scope_constraint: standard

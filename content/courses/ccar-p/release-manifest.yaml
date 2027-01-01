@@ -45,6 +45,12 @@ lessons:
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  # Position 1: ccarp-pick-the-connection
+  - lessons/ccarp-connections/ccarp-pick-the-connection.yaml
+  # Position 3: ccarp-trim-an-agents-tools
+  - lessons/ccarp-connections/ccarp-trim-an-agents-tools.yaml
+  # Position 4: ccarp-check-who-is-asking
+  - lessons/ccarp-connections/ccarp-check-who-is-asking.yaml
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
@@ -201,6 +207,39 @@ widget_assets:
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  # ccarp-pick-the-connection
+  - assets/ccarp-connections/ccarp_connection_result_or_job.yaml
+  - assets/ccarp-connections/ccarp_connection_way_in_lab.yaml
+  - assets/ccarp-connections/ccarp_connection_order_state.yaml
+  - assets/ccarp-connections/ccarp_connection_hard_limit.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_1.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_2.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_3.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_1_twin.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_2_twin.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_3_twin.yaml
+  # ccarp-trim-an-agents-tools
+  - assets/ccarp-connections/ccarp_trim_agent_reach.yaml
+  - assets/ccarp-connections/ccarp_trim_two_tests_lab.yaml
+  - assets/ccarp-connections/ccarp_trim_context_fill.yaml
+  - assets/ccarp-connections/ccarp_trim_key_behind_list.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_1.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_2.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_3.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_1_twin.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_2_twin.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_3_twin.yaml
+  # ccarp-check-who-is-asking
+  - assets/ccarp-connections/ccarp_asking_request_path.yaml
+  - assets/ccarp-connections/ccarp_asking_hide_key_lab.yaml
+  - assets/ccarp-connections/ccarp_asking_person_lab.yaml
+  - assets/ccarp-connections/ccarp_asking_own_token.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_1.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_2.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_3.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_1_twin.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_2_twin.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_3_twin.yaml
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)

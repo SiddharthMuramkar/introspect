@@ -103,6 +103,26 @@ shared_lessons:
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  - lesson_id: ccdvf-keep-keys-safe
+    topic_id: ccarp-connections
+    display_order: 2
+    skills:
+      - ccarp-authentication-and-authorization-posture
+      # Step 4: the usage report that shows a misused key.
+      - ccarp-instrumentation-and-monitoring-gaps
+    sentences:
+      - step: beat_1_key_off_the_page
+        home_says: "The exam says **server-side proxying**."
+        this_exam_says: "This is called **server-side proxying**."
+      - step: beat_2_one_key_per_place
+        home_says: "The exam says **workspace-scoped key**."
+        this_exam_says: "This is a **workspace-scoped key**."
+      - step: beat_2_one_key_per_place
+        home_says: "the exam says **environment separation**."
+        this_exam_says: "that is **environment separation**."
+      - step: beat_4_watch_key_use
+        home_says: "The exam calls this **access monitoring**."
+        this_exam_says: "This is **access monitoring**."
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)

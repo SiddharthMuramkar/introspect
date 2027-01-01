@@ -1,0 +1,62 @@
+asset_id: ccarp_trim_quiz_2_twin
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "Twin 2: The garden's two long descriptions"
+check_id: chk_ccarp_trim_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_test_each_tool
+twin_of_asset_id: ccarp_trim_quiz_2
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+tutor_notes: >-
+  Two facts are turned around: both tools do no harm, and the job needs both. So the setting that
+  failed for one tool in the diving school's story is right for both here. The name of a tool
+  doesn't say what it does. Don't name the answer first.
+prompt_markdown: >-
+  A botanical garden's agent answers visitors' questions. Tool search is on. Two tools of its MCP
+  server have very long descriptions, and these crowd the context window before the first
+  question. `free_tickets` reads the public list of days with free entry. `plant_names` reads the
+  public list of all plants. Visitors need each of the two about once a week. Which settings free
+  this room and keep every answer possible?
+options:
+  - option_id: opt_w8f2n6k9
+    label: "Set `enabled: false` for `free_tickets` and `defer_loading: true` for `plant_names`"
+  - option_id: opt_q4z7d3r5
+    label: "Set `enabled: false` for `plant_names` and `defer_loading: true` for `free_tickets`"
+  - option_id: opt_s6b9x4g2
+    label: "Set `enabled: false` for `free_tickets` and `enabled: false` for `plant_names`"
+  - option_id: opt_h9m5v2c8
+    label: "Set `defer_loading: true` for `free_tickets` and `defer_loading: true` for `plant_names`"
+server_only:
+  correct_option_ids:
+    - opt_h9m5v2c8
+  per_option_rationales:
+    opt_w8f2n6k9: >-
+      `free_tickets` gives no tickets away. It only reads a public list, so there's no harm to
+      stop. And visitors who ask about free days get no answer anymore.
+    opt_q4z7d3r5: >-
+      This frees the room, but questions about plants get no answer anymore. Once a week isn't
+      never.
+    opt_s6b9x4g2: >-
+      The room is free, but the agent has lost two tools that visitors need. Switching off is for
+      tools that the job can do without.
+    opt_h9m5v2c8: >-
+      Both descriptions stay out of the context window until a visitor asks, and then Claude
+      searches for the tool. Both tools are harmless, so it's fine that Claude can still run them.
+  explanation_summary: >-
+    Both tools pass the harm test and fail the room test, and the job needs both. So load them on
+    demand. At the diving school, one tool could do harm, and there this setting wasn't enough.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/tool-search-tool#deferred-tool-loading"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/mcp-connector#tool-configuration-options"
+      scope_constraint: standard

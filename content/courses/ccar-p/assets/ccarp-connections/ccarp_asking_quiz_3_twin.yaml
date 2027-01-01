@@ -1,0 +1,60 @@
+asset_id: ccarp_asking_quiz_3_twin
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "Twin 3: The gardener and the water"
+check_id: chk_ccarp_asking_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_token_for_your_server
+twin_of_asset_id: ccarp_asking_quiz_3
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is turned around: in the theater question the token was made for another server and
+  its scope was wide enough, and here it's the other way round. Ask the learner to keep two things
+  apart: what the gardener may do, and what this token may do. Don't name the answer first.
+prompt_markdown: >-
+  A city park has an MCP server for its watering plan. All gardeners may read the plan and change
+  it. When a gardener signs in, the park's app asks for an access token with few rights: `aud` is this
+  server, and `scope` is `plan:read`. All morning he reads the plan. At noon he wants to change it for
+  tonight, and the server answers with a 403. What should the app do?
+options:
+  - option_id: opt_kes64f2v
+    label: "Ask the sign-in service for a token made for this server"
+  - option_id: opt_xhp4ff7s
+    label: "Ask the sign-in service for a token with more scope"
+  - option_id: opt_dsybx4vf
+    label: "Tell the gardener that he has no right to do it"
+  - option_id: opt_q82dtvff
+    label: "Ask the server to use its own admin key for this call"
+server_only:
+  correct_option_ids:
+    - opt_xhp4ff7s
+  per_option_rationales:
+    opt_kes64f2v: >-
+      It has one: `aud` is this server, and the token worked all morning. A token for the wrong server
+      would give a 401.
+    opt_xhp4ff7s: >-
+      The gardener may change the plan, but this token may only read it. With a wider `scope`, the same
+      call goes through. Starting with few rights was right: a stolen token could only read.
+    opt_dsybx4vf: >-
+      He has the right: all gardeners may change the plan. Only his token is too small. Without that
+      right, this would be the answer.
+    opt_q82dtvff: >-
+      Then nobody checks the scope any more, and this key would change the plan for everyone who asks.
+  explanation_summary: >-
+    A 403 says that the token is good and its rights are too few. If this person may do it, the app asks
+    for a token with more scope. If he has no right to do it, the app stops.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-authorization"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/security-best-practices"
+      scope_constraint: standard

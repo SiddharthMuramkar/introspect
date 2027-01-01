@@ -1,0 +1,62 @@
+asset_id: ccarp_connection_quiz_3
+lesson_id: ccarp-pick-the-connection
+widget_kind: concept_check
+title: "Quiz 3: One second at the gate"
+check_id: chk_ccarp_connection_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_hard_limit_decides
+task_statement_ids:
+  - ccarp-connection-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/advanced-tool-use"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask for the limit that can't be broken, then count how often Claude has to run in each answer.
+  Ask also what there is to decide in this check, and when the last ticket is sold. Don't name the
+  answer first.
+prompt_markdown: >-
+  At a swimming pool, visitors hold their ticket in front of a gate. For each visitor, the same
+  thing happens: the ticket system says yes or no, and the gate opens or stays closed. Tickets are
+  on sale all day, also on the phone. The gate has to react within one second. The ticket system
+  answers in 0.2 seconds, and one run of Claude takes about 1.5 seconds. The company behind the
+  pool has 2,000 employees and uses Claude in many places. How should the gate check a ticket?
+options:
+  - option_id: opt_s8b3f6kw
+    label: "The gate's code checks most tickets, and Claude checks the unclear ones"
+  - option_id: opt_p2m9v4td
+    label: "Claude checks each ticket through the company's shared MCP server"
+  - option_id: opt_y7g5x3nc
+    label: "The gate's code asks the ticket system and waits for each answer"
+  - option_id: opt_h4r8q2jz
+    label: "The gate's code looks each ticket up in a list from the morning"
+server_only:
+  correct_option_ids:
+    - opt_y7g5x3nc
+  per_option_rationales:
+    opt_s8b3f6kw: >-
+      This helps when some cases need judgment. But the ticket system says a clear yes or no to
+      each ticket. And a visitor who has to wait for Claude waits longer than one second.
+    opt_p2m9v4td: >-
+      Claude has to run before it can ask for a tool, and again after it. One run alone is over
+      the limit of one second. A big company is no reason for a server when one gate needs the
+      answer.
+    opt_y7g5x3nc: >-
+      The wait is 0.2 seconds, so the gate reacts in time. The check is the same for each visitor,
+      and there's nothing for Claude to decide.
+    opt_h4r8q2jz: >-
+      This is the fastest way, but a ticket that somebody bought an hour ago isn't on the list.
+      The gate stays closed for a visitor who has paid.
+  explanation_summary: >-
+    The hard limit is one second, and one run of Claude takes longer. A step that is always the
+    same belongs in code. The number of employees decides nothing here.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/advanced-tool-use"
+      scope_constraint: standard

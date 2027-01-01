@@ -438,6 +438,113 @@ entries:
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  - id: ccarp-word-agent-to-agent-handoff
+    word: "agent-to-agent handoff"
+    plain_sentence: "One agent gives a whole job to another agent."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_1_result_or_whole_job
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration
+
+  - id: ccarp-word-authentication
+    word: "authentication"
+    plain_sentence: "Proving who is calling."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_1_follow_one_request
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
+
+  - id: ccarp-word-authorization
+    word: "authorization"
+    plain_sentence: "What that caller may do."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_1_follow_one_request
+    step_number: 1
+    doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+
+  - id: ccarp-word-cli
+    word: "CLI"
+    plain_sentence: "A command line program, such as git or gh."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_2_pick_the_way_in
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
+
+  - id: ccarp-word-credential-exposure
+    word: "credential exposure"
+    plain_sentence: "Someone who shouldn't can read a key."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_2_hide_the_key
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+
+  - id: ccarp-word-deferred-tool-loading
+    word: "deferred tool loading"
+    plain_sentence: "Loading a tool's description only when needed: this saves context space, but Claude can still use the tool."
+    lesson_id: ccarp-trim-an-agents-tools
+    lesson_title: "Take away the tools a job doesn't need"
+    beat_id: beat_2_test_each_tool
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
+
+  - id: ccarp-word-direct-api-call
+    word: "direct API call"
+    plain_sentence: "Your own code calls the other system."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_2_pick_the_way_in
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
+
+  - id: ccarp-word-minimal-footprint
+    word: "minimal footprint"
+    plain_sentence: "An agent takes up no more context space and access than its job needs."
+    lesson_id: ccarp-trim-an-agents-tools
+    lesson_title: "Take away the tools a job doesn't need"
+    beat_id: beat_2_test_each_tool
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  - id: ccarp-word-privilege-escalation
+    word: "privilege escalation"
+    plain_sentence: "Getting more rights than you were given."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_3_person_not_message
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+
+  - id: ccarp-word-stateless
+    word: "stateless"
+    plain_sentence: "Nothing is remembered between two calls."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_3_where_state_lives
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic
+
+  - id: ccarp-word-token-passthrough
+    word: "token passthrough"
+    plain_sentence: "Sending a token on to a service it wasn't made for."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_4_token_for_your_server
+    step_number: 4
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+
+  - id: ccarp-word-tool-search
+    word: "tool search"
+    plain_sentence: "Letting Claude search for a tool on demand instead of loading dozens of descriptions up front."
+    lesson_id: ccarp-trim-an-agents-tools
+    lesson_title: "Take away the tools a job doesn't need"
+    beat_id: beat_3_what_fills_context
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)

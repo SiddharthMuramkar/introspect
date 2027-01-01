@@ -1,0 +1,59 @@
+asset_id: ccarp_trim_quiz_3_twin
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "Twin 3: Other guests' addresses"
+check_id: chk_ccarp_trim_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_key_behind_the_list
+twin_of_asset_id: ccarp_trim_quiz_3
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+tutor_notes: >-
+  The account can only read already, so the tea shop's answer changes nothing here. The harm is in
+  the reading. Ask what comes back from one call in each answer, and who chooses the guest or the
+  booking. Don't name the answer first.
+prompt_markdown: >-
+  A caravan park's agent tells guests how long their place is booked. It has one tool,
+  `run_query`, which sends a database query from Claude to the guest database. The tool signs in
+  with an account that can read all tables and change nothing. Each record holds a guest's home
+  address and dates. In a test, a guest's message made Claude ask for other guests' records and
+  show their addresses. Which change makes sure that no message can bring out an address again?
+options:
+  - option_id: opt_c8y3h7t6
+    label: "Let `run_query` sign in with an account that can't change or delete a guest"
+  - option_id: opt_p4k9s2v7
+    label: "Let `run_query` take its key from a safe place that Claude can't open"
+  - option_id: opt_b2x6q5n4
+    label: "Replace `run_query` with a tool that returns the record of one guest"
+  - option_id: opt_w6d8j3m9
+    label: "Replace `run_query` with a tool that returns the dates of any booking"
+server_only:
+  correct_option_ids:
+    - opt_w6d8j3m9
+  per_option_rationales:
+    opt_c8y3h7t6: >-
+      The account can't do that today either. Nothing was changed in the test: the harm came from
+      reading.
+    opt_p4k9s2v7: >-
+      Nobody saw the key in the test. The tool would still sign in with an account that can read
+      each address.
+    opt_b2x6q5n4: >-
+      That's one address at a time and not all of them. But Claude fills in which guest it wants,
+      so a message can still lead it to another guest's record.
+    opt_w6d8j3m9: >-
+      The new tool returns dates and nothing else, whichever booking Claude asks for. So no
+      message can bring out an address. Your code decides which data leaves the database.
+  explanation_summary: >-
+    A tool that only reads can still do harm. Limit the key, and limit also which data the tool
+    gives back.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
+      scope_constraint: standard
