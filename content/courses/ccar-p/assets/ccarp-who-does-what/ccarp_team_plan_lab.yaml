@@ -1,0 +1,115 @@
+asset_id: ccarp_team_plan_lab
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: what_if_lab
+title: "A travel firm's plan for group trips"
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/agent-teams"
+    scope_constraint: standard
+tutor_notes: >
+  The faults come in this order: two workers change one booking, then A. Else no limits, then B. Else
+  reports without sources, then C. Else D. The weather worker never changes the answer. Don't tell the
+  Learner this order, and don't name the sentence or the fact to switch in the current round. Ask
+  what happens first in a real run and who is harmed. If the Learner argues for the limits first: a
+  high bill is bad, but a limit doesn't bring back an overwritten booking. Two cases that the sentences
+  only touch: a brief that leaves out a guest's needs, and a worker that starts before its input exists.
+lab:
+  form: change_a_fact
+  first_task: "The firm can repair one thing first. A is the best answer now. Click the sentence that decides this."
+  sentences:
+    - id: trip_job
+      text: "A travel firm's orchestrator starts workers to plan group trips, with real bookings."
+      reply: "That's the job. Each brief has to name what the group needs: a worker that doesn't know about a wheelchair may pick a hotel with stairs. But this sentence doesn't tell you what to repair first."
+    - id: same_booking
+      text: "The room worker and the meal worker both change the same hotel booking."
+      other: "The room worker changes the hotel booking, and the meal worker only reads it."
+      decides: true
+      reply: "Both workers open the booking, and both save it. The second one overwrites the first one, and the rooms are gone. Each worker has its own context window, but there is only one booking. So the task boundary is in the wrong place."
+    - id: no_limits
+      text: "Nothing limits how many workers start, or how many rounds they run."
+      other: "At most 6 workers start, and each one stops after 15 rounds."
+      reply: "That can get expensive. But a limit doesn't bring back what a worker has already overwritten in a real booking."
+    - id: free_text
+      text: "Each worker hands back a few sentences, without sources."
+      other: "Each worker fills in the same form: result, source, warnings and open questions."
+      reply: "The orchestrator can't check such a report. But the reports come at the end, and by then a real booking can already be wrong."
+    - id: weather_worker
+      text: "Nobody looks up the weather for the trip."
+      other: "One more worker looks up the weather. It only reads, and it needs nothing from the others."
+      reply: "That's a small gap, and it's easy to fill later. No guest loses a room because of it."
+  answers:
+    - id: change_split
+      text: "Change how the work is split"
+      fits: "Two workers change the same booking."
+    - id: set_limits
+      text: "Set limits for the run"
+      fits: "Each booking has one owner, but nothing ends a run that grows or repeats."
+    - id: change_reports
+      text: "Change what each worker hands back"
+      fits: "Each booking has one owner, and each run ends. But nobody can check the reports."
+    - id: keep_plan
+      text: "Keep the plan as it is"
+      fits: "Each booking has one owner, each run ends, and the orchestrator can check the reports."
+  results:
+    - when: { same_booking: start, no_limits: start, free_text: start }
+      best: change_split
+      why: "In the very first run, two workers can overwrite each other, and a real guest has no room. That comes before a high bill and before a report that nobody can check."
+    - when: { same_booking: start, no_limits: start, free_text: other }
+      best: change_split
+      why: "The forms are easy to check. But they describe a booking that another worker may have changed a minute later, and no limit prevents that."
+    - when: { same_booking: start, no_limits: other, free_text: start }
+      best: change_split
+      why: "The run ends in time, but it can end with a damaged booking. A better report would only describe the damage."
+    - when: { same_booking: start, no_limits: other, free_text: other }
+      best: change_split
+      why: "The limits and the reports are in order. But both workers use the same booking system with the same login, and their separate context windows don't protect anything there."
+    - when: { same_booking: other, no_limits: start, free_text: start }
+      best: set_limits
+      why: "Nobody overwrites a booking. But a worker that searches for something that doesn't exist can go on all night. The firm pays for it, and the reports never come together."
+    - when: { same_booking: other, no_limits: start, free_text: other }
+      best: set_limits
+      why: "Good forms only help if the run gets to its end. Here, nothing ends a run that grows or repeats."
+    - when: { same_booking: other, no_limits: other, free_text: start }
+      best: change_reports
+      why: "The run ends, and the bookings are safe. Then a worker writes, \"The castle is open on Monday.\" It found that in an old blog, but it doesn't say so, and the mistake goes straight into the plan."
+    - when: { same_booking: other, no_limits: other, free_text: other }
+      best: keep_plan
+      why: "Each booking has one owner, each run ends, and each result comes with its source and its warnings, not as a pile of web pages. More changes would only add cost."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: set_limits
+      replies:
+        same_booking: "One worker changes the booking, so nobody overwrites it. The next danger is a run without an end. B is the best answer."
+        no_limits: "Now each run ends. But before that, two workers can overwrite each other in a real booking. A stays the best answer."
+        free_text: "Now the orchestrator can check the reports. But two workers still change one booking. A stays the best answer."
+        weather_worker: "One more worker doesn't protect the hotel booking. A stays the best answer."
+    - type: trick
+      task: "The firm adds a weather worker. Read its sentence in the plan. Which answer is best now?"
+      switches: weather_worker
+      reply: "The new worker has its own job and changes nothing. If it needed the travel dates from another worker, it would have to wait for them. But it needs nothing, so the split is fine. The run still has no end, and B stays the best answer."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: change_reports
+      replies:
+        same_booking: "Now two workers change one booking again. A becomes the best answer."
+        no_limits: "Now each run ends, and one weak place is left: the orchestrator gets sentences that it can't check. C is the best answer."
+        free_text: "Good forms don't end a run that goes on and on. B stays the best answer."
+        weather_worker: "With or without the weather, nothing ends the run. B stays the best answer."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: keep_plan
+      replies:
+        same_booking: "Now two workers change one booking again. A becomes the best answer."
+        no_limits: "Now nothing ends the run again. B becomes the best answer."
+        free_text: "Now each result comes with its source, its warnings and its open questions. If two reports disagree, the orchestrator can check both sources instead of just picking one. D is the best answer."
+        weather_worker: "Without the weather worker, the other reports still have no sources. C stays the best answer."
+  free_task: "Now switch any fact you like."

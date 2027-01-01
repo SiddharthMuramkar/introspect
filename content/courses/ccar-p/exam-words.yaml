@@ -40,14 +40,14 @@ entries:
     step_number: 4
     doc_url: https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop
 
-  #check-a-team-of-agents# - id: ccarp-word-error-recovery
-  #check-a-team-of-agents#   word: "error recovery"
-  #check-a-team-of-agents#   plain_sentence: "Going on after a failure without losing or repeating work."
-  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
-  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
-  #check-a-team-of-agents#   beat_id: beat_4_replace_silent_worker
-  #check-a-team-of-agents#   step_number: 4
-  #check-a-team-of-agents#   doc_url: https://www.anthropic.com/research/multi-agent-research-system
+  - id: ccarp-word-error-recovery
+    word: "error recovery"
+    plain_sentence: "Going on after a failure without losing or repeating work."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_4_replace_silent_worker
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system
 
   - id: ccarp-word-governance
     word: "governance"
@@ -58,23 +58,23 @@ entries:
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
 
-  #check-a-team-of-agents# - id: ccarp-word-observability
-  #check-a-team-of-agents#   word: "observability"
-  #check-a-team-of-agents#   plain_sentence: "Being able to see afterwards what each part did."
-  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
-  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
-  #check-a-team-of-agents#   beat_id: beat_3_what_the_record_tells
-  #check-a-team-of-agents#   step_number: 3
-  #check-a-team-of-agents#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+  - id: ccarp-word-observability
+    word: "observability"
+    plain_sentence: "Being able to see afterwards what each part did."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_3_what_the_record_tells
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
 
-  #check-a-team-of-agents# - id: ccarp-word-orchestrator
-  #check-a-team-of-agents#   word: "orchestrator"
-  #check-a-team-of-agents#   plain_sentence: "The part that hands out the work and puts the results together."
-  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
-  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
-  #check-a-team-of-agents#   beat_id: beat_1_read_the_plan
-  #check-a-team-of-agents#   step_number: 1
-  #check-a-team-of-agents#   doc_url: https://www.anthropic.com/research/building-effective-agents
+  - id: ccarp-word-orchestrator
+    word: "orchestrator"
+    plain_sentence: "The part that hands out the work and puts the results together."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_1_read_the_plan
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-effective-agents
 
   - id: ccarp-word-reversibility
     word: "reversibility"
@@ -103,14 +103,14 @@ entries:
     step_number: 2
     doc_url: https://www.anthropic.com/legal/aup
 
-  #check-a-team-of-agents# - id: ccarp-word-task-boundary
-  #check-a-team-of-agents#   word: "task boundary"
-  #check-a-team-of-agents#   plain_sentence: "Where one worker's job ends and the next one begins."
-  #check-a-team-of-agents#   lesson_id: ccarp-check-a-team-of-agents
-  #check-a-team-of-agents#   lesson_title: "Find the weak spot in a team of agents"
-  #check-a-team-of-agents#   beat_id: beat_1_read_the_plan
-  #check-a-team-of-agents#   step_number: 1
-  #check-a-team-of-agents#   doc_url: https://www.anthropic.com/research/multi-agent-research-system
+  - id: ccarp-word-task-boundary
+    word: "task boundary"
+    plain_sentence: "Where one worker's job ends and the next one begins."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_1_read_the_plan
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system
   # END Topic 1: ccarp-who-does-what
 
   # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
