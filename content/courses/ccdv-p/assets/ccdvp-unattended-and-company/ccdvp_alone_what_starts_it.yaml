@@ -32,9 +32,9 @@ options:
   - option_id: opt_h4t8n2w6
     label: "A loop on Tom's laptop: once a minute, Claude looks for a failed deployment"
   - option_id: opt_r9c3k7y5
-    label: "A schedule in the cloud: once an hour, a task looks for a failed deployment"
+    label: "A schedule in the cloud: every hour, a task looks for a failed deployment"
   - option_id: opt_m6v2x8d4
-    label: "A request from the deploy script: when it fails, it starts a task in the cloud"
+    label: "A request from the deploy script: if it fails, a task starts in the cloud"
   - option_id: opt_b7j5q3z9
     label: "A goal on the office server: Claude works until the last deployment is fine"
 server_only:

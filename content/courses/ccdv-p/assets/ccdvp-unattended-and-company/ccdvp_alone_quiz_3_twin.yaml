@@ -1,7 +1,7 @@
 asset_id: ccdvp_alone_quiz_3_twin
 lesson_id: ccdvp-leave-a-run-alone
 widget_kind: concept_check
-title: "Twin 3: The bus company's empty page"
+title: "Twin 3: The bus company's old page"
 check_id: chk_ccdvp_alone_quiz_3_twin
 check_kind: single_choice
 covers_beat_id: beat_4_who_gets_called
@@ -16,38 +16,40 @@ source_refs:
     ref_value: "claude-code/headless"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact has changed: the run started, there was no API error, and Claude ended its
-  turn normally. So Stop runs, and the exit code is 0. StopFailure and the check for the start
-  stay quiet.
+  The deciding fact has changed: an API error ended the turn, so Claude Code runs StopFailure and
+  not Stop. The job runner hides the exit code, so the start script sees only 0.
 prompt_markdown: >-
-  Every night at one, `claude -p` writes a bus company's page with tomorrow's roadworks. Last
-  night, the run started on time. There was no error, and Claude ended with the words "I'm
-  finished." But it never wrote the page. Which addition would have reported this night?
+  Every night at one, a job runner starts `claude -p`, which writes a bus company's page with
+  tomorrow's roadworks. Last night, the run started on time. After four turns, an API error ended
+  it. The job runner always gives the exit code 0 to the team's scripts, and nobody can change
+  that. Which addition would have reported this night?
 options:
   - option_id: opt_k4t9w6c3
-    label: "A `StopFailure` hook that writes in the chat when a run breaks off"
-  - option_id: opt_n7h2x5v8
-    label: "A job on another server that writes in the chat when no run has started"
-  - option_id: opt_d3r6m9j5
-    label: "A line in the start script that writes in the chat when the exit code isn't 0"
+    label: "A `StopFailure` hook that sends the error text"
   - option_id: opt_q8b4y2z7
-    label: "A second `Stop` hook that writes in the chat when the page is missing"
+    label: "A `Stop` hook that looks for the new page"
+  - option_id: opt_d3r6m9j5
+    label: "A start script that checks the run's exit code"
+  - option_id: opt_n7h2x5v8
+    label: "A job elsewhere that checks if the run started"
 server_only:
   correct_option_ids:
-    - opt_q8b4y2z7
+    - opt_k4t9w6c3
   per_option_rationales:
     opt_k4t9w6c3: >
-      Nothing broke off. Claude Code runs this hook after an API error, and there was none.
+      After an API error, Claude Code runs this hook and not `Stop`. It can't repair the run,
+      but it can send a message.
+    opt_q8b4y2z7: >
+      After an API error, Claude Code doesn't run the `Stop` hooks. So nobody looks for the
+      page.
+    opt_d3r6m9j5: >
+      Often, this is a good idea: after an API error, the code isn't 0. But this job runner
+      hides the code, so the script sees 0.
     opt_n7h2x5v8: >
       The run started on time, so this job has nothing to report.
-    opt_d3r6m9j5: >
-      The run ended without an error, so the exit code is 0. It says nothing about the page.
-    opt_q8b4y2z7: >
-      Claude ended its turn normally, so the `Stop` hooks run. This one looks for the page and
-      doesn't find it.
   explanation_summary: >
-    A `Stop` hook runs when Claude ends its turn normally. If it looks at the result and not at
-    Claude's words, it notices work that is missing.
+    Each ending leaves another sign. After an API error, `StopFailure` runs. After a normal end,
+    `Stop` runs. Without a start, neither runs.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "claude-code/hooks#stop"

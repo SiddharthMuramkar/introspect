@@ -89,9 +89,9 @@ stages:
         risk_level: low
         next_stage_id: stage_nobody_answers
       - choice_id: exit_code
-        label: "The exit code: the phone rings when `claude -p` ends with another code than 0"
+        label: "The exit code: the phone rings when `claude -p` ends with a code other than 0"
         consequence_markdown: >
-          Tonight, the phone rings, because an API error gives another code than 0. So does the turn limit. But on
+          Tonight, the phone rings, because an API error gives a code other than 0. So does the turn limit. But on
           the night when the container doesn't start, there is no exit code and no call. And once, the code is 0
           although the work of a background helper is missing.
         tradeoff_note: "Exit code 0 says that the run ended without an error. It doesn't say that the shop works."

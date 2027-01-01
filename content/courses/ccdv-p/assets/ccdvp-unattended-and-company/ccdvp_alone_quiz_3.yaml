@@ -1,7 +1,7 @@
 asset_id: ccdvp_alone_quiz_3
 lesson_id: ccdvp-leave-a-run-alone
 widget_kind: concept_check
-title: "Quiz 3: Two quiet nights at a weather station"
+title: "Quiz 3: Two bad nights at a weather station"
 check_id: chk_ccdvp_alone_quiz_3
 check_kind: multi_select
 pick_count: 2
@@ -17,43 +17,43 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Two nights, two kinds of ending. On Monday, no run started, so nothing inside a run could report
-  it. On Tuesday, an API error ended the turn, and then Claude Code runs StopFailure, not Stop.
-  Ask for each addition on which of the two nights it would have run at all.
+  it. On Tuesday, Claude ended its turn normally, so the exit code is 0 and there is no API error.
+  Ask for each addition on which of the two nights it would have run at all, and what it would
+  have seen.
 prompt_markdown: >-
   Every night at two, a server of a weather station starts `claude -p`, which writes the page with
-  tomorrow's weather. A `Stop` hook then writes "Finished" in the team's chat. On Monday, the
-  server was down at two, and no run started. On Tuesday, an API error ended the run after four
-  turns. Both times, the chat stayed empty, and nobody noticed. Which two additions would have
-  reported one of these nights each?
+  tomorrow's weather. On Monday, the server was down at two, so there was no run. On Tuesday, the
+  run ended without an error. Claude wrote, "I'm finished," but there was no new page. Nobody
+  heard about either night. Which two additions would have reported one of these nights each?
 options:
-  - option_id: opt_m8w3k5r2
-    label: "A second `Stop` hook that writes in the chat when the page is missing"
   - option_id: opt_h6x9c2t4
-    label: "A `StopFailure` hook that writes in the chat when a run breaks off"
+    label: "A `StopFailure` hook that sends the error text"
+  - option_id: opt_m8w3k5r2
+    label: "A `Stop` hook that looks for the new page"
   - option_id: opt_p2v7n4d9
-    label: "A higher turn limit that gives the run more time after an error"
+    label: "A start script that checks the run's exit code"
   - option_id: opt_y5j3b8q6
-    label: "A job on another server that writes in the chat when no run has started"
+    label: "A job elsewhere that checks if the run started"
 server_only:
   correct_option_ids:
-    - opt_h6x9c2t4
+    - opt_m8w3k5r2
     - opt_y5j3b8q6
   per_option_rationales:
-    opt_m8w3k5r2: >
-      No `Stop` hook ran on either night. On Monday there was no run, and after an API error,
-      Claude Code runs `StopFailure` and not `Stop`.
     opt_h6x9c2t4: >
-      Claude Code runs this hook when an API error ends a turn. It would have reported
-      Tuesday.
+      Claude Code runs this hook after an API error. On Monday there was no run, and on
+      Tuesday there was no error.
+    opt_m8w3k5r2: >
+      On Tuesday, Claude ended its turn normally, so this hook runs. It looks for the page and
+      doesn't find it.
     opt_p2v7n4d9: >
-      The limit didn't end either run. On Monday there was no run, and on Tuesday it was an
-      API error after four turns.
+      On Monday, this script didn't run either, because the server was down. On Tuesday, the
+      exit code was 0.
     opt_y5j3b8q6: >
       It doesn't need the server that was down. At ten past two, it would have reported
       Monday.
   explanation_summary: >
-    Go through the endings one by one. After an API error, `StopFailure` runs. When no run has
-    started, only something outside it can tell you.
+    Go through the endings one by one. A run that never started can only be noticed from
+    outside. And a run without an error can still have done nothing, so look at the result.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "claude-code/hooks#stop"

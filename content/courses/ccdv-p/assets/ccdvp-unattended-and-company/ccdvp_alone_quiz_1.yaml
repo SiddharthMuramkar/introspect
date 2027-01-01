@@ -19,34 +19,34 @@ tutor_notes: >
   starts at most once an hour. A goal that is met ends, and nothing starts it again for the next
   pull request. Ask how long a new pull request waits in each plan, on a Sunday evening.
 prompt_markdown: >-
-  A climbing hall's three developers write code when they have time, often on Sunday evening. Each
-  new pull request should get a first comment from Claude within ten minutes. By then, everybody
-  has closed their laptop. Which plan fits?
+  A climbing hall's three developers write code when they have time, often late on Sunday. They
+  open a pull request and close their laptops. Claude should write a first comment within ten
+  minutes. What should do this work?
 options:
   - option_id: opt_c7w2m9k4
-    label: "A task in the cloud that looks for new pull requests once an hour"
-  - option_id: opt_n3x8r5t6
-    label: "A task in the cloud that GitHub starts for each new pull request"
+    label: "A task in the cloud that starts once an hour"
   - option_id: opt_y6d4h2v8
-    label: "A session on Jana's laptop that looks for new pull requests every minute"
+    label: "A session on a laptop that looks every two minutes"
+  - option_id: opt_n3x8r5t6
+    label: "A task in the cloud that starts on a GitHub event"
   - option_id: opt_k9p5z3b7
-    label: "A session on the office server with the goal that no pull request lacks a comment"
+    label: "A session on a laptop that works until a goal is met"
 server_only:
   correct_option_ids:
     - opt_n3x8r5t6
   per_option_rationales:
     opt_c7w2m9k4: >
-      A pull request that is opened at 8:05 p.m. may wait until 9:00. A cloud task can't run
-      on a schedule more often than once an hour.
-    opt_n3x8r5t6: >
-      The new pull request is the event, and it starts the run within minutes. No laptop has
-      to be open.
+      A pull request that is opened at 8:05 p.m. may wait until 9:00. And a cloud task can't
+      run on a schedule more often than once an hour.
     opt_y6d4h2v8: >
-      Every minute is fast enough, but the session needs her laptop. When she closes it,
+      Every two minutes is fast enough, but the session needs the laptop. When it's closed,
       nobody looks.
+    opt_n3x8r5t6: >
+      The new pull request is the event. It starts the run within minutes, and no laptop has
+      to be open.
     opt_k9p5z3b7: >
-      On Sunday at noon, each pull request has a comment. So the goal is met, and the session
-      ends. Nothing starts it again in the evening.
+      It needs the laptop, too. And when each pull request has a comment, the goal is met.
+      Nothing starts the session again for the next one.
   explanation_summary: >
     If something must be answered fast, let the event start the run. And choose a place that is
     awake when the event comes.

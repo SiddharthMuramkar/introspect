@@ -16,44 +16,43 @@ source_refs:
     ref_value: "claude-code/hooks"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact has changed: here, a script in a Stop hook judges. A script can count files
-  itself, so the answer that was impossible with `/goal` is right.
+  The deciding fact has changed: here, the proof is in the conversation, and the judge says no for
+  a good reason. One recipe can't be finished, so only a limit ends the run. Reaching the limit
+  isn't reaching the goal.
 prompt_markdown: >-
-  A bakery's night run should turn 60 old recipes into web pages. The team doesn't use `/goal`.
-  When Claude wants to finish, a `Stop` hook starts the team's own script, which looks for the
-  word "done" in Claude's last message. In the morning, 9 pages are missing. Which change helps
-  most?
+  A bakery's night run should turn 60 recipes into web pages. The goal says that 60 pages are
+  ready, and that Claude shows their number after each turn. At 7 a.m., the run is in turn 310,
+  and the number is 59. The last recipe is a photo that nobody can read. What should the team add
+  to the goal?
 options:
   - option_id: opt_r6m2x9w5
-    label: "The script counts the new pages in the folder before it lets Claude finish"
+    label: "The second model counts the new pages itself"
   - option_id: opt_v4k8d3n7
-    label: "Claude lists the pages and counts them before it writes the word 'done'"
+    label: "Claude may take up to 60 turns for all of its work"
   - option_id: opt_b9c5t7h2
-    label: "Claude reads each page a second time before it writes the word 'done'"
+    label: "Claude changes none of the old recipe files"
   - option_id: opt_z3q7j4y6
-    label: "The script looks for the sentence 'All 60 pages are done' and not for one word"
+    label: "Claude shows the number of old recipes, too"
 server_only:
   correct_option_ids:
-    - opt_r6m2x9w5
+    - opt_v4k8d3n7
   per_option_rationales:
     opt_r6m2x9w5: >
-      A script can open the folder itself. With 51 pages, it sends Claude back to work,
-      whatever Claude has written.
+      It can't open the folder. And the number that it reads is right: 59 pages are ready.
     opt_v4k8d3n7: >
-      The list is then in the conversation, but the script only looks for 'done'. It finds the
-      word and lets Claude finish.
+      The last page can't be made tonight, so the run has no end of its own. The limit ends
+      it, and the team sees that one page is open.
     opt_b9c5t7h2: >
-      This may find mistakes in the 51 pages. Nobody notices the 9 that are missing, because
-      the script only looks for the word.
+      This protects the old files, and that's often a good idea. But the run would still be in
+      turn 310.
     opt_z3q7j4y6: >
-      A longer sentence is still only a sentence. Claude can write it with 51 pages in the
-      folder.
+      Then the second model reads two numbers, 60 and 59, and says no again. The run goes on.
   explanation_summary: >
-    A script can look at the files itself, so let it check the result and not Claude's words
-    about it. The second model of `/goal` can't do that.
+    A finish line that can be proved isn't always a finish line that can be reached. So each run
+    that nobody watches needs a limit, too.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "claude-code/hooks#stop"
+      ref_value: "claude-code/goal#write-an-effective-condition"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "claude-code/goal#how-evaluation-works"
