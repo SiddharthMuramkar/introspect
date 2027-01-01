@@ -1,0 +1,58 @@
+asset_id: ccarp_bias_quiz_2
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: concept_check
+title: "Quiz 2: Late Parcels in the Villages"
+check_id: chk_ccarp_bias_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_source_of_the_gap
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The gap closed when one line left the prompt, and the past complaints stayed the same. Let the
+  Learner ask what changed between the two tests, and what didn't.
+prompt_markdown: >-
+  A parcel service lets Claude decide which complaints get an answer within an hour. In a test,
+  village customers get this quick answer less often than city customers with the same problem. The
+  test has 400 complaints from each group, and two people agree with its list of right answers.
+  Claude also gets 100 past complaints as examples, and only 3 of them come from villages. Then the
+  team takes the line "Complaints from busy areas come first" out of the prompt. In the same test,
+  the gap closes. But the team still needs a rule about what comes first. Which step repairs the
+  source of the gap?
+options:
+  - option_id: opt_v9d3n7kx
+    label: "Add past complaints from villages to the examples, with the right marks"
+  - option_id: opt_j4w6t2qc
+    label: "Let two new people correct the list of right answers for villages"
+  - option_id: opt_s8b5f9rm
+    label: "Write a line about the harm of the delay, in place of the old one about the area"
+  - option_id: opt_x2g7y4hp
+    label: "Check 400 more complaints from each group with the same test, and then compare the groups again"
+server_only:
+  correct_option_ids:
+    - opt_s8b5f9rm
+  per_option_rationales:
+    opt_v9d3n7kx: "Too few examples can make a gap. But the examples stayed the same when this gap closed, so they don't make it. More of them may still be useful, but they don't repair its source."
+    opt_j4w6t2qc: "Two people already checked the list and agree with it. Nothing here says that the test is wrong."
+    opt_s8b5f9rm: "The old line made the gap, because it looked at the area and not at the problem. A line about the harm gives the same problem the same place, wherever it happens."
+    opt_x2g7y4hp: "400 complaints from each group are enough to see the gap, and the team already saw it close. More complaints would only measure the same thing again."
+  explanation_summary: >-
+    One thing changed between the two tests: the line in the prompt. The gap closed, so the line is
+    the source. This is prompt-framing bias. Write the rule about what matters for the decision, and
+    leave the group out of it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard

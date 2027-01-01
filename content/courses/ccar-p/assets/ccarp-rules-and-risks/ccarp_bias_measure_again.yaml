@@ -1,0 +1,68 @@
+asset_id: ccarp_bias_measure_again
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: concept_check
+title: "Quick check: Four Repairs for One Gap"
+check_id: chk_ccarp_bias_measure_again
+check_kind: single_choice
+covers_beat_id: beat_4_measure_both_again
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/evaluating-ai-systems"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. All four option texts are true. Repair 1 marks every message, so the gap is 0 and
+  the staff can't keep up. Repair 2 has the best realistic total and leaves the gap. Repair 4 closes
+  the gap by making the first group worse. Repair 3 keeps a gap of 2 points, which can be chance
+  with 300 messages in each group. Let the Learner compare each row with the row "None" before you
+  explain. Don't say that a gap of 0 can be bad.
+prompt_markdown: >-
+  The bus company tries four repairs, one at a time. The table shows the share of urgent messages
+  that the app misses after each one. The test has 300 messages from each group. "All riders" counts
+  the groups as in real life, 95 to 5. "Calls a day" is how often the app marks `call today`, and the
+  staff can phone 80 riders a day. The company wants the app to work equally well for both groups.
+  Which repair should it keep?
+code_language: markdown
+code_snippet: |
+  | Repair | First language | Second language | All riders | Calls a day |
+  | ------ | -------------- | --------------- | ---------- | ----------- |
+  | None   | 4%             | 16%             | 4.6%       | 60          |
+  | 1      | 0%             | 0%              | 0%         | 900         |
+  | 2      | 1%             | 15%             | 1.7%       | 62          |
+  | 3      | 4%             | 6%              | 4.1%       | 66          |
+  | 4      | 16%            | 16%             | 16%        | 45          |
+options:
+  - option_id: opt_m8d3x5wk
+    label: "Repair 1, since no urgent message is missed and the two groups are equal"
+  - option_id: opt_t2v7h9cq
+    label: "Repair 2, since it misses the fewest riders with a number of calls that the staff can do"
+  - option_id: opt_b6n4j8rf
+    label: "Repair 3, since the gap is small and the staff can phone all of the marked riders"
+  - option_id: opt_k9g5z3yp
+    label: "Repair 4, since the two groups are equal and the staff has the least work"
+server_only:
+  correct_option_ids:
+    - opt_b6n4j8rf
+  per_option_rationales:
+    opt_m8d3x5wk: "The gap is 0 because the app marks each message `call today`. The staff can phone 80 of 900 riders, and nobody knows which of them are urgent."
+    opt_t2v7h9cq: "The total looks best, because first-language riders send most of the messages. But second-language riders gained almost nothing: 15% and not 16%. The gap is even bigger than before."
+    opt_b6n4j8rf: "Second-language riders are missed much less, 6% and not 16%. Nobody else pays for it, and 66 calls a day are possible. With 300 messages from each group, a gap of 2 points can be chance. So keep measuring."
+    opt_k9g5z3yp: "The gap is 0 because the app got worse for the first group, from 4% to 16%. The second group gained nothing at all."
+  explanation_summary: >
+    A gap can also close because everybody is treated badly. So look at each group before and after
+    the repair, and at the work that the app leaves for people. The best repair helps the group that
+    was worse off, takes nothing from the other one, and keeps the app useful.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/evaluating-ai-systems"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/ticket-routing"
+      scope_constraint: standard

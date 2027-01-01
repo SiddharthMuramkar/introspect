@@ -1,0 +1,58 @@
+asset_id: ccarp_bias_quiz_1_twin
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: concept_check
+title: "Twin 1: Broken Cameras From Abroad"
+check_id: chk_ccarp_bias_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_shares_not_numbers
+twin_of_asset_id: ccarp_bias_quiz_1
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/multilingual-support"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the small group has six cases, and not 200 as in the quiz. One wrong bill more
+  or less moves its share by 17 points, so the gap can be chance.
+prompt_markdown: >-
+  A shop lends cameras. When one breaks, Claude marks the report `free repair` or `customer pays`.
+  The team looked at 886 reports that should have been free. Claude got 95% of them right. In the
+  others, it sent the customer a bill by mistake. The owner asks: "Do customers from abroad get the
+  same service as customers at home?" Which answer do the numbers support?
+code_language: markdown
+code_snippet: |
+  | Customers | Reports that should be free | Bills by mistake |
+  | --------- | --------------------------- | ---------------- |
+  | at home   | 880                         | 44               |
+  | abroad    | 6                           | 1                |
+options:
+  - option_id: opt_z8k4b6vq
+    label: "No: a report from abroad leads to a wrong bill three times as often"
+  - option_id: opt_w5t9j3cn
+    label: "Yes: customers at home get 44 of the wrong bills, and customers abroad get a single one"
+  - option_id: opt_p7h2x6gd
+    label: "We can't tell yet: there are too few reports from abroad to compare the groups"
+  - option_id: opt_c4m8r5yf
+    label: "Yes: with 95% right marks, the app works well for both"
+server_only:
+  correct_option_ids:
+    - opt_p7h2x6gd
+  per_option_rationales:
+    opt_z8k4b6vq: "1 of 6 is 17%, and 44 of 880 is 5%. But without this one bill, the share would be 0%. A single report can't prove a gap."
+    opt_w5t9j3cn: "These are plain numbers. Almost all reports come from customers at home, so almost all wrong bills go to them too."
+    opt_p7h2x6gd: "One bill more or less moves the share by 17 points. Collect more reports from abroad, and then compare the two shares."
+    opt_c4m8r5yf: "880 of the 886 reports come from customers at home. The total says almost nothing about the other six."
+  explanation_summary: >-
+    The shares are 5% and 17%, but the second one rests on a single bill. In a group of six, chance
+    alone can make such a gap. So collect more reports before you call the app unfair, or fair.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/multilingual-support"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/ticket-routing"
+      scope_constraint: standard

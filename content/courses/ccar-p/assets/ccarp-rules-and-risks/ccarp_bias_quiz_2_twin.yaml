@@ -1,0 +1,57 @@
+asset_id: ccarp_bias_quiz_2_twin
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: concept_check
+title: "Twin 2: Cold Homes and Long Letters"
+check_id: chk_ccarp_bias_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_source_of_the_gap
+twin_of_asset_id: ccarp_bias_quiz_2
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the gap stays without the line. So the line isn't the source, and the group that
+  is almost missing among the examples is the best clue left.
+prompt_markdown: >-
+  A heating company lets Claude decide which faults get a technician today. In a test, faults in
+  letters get one less often than the same faults in the web form. The test has 350 faults of
+  each kind, and two people agree with its right answers. The team takes the line "Short reports
+  come first" out of the prompt, but the gap stays. Of the 200 past faults that Claude gets as
+  examples, 4 are letters. Which step fits this gap?
+options:
+  - option_id: opt_e6r9m3td
+    label: "Write a line about the danger of the fault, in place of the old one about the length"
+  - option_id: opt_u3p8w5bk
+    label: "Add past letters to the examples, with the right marks"
+  - option_id: opt_a7c4h9zv
+    label: "Check 350 more faults of each kind with the same test, and compare again"
+  - option_id: opt_q9f6n2xg
+    label: "Let two new people correct the right answers for letters"
+server_only:
+  correct_option_ids:
+    - opt_u3p8w5bk
+  per_option_rationales:
+    opt_e6r9m3td: "This would fit if the line about short reports made the gap. But the gap stayed without it, so look for the source somewhere else."
+    opt_u3p8w5bk: "You can trust the test, and the line isn't the source. What is left is the data: only 4 of 200 examples are letters. Real letters show Claude what a fault looks like in this form."
+    opt_a7c4h9zv: "350 faults of each kind are enough to see the gap. More of them would only measure the same gap again."
+    opt_q9f6n2xg: "Two people already checked the right answers and agree with them. Nothing here says that the test is wrong."
+  explanation_summary: >-
+    The gap didn't move when the line went out, so a new line about the same thing won't close it.
+    The clue that is left is the group that is almost missing among the examples. This is data bias:
+    add real cases with the right marks, and then measure both groups again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/ticket-routing"
+      scope_constraint: standard

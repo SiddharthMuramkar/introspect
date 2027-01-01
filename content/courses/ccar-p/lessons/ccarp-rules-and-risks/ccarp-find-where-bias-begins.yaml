@@ -1,0 +1,232 @@
+lesson_id: ccarp-find-where-bias-begins
+topic_id: ccarp-rules-and-risks
+title: "Disparate results: data bias, prompt-framing bias and evaluation-design bias"
+learner_title: "Find out why one group gets worse answers"
+slug: ccarp-find-where-bias-begins
+display_order: 3
+is_lab: false
+learning_goal: >
+  Read results split by group, prove with pairs of messages that the group itself changes the
+  answer, find out if a gap comes from the data, the prompt or the test, pick the one repair that
+  acts on it, and check both groups and the use of the app again afterwards.
+summary: >
+  Covers disparate results as shares inside each group, paired messages that differ in one detail,
+  the guide's three sources of bias (data, prompt framing, evaluation design) with the clue and the
+  repair for each, and a second measurement that also checks if the app is still useful.
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/multilingual-support"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/political-even-handedness"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/evaluating-ai-systems"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_bias_shares
+  - ccarp_bias_same_message
+  - ccarp_bias_source_lab
+  - ccarp_bias_measure_again
+
+quiz_asset_ids:
+  - ccarp_bias_quiz_1
+  - ccarp_bias_quiz_2
+  - ccarp_bias_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_shares_not_numbers
+    title: "Disparate results: shares inside each group"
+    target_concept: >
+      Disparate results means that one group gets worse results than another. Split the results by
+      group, and divide the mistakes of a group by all cases of the same group. A total hides a
+      small group, a plain count makes the big group look worse, and a share of all mistakes does
+      too. A group with very few cases can't tell you anything yet.
+    exam_traps:
+      - "Reading a good overall score as proof that each group gets good results"
+      - "Comparing the number of mistakes when one group is much bigger"
+      - "Calling a gap real when one single case moves the share a lot"
+    check_goal: >
+      Learner picks the line with one share for each group, counted inside that group. All four
+      lines are true and hold shares, so don't say which share counts before they answer.
+    asset_ids:
+      - ccarp_bias_shares
+    pinned_source_refs:
+      - "platform/ticket-routing#establish-success-criteria"
+    learner:
+      title: "Compare shares, not numbers"
+      explain: |
+        A city bus company gets messages from its riders. Claude marks each one `call today` or `normal`. An urgent message needs `call today`, because then a person phones the rider on the same day.
+
+        Some riders write in their first language, others in a second one. Does the app work equally well for both groups? When one group gets worse results than another, the exam calls this **disparate results**.
+
+        To find out, take a month of urgent messages and split them by group. A big group often has more mistakes, because it sends more messages. So compare shares, not numbers.
+
+        But be careful: you can count a share in more than one way.
+      try_it: "Four people each wrote one line for the director. Compare the lines with the table. Then pick one and click **Check answer**."
+      opener: "Read each line as the director would, without the table. What would you think about the two groups?"
+      starters:
+        - "How many messages does a group need?"
+        - "Which groups should I compare?"
+        - "What if I don't know who belongs to which group?"
+
+  - beat_id: beat_2_same_message_twice
+    title: "Paired messages that differ in one detail"
+    target_concept: >
+      To see if the group itself changes the output, send the same case twice and change only the
+      detail that shows the group: a name, a stated fact about the person, or a way of writing. All
+      facts that matter stay the same. Use many such pairs and count, because Claude can answer one
+      message differently from run to run. A pair with different facts says nothing about fairness,
+      in either direction.
+    exam_traps:
+      - "Comparing two real messages that are about different problems"
+      - "Losing a fact when the message is rewritten in another way"
+      - "Changing the app because of one single pair"
+    check_goal: >
+      Learner finds the pair in which only the way of writing differs, asks for many pairs, and
+      sees that a pair with different facts proves nothing. Don't point to the missing age before
+      they choose.
+    asset_ids:
+      - ccarp_bias_same_message
+    pinned_source_refs:
+      - "anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions#abstract"
+    learner:
+      title: "Send the same message twice"
+      explain: |
+        The app misses more urgent messages from second-language riders. But is their way of writing the reason? Maybe they just write about other problems.
+
+        You can test it. Send the same message twice, and change only the detail that shows the group. This can be a name, or the way of writing. Then compare Claude's two answers.
+
+        Anthropic's researchers worked like this too. They used prompts for 70 kinds of decisions, such as who gets a loan. Then they changed the details about the person, and looked at what Claude decided.
+
+        It sounds easy. But a second difference can slip into a pair, and nobody notices it.
+      try_it: "Make the three decisions below. Each time, pick one and click **Choose**. Then read what the team learns from it."
+      opener: "Take one pair at a time and list the facts in each message. Which facts does Claude need for its mark?"
+      starters:
+        - "How do I test with names?"
+        - "Can Claude write the pairs for me?"
+        - "How many pairs are enough?"
+
+  - beat_id: beat_3_source_of_the_gap
+    title: "Data bias, prompt-framing bias and evaluation-design bias"
+    target_concept: >
+      The same gap can come from the data you give Claude (examples, past records, labels), from
+      the wording of the prompt, or from the test. Check the test first: wrong answers in it make
+      every number worthless, and too few cases make the gap chance. Then change one thing and see
+      if the gap moves. Repair only what moves it. These three names are the guide's. Claude itself
+      can also have learned a bias in its training, and clear instructions in the prompt can reduce
+      that, so never say that a prompt change helps only against a prompt problem.
+    exam_traps:
+      - "Adding data because a group is rare in it, although the gap closed after a prompt change"
+      - "Repairing the app on the word of a test whose own answers are wrong"
+      - "Reading a higher overall score as a sign that the gap got smaller"
+    check_goal: >
+      Learner finds the clue that decides in each state: wrong answers in the test, too few
+      messages, the line in the prompt, then the past messages. Don't print this order before they
+      have played the rounds.
+    asset_ids:
+      - ccarp_bias_source_lab
+    pinned_source_refs:
+      - "anthropic-research/evaluating-ai-systems#the-supposedly-simple-multiple-choice-evaluation"
+    learner:
+      title: "Find the source of the gap"
+      explain: |
+        So there is a gap between the two groups. Where does it begin? The exam names three places:
+
+        - **Data bias**: a group is missing, rare or wrongly marked in the data, such as the past messages that Claude gets as examples.
+        - **Prompt-framing bias**: the wording of the prompt works against a group.
+        - **Evaluation-design bias**: the test itself makes the gap or hides it.
+
+        From outside, all three look the same: one group gets worse results. But each place needs its own repair, and after the wrong one the gap can stay. So look for the clue that points to one place.
+
+        The bus company runs a new test, and the gap is still there.
+      try_it: "Click the sentence that decides what the team should do first. Then change one fact in each round, as the task asks."
+      opener: "Take the sentences one at a time. Which possible reason can you cross out after each one?"
+      starters:
+        - "Can the bias be in Claude itself?"
+        - "How do I find such a line in my own prompt?"
+        - "What if two reasons are true at the same time?"
+
+  - beat_id: beat_4_measure_both_again
+    title: "Measure each group and the usefulness again"
+    target_concept: >
+      After a repair, measure each group again with the same test, and check that the answers are
+      still useful. A gap of 0 can also mean that both groups are now treated badly, or that the app
+      marks everything. Good numbers don't replace a person in high-risk decisions: for jobs, homes,
+      loans and similar cases, Anthropic's Usage Policy requires a qualified person who can change
+      the recommendation, and telling the person concerned that AI was used.
+    exam_traps:
+      - "Taking the repair with the smallest gap without looking at each group"
+      - "Taking the repair with the best total, although the small group gained almost nothing"
+      - "Removing the person from a hiring or housing decision because the gap is closed"
+    check_goal: >
+      Learner picks the repair that helps the second group, costs the first group nothing, and
+      leaves work that the staff can do. Don't say that a gap of 0 can be bad for this table before
+      they answer.
+    asset_ids:
+      - ccarp_bias_measure_again
+    pinned_source_refs:
+      - "anthropic-research/evaluating-ai-systems#the-supposedly-simple-multiple-choice-evaluation"
+    learner:
+      title: "Measure both groups again"
+      explain: |
+        Anthropic once tested its models for bias against groups of people. Some models got the score 0, which means no bias. It looked like progress. Then a colleague asked if these models answered the questions at all. They didn't. The result was unbiased, and useless.
+
+        So after each repair, measure both groups again. And look at what the app still does for the people who use it.
+
+        For some decisions, even good numbers aren't enough. When Claude recommends who gets a job, a home or a loan, Anthropic's rules ask for two things. A qualified person must review it before it counts, and the applicant must be told that AI was used.
+      try_it: "Read the table row by row. Then pick the repair that the company should keep, and click **Check answer**."
+      opener: "Imagine next Monday with each repair. What changes for the riders, and what for the staff?"
+      starters:
+        - "How small should the gap be?"
+        - "When should I measure again?"
+        - "Which other decisions need a person?"
+
+checked_facts:
+  - id: accuracy_goal_for_each_group
+    wrong_belief: "A good overall score means that every group gets good results."
+    fact: "Anthropic's ticket routing guide sets a goal for overall accuracy and separate goals for accuracy across customer groups and across languages."
+    sources:
+      - "platform/ticket-routing#establish-success-criteria"
+    official_url: "https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing#establish-success-criteria"
+    steps:
+      - beat_1_shares_not_numbers
+  - id: vary_only_the_group_detail
+    wrong_belief: "Comparing two real messages from two groups shows if an app treats them equally."
+    fact: "In a 2023 study, Anthropic tested Claude 2.0 for discrimination with prompts for 70 kinds of decisions and systematically varied the demographic information, which means the details about the person, in each prompt."
+    sources:
+      - "anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions#abstract"
+    official_url: "https://www.anthropic.com/research/evaluating-and-mitigating-discrimination-in-language-model-decisions"
+    steps:
+      - beat_2_same_message_twice
+  - id: bias_score_zero_can_be_useless
+    wrong_belief: "A bias score of 0 proves that a model is fair and works well."
+    fact: "Some of Anthropic's own models once reached a bias score of 0 because they weren't answering the questions at all, so the results were technically unbiased but completely useless."
+    sources:
+      - "anthropic-research/evaluating-ai-systems#the-supposedly-simple-multiple-choice-evaluation"
+    official_url: "https://www.anthropic.com/research/evaluating-ai-systems"
+    steps:
+      - beat_3_source_of_the_gap
+      - beat_4_measure_both_again

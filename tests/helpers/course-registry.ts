@@ -174,7 +174,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // Topic 9: ccarp-rules-and-risks, position 2
   //#rank-the-risks# 'ccarp-rank-the-risks',
   // Topic 9: ccarp-rules-and-risks, position 3
-  //#find-where-bias-begins# 'ccarp-find-where-bias-begins',
+  'ccarp-find-where-bias-begins',
   // END Topic 9: ccarp-rules-and-risks
 
   // BEGIN Topic 10: ccarp-claude-code-for-teams (#270)

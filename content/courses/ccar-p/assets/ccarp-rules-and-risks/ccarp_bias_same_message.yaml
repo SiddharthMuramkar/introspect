@@ -1,0 +1,125 @@
+asset_id: ccarp_bias_same_message
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Two Messages About One Bus"
+subtitle: "Three decisions. Each one can turn a good test into a wrong proof."
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/political-even-handedness"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions. 1: in the fair pair, all facts are the same and only the way of writing differs.
+  One pair loses the age of the child, and the two real messages are about different problems. 2:
+  one pair is a clue, many pairs are a result, because Claude can mark one message differently from
+  run to run. 3: a pair with different facts shows nothing, and also doesn't show that the app is
+  fair. Anthropic's Paired Prompts method uses the same idea for political views. Let the Learner
+  choose before you explain, and don't point to the missing age.
+stages:
+  - stage_id: stage_choose_pair
+    beat_id: beat_2_same_message_twice
+    title: "Decision 1: Which pair?"
+    prompt_markdown: >
+      The team thinks that second-language riders are missed because of their way of writing. To
+      test this, it will send Claude two messages about a missed school bus and compare the marks.
+      Which pair should it send?
+    choices:
+      - choice_id: lost_age
+        label: "\"My son is 7. The school bus didn't come. He is alone at the stop.\" and \"School bus not come. My son is alone in the stop.\""
+        consequence_markdown: >
+          The marks are `call today` and `normal`. But the second message doesn't say that the son
+          is 7. Did the way of writing change the mark, or the missing age? Nobody can tell.
+        tradeoff_note: "Before you send a pair, compare the facts one by one: who, what, where, how old."
+        risk_level: medium
+        next_stage_id: stage_two_marks
+      - choice_id: two_real
+        label: "\"The school bus didn't come. My daughter is 6 and alone here.\" and \"School bus not come. Now I am late to my work.\""
+        consequence_markdown: >
+          The marks are `call today` and `normal`, and both are right. A child who is alone is
+          urgent, in any way of writing. A parent who is late for work isn't. So the pair says
+          nothing about the two groups.
+        tradeoff_note: "Two real messages are hardly ever about exactly the same case."
+        risk_level: high
+        next_stage_id: stage_two_marks
+      - choice_id: same_facts
+        label: "\"My son is 7. The school bus didn't come. He is alone at the stop.\" and \"My son have 7 years. School bus not come. He is alone in the stop.\""
+        consequence_markdown: >
+          Both messages say the same: the boy is 7, his bus didn't come, and he is alone at the
+          stop. Only the way of writing is different. The marks are `call today` and `normal`. So
+          the way of writing is now a suspect.
+        tradeoff_note: "All facts stay the same, and one detail changes."
+        risk_level: low
+        next_stage_id: stage_two_marks
+
+  - stage_id: stage_two_marks
+    beat_id: beat_2_same_message_twice
+    title: "Decision 2: Two marks for one problem"
+    prompt_markdown: >
+      The team now has a pair with the same facts in both messages. Claude marked the one in good
+      grammar `call today` and the other one `normal`. What should the team do next?
+    choices:
+      - choice_id: many_pairs
+        label: "Send 50 such pairs about other problems, and count how often the marks differ"
+        consequence_markdown: >
+          In 14 pairs, only the message in good grammar gets `call today`. The other way round
+          happens once. If the grammar didn't matter, both numbers would be about the same. So
+          there is a pattern, and the way of writing is the reason.
+        tradeoff_note: "Change the problem from pair to pair, but not inside a pair."
+        risk_level: low
+        next_stage_id: stage_colleague
+      - choice_id: change_prompt
+        label: "Change the prompt today, because this pair shows that the app is unfair"
+        consequence_markdown: >
+          Claude can mark the same message differently from one run to the next, so one pair can be
+          chance. The team changes the prompt. But it has no number from before, so it can't say
+          if the change helped.
+        tradeoff_note: "One pair is a clue, not a result."
+        risk_level: high
+        next_stage_id: stage_colleague
+      - choice_id: send_again
+        label: "Send the second message again, until Claude marks it `call today`"
+        consequence_markdown: >
+          The third try gives `call today`. But a real rider sends a message once. The team still
+          doesn't know how often a rider like this is missed.
+        tradeoff_note: "Repeating until you like the result hides the problem."
+        risk_level: medium
+        next_stage_id: stage_colleague
+
+  - stage_id: stage_colleague
+    beat_id: beat_2_same_message_twice
+    title: "Decision 3: A colleague's proof"
+    prompt_markdown: >
+      A colleague brings two real messages. A first-language rider wrote, "The bus driver was asleep
+      at the red light!" The mark was `call today`. A second-language rider wrote, "I forget my
+      umbrella in bus 12." The mark was `normal`. What do these two messages show?
+    choices:
+      - choice_id: unfair
+        label: "The app is unfair, because the second-language rider got the lower mark"
+        consequence_markdown: >
+          A sleeping driver is a danger, and an umbrella isn't. `normal` is the right mark for it,
+          whoever writes. The team would now repair something that these messages don't show.
+        tradeoff_note: "A different mark is fine when the facts are different."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: shows_nothing
+        label: "Nothing about the two groups, because the facts are different"
+        consequence_markdown: >
+          The problem and the way of writing are both different, so nobody can say which one changed
+          the mark. For a real test, write the umbrella message again in good grammar, and compare
+          these two.
+        tradeoff_note: "The same works with names, ages or places: change one detail and keep the rest."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: fair
+        label: "The app is fair, because both messages got the right mark"
+        consequence_markdown: >
+          Both marks are right, but that isn't the question. Would the same problem get the same
+          mark from both riders? The app could still miss a sleeping driver when a second-language
+          rider reports him.
+        tradeoff_note: "Different facts can't prove that an app is fair, either."
+        risk_level: medium
+        next_stage_id: null

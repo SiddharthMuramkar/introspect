@@ -1,0 +1,53 @@
+asset_id: ccarp_bias_quiz_3
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: concept_check
+title: "Quiz 3: \"The Gap Is Gone\""
+check_id: chk_ccarp_bias_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_measure_both_again
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/evaluating-ai-systems"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+tutor_notes: >-
+  A gap of 0 has several possible causes. Let the Learner name two bad ones, and then ask which of
+  the four answers would show both of them.
+prompt_markdown: >-
+  An electricity company gets 3,000 reports a day. Its app marks each one `urgent` or `normal`, and
+  an urgent one sends out a technician. In a test, the app found 94% of the urgent reports from
+  cities and 78% of those from villages. The team repaired the app and tested it again, with 500 new
+  urgent reports from each group. Now it writes: "The gap is 0. We can use this version." What does
+  the company need to see before it agrees?
+options:
+  - option_id: opt_k5t8d3wn
+    label: "The gap in a second test, with 1,000 new urgent reports from cities and villages"
+  - option_id: opt_m9x4q7jc
+    label: "The share found in each group, and the number of reports marked `urgent` a day"
+  - option_id: opt_b3h6v8sr
+    label: "The opinion of a trained person about each report, before its mark counts"
+  - option_id: opt_y7n2g5fz
+    label: "The share of right marks for all reports together, before and after the repair"
+server_only:
+  correct_option_ids:
+    - opt_m9x4q7jc
+  per_option_rationales:
+    opt_k5t8d3wn: "The 500 reports from each group were new, and they are enough for a gap of this size. A second 0 still wouldn't say if both groups are at 94%, or both at 78%."
+    opt_m9x4q7jc: "The first number shows if villages got better or cities got worse. The second one shows if the app simply marks too much as urgent. Both would also give a gap of 0."
+    opt_b3h6v8sr: "Nobody can read 3,000 reports a day. Such a review is for decisions about one person's job, home or loan, not for sorting reports."
+    opt_y7n2g5fz: "Most reports are normal, so this number hardly moves when the app misses more urgent ones in the cities. And it doesn't show the two groups."
+  explanation_summary: >-
+    A gap of 0 can mean that the villages are better off, that the cities are worse off, or that
+    nearly every report is marked urgent. So look at each group, and check that the app is still
+    useful for the people who work with it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/evaluating-ai-systems"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/ticket-routing"
+      scope_constraint: standard
