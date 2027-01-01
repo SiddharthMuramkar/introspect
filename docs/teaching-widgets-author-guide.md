@@ -439,7 +439,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccdvp-coding-fleets`: *(none yet)*
 
-- `ccdvp-unattended-and-company`: *(none yet)*
+- `ccdvp-unattended-and-company`: `claude-code/scheduled-tasks`, `claude-code/routines`, `platform/claude-code-routines-fire`, `claude-code/goal`, `claude-code/best-practices`, `claude-code/hooks`, `claude-code/permission-modes`, `claude-code/headless`, `platform/managed-agents-define-outcomes`, `platform/managed-agents-events-and-streaming`, `claude-code/admin-setup`, `claude-code/managed-settings`, `claude-code/server-managed-settings`, `claude-code/settings`, `claude-code/managed-mcp`, `claude-code/gateways`, `claude-code/claude-apps-gateway`, `claude-code/monitoring-usage`, `platform/agent-skills-enterprise`, `claude-code/plugins-security`, `claude-code/plugins-org`, `anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop`
 <!-- END:GENERATED_EXAM_CONTRACT_REFERENCE -->
 
 #### Architect Foundations

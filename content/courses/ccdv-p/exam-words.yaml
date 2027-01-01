@@ -34,4 +34,93 @@ entries: []
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  #leave-a-run-alone# - id: ccdvp-word-escalation-design
+  #leave-a-run-alone#   word: "escalation design"
+  #leave-a-run-alone#   plain_sentence: "Who is called next when nobody answers."
+  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
+  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
+  #leave-a-run-alone#   beat_id: beat_4_who_gets_called
+  #leave-a-run-alone#   step_number: 4
+  #leave-a-run-alone#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf#page=8
+
+  #leave-a-run-alone# - id: ccdvp-word-event-driven-responder
+  #leave-a-run-alone#   word: "event-driven responder"
+  #leave-a-run-alone#   plain_sentence: "A run that is started by something that happened."
+  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
+  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
+  #leave-a-run-alone#   beat_id: beat_1_what_starts_it
+  #leave-a-run-alone#   step_number: 1
+  #leave-a-run-alone#   doc_url: https://code.claude.com/docs/en/routines#configure-triggers
+
+  #set-rules-for-the-company# - id: ccdvp-word-gateway-routing
+  #set-rules-for-the-company#   word: "gateway routing"
+  #set-rules-for-the-company#   plain_sentence: "All requests leave through one address of the company."
+  #set-rules-for-the-company#   lesson_id: ccdvp-set-rules-for-the-company
+  #set-rules-for-the-company#   lesson_title: "Set rules for every developer in the company"
+  #set-rules-for-the-company#   beat_id: beat_3_gateway_and_telemetry
+  #set-rules-for-the-company#   step_number: 3
+  #set-rules-for-the-company#   doc_url: https://code.claude.com/docs/en/gateways#how-a-gateway-works
+
+  #leave-a-run-alone# - id: ccdvp-word-goal-driven-run
+  #leave-a-run-alone#   word: "goal-driven run"
+  #leave-a-run-alone#   plain_sentence: "The agent works until a stated end is proved."
+  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
+  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
+  #leave-a-run-alone#   beat_id: beat_2_provable_finish
+  #leave-a-run-alone#   step_number: 2
+  #leave-a-run-alone#   doc_url: https://code.claude.com/docs/en/goal#write-an-effective-condition
+
+  #set-rules-for-the-company# - id: ccdvp-word-managed-settings
+  #set-rules-for-the-company#   word: "managed settings"
+  #set-rules-for-the-company#   plain_sentence: "Settings from the company that come before a developer's own settings files."
+  #set-rules-for-the-company#   lesson_id: ccdvp-set-rules-for-the-company
+  #set-rules-for-the-company#   lesson_title: "Set rules for every developer in the company"
+  #set-rules-for-the-company#   beat_id: beat_1_rule_arrived
+  #set-rules-for-the-company#   step_number: 1
+  #set-rules-for-the-company#   doc_url: https://code.claude.com/docs/en/managed-settings#what-a-developer-can-change
+
+  #set-rules-for-the-company# - id: ccdvp-word-mcp-allowlist
+  #set-rules-for-the-company#   word: "MCP allowlist"
+  #set-rules-for-the-company#   plain_sentence: "The list of servers that may be used."
+  #set-rules-for-the-company#   lesson_id: ccdvp-set-rules-for-the-company
+  #set-rules-for-the-company#   lesson_title: "Set rules for every developer in the company"
+  #set-rules-for-the-company#   beat_id: beat_2_close_the_holes
+  #set-rules-for-the-company#   step_number: 2
+  #set-rules-for-the-company#   doc_url: https://code.claude.com/docs/en/managed-mcp#policy-based-control-with-allowlists-and-denylists
+
+  #leave-a-run-alone# - id: ccdvp-word-notification-design
+  #leave-a-run-alone#   word: "notification design"
+  #leave-a-run-alone#   plain_sentence: "Which ending tells whom, and what stays quiet."
+  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
+  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
+  #leave-a-run-alone#   beat_id: beat_4_who_gets_called
+  #leave-a-run-alone#   step_number: 4
+  #leave-a-run-alone#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf#page=8
+
+  #set-rules-for-the-company# - id: ccdvp-word-quality-and-safety-bar
+  #set-rules-for-the-company#   word: "quality and safety bar"
+  #set-rules-for-the-company#   plain_sentence: "What a shared Skill, prompt or server must pass."
+  #set-rules-for-the-company#   lesson_id: ccdvp-set-rules-for-the-company
+  #set-rules-for-the-company#   lesson_title: "Set rules for every developer in the company"
+  #set-rules-for-the-company#   beat_id: beat_4_share_a_skill
+  #set-rules-for-the-company#   step_number: 4
+  #set-rules-for-the-company#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise#review-checklist
+
+  #set-rules-for-the-company# - id: ccdvp-word-telemetry
+  #set-rules-for-the-company#   word: "telemetry"
+  #set-rules-for-the-company#   plain_sentence: "Numbers and events from every session, sent to one place."
+  #set-rules-for-the-company#   lesson_id: ccdvp-set-rules-for-the-company
+  #set-rules-for-the-company#   lesson_title: "Set rules for every developer in the company"
+  #set-rules-for-the-company#   beat_id: beat_3_gateway_and_telemetry
+  #set-rules-for-the-company#   step_number: 3
+  #set-rules-for-the-company#   doc_url: https://code.claude.com/docs/en/monitoring-usage#administrator-configuration
+
+  #leave-a-run-alone# - id: ccdvp-word-unattended-operation
+  #leave-a-run-alone#   word: "unattended operation"
+  #leave-a-run-alone#   plain_sentence: "An agent works while nobody watches."
+  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
+  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
+  #leave-a-run-alone#   beat_id: beat_1_what_starts_it
+  #leave-a-run-alone#   step_number: 1
+  #leave-a-run-alone#   doc_url: https://code.claude.com/docs/en/best-practices#let-claude-run-without-you
   # END Topic 11: ccdvp-unattended-and-company
