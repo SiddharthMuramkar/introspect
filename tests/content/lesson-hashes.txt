@@ -1,3 +1,6 @@
+2444bc63951f8a177bcbef27a62c66fb26baade2ce8c05006266b13f0cdfdf20  content/courses/ccar-p/lessons/ccarp-explain-and-hand-over/ccarp-hand-over-a-live-app.yaml
+346d5700dec8eb0e132a317af613ac8df35fa2f3062375406c5e8ce4788b51ad  content/courses/ccar-p/lessons/ccarp-explain-and-hand-over/ccarp-promise-what-holds.yaml
+cc98f11758d26e77ba58c2a960dfde595970473ceeb776954ea9071232f1e620  content/courses/ccar-p/lessons/ccarp-explain-and-hand-over/ccarp-write-a-decision-record.yaml
 d4a63102862e5fe6e707e2975234decd86cfb0420d61e6883ced4a420d53bd31  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
