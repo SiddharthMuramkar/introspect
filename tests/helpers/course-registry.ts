@@ -176,7 +176,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 3
   'ccarp-run-with-nobody-watching',
   // Position 4
-  // #package-and-lock-claude-code# 'ccarp-package-and-lock-claude-code',
+  'ccarp-package-and-lock-claude-code',
   // Position 5
   // #keep-code-owned# 'ccarp-keep-code-owned',
   // END Topic 10: ccarp-claude-code-for-teams

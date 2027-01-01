@@ -1,0 +1,133 @@
+asset_id: ccarp_team_rollout_lock_lab
+lesson_id: ccarp-package-and-lock-claude-code
+widget_kind: what_if_lab
+title: "Which keys keep their promise?"
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings-reference"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/admin-setup"
+    scope_constraint: standard
+tutor_notes: >
+  At the start one of four rows works: `strictKnownMarketplaces` registers nothing, and a managed
+  `defaultMode` is only a start value. `allowManagedPermissionRulesOnly` closes the developer's own
+  allow rules, but it also drops the rule that the nightly job passes with `--allowedTools`, and in
+  `dontAsk` mode the command is then refused. Before the Learner has run it, don't say that this lock
+  stops the job. Ask where the job's own permission comes from. `--disallowedTools` still counts.
+  The goal covers `bypassPermissions` and private allow rules. A developer can still pick `auto`,
+  and `permissions.disableAutoMode` is the lock for it.
+lab:
+  form: guess_and_run
+  goal: "A maker of board games has six teams. Each developer should get the plugin `secret-guard`. No developer may skip the permission checks or add private allow rules. And the nightly job must still run its tests. Two managed keys are set already: `strictKnownMarketplaces`, and `permissions.defaultMode` with the value `dontAsk`."
+  controls:
+    - type: ticks
+      id: extra_keys
+      label: "Add to the managed settings"
+      ticks:
+        - { id: add_plugin, label: "The marketplace and the plugin (`extraKnownMarketplaces`, `enabledPlugins`)", start: false }
+        - { id: block_bypass, label: "`permissions.disableBypassPermissionsMode` with the value `disable`", start: false }
+    - type: options
+      id: other_rules
+      label: "Permission rules from outside the managed settings"
+      start: rules_count
+      options:
+        - { id: rules_count, label: "They count too" }
+        - { id: rules_dropped, label: "They don't count (`allowManagedPermissionRulesOnly`)" }
+        - { id: rules_dropped_test, label: "They don't count, but a managed rule allows `composer test`" }
+  guess:
+    label: "How many of the four rows will work?"
+    options:
+      - { id: guess_four, label: "All four" }
+      - { id: guess_some, label: "Two or three" }
+      - { id: guess_few, label: "One or none" }
+  rows:
+    - id: plugin_arrives
+      title: "Each developer gets `secret-guard`"
+      outcomes:
+        - when: { add_plugin: false }
+          right: false
+          text: "It doesn't arrive by itself. `strictKnownMarketplaces` only limits the sources. It installs nothing."
+        - when: { add_plugin: true }
+          right: true
+          text: "The next session adds the marketplace and installs the plugin."
+    - id: mode_blocked
+      title: "Nobody can work in `bypassPermissions`"
+      outcomes:
+        - when: { block_bypass: false }
+          right: false
+          text: "The flag `--dangerously-skip-permissions` starts it, and the flag beats `defaultMode`."
+        - when: { block_bypass: true }
+          right: true
+          text: "Claude Code ignores the flag, and the session starts in `dontAsk`, the managed start value."
+    - id: own_rules_closed
+      title: "A developer's own allow rules don't count"
+      outcomes:
+        - when: { other_rules: rules_count }
+          right: false
+          text: "They count. With `Bash(*)` in a private settings file, almost any command runs."
+        - when: { other_rules: [rules_dropped, rules_dropped_test] }
+          right: true
+          text: "Claude Code drops the allow rules from all other settings files."
+    - id: tests_run
+      title: "The nightly `claude -p --allowedTools \"Bash(composer test)\"` runs the tests"
+      outcomes:
+        - when: { other_rules: rules_count }
+          right: true
+          text: "The rule from `--allowedTools` allows the command."
+        - when: { other_rules: rules_dropped }
+          right: false
+          text: "Refused. The rule from `--allowedTools` is dropped too, and without a rule, `dontAsk` refuses this command."
+        - when: { other_rules: rules_dropped_test }
+          right: true
+          text: "The managed rule allows the command. The rule from `--allowedTools` is dropped here too."
+  results:
+    - when: { add_plugin: false, block_bypass: false, other_rules: rules_count }
+      line: "1 of 4 works."
+      why: "The two keys look strict, but one is a list of what is allowed, and the other is only a start value."
+    - when: { add_plugin: false, block_bypass: false, other_rules: rules_dropped }
+      line: "1 of 4 works."
+      why: "No developer can add an allow rule. But the nightly job loses its rule too, because that one also comes from outside the managed settings."
+    - when: { add_plugin: false, block_bypass: false, other_rules: rules_dropped_test }
+      line: "2 of 4 work."
+      why: "All allow rules come from one place, and the nightly job has its rule there. But the plugin doesn't arrive, and one flag is enough to skip the checks."
+    - when: { add_plugin: true, block_bypass: false, other_rules: rules_count }
+      line: "2 of 4 work."
+      why: "One key adds the marketplace, and the other installs the plugin from it. A developer can't turn it off. But the flag and private allow rules are still open."
+      note: "In a cloud session on Anthropic's computers, this works only if the keys are in the admin console."
+    - when: { add_plugin: true, block_bypass: false, other_rules: rules_dropped }
+      line: "2 of 4 work."
+      why: "The plugin is there, and private allow rules are out. But the nightly job lost its rule, and a developer can start in a mode where allow rules don't matter."
+    - when: { add_plugin: true, block_bypass: false, other_rules: rules_dropped_test }
+      line: "3 of 4 work."
+      why: "One gap is open: in `bypassPermissions`, calls run without any allow rule, so this lock doesn't hold a developer who uses the flag."
+      note: "Deny rules are stronger. They also stop a call in this mode."
+    - when: { add_plugin: false, block_bypass: true, other_rules: rules_count }
+      line: "2 of 4 work."
+      why: "The mode is closed. But a private rule such as `Bash(*)` has almost the same effect, and the plugin doesn't arrive."
+    - when: { add_plugin: false, block_bypass: true, other_rules: rules_dropped }
+      line: "2 of 4 work."
+      why: "The flag and private allow rules are closed. But the nightly job can't run its tests, and the plugin doesn't arrive."
+    - when: { add_plugin: false, block_bypass: true, other_rules: rules_dropped_test }
+      line: "3 of 4 work."
+      why: "The rules hold, and the tests run. But a list of allowed marketplaces installs nothing, so the plugin doesn't arrive."
+    - when: { add_plugin: true, block_bypass: true, other_rules: rules_count }
+      line: "3 of 4 work."
+      why: "The plugin is there, and the mode is closed. But a developer can write an allow rule, and it counts next to the managed ones."
+      note: "A private allow rule can't beat a managed deny rule."
+    - when: { add_plugin: true, block_bypass: true, other_rules: rules_dropped }
+      line: "3 of 4 work."
+      why: "The last gap comes from the lock itself. It drops every allow rule from outside, and the nightly job brought its own rule along."
+      note: "Rules from `--disallowedTools` still count, because they can only forbid more."
+    - when: { add_plugin: true, block_bypass: true, other_rules: rules_dropped_test }
+      line: "All four work."
+      why: "Each promise has its own key, and the nightly job has a managed rule. But `dontAsk` refuses a developer's file changes too, unless a managed rule allows them or she picks another mode."
+      note: "That mode can be `auto`, where calls run without an allow rule if a second model agrees. `permissions.disableAutoMode` takes it away. And `disableSideloadFlags` blocks `--plugin-dir`, which loads a plugin from a folder."
