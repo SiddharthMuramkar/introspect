@@ -68,16 +68,16 @@ stages:
     beat_id: beat_1_follow_one_person
     title: "Decision 2: A letter from the wrong clinic"
     prompt_markdown: >
-      The North clinic asks for Mr. Kaya's last letter, and gets a letter from the South clinic,
-      where another Mr. Kaya is a patient. Where do you look first?
+      The North clinic asks for Anna Weber's last letter, and gets a letter from the South clinic,
+      where another Anna Weber is a patient. Where do you look first?
     context_note: "The search already shows each clinic only its own records. It takes the clinic's number from the checked sign-in."
     choices:
       - choice_id: look_at_letter_tool
         label: "At the tool that opens uploaded letters"
         consequence_markdown: >
-          Found it. The tool opens `letter-kaya.pdf` by its name, and never checks whose letter it
+          Found it. The tool opens `letter-weber.pdf` by its name, and never checks whose letter it
           is. The search was only one of the places that the clinics share.
-        tradeoff_note: "Check the clinic's number in each shared place: search, files and saved chats. At Anthropic, a workspace for each clinic keeps files and caches apart too."
+        tradeoff_note: "In each shared place (search, files, saved chats), check the clinic's number from the sign-in, and never one that Claude passes along. At Anthropic, a workspace (a part of your account) for each clinic keeps files and caches apart too."
         risk_level: low
         next_stage_id: stage_what_to_record
       - choice_id: look_at_memory
@@ -102,7 +102,7 @@ stages:
     title: "Decision 3: Who opened this record?"
     prompt_markdown: >
       An auditor (a person who checks if you keep the rules) will ask one day: who opened the record
-      of patient 4471 on March 3? What does your app write down each time a record is opened?
+      of Anna Weber, patient 4471, on March 3? What does your app write down each time a record is opened?
     context_note: "Your app calls Claude with an API key. The staff sign in to your app, not to Anthropic."
     choices:
       - choice_id: record_full_text
@@ -118,7 +118,7 @@ stages:
         consequence_markdown: >
           Anthropic's log (the Compliance API) shows who did what in your Anthropic account. It
           can't name your receptionists. And for an app with an API key it returns no prompts and no
-          replies, unless a message was flagged.
+          replies, unless a message was flagged as misuse.
         tradeoff_note: "It is kept for 6 years, but it starts on the day when you switch it on."
         risk_level: high
         next_stage_id: stage_two_rules
@@ -126,7 +126,7 @@ stages:
         label: "The staff ID, the patient's number, the action and the time"
         consequence_markdown: >
           One line answers the auditor, and it says nothing about anybody's eyes.
-        tradeoff_note: "Your app has to do this itself. For an app with an API key, Anthropic's log (the Compliance API) returns no prompts and no replies, unless a message was flagged."
+        tradeoff_note: "Your app has to do this itself. For an app with an API key, Anthropic's log (the Compliance API) returns no prompts and no replies, unless a message was flagged as misuse."
         risk_level: low
         next_stage_id: stage_two_rules
 

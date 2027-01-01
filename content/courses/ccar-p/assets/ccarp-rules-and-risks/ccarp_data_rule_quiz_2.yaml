@@ -12,21 +12,22 @@ source_refs:
     ref_value: "platform/data-residency"
     scope_constraint: standard
 tutor_notes: >
-  The clause asks where. Zero data retention is already signed, and it answers how long. Ask which
-  question the new clause asks, and which record an auditor could read.
+  The clause asks where Claude runs. Zero data retention is already signed, and it answers how long.
+  The workspace says where data is stored, which is the other setting for "where". Ask which question
+  the new clause asks, and which record an auditor could read.
 prompt_markdown: >-
   A theater's ticket shop uses the Claude API and has zero data retention. A new customer adds one
-  clause to the contract: Claude may run only in the US, and the shop must be able to prove it. The
-  shop's requests say nothing about a place. What answers this clause?
+  clause to the contract: Claude must not read a buyer's message outside the US, and the shop must
+  be able to prove it. The shop's requests say nothing about a place. What answers this clause?
 options:
   - option_id: opt_t6h2c9n5
-    label: "The zero data retention that it has, with the signed agreement as proof"
+    label: "A zero data retention agreement, with the signed paper as proof"
   - option_id: opt_m8w5r3k7
-    label: "A contract through a US cloud marketplace, with the monthly bill as proof"
+    label: "US storage for the workspace, with the account's settings as proof"
   - option_id: opt_z4x7d6q2
     label: "Placeholders for the buyers' names, with a test of the swap as proof"
   - option_id: opt_f9b3v8j4
-    label: "A US setting on each request, with the place named in each reply as proof"
+    label: "A US setting on each request, with the place in each reply as proof"
 server_only:
   correct_option_ids:
     - opt_f9b3v8j4
@@ -35,20 +36,24 @@ server_only:
       This agreement says how long Anthropic stores text. Claude can read a text in another
       country and store nothing, and the clause would be broken.
     opt_m8w5r3k7: >
-      The marketplace sends the bill. Where the bill comes from says nothing about where Claude
-      runs.
+      This says where data is stored, and today that's always the US. Where Claude runs is another
+      setting: without it, Claude can read the message in any region.
     opt_z4x7d6q2: >
       This changes what is sent. The rest of the text can still go to any region.
     opt_f9b3v8j4: >
       The setting `inference_geo: "us"` answers "where", and each reply reports the place in
       `usage.inference_geo`. Save this value, and you can show it a year from now.
   explanation_summary: >
-    Name the question of the clause first. "Only in the US" asks where. Of these four, only the
-    setting on each request answers that, and each reply brings the proof.
+    Name the question of the clause first. This one asks where Claude runs, not where data is
+    stored. Of these four, only the setting on each request answers that, and each reply brings the
+    proof.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/data-residency#inference-geo"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/data-residency#response"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/data-residency#workspace-geo"
       scope_constraint: standard

@@ -118,6 +118,7 @@ describe('ccarp-keep-each-data-rule Step 2 lab (32 combinations)', () => {
       }
       // A reason names the marketplace only while it is ticked. The last one sums up how you pay.
       if (!ticks.marketplace) expect(result.why, name).not.toMatch(/marketplace/i);
+      if (met === 1 && ticks.marketplace) expect(result.why, name).toMatch(/^Two controls, but one/);
       // No text speaks of a control that isn't ticked.
       const texts = Object.values(result.rows).map((row) => row.text);
       if (!ticks.zero_retention) expect(texts.join(' '), name).not.toMatch(/The agreement/);

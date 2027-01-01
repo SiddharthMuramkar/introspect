@@ -8,9 +8,13 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/api-and-data-retention"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
 tutor_notes: >
   The lab opens with zero data retention, a Message Batch and a log with IDs. It fails, because a
-  batch needs storage (29 days) and isn't covered by the agreement. An uploaded file isn't covered
+  batch needs storage (up to 29 days) and isn't covered by the agreement. Deleting it sooner still
+  leaves a copy after the reply. An uploaded file isn't covered
   either: it stays until it is deleted or expires. The agreement here is the older one that the docs
   call Legacy ZDR. Under the newer Enterprise Frontier Safeguards, the API refuses new batches. The
   studio uses Claude Sonnet 5.6, which isn't a Covered Model. Claude Opus 5.6 is one. Let the learner
@@ -59,16 +63,16 @@ lab:
           text: "No copy of the script or the summary."
         - when: { agreement: zero_retention, route: batch }
           right: false
-          text: "A copy for 29 days. The agreement doesn't cover batches."
+          text: "A copy for up to 29 days, unless you delete it sooner. The agreement doesn't cover batches."
         - when: { agreement: zero_retention, route: uploaded }
           right: false
           text: "A copy until you delete the file or it expires. The agreement doesn't cover uploaded files."
         - when: { agreement: standard, route: inline }
           right: false
-          text: "Anthropic may keep a copy for 30 days."
+          text: "Anthropic may keep a copy for up to 30 days."
         - when: { agreement: standard, route: batch }
           right: false
-          text: "A copy for 29 days."
+          text: "A copy for up to 29 days, unless you delete it sooner."
         - when: { agreement: standard, route: uploaded }
           right: false
           text: "A copy until you delete the file or it expires."
@@ -100,7 +104,7 @@ lab:
     - when: { agreement: zero_retention, route: inline, app_log: ids_only }
       line: "No copy is left."
       why: "A normal request is covered by the agreement, and your log holds only IDs. A batch is half the price, but it can't work without storage."
-      note: "Check the model as well: with Claude Opus 5.6, the agreement counts only if your organization qualifies."
+      note: "Check the model as well: with this agreement, you can use Claude Opus 5.6 only if your organization qualifies. If not, the API refuses the request."
     - when: { agreement: zero_retention, route: inline, app_log: full_text }
       line: "One copy is left: in your own app."
       why: "The agreement binds Anthropic. It says nothing about what you save yourself."

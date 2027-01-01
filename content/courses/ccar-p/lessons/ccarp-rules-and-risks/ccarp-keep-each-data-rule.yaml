@@ -24,6 +24,9 @@ core_source_refs:
     ref_value: "platform/api-and-data-retention"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/compliance-integration-patterns"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -118,6 +121,7 @@ teaching_beats:
     pinned_source_refs:
       - "platform/data-residency#inference-geo"
       - "platform/data-residency#response"
+      - "platform/data-residency#workspace-level-restrictions"
       - "platform/data-residency#workspace-geo"
       - "platform/data-residency#pricing"
       - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
@@ -136,7 +140,7 @@ teaching_beats:
 
         On the Claude API, "where" has two settings. `inference_geo` says where the model runs: `us` or `global`. Your workspace (a part of your Anthropic account) says where data is stored: today, that's always the US.
 
-        A payroll firm signs a contract with four clauses. It already has two controls. Are they enough?
+        A payroll firm signs a contract with four clauses. They ask four of these questions. The firm already has two controls. Are they enough?
       try_it: "Pick your guess and click Run. Then read the open clauses, change the controls and run it again."
       opener: "Take the first clause of the contract. Which of the five questions does it ask?"
       starters:
@@ -148,8 +152,8 @@ teaching_beats:
     title: "Copies that stay after the reply"
     target_concept: >
       Anthropic enables zero data retention for each organization, and it doesn't cover features
-      that need storage, such as Message Batches (29 days) and uploaded files. Claude Opus 5.6 needs
-      30-day retention unless the organization qualifies. The app's own log and database are copies
+      that need storage, such as Message Batches (up to 29 days) and uploaded files. Claude Opus 5.6
+      needs 30-day retention unless the organization qualifies. The app's own log and database are copies
       too.
     exam_traps:
       - "Thinking that a signed agreement covers each feature and each model"
@@ -164,10 +168,11 @@ teaching_beats:
       - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
       - "platform/api-and-data-retention#platform-features"
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      - "platform/batch-processing#data-handling"
     learner:
       title: "Check every copy that is kept"
       explain: |
-        **Retention** means how long data is kept after a reply. With **zero data retention**, Anthropic doesn't store your prompts and replies after the answer, with exceptions such as misuse. You can't switch it on in code: Anthropic does it for one organization (one Anthropic account) at a time.
+        **Retention** means how long data is kept after a reply. *Standard retention* means that Anthropic deletes prompts and replies within 30 days. With **zero data retention**, it doesn't store them after the answer, with exceptions such as misuse. You can't switch it on in code: Anthropic does it for one organization at a time.
 
         Even then, check two things. Claude Opus 5.6 and a few other models need 30-day retention, unless your organization qualifies. And some features can't work without storing your data.
 
@@ -198,11 +203,13 @@ teaching_beats:
     pinned_source_refs:
       - "platform/data-residency#inference-geo"
       - "platform/data-residency#response"
+      - "platform/data-residency#workspace-level-restrictions"
       - "platform/data-residency#workspace-geo"
       - "platform/data-residency#pricing"
       - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
       - "platform/api-and-data-retention#platform-features"
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      - "platform/batch-processing#data-handling"
     learner:
       title: "Pick the smallest set that covers it all"
       explain: |
@@ -233,10 +240,11 @@ checked_facts:
       - beat_1_follow_one_person
   - id: where_is_not_how_long
     wrong_belief: "With zero data retention, a rule that says US only is met too."
-    fact: "Zero data retention is about how long Anthropic keeps text, while `inference_geo: \"us\"` on a request (Claude 4.6 and later, 1.1 times the normal token price) is what keeps the model run in the US and shows up in the reply's `usage.inference_geo`, and the workspace geo, today only `us`, sets where data is stored."
+    fact: "Zero data retention is about how long Anthropic keeps text, while `inference_geo: \"us\"`, sent with a request or set as the workspace's default and only allowed place (Claude 4.6 and later, 1.1 times the normal token price), keeps the model run in the US and shows up in the reply's `usage.inference_geo`, and the workspace geo, today only `us`, sets where data is stored."
     sources:
       - "platform/data-residency#inference-geo"
       - "platform/data-residency#response"
+      - "platform/data-residency#workspace-level-restrictions"
       - "platform/data-residency#workspace-geo"
       - "platform/data-residency#pricing"
       - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
@@ -246,11 +254,12 @@ checked_facts:
       - beat_4_smallest_full_set
   - id: what_zero_retention_leaves_out
     wrong_belief: "Once zero data retention is signed, nothing that we send is kept, whatever feature or model we use."
-    fact: "Anthropic enables zero data retention for each organization, and it doesn't cover Message Batches (stored for 29 days) or files uploaded with the Files API (stored until you delete them or they expire), while Claude Opus 5.6 needs 30-day retention unless the organization qualifies to use it with zero data retention."
+    fact: "Anthropic enables zero data retention for each organization, and it doesn't cover Message Batches (stored for up to 29 days, unless you delete them sooner) or files uploaded with the Files API (stored until you delete them or they expire), while Claude Opus 5.6 needs 30-day retention unless the organization qualifies to use it with zero data retention."
     sources:
       - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
       - "platform/api-and-data-retention#platform-features"
       - "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      - "platform/batch-processing#data-handling"
     official_url: "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#feature-eligibility"
     steps:
       - beat_3_every_kept_copy

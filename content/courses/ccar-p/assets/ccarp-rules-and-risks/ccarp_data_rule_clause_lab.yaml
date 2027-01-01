@@ -15,6 +15,9 @@ source_refs:
     ref_value: "platform/claude-platform-on-aws"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-research/code-execution-with-mcp"
     scope_constraint: standard
 tutor_notes: >
@@ -23,6 +26,8 @@ tutor_notes: >
   Billing through a cloud marketplace answers none of them: on Claude Platform on AWS, AWS handles
   the bill and Anthropic still handles the data. That is different from Amazon Bedrock, where AWS
   itself handles the data. On Bedrock, inference_geo doesn't apply: the endpoint sets the region.
+  Signing up through AWS also creates a new Anthropic organization, and zero data retention must be
+  enabled for it again.
   The firm uses a model that zero data retention covers. Don't name the control for an open clause
   before the learner has tried one.
 lab:
@@ -118,9 +123,15 @@ lab:
       line: "Clauses met: 1 of 4."
       why: "The agreement answers one question: how long. The other three clauses ask something else."
     - when:
-        - { clause_where: true, clause_keep: false, clause_names: false, clause_who: false }
-        - { clause_where: false, clause_keep: false, clause_names: true, clause_who: false }
-        - { clause_where: false, clause_keep: false, clause_names: false, clause_who: true }
+        - { clause_where: true, clause_keep: false, clause_names: false, clause_who: false, marketplace: true }
+        - { clause_where: false, clause_keep: false, clause_names: true, clause_who: false, marketplace: true }
+        - { clause_where: false, clause_keep: false, clause_names: false, clause_who: true, marketplace: true }
+      line: "Clauses met: 1 of 4."
+      why: "Two controls, but one answer. The marketplace bill answers none of the four questions."
+    - when:
+        - { clause_where: true, clause_keep: false, clause_names: false, clause_who: false, marketplace: false }
+        - { clause_where: false, clause_keep: false, clause_names: true, clause_who: false, marketplace: false }
+        - { clause_where: false, clause_keep: false, clause_names: false, clause_who: true, marketplace: false }
       line: "Clauses met: 1 of 4."
       why: "One control, one answer. The other three clauses ask something else."
     # Two clauses are met.
@@ -150,6 +161,8 @@ lab:
     - when: { clause_where: true, clause_keep: true, clause_names: true, clause_who: true, marketplace: true }
       line: "Clauses met: 4 of 4."
       why: "Four questions, four controls, four proofs. And the marketplace? Take away that tick and run it once more: no row changes."
+      note: "Running Claude inside your own cloud is another matter: on Amazon Bedrock, AWS handles the data, and the endpoint that you call sets the region."
     - when: { clause_where: true, clause_keep: true, clause_names: true, clause_who: true, marketplace: false }
       line: "Clauses met: 4 of 4."
       why: "Four questions, four controls, four proofs. How you pay for Claude answers none of them."
+      note: "Running Claude inside your own cloud is another matter: on Amazon Bedrock, AWS handles the data, and the endpoint that you call sets the region."

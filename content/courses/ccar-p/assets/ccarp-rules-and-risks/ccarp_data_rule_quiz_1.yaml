@@ -19,23 +19,23 @@ prompt_markdown: >-
   A wedding planner promises her couples that Claude never sees a guest's name. Her app swaps the
   names in the message that she types for placeholders such as `[NAME_1]`. Claude then calls the
   app's seating tool, which returns the guest list. In last week's requests to Claude, she finds
-  real names. Which change keeps them out?
+  the whole guest list, with real names. Which change keeps them out?
 options:
   - option_id: opt_n3k7v5d2
-    label: "Swap the names in each log entry, just before the app saves the entry"
+    label: "Add a second swap at the point where the app writes its own log"
   - option_id: opt_w8f2q6m9
-    label: "Swap the names in each request, just before the app sends the request"
+    label: "Move the swap to the point where each request leaves the app"
   - option_id: opt_c6t9h4x3
-    label: "Sign a zero data retention agreement, so that no guest's name is stored"
+    label: "Add zero data retention, so that Anthropic stores no guest's name"
   - option_id: opt_p5z8b3r7
-    label: "Tell Claude in the system prompt that each guest's name is private"
+    label: "Test the swap of typed messages with more and rarer names"
 server_only:
   correct_option_ids:
     - opt_w8f2q6m9
   per_option_rationales:
     opt_n3k7v5d2: >
-      That cleans the log. But the names are in the requests, and those left before the log was
-      written.
+      That cleans the log. But the log is another place: the names are in the requests, and those
+      stay as they are.
     opt_w8f2q6m9: >
       The typed message and the tool's guest list both pass this point. So the swap also catches
       names that nobody typed.
@@ -43,8 +43,8 @@ server_only:
       The agreement is about how long a name is stored after the reply. Claude still gets each name
       to read.
     opt_p5z8b3r7: >
-      When Claude reads this line, it gets the names in the same request. The line comes too late,
-      and it is only a wish.
+      This swap reads only what she types. The guest list comes from the tool, so it never passes
+      this point, however good the swap is.
   explanation_summary: >
     Names come in through more than one door. Put the swap at the one point that all text for Claude
     passes: right before the request leaves.
