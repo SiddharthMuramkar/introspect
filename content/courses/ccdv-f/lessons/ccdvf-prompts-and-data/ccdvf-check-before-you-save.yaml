@@ -149,7 +149,7 @@ teaching_beats:
         - It catches the parse error, so one bad reply doesn't stop the others.
         - It checks required fields and types. Never save `0` or `""` for a missing value.
 
-        Fine-grained tool streaming, which you turn on for a tool, skips the JSON check. Answer broken JSON with a `tool_result` that has `is_error: true`. But don't send back a strict call that was cut off.
+        Fine-grained tool streaming, which you turn on for a tool, skips the API's JSON check. Answer broken JSON with a `tool_result` that has `is_error: true`. Don't send back a strict call that was cut off.
       try_it: "Five replies go through your parser in one job. Pick a guess, run it, then change the settings until all five are safe."
       opener: "Read the five replies first. What could go wrong with each one on its way to the database? Pick a guess and run it."
       starters:
