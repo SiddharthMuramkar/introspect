@@ -74,7 +74,7 @@ lab:
       why: "Your code keeps the order and the checks between the stages. Only the research is open, so Claude is free in that step alone."
     - when: { steps: other, research: start, depend: start }
       best: agent
-      why: "There is no list of steps that your code could run, so Claude has to pick them. Few tools, an approval step and a log keep the risk small."
+      why: "It's still one reply, but nobody knows in advance what Claude has to look up for it. So Claude picks the steps. Few tools, an approval step and a log keep the risk small."
     - when: { steps: other, research: start, depend: other }
       best: agent
       why: "Each stage builds on the one before, but nobody knows in advance which stages there will be. So Claude picks them, and a person approves the risky ones."
@@ -86,7 +86,7 @@ lab:
       task: "Change one fact so that B becomes the best answer."
       target: workflow
       replies:
-        steps: "Now nobody can list the steps, so your code has no path to run. D becomes the best answer, not B."
+        steps: "Now nobody can list the steps, so your code has no path to run. It's still one reply, but Claude first has to find out what to look up. D becomes the best answer, not B."
         research: "Now Claude has to explore in one step. That step needs an agent, so C becomes the best answer, not B."
         depend: "One reply isn't enough any more. Your code runs the stages in order and checks each result, so B is the best answer."
         model: "A stronger model may write a better reply, but one reply is still enough. A stays the best answer."
