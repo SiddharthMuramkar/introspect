@@ -394,6 +394,10 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 10: ccdvp-coding-fleets
 
   // BEGIN Topic 11: ccdvp-unattended-and-company (#290)
+  // Position 1
+  'ccdvp-leave-a-run-alone',
+  // Position 2
+  'ccdvp-set-rules-for-the-company',
   // END Topic 11: ccdvp-unattended-and-company
 ];
 

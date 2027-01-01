@@ -95,6 +95,10 @@ lessons:
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  # Position 1: ccdvp-leave-a-run-alone
+  - lessons/ccdvp-unattended-and-company/ccdvp-leave-a-run-alone.yaml
+  # Position 2: ccdvp-set-rules-for-the-company
+  - lessons/ccdvp-unattended-and-company/ccdvp-set-rules-for-the-company.yaml
   # END Topic 11: ccdvp-unattended-and-company
 
 widget_assets:
@@ -427,6 +431,28 @@ widget_assets:
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  # Position 1: ccdvp-leave-a-run-alone
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_what_starts_it.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_provable_finish.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_night_limits.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_who_gets_called.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_1.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_2.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_3.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_1_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_2_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_alone_quiz_3_twin.yaml
+  # Position 2: ccdvp-set-rules-for-the-company
+  - assets/ccdvp-unattended-and-company/ccdvp_company_rule_arrived.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_close_the_holes.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_gateway_and_telemetry.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_share_a_skill.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_1.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_2.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_3.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_1_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_2_twin.yaml
+  - assets/ccdvp-unattended-and-company/ccdvp_company_quiz_3_twin.yaml
   # END Topic 11: ccdvp-unattended-and-company
 
 topic_tests: []

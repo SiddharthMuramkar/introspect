@@ -1,0 +1,56 @@
+asset_id: ccdvp_alone_quiz_3_twin
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: concept_check
+title: "Twin 3: The bus company's old page"
+check_id: chk_ccdvp_alone_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_who_gets_called
+twin_of_asset_id: ccdvp_alone_quiz_3
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: an API error ended the turn, so Claude Code runs StopFailure and
+  not Stop. The job runner hides the real exit code, so an alert on it sees only 0.
+prompt_markdown: >-
+  Every night at one, a job runner starts `claude -p`, which writes a bus company's page with
+  tomorrow's roadworks. Last night, the run started on time. After four turns, an API error ended
+  it. The job runner shows the exit code 0 for every job, and nobody can change that. Each
+  addition below sends a message when it finds a problem. Which one would have reported this night?
+options:
+  - option_id: opt_k4t9w6c3
+    label: "A `StopFailure` hook that sends the error text"
+  - option_id: opt_q8b4y2z7
+    label: "A `Stop` hook that looks for the new page"
+  - option_id: opt_d3r6m9j5
+    label: "An alert on the exit code in the job runner"
+  - option_id: opt_n7h2x5v8
+    label: "A job elsewhere that checks if the run started"
+server_only:
+  correct_option_ids:
+    - opt_k4t9w6c3
+  per_option_rationales:
+    opt_k4t9w6c3: >
+      After an API error, Claude Code runs this hook and not `Stop`. It can't repair the run,
+      but it can send a message.
+    opt_q8b4y2z7: >
+      After an API error, Claude Code doesn't run the `Stop` hooks. So nobody looks for the
+      page.
+    opt_d3r6m9j5: >
+      Often, this is a good idea: after an API error, the code isn't 0. But this job runner
+      shows 0 for every job, so the alert stays quiet.
+    opt_n7h2x5v8: >
+      The run started on time, so this job has nothing to report.
+  explanation_summary: >
+    Each ending leaves another sign. After an API error, `StopFailure` runs. After a normal end,
+    `Stop` runs. Without a start, neither runs.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#stop"
+      scope_constraint: standard

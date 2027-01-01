@@ -505,4 +505,48 @@ differences:
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  - id: ccdvp-diff-repeated-event
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-unattended-and-event-driven-agent-operations
+    situation: "Starting a run from an event"
+    exam_guide_says: "Agents can run as event-driven responders."
+    today_says: "The address that starts a cloud task can't recognize a repeated request. Each one starts another session."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_1_what_starts_it
+    step_number: 1
+    doc_title: "Trigger a routine through the API"
+    doc_url: https://platform.claude.com/docs/en/api/claude-code/routines-fire#idempotency
+    doc_slug: platform/claude-code-routines-fire
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-managed-defaults
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-organization-wide-coding-agent-configuration
+    situation: "Setting rules for every developer"
+    exam_guide_says: "Company configuration includes managed settings and policies."
+    today_says: "Some managed settings are only a start value. A developer can still change the model unless another managed key limits it."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_2_close_the_holes
+    step_number: 2
+    doc_title: "Deploy managed settings"
+    doc_url: https://code.claude.com/docs/en/managed-settings#what-a-developer-can-change
+    doc_slug: claude-code/managed-settings
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-server-names
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-organization-wide-coding-agent-configuration
+    situation: "Limiting MCP servers"
+    exam_guide_says: "Company configuration includes MCP allowlists."
+    today_says: "A server name is only a label that the user picks. Match the address or the command."
+    lesson_id: ccdvp-set-rules-for-the-company
+    lesson_title: "Set rules for every developer in the company"
+    beat_id: beat_2_close_the_holes
+    step_number: 2
+    doc_title: "Control MCP server access for your organization"
+    doc_url: https://code.claude.com/docs/en/managed-mcp#how-servername-entries-match
+    doc_slug: claude-code/managed-mcp
+    checked_date: "2027-01-01"
   # END Topic 11: ccdvp-unattended-and-company

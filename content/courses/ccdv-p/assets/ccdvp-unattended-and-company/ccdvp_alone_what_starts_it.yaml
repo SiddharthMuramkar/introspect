@@ -1,0 +1,75 @@
+asset_id: ccdvp_alone_what_starts_it
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: concept_check
+title: "Quick check: A deployment fails at 3 a.m."
+check_id: chk_ccdvp_alone_what_starts_it
+check_kind: single_choice
+covers_beat_id: beat_1_what_starts_it
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/scheduled-tasks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/routines"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-code-routines-fire"
+    scope_constraint: standard
+tutor_notes: >
+  Each plan names a start and a place. Before the learner answers, ask what happens in each plan
+  between 3:00 and 3:02 a.m., and don't say which one is fast enough. After the answer: `/loop` can
+  look once a minute, but it needs an open session on a computer that's awake. A cloud scheduled
+  task with a schedule starts at most once an hour. The GitHub trigger of a cloud task knows pull
+  requests, releases and issues, not deployments, so the script sends a request to the task's own
+  address. A goal that is already met ends at once. Each plan is right for another job. Cloud
+  scheduled tasks are a research preview, and their request address is experimental, so details can
+  change.
+prompt_markdown: >-
+  A cinema chain sells its tickets with a Laravel app. When a deployment of this app fails, Claude
+  should start to look at it within two minutes, also at night. Tom, the developer, closes his laptop
+  when he goes home. Which plan fits?
+options:
+  - option_id: opt_h4t8n2w6
+    label: "A loop on Tom's laptop: once a minute, Claude looks for a failed deployment"
+  - option_id: opt_r9c3k7y5
+    label: "A schedule in the cloud: every hour, a task looks for a failed deployment"
+  - option_id: opt_m6v2x8d4
+    label: "A request from the deploy script: if it fails, a task starts in the cloud"
+  - option_id: opt_b7j5q3z9
+    label: "A goal on the office server: Claude works until the last deployment is fine"
+server_only:
+  correct_option_ids:
+    - opt_m6v2x8d4
+  per_option_rationales:
+    opt_h4t8n2w6: >
+      Once a minute is fast enough, and in Claude Code, the command `/loop` repeats a task like this.
+      But it needs an open session on a computer that's awake, and the laptop is closed. This plan is
+      right when Tom wants to watch a deployment in the afternoon.
+    opt_r9c3k7y5: >
+      The cloud doesn't sleep, but a failure at 3:01 may wait until 4:00. A cloud task can't run on a
+      schedule more than once an hour. This plan is right for work that comes back, such as a report
+      every night.
+    opt_m6v2x8d4: >
+      The failure itself starts the run, so nobody has to look for it, and no computer of Tom's has to
+      be awake. A CI job that runs `claude -p` would fit, too. One catch: a request that is sent twice
+      starts two runs. Step 4 comes back to that.
+    opt_b7j5q3z9: >
+      When Tom goes home, the last deployment is fine. So the goal is met at once, and the run ends. At
+      3 a.m., nothing starts a new one. This plan is right when something is broken now and Claude
+      should work until it's repaired.
+  explanation_summary: >
+    First ask how long the work can wait. If it can't wait, let the event start the run. If it comes
+    back at fixed times, use a schedule. If it's there now, use a goal. Then choose a place that is
+    awake at that time.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/scheduled-tasks#compare-scheduling-options"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/routines#automate-work-with-scheduled-tasks"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/claude-code-routines-fire#authentication"
+      scope_constraint: standard

@@ -1,0 +1,63 @@
+asset_id: ccdvp_alone_quiz_1_twin
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: concept_check
+title: "Twin 1: The choir's old ticket orders"
+check_id: chk_ccdvp_alone_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_what_starts_it
+twin_of_asset_id: ccdvp_alone_quiz_1
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/scheduled-tasks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/routines"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding facts have changed: Nadia sits at the laptop, the file exists only there, and a
+  script that is stuck sends nothing. So the plan that was wrong in the quiz is right here. A
+  cloud task works in a fresh copy of the repository, so it never sees this file. Ask who would
+  notice that nothing happens any more.
+prompt_markdown: >-
+  Nadia works for a choir. This afternoon, a script on her laptop copies 200,000 old ticket
+  orders, and it writes its progress into a file that isn't in Git. She works next to it until
+  six. Sometimes the script gets stuck. Then it shows no error and simply waits. Claude should
+  tell her about it within a few minutes. What should do this work?
+options:
+  - option_id: opt_f2k7w4n9
+    label: "A task in the cloud that starts once an hour"
+  - option_id: opt_t8v3c6m5
+    label: "A session on a laptop that looks every two minutes"
+  - option_id: opt_x4r9j2h7
+    label: "A task in the cloud that her script starts at an error"
+  - option_id: opt_q5z6d8b3
+    label: "A session on a laptop that her script starts at an error"
+server_only:
+  correct_option_ids:
+    - opt_t8v3c6m5
+  per_option_rationales:
+    opt_f2k7w4n9: >
+      An hour is too long here. And a cloud task works in a fresh copy of the repository, so
+      it can't see a file that is only on her laptop.
+    opt_t8v3c6m5: >
+      The laptop is open until six, the file is there, and two minutes are fast enough. Claude
+      sees that the progress has stopped. For a short job next to you, a session is right.
+    opt_x4r9j2h7: >
+      When the script is stuck, it shows no error, so it starts nothing. And the cloud can't see
+      a file that is only on her laptop.
+    opt_q5z6d8b3: >
+      The place is right, because the file is there. But a script that is stuck shows no error.
+      So it never starts this session, and Nadia hears nothing.
+  explanation_summary: >
+    A session on your laptop is right when you're there, the job is short, and Claude needs a
+    file that is only there. The cloud is right when nobody is there. And if something can stop
+    without a sign, Claude has to look again and again.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/scheduled-tasks#compare-scheduling-options"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/routines#automate-work-with-scheduled-tasks"
+      scope_constraint: standard

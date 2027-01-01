@@ -1,0 +1,156 @@
+asset_id: ccdvp_company_close_the_holes
+lesson_id: ccdvp-set-rules-for-the-company
+widget_kind: what_if_lab
+title: "Four ways around the bank's rules"
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+tutor_notes: >
+  At the start all four tries get through. Each setting closes exactly one of them: address or
+  command closes the copied name, `allowManagedMcpServersOnly` closes the longer list,
+  `disableBypassPermissionsMode` closes the flag, and `allowManagedPermissionRulesOnly` closes the
+  project's allow rule. That row is about `default` mode: `auto` mode drops a wide `Bash` rule, and a
+  second model checks the commands. Before the Learner has run it, don't say which one closes which.
+  Ask what a setting compares and who else can write to it. The lock for permission rules doesn't lock
+  the list of servers, although its name sounds wide, and it also drops the developers' own deny and ask
+  rules. Ways to limit servers are a fixed set in `managed-mcp.json`, an allowlist, the denylist
+  `deniedMcpServers`, and an empty allowlist `[]`, which allows none (no list allows all). The page
+  on managed MCP has a few more. They are stricter than `disabledMcpjsonServers`, which only turns off
+  named servers from a project's `.mcp.json`. A managed model, fallback model, effort level and
+  auto-compact window are start values, and other managed keys limit them.
+lab:
+  form: guess_and_run
+  goal: "A bank sent managed settings to all its laptops. Its MCP allowlist has two servers, `tickets` and `docs`. Tom is a developer there. He tries four ways around the rules. Change the policy until all four are blocked."
+  controls:
+    - type: options
+      id: match_by
+      label: "How the bank's list describes its two servers"
+      start: by_name
+      options:
+        - { id: by_name, label: "By name (`serverName`)" }
+        - { id: by_address, label: "By address or command (`serverUrl`, `serverCommand`)" }
+    - type: options
+      id: server_lists
+      label: "Server lists that count"
+      start: all_lists
+      options:
+        - { id: bank_list, label: "Only the bank's list (`allowManagedMcpServersOnly`)" }
+        - { id: all_lists, label: "The lists from all settings files" }
+    - type: options
+      id: bypass_mode
+      label: "`permissions.disableBypassPermissionsMode`"
+      start: not_set
+      options:
+        - { id: not_set, label: "Not set" }
+        - { id: disabled, label: "Set to `disable`" }
+    - type: options
+      id: rule_lists
+      label: "Permission rules that count"
+      start: all_rules
+      options:
+        - { id: bank_rules, label: "Only the bank's rules (`allowManagedPermissionRulesOnly`)" }
+        - { id: all_rules, label: "The rules from all settings files" }
+  guess:
+    label: "How many of Tom's four tries are blocked?"
+    options:
+      - { id: guess_none, label: "None" }
+      - { id: guess_some, label: "One or two" }
+      - { id: guess_most, label: "Three or four" }
+  rows:
+    - id: copied_name
+      title: "Tom gives his own server the name `tickets`"
+      outcomes:
+        - when: { match_by: by_name }
+          right: false
+          text: "It loads. The list compares only the name, and Tom chose the name himself."
+        - when: { match_by: by_address }
+          right: true
+          text: "Blocked. The name fits, but the address of his server isn't on the list."
+    - id: longer_list
+      title: "Tom adds a new server to `.mcp.json`, and to an allowlist in his own settings"
+      outcomes:
+        - when: { server_lists: all_lists }
+          right: false
+          text: "It loads. Claude Code adds his entry to the bank's list."
+        - when: { server_lists: bank_list }
+          right: true
+          text: "Blocked. Claude Code ignores the allowlist in his own settings."
+    - id: bypass_flag
+      title: "Tom starts `claude --dangerously-skip-permissions`"
+      outcomes:
+        - when: { bypass_mode: not_set }
+          right: false
+          text: "It starts, and Claude hardly ever asks for his OK."
+        - when: { bypass_mode: disabled }
+          right: true
+          text: "Blocked. Claude Code ignores the flag and starts in another permission mode."
+    - id: wide_rule
+      title: "Tom allows `Bash` in the project's `.claude/settings.json`"
+      outcomes:
+        - when: { rule_lists: all_rules }
+          right: false
+          text: "It counts. In `default` mode, most shell commands in this project run without a question."
+        - when: { rule_lists: bank_rules }
+          right: true
+          text: "Blocked. Allow rules count only if they are in the managed settings."
+  results:
+    - when: { match_by: by_name, server_lists: all_lists, bypass_mode: not_set, rule_lists: all_rules }
+      line: "None of the four is blocked."
+      why: "The policy is on his laptop, and he broke no setting in it. He only used what each one leaves open: a name, a list, a flag and a rule."
+    - when: { match_by: by_address, server_lists: all_lists, bypass_mode: not_set, rule_lists: all_rules }
+      line: "1 of 4 is blocked."
+      why: "A copied name doesn't help Tom, because the address decides. So he writes the address of his server into a list of his own, and that list counts too."
+      note: "There is also a list of forbidden servers, `deniedMcpServers`. It wins over every allowlist, also Tom's. But it should use addresses too, not names."
+    - when: { match_by: by_name, server_lists: bank_list, bypass_mode: not_set, rule_lists: all_rules }
+      line: "1 of 4 is blocked."
+      why: "Tom can't make the list longer. But he doesn't have to, as long as a name is enough to be on it."
+      note: "An empty list from the bank, `[]`, allows no server. Without any list, all servers are allowed. `disabledMcpjsonServers` is weaker: it only turns off single servers from a project's `.mcp.json`."
+    - when: { match_by: by_name, server_lists: all_lists, bypass_mode: disabled, rule_lists: all_rules }
+      line: "1 of 4 is blocked."
+      why: "The flag is gone. But one wide allow rule has almost the same effect for shell commands, and both servers load."
+    - when: { match_by: by_name, server_lists: all_lists, bypass_mode: not_set, rule_lists: bank_rules }
+      line: "1 of 4 is blocked."
+      why: "This lock sounds wide, but it's only for permission rules. It doesn't touch the list of servers, and with the flag, Tom needs no allow rule."
+      note: "It also drops the developers' own `deny` and `ask` rules. Move the ones that you need into the managed settings."
+    - when: { match_by: by_address, server_lists: bank_list, bypass_mode: not_set, rule_lists: all_rules }
+      line: "2 of 4 are blocked."
+      why: "The servers are safe: the address decides, and only the bank can add one. But the flag and the wide rule have nothing to do with servers."
+      note: "There is a stricter way: a file called `managed-mcp.json` on each computer. Then the servers that developers add don't load at all."
+    - when: { match_by: by_address, server_lists: all_lists, bypass_mode: disabled, rule_lists: all_rules }
+      line: "2 of 4 are blocked."
+      why: "The name and the flag don't work. But Tom can write into his own settings and the project's, and both count next to the bank's."
+    - when: { match_by: by_address, server_lists: all_lists, bypass_mode: not_set, rule_lists: bank_rules }
+      line: "2 of 4 are blocked."
+      why: "His allow rule doesn't count, but his entry for a server does. These are two different lists, and each one has its own lock."
+    - when: { match_by: by_name, server_lists: bank_list, bypass_mode: disabled, rule_lists: all_rules }
+      line: "2 of 4 are blocked."
+      why: "Tom can't add to the server list or use the flag. He can copy a name from the list, and he can add to the permission rules."
+    - when: { match_by: by_name, server_lists: bank_list, bypass_mode: not_set, rule_lists: bank_rules }
+      line: "2 of 4 are blocked."
+      why: "Only the bank can write to its two lists. But the server list believes a name, and the flag skips the questions without any rule."
+    - when: { match_by: by_name, server_lists: all_lists, bypass_mode: disabled, rule_lists: bank_rules }
+      line: "2 of 4 are blocked."
+      why: "The bank decides when Claude may act without a question. But Tom can load any server, in two ways."
+    - when: { match_by: by_address, server_lists: bank_list, bypass_mode: disabled, rule_lists: all_rules }
+      line: "3 of 4 are blocked."
+      why: "One hole is left. The project's settings belong to the team, and one wide rule in them lets shell commands run without a question."
+      note: "The bank also sets a model, a fallback model, an effort level and an auto-compact window. These are only start values. A limit needs other keys, such as `maxEffortLevel`."
+    - when: { match_by: by_address, server_lists: bank_list, bypass_mode: not_set, rule_lists: bank_rules }
+      line: "3 of 4 are blocked."
+      why: "All lists are closed. But the flag doesn't add anything to a list. It starts a mode in which Claude hardly ever asks."
+    - when: { match_by: by_address, server_lists: all_lists, bypass_mode: disabled, rule_lists: bank_rules }
+      line: "3 of 4 are blocked."
+      why: "The bank's entries are exact. But exact entries don't help if Tom can add one more, with the exact address of his own server."
+    - when: { match_by: by_name, server_lists: bank_list, bypass_mode: disabled, rule_lists: bank_rules }
+      line: "3 of 4 are blocked."
+      why: "Only the bank can write to its lists. But one of them asks for a name, and each developer chooses the names of his own servers."
+    - when: { match_by: by_address, server_lists: bank_list, bypass_mode: disabled, rule_lists: bank_rules }
+      line: "All four are blocked."
+      why: "Each hole has its own lock: the list compares something that Tom can't choose, only the bank can write to the two lists, and the flag is ignored."
+      note: "It has a price. Teams can't allow `php artisan test` by themselves, and their own `deny` and `ask` rules don't count. The bank has to add them."

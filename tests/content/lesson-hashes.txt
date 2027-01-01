@@ -84,6 +84,8 @@ b006cfc027031c523b5df547d146e90bb8ec9253a7431161a70df747e963d48a  content/course
 55a205c212fc71f3e43db5f9b905ebb59691f162cb62ae2c494c3238e0a4c64b  content/courses/ccdv-p/lessons/ccdvp-security/ccdvp-attack-your-own-agent.yaml
 e52c22903b981e3a83fe197249d16fc148d510d409adf96588ce444c22f2e229  content/courses/ccdv-p/lessons/ccdvp-security/ccdvp-choose-the-guards.yaml
 a0e3abadac9d63eaba71560e93692e592bd6a99b9a794401166dba2e1bc7bea7  content/courses/ccdv-p/lessons/ccdvp-security/ccdvp-give-agents-an-identity.yaml
+68784f8e901ac8dcb228e4f181f5bf95d057c216ba49bc94a727ea72de5f5822  content/courses/ccdv-p/lessons/ccdvp-unattended-and-company/ccdvp-leave-a-run-alone.yaml
+5fce73c57cc1607f230c92654e7f2f843f7329b1c33295735001fa2edf2e627e  content/courses/ccdv-p/lessons/ccdvp-unattended-and-company/ccdvp-set-rules-for-the-company.yaml
 f2f01290162fb5a7c021d6ba91f0b2f5c79afd076db3d359748e9a49010e4a1a  content/fixtures/demo-f/lessons/demof-lesson-own.yaml
 c674b48a3f1b539963583b6b8ba6c25ff6fac81f041a2bb94fca7cb954b6696e  content/fixtures/look-lock-frozen/labs/lessons/topic-1-1-lesson-1.yaml
 6f04f553449abc6ea70e378172d8963d89d2418c8ab300e092f22cd4315b88ad  content/fixtures/look-lock-frozen/simulator-rules/lessons/topic-1-3-lesson-1.yaml
