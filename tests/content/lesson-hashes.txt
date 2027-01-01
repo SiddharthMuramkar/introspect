@@ -1,3 +1,6 @@
+4e85a4c45cf5ff299772a30873d661cd35ffb2c0d7634ebbd98d5b5b31063120  content/courses/ccar-p/lessons/ccarp-rules-and-risks/ccarp-find-where-bias-begins.yaml
+d48422b79cc9767f6db12b0217cfe0d2c2d4f31f1438ea3f5b5ddf05d4e34b34  content/courses/ccar-p/lessons/ccarp-rules-and-risks/ccarp-keep-each-data-rule.yaml
+34818f2d4064cc0b767c8af993d71a5a7ef82c6ce23681f75796aee10e8c72e3  content/courses/ccar-p/lessons/ccarp-rules-and-risks/ccarp-rank-the-risks.yaml
 d4a63102862e5fe6e707e2975234decd86cfb0420d61e6883ced4a420d53bd31  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
