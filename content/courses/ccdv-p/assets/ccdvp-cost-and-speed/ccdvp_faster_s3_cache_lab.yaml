@@ -1,0 +1,130 @@
+asset_id: ccdvp_faster_s3_cache_lab
+lesson_id: ccdvp-make-it-faster
+widget_kind: what_if_lab
+title: "One morning at the airline"
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+tutor_notes: >
+  Times are invented: 2 seconds when Claude reads the 150,000-token manual, half a second when it
+  comes from the cache. The questions need no tools and no long thinking. One setting wins: the mark
+  after the manual, one hour, and the request at 7:50. With five minutes, the request at 7:50 is
+  useless at 8:00, because the saved start is gone at 7:55. Without that request, all ten passengers
+  at 8:00 miss, because a saved start can be read only after the first answer has started. Don't name
+  the winning place, don't mention the 20 minutes before 8:22, and don't explain the ten requests
+  before the Learner has run it. If asked afterwards: a warm-up every four minutes would also keep a
+  five-minute cache alive, but each one is billed. A request with max_tokens 0 is refused with stream
+  true, a fixed thinking budget, structured outputs or a forced tool, and inside a batch. Use the
+  same thinking and effort settings as the real requests.
+lab:
+  form: guess_and_run
+  goal: "Everybody gets the first words within one second. Reading the 150,000-token manual takes 2 seconds, and half a second from the cache (invented times)."
+  controls:
+    - type: options
+      id: mark_place
+      label: "Order of the request, with the mark"
+      start: at_end
+      stacked: true
+      options:
+        - { id: before_manual, label: "Tools, system prompt, MARK, manual, time, question" }
+        - { id: after_manual, label: "Tools, system prompt, manual, MARK, time, question" }
+        - { id: at_end, label: "Tools, system prompt, manual, time, question, MARK" }
+    - type: options
+      id: lifetime
+      label: "The saved start lives for"
+      start: five_minutes
+      options:
+        - { id: five_minutes, label: "5 minutes" }
+        - { id: one_hour, label: "1 hour" }
+    - type: ticks
+      id: before_opening
+      label: "Before the first passenger"
+      ticks:
+        - { id: warm_up, label: "Send a request with `max_tokens: 0` at 7:50", start: false }
+  guess:
+    label: "How many of the three moments go right?"
+    options:
+      - { id: all_three, label: "All 3" }
+      - { id: some, label: "1 or 2" }
+      - { id: none_right, label: "None" }
+  rows:
+    - id: ten_at_once
+      title: "8:00: ten passengers ask in the same second"
+      outcomes:
+        - when: { mark_place: before_manual }
+          right: false
+          text: "About 2 seconds for each of them. The manual comes after the mark, so it's never saved."
+        - when: { mark_place: at_end, warm_up: false }
+          right: false
+          text: "2 seconds for each of them. Nothing is saved yet, so Claude reads the manual ten times."
+        - when: { mark_place: at_end, warm_up: true }
+          right: false
+          text: "2 seconds for each of them. The start saved at 7:50 ends with another time and another question."
+        - when: { mark_place: after_manual, warm_up: false }
+          right: false
+          text: "2 seconds for each of them. All ten start before the first answer does, so none finds a saved manual."
+        - when: { mark_place: after_manual, warm_up: true, lifetime: five_minutes }
+          right: false
+          text: "2 seconds for each of them. The manual saved at 7:50 was gone at 7:55."
+        - when: { mark_place: after_manual, warm_up: true, lifetime: one_hour }
+          right: true
+          text: "Half a second for each of them. All ten find the manual that was saved at 7:50."
+    - id: two_minutes_later
+      title: "8:02: one more passenger asks"
+      outcomes:
+        - when: { mark_place: before_manual }
+          right: false
+          text: "About 2 seconds. Only the tools and the system prompt come from the cache."
+        - when: { mark_place: at_end }
+          right: false
+          text: "2 seconds. The time and the question are new, so no saved start matches."
+        - when: { mark_place: after_manual }
+          right: true
+          text: "Half a second. Everything up to the mark is the same as two minutes ago."
+    - id: twenty_minutes_later
+      title: "8:22: after a quiet time, one more"
+      outcomes:
+        - when: { mark_place: before_manual, lifetime: five_minutes }
+          right: false
+          text: "2 seconds. After 20 minutes, even the tools and the system prompt are gone from the cache."
+        - when: { mark_place: before_manual, lifetime: one_hour }
+          right: false
+          text: "About 2 seconds. Only the tools and the system prompt come from the cache."
+        - when: { mark_place: at_end }
+          right: false
+          text: "2 seconds. The time and the question are new, so no saved start matches."
+        - when: { mark_place: after_manual, lifetime: five_minutes }
+          right: false
+          text: "2 seconds. The last use was 20 minutes ago, and the saved manual lived for five."
+        - when: { mark_place: after_manual, lifetime: one_hour }
+          right: true
+          text: "Half a second. The last use was 20 minutes ago, and the manual is saved for an hour."
+  results:
+    - when: { mark_place: at_end, warm_up: false }
+      line: "0 of 3 right."
+      why: "Each request saves a start that ends with its own time and question. No other request has the same one."
+    - when: { mark_place: at_end, warm_up: true }
+      line: "0 of 3 right."
+      why: "The request at 7:50 saves a start with its own time and its own text at the end. So it helps nobody."
+    - when: { mark_place: before_manual }
+      line: "0 of 3 right."
+      why: "Claude saves only what comes before the mark. Here, that's the short part, and the long manual is read again each time."
+    - when: { mark_place: after_manual, lifetime: five_minutes, warm_up: false }
+      line: "1 of 3 right."
+      why: "The passenger at 8:02 finds the saved manual. At 8:00 it isn't ready yet, and at 8:22 it's gone."
+    - when: { mark_place: after_manual, lifetime: five_minutes, warm_up: true }
+      line: "1 of 3 right."
+      why: "The request at 7:50 came too early for a start that lives five minutes. At 8:00, Claude reads the manual ten times, as if nobody had prepared it."
+    - when: { mark_place: after_manual, lifetime: one_hour, warm_up: false }
+      line: "2 of 3 right."
+      why: "One hour is enough for the quiet 20 minutes. But ten requests in the same second can't share a start that isn't saved yet."
+    - when: { mark_place: after_manual, lifetime: one_hour, warm_up: true }
+      line: "3 of 3 right."
+      why: "The manual is saved before anybody asks, and each use starts the hour again. An hour costs more to save than five minutes, and both are equally fast."
+      note: "Measure your own app first. In one test by Anthropic with a start of 146,000 tokens, the first token came after 1.7 seconds without the cache and after 0.5 seconds with it."

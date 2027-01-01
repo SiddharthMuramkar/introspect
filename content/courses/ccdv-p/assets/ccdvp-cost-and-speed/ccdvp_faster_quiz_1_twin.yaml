@@ -1,0 +1,59 @@
+asset_id: ccdvp_faster_quiz_1_twin
+lesson_id: ccdvp-make-it-faster
+widget_kind: concept_check
+title: "Twin 1: A delivery note for the driver"
+check_id: chk_ccdvp_faster_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_read_the_waits
+twin_of_asset_id: ccdvp_faster_quiz_1
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is who waits: a printer that needs the complete note, not a person who reads
+  along. So streaming saves nothing, and lower effort becomes right. It saves 3 seconds, and the
+  cache less than 1. A low max_tokens cuts the note off. Ask what the printer can do with the first
+  half of a note.
+prompt_markdown: >-
+  At a freight company, a program prints a delivery note from each answer, when it's complete. In a
+  slow run, Claude reads for 1 second and thinks for 5. Then your code
+  runs four lookups at the same time, which takes 2 seconds, and Claude writes for 6. In a test, a
+  lower effort level cut the thinking to 2 seconds, and the notes stayed just as good. With which
+  change is a good note printed soonest?
+options:
+  - option_id: opt_h4t9b2wc
+    label: "Stream the note to the program while Claude writes"
+  - option_id: opt_d2k6v5yp
+    label: "Save the start of the request with a cache mark"
+  - option_id: opt_q7m3x8rd
+    label: "Use the lower effort level from your test for the notes"
+  - option_id: opt_n9f4j7gz
+    label: "Limit the answer to 3 seconds of writing with `max_tokens`"
+server_only:
+  correct_option_ids:
+    - opt_q7m3x8rd
+  per_option_rationales:
+    opt_h4t9b2wc: "The program gets the first words sooner, but it can't print them. It waits for the last word, and that comes as late as before."
+    opt_d2k6v5yp: "Reading takes 1 second in all. Even with a full cache, you save less than that."
+    opt_q7m3x8rd: "Claude thinks for 2 seconds instead of 5, so the note is complete 3 seconds sooner. Your test shows that the notes stay good."
+    opt_n9f4j7gz: "The note would stop in the middle. `max_tokens` cuts the text off, and the driver needs all of it."
+  explanation_summary: >-
+    Today, the note is complete after 14 seconds. With lower effort, it's complete after 1 + 2 + 2 +
+    6 = 11. One fact decides: a program waits here, and it needs the complete answer. So look at the
+    total latency, not at the time to first token.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#measuring-latency"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#effort"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/reduce-latency#2-optimize-prompt-and-output-length"
+      scope_constraint: standard

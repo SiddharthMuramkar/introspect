@@ -1,0 +1,57 @@
+asset_id: ccdvp_faster_quiz_3_twin
+lesson_id: ccdvp-make-it-faster
+widget_kind: concept_check
+title: "Twin 3: A long chat about old contracts"
+check_id: chk_ccdvp_faster_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_one_change_that_fits
+twin_of_asset_id: ccdvp_faster_quiz_3
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact: this model doesn't support per-message effort. So the level inside messages
+  brings an error, and one level for the whole chat becomes right. The stem says that a medium level
+  passes the tests for all questions, so nothing is lost.
+prompt_markdown: >-
+  A law firm's chat explains old contracts. A chat can have 90,000 tokens, and Claude reads the
+  earlier messages from the cache. Your code sends `high` for the whole request with hard questions
+  and `low` with easy ones. After each switch, Claude reads the 90,000 tokens again, and that takes
+  longer than the shorter thinking saves. In your tests, `medium` was good enough for all questions.
+  The model doesn't support per-message effort. What do you change?
+options:
+  - option_id: opt_g4n8k3xw
+    label: "Set the level in a system message next to each question"
+  - option_id: opt_y9t5b7dm
+    label: "Keep the saved messages for one hour instead of five minutes"
+  - option_id: opt_r2v6j9hc
+    label: "Send the easy questions without the tools that they don't need"
+  - option_id: opt_q5z3w8sf
+    label: "Send `medium` with every request from the first question to the last"
+server_only:
+  correct_option_ids:
+    - opt_q5z3w8sf
+  per_option_rationales:
+    opt_g4n8k3xw: "On a model with per-message effort, this would be the better way. Here, the API answers with a 400 error."
+    opt_y9t5b7dm: "The saved messages are still there. They just don't match a request with another effort level."
+    opt_r2v6j9hc: "The list of tools comes first in every request. If it changes, nothing that Claude saved matches."
+    opt_q5z3w8sf: "Without a switch, the saved messages match each time, so Claude doesn't read them again. Your tests show that the answers are good enough."
+  explanation_summary: >-
+    One fact decides: the model doesn't support a level inside `messages`. Then choose one level at
+    the start of a long chat and keep it. That's also what the official page says.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/effort#top-level-effort-on-the-next-request"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/effort#change-effort-mid-conversation"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#what-invalidates-the-cache"
+      scope_constraint: standard

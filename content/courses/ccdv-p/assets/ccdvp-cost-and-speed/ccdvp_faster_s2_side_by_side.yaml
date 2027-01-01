@@ -1,0 +1,75 @@
+asset_id: ccdvp_faster_s2_side_by_side
+lesson_id: ccdvp-make-it-faster
+widget_kind: concept_check
+title: "Spot the bug: 18.5 seconds for one refund"
+check_id: chk_ccdvp_faster_s2_side_by_side
+check_kind: spot_the_bug
+covers_beat_id: beat_2_side_by_side
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+tutor_notes: >
+  All times are invented: 1.5 seconds for each of Claude's three replies, 3 for each lookup, 2 for
+  the refund. One tool per reply needs six replies: 6 x 1.5 + 4 x 3 + 2 = 23. Four lookups in one
+  reply, run one after another: 3 x 1.5 + 12 + 2 = 18.5. The same lookups run at the same time:
+  3 x 1.5 + 3 + 2 = 9.5. Claude already does its part here. The results already go back in one
+  message, and that is right. Let the Learner add up the seconds first, and don't point at a line.
+  In a stream, a lookup that changes nothing can start as soon as its own input is complete. The
+  refund waits.
+prompt_markdown: >-
+  A flight was canceled, and the passenger wants the money back. Claude's first reply asks for four
+  lookups: flight, ticket, fare rules and payment. Its second reply asks for the refund. Each reply
+  takes 1.5 seconds, each lookup 3 and the refund 2 (invented times). The passenger waits 18.5
+  seconds. Which line do you change first?
+code_language: php
+code_snippet: |
+  $reply = askClaude($messages);          // asks for four lookups
+  $messages[] = $reply->message;
+  $results = [];
+  foreach ($reply->toolCalls as $call) {
+      $results[] = runTool($call);
+  }
+  $messages[] = ['role' => 'user', 'content' => $results];
+
+  $reply = askClaude($messages);          // asks for the refund
+  $messages[] = $reply->message;
+  $refund = runTool($reply->toolCalls[0]);
+  $messages[] = ['role' => 'user', 'content' => [$refund]];
+  $answer = askClaude($messages);
+options:
+  - option_id: opt_w7c2n9fk
+    label: "Line 7: Claude gets the four results together, and not each one as soon as it's there"
+  - option_id: opt_b4t8q3zx
+    label: "Line 9: Claude is asked a second time, although the first request could bring everything"
+  - option_id: opt_m6h5r2vd
+    label: "Line 5: each lookup starts only when the lookup before it has finished its work"
+  - option_id: opt_y3k9p7sj
+    label: "Line 11: the refund starts only when Claude has seen the lookup results"
+server_only:
+  correct_option_ids:
+    - opt_m6h5r2vd
+  per_option_rationales:
+    opt_w7c2n9fk: "All results of one reply belong in one message. With a message for each result, Claude learns to ask for fewer tools at a time. At one tool per reply, the same job takes six replies and 23 seconds."
+    opt_b4t8q3zx: "Claude has to read the four results before it can decide about the refund. So this reply is needed, and it takes just 1.5 seconds."
+    opt_m6h5r2vd: "Four lookups one after another take 12 seconds. None needs another one's result, and none changes anything. Run them at the same time, for example with `Http::pool` in Laravel, and they take 3. Then the passenger waits 9.5 seconds."
+    opt_y3k9p7sj: "The refund moves money and depends on all four lookups. It has to wait, or the airline pays before it knows the fare rules."
+  explanation_summary: >
+    Claude did its part and asked for four lookups in one reply. The `foreach` loop then ran them one
+    by one. When you stream, you save a bit more: a lookup that changes nothing can start as soon as
+    its own input is complete, before the reply ends. The refund still waits.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/parallel-tool-use#execution-semantics"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/parallel-tool-use#troubleshooting"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#streaming"
+      scope_constraint: standard

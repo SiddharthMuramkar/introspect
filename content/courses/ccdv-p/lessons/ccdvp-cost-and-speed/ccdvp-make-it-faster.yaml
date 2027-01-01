@@ -1,0 +1,262 @@
+lesson_id: ccdvp-make-it-faster
+topic_id: ccdvp-cost-and-speed
+title: "Latency: first token and total time, parallel tools, cache placement and the change that fits"
+learner_title: "Shorten the wait where people feel it"
+slug: ccdvp-make-it-faster
+display_order: 3
+is_lab: false
+learning_goal: >
+  Split the wait of a slow run into its parts, see whether the first words or the whole answer
+  comes too late, and pick the change that shortens that part without hurting the answer.
+summary: >
+  Measure the normal and the slow runs, find the longest part in the trace, and change that part:
+  run lookups side by side, save the start of the request, stream, or lower the effort.
+task_statement_ids:
+  - ccdvp-latency-engineering
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_faster_s1_read_the_waits
+  - ccdvp_faster_s2_side_by_side
+  - ccdvp_faster_s3_cache_lab
+  - ccdvp_faster_s4_fix_lab
+
+quiz_asset_ids:
+  - ccdvp_faster_quiz_1
+  - ccdvp_faster_quiz_2
+  - ccdvp_faster_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_read_the_waits
+    title: "Time to first token, total latency and the slow tail"
+    target_concept: >
+      A person in a chat feels the time to first token. A program that needs the complete answer
+      feels the total latency, which the docs also call time to last token. The average and the p50
+      hide the slow runs, so read the p95 too, and then the spans of one slow run: reading,
+      thinking, tools, writing. Streaming shows text sooner but doesn't make Claude finish sooner.
+      The first token can be a thinking token that nobody sees, so thinking and tool calls can
+      leave the screen empty although the chart looks good. A status line fills that silence. A low
+      max_tokens cuts text off; it doesn't make Claude think less.
+    exam_traps:
+      - "Improving the p50 and expecting the slow runs to get faster"
+      - "Streaming an answer that a program can use only when it is complete"
+      - "Reading time to first token as the moment when a person sees the first word"
+      - "Lowering max_tokens to save time, which cuts the answer off"
+    check_goal: >
+      Learner makes three decisions for an airline's app: which part of a slow run to work on, how
+      to fill an empty screen, and how to finish a complete document sooner. Don't name the longest
+      part or the fix before they choose.
+    asset_ids:
+      - ccdvp_faster_s1_read_the_waits
+    pinned_source_refs:
+      - "platform/cookbook-latency-optimization#measuring-latency"
+      - "platform/cookbook-latency-optimization#ui-during-thinking-state"
+      - "platform/reduce-latency#3-stream-responses"
+    learner:
+      title: "Find the slow part first"
+      explain: |
+        Your app is slow. First ask who waits, and for what.
+
+        - **Time to first token**: the wait until the first piece of the answer. A person in a chat feels this one.
+        - **Total latency**: the wait until the answer is complete. This one counts when a program needs the whole answer.
+
+        Then ask how bad it gets. An average hides the slow runs, so sort 100 runs from fast to slow. The time of run 50 is the **p50**, the normal wait. The time of run 95 is the **p95**. Five runs take even longer.
+
+        Last, open the trace of a slow run. Its spans show where the time goes: reading, thinking, tools or writing.
+      try_it: "Make three decisions for an airline's app. Read each result before you go on."
+      opener: "The normal wait is 3 seconds, but some passengers wait much longer. What would you look at before you change anything?"
+      starters:
+        - "Where do I get the p95 of my own app?"
+        - "How many runs do I need for a p95 that I can trust?"
+        - "How do I measure the time to first token in PHP?"
+
+  - beat_id: beat_2_side_by_side
+    title: "Running independent tool calls at the same time"
+    target_concept: >
+      Two things have to fit. Claude asks for several tools in one reply, and the harness, your own
+      code, runs them at the same time. The API sets no order, so a foreach loop that runs one call
+      after another throws the gain away. Independent calls that only read are usually safe to run
+      side by side. A call that needs another result, or that changes something, waits. Every
+      tool_use block gets one tool_result, and all of them go back in one user message, before any
+      text. In a stream, a lookup that changes nothing can start as soon as its own input is
+      complete.
+    exam_traps:
+      - "Believing that several tool_use blocks in one reply run at the same time by themselves"
+      - "Starting a refund or a booking together with the lookups that it depends on"
+      - "Sending each result back in its own user message"
+    check_goal: >
+      Learner finds the line in a PHP loop that makes a passenger wait. Don't point at a line, and
+      don't say which calls could run together, before they answer.
+    asset_ids:
+      - ccdvp_faster_s2_side_by_side
+    pinned_source_refs:
+      - "platform/parallel-tool-use#execution-semantics"
+      - "platform/parallel-tool-use#troubleshooting"
+    learner:
+      title: "Run lookups side by side"
+      explain: |
+        For one answer, Claude often needs several facts, such as a flight, a ticket and a price. Two things have to fit:
+
+        - Claude asks for all the tools in one reply. Today's models mostly do this by themselves.
+        - Your code runs these tools at the same time. Claude only asks. How the tools run is your decision.
+
+        This is **parallel tool execution**. You wait as long as the slowest tool takes, not for the sum of all.
+
+        Some calls have to wait. A call that needs the result of another one can't start early. And a call that changes something, such as a booking, is safer alone, after the lookups.
+      try_it: "Read the PHP code below and add up the seconds. Pick the line that you would change first. Then click **Check answer**."
+      opener: "Follow the code with a clock in your hand. What happens in the first second, and what happens in second ten?"
+      starters:
+        - "How do I run several requests at once in Laravel?"
+        - "What do I send back if one of the lookups fails?"
+        - "What if Claude asks for just one tool at a time?"
+
+  - beat_id: beat_3_place_cache_marks
+    title: "Cache checkpoints, lifetime and pre-warming against the wait"
+    target_concept: >
+      A cache checkpoint, called a breakpoint in the docs, lets Claude skip the saved start of a
+      request, so the first token comes sooner. The order is tools, system prompt, messages. The
+      mark belongs after the last part that stays the same and before the time and the question. The
+      saved start lives five minutes or one hour, counted from the start of the last request that
+      used it. Both are equally fast. It can be read only after the first answer has started, so
+      requests sent at the same moment all miss. A request with max_tokens 0 (pre-warming) saves
+      the start before anybody asks. It is refused with stream true, a fixed thinking budget,
+      structured outputs or a forced tool, and inside a batch.
+    exam_traps:
+      - "A mark after the time or the question, which are new in every request"
+      - "A warm-up request that is older than the lifetime of the saved start"
+      - "Expecting requests that start in the same second to share one saved start"
+    check_goal: >
+      Learner finds the place of the mark, the lifetime and the warm-up with which everybody gets
+      the first words within one second. Don't name a setting, and don't mention the ten requests
+      at 8:00, before the first run.
+    asset_ids:
+      - ccdvp_faster_s3_cache_lab
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+      - "platform/prompt-caching-overview#prompts-below-the-minimum"
+      - "platform/prompt-caching-overview#what-invalidates-the-cache"
+      - "platform/effort#change-effort-mid-conversation"
+    learner:
+      title: "Save the start before you need it"
+      explain: |
+        You know the cache mark: Claude saves everything before it. That saves money, and time too. Claude doesn't read the saved start again, so the first words come sooner. The exam calls this mark a **cache checkpoint**.
+
+        A request finds the saved start only if three things are true:
+
+        - **It's the same.** Claude reads tools, system prompt and messages, in this order. Everything up to the mark has to match.
+        - **It's still there.** It lives for five minutes or one hour. Each use starts this time again.
+        - **It's ready.** That's only when the first answer has started.
+
+        With `max_tokens: 0`, Claude reads and saves, but writes no answer. This is **pre-warming**.
+      try_it: "Make a guess and click **Run**. Read all three rows. Then change the settings until everybody gets the first words within a second."
+      opener: "Look at the three times in the rows. What happened in the minutes before each of them?"
+      starters:
+        - "What does pre-warming cost?"
+        - "How can I see that Claude used the saved start?"
+        - "Can two passengers use the same saved start?"
+
+  - beat_id: beat_4_one_change_that_fits
+    title: "Matching the change to the longest part"
+    target_concept: >
+      Each change shortens one part of the wait. Side by side helps independent lookups that run one
+      after another. A cache checkpoint helps a long start that is read again and again. Streaming
+      helps a person who waits for the first words. Lower effort helps long thinking. The first
+      three leave the answer as it is. Lower effort can change it, so it has to pass your tests. A
+      new top-level effort can cost you part of the cache, on older models also the system prompt,
+      and a changed tool list costs all of it. An effort level in a system message inside messages
+      keeps the cache. That form is in beta, needs a beta header and works only on some models.
+    exam_traps:
+      - "Lowering the effort first, although most of the wait is lookups or reading"
+      - "Streaming to a program that needs the complete answer"
+      - "Changing the top-level effort from turn to turn in a long cached chat"
+    check_goal: >
+      Learner names the sentence that decides, then changes one fact at a time and sees the best
+      change move. Don't say which fact to switch.
+    asset_ids:
+      - ccdvp_faster_s4_fix_lab
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+      - "platform/prompt-caching-overview#prompts-below-the-minimum"
+      - "platform/prompt-caching-overview#what-invalidates-the-cache"
+      - "platform/effort#change-effort-mid-conversation"
+    learner:
+      title: "Pick the one change that fits"
+      explain: |
+        You now have four changes: run lookups side by side, save the start, stream, and lower the effort. Each one shortens a different part of the wait. So measure, change the part that costs the most, and measure again.
+
+        The first three don't touch what Claude writes. Lower effort does: Claude thinks less. Use it only where your tests still pass. This is **effort-level tuning**.
+
+        Be careful in a long chat. A new effort level for the whole request can make Claude read saved text again. Some models also accept a level inside `messages`, for the turns that follow. This **per-message effort** is in beta, and it keeps the cache.
+      try_it: "Click the sentence that decides. Then change one fact at a time and watch which answer fits best."
+      opener: "You have time for just one change today. What would you compare before you choose it?"
+      starters:
+        - "How do I test if a lower effort level is good enough?"
+        - "Can I use two of these changes together?"
+        - "What does per-message effort look like in a request?"
+
+checked_facts:
+  - id: streaming_shows_sooner_but_ends_as_late
+    wrong_belief: "Streaming makes the answer finish sooner, and the time to first token is always the moment when a person sees the first word."
+    fact: "Streaming shows the first words sooner but leaves the time until the answer is complete as it is, and the first token can belong to thinking that the reply leaves out by default, so measure the first token and the last token apart and show a summary, a progress note or a status line while Claude works."
+    sources:
+      - "platform/cookbook-latency-optimization#measuring-latency"
+      - "platform/cookbook-latency-optimization#ui-during-thinking-state"
+      - "platform/reduce-latency#3-stream-responses"
+    official_url: "https://platform.claude.com/cookbook/latency-optimization-latency-optimization#measuring-latency"
+    steps:
+      - beat_1_read_the_waits
+  - id: your_code_decides_how_tools_run
+    wrong_belief: "When Claude asks for several tools in one reply, the API runs them at the same time by itself."
+    fact: "The API sets no order for the tool calls of one reply, so your code has to run independent calls that only read at the same time, run calls that change something or need an order one after another, and send one `tool_result` for each call back together in the next user message."
+    sources:
+      - "platform/parallel-tool-use#execution-semantics"
+      - "platform/parallel-tool-use#troubleshooting"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use#execution-semantics"
+    steps:
+      - beat_2_side_by_side
+  - id: saved_start_needs_time_and_the_same_settings
+    wrong_belief: "As soon as a request has a cache mark, all later requests read the saved start, whatever their time, tools or effort level."
+    fact: "A saved start can be read only after the first answer has started and for five minutes or one hour after the last request that used it began, a changed tool list loses all of it, and a new top-level effort level can lose some or all of it, while an effort level set inside `messages` keeps it."
+    sources:
+      - "platform/prompt-caching-overview#how-prompt-caching-works"
+      - "platform/prompt-caching-overview#prompts-below-the-minimum"
+      - "platform/prompt-caching-overview#what-invalidates-the-cache"
+      - "platform/effort#change-effort-mid-conversation"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#how-prompt-caching-works"
+    steps:
+      - beat_3_place_cache_marks
+      - beat_4_one_change_that_fits

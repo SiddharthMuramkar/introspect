@@ -1,0 +1,135 @@
+asset_id: ccdvp_faster_s1_read_the_waits
+lesson_id: ccdvp-make-it-faster
+widget_kind: scenario_walkthrough
+title: "Three waits at an airline"
+subtitle: "An airline answers questions about flights with Claude. All times are invented."
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions about the same app. First, a change can make the p50 look much better and leave
+  the slow runs as they are: 3 seconds become 2, 19 become 18. Tools and writing are 15 of the 19
+  seconds. Second, the chart says 1 second to the first token, because the first token is a thinking
+  token, and the page shows no thinking. On Claude Opus 5.6 and Sonnet 5.6, a summary of the
+  thinking comes only after the thinking has ended. On some other models it comes while Claude
+  thinks. Third, a program that needs the complete answer gains nothing from streaming. Lower effort
+  makes the thinking shorter, and a low max_tokens cuts the text off. Ask for the sum of the seconds
+  before each choice, and don't name the longest part or the fix first.
+stages:
+  - stage_id: stage_slow_runs
+    beat_id: beat_1_read_the_waits
+    title: "Decision 1: Nineteen seconds"
+    prompt_markdown: >
+      The p50 is 3 seconds and the p95 is 19 seconds. Passengers complain about the slow runs. What
+      do you work on first?
+    context_note: >
+      A normal run: reading 1 second, writing 2. A slow run: reading 1 second, thinking 3, tools 6,
+      writing 9.
+    choices:
+      - choice_id: slow_read
+        label: "The reading, because every single run has to do it"
+        consequence_markdown: >
+          You save the airline's rules in the cache, and reading takes almost no time now. The p50
+          falls from 3 seconds to about 2, so the chart looks great. But the slow runs still take
+          about 18 seconds, and the same passengers complain.
+        tradeoff_note: "Good for the normal runs. It hardly changes the slow ones."
+        risk_level: medium
+        next_stage_id: stage_empty_screen
+      - choice_id: slow_tools_writing
+        label: "The tools and the writing, because a normal run has less of both"
+        consequence_markdown: >
+          Together they take 15 of the 19 seconds. So you ask two questions: can some lookups run at
+          the same time, and does the answer have to be so long? If you save half of these seconds,
+          the slow runs take less than 12 seconds.
+        tradeoff_note: "A normal run has no tools, so its 3 seconds may hardly change. Nobody complained about those."
+        risk_level: low
+        next_stage_id: stage_empty_screen
+      - choice_id: slow_nothing
+        label: "Nothing for now, because most passengers wait only 3 seconds"
+        consequence_markdown: >
+          Half of all runs take 3 seconds or less, that's true. But 5 of 100 take 19 seconds or
+          longer. With 2,000 chats a day, that's about 100 unhappy passengers every day.
+        tradeoff_note: "The p50 says nothing about the slow runs. That's why you read the p95 too."
+        risk_level: medium
+        next_stage_id: stage_empty_screen
+
+  - stage_id: stage_empty_screen
+    beat_id: beat_1_read_the_waits
+    title: "Decision 2: An empty page"
+    prompt_markdown: >
+      The chat streams its answers. In a slow run, Claude reads for 1 second, thinks for 3 and waits
+      6 seconds for the tools. Only then does it write. The chart says: time to first token, 1
+      second. But passengers look at an empty page for 10 seconds. What do you change?
+    context_note: "The app uses Claude Opus 5.6. It shows the text of the answer and nothing else."
+    choices:
+      - choice_id: empty_lower_limit
+        label: "Lower `max_tokens`, so that Claude has less room to think"
+        consequence_markdown: >
+          This limit doesn't ask Claude to think less. It only stops the output, and thinking counts
+          too. So some answers now end in the middle of a sentence, and some never begin.
+        tradeoff_note: "`max_tokens` is where the text gets cut off. It isn't a speed setting."
+        risk_level: high
+        next_stage_id: stage_complete_plan
+      - choice_id: empty_summary
+        label: "Show Claude's own summary of its thinking as soon as it comes"
+        consequence_markdown: >
+          On Opus 5.6, this summary comes only when the thinking has ended. So the page stays empty
+          for 4 seconds. Then the passenger reads the summary, and nothing new comes while the tools
+          run for 6 seconds.
+        tradeoff_note: "On some other models, the summary comes while Claude thinks. Check this for your model."
+        risk_level: medium
+        next_stage_id: stage_complete_plan
+      - choice_id: empty_status_line
+        label: "Show a short status line that your own code changes at each step"
+        consequence_markdown: >
+          The passenger reads "Thinking about your question…" and then "Checking free seats…". The run
+          takes as long as before, but nobody wonders if the app is broken. The chart was no help: the
+          first token belonged to the thinking, and your page doesn't show that.
+        tradeoff_note: "In the Agent SDK, also turn on partial messages. Without them, you get each block of text only when it's complete."
+        risk_level: low
+        next_stage_id: stage_complete_plan
+
+  - stage_id: stage_complete_plan
+    beat_id: beat_1_read_the_waits
+    title: "Decision 3: The travel plan"
+    prompt_markdown: >
+      At the airport, a program turns Claude's answer into a travel plan and prints it. Reading takes
+      1 second, thinking 9 and writing 8. That's 18 seconds, and the plan has to be ready within 14.
+      What do you try?
+    context_note: "The program can't print half a plan. It needs the complete answer."
+    choices:
+      - choice_id: plan_effort
+        label: "Test a lower effort level on 50 of these plans"
+        consequence_markdown: >
+          In the test, Claude thinks for about 4 seconds instead of 9, so the plan is ready after 13.
+          You compare the 50 plans with the old ones, and they are just as good. So you keep the lower
+          level.
+        tradeoff_note: "If the plans had got worse, you would keep the old level and ask for a shorter plan."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: plan_stream
+        label: "Stream the answer to the program, just like in the chat"
+        consequence_markdown: >
+          The first words now arrive after 10 seconds. But the program waits for the last one, and
+          that comes after 18 seconds, as before. Streaming shows text sooner. It doesn't make Claude
+          finish sooner.
+        tradeoff_note: "Streaming helps when somebody can use the first half of an answer."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: plan_lower_limit
+        label: "Set `max_tokens` so that the answer ends after 14 seconds"
+        consequence_markdown: >
+          The plan is ready in time, but it stops in the middle of a sentence. The passenger gets the
+          flight and not the gate.
+        tradeoff_note: "If you want a shorter text, ask for it in the prompt. Keep the limit well above it."
+        risk_level: high
+        next_stage_id: null
