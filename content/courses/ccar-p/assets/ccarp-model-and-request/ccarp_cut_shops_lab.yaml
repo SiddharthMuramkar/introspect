@@ -18,16 +18,17 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Token counts and test results are example data. One unit is the price of one normal input token.
-  On Claude Sonnet 5, 1 million units cost $2, a cache read costs 0.1 units for each token, a write
-  1.25 (5 minutes) or 2 (1 hour), and output 5. Newer models read for even less. One mark stands
-  after the fixed start. The fixed start has 24,000 tokens (half the handbook is 6,000 of them, the
-  old rules are 3,000), the order record 6,000, of which 2,000 are needed, and the reply 300. The
-  few tokens of the time, of the skill's description and of the rare calls that open the skill are
-  left out of the sums. The busy shop has a call about every 4 seconds. The lab opens with the
-  skill, 5 minutes and the time before the start. Don't name the cut, the lifetime or the place of
-  the time before the learner has run it. Ask which of the three numbers of a shop is the largest
-  and why. If the learner asks about a cheaper model: every line gets cheaper, but the answers need
-  a new test. The same test decides for each cut.
+  On Claude Sonnet 5, 1 million units cost $2, a cache read costs 0.1 units for each token, a
+  write 1.25 (5 minutes) or 2 (1 hour), and output 5. Some newer models read for even less. One
+  mark stands after the fixed start. The fixed start has 24,000 tokens (half the handbook is 6,000
+  of them, and few calls need that half; the old rules are 3,000), the order record 6,000, of
+  which 2,000 are needed, and the reply 300. The few tokens of the time, of the skill's
+  description and of the rare calls that open the skill are left out of the sums. The busy shop
+  has a call about every 4 seconds. The lab opens with the skill, 5 minutes and the time before
+  the start. Don't name the cut, the lifetime or the place of the time before the learner has run
+  it. Ask which of the three numbers of a shop is the largest and why. If the learner asks about a
+  cheaper model: every line gets cheaper, but the answers need a new test. The same test decides
+  for each cut.
 lab:
   form: guess_and_run
   goal: "Find one setup for both shops: less than 7,000 units a call in each, and at least 185 of 200 test answers right. One unit is the price of one normal input token."
@@ -38,15 +39,9 @@ lab:
       start: skill
       options:
         - { id: nothing, label: "Nothing" }
-        - {
-            id: skill,
-            label: "Put the half of the handbook that few calls need in a skill",
-          }
-        - {
-            id: trim,
-            label: "Delete the old rules and the unused fields of the order record",
-          }
-        - { id: shorter, label: "Ask for replies half as long" }
+        - { id: skill, label: "Half the handbook: it goes into a skill" }
+        - { id: trim, label: "Old rules and unused order fields" }
+        - { id: shorter, label: "Half of each reply" }
     - type: options
       id: lifetime
       label: "Cache for the fixed start"
