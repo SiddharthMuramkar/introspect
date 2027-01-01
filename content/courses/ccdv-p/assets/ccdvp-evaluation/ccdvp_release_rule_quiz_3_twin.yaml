@@ -1,0 +1,47 @@
+asset_id: ccdvp_release_rule_quiz_3_twin
+lesson_id: ccdvp-write-the-release-rule
+widget_kind: concept_check
+title: "Twin 3: The Language School"
+check_id: chk_ccdvp_release_rule_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_score_stopped_helping
+twin_of_asset_id: ccdvp_release_rule_quiz_3
+task_statement_ids:
+  - ccdvp-evaluation-system-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the complaints are about something that no case asks, and last year's version
+  gets a clearly lower score. So this is a coverage gap and not saturation.
+prompt_markdown: >-
+  A language school's assistant helps people find the right course. Its 70 test cases come from
+  real chats with adults, and nobody used them while writing the prompt. The live version gets
+  97%, and last year's weaker version 78%. This month, the school opened courses for children.
+  Since then, parents complain: the assistant sends eight-year-olds to evening courses for adults.
+  The score is still 97%. What should the team do with its cases first?
+options:
+  - option_id: opt_s6k9w3nf
+    label: "Change nothing, and trust the score"
+  - option_id: opt_x2v7c4hr
+    label: "Add harder cases to the old ones"
+  - option_id: opt_d8p5g6tm
+    label: "Make new cases from the complaints"
+  - option_id: opt_r3b9j7qz
+    label: "Take the leaked cases out, and measure with held-out ones"
+server_only:
+  correct_option_ids:
+    - opt_d8p5g6tm
+  per_option_rationales:
+    opt_s6k9w3nf: "The 97% is true for adults. But parents now ask something that no case tests, so the score can't show this problem."
+    opt_x2v7c4hr: "These cases already show which version is weaker: 78% against 97%. Harder questions from adults still wouldn't show what goes wrong with children."
+    opt_d8p5g6tm: "Parents are new users, and no case covers them. Real questions from parents, each with an agreed answer, show the problem now and show later if it's repaired."
+    opt_r3b9j7qz: "Nobody used these 70 cases while writing the prompt, so no answer leaked. Held-out cases from adults would miss the children too."
+  explanation_summary: >-
+    A score only speaks about the cases behind it. Users now do something that no case tests: a
+    coverage gap. Complaints show where it is, so turn them into cases.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

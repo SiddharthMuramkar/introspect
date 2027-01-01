@@ -1,0 +1,64 @@
+asset_id: ccdvp_release_rule_quiz_2
+lesson_id: ccdvp-write-the-release-rule
+widget_kind: concept_check
+title: "Quiz 2: The Ferry Company's Rule"
+check_id: chk_ccdvp_release_rule_quiz_2
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_3_pipeline_gate
+task_statement_ids:
+  - ccdvp-evaluation-system-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+tutor_notes: >-
+  Two groups stop the release. Lost luggage falls by 6 of 40. Pets has 14 results instead of 20,
+  and the rule says that a missing result counts as a stop. Overall, 274 of 294 is 93%, and live
+  has 263 of 300, 88%. Bicycles falls by one, which the rule allows. Let the Learner read the rule
+  again before you help.
+prompt_markdown: >-
+  A ferry company tests its assistant with 300 cases in four groups. Last week, the team wrote
+  this rule: "If a group is more than two cases below the live version, or if a result is missing,
+  the release stops." The table shows last night's results. In total, the new version gets 93%,
+  and the live one 88%. Which two groups stop this release?
+code_snippet: |-
+  Group          Live version   New version
+  Timetables     170 of 200     192 of 200
+  Bicycles       38 of 40       37 of 40
+  Lost luggage   37 of 40       31 of 40
+  Pets           18 of 20       14 of 14
+  All groups     263 of 300     274 of 294
+code_language: text
+options:
+  - option_id: opt_c8k4v6nr
+    label: "Timetables"
+  - option_id: opt_w3q9d2xh
+    label: "Lost luggage"
+  - option_id: opt_f6b7m5tz
+    label: "Bicycles"
+  - option_id: opt_y2j5p8gk
+    label: "Pets"
+server_only:
+  correct_option_ids:
+    - opt_w3q9d2xh
+    - opt_y2j5p8gk
+  per_option_rationales:
+    opt_c8k4v6nr: "This group gets better: 22 more cases pass. It also lifts the total to 93%, and that hides what happened in a smaller group."
+    opt_w3q9d2xh: "Six more cases fail than on the live version, and the rule allows two. The better total doesn't count, because the rule speaks about each group."
+    opt_f6b7m5tz: "One more case fails, and the rule allows two. The team wrote down this margin before the test, because a score can move a little by chance."
+    opt_y2j5p8gk: "14 of 14 looks perfect, but 6 results are missing. Nobody knows how these cases would end, so they count as a stop and not as a success."
+  explanation_summary: >-
+    The rule was written before the scores, so the better total can't talk anyone into this
+    release. One group fell by more than the margin, and another one has missing results. A gate
+    looks at each group, and it treats a gap as a stop.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-strong-safety-evaluations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugin-evals"
+      scope_constraint: standard

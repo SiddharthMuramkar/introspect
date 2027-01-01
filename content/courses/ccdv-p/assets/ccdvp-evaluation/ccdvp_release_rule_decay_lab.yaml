@@ -1,0 +1,105 @@
+asset_id: ccdvp_release_rule_decay_lab
+lesson_id: ccdvp-write-the-release-rule
+widget_kind: what_if_lab
+title: "What is the 99% worth?"
+task_statement_ids:
+  - ccdvp-evaluation-system-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/eval-awareness-browsecomp"
+    scope_constraint: standard
+tutor_notes: >
+  One case, four facts. The order is in the case: leaked answers first, then cases that are too easy,
+  then missing cases. Opening: all three faults, so A is best, and the sentence about the prompt
+  decides. Round 1 (to B) needs the leak, round 2 is the trick (another CI service changes nothing),
+  round 3 (to C) the weak version's score, round 4 (to D) the gift cards. Leaked answers come first
+  because they make the score itself untrue. Easy cases stay in the suite: at 100%, an eval still
+  tracks regressions. Anthropic's article on contamination tells of answers that were found on the
+  web, not in a prompt. The prompt is this story's example. Don't name the deciding sentence or the
+  fact to switch before the Learner has tried.
+lab:
+  form: change_a_fact
+  first_task: "Which repair comes first? Click the sentence that decides."
+  sentences:
+    - id: order_rule
+      text: "A gift shop's assistant scores 99%. The team repairs one fault at a time: first leaked answers, then cases that are too easy, then missing cases."
+      reply: "This is the order of the repairs. It doesn't say which faults the shop has."
+    - id: leak
+      text: "12 of the 100 cases stand in the prompt as examples, with their answers."
+      other: "None of the 100 cases was used to write the prompt."
+      decides: true
+      reply: "Claude reads these 12 answers in each request. So the 99% doesn't say how it handles a new question. Leaked answers come first in the order, so A is best."
+    - id: weak_version
+      text: "Last year's assistant was much weaker. It gets 99% on these cases too."
+      other: "Last year's assistant was much weaker. It gets 71% on these cases."
+      reply: "That's a real fault: these cases are too easy. But it's second in the order. Is there one that comes before it?"
+    - id: gift_cards
+      text: "Customers complain about wrong answers on gift cards. No case asks about gift cards."
+      other: "Customers complained about wrong answers on gift cards. Since then, 10 of the 100 cases ask about gift cards."
+      reply: "That's a real fault: a case is missing. But it's last in the order. Is there one that comes before it?"
+    - id: ci_service
+      text: "The cases run in GitHub Actions."
+      other: "The cases run in Buildkite, another CI service."
+      reply: "The CI service only starts the run. It changes neither the cases nor the answers."
+  answers:
+    - id: held_out
+      text: "Take the leaked cases out, and measure with held-out ones"
+      fits: "Answers leaked. This comes first, whatever else is wrong."
+    - id: harder_cases
+      text: "Add harder cases to the old ones"
+      fits: "Nothing leaked, but a weak version gets the same score as a good one."
+    - id: from_complaints
+      text: "Make new cases from the complaints"
+      fits: "Nothing leaked, and a weak version gets a lower score. But no case asks what customers complain about."
+    - id: trust_score
+      text: "Change nothing, and trust the score"
+      fits: "None of the three faults is there."
+  results:
+    - when: { leak: start }
+      best: held_out
+      why: "12 answers leaked, so part of the 99% is copied. Until that's repaired, the score can't tell you much about anything else. Take these cases out, and measure with cases that nobody has used. Then look at the score again."
+    - when: { leak: other, weak_version: start }
+      best: harder_cases
+      why: "Nothing leaked. But a weak version gets 99% too, so the score can't show if the next version is better. Keep the old cases, because they still show what breaks. Add some that today's assistant gets wrong."
+    - when: { leak: other, weak_version: other, gift_cards: start }
+      best: from_complaints
+      why: "Nothing leaked, and a weak version gets a clearly lower score. But the score knows nothing about gift cards. Take real questions from the complaints, and agree on the right answers."
+    - when: { leak: other, weak_version: other, gift_cards: other }
+      best: trust_score
+      why: "Nothing leaked, a weak version gets a clearly lower score, and gift cards are covered. So the 99% means something. Look again now and then, because each fault can come back."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: harder_cases
+      replies:
+        leak: "Now nothing is leaked. The next fault in the order: a weak version gets 99% too, so the score can't show if you get better. B is best."
+        weak_version: "Now a weak version gets a lower score. But 12 answers are still in the prompt, and that comes first. A stays the best answer."
+        gift_cards: "Now there are cases about gift cards. But 12 answers are still in the prompt, and that comes first. A stays the best answer."
+        ci_service: "Another CI service runs the same cases, and 12 answers are still in the prompt. A stays the best answer."
+    - type: trick
+      task: "The cases now run in Buildkite, another CI service. Which repair comes first now?"
+      switches: ci_service
+      reply: "The same one as before: B. Buildkite runs the same easy cases, so a weak version still gets 99%. Where a test runs doesn't wear it out."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: from_complaints
+      replies:
+        leak: "Now 12 answers are in the prompt again. That comes first, so A becomes the best answer."
+        weak_version: "Now a weak version gets only 71%, so the score shows a difference. What is left: no case asks about gift cards. C is best."
+        gift_cards: "Now there are cases about gift cards. But a weak version still gets 99%, so B stays the best answer."
+        ci_service: "Back in GitHub Actions, the cases are as easy as before. B stays the best answer."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: trust_score
+      replies:
+        leak: "Now 12 answers are in the prompt again. That comes first, so A becomes the best answer."
+        weak_version: "Now a weak version gets 99% again. That comes before the missing cases, so B becomes the best answer."
+        gift_cards: "Now 10 cases ask about gift cards. No fault is left, so the 99% means something. D is best."
+        ci_service: "The CI service changes nothing. No case asks about gift cards, so C stays the best answer."
+  free_task: "Now switch any fact you like."

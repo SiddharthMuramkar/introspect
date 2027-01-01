@@ -1,0 +1,62 @@
+asset_id: ccdvp_release_rule_isolation_check
+lesson_id: ccdvp-write-the-release-rule
+widget_kind: concept_check
+title: "Quick check: Red at Night, Green by Day"
+check_id: chk_ccdvp_release_rule_isolation_check
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_2_isolate_and_forbid
+task_statement_ids:
+  - ccdvp-evaluation-system-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check with two right answers. Two problems, two repairs: leftovers between runs need a
+  clean start for each case (the article says "isolated"), and the forbidden email needs a check
+  that the email tool was never called. Claude Code's plugin evals do this with a `tool_used`
+  grader with `min: 0` and `max: 0`. That page also advises one grader on the result and one on the
+  steps, so don't say that steps are never graded. Loading the data once is how the problem began.
+  A saved run as the only allowed way would catch the email, but it also fails good runs. Before
+  they answer, ask which of the two problems each change touches.
+prompt_markdown: >-
+  The clinic has 40 test cases. In each one, the agent moves an appointment in a test calendar,
+  and then code checks if it's in the right place. In these cases, the agent must not send any
+  email. Good runs differ: some look up the doctor first, others the patient. In CI, all 40 cases
+  run one after the other, and two things go wrong. Each night, some cases fail, although each of
+  them passes when it runs alone. And last night, a run passed although the agent had emailed the
+  wrong patient on the way. Which two changes repair this?
+options:
+  - option_id: opt_p4w8n2kd
+    label: "Load the test patients once at the start, so that all 40 cases use the same data"
+  - option_id: opt_h7c3t9vx
+    label: "Put the test calendar back into its first state before each of the 40 cases"
+  - option_id: opt_m2k6r8jb
+    label: "Fail each run whose tool calls or reply differ from those of a saved good run"
+  - option_id: opt_z9f5q3gy
+    label: "Keep the check of the calendar, and also fail each run that called the email tool"
+server_only:
+  correct_option_ids:
+    - opt_h7c3t9vx
+    - opt_z9f5q3gy
+  per_option_rationales:
+    opt_p4w8n2kd: "The first case gets clean data, and then it changes them. Case 2 works with what case 1 left behind. That's why the cases fail together and pass alone."
+    opt_h7c3t9vx: "Now each case finds the same calendar, whatever ran before it. If it fails, the reason is the agent and not a visit that an earlier case moved."
+    opt_m2k6r8jb: "This would notice the email. But it also fails good runs that look up the patient first or use other words. And it doesn't clean up the calendar."
+    opt_z9f5q3gy: "The calendar shows that the job was done. The second part shows that something forbidden didn't happen: the email tool must have zero calls. The order of the other calls stays free."
+  explanation_summary: >
+    Two problems need two repairs. Each run starts from the same clean state (the docs say
+    *isolated*), so its result speaks about the agent alone. And a behavioral check can also say what
+    must never happen. Check the end and the forbidden actions, but leave the way there open when
+    several ways are right.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugin-evals"
+      scope_constraint: standard
