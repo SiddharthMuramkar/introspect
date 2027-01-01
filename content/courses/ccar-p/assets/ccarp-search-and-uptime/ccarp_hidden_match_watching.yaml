@@ -1,0 +1,65 @@
+asset_id: ccarp_hidden_match_watching
+lesson_id: ccarp-notice-a-hidden-failure
+widget_kind: concept_check
+title: "Quick check: Fees From Last Year"
+check_id: chk_ccarp_hidden_match_watching
+check_kind: single_choice
+covers_beat_id: beat_4_match_way_of_watching
+task_statement_ids:
+  - ccarp-instrumentation-and-monitoring-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-spans"
+    scope_constraint: standard
+tutor_notes: >
+  Nothing fails here: each request works, each search finds a page, and the answers are polite and
+  fast. Only the content is wrong. Let the Learner take each way and say what it would have shown by
+  Tuesday, and who would have looked. The trace is the tempting one: the old page is in it, but
+  nobody has a reason to open it. Don't say that the content is the only thing that is wrong before
+  the Learner has answered.
+prompt_markdown: >-
+  A university's assistant answers questions about student rooms. One in five is about fees. On
+  Monday, new fees went online. Since then, the assistant quotes last year's fees, politely and fast,
+  because its search still finds the old page. The last release was two weeks ago. No student has
+  complained yet. What would have shown this by Tuesday?
+options:
+  - option_id: opt_f6k2x9wb
+    label: "A trace of each conversation, with all prompts and tool results switched on"
+  - option_id: opt_q8m4t7vc
+    label: "A daily look at 50 live answers by someone from the student office"
+  - option_id: opt_z2r5h3np
+    label: "An alert when searches fail more often than in a normal week"
+  - option_id: opt_b7j9d4ys
+    label: "A test with 200 known questions that runs before each release"
+server_only:
+  correct_option_ids:
+    - opt_q8m4t7vc
+  per_option_rationales:
+    opt_f6k2x9wb: >
+      The old page is in these traces. But somebody has to open one, and nobody has a reason to: there
+      is no error and no complaint. A trace shows you the step after you know that something is wrong.
+    opt_q8m4t7vc: >
+      The student office knows the new fees, so its reader sees the first wrong answer on Monday or
+      Tuesday. Only the content is wrong here, and this is the only one of the four ways that reads
+      it every day.
+    opt_z2r5h3np: >
+      The search doesn't fail. It finds a page each time, only the wrong one. So this number stays
+      normal, and no alert goes out.
+    opt_b7j9d4ys: >
+      The last release was two weeks ago, so this test didn't run this week. And at that time, last
+      year's fees were still the right answer.
+  explanation_summary: >
+    Start from the failure: each step works, and only the content is wrong. So somebody has to look at
+    the content while the app is live. Anthropic's article on agent tests suggests reading some
+    conversations each week, and where a mistake costs money, a daily look pays off. Code can check
+    facts that have one right value. And user feedback shows what nobody expected, but often late.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understand"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/opentelemetry-spans"
+      scope_constraint: standard

@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -29,7 +29,7 @@ lessons: []
   # Position 4: ccarp-stop-retries-piling-up
   #stop-retries-piling-up# - lessons/ccarp-search-and-uptime/ccarp-stop-retries-piling-up.yaml
   # Position 5: ccarp-notice-a-hidden-failure
-  #notice-a-hidden-failure# - lessons/ccarp-search-and-uptime/ccarp-notice-a-hidden-failure.yaml
+  - lessons/ccarp-search-and-uptime/ccarp-notice-a-hidden-failure.yaml
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -88,16 +88,16 @@ widget_assets: []
   #stop-retries-piling-up# - assets/ccarp-search-and-uptime/ccarp_retries_quiz_2_twin.yaml
   #stop-retries-piling-up# - assets/ccarp-search-and-uptime/ccarp_retries_quiz_3_twin.yaml
   # ccarp-notice-a-hidden-failure
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_missing_link.yaml
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_stayed_green.yaml
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_signals_lab.yaml
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_match_watching.yaml
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_1.yaml
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_2.yaml
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_3.yaml
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_1_twin.yaml
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_2_twin.yaml
-  #notice-a-hidden-failure# - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_3_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_missing_link.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_stayed_green.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_signals_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_match_watching.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_1.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_2.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_3.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_1_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_2_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_3_twin.yaml
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)

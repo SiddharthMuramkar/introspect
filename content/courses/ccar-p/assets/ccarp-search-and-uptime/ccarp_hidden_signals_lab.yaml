@@ -1,0 +1,177 @@
+asset_id: ccarp_hidden_signals_lab
+lesson_id: ccarp-notice-a-hidden-failure
+widget_kind: what_if_lab
+title: "A bank with 12 agents"
+task_statement_ids:
+  - ccarp-instrumentation-and-monitoring-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-observability-opentelemetry-tracing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Three failures, and each one changes another record: failed tool calls, the stop reason, and the
+  content of the answers. Two of them sit in small agents, so one total for 12 agents hides them. The
+  same total causes false alarms when a big agent has a busy day. A page tells nobody anything until
+  someone opens it. The sample is random over all agents, so it finds the wrong answers (1 in 10),
+  but rarely a reply of a small agent. Ask what each failure changes, and let the Learner run a guess
+  before you say anything about the total or about the page. Don't name the winning settings.
+lab:
+  form: guess_and_run
+  goal: "See all three failures on the same day, and get no false alarm."
+  controls:
+    - type: ticks
+      id: watch
+      label: "What else do you watch?"
+      ticks:
+        - { id: stop_reasons, label: "Why each reply ended", start: false }
+        - { id: failed_tools, label: "Failed tool calls", start: false }
+        - { id: live_sample, label: "50 random answers a day, read by a person", start: false }
+    - type: options
+      id: counting
+      label: "How do you count?"
+      start: one_total
+      options:
+        - { id: one_total, label: "One total for all 12 agents" }
+        - { id: each_apart, label: "Each agent apart" }
+    - type: options
+      id: shown
+      label: "Where does it show up?"
+      start: page
+      options:
+        - { id: page, label: "On a page for the team" }
+        - { id: message, label: "As a message to the person on duty" }
+  guess:
+    label: "How many of the three failures does the team see on the same day?"
+    options:
+      - { id: all_three, label: "All three" }
+      - { id: one_or_two, label: "One or two" }
+      - { id: none_seen, label: "None" }
+  rows:
+    - id: lookup_fails
+      title: "In one small agent, each lookup fails"
+      outcomes:
+        - when: { failed_tools: false, live_sample: false }
+          right: false
+          text: "Never seen: it says \"Please call us\", and your numbers stay normal."
+        - when: { failed_tools: false, live_sample: true }
+          right: false
+          text: "Never seen: its \"Please call us\" looks fine to the reader."
+        - when: { failed_tools: true, counting: one_total }
+          right: false
+          text: "Never seen: it hardly moves the total of 12 agents."
+        - when: { failed_tools: true, counting: each_apart, shown: page }
+          right: false
+          text: "Seen after weeks, when someone opens the page."
+        - when: { failed_tools: true, counting: each_apart, shown: message }
+          right: true
+          text: "Seen the same day: all of this agent's lookups fail."
+    - id: cut_off
+      title: "In another small agent, replies are cut off"
+      outcomes:
+        - when: { stop_reasons: false, live_sample: false }
+          right: false
+          text: "Never seen: each of these replies has the status 200."
+        - when: { stop_reasons: true, counting: one_total, live_sample: false }
+          right: false
+          text: "Never seen: they hardly move the total of 12 agents."
+        - when:
+            - { stop_reasons: false, live_sample: true }
+            - { stop_reasons: true, counting: one_total, live_sample: true }
+          right: false
+          text: "Seen after weeks: 50 random answers rarely hold one of them."
+        - when: { stop_reasons: true, counting: each_apart, shown: page }
+          right: false
+          text: "Seen after weeks, when someone opens the page."
+        - when: { stop_reasons: true, counting: each_apart, shown: message }
+          right: true
+          text: "Seen the same day: 1 in 4 of its replies ends with `max_tokens`."
+    - id: old_data
+      title: "After a change in the data, 1 in 10 answers is wrong"
+      outcomes:
+        - when: { live_sample: false }
+          right: false
+          text: "Never seen: each call works, and each reply ends as it should."
+        - when: { live_sample: true, shown: page }
+          right: false
+          text: "Seen after weeks: the reader's notes wait on the page."
+        - when: { live_sample: true, shown: message }
+          right: true
+          text: "Seen the same day: 5 of the 50 answers are wrong."
+    - id: false_alarms
+      title: "False alarms in a week"
+      outcomes:
+        - when: { shown: page }
+          right: true
+          text: "None: a page sends no messages."
+        - when: { shown: message, stop_reasons: false, failed_tools: false }
+          right: true
+          text: "None: no message goes out without a real failure."
+        - when:
+            - { shown: message, counting: one_total, stop_reasons: true }
+            - { shown: message, counting: one_total, stop_reasons: false, failed_tools: true }
+          right: false
+          text: "3: when one agent has a busy day, the total moves."
+        - when:
+            - { shown: message, counting: each_apart, stop_reasons: true }
+            - { shown: message, counting: each_apart, stop_reasons: false, failed_tools: true }
+          right: true
+          text: "None: on a busy day, an agent's own share stays normal."
+  results:
+    # Nothing else is watched.
+    - when: { stop_reasons: false, failed_tools: false, live_sample: false, shown: page }
+      line: "Seen the same day: 0 of 3. False alarms: none."
+      why: "None of the three failures changes HTTP errors or response time. So the page looks fine all week."
+    - when: { stop_reasons: false, failed_tools: false, live_sample: false, shown: message }
+      line: "Seen the same day: 0 of 3. False alarms: none."
+      why: "A message goes out when a number moves. None of the three failures moves HTTP errors or response time."
+    # A page.
+    - when:
+        - { shown: page, counting: one_total, stop_reasons: true }
+        - { shown: page, counting: one_total, stop_reasons: false, failed_tools: true }
+      line: "Seen the same day: 0 of 3. False alarms: none."
+      why: "You record more, but nobody gets told. And in one total for 12 agents, a small agent's failure hardly shows."
+    - when:
+        - { shown: page, counting: each_apart, stop_reasons: true }
+        - { shown: page, counting: each_apart, stop_reasons: false, failed_tools: true }
+      line: "Seen the same day: 0 of 3. False alarms: none."
+      why: "You record more, and a small agent's failure shows in its own number. But the number waits until someone opens the page."
+    - when: { shown: page, stop_reasons: false, failed_tools: false, live_sample: true }
+      line: "Seen the same day: 0 of 3. False alarms: none."
+      why: "The reader finds wrong answers on the first day. But the notes wait until someone opens the page."
+    # A message, one total.
+    - when:
+        - { shown: message, counting: one_total, live_sample: false, stop_reasons: true }
+        - { shown: message, counting: one_total, live_sample: false, stop_reasons: false, failed_tools: true }
+      line: "Seen the same day: 0 of 3. False alarms: 3."
+      why: "One total fails twice here: a small agent's failure gets lost in it, and a busy day of a big agent looks like a failure."
+    - when:
+        - { shown: message, counting: one_total, live_sample: true, stop_reasons: true }
+        - { shown: message, counting: one_total, live_sample: true, stop_reasons: false, failed_tools: true }
+      line: "Seen the same day: 1 of 3. False alarms: 3."
+      why: "The reader finds the wrong answers. But the total hides the small agents, and a busy day of a big agent looks like a failure."
+    # A message, one record.
+    - when: { shown: message, stop_reasons: false, failed_tools: false, live_sample: true }
+      line: "Seen the same day: 1 of 3. False alarms: none."
+      why: "The reader finds the wrong answers, and the person on duty hears about it. The two small agents need other records."
+    - when:
+        - { shown: message, counting: each_apart, stop_reasons: true, failed_tools: false, live_sample: false }
+        - { shown: message, counting: each_apart, stop_reasons: false, failed_tools: true, live_sample: false }
+      line: "Seen the same day: 1 of 3. False alarms: none."
+      why: "This record shows one of the failures, and a person hears about it. The other two need other records."
+    # A message, two records.
+    - when:
+        - { shown: message, counting: each_apart, stop_reasons: true, failed_tools: true, live_sample: false }
+        - { shown: message, counting: each_apart, stop_reasons: true, failed_tools: false, live_sample: true }
+        - { shown: message, counting: each_apart, stop_reasons: false, failed_tools: true, live_sample: true }
+      line: "Seen the same day: 2 of 3. False alarms: none."
+      why: "Each of your two records shows one failure, and a person hears about it. For the third failure, you need one more record."
+    - when: { shown: message, counting: each_apart, stop_reasons: true, failed_tools: true, live_sample: true }
+      line: "Seen the same day: 3 of 3. False alarms: none."
+      why: "Each failure changes one thing that you watch. The change isn't lost in a total, and a person hears about it the same day."
+      note: "You can split a number by version, tool or customer in the same way. And send the message to someone who can act on it."

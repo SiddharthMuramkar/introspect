@@ -1,0 +1,250 @@
+lesson_id: ccarp-notice-a-hidden-failure
+topic_id: ccarp-search-and-uptime
+title: "Silent failures: traces, signals, alerts and checks on live answers"
+learner_title: "Notice a failure that nobody reports"
+slug: ccarp-notice-a-hidden-failure
+display_order: 5
+is_lab: false
+learning_goal: >
+  Start from a failure, find the record or the number that would have changed when it happened, and
+  set it up so that the right person learns about it the same day.
+summary: >
+  Covers traces and spans across an orchestrator, its workers and a tool server, failures that count
+  as a success, alerts that are split by agent and reach a person, and the choice between numbers,
+  traces, checks on live answers, user feedback and tests before a release.
+task_statement_ids:
+  - ccarp-instrumentation-and-monitoring-gaps
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-spans"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-observability-opentelemetry-tracing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-threads"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_hidden_missing_link
+  - ccarp_hidden_stayed_green
+  - ccarp_hidden_signals_lab
+  - ccarp_hidden_match_watching
+
+quiz_asset_ids:
+  - ccarp_hidden_quiz_1
+  - ccarp_hidden_quiz_2
+  - ccarp_hidden_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_missing_link
+    title: "One trace across the orchestrator, its workers and the tools"
+    target_concept: >
+      Instrumentation writes one span for each step. All spans of one run share a trace ID, and each
+      span names its parent. In the Agent SDK, a subagent's spans hang under the tool call that
+      started it. A part that doesn't get the trace ID starts a trace of its own. In Managed Agents,
+      the session's own event stream is a condensed view, so a worker's full activity is in its
+      session thread.
+    exam_traps:
+      - "Saving more text in each log, although nothing says which lines belong to one run"
+      - "Reading a first span without a parent as a fault"
+      - "Expecting prompts and tool results in a trace that nobody has switched them on for"
+    check_goal: >
+      Learner reads a printed trace of an orchestrator, three workers and two tool servers, and finds
+      the place where the trace ID was not passed on. Don't name the two parts before they answer.
+    asset_ids:
+      - ccarp_hidden_missing_link
+    pinned_source_refs:
+      - "agent-sdk/observability#control-sensitive-data-in-exports"
+      - "claude-code/monitoring-usage#traces-beta"
+    learner:
+      title: "Find the missing link in a record"
+      explain: |
+        One job can pass through an orchestrator, its workers and their tools. The code that writes down what each step did is called **instrumentation**.
+
+        For each step, such as a Claude call or a tool call, it writes a **span**: the step's name, start and length. All spans of one run, joined together, are a **trace**. Two fields join them:
+
+        - the **trace ID**, the same for each step of the run
+        - the **parent**, the step that started this one
+
+        So each part has to pass the trace ID on to the next. A common standard for this is **OpenTelemetry**. In the Agent SDK, traces are in beta, and you have to turn them on.
+      try_it: "Start at the orchestrator and follow the trace down. Find the place where the trace ID got lost. Pick an answer and click **Check answer**."
+      opener: "Each row names the step that started it. Which rows name no parent, and is that normal each time?"
+      starters:
+        - "How do I switch on traces in the Agent SDK?"
+        - "How does a trace ID get to another server?"
+        - "What should a trace say besides names and times?"
+
+  - beat_id: beat_2_why_it_stayed_green
+    title: "Failures that count as a success"
+    target_concept: >
+      A refusal and a reply that was cut off come back with HTTP status 200. A tool that catches an
+      error and returns an empty list leaves a span with the status OK. Old data gives a wrong answer
+      although each step works. A number moves only if somebody counts the thing that changes, and a
+      repair such as a retry doesn't tell anybody about the failure.
+    exam_traps:
+      - "Adding a retry and calling that monitoring"
+      - "An alert on failed tool calls, while the tool hides its errors in a normal result"
+      - "Taking status 200 or a span with the status OK as proof of a good answer"
+    check_goal: >
+      Learner decides for three complaints what would have shown the failure on the same day. Don't
+      say why the page stayed green in a decision before they choose.
+    asset_ids:
+      - ccarp_hidden_stayed_green
+    pinned_source_refs:
+      - "platform/handling-stop-reasons#stop-reasons-versus-errors"
+      - "platform/handling-stop-reasons#refusal"
+      - "claude-code/monitoring-usage#api-refusal-event"
+      - "platform/opentelemetry-spans#anthropictooluse-anthropicmcptooluse-and-anthropiccustomtooluse"
+      - "platform/opentelemetry-spans#anthropicsessionoutcomeevaluation"
+    learner:
+      title: "See why the page stayed green"
+      explain: |
+        The numbers and records that a running system sends out are its **telemetry**. A status page shows only a few of them, often failed requests and response time. Green means that these few look normal, not that the answers are good.
+
+        So a failure can hide. For HTTP, each reply with the status 200 is a success, even when Claude declined the task. The spans of a trace have a status, too, such as OK or ERROR.
+
+        For a hidden failure, ask two questions:
+
+        - What did the system count as a success?
+        - Which number or record would have looked different?
+
+        Below, three customers of an eyeglasses shop complain. The shop's status page was green all week.
+      try_it: "For each complaint, ask what changed when it happened. Pick what to add and click **Choose**. Then read what it shows."
+      opener: "Look at the first complaint. What did the system count as a success here?"
+      starters:
+        - "What does a green status page usually leave out?"
+        - "Who decides if a span says OK or ERROR?"
+        - "Where do I see that Claude declined a task?"
+
+  - beat_id: beat_3_signals_and_person
+    title: "What to count, how to split it and who hears about it"
+    target_concept: >
+      A signal works only if three things are true: it changes when the failure happens, the change
+      isn't lost in a total, and somebody who can act hears about it in time. Compare each number with
+      a normal week. One total for many agents hides a small agent's fault and can also cause false
+      alarms when the mix of work changes.
+    exam_traps:
+      - "One total for all agents, in which a small agent's fault disappears"
+      - "Good records on a page that nobody opens"
+      - "An alert that goes off on each busy day, until nobody reads it"
+    check_goal: >
+      Learner finds the settings that show three different failures on the same day without a false
+      alarm. Don't name the settings that win, and don't say that a total hides a small agent before
+      they have run it.
+    asset_ids:
+      - ccarp_hidden_signals_lab
+    pinned_source_refs:
+      - "platform/handling-stop-reasons#stop-reasons-versus-errors"
+      - "platform/handling-stop-reasons#refusal"
+      - "claude-code/monitoring-usage#api-refusal-event"
+    learner:
+      title: "Pick the signals and the person"
+      explain: |
+        A record helps only if somebody learns about it in time. An **alert** is a message to a person when a number leaves its normal range. To find that range, look at the same number in a normal week. A **false alarm** is an alert although nothing is broken. After a few of them, people stop reading.
+
+        Before you choose, ask what changes when the failure happens. Then decide:
+
+        - What do you watch?
+        - How do you count it?
+        - Where does it show up, and who reads it?
+
+        Below, a bank's help system runs 12 agents. Its team watches only HTTP errors and response time, and both look fine.
+      try_it: "Pick your guess and click **Run**. Then change the settings until you reach the goal. After each run, read why a row changed."
+      opener: "Run the starting settings first. Which of the three failures changes HTTP errors or response time?"
+      starters:
+        - "How do I find out what a normal week looks like?"
+        - "Who should get an alert at night?"
+        - "How many answers should a person read each day?"
+
+  - beat_id: beat_4_match_way_of_watching
+    title: "Numbers, traces, live checks, feedback and tests before release"
+    target_concept: >
+      Each way of watching reads something else. A number with an alert shows a rate. A trace shows
+      the step. Checks on live answers show content that is wrong but looks fine. User feedback shows
+      what nobody expected. A test before a release shows known cases, before users see them. No
+      single way catches each failure, so start from the failure and ask what it changes.
+    exam_traps:
+      - "Opening traces to look for a failure that nobody suspects yet"
+      - "Trusting a test before the release for data that changed after it"
+      - "Waiting for users to complain about an answer that looks right to them"
+    check_goal: >
+      Learner picks the way of watching that would have shown old fees in polite, fast answers by the
+      next day. Don't say that the content is the only thing that is wrong before they answer.
+    asset_ids:
+      - ccarp_hidden_match_watching
+    pinned_source_refs:
+      - "platform/opentelemetry-spans#anthropictooluse-anthropicmcptooluse-and-anthropiccustomtooluse"
+      - "platform/opentelemetry-spans#anthropicsessionoutcomeevaluation"
+    learner:
+      title: "Match the failure to the way of watching"
+      explain: |
+        There are several ways to watch a live app, and each one reads something else:
+
+        - **A number with an alert** counts one thing that you chose before.
+        - **A trace** keeps the steps of one run for the person who opens it.
+        - **A check on live answers** takes a small part of the real answers and grades them. A person can do this, or code, or Claude.
+        - **User feedback** is what users tell you, such as a thumbs-down.
+        - **A test before a release** asks known questions before users see the new version.
+
+        No single way catches everything. So start from the failure. What does it change? Who would look there, and when?
+      try_it: "Read the case from the university. Ask of each way what it would have shown by Tuesday. Pick one and click **Check answer**."
+      opener: "Take the four answers one at a time. What would each of them have shown on Monday evening?"
+      starters:
+        - "Can Claude grade the live answers?"
+        - "When is a trace the best place to look?"
+        - "Do I need all five ways in a small app?"
+
+checked_facts:
+  - id: trace_leaves_out_the_text
+    wrong_belief: "Once traces are on, they hold the prompts and the tool results of each step."
+    fact: "Traces of the Agent SDK, which are in beta, record names and durations, but prompt text, tool inputs and tool results stay out until you switch them on."
+    sources:
+      - "agent-sdk/observability#control-sensitive-data-in-exports"
+      - "claude-code/monitoring-usage#traces-beta"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/observability#control-sensitive-data-in-exports"
+    steps:
+      - beat_1_missing_link
+  - id: cut_off_and_refused_replies_are_no_errors
+    wrong_belief: "A count of failed API requests also shows refusals and replies that were cut off."
+    fact: "A refusal and a reply that stopped at `max_tokens` are both successful responses, so a count of HTTP errors misses them, and Claude Code records a refusal as its own event, `claude_code.api_refusal`."
+    sources:
+      - "platform/handling-stop-reasons#stop-reasons-versus-errors"
+      - "platform/handling-stop-reasons#refusal"
+      - "claude-code/monitoring-usage#api-refusal-event"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#stop-reasons-versus-errors"
+    steps:
+      - beat_2_why_it_stayed_green
+      - beat_3_signals_and_person
+  - id: span_ok_is_not_answer_right
+    wrong_belief: "When each span in a trace has the status OK, the answer is right."
+    fact: "A tool span gets the error type `tool_error` when the tool raises an error or returns an error result, and the span of a grader's check is `OK` even when its result is `failed`, so the status tells you if the step ran and not if the answer is right."
+    sources:
+      - "platform/opentelemetry-spans#anthropictooluse-anthropicmcptooluse-and-anthropiccustomtooluse"
+      - "platform/opentelemetry-spans#anthropicsessionoutcomeevaluation"
+    official_url: "https://platform.claude.com/docs/en/api/opentelemetry/spans#anthropic-session-outcome-evaluation"
+    steps:
+      - beat_2_why_it_stayed_green
+      - beat_4_match_way_of_watching

@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -28,14 +28,14 @@ entries: []
   #pick-a-way-to-search#   step_number: 2
   #pick-a-way-to-search#   doc_url: https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
 
-  #notice-a-hidden-failure# - id: ccarp-word-alert
-  #notice-a-hidden-failure#   word: "alert"
-  #notice-a-hidden-failure#   plain_sentence: "A message to a person when a number leaves its normal range."
-  #notice-a-hidden-failure#   lesson_id: ccarp-notice-a-hidden-failure
-  #notice-a-hidden-failure#   lesson_title: "Notice a failure that nobody reports"
-  #notice-a-hidden-failure#   beat_id: beat_3_signals_and_person
-  #notice-a-hidden-failure#   step_number: 3
-  #notice-a-hidden-failure#   doc_url: https://code.claude.com/docs/en/monitoring-usage
+  - id: ccarp-word-alert
+    word: "alert"
+    plain_sentence: "A message to a person when a number leaves its normal range."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_3_signals_and_person
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/monitoring-usage
 
   #pick-a-way-to-search# - id: ccarp-word-bm25
   #pick-a-way-to-search#   word: "BM25"
@@ -82,14 +82,14 @@ entries: []
   #stop-retries-piling-up#   step_number: 4
   #stop-retries-piling-up#   doc_url: https://platform.claude.com/docs/en/api/claude-code/routines-fire
 
-  #notice-a-hidden-failure# - id: ccarp-word-instrumentation
-  #notice-a-hidden-failure#   word: "instrumentation"
-  #notice-a-hidden-failure#   plain_sentence: "The code that writes down what each step did."
-  #notice-a-hidden-failure#   lesson_id: ccarp-notice-a-hidden-failure
-  #notice-a-hidden-failure#   lesson_title: "Notice a failure that nobody reports"
-  #notice-a-hidden-failure#   beat_id: beat_1_missing_link
-  #notice-a-hidden-failure#   step_number: 1
-  #notice-a-hidden-failure#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+  - id: ccarp-word-instrumentation
+    word: "instrumentation"
+    plain_sentence: "The code that writes down what each step did."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_1_missing_link
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
 
   #stop-retries-piling-up# - id: ccarp-word-jitter
   #stop-retries-piling-up#   word: "jitter"
@@ -136,32 +136,32 @@ entries: []
   #pick-a-way-to-search#   step_number: 2
   #pick-a-way-to-search#   doc_url: https://www.anthropic.com/research/contextual-retrieval
 
-  #notice-a-hidden-failure# - id: ccarp-word-span
-  #notice-a-hidden-failure#   word: "span"
-  #notice-a-hidden-failure#   plain_sentence: "One step in a trace, such as one model call."
-  #notice-a-hidden-failure#   lesson_id: ccarp-notice-a-hidden-failure
-  #notice-a-hidden-failure#   lesson_title: "Notice a failure that nobody reports"
-  #notice-a-hidden-failure#   beat_id: beat_1_missing_link
-  #notice-a-hidden-failure#   step_number: 1
-  #notice-a-hidden-failure#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+  - id: ccarp-word-span
+    word: "span"
+    plain_sentence: "One step in a trace, such as one model call."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_1_missing_link
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
 
-  #notice-a-hidden-failure# - id: ccarp-word-telemetry
-  #notice-a-hidden-failure#   word: "telemetry"
-  #notice-a-hidden-failure#   plain_sentence: "The numbers and records that a running system sends out."
-  #notice-a-hidden-failure#   lesson_id: ccarp-notice-a-hidden-failure
-  #notice-a-hidden-failure#   lesson_title: "Notice a failure that nobody reports"
-  #notice-a-hidden-failure#   beat_id: beat_2_why_it_stayed_green
-  #notice-a-hidden-failure#   step_number: 2
-  #notice-a-hidden-failure#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+  - id: ccarp-word-telemetry
+    word: "telemetry"
+    plain_sentence: "The numbers and records that a running system sends out."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_2_why_it_stayed_green
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
 
-  #notice-a-hidden-failure# - id: ccarp-word-trace
-  #notice-a-hidden-failure#   word: "trace"
-  #notice-a-hidden-failure#   plain_sentence: "The record of all steps of one run, joined together."
-  #notice-a-hidden-failure#   lesson_id: ccarp-notice-a-hidden-failure
-  #notice-a-hidden-failure#   lesson_title: "Notice a failure that nobody reports"
-  #notice-a-hidden-failure#   beat_id: beat_1_missing_link
-  #notice-a-hidden-failure#   step_number: 1
-  #notice-a-hidden-failure#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+  - id: ccarp-word-trace
+    word: "trace"
+    plain_sentence: "The record of all steps of one run, joined together."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_1_missing_link
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
   # END Topic 6: ccarp-search-and-uptime
 
   # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)

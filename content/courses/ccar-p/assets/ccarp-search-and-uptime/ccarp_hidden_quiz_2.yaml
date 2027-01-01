@@ -1,0 +1,52 @@
+asset_id: ccarp_hidden_quiz_2
+lesson_id: ccarp-notice-a-hidden-failure
+widget_kind: concept_check
+title: "Quiz 2: Each Ferry Is on Time"
+check_id: chk_ccarp_hidden_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_why_it_stayed_green
+task_statement_ids:
+  - ccarp-instrumentation-and-monitoring-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-spans"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-observability-opentelemetry-tracing"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask how many spans with the status ERROR there were in these two days, and what the alert could
+  count.
+prompt_markdown: >-
+  A ferry company's assistant uses 40 tools. An alert counts the tool calls whose span has the
+  status ERROR, and it goes to the person on duty. For two days, the timetable server was down. The
+  tool `get_delays` caught each error and returned "No delays". So customers read that their ferry
+  was on time, and no alert came. What makes this alert work the next time?
+options:
+  - option_id: opt_k3y8c5wd
+    label: "Count the errors of each tool apart, and not in one total for all 40"
+  - option_id: opt_v9m2g7xj
+    label: "Let the tool try three times before it answers \"No delays\""
+  - option_id: opt_p6h4b8zt
+    label: "Send the alert to the whole team, and not only to the person on duty"
+  - option_id: opt_s2q7n3rf
+    label: "Let the tool return a lookup that failed as an error result"
+server_only:
+  correct_option_ids:
+    - opt_s2q7n3rf
+  per_option_rationales:
+    opt_k3y8c5wd: "A small number can get lost in a total. But this tool had no errors at all in these two days: each of its spans said OK."
+    opt_v9m2g7xj: "The server was down for two days, so three tries fail as well. Then the tool says \"No delays\" again, and its span says OK."
+    opt_p6h4b8zt: "No alert went out, so nobody missed it. A longer list of people doesn't change that."
+    opt_s2q7n3rf: "An alert can count only what the tool reports. With an error result, the span says ERROR, and the alert has something to count. Claude can then also say that it doesn't know."
+  explanation_summary: >-
+    A failure that looks like a normal result counts as a success. Then no number moves, however you
+    count and whoever gets the message. First make the failure visible. If the spans had said ERROR
+    and no alert had come, you would look at how the alert counts.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/opentelemetry-spans#anthropictooluse-anthropicmcptooluse-and-anthropiccustomtooluse"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/opentelemetry-spans#span-status"
+      scope_constraint: standard
