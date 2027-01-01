@@ -142,7 +142,7 @@ describe('Central exam code registry (src/lib/content/exam-registry.ts)', () => 
         widgetPrefix: 'ccdvp_',
         shortName: 'Developer – Professional',
         fullName: 'Claude Certified Developer – Professional',
-        acceptedAliases: ['CCDV-P'],
+        acceptedAliases: ['CCDV-P', 'ccdv-p-v1.0'],
         testOnly: false,
       },
     ]);
@@ -252,6 +252,8 @@ describe('Central exam code registry (src/lib/content/exam-registry.ts)', () => 
       ['CCAR-P-V1.1', 'ccar-p'],
       ['ccdv-p', 'ccdv-p'],
       ['CCDV-P', 'ccdv-p'],
+      ['ccdv-p-v1.0', 'ccdv-p'],
+      ['CCDV-P-V1.0', 'ccdv-p'],
       ['demo-f', 'demo-f'],
       ['DEMO-F', 'demo-f'],
       ['  Demo-F  ', 'demo-f'],
@@ -275,7 +277,7 @@ describe('Central exam code registry (src/lib/content/exam-registry.ts)', () => 
       'ccar-f-v2.0',
       'ccdv-f-v1.0',
       'ccar-p-v1.0',
-      'ccdv-p-v1.0',
+      'ccdv-p-v1.1',
       'demo-f-v1.0',
       'ccdvf',
       'ccdvf-',
@@ -608,6 +610,7 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
       'ccar-f@1.2',
       'ccdv-f@1.1',
       'ccar-p@1.1',
+      'ccdv-p@1.0',
     ]);
     expect(production.some((c) => c.examCode === 'demo-f')).toBe(false);
 
@@ -751,7 +754,7 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
     // A registered production code with another guide version must throw
     expect(() => getExamContract('ccdv-f', '1.0')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccar-p', '1.0')).toThrow(UnknownExamContractError);
-    expect(() => getExamContract('ccdv-p', '1.0')).toThrow(UnknownExamContractError);
+    expect(() => getExamContract('ccdv-p', '1.1')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccar-f', '1.1')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccar-f', '2.0')).toThrow(UnknownExamContractError);
     expect(() => getExamContract('ccar-f', '')).toThrow(UnknownExamContractError);
@@ -761,6 +764,8 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
     expect(hasExamContract('ccdv-f', '1.0')).toBe(false);
     expect(hasExamContract('ccar-p', '1.1')).toBe(true);
     expect(hasExamContract('ccar-p', '1.0')).toBe(false);
+    expect(hasExamContract('ccdv-p', '1.0')).toBe(true);
+    expect(hasExamContract('ccdv-p', '1.1')).toBe(false);
     expect(hasExamContract('ccar-f', '9.9')).toBe(false);
 
     // Outside test env, demo-f throws UnknownExamCodeError and production list stays identical
@@ -772,6 +777,7 @@ describe("Server-only versioned exam contracts — test-only ('demo-f', '1.0') &
       'ccar-f@1.2',
       'ccdv-f@1.1',
       'ccar-p@1.1',
+      'ccdv-p@1.0',
     ]);
   });
 });
