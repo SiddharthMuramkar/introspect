@@ -445,16 +445,344 @@ export const CCDV_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 6: ccdvp-long-runs (#281)
   {
     topicId: 'ccdvp-long-runs',
-    docs: [],
+    docs: [
+      // What outlives a restart: ccdvp-survive-a-restart
+      {
+        docSlug: 'agent-sdk/sessions',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        docSlug: 'agent-sdk/hosting',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        docSlug: 'anthropic-research/effective-harnesses-for-long-running-agents',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        docSlug: 'anthropic-research/multi-agent-research-system',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        docSlug: 'platform/claude-prompting-best-practices',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        docSlug: 'claude-code/desktop-scheduled-tasks',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+        page: {
+          docTitle: 'Claude Code — Desktop Scheduled Tasks',
+          sourceUrl: 'https://code.claude.com/docs/en/desktop-scheduled-tasks.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/desktop-scheduled-tasks',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/preserved-thinking-prefix-checks',
+        taskStatements: [
+          'ccdvp-durable-execution-and-state-management',
+          'ccdvp-context-and-memory-architecture',
+        ],
+      },
+      {
+        docSlug: 'mcp/spec-server-tools',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        docSlug: 'platform/managed-agents-migration',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        docSlug: 'platform/model-deprecations',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      // What a long run carries: ccdvp-keep-a-long-run-small
+      {
+        docSlug: 'platform/memory-tool',
+        taskStatements: [
+          'ccdvp-durable-execution-and-state-management',
+          'ccdvp-context-and-memory-architecture',
+        ],
+      },
+      {
+        docSlug: 'platform/managed-agents-memory',
+        taskStatements: [
+          'ccdvp-durable-execution-and-state-management',
+          'ccdvp-context-and-memory-architecture',
+        ],
+      },
+      {
+        docSlug: 'platform/manage-tool-context',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        docSlug: 'platform/context-editing',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      { docSlug: 'platform/compaction', taskStatements: ['ccdvp-context-and-memory-architecture'] },
+      {
+        docSlug: 'platform/compaction-on-demand',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        docSlug: 'platform/compaction-keep-recent-turns',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+        page: {
+          docTitle: 'Claude API — Compaction That Keeps Recent Turns',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/compaction-keep-recent-turns.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/compaction-keep-recent-turns',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/mid-conversation-system-messages',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        docSlug: 'platform/tool-search-tool',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        docSlug: 'platform/prompt-caching-overview',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        docSlug: 'platform/optimizing-for-cost-and-intelligence',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccdvp_q06_continue_a_session',
         query: 'How does an agent continue a session that was paused or interrupted?',
         category: 'ccdvp_long_runs',
         expectedDocSlugs: ['agent-sdk/sessions'],
-        expectedSectionKeys: ['agent-sdk/sessions#continue-resume-and-fork', 'agent-sdk/sessions#resume-by-id'],
+        expectedSectionKeys: [
+          'agent-sdk/sessions#continue-resume-and-fork',
+          'agent-sdk/sessions#resume-by-id',
+        ],
         expectedTerm: 'resume',
         taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        id: 'ccdvp_q06_disk_after_a_restart',
+        query: 'What does an agent lose when its container restarts?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['agent-sdk/hosting'],
+        expectedSectionKeys: [
+          'agent-sdk/hosting#state-that-lives-on-local-disk',
+          'agent-sdk/hosting#session-and-state-persistence',
+        ],
+        expectedTerm: 'SessionStore',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        id: 'ccdvp_q06_progress_file_and_commit',
+        query: 'What should a long-running agent leave behind at the end of each session?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['anthropic-research/effective-harnesses-for-long-running-agents'],
+        expectedSectionKeys: [
+          'anthropic-research/effective-harnesses-for-long-running-agents#incremental-progress',
+        ],
+        expectedTerm: 'progress',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        id: 'ccdvp_q06_resume_after_an_error',
+        query: 'How can a multi-agent system resume from where an error occurred?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['anthropic-research/multi-agent-research-system'],
+        expectedSectionKeys: [
+          'anthropic-research/multi-agent-research-system#production-reliability-and-engineering-challenges',
+        ],
+        expectedTerm: 'checkpoints',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        id: 'ccdvp_q06_structured_state',
+        query: 'Which format suits state data such as test results?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/claude-prompting-best-practices'],
+        expectedSectionKeys: [
+          'platform/claude-prompting-best-practices#state-management-best-practices',
+        ],
+        expectedTerm: 'structured formats',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        id: 'ccdvp_q06_missed_runs',
+        query: 'What happens to scheduled runs that were missed while the computer was asleep?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['claude-code/desktop-scheduled-tasks'],
+        expectedSectionKeys: ['claude-code/desktop-scheduled-tasks#missed-runs'],
+        expectedTerm: 'catch-up',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        id: 'ccdvp_q06_changed_system_prompt',
+        query:
+          'What happens when the system prompt changes and earlier thinking blocks are sent back?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/preserved-thinking-prefix-checks'],
+        expectedSectionKeys: [
+          'platform/preserved-thinking-prefix-checks#what-each-model-does-when-the-prefix-check-fails',
+        ],
+        expectedTerm: '400',
+        taskStatements: [
+          'ccdvp-durable-execution-and-state-management',
+          'ccdvp-context-and-memory-architecture',
+        ],
+      },
+      {
+        id: 'ccdvp_q06_untrusted_annotations',
+        query: 'May a client trust the annotations of a tool from an unknown MCP server?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['mcp/spec-server-tools'],
+        expectedSectionKeys: ['mcp/spec-server-tools#tool'],
+        expectedTerm: 'untrusted',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        id: 'ccdvp_q06_session_on_a_retired_model',
+        query: 'What happens to a Managed Agents session when its model is retired?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/managed-agents-migration'],
+        expectedSectionKeys: ['platform/managed-agents-migration#when-a-model-is-retired'],
+        expectedTerm: 'retired',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        id: 'ccdvp_q06_requests_to_retired_models',
+        query: 'Do requests to a retired model still work?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/model-deprecations'],
+        expectedSectionKeys: ['platform/model-deprecations#overview'],
+        expectedTerm: 'fail',
+        taskStatements: ['ccdvp-durable-execution-and-state-management'],
+      },
+      {
+        id: 'ccdvp_q06_notes_for_the_next_session',
+        query: 'How does the memory tool carry a project over several sessions?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/memory-tool'],
+        expectedSectionKeys: [
+          'platform/memory-tool#how-the-pattern-works',
+          'platform/memory-tool#key-principle',
+        ],
+        expectedTerm: 'progress',
+        taskStatements: [
+          'ccdvp-durable-execution-and-state-management',
+          'ccdvp-context-and-memory-architecture',
+        ],
+      },
+      {
+        id: 'ccdvp_q06_read_only_store',
+        query: 'When should an agent get a memory store that it cannot change?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/managed-agents-memory'],
+        expectedSectionKeys: ['platform/managed-agents-memory#attach-a-memory-store-to-a-session'],
+        expectedTerm: 'read_only',
+        taskStatements: [
+          'ccdvp-durable-execution-and-state-management',
+          'ccdvp-context-and-memory-architecture',
+        ],
+      },
+      {
+        id: 'ccdvp_q06_large_intermediate_results',
+        query: 'What keeps large intermediate tool results out of the context window?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/manage-tool-context'],
+        expectedSectionKeys: ['platform/manage-tool-context#programmatic-tool-calling'],
+        expectedTerm: 'programmatic tool calling',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        id: 'ccdvp_q06_clear_old_tool_results',
+        query: 'Which strategy clears old tool results and keeps the conversation?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/context-editing'],
+        expectedSectionKeys: ['platform/context-editing#tool-result-clearing'],
+        expectedTerm: 'tool result',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        id: 'ccdvp_q06_choose_how_to_compact',
+        query: 'How do I choose between compaction at a token threshold and on demand?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/compaction'],
+        expectedSectionKeys: ['platform/compaction#choose-how-to-compact'],
+        expectedTerm: 'threshold',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        id: 'ccdvp_q06_rules_after_a_summary',
+        query: 'Which instructions stop applying after an on-demand summary?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/compaction-on-demand'],
+        expectedSectionKeys: [
+          'platform/compaction-on-demand#limits-and-interactions-with-other-features',
+        ],
+        expectedTerm: 'stop applying',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        id: 'ccdvp_q06_keep_recent_turns',
+        query: 'How do I keep the most recent turns when I compact a conversation?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/compaction-keep-recent-turns'],
+        expectedSectionKeys: [
+          'platform/compaction-keep-recent-turns#choose-which-turns-to-keep',
+          'platform/compaction-keep-recent-turns#compact-the-older-turns-and-send-the-rest-after-the-block',
+        ],
+        expectedTerm: 'recent',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        id: 'ccdvp_q06_new_rule_keeps_the_cache',
+        query: 'How do I add an instruction in the middle of a conversation and keep the cache?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/mid-conversation-system-messages'],
+        expectedSectionKeys: [
+          'platform/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message',
+          'platform/mid-conversation-system-messages#combining-with-prompt-caching',
+        ],
+        expectedTerm: 'cache',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        id: 'ccdvp_q06_deferred_tools',
+        query: 'Which tools should stay loaded when the others are deferred?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/tool-search-tool'],
+        expectedSectionKeys: ['platform/tool-search-tool#deferred-tool-loading'],
+        expectedTerm: 'non-deferred',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        id: 'ccdvp_q06_tool_change_breaks_cache',
+        query: 'Which change makes the whole prompt cache invalid?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/prompt-caching-overview'],
+        expectedSectionKeys: ['platform/prompt-caching-overview#what-invalidates-the-cache'],
+        expectedTerm: 'tool definitions',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
+      },
+      {
+        id: 'ccdvp_q06_levers_on_a_short_run',
+        query: 'Does context editing save money on a short run?',
+        category: 'ccdvp_long_runs',
+        expectedDocSlugs: ['platform/optimizing-for-cost-and-intelligence'],
+        expectedSectionKeys: [
+          'platform/optimizing-for-cost-and-intelligence#manage-the-context-lifecycle',
+        ],
+        expectedTerm: 'context editing',
+        taskStatements: ['ccdvp-context-and-memory-architecture'],
       },
     ],
   },

@@ -24,6 +24,10 @@ lessons: []
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  # ccdvp-survive-a-restart
+  #survive-a-restart# - lessons/ccdvp-long-runs/ccdvp-survive-a-restart.yaml
+  # ccdvp-keep-a-long-run-small
+  #keep-a-long-run-small# - lessons/ccdvp-long-runs/ccdvp-keep-a-long-run-small.yaml
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
@@ -59,6 +63,28 @@ widget_assets: []
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  # ccdvp-survive-a-restart
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_save_each_piece.yaml
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_home_for_notes.yaml
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_what_changed.yaml
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_move_to_new_model.yaml
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_quiz_1.yaml
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_quiz_2.yaml
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_quiz_3.yaml
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_quiz_1_twin.yaml
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_quiz_2_twin.yaml
+  #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_quiz_3_twin.yaml
+  # ccdvp-keep-a-long-run-small
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_clear_the_window.yaml
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_memory_design.yaml
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_add_at_the_end.yaml
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_check_the_summary.yaml
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_1.yaml
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_2.yaml
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_3.yaml
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_1_twin.yaml
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_2_twin.yaml
+  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_3_twin.yaml
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)

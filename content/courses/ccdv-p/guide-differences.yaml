@@ -19,6 +19,50 @@ differences: []
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  #survive-a-restart# - id: ccdvp-diff-session-keeps-its-model
+  #survive-a-restart#   domain_id: ccdvp-d1
+  #survive-a-restart#   exam_objective: ccdvp-durable-execution-and-state-management
+  #survive-a-restart#   situation: "Moving a running agent to a new model"
+  #survive-a-restart#   exam_guide_says: "A long run must survive a model version change."
+  #survive-a-restart#   today_says: "A Managed Agents session can't change its model. Start a new session from the saved progress."
+  #survive-a-restart#   lesson_id: ccdvp-survive-a-restart
+  #survive-a-restart#   lesson_title: "Let an agent go on after a restart"
+  #survive-a-restart#   beat_id: beat_4_move_to_new_model
+  #survive-a-restart#   step_number: 4
+  #survive-a-restart#   doc_title: "Managed Agents migration"
+  #survive-a-restart#   doc_url: https://platform.claude.com/docs/en/managed-agents/migration#when-a-model-is-retired
+  #survive-a-restart#   doc_slug: platform/managed-agents-migration
+  #survive-a-restart#   checked_date: "2027-01-01"
+
+  #keep-a-long-run-small# - id: ccdvp-diff-compaction-before-editing
+  #keep-a-long-run-small#   domain_id: ccdvp-d1
+  #keep-a-long-run-small#   exam_objective: ccdvp-context-and-memory-architecture
+  #keep-a-long-run-small#   situation: "Making room in a long run"
+  #keep-a-long-run-small#   exam_guide_says: "Names compaction and editing side by side."
+  #keep-a-long-run-small#   today_says: "Compaction is the main strategy. Context editing is in beta and gives finer control."
+  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
+  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
+  #keep-a-long-run-small#   beat_id: beat_1_clear_the_window
+  #keep-a-long-run-small#   step_number: 1
+  #keep-a-long-run-small#   doc_title: "Context editing"
+  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+  #keep-a-long-run-small#   doc_slug: platform/context-editing
+  #keep-a-long-run-small#   checked_date: "2027-01-01"
+
+  #keep-a-long-run-small# - id: ccdvp-diff-changed-prompt-error
+  #keep-a-long-run-small#   domain_id: ccdvp-d1
+  #keep-a-long-run-small#   exam_objective: ccdvp-context-and-memory-architecture
+  #keep-a-long-run-small#   situation: "Changing instructions during a run"
+  #keep-a-long-run-small#   exam_guide_says: "Make the change cache-safe."
+  #keep-a-long-run-small#   today_says: "On the newest models, an edited system prompt can also fail with a 400 error when earlier thinking is sent back."
+  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
+  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
+  #keep-a-long-run-small#   beat_id: beat_3_add_at_the_end
+  #keep-a-long-run-small#   step_number: 3
+  #keep-a-long-run-small#   doc_title: "Preserved thinking prefix checks"
+  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#outcomes
+  #keep-a-long-run-small#   doc_slug: platform/preserved-thinking-prefix-checks
+  #keep-a-long-run-small#   checked_date: "2027-01-01"
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)

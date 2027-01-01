@@ -429,7 +429,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccdvp-agent-teams`: *(none yet)*
 
-- `ccdvp-long-runs`: *(none yet)*
+- `ccdvp-long-runs`: `agent-sdk/sessions`, `agent-sdk/hosting`, `anthropic-research/effective-harnesses-for-long-running-agents`, `anthropic-research/multi-agent-research-system`, `platform/claude-prompting-best-practices`, `claude-code/desktop-scheduled-tasks`, `platform/preserved-thinking-prefix-checks`, `mcp/spec-server-tools`, `platform/managed-agents-migration`, `platform/model-deprecations`, `platform/memory-tool`, `platform/managed-agents-memory`, `platform/manage-tool-context`, `platform/context-editing`, `platform/compaction`, `platform/compaction-on-demand`, `platform/compaction-keep-recent-turns`, `platform/mid-conversation-system-messages`, `platform/tool-search-tool`, `platform/prompt-caching-overview`, `platform/optimizing-for-cost-and-intelligence`
 
 - `ccdvp-incidents`: *(none yet)*
 
