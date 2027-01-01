@@ -31,7 +31,7 @@ lab:
         - { id: one_example, label: "Add one example of a failing case" }
         - { id: stronger_word, label: "Add strong words: \"ALWAYS check carefully\"" }
         - { id: clear_rule, label: "Write a clearer rule with its reason" }
-        - { id: three_examples, label: "Add three examples, one of them for the opposite case" }
+        - { id: three_examples, label: "Add 3 examples, one for the opposite case" }
     - type: options
       id: scope
       label: "Cases that you run again"
@@ -95,8 +95,8 @@ lab:
   results:
     - when: { failing_3: true, passing_17: true, flaky_case: true }
       line: "All three checks pass."
-      why: "The examples show both sides: a traveler who wants money back, and one who only talks about a price. So the close call holds, and nothing else breaks. Keep a clear rule in your prompt too: examples support it, but they can't replace it."
-      note: "In your own app, another change can win. Let the cases decide. And five good runs can still be luck, so run a case more often if a mistake is expensive."
+      why: "The examples show both sides: a traveler who wants money back, and one who only talks about a price. So the close call holds, and nothing else breaks. Keep a clear rule too: examples can't replace it."
+      note: "In your own app, another change can win, so let the cases decide. Five good runs can still be luck."
     - when: { failing_3: true, passing_17: true, flaky_case: false, repeats: once }
       line: "Two of three checks pass."
       why: "All 20 cases pass in this run. That looks finished. But a close call can pass today and fail tomorrow, and one run doesn't show it."
