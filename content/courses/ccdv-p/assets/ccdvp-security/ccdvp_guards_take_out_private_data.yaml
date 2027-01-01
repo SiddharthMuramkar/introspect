@@ -18,14 +18,14 @@ tutor_notes: >
   Two questions decide: when is each record written, and what goes into it? The tool runs and writes
   its own line, the hook replaces the numbers, and then Claude reads. A trace that records tool
   results would have the numbers too, but this one doesn't record them. The option about typed
-  questions describes a real gap, but these twelve tenants never wrote.
+  questions describes a real gap, but here nobody typed a phone number.
 prompt_markdown: >-
   A letting agency rents out flats. Its assistant runs on the Agent SDK. For each call, the tool
   `read_tenant` writes a line to a log file: the time, the employee and what it returned. Then a
   `PostToolUse` hook replaces each phone number with a placeholder, such as `[phone_1]`. The SDK's
   traces record times and tool names, but no content. An auditor, a person who checks how the agency
-  handles data, finds the real numbers of 12 tenants. None of the 12 has ever used the chat. Where
-  did she find them?
+  handles data, finds the real numbers of 12 tenants. Nobody has typed a phone number into the
+  chat. Where did she find them?
 options:
   - option_id: opt_h3v8q5mz
     label: "In the traces, because the SDK writes them before the hook runs"
@@ -42,7 +42,7 @@ server_only:
     opt_h3v8q5mz: "That happens when traces record tool results. Here they record only times and tool names, so they never had a number."
     opt_b7k2x9rd: "The old results go along again, that's true. But they say `[phone_1]`, because that is what the chat got."
     opt_w6n4j2tc: "The hook changes only what Claude sees. By then, the tool has written its line with the real number. So the log file needs its own step: take the numbers out there too, or don't write down what the tool returns."
-    opt_p9f5s3gy: "This gap is real: a number that a tenant types goes to Claude as it is. But these 12 never wrote, so the numbers came from somewhere else."
+    opt_p9f5s3gy: "This gap is real: a number that a tenant or an employee types goes to Claude as it is. But nobody typed one here, so the numbers came from somewhere else."
   explanation_summary: >
     Put the steps in order: the tool runs and writes its line, the hook replaces the numbers, Claude
     reads and answers. Code that cleans one copy leaves the others as they were. And code finds phone
