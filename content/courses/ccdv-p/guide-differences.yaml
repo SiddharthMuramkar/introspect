@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -19,20 +19,20 @@ differences: []
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
-  #survive-a-restart# - id: ccdvp-diff-session-keeps-its-model
-  #survive-a-restart#   domain_id: ccdvp-d1
-  #survive-a-restart#   exam_objective: ccdvp-durable-execution-and-state-management
-  #survive-a-restart#   situation: "Moving a running agent to a new model"
-  #survive-a-restart#   exam_guide_says: "A long run must survive a model version change."
-  #survive-a-restart#   today_says: "A Managed Agents session can't change its model. Start a new session from the saved progress."
-  #survive-a-restart#   lesson_id: ccdvp-survive-a-restart
-  #survive-a-restart#   lesson_title: "Let an agent go on after a restart"
-  #survive-a-restart#   beat_id: beat_4_move_to_new_model
-  #survive-a-restart#   step_number: 4
-  #survive-a-restart#   doc_title: "Managed Agents migration"
-  #survive-a-restart#   doc_url: https://platform.claude.com/docs/en/managed-agents/migration#when-a-model-is-retired
-  #survive-a-restart#   doc_slug: platform/managed-agents-migration
-  #survive-a-restart#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-session-keeps-its-model
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-durable-execution-and-state-management
+    situation: "Moving a running agent to a new model"
+    exam_guide_says: "A long run must survive a model version change."
+    today_says: "A Managed Agents session can't change its model. Start a new session from the saved progress."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_4_move_to_new_model
+    step_number: 4
+    doc_title: "Managed Agents migration"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/migration#when-a-model-is-retired
+    doc_slug: platform/managed-agents-migration
+    checked_date: "2027-01-01"
 
   #keep-a-long-run-small# - id: ccdvp-diff-compaction-before-editing
   #keep-a-long-run-small#   domain_id: ccdvp-d1

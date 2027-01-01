@@ -1,0 +1,56 @@
+asset_id: ccdvp_restart_quiz_3
+lesson_id: ccdvp-survive-a-restart
+widget_kind: concept_check
+title: "Quiz 3: Boxes of Old Meter Cards"
+check_id: chk_ccdvp_restart_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_move_to_new_model
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-migration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  Ask the two questions of the Step in order: does the work end before the model is retired, and
+  who keeps the conversation? Don't name the way out.
+prompt_markdown: >-
+  A power company's agent reads 90,000 old meter cards in one Managed Agents session. Its model
+  will be retired in two weeks, and the work needs five more weeks. After each box of cards, the
+  agent saves the results and a list of the finished boxes. What should the company do before the
+  model is gone?
+options:
+  - option_id: opt_s6c2m8v4
+    label: "Change the model of this session shortly before the old one is gone"
+  - option_id: opt_h3k7t9p5
+    label: "Start a new session on the new model, from the list of finished boxes"
+  - option_id: opt_w8z4d2x6
+    label: "Send the whole conversation to the new model with the next request of the agent"
+  - option_id: opt_f5r9b3n7
+    label: "Let the session finish, because it began while the model was there"
+server_only:
+  correct_option_ids:
+    - opt_h3k7t9p5
+  per_option_rationales:
+    opt_s6c2m8v4: >
+      A Managed Agents session can't change its model. After that day, each new turn in it
+      fails.
+    opt_h3k7t9p5: >
+      The results and the list are saved, so a new session can go on with the next box. First
+      the agent itself gets the new model.
+    opt_w8z4d2x6: >
+      That works if your own code keeps the conversation. Here Anthropic keeps it, and the
+      session stays with the model that it began with.
+    opt_f5r9b3n7: >
+      An early start doesn't help. From that day on, each new turn fails, and three weeks of
+      work would be missing.
+  explanation_summary: >
+    This session can't outlive its model. The saved results and the list are what moves to the
+    new session.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-migration"
+      scope_constraint: standard

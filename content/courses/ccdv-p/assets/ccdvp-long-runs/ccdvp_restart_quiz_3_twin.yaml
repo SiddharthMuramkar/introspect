@@ -1,0 +1,60 @@
+asset_id: ccdvp_restart_quiz_3_twin
+lesson_id: ccdvp-survive-a-restart
+widget_kind: concept_check
+title: "Twin 3: Contracts That Belong Together"
+check_id: chk_ccdvp_restart_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_move_to_new_model
+twin_of_asset_id: ccdvp_restart_quiz_3
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-migration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: here the firm's own code keeps the conversation, and there are no
+  other notes. Ask who sends the conversation with each request.
+prompt_markdown: >-
+  A law firm's agent reads old contracts. The firm's own code runs the loop with the Messages API
+  and keeps the whole conversation. The model will be retired in two weeks, and the work needs
+  five more weeks. The agent has no other notes, and what it read in the first contracts matters
+  for the last ones. What should the firm do?
+options:
+  - option_id: opt_n2v6h8k4
+    label: "Start a new session on the new model, from the next contract on"
+  - option_id: opt_q7j3s5w9
+    label: "Let the run finish, because it began while the old model was there"
+  - option_id: opt_d4x8c2r6
+    label: "Move the work to Managed Agents, and keep the old model there"
+  - option_id: opt_y9p5g3t7
+    label: "Send the whole conversation to the new model with the next request"
+server_only:
+  correct_option_ids:
+    - opt_y9p5g3t7
+  per_option_rationales:
+    opt_n2v6h8k4: >
+      The new session wouldn't know what was in the first contracts, and there are no notes
+      that could tell it.
+    opt_q7j3s5w9: >
+      From the day when the model is retired, each request to it fails. Three weeks of work
+      would be missing.
+    opt_d4x8c2r6: >
+      A retired model is gone in Managed Agents, too. And the move alone would cost the firm
+      time.
+    opt_y9p5g3t7: >
+      The firm's code sends the conversation with each request, so it can name another model
+      there. The new model reads everything once at full price, and then it goes on.
+  explanation_summary: >
+    If your own code keeps the conversation, it can go to another model in the next request.
+    Nothing that the agent has read gets lost.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-migration"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard

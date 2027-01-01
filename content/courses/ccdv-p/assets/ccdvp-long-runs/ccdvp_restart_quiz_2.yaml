@@ -1,0 +1,58 @@
+asset_id: ccdvp_restart_quiz_2
+lesson_id: ccdvp-survive-a-restart
+widget_kind: concept_check
+title: "Quiz 2: Was the Money Paid Back?"
+check_id: chk_ccdvp_restart_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_what_changed
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what the agent knows for sure about the last call, and who wrote the label. Don't say
+  whether the label can be trusted.
+prompt_markdown: >-
+  The agent of a ticket shop pays money back when a concert is cancelled. It calls the tool
+  `refund_ticket` on an MCP server that another company wrote. Nobody in the shop has checked this
+  server. After the last call, the connection broke, and no answer came. The tool has the label
+  `idempotentHint: true`. The shop's payment system shows each refund at once. What should the
+  agent do next?
+options:
+  - option_id: opt_k8d4s2w6
+    label: "Call the tool again, because the label says that a second call is safe"
+  - option_id: opt_p5x9g3m7
+    label: "Go on with the next customer, because the call was sent"
+  - option_id: opt_v2h6c8t4
+    label: "Resume the conversation, and let Claude decide if the refund worked"
+  - option_id: opt_z7n3r5b9
+    label: "Look for this refund in the payment system, and then decide"
+server_only:
+  correct_option_ids:
+    - opt_z7n3r5b9
+  per_option_rationales:
+    opt_k8d4s2w6: >
+      The label is a claim of a server that nobody has checked. If it's wrong, the customer
+      gets the money twice.
+    opt_p5x9g3m7: >
+      A sent call can get lost on its way. Then this customer never gets the money, and nobody
+      notices.
+    opt_v2h6c8t4: >
+      The conversation ends with the call. There is no answer in it, so Claude could do
+      nothing but guess.
+    opt_z7n3r5b9: >
+      The payment system knows what really happened. If the refund is there, the agent goes
+      on. If not, it can send it.
+  explanation_summary: >
+    A call without an answer may have worked. Before you repeat it, look at the system that it
+    changed. A label from an unchecked server is no proof.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard

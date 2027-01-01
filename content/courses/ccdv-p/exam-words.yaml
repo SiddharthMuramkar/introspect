@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -28,14 +28,14 @@ entries: []
   #keep-a-long-run-small#   step_number: 3
   #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages#combining-with-prompt-caching
 
-  #survive-a-restart# - id: ccdvp-word-checkpointing
-  #survive-a-restart#   word: "checkpointing"
-  #survive-a-restart#   plain_sentence: "Saving progress so that a restart can go on from there."
-  #survive-a-restart#   lesson_id: ccdvp-survive-a-restart
-  #survive-a-restart#   lesson_title: "Let an agent go on after a restart"
-  #survive-a-restart#   beat_id: beat_1_save_each_piece
-  #survive-a-restart#   step_number: 1
-  #survive-a-restart#   doc_url: https://www.anthropic.com/research/multi-agent-research-system#production-reliability-and-engineering-challenges
+  - id: ccdvp-word-checkpointing
+    word: "checkpointing"
+    plain_sentence: "Saving progress so that a restart can go on from there."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_1_save_each_piece
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system#production-reliability-and-engineering-challenges
 
   #keep-a-long-run-small# - id: ccdvp-word-compaction
   #keep-a-long-run-small#   word: "compaction"
@@ -55,23 +55,23 @@ entries: []
   #keep-a-long-run-small#   step_number: 1
   #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing#server-side-strategies
 
-  #survive-a-restart# - id: ccdvp-word-durable-execution
-  #survive-a-restart#   word: "durable execution"
-  #survive-a-restart#   plain_sentence: "The work goes on after the process has died."
-  #survive-a-restart#   lesson_id: ccdvp-survive-a-restart
-  #survive-a-restart#   lesson_title: "Let an agent go on after a restart"
-  #survive-a-restart#   beat_id: beat_1_save_each_piece
-  #survive-a-restart#   step_number: 1
-  #survive-a-restart#   doc_url: https://www.anthropic.com/research/multi-agent-research-system#production-reliability-and-engineering-challenges
+  - id: ccdvp-word-durable-execution
+    word: "durable execution"
+    plain_sentence: "The work goes on after the process has died."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_1_save_each_piece
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system#production-reliability-and-engineering-challenges
 
-  #survive-a-restart# - id: ccdvp-word-memory-architecture
-  #survive-a-restart#   word: "memory architecture"
-  #survive-a-restart#   plain_sentence: "Which kind of note is kept where."
-  #survive-a-restart#   lesson_id: ccdvp-survive-a-restart
-  #survive-a-restart#   lesson_title: "Let an agent go on after a restart"
-  #survive-a-restart#   beat_id: beat_2_home_for_notes
-  #survive-a-restart#   step_number: 2
-  #survive-a-restart#   doc_url: https://code.claude.com/docs/en/agent-sdk/hosting#session-and-state-persistence
+  - id: ccdvp-word-memory-architecture
+    word: "memory architecture"
+    plain_sentence: "Which kind of note is kept where."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_2_home_for_notes
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting#session-and-state-persistence
 
   #keep-a-long-run-small# - id: ccdvp-word-persistent-memory
   #keep-a-long-run-small#   word: "persistent memory"
@@ -91,14 +91,14 @@ entries: []
   #keep-a-long-run-small#   step_number: 4
   #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context#programmatic-tool-calling
 
-  #survive-a-restart# - id: ccdvp-word-resumability
-  #survive-a-restart#   word: "resumability"
-  #survive-a-restart#   plain_sentence: "A stopped run can be picked up again."
-  #survive-a-restart#   lesson_id: ccdvp-survive-a-restart
-  #survive-a-restart#   lesson_title: "Let an agent go on after a restart"
-  #survive-a-restart#   beat_id: beat_3_what_changed
-  #survive-a-restart#   step_number: 3
-  #survive-a-restart#   doc_url: https://code.claude.com/docs/en/agent-sdk/sessions#resume-by-id
+  - id: ccdvp-word-resumability
+    word: "resumability"
+    plain_sentence: "A stopped run can be picked up again."
+    lesson_id: ccdvp-survive-a-restart
+    lesson_title: "Let an agent go on after a restart"
+    beat_id: beat_3_what_changed
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/sessions#resume-by-id
 
   #keep-a-long-run-small# - id: ccdvp-word-tool-search
   #keep-a-long-run-small#   word: "tool search"

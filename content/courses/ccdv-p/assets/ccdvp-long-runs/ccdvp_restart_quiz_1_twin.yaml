@@ -1,0 +1,60 @@
+asset_id: ccdvp_restart_quiz_1_twin
+lesson_id: ccdvp-survive-a-restart
+widget_kind: concept_check
+title: "Twin 1: The Same 15 Names"
+check_id: chk_ccdvp_restart_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_save_each_piece
+twin_of_asset_id: ccdvp_restart_quiz_1
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: here the files and the list are safe, and what was said in the
+  chat is missing. Ask what the next run had, and what it asked for.
+prompt_markdown: >-
+  An agent writes subtitles for 30 films in a container. After each film that passed its checks,
+  it pushes the subtitles and its list to the company's server. In the chat, an editor tells it
+  how to spell each name. Last night, the container restarted. The next run had all finished films
+  and the right list, but it asked the editor about the same 15 names. Which change prevents that?
+options:
+  - option_id: opt_w5k9p3h7
+    label: "Push after each scene, and leave the rest as it is"
+  - option_id: opt_c8t2x6n4
+    label: "Copy the conversation to a session store and resume it"
+  - option_id: opt_j3z7m5q9
+    label: "Add a film to the list as soon as its text is written"
+  - option_id: opt_r6b4v8d2
+    label: "Commit the list in the container before each push"
+server_only:
+  correct_option_ids:
+    - opt_c8t2x6n4
+  per_option_rationales:
+    opt_w5k9p3h7: >
+      The films and the list were safe already. The editor's answers were in the chat, and a
+      push doesn't save the chat.
+    opt_c8t2x6n4: >
+      The answers were said in the chat, and the chat was on the lost disk. With a copy
+      outside, the next run can go on with the same conversation.
+    opt_j3z7m5q9: >
+      The list was right, so it needs no change. This one would even make it worse, because a
+      film could be on it before its checks.
+    opt_r6b4v8d2: >
+      The list reached the server, so nothing is missing there. A commit in the container
+      wouldn't keep the editor's answers.
+  explanation_summary: >
+    Ask what is missing after the restart. Files and lists go to a place outside the container
+    with a push. What was said needs a session store.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/sessions"
+      scope_constraint: standard

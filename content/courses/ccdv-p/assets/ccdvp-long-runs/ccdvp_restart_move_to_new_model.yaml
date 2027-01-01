@@ -1,0 +1,82 @@
+asset_id: ccdvp_restart_move_to_new_model
+lesson_id: ccdvp-survive-a-restart
+widget_kind: what_if_lab
+title: "Old letters, and a model that retires in March"
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-migration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  The two questions of the Step give one best answer for each of the 8 combinations: does the run end
+  before its model is retired (A), if not, does the archive's own code keep the conversation (B),
+  otherwise C. The price never changes the answer. The dates are made up for this exercise. Do NOT
+  name the deciding sentence of the current task or the fact to switch in the current round. For B,
+  the new model reads the whole conversation once without the cached price, because a cache belongs to
+  one model. Whether it can use the old model's thinking depends on the two models: if it can't, the
+  API leaves that thinking out without an error. For C, first give the agent the new model, then start
+  a new session.
+lab:
+  form: change_a_fact
+  first_task: "Click the sentence that decides."
+  sentences:
+    - id: the_job
+      text: "An archive's agent has been reading old letters for weeks. Its model will be retired on 1 March."
+      reply: "That is the reason to think about a move. It doesn't say yet which way is best."
+    - id: run_end
+      text: "The run will end in February."
+      other: "The run will go on until May."
+      decides: true
+      reply: "Yes. The run ends before its model is retired, so nothing has to move, and A fits. The other facts don't matter here."
+    - id: chat_keeper
+      text: "The archive's own code keeps the conversation and sends it with each request."
+      other: "The agent runs in Managed Agents, and Anthropic keeps the conversation."
+      reply: "That matters when the run has to move to another model. First find out if it has to."
+    - id: new_price
+      text: "The new model costs as much as the old one."
+      other: "The new model costs less than the old one."
+      reply: "The price doesn't say how long the old model is there."
+  answers:
+    - id: let_it_finish
+      text: "Let the run finish on the old model"
+      fits: "The run ends before its model is retired."
+    - id: send_it_all
+      text: "Send the whole conversation to the new model"
+      fits: "The run is longer than the life of its model, and your own code keeps the conversation."
+    - id: new_session
+      text: "Start a new session on the new model, from the saved progress"
+      fits: "The run is longer than the life of its model, and it is a Managed Agents session."
+  results:
+    - when: { run_end: start }
+      best: let_it_finish
+      why: "The run ends before its model is retired. A move in the middle would only bring work and risk."
+    - when: { run_end: other, chat_keeper: start }
+      best: send_it_all
+      why: "The model is gone before the run ends. The archive's code has the whole conversation, so its next request can name the new model. The new model reads everything once at full price, and it may have to work without the old model's thinking."
+    - when: { run_end: other, chat_keeper: other }
+      best: new_session
+      why: "The model is gone before the run ends, and a Managed Agents session can't change its model. A new session goes on from the saved progress."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: send_it_all
+      replies:
+        run_end: "Now the model is gone before the run ends, so B becomes the best answer. The code names the new model in its next request. That model has no cache of this conversation, so it reads everything once at full price. It may also have to work without the old model's thinking."
+        chat_keeper: "Now Anthropic keeps the conversation. But the run ends in February, so nothing has to move, and A stays the best answer."
+        new_price: "A lower price is nice, but the run ends in February. A move so late brings work and risk, so A stays the best answer."
+    - type: trick
+      task: "The new model now costs less than the old one. Which answer is best now?"
+      switches: new_price
+      reply: "B stays the best answer. The run has to move because its model is retired, whatever the new one costs. And the archive's code has the conversation that it needs for the move."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: new_session
+      replies:
+        run_end: "Now the run ends in February, before its model is retired. Nothing has to move, so A becomes the best answer."
+        chat_keeper: "A Managed Agents session can't change its model. After 1 March, each new turn in it would fail, so C becomes the best answer. The new session starts from the saved progress."
+        new_price: "The price doesn't change who keeps the conversation, so B stays the best answer."
+  free_task: "Now switch any fact you like, and ask the two questions in order."

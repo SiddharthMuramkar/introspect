@@ -1,0 +1,56 @@
+asset_id: ccdvp_restart_quiz_2_twin
+lesson_id: ccdvp-survive-a-restart
+widget_kind: concept_check
+title: "Twin 2: A Refund with Its Own ID"
+check_id: chk_ccdvp_restart_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_what_changed
+twin_of_asset_id: ccdvp_restart_quiz_2
+task_statement_ids:
+  - ccdvp-durable-execution-and-state-management
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the team wrote and tested this server, and each refund has an ID.
+  So the same call can be made again. And the payment system can't help before tomorrow.
+prompt_markdown: >-
+  A theatre's agent pays money back through an MCP server, too. The theatre's own team wrote it.
+  Each refund has an ID, and tests show that a second call with the same ID pays nothing more. The
+  tool has the label `idempotentHint: true`. After a call, the connection broke, and no answer
+  came. The payment system shows refunds on the next day, and the customer is waiting. What should
+  the agent do now?
+options:
+  - option_id: opt_m4w8j2k6
+    label: "Tell the customer that the money is on its way"
+  - option_id: opt_t9f5v3c7
+    label: "Call the tool again with the same refund ID"
+  - option_id: opt_b2q6z8h4
+    label: "Call the tool again, with a new ID for the second try"
+  - option_id: opt_x7g3n5d9
+    label: "Wait until the next day, and look in the payment system then"
+server_only:
+  correct_option_ids:
+    - opt_t9f5v3c7
+  per_option_rationales:
+    opt_m4w8j2k6: >
+      Nobody knows that yet. If the call got lost, the customer goes home and waits for money
+      that never comes.
+    opt_t9f5v3c7: >
+      The team knows from its own tests that this ID is paid once. If the first call worked,
+      the second one changes nothing. If not, it pays now.
+    opt_b2q6z8h4: >
+      With a new ID, the server sees a second refund. If the first call worked, the customer
+      gets the money twice.
+    opt_x7g3n5d9: >
+      This is safe, but the customer waits for nothing. The same ID makes a second call safe
+      today.
+  explanation_summary: >
+    A second call is safe when the other side knows that it's the same action. Here the team
+    wrote and tested that, so it doesn't have to trust a label.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
