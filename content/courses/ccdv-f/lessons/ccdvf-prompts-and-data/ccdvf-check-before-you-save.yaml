@@ -141,15 +141,15 @@ teaching_beats:
     learner:
       title: "Get the data out of a chatty reply"
       explain: |
-        Without a schema, Claude may put its JSON inside a friendly sentence, or send no JSON at all. Plain text that comes where you expected data is a **free-text fallback**.
+        Without a schema, Claude may put its JSON inside a friendly sentence, or send none. Plain text that comes where you expected data is a **free-text fallback**.
 
         **Defensive parsing** is code that expects a messy reply and survives it:
 
-        - It takes the data out of the text: the JSON in the middle, or lines such as `Nights: 3`.
+        - It takes the data out: the JSON in the middle, or lines like `Nights: 3`.
         - It catches the parse error, so one bad reply doesn't stop the others.
-        - It checks required fields and types. What is missing stays missing: never save `0` or `""` for it.
+        - It checks required fields and types. Never save `0` or `""` for a missing value.
 
-        A streamed tool call can hold broken JSON too. If you can't parse it, answer with a `tool_result` that has `is_error: true`.
+        Fine-grained tool streaming, which you turn on for a tool, skips the API's JSON check. Answer broken JSON with a `tool_result` that has `is_error: true`. Don't send back a strict call that was cut off.
       try_it: "Five replies go through your parser in one job. Pick a guess, run it, then change the settings until all five are safe."
       opener: "Read the five replies first. What could go wrong with each one on its way to the database? Pick a guess and run it."
       starters:
@@ -254,7 +254,7 @@ checked_facts:
       - beat_1_schema_limits
   - id: stop_reason_and_defensive_parsing
     wrong_belief: "A reply with status 200 holds complete data, and any reply that fails should go back to Claude for a repair."
-    fact: "Read `stop_reason` before you parse: use JSON in the reply only at `end_turn` and a strict tool call only at `tool_use`, raise `max_tokens` after a cut-off, try another model after a `refusal`, throw the reply away and send the same request again at `schema_enforcement_failed` (only models later than Claude 5.5 return it), and answer streamed tool input that can't be parsed with a `tool_result` that has `is_error: true`."
+    fact: "Read `stop_reason` before you parse: use JSON in the reply only at `end_turn` and a strict tool call only at `tool_use`, raise `max_tokens` after a cut-off, try another model after a `refusal`, throw the reply away and send the same request again at `schema_enforcement_failed` (only models later than Claude 5.5 return it), and, with fine-grained tool streaming turned on, answer tool input that can't be parsed with a `tool_result` that has `is_error: true`, but leave a strict tool call that was cut off out of the next request."
     sources:
       - "platform/fine-grained-tool-streaming#handling-invalid-json-in-tool-responses"
       - "platform/handling-stop-reasons#quick-reference"
