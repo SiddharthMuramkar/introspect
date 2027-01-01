@@ -42,8 +42,8 @@ server_only:
       No passage holds this number. Even a search index of all bookings would be out of date after
       the next ticket.
     opt_k8t4z6q2: >-
-      The first ticket of the day makes this number wrong. Each edit also breaks the cache from that
-      place on.
+      The first ticket of the day makes this number wrong. After each edit, reuse
+      also goes back to the last cache mark before it.
     opt_b5x9g3v7: >-
       Only the ticket system knows the number right now. Your code asks it, and Claude answers with
       the result.
