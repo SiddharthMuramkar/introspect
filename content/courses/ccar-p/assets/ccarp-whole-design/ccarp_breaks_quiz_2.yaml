@@ -17,7 +17,8 @@ tutor_notes: >
 prompt_markdown: >-
   A laundry's assistant answers customers and plans pick-ups. Before the holidays, four times as many
   customers will write. In the busiest minute today, Claude gets 150 of 1,000 requests and 0.3 of 2
-  million input tokens, and the planning system gets 30 of 100 calls. The disk with photos of the
+  million input tokens, and the planning system gets 30 of 100 calls. Most of the
+  input tokens are fixed rules, and half of the planning calls can wait. The disk with photos of the
   shops holds 700 of 1,000 GB. What does the design need before the holidays?
 options:
   - option_id: opt_r5h8t3k6
@@ -39,8 +40,8 @@ server_only:
       The disk is the fullest part today. But photos of the shops don't grow with the number of
       customers, so it stays at 700 GB.
     opt_g9x4b6m2: >
-      Four times 30 is 120 calls, and the planning system takes 100. Calls that can wait go out after
-      the busy minutes.
+      Four times 30 is 120 calls, and the planning system takes 100. Half of them can wait until the
+      busy minutes are over, so about 60 are left.
     opt_p3z8j5d7: >
       Four times 150 is 600 requests, and the limit is 1,000. There is room.
   explanation_summary: >

@@ -13,7 +13,7 @@ source_refs:
     ref_value: "agent-sdk/hosting#auth-and-secrets"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact is different from the boatyard: here the search is safe and the sign-in proves
+  The deciding fact is different from the boatyard: here there is a sign-in already, but it proves
   nothing, because anyone can type an address.
 prompt_markdown: >-
   A mountain hut's guests open the chat by typing their email address. The app finds the guest with
@@ -22,11 +22,11 @@ prompt_markdown: >-
   reads that stranger's bookings. Which change closes the gap?
 options:
   - option_id: opt_h7w3k9d5
-    label: "The search code takes the guest number from the sign-in"
+    label: "The search code also checks that each booking belongs to this guest number"
   - option_id: opt_r4t8c6n2
-    label: "The system prompt tells Claude to ask for the address twice"
+    label: "The system prompt tells Claude to answer only the guest who made the booking"
   - option_id: opt_z9m2x5b7
-    label: "The search code refuses guest numbers that don't exist"
+    label: "The sign-in also asks for the guest's last name"
   - option_id: opt_j6v5q3p8
     label: "The sign-in asks for a code, sent to the guest's email address"
 server_only:
@@ -34,12 +34,12 @@ server_only:
     - opt_j6v5q3p8
   per_option_rationales:
     opt_h7w3k9d5: >
-      It already does. The code passes on the right number for the address, but the wrong person typed
-      the address.
+      The bookings do belong to it. But the wrong person typed the address, so the number is already
+      the stranger's.
     opt_r4t8c6n2: >
-      The person types the stranger's address twice. Repeating it proves nothing.
+      Claude gets a question and the stranger's bookings. It can't see who typed the address.
     opt_z9m2x5b7: >
-      The stranger is a real guest, so the number exists.
+      Whoever knows the address mostly knows the name too. A name doesn't prove who is typing.
     opt_j6v5q3p8: >
       Only somebody who can open that mailbox gets the code. Then the sign-in proves who is calling,
       and the search can rely on it.

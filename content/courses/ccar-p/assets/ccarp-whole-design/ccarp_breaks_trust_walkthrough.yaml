@@ -8,6 +8,7 @@ task_statement_ids:
 source_refs:
   - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
   - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions", scope_constraint: standard }
   - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment-risks#why-this-matters", scope_constraint: standard }
   - { ref_type: section_key, ref_value: "agent-sdk/hosting#auth-and-secrets", scope_constraint: standard }
 tutor_notes: >
@@ -15,8 +16,8 @@ tutor_notes: >
   each one, ask what the part believes and who could make it believe something false. Part 2: marking
   and screening help, but the question is what happens when one email gets past them. Anthropic's guide
   also allows one narrow tool or a person's approval instead of the split. Part 4: the web page is
-  code too, but a credit note that starts in the mailbox never passes it. For a tool that moves money, Anthropic's guide
-  wants a person to approve each call. Don't say where a check belongs before the learner has chosen.
+  code too, but a credit note that starts at night never passes it. For a tool that can move money,
+  Anthropic's guide wants a person to approve each call. Don't say where a check belongs before the learner has chosen.
 stages:
   - stage_id: stage_form
     beat_id: beat_3_trusts_too_much
@@ -43,11 +44,11 @@ stages:
         risk_level: high
         next_stage_id: stage_mailbox
       - choice_id: from_sign_in
-        label: "A sign-in, which also supplies the owner number"
+        label: "A sign-in before the first question"
         consequence_markdown: >
-          The sign-in proves who is calling. The page has no box for a number any more: your code takes
-          it from the sign-in, and nobody can type another one.
-        tradeoff_note: "Owners have to sign in before they can ask."
+          The sign-in proves who is calling. So the page needs no box for a number any more, and nobody
+          can type somebody else's.
+        tradeoff_note: "Each owner needs a password or a code."
         risk_level: low
         next_stage_id: stage_mailbox
 
@@ -79,7 +80,7 @@ stages:
       - choice_id: screen_first
         label: "A small model that looks for hidden orders in each email first"
         consequence_markdown: >
-          It catches many of these emails. But this model can be fooled too, and then the email lands at
+          It can catch such an email. But this model can be fooled too, and then the email lands at
           an agent that can write credit notes.
         tradeoff_note: "One more call for each email, and a missed one does the same damage."
         risk_level: medium
@@ -122,8 +123,9 @@ stages:
     title: "Part 4: The credit note"
     prompt_markdown: >
       The assistant may write small credit notes by itself. For more than 200 euros, the agency wants a
-      manager to decide. Today, the tool writes any amount. A credit note can start with a message on the
-      web page or with a repair email in the mailbox. Where does the limit belong?
+      manager to decide. Today, the tool writes any amount. Some credit notes start with a message on
+      the web page, others at night, when the assistant checks all bills for mistakes. Where does the
+      limit belong?
     choices:
       - choice_id: in_description
         label: "In the tool's description, where Claude reads it"
@@ -134,18 +136,19 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: on_web_page
-        label: "On the web page, whose code refuses higher amounts"
+        label: "On the web page, before a message reaches Claude"
         consequence_markdown: >
           An owner can write "the same amount as last year", and the page sees no number in it. And a
-          credit note that starts in the mailbox never passes this page.
+          credit note that starts at night never passes this page.
         tradeoff_note: "This is real code, but it stands on one of two ways in."
         risk_level: medium
         next_stage_id: null
       - choice_id: in_tool_code
-        label: "In the code of the tool, which refuses higher amounts"
+        label: "In the code of the tool, before it writes anything"
         consequence_markdown: >
-          Each credit note passes this point, wherever it started and whatever Claude believes. Above 200 euros, the code asks a manager. If a tool pays out money, Anthropic's guide
-          says that a person should approve every call.
+          Each credit note passes this point, wherever it started and whatever Claude believes.
+          Above 200 euros, the code waits for a manager. A credit note only lowers a bill. If a tool can
+          move money, for example with a payout, Anthropic's guide wants a person to approve every call.
         tradeoff_note: "When the limit changes, somebody has to change a setting in the tool."
         risk_level: low
         next_stage_id: null

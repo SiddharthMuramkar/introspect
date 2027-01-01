@@ -68,7 +68,7 @@ teaching_beats:
       where it shows. Corrections that nobody saves can't make the next version better.
     exam_traps:
       - "Repairing the part where a mistake shows, although an earlier part passed it on"
-      - "Calling a count or a star rating feedback, although it doesn't say what went wrong"
+      - "Stopping at a count or a star rating, although it doesn't say what went wrong"
       - "Ending the check at the output and leaving out the way back to the team"
     check_goal: >
       Learner names the part that breaks a promise, the part that ties two others to itself, and
@@ -110,7 +110,7 @@ teaching_beats:
       - "Adding servers because traffic grows, although memory has room"
       - "Stopping after the first fix, before the next part gets the full traffic"
     check_goal: >
-      Learner finds the two changes that keep all four parts under their limits at three times the
+      Learner finds the two changes that keep all four loads under their limits at three times the
       traffic, and sees that the first fix uncovers the second problem.
     asset_ids:
       - ccarp_breaks_sale_lab
@@ -124,11 +124,11 @@ teaching_beats:
       explain: |
         Your app works today. Will it still work when much more traffic comes? That is **scalability**.
 
-        Each part has its own limit. A server has so much memory. Claude has three limits: requests, input tokens and output tokens per minute.
+        Each part has its own limit. A server has so much memory. The Claude API limits requests, input tokens and output tokens per minute.
 
-        So write two numbers beside each part: its load at the busiest time, and its limit. The part that goes over first is the one to fix. The exam calls it *the component that fails first*. After a fix, go through the whole list again.
+        So write each load at the busiest time beside its limit. As traffic grows, one part reaches its limit first. The exam calls it *the component that fails first*. Fix it, then check the whole list again.
 
-        Below, a ticket shop plans a sale with three times today's traffic. Each request brings Claude 5,000 tokens of fixed rules and 500 new ones. All numbers are made up.
+        Below, a ticket shop's noon sale brings three times today's traffic. Each request has 5,000 tokens of fixed rules and 500 new ones. After Claude's answer, a seat system books seats and prints tickets. Output tokens have room. All numbers are made up.
       try_it: "Multiply today's numbers by three. Pick your guess and click **Run**. Then change one thing at a time."
       opener: "Before you run anything, multiply today's load of each part by three. Which parts worry you?"
       starters:
@@ -197,7 +197,7 @@ teaching_beats:
     learner:
       title: "Change one part and leave the rest alone"
       explain: |
-        Models, prompts and prices change often. The exam calls a design with good **maintainability** one that is ready for this: one part can be changed without breaking the others.
+        Models, prompts and prices change often. If you can change one part without breaking the others, the exam says that the design has good **maintainability**.
 
         Anthropic had to learn this too. In the first version of its Managed Agents, the loop, the sandbox and the history of a chat shared one container. When the container failed, the whole chat was lost, and it was hard to see which part had failed. Later, each of them got its own place. Since then, each one can fail or be replaced alone.
 
@@ -234,7 +234,7 @@ checked_facts:
       - beat_2_first_to_overflow
   - id: each_part_checks_in_code
     wrong_belief: "Once users have signed in and the system prompt names the rules, the parts behind it can trust each other."
-    fact: "Anthropic's security pages say that model behavior is not a security control, so put the sign-in in front of the agent, keep an agent that reads untrusted text away from tools that change records unless one narrow tool or a person stands in between, and let your own application check each call's input and whether a record belongs to the person who asks."
+    fact: "Anthropic's pages say that model behavior is not a security control, so put the sign-in in front of the agent, keep an agent that reads untrusted text away from tools that change records unless one narrow tool or a person stands in between, and let your own application check each call's input and whether a record belongs to the person who asks."
     sources:
       - "platform/managed-agents-secure-deployment-risks#why-this-matters"
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"

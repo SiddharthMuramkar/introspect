@@ -1,7 +1,7 @@
 asset_id: ccarp_breaks_quiz_1
 lesson_id: ccarp-find-what-breaks-first
 widget_kind: concept_check
-title: "Quiz 1: The corrected drafts"
+title: "Quiz 1: Six folders for the mail"
 check_id: chk_ccarp_breaks_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_follow_to_the_end
@@ -12,40 +12,41 @@ source_refs:
     ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
     scope_constraint: standard
 tutor_notes: >
-  Ask who sees the mistake first. The employee does, and the correction is thrown away. Customers only
-  see the corrected answer.
+  Ask who notices a wrong folder first. The employee who opens the email does, and moves it. That move is
+  a correction, and nobody saves it. The writers of the emails never see the folders.
 prompt_markdown: >-
-  An optician's assistant drafts answers to customers' emails. An employee reads each draft, corrects
-  about one in six, and sends it. The shop saves the answers that went out. The team wants to know
-  what Claude gets wrong, so that the next version gets better. What should the design add?
+  A city library's assistant puts each email into one of six folders. If an email is in the wrong
+  folder, the employee who opens it moves it to the right one. Every evening, the library saves the
+  number of emails in each folder. The team wants to know what Claude sorts wrong, so that the next
+  version gets better. What should the design add?
 options:
   - option_id: opt_m6t2w8r4
-    label: "A button with which customers report a wrong answer"
+    label: "A button with which the writer of an email reports a wrong folder"
   - option_id: opt_x9b4k7n3
-    label: "A copy of each draft, next to the answer that went out"
+    label: "A note of each move, with the email and both folders"
   - option_id: opt_h3v8d5q2
-    label: "A count of the drafts that an employee corrected, week by week"
+    label: "A chart of how many emails were moved, week by week"
   - option_id: opt_z7p5c2j9
-    label: "A second employee, who reads each answer before it goes out"
+    label: "A longer description of each folder in the prompt"
 server_only:
   correct_option_ids:
     - opt_x9b4k7n3
   per_option_rationales:
     opt_m6t2w8r4: >
-      Customers see the answer after the correction. The mistakes of the draft are gone by then, so
-      there is little to report.
+      The writer of an email never sees the folders. Only the employee who opens it can notice that
+      it's in the wrong one.
     opt_x9b4k7n3: >
-      The two texts side by side show what Claude wrote and what it should have written. The common
-      differences become test cases for the next version.
+      Each move is a correction. The note shows what Claude chose and what was right. The common
+      moves become test cases for the next version.
     opt_h3v8d5q2: >
-      The count says one in six. It doesn't say what was wrong in these drafts, so nobody knows what
-      to change.
+      The chart shows how many emails were in the wrong folder. It doesn't show which ones, so nobody
+      knows what to change.
     opt_z7p5c2j9: >
-      This may keep a few more mistakes away from customers. But it's one more correction that nobody
-      saves.
+      This may help. But the team is guessing, because it doesn't know which emails went wrong. And it
+      can't see if the new text works better.
   explanation_summary: >
-    Look for the place where somebody already notices the mistake. Here it's the employee. What the
-    employee changes has to be saved, or it can't make the next version better.
+    Look for the place where somebody already notices the mistake. Here an employee moves the email,
+    and the move shows what was right. It has to be saved, or it can't make the next version better.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"

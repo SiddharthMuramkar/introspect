@@ -24,7 +24,7 @@ tutor_notes: >
   ask why the seat system gets fewer calls than three times 50.
 lab:
   form: guess_and_run
-  goal: "Keep all four parts under their limits at the sale. There is time for two changes."
+  goal: "Keep all four loads under their limits at the noon sale. There is time for two changes."
   controls:
     - type: ticks
       id: changes
@@ -32,10 +32,10 @@ lab:
       ticks:
         - { id: cache_rules, label: "Let Claude read the fixed rules from the cache", start: false }
         - { id: second_server, label: "Add a second app server", start: false }
-        - { id: seat_queue, label: "Put seat-system calls that can wait, such as ticket prints, in a queue", start: false }
+        - { id: seat_queue, label: "Put the ticket prints, 6 of 10 calls to the seat system, in a queue", start: false }
         - { id: night_batch, label: "Send the nightly reports as a batch", start: false }
   guess:
-    label: "How many of the four parts go over their limits at the sale?"
+    label: "How many of the four loads go over their limits at the sale?"
     options:
       - { id: none_over, label: "None" }
       - { id: one_over, label: "One" }
@@ -117,43 +117,43 @@ lab:
           text: "Four. That is two too many."
   results:
     - when: { cache_rules: false, second_server: false, seat_queue: false, night_batch: false }
-      line: "One part goes over: the input tokens."
-      why: "600 requests with 5,500 tokens each make 3.3 million, and the limit is 2 million. So Claude answers about 4 of 10 requests with error 429. The number of requests alone looks fine."
+      line: "One load goes over its limit: the input tokens."
+      why: "600 requests with 5,500 tokens each make 3.3 million, and the limit is 2 million. So Claude answers about 4 of 10 requests with error 429, and only the rest reach the seat system. The number of requests alone looks fine."
     - when: { cache_rules: false, second_server: true, seat_queue: false, night_batch: false }
-      line: "One part goes over: the input tokens."
+      line: "One load goes over its limit: the input tokens."
       why: "Memory has room with one server. Two servers send Claude the same 3.3 million tokens."
     - when: { cache_rules: false, second_server: false, seat_queue: false, night_batch: true }
-      line: "One part goes over: the input tokens."
+      line: "One load goes over its limit: the input tokens."
       why: "A batch has limits of its own, but these reports run at night. At the sale, Claude gets the same 3.3 million tokens."
     - when: { cache_rules: false, second_server: true, seat_queue: false, night_batch: true }
-      line: "One part goes over: the input tokens."
+      line: "One load goes over its limit: the input tokens."
       why: "The server helps a part that has room, and the batch helps at night. Claude gets the same 3.3 million tokens at the sale."
     - when:
         - { cache_rules: false, seat_queue: true, second_server: false }
         - { cache_rules: false, seat_queue: true, second_server: true, night_batch: false }
-      line: "One part goes over: the input tokens."
+      line: "One load goes over its limit: the input tokens."
       why: "The queue takes work away from the seat system. But Claude comes before it, and Claude gets the same 3.3 million tokens."
     - when: { cache_rules: false, second_server: true, seat_queue: true, night_batch: true }
-      line: "One part goes over, and three changes are too many."
+      line: "One load goes over its limit, and three changes are too many."
       why: "None of the three makes the requests to Claude smaller. So Claude gets the same 3.3 million tokens."
     - when:
         - { cache_rules: true, seat_queue: false, second_server: false }
         - { cache_rules: true, seat_queue: false, second_server: true, night_batch: false }
-      line: "One part goes over: the seat system."
+      line: "One load goes over its limit: the calls to the seat system."
       why: "Claude has room, so all buyers get past it. Then all 150 calls reach the seat system, which can take 100. Without the cache, Claude's limit hides this problem. That's why you check the whole list after each fix."
     - when: { cache_rules: true, second_server: true, seat_queue: false, night_batch: true }
-      line: "One part goes over, and three changes are too many."
+      line: "One load goes over its limit, and three changes are too many."
       why: "Claude has room, so all 150 calls reach the seat system, which can take 100. The second server and the batch don't help it."
     - when: { cache_rules: true, second_server: false, seat_queue: true, night_batch: false }
-      line: "All four parts hold, with two changes."
+      line: "All four loads stay under their limits, with two changes."
       why: "The cache makes room at Claude, and the queue makes room at the part behind it. More memory or a batch at night would change nothing at the sale."
       note: "One more risk: Claude can also answer a sudden jump in traffic with error 429, even below these limits."
     - when: { cache_rules: true, second_server: true, seat_queue: true, night_batch: false }
-      line: "All four parts hold, but three changes are too many."
+      line: "All four loads stay under their limits, but three changes are too many."
       why: "Which one can go? One server has room for the whole sale, so the second one adds nothing."
     - when: { cache_rules: true, second_server: false, seat_queue: true, night_batch: true }
-      line: "All four parts hold, but three changes are too many."
+      line: "All four loads stay under their limits, but three changes are too many."
       why: "Which one can go? The reports run at night, so the batch takes no load away from the sale."
     - when: { cache_rules: true, second_server: true, seat_queue: true, night_batch: true }
-      line: "All four parts hold, but four changes are too many."
+      line: "All four loads stay under their limits, but four changes are too many."
       why: "Which ones can go? One server has room for the whole sale, and the reports run at night."

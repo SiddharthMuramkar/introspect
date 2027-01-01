@@ -17,10 +17,10 @@ tutor_notes: >
   cache is the right fix, and the queue helps a part that has room.
 prompt_markdown: >-
   A ski school's assistant answers guests and books lessons. In the first week of snow, five times as
-  many guests will write. In the busiest minute today, Claude gets 100 of 1,000 requests and 0.5 of 2
-  million input tokens, and the booking system gets 15 of 100 calls. The app server uses 1 of 8 GB of
-  memory. Most of the input tokens are the school's fixed rules. What does the design need before the
-  snow?
+  many will write. In the busiest minute today, Claude gets 100 of 1,000 requests and 0.5 of 2 million
+  input tokens, and the booking system gets 15 of 100 calls. The app server uses 1 of 8 GB of memory.
+  Most input tokens are the school's fixed rules, and half of the booking calls can wait. What does
+  the design need before the snow?
 options:
   - option_id: opt_n8k5w3c6
     label: "A queue for the booking calls that can wait"

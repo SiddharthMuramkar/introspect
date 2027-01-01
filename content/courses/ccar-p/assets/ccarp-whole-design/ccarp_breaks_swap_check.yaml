@@ -20,14 +20,15 @@ tutor_notes: >
   goes well. Don't mention the saved trips before the learner has answered.
 prompt_markdown: >-
   A travel desk's app uses Claude for five steps, from reading the email to checking the offer. On
-  Monday, the team wants to give one step, the writing, a new model. If the offers get worse, it wants
-  to go back to the old model on Tuesday and finish the trips that are still open. In which design do
+  Monday, the team wants to start a new version of one step, the writing, with another model. If the
+  offers get worse, it wants to go back to the old version on Tuesday and finish the trips that are
+  still open. In which design do
   both days work?
 options:
   - option_id: opt_k7r2m9w4
     label: "All steps share one prompt and one call, and one settings file names the model"
   - option_id: opt_b5x8n3t6
-    label: "Each step has its own prompt, and the code names one model in twelve places"
+    label: "Each step has its own prompt, and all steps share one model, named in twelve files"
   - option_id: opt_v4q9h2z7
     label: "Each step has its own model setting, and each version saves open trips in its own format"
   - option_id: opt_d8c3j6p5
@@ -40,8 +41,8 @@ server_only:
       The settings file makes the change quick, but one call does all five steps. So the new model also
       reads the emails and checks the offers. If something gets worse, you can't tell which step it was.
     opt_b5x8n3t6: >
-      The prompts are apart, but the model isn't. Somebody has to find out which of the twelve places
-      belong to the writing step, change them, and change them back. One missed place mixes two models.
+      The prompts are apart, but the model isn't. The writing can't get a new model alone: all five
+      steps change together. And if somebody misses one of the twelve files, two models are mixed.
     opt_v4q9h2z7: >
       Monday goes well. On Tuesday, the old version can't read the trips that were saved on Monday.
       A way back has to work for the saved data too.

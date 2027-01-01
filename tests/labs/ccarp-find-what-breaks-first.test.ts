@@ -130,7 +130,7 @@ describe('ccarp-find-what-breaks-first Step 2 lab (16 combinations)', () => {
       const over = ['memory', 'requests', 'input_tokens', 'seat_system'].filter(
         (row) => !run!.rows[row].right
       );
-      expect(run!.line, name).toContain(over.length === 0 ? 'All four parts hold' : 'One part goes');
+      expect(run!.line, name).toContain(over.length === 0 ? 'All four loads stay' : 'One load goes');
       expect(run!.goalReached, name).toBe(over.length === 0 && load.count <= 2);
       if (run!.goalReached) goals.push(settings.changes);
     }
@@ -147,7 +147,7 @@ describe('ccarp-find-what-breaks-first Step 2 lab (16 combinations)', () => {
     });
     expect(run!.rows.input_tokens.right).toBe(true);
     expect(run!.rows.seat_system.right).toBe(false);
-    expect(run!.line).toBe('One part goes over: the seat system.');
+    expect(run!.line).toBe('One load goes over its limit: the calls to the seat system.');
   });
 
   it('completes on the winning run, also after a wrong first try', () => {
