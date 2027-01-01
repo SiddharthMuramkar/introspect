@@ -25,13 +25,13 @@ prompt_markdown: >-
   earlier?
 options:
   - option_id: opt_g3w8k5tn
-    label: "A lower limit for the error alert, so that the team hears about a problem sooner"
+    label: "A lower limit for the error alert, and the name of the person who gets it"
   - option_id: opt_y6r2m9vc
-    label: "The kind of user in the tests, and the point at which the team has to test again"
+    label: "Who asked the questions in the tests, and which change calls for a new test"
   - option_id: opt_p4x7h3jd
-    label: "The day of the last test, and the 95 of 100 replies that were right on that day"
+    label: "How many replies were right in the tests, and on which day the tests ran"
   - option_id: opt_b8f5q2zs
-    label: "The phone number of the builders, and their promise to help if the replies get worse"
+    label: "Who is on duty on which day, and how to reach the builders in the evening"
 server_only:
   correct_option_ids:
     - opt_y6r2m9vc
@@ -39,7 +39,7 @@ server_only:
     opt_g3w8k5tn: "An error alert counts requests that fail. Here, every request worked, so even a very low limit would have stayed quiet."
     opt_y6r2m9vc: "The tests covered trainers. With this line, the team knows on the day when parents get access that the 95 of 100 doesn't count for them."
     opt_p4x7h3jd: "This says how good the replies to trainers were. It doesn't say that only trainers asked, so nobody sees that parents are new."
-    opt_b8f5q2zs: "The builders can help only after somebody has noticed the problem. And nothing in this line makes the team look at the parents' replies."
+    opt_b8f5q2zs: "These people can help only after somebody has noticed the problem. And nothing in this line makes the team look at the parents' replies."
   explanation_summary: >
     The users were an assumption of the tests, and nobody wrote it down. When the users change, the
     requests still work, but the test results no longer count. So write down who was in the tests

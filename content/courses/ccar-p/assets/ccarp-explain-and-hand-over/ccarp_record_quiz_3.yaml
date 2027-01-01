@@ -19,12 +19,12 @@ tutor_notes: >
   Ask where the rule lives. A rule in the system prompt is read by Claude, and Claude decides. So the
   record can say how often it held in a test.
 prompt_markdown: >-
-  A cinema's assistant books seats. Its system prompt says: "Book six seats at most for one person."
-  Nothing else in the app checks the number. In 500 test chats, Claude booked more than six seats 4
-  times. Which sentence belongs in the decision record?
+  A comedy club's assistant books seats. Its system prompt says: "Book six seats at most for one
+  person." Nothing else in the app checks the number. In 500 test chats, Claude booked more than six
+  seats 4 times. Which sentence belongs in the decision record?
 options:
   - option_id: opt_v3x7p5k9
-    label: "Nobody can book more than six seats, because the system prompt forbids it."
+    label: "Nobody can book more than six seats, because the booking code refuses a seventh one."
   - option_id: opt_n8h2c6r4
     label: "In 4 of 500 test chats, people asked for more than six seats, and the system prompt stopped them."
   - option_id: opt_w5t9m3d7
@@ -36,8 +36,8 @@ server_only:
     - opt_b2j6q8s4
   per_option_rationales:
     opt_v3x7p5k9: >
-      The test shows that it can happen. Claude reads the system prompt and mostly follows it, but
-      nothing forces it to.
+      That would be the right sentence for an app with such a check. Here, nothing but the system prompt
+      names the number, and the test shows that Claude can book more.
     opt_n8h2c6r4: >
       Nothing stopped them: Claude booked the seats all 4 times. A system prompt is a text that Claude
       reads. It can't stop a booking.

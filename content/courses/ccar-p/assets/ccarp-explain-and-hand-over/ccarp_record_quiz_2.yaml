@@ -25,20 +25,20 @@ prompt_markdown: >-
   test in June. Which lines belong in the decision record?
 options:
   - option_id: opt_k2v6r9t4
-    label: "Cost: one hour a day. Risk: small amounts go out unread, 9 of 300 were too high, so a stronger model takes over in June."
+    label: "Cost: one hour a day. Risk: 9 of 300 were too high, but a stronger model takes over in June and makes fewer mistakes."
   - option_id: opt_x8c3m5j7
-    label: "Cost: one hour a day. Risk: small amounts go out unread, 9 of 300 were too high, accepted by the head of claims until June."
+    label: "Cost: one hour a day. Risk: 9 of 300 were too high, and the head of claims accepts until June that small ones go out unread."
   - option_id: opt_f4w7b2h9
-    label: "Cost: one hour a day. Risk: 9 of 300 were too high, but a person now approves each amount, agreed with the head of claims until June."
+    label: "Cost: one hour a day. Risk: 9 of 300 were too high, so until the test in June, a person approves each amount before it goes out."
   - option_id: opt_q6d9n3s5
-    label: "Cost: hardly any. Risk: Claude can be wrong, so each of us keeps an eye on the amounts."
+    label: "Cost: one hour a day. Risk: 9 of 300 were too high, and until June, the head of claims checks the small ones before they go out."
 server_only:
   correct_option_ids:
     - opt_x8c3m5j7
   per_option_rationales:
     opt_k2v6r9t4: >
-      June brings a new test. Nobody has decided on a new model. And the line doesn't say who agreed to
-      the wrong amounts that go out until then.
+      June brings a new test. Nobody has decided on a new model. And the line doesn't say that small
+      amounts go out unread until then, or who agreed to that.
     opt_x8c3m5j7: >
       It names the price, what the control doesn't catch, how often Claude was wrong, who accepts that
       and until when.
@@ -46,8 +46,8 @@ server_only:
       A person approves only the amounts above 200 euros. The smaller ones go out unread. The head of
       claims agreed to exactly that, and this line hides it.
     opt_q6d9n3s5: >
-      An hour a day is a cost, so name it. "Claude can be wrong" gives no number, and "each of us"
-      gives no name.
+      The head of claims agreed that the small ones go out unread. Nobody checks them. With this line, a
+      reader would think that somebody does.
   explanation_summary: >
     A control makes a risk smaller. The record says what is left: what the control misses, how often,
     who accepts it and when somebody looks again.

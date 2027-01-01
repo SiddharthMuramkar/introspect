@@ -44,7 +44,7 @@ server_only:
   per_option_rationales:
     opt_r6k9v4ws: "A sign only has to show that something is wrong, and code can count this one. People look for the cause after the stop."
     opt_t8h3c7yn: "That is the price of a stop, and a small one. Guests without an answer are better off than guests with a wrong price."
-    opt_z4b5p2mx: "The duty list always has somebody who is awake. The people who know the assistant best may be asleep."
+    opt_z4b5p2mx: "The duty list names somebody who has to answer tonight. The people who know the assistant best may be asleep."
     opt_w9q6j8df: "Prompt and model changed together. This line brings back prompt 14 and leaves Sonnet 5.6, a pair that nobody has tested. The card has to name both."
   explanation_summary: >
     A rollback goes back to the last version that worked, and a version is everything that changed

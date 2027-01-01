@@ -1,7 +1,7 @@
 asset_id: ccarp_record_quiz_1
 lesson_id: ccarp-write-a-decision-record
 widget_kind: concept_check
-title: "Quiz 1: The theater's draft"
+title: "Quiz 1: The football club's draft"
 check_id: chk_ccarp_record_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_missing_constraint
@@ -15,28 +15,28 @@ tutor_notes: >
   Match each of the three sentences with a line of the draft. Then ask who can stop the design and
   who only hopes for something. The label is a control for a different problem.
 prompt_markdown: >-
-  A theater wants Claude to answer visitors' emails. Three people have said what they need. Read
-  their sentences and the draft record. Which missing line could make somebody
-  stop this design?
+  A football club wants Claude to answer the emails that it gets. Three people have said what they
+  need. Read their sentences and the draft record. Which missing line could make somebody stop this
+  design?
 code_language: text
 code_snippet: |
-  Box office:   No refund is promised until one of us has said yes.
+  Press office: No answer goes to a newspaper until one of us has read it.
   Marketing:    It would be nice if the answers sounded more playful.
   Head of IT:   For one year, we must be able to look up each answer.
 
   Decision:     One call to Claude writes the answer, and our app sends it.
   Turned down:  An agent, because the steps are always the same.
   Controls:     Each answer stays in our database for a year.
-                Answers about a refund get a label there.
+                Answers to newspapers get a label there.
 options:
   - option_id: opt_c4k8v2m6
-    label: "How the team will give each answer the playful tone that marketing would like"
+    label: "How the team makes the answers sound more playful"
   - option_id: opt_z7p3h9w5
-    label: "Why the team chose one fixed call and decided against an agent"
+    label: "Why the team needs one call and not an agent"
   - option_id: opt_m5t2x6d8
-    label: "How the app holds an answer that promises a refund until somebody approves it"
+    label: "When the press office reads the answers to newspapers"
   - option_id: opt_b9r4n7q3
-    label: "How long the database keeps the answers, so that IT can find them again later on"
+    label: "How long IT can look up each answer in the database"
 server_only:
   correct_option_ids:
     - opt_m5t2x6d8
@@ -47,13 +47,14 @@ server_only:
     opt_z7p3h9w5: >
       This line isn't missing: the steps are always the same.
     opt_m5t2x6d8: >
-      The app sends each answer without asking anybody, so Claude could promise a refund alone. The
-      label only helps to find this answer later. It holds nothing back.
+      The app sends each answer without asking anybody, so a newspaper gets an answer that nobody has
+      read. The label only helps to find this answer later. The draft needs a stop before the app sends
+      it.
     opt_b9r4n7q3: >
       This line isn't missing: each answer stays in the database for a year.
   explanation_summary: >
     Look for a sentence that can stop the design and has no answer in the draft. Here, that is the
-    yes of the box office. A wish has no answer either, but it stops nothing.
+    sentence of the press office. A wish has no answer either, but it stops nothing.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"

@@ -14,8 +14,8 @@ source_refs:
     ref_value: "claude-code/best-practices#enforce-the-rules-that-cant-have-exceptions"
     scope_constraint: standard
 tutor_notes: >
-  One fact is different from the cinema: the booking function counts the boats and refuses the third
-  one. So here the word "can't" is right, and the rate only tells how often Claude asked.
+  One fact is different from the comedy club: the booking function counts the boats and refuses the
+  third one. So here the word "can't" is right, and the rate only tells how often Claude asked.
 prompt_markdown: >-
   A rowing club's assistant books boats. Its system prompt says: "Book two boats at most for one
   member." The booking function in the app also counts the boats and refuses a third one. In 500 test

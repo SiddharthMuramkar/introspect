@@ -16,8 +16,8 @@ tutor_notes: >
   holds. The list of settings is the strongest wrong choice, because it is exact and complete. Ask
   where in it a reason could stand. Don't name the right document before the learner has answered.
 prompt_markdown: >-
-  A city library has an assistant for questions about its rules. Two years ago, the team put all 12
-  pages of rules into each request. Now more libraries have joined, and there are 900 pages. Sara is
+  A university has an assistant for questions about its rules. Two years ago, the team put all 12
+  pages of rules into each request. Now more departments have joined, and there are 900 pages. Sara is
   new in the team. She asks: "Why is there no search? And is that still a good idea?" Which document
   answers both questions in five minutes?
 options:
@@ -28,7 +28,7 @@ options:
   - option_id: opt_v2x7h5m9
     label: "The chat of the design week: why each person liked or disliked each idea, in the order in which it came up"
   - option_id: opt_q8d3j6p4
-    label: "One page for the city council: what people can ask, how many do, at which hours, and how happy they are"
+    label: "One page for the university's board: what students can ask, how many do, and how happy they are"
 server_only:
   correct_option_ids:
     - opt_n4c8t6b3
