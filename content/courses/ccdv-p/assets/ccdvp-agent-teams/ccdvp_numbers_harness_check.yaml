@@ -1,0 +1,73 @@
+asset_id: ccdvp_numbers_harness_check
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Quick check: One harness for three teams"
+check_id: chk_ccdvp_numbers_harness_check
+check_kind: single_choice
+covers_beat_id: beat_4_sdk_or_framework
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Two questions decide: can somebody find the cause of a wrong answer, and how many copies have to
+  change for a new model? Don't name them before the learner has answered. A framework isn't wrong in
+  itself: the open one fails here only because of its three changed copies. Anthropic's article counts
+  the Agent SDK as a framework, too, so it has to pass the same test. It logs full requests and replies
+  only after you set `OTEL_LOG_RAW_API_BODIES`. From PHP, you can call a service that runs the Agent
+  SDK, or run the Claude Code command line with `-p`.
+prompt_markdown: >-
+  The shoe shop now has three teams with an agent each: returns, repairs and questions. Two teams write
+  PHP, and one writes TypeScript. They want one harness for all three agents. In a first test, an agent
+  gave 30 wrong answers, and nobody could find out why. Also, a new model comes out every few months,
+  and the teams want to use it soon. All four proposals have a good place to run. Which one fits best?
+options:
+  - option_id: opt_n5t8c2k7
+    label: "A framework with ready-made agents. It runs after one day. Its log shows each answer and its cost."
+  - option_id: opt_w3h6v9p4
+    label: "A loop on the Messages API in each app. Each log shows all prompts, tools and retries. Each team writes its own."
+  - option_id: opt_j7x4m8r2
+    label: "A small service on the Agent SDK. Its log shows all prompts, tools and retries. One team looks after it."
+  - option_id: opt_b2q9z5d6
+    label: "A framework with open code. Its log shows all prompts, tools and retries. Each team changes its own copy."
+server_only:
+  correct_option_ids:
+    - opt_j7x4m8r2
+  per_option_rationales:
+    opt_n5t8c2k7: >
+      It's the fastest start. But after the next wrong answer, the log shows only what the customer has
+      already seen. The prompt and the retries stay hidden, so the cause does too. And the more the
+      agents depend on hidden parts, the harder it is to leave this framework.
+    opt_w3h6v9p4: >
+      Here, each team can see everything. But these are three harnesses, not one. For every new model,
+      three teams change and test the same things.
+    opt_j7x4m8r2: >
+      Somebody can follow a wrong answer back to the exact request. (The Agent SDK logs full requests
+      only after you switch that on.) For a new model, one team changes one service and tests it once.
+      The Agent SDK is a library for Python and TypeScript, so the PHP apps call the service over HTTP.
+    opt_b2q9z5d6: >
+      This framework shows all that you need, so it could work. The three copies are the problem. Soon
+      they are so different that no update fits all of them. With one copy and one owner, it would be a
+      good choice, too.
+  explanation_summary: >
+    What you can see and who looks after it count more than the name. Managed Agents would be possible,
+    too: you can read each session's full history of events, and PHP can call it. But it's in beta, so it
+    can still change.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/overview"
+      scope_constraint: standard

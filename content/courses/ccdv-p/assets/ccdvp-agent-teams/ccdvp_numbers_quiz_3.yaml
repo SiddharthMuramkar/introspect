@@ -1,0 +1,53 @@
+asset_id: ccdvp_numbers_quiz_3
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Quiz 3: The Wrong Balloon"
+check_id: chk_ccdvp_numbers_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_sdk_or_framework
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what the team can see today and what the framework could show it. Nothing says yet that the
+  framework is the cause.
+prompt_markdown: >-
+  A company sells balloon flights with an agent. The agent runs in a framework from another company.
+  Twice a week, a guest gets a ticket for the wrong flight. The team's log shows only the final answers.
+  The guide of the framework describes a second, longer log. It lists each prompt, each tool call and
+  each retry. The team wants to find the cause. What should it do first?
+options:
+  - option_id: opt_c7j4t9n2
+    label: "Build the agent again without a framework, so that the team can read each prompt"
+  - option_id: opt_r3m8w5x6
+    label: "Let a stronger model answer the guests, and count the wrong tickets again"
+  - option_id: opt_h9v2k6p4
+    label: "Put a second agent behind the first, so that it checks each ticket once more"
+  - option_id: opt_d5q7z3b8
+    label: "Switch the longer log on, and read a run in which a guest got a wrong ticket"
+server_only:
+  correct_option_ids:
+    - opt_d5q7z3b8
+  per_option_rationales:
+    opt_c7j4t9n2: >
+      That takes weeks, and the prompts can be read today. The same mistake can also come back in the new
+      version, because nobody knows its cause yet.
+    opt_r3m8w5x6: >
+      Perhaps there are fewer wrong tickets then. But if a tool shows the wrong flight, a stronger model
+      reads the same wrong line. The cause is still unknown.
+    opt_h9v2k6p4: >
+      It may catch some wrong tickets, and the team pays for it with every guest. It doesn't say why they
+      are wrong.
+    opt_d5q7z3b8: >
+      The framework can show all that the team needs. One run that went wrong shows what Claude was sent,
+      what the tool answered, and if something was tried twice.
+  explanation_summary: >
+    A framework is a problem when it hides the prompt, the tools and the retries. This one can show them,
+    so read them before you build anything new.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

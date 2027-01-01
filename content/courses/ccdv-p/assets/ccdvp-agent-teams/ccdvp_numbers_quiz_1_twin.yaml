@@ -1,0 +1,64 @@
+asset_id: ccdvp_numbers_quiz_1_twin
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Twin 1: Names for Forty Teas"
+check_id: chk_ccdvp_numbers_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_cost_per_finished_task
+twin_of_asset_id: ccdvp_numbers_quiz_1
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: a person picks one of five names, so one good try per tea is enough.
+  The docs call this pass@k, the opposite of pass^k. Ask how many good names a tea needs. The sums: one
+  good name costs $0.10 with the agent ($9.00 / 90) and $0.06 with fixed steps ($7.80 / 130).
+prompt_markdown: >-
+  A company needs names for 40 new teas. A program runs five times for each tea, and each run suggests
+  one name. A person takes the best of the five and throws the others away. A tea without any good name
+  can't be sold yet. All numbers are invented. Which design should the company choose?
+code_language: text
+code_snippet: |
+  40 teas, 5 runs each              Agent   Fixed steps
+  Good names (of 200)                  90           130
+  Teas with 5 good names                4            25
+  Teas with at least 1 good name       39            27
+  Cost of all runs                  $9.00         $7.80
+options:
+  - option_id: opt_k3v8t5m2
+    label: "The fixed steps: more teas got five good names"
+  - option_id: opt_x7c4r9h6
+    label: "The agent: more teas got at least one good name"
+  - option_id: opt_n6w2j8p3
+    label: "The agent: one good name costs less with it"
+  - option_id: opt_b9z5q4d7
+    label: "The fixed steps: more of their 200 names were good"
+server_only:
+  correct_option_ids:
+    - opt_x7c4r9h6
+  per_option_rationales:
+    opt_k3v8t5m2: >
+      They did, 25 to 4. But nobody needs five good names for one tea. Four of them go in the bin, and
+      13 other teas have no name at all.
+    opt_x7c4r9h6: >
+      One good name per tea is enough, because a person picks it. With the agent, 39 of 40 teas have
+      one. With the fixed steps, 13 teas have none.
+    opt_n6w2j8p3: >
+      It's the other way round: a good name costs $0.10 with the agent, and $0.06 with the fixed steps.
+      The reason for the agent is another line of the table.
+    opt_b9z5q4d7: >
+      That's true, 130 to 90. But most of them belong to the same 25 teas. The company needs one name
+      for each tea, not many for some.
+  explanation_summary: >
+    If one good try is enough, count the cases that work at least once. If each try reaches a customer,
+    count the cases that work every time.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

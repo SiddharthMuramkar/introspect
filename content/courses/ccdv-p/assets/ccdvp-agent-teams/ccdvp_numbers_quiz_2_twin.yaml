@@ -1,0 +1,66 @@
+asset_id: ccdvp_numbers_quiz_2_twin
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Twin 2: The Riding School Without Its Reviewer"
+check_id: chk_ccdvp_numbers_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_take_out_parts
+twin_of_asset_id: ccdvp_numbers_quiz_2
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/harness-design-long-running-apps"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: no job that used to work fails now, and groups are as good or as bad
+  as before. So the simpler design does as well. Ask what the reviewer changed for the groups.
+prompt_markdown: >-
+  At a riding school, an agent plans the lessons. A reviewer reads each plan before it goes out. The
+  school moves to a new model and tests the agent with and without the reviewer. Both designs get the
+  same 40 bookings, five times each. Each booking that is right in all five runs with the reviewer is
+  also right in all five without it. All numbers are invented. What should the school do next?
+code_language: text
+code_snippet: |
+  40 bookings, 5 runs each      With reviewer  Without
+  Right plans (of 200)                    181      186
+  Right plans for groups (of 25)           22       22
+  Cost of one right plan                $0.12    $0.07
+options:
+  - option_id: opt_g2n7x4k9
+    label: "Find out what the reviewer did for the groups, and test a fix for those"
+  - option_id: opt_t8c5m3w6
+    label: "Keep the reviewer for all plans: three of the group plans still go wrong"
+  - option_id: opt_z4h9r6q2
+    label: "Add more bookings to the test, and wait until one design gets all of them right"
+  - option_id: opt_v6p3d8j5
+    label: "Take the reviewer out for a few live bookings first, and then for all of them"
+server_only:
+  correct_option_ids:
+    - opt_v6p3d8j5
+  per_option_rationales:
+    opt_g2n7x4k9: >
+      It did nothing for them that you can see: 22 of 25 with it, and 22 of 25 without it. The cause of
+      those three mistakes is somewhere else.
+    opt_t8c5m3w6: >
+      They go wrong with the reviewer, too. So it costs $0.05 more for each right plan and doesn't help
+      with this problem.
+    opt_z4h9r6q2: >
+      That may never happen, and the school pays for the reviewer all that time. The question is whether
+      the simpler design does as well, and the test has answered it.
+    opt_v6p3d8j5: >
+      More plans are right, each one costs less, and nothing that used to work fails now. So the simpler
+      design wins. A small start, with the old design still running, keeps the way back open.
+  explanation_summary: >
+    Keep the simpler design unless it does worse. Here, no job got worse, so it can go live, with a few
+    bookings first.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/harness-design-long-running-apps"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+      scope_constraint: standard

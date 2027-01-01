@@ -1,0 +1,245 @@
+lesson_id: ccdvp-let-the-numbers-decide
+topic_id: ccdvp-agent-teams
+title: "Architecture selection at scale: cost and consistency per job, one change at a time, and a harness that you can see into"
+learner_title: "Let your numbers decide the next design"
+slug: ccdvp-let-the-numbers-decide
+display_order: 5
+is_lab: false
+learning_goal: >
+  Let a running system's own numbers decide its next design: find where it falls short, change one
+  part, and keep the simpler version unless it does worse.
+summary: >
+  Covers cost per finished task and success on every run for each kind of job, which number asks for
+  code, for an agent or for a better tool, taking helpers out after a move to a new model, and
+  choosing a harness that several teams can share.
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/harness-design-long-running-apps"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/unhobbling-agent-harnesses"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/common-workflow-patterns-for-ai-agents-and-when-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-overview"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_numbers_cost_check
+  - ccdvp_numbers_direction_lab
+  - ccdvp_numbers_take_out_walkthrough
+  - ccdvp_numbers_harness_check
+
+quiz_asset_ids:
+  - ccdvp_numbers_quiz_1
+  - ccdvp_numbers_quiz_2
+  - ccdvp_numbers_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_cost_per_finished_task
+    title: "Cost per finished task and success on every run, for each kind of job"
+    target_concept: >
+      Compare whole designs (fixed steps, one agent, a team) for each kind of job on its own. Use the
+      cost per finished task, because failed tries are billed too, and pass^k: how often all k runs of
+      a case work. An average over all jobs, or over single runs, hides the job where a design is weak
+      and the cases that work only sometimes.
+    exam_traps:
+      - "Choosing one design for every job from one average over all of them"
+      - "Calling a design reliable because most single runs work, without looking at the cases that work every time"
+      - "Taking the price of one kind of job as a reason for the other kind"
+    check_goal: >
+      Learner works out the cost of a finished job from a table and sees that neither design should
+      simply get both jobs: the agent costs three times as much for an exchange, and most of its claims
+      failed at least once.
+    asset_ids:
+      - ccdvp_numbers_cost_check
+    pinned_source_refs:
+      - "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+    learner:
+      title: "Measure cost and reliability per finished task"
+      explain: |
+        In Foundations, you compared two models by **cost per finished task**: all tries paid, divided by the jobs that worked. In a live system, compare whole designs that way: fixed steps in code, one agent, or a team.
+
+        One good average can hide two things:
+
+        - **The kind of job.** Some jobs are easy, others are hard. So count each kind on its own.
+        - **Luck.** The same case can work today and fail tomorrow. So run each case several times, and count the cases that work *every* time.
+
+        The docs call the second number **pass^k**: how often all *k* runs of a case work. With five runs, a case that worked four times doesn't count.
+      try_it: "Work out what one finished job costs, for exchanges and for claims. Then pick a conclusion and click Check answer."
+      opener: "Take the exchanges first and the claims second. Which design looks better for each job, and which line of the table tells you that?"
+      starters:
+        - "Why isn't one run per case enough?"
+        - "When is one good try out of five enough?"
+        - "How many times should I run each case?"
+
+  - beat_id: beat_2_numbers_to_direction
+    title: "From last month's numbers to one change, or none"
+    target_concept: >
+      Many failures for one reason ask for a better prompt or tool. Cases that fail for a new reason
+      each time ask for more freedom, so an agent takes more of them. The same path nearly every time
+      asks for code. If no number shows a problem, change nothing, even when somebody else builds
+      something bigger. Change one thing at a time and repair the most harmful problem first.
+    exam_traps:
+      - "Giving more work to an agent whose tool hides a fact it needs"
+      - "Copying another company's team of agents although your own numbers show no problem"
+      - "Writing more fixed steps for cases that fail for a new reason each time"
+    check_goal: >
+      Learner finds a fact that decides, then switches single facts until each of the other three
+      directions becomes the best one, and sees that another shop's design changes nothing.
+    asset_ids:
+      - ccdvp_numbers_direction_lab
+    pinned_source_refs:
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/harness-design-long-running-apps#iterating-on-the-harness"
+      - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#folding-subagents-into-the-main-agent-via-skills-and-tools"
+    learner:
+      title: "Match the numbers to a direction"
+      explain: |
+        Your code sets the path, or Claude does: **workflow versus agentic pattern**. The numbers of a running system show which way to go next. Cases that fail for a new reason each time ask for more freedom. The same path every time asks for code. One missing fact asks for neither, only for a better prompt or tool.
+
+        A shoe shop's returns desk sends simple returns through fixed steps, and an agent handles the rest. At the end of the month, the team decides what to change next. It changes one thing at a time, so that it can see what helped. Read last month's numbers, and look for a sentence that decides. All numbers here are invented.
+      try_it: "Click a sentence that decides. Then follow the tasks, one fact at a time."
+      opener: "Read last month's numbers slowly. Which of them would make you change something, and which are only interesting?"
+      starters:
+        - "When is an agent better than fixed steps?"
+        - "Why should I change only one thing at a time?"
+        - "Where do I get such numbers from?"
+
+  - beat_id: beat_3_take_out_parts
+    title: "Helpers that were built for an older model"
+    target_concept: >
+      Each part of a harness stands for something that a model couldn't do alone. After a move to a new
+      model, take out one part, run the same jobs several times on both designs, and look at the jobs
+      that used to work and now fail, not only at the average. A helper can stay for the few jobs that
+      still need it. The changed design then goes to a small share of the live work first, with the old
+      one still running.
+    exam_traps:
+      - "Keeping every helper for ever because it was useful with an older model"
+      - "Taking out several helpers at once, so that nobody can tell which one mattered"
+      - "Releasing the simpler design because its average is higher, although one kind of job now fails"
+    check_goal: >
+      Learner picks the helper whose work the run logs question, then keeps the simpler design and
+      brings the helper back only for the one kind of refund that now fails.
+    asset_ids:
+      - ccdvp_numbers_take_out_walkthrough
+    pinned_source_refs:
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/harness-design-long-running-apps#iterating-on-the-harness"
+      - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#folding-subagents-into-the-main-agent-via-skills-and-tools"
+    learner:
+      title: "Take out what is no longer needed"
+      explain: |
+        Many agents have helpers around them. A *router* sorts the jobs. A *planner* writes down the steps first. A *reviewer* reads the work before it goes out. Each helper often stands for something that an older model couldn't do well alone.
+
+        Then you move to a new model. Maybe it no longer needs the help, but you still pay for each helper on every job.
+
+        Don't guess. Take out one helper and leave everything else as it is. Run the same jobs several times on both designs. Then look beyond the average: which jobs used to work, and fail now?
+
+        If the simpler design does as well, keep it.
+      try_it: "The returns desk has just moved to a new model. Make two decisions, and read what happens after each one."
+      opener: "Before you take anything out, look at what each helper did in the test. Which one would you miss least, and how do you know?"
+      starters:
+        - "Why not take out all three helpers at once?"
+        - "How often should I test a helper again?"
+        - "Can a helper cost money and still be worth it?"
+
+  - beat_id: beat_4_sdk_or_framework
+    title: "Direct SDK control or a framework, for several teams"
+    target_concept: >
+      A harness for several teams has to show the exact final prompt, the tool descriptions and each
+      retry, so that somebody can find the cause of a wrong answer. A framework is fine if it shows
+      them. It also needs one owner and one copy, so that a new model means one tested update. The
+      Agent SDK is a library for Python and TypeScript, and it logs full requests only after you switch
+      that on. Managed Agents is hosted by Anthropic, reachable over an API, and in beta.
+    exam_traps:
+      - "Choosing the framework that starts fastest although its log shows only the answers"
+      - "Rejecting every framework, even one that shows the prompt, the tools and the retries"
+      - "Letting each team change its own copy of a shared harness"
+    check_goal: >
+      Learner compares four proposals for three teams and picks the one where the log shows everything
+      and one team looks after the only copy.
+    asset_ids:
+      - ccdvp_numbers_harness_check
+    pinned_source_refs:
+      - "anthropic-research/building-effective-agents#when-and-how-to-use-frameworks"
+      - "agent-sdk/overview#compare-the-agent-sdk-to-other-claude-tools"
+      - "agent-sdk/observability#control-sensitive-data-in-exports"
+    learner:
+      title: "Choose a harness for several teams"
+      explain: |
+        The program around Claude that runs the loop and the tools is the **agent harness**. In Foundations, you compared three: your own loop, the Agent SDK in your own process, and Managed Agents at Anthropic.
+
+        A **framework** is a library that builds the agent for you, and it may hide the prompt. Anthropic counts its Agent SDK as one. With less code to write, you start faster.
+
+        But test a harness before many agents depend on it. Run one job and open the log. Can you read the exact prompt that went to Claude, the tool descriptions, and each retry after an error? If not, you can't explain a wrong answer.
+
+        Below, three teams want to share one harness.
+      try_it: "Read the four proposals. Pick the one that fits all three teams, and click Check answer."
+      opener: "Imagine the next wrong answer. With each proposal, where would the team look, and what would it find there?"
+      starters:
+        - "What does a framework do for me?"
+        - "How can I see the exact prompt?"
+        - "Can a PHP app use the Agent SDK?"
+
+checked_facts:
+  - id: every_finished_job_and_every_run
+    wrong_belief: "The design with the lowest price per call or the highest average in one test run is the best one for every job."
+    fact: "Anthropic advises you to compare cost per completed task, because you pay for failed attempts too, and to look at pass^k, the probability that all k runs of a task succeed, when customers expect it to work every time, because an agent's behavior varies between runs."
+    sources:
+      - "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+    steps:
+      - beat_1_cost_per_finished_task
+  - id: one_part_at_a_time
+    wrong_belief: "A bigger design is better, and helpers that were useful with an older model should stay when a new model arrives."
+    fact: "Workflows fit well-defined tasks and agents fit tasks that need flexibility, more complexity is worth it only when it's needed, and because each part of a harness stands for something that the model can't do on its own, you can remove one part at a time after a model upgrade, run each task more than once, and look at which tasks changed and not only at the final score."
+    sources:
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/harness-design-long-running-apps#iterating-on-the-harness"
+      - "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop#folding-subagents-into-the-main-agent-via-skills-and-tools"
+    official_url: "https://www.anthropic.com/research/harness-design-long-running-apps#iterating-on-the-harness"
+    steps:
+      - beat_2_numbers_to_direction
+      - beat_3_take_out_parts
+  - id: a_framework_can_hide_the_prompt
+    wrong_belief: "A framework always saves work, and the Agent SDK shows every full request in its log from the start."
+    fact: "Frameworks make it easy to start but can hide the underlying prompts and responses and make errors harder to find, so Anthropic suggests starting with the API directly and understanding the code under any framework that you use, and the Agent SDK, a library for Python and TypeScript, exports full requests and responses only after you switch that on."
+    sources:
+      - "anthropic-research/building-effective-agents#when-and-how-to-use-frameworks"
+      - "agent-sdk/overview#compare-the-agent-sdk-to-other-claude-tools"
+      - "agent-sdk/observability#control-sensitive-data-in-exports"
+    official_url: "https://www.anthropic.com/research/building-effective-agents#when-and-how-to-use-frameworks"
+    steps:
+      - beat_4_sdk_or_framework

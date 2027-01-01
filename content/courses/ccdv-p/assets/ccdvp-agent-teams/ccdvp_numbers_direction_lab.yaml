@@ -1,0 +1,144 @@
+asset_id: ccdvp_numbers_direction_lab
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: what_if_lab
+title: Last month at the returns desk
+tutor_notes: 'The case gives the order: wrong refunds first, then stuck returns, then costs. So three questions give one best answer for each of the 16 combinations. Are many refunds wrong, nearly all for one reason? Then C. Do many returns get stuck, each for a new reason? Then A. Does the agent take the same steps nearly every time? Then B. Otherwise D. What another shop does never changes the answer. All numbers are invented. At the start three sentences decide together, and finding one is enough. Do NOT name a deciding sentence or the fact to switch in the current round. Some Learners think that a good answer always changes something. If so, ask which number would ask for it.'
+lab:
+  form: change_a_fact
+  first_task: B is the best answer now. Click a sentence that decides this.
+  sentences:
+  - id: order
+    text: 'A shoe shop changes one thing at a time: first wrong refunds, then stuck returns, then costs.'
+    reply: That's the order of the repairs. It doesn't say yet what last month's numbers show.
+  - id: refunds
+    text: 1 in 300 refunds by the agent is wrong, each time for another reason.
+    other: 1 in 12 refunds by the agent is wrong, nearly always because it can't see the purchase date.
+    decides: true
+    reply: Mistakes are rare, and there is no single gap to repair. If many refunds were wrong for one reason, that would come first.
+  - id: stuck
+    text: 1 in 200 returns gets stuck in the fixed steps.
+    other: 1 in 10 returns gets stuck in the fixed steps, each time for a new reason.
+    decides: true
+    reply: The fixed steps work for nearly everyone. If many returns got stuck, that would come before the costs.
+  - id: agent_steps
+    text: In 9 of 10 returns, the agent takes the same five steps.
+    other: The agent's steps are different from return to return.
+    decides: true
+    reply: The agent finds the same way again and again. Code can run a way that is known, for less.
+  - id: rival
+    text: Another shoe shop has the same design.
+    other: Another shoe shop now has a team of six agents for its returns.
+    reply: That's their shop. It says nothing about your returns.
+  answers:
+  - id: more_freedom
+    text: Let the agent take more of the returns
+    fits: Wrong refunds are rare, and many returns get stuck for new reasons.
+  - id: into_code
+    text: Put the agent's usual steps into code
+    fits: Wrong refunds are rare, few returns get stuck, and the agent takes the same steps nearly every time.
+  - id: repair
+    text: Keep the design and repair one tool
+    fits: Many refunds are wrong, nearly all for one reason.
+  - id: no_change
+    text: Change nothing
+    fits: Wrong refunds are rare, few returns get stuck, and the agent's steps really differ.
+  results:
+  - when:
+      refunds: start
+      stuck: start
+      agent_steps: start
+      rival: start
+    best: into_code
+    why: Code can run the five usual steps for less. The odd returns still go to the agent.
+  - when:
+      refunds: start
+      stuck: start
+      agent_steps: start
+      rival: other
+    best: into_code
+    why: Six agents in another shop don't change your numbers. Your agent still takes the same five steps.
+  - when:
+      refunds: start
+      stuck: start
+      agent_steps: other
+      rival: start
+    best: no_change
+    why: Few returns get stuck, mistakes are rare, and the agent needs its freedom. No number asks for a change.
+  - when:
+      refunds: start
+      stuck: start
+      agent_steps: other
+      rival: other
+    best: no_change
+    why: A team costs more and is harder to check. Your numbers show no problem that it would solve.
+  - when:
+      refunds: start
+      stuck: other
+      agent_steps: start
+    best: more_freedom
+    why: The fixed steps fail on cases that nobody foresaw. Let the agent take more of them. Its five usual steps can wait.
+  - when:
+      refunds: start
+      stuck: other
+      agent_steps: other
+    best: more_freedom
+    why: There is always a new reason, so more fixed steps won't catch up. The agent can look at each case.
+  - when:
+      refunds: other
+      stuck: start
+      agent_steps: start
+    best: repair
+    why: Show the agent the purchase date first. If you put its steps into code now, the gap goes into the code too.
+  - when:
+      refunds: other
+      stuck: start
+      agent_steps: other
+    best: repair
+    why: One missing date causes nearly all wrong refunds. Give the agent a tool that shows it, and measure again.
+  - when:
+      refunds: other
+      stuck: other
+    best: repair
+    why: More returns for this agent would mean more wrong refunds. Show it the purchase date first, then look at the stuck ones.
+  rounds:
+  - type: switch
+    task: Change one fact so that D becomes the best answer.
+    target: no_change
+    replies:
+      refunds: Now 1 in 12 refunds is wrong, nearly always because of one missing date. That needs a repair, so C becomes the best answer, not D.
+      stuck: Now 1 in 10 gets stuck, each time for a new reason. The agent can handle those, so A becomes the best answer, not D.
+      agent_steps: Now the agent really needs its freedom, few returns get stuck, and mistakes are rare. No number asks for a change, so D is the best answer.
+      rival: That's news about another shop. Your agent still takes the same five steps, so B stays the best answer.
+  - type: trick
+    task: Another shoe shop now has a team of six agents for its returns. Which answer is best now?
+    switches: rival
+    reply: A team costs more and is harder to check. Nothing in your numbers asks for one, so D stays the best answer.
+  - type: switch
+    task: Change one fact so that A becomes the best answer.
+    target: more_freedom
+    replies:
+      refunds: Now 1 in 12 refunds is wrong, nearly always because of one missing date. That needs a better tool, not more freedom. C becomes the best answer, not A.
+      stuck: The fixed steps fail for reasons that nobody could write down in advance. The agent should take more of these returns. A is the best answer.
+      agent_steps: Now the agent takes the same five steps again. B becomes the best answer, not A.
+      rival: Your numbers are the same as before. D stays the best answer.
+  - type: switch
+    task: Change one fact so that C becomes the best answer.
+    target: repair
+    replies:
+      refunds: Now 1 in 12 refunds is wrong, nearly always because of one missing date. Repair that before the agent gets more returns. C is the best answer.
+      stuck: Now few returns get stuck again, and nothing else is wrong. D becomes the best answer, not C.
+      agent_steps: The agent takes the same steps now, but stuck returns come before costs. A stays the best answer.
+      rival: That doesn't touch your returns. A stays the best answer.
+  free_task: Now switch any fact you like.
+task_statement_ids:
+- ccdvp-architecture-selection-at-scale
+source_refs:
+- ref_type: doc_slug
+  ref_value: anthropic-research/building-effective-agents
+  scope_constraint: standard
+- ref_type: doc_slug
+  ref_value: anthropic-research/harness-design-long-running-apps
+  scope_constraint: standard
+- ref_type: doc_slug
+  ref_value: anthropic-articles/common-workflow-patterns-for-ai-agents-and-when-to-use-them
+  scope_constraint: standard

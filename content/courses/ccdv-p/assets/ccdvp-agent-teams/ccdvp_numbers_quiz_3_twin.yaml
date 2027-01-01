@@ -1,0 +1,54 @@
+asset_id: ccdvp_numbers_quiz_3_twin
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Twin 3: The Wrong Car Wash"
+check_id: chk_ccdvp_numbers_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_sdk_or_framework
+twin_of_asset_id: ccdvp_numbers_quiz_3
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: this framework can't show its prompts or retries, and its makers don't
+  plan to change that. Ask how the team would find a cause that it can't see.
+prompt_markdown: >-
+  A company with 12 car washes sells its tickets with an agent. The agent runs in a framework from
+  another company. Twice a week, a driver gets a ticket for the wrong place. The log shows only the final
+  answers. The makers of the framework keep its prompts and its retries secret, and that won't change.
+  The team wants to find the cause. It also has 60 old cases for a test. What should it do?
+options:
+  - option_id: opt_x2k9v4m7
+    label: "Change several settings at once, and count the wrong tickets for a week"
+  - option_id: opt_p8t5c3r6
+    label: "Build the agent in a small harness of its own, and run the 60 cases on both"
+  - option_id: opt_j6w7h2q9
+    label: "Let a stronger model answer the drivers, and run the 60 cases once again"
+  - option_id: opt_n4b3z8d5
+    label: "Write down each wrong ticket, and send the list to the makers every month"
+server_only:
+  correct_option_ids:
+    - opt_p8t5c3r6
+  per_option_rationales:
+    opt_x2k9v4m7: >
+      Perhaps the number goes down, perhaps not. With several changes at once, the team can't tell which
+      one did it, and it still can't see what Claude gets.
+    opt_p8t5c3r6: >
+      With its own harness, the team can read each prompt, each tool call and each retry. The 60 cases
+      show if the new version is as good before drivers use it.
+    opt_j6w7h2q9: >
+      The score may change, but not the log. If the framework adds a wrong line to the prompt, the
+      stronger model reads it, too, and nobody sees it.
+    opt_n4b3z8d5: >
+      The makers can use such a list, but they won't show the prompts. So the team waits, and drivers go
+      on getting wrong tickets.
+  explanation_summary: >
+    You can't repair what you can't see. If a framework will never show the prompt, the tools and the
+    retries, a small harness of your own is worth the work, with a test before you switch.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

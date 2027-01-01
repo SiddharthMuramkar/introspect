@@ -1,0 +1,64 @@
+asset_id: ccdvp_numbers_quiz_2
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Quiz 2: The Kart Track Without Its Planner"
+check_id: chk_ccdvp_numbers_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_take_out_parts
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/harness-design-long-running-apps"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which line of the table got worse, and what the average says about it. The planner may have done
+  one useful thing for birthday parties. Nobody has looked yet.
+prompt_markdown: >-
+  At a kart track, an agent answers emails about bookings. A planner writes down the steps for it first.
+  The track moves to a new model and tests the agent with and without the planner. Both designs get the
+  same 40 emails, five times each. All numbers are invented. What should the track do next?
+code_language: text
+code_snippet: |
+  40 emails, 5 runs each        With planner   Without
+  Right answers (of 200)                 182       187
+  Right, birthday parties (of 25)         25        18
+  Cost of one right answer             $0.09     $0.06
+options:
+  - option_id: opt_q5t2h8x6
+    label: "Keep the planner for all emails: the new model needs it as the old one did"
+  - option_id: opt_f9k6n3c4
+    label: "Find out what the planner did for the parties, and test a fix for those"
+  - option_id: opt_w7r4p9v2
+    label: "Take the planner out for all emails: more are right, and each one costs less"
+  - option_id: opt_m3d8j5b7
+    label: "Take out the next helper as well, and then compare the two averages once more"
+server_only:
+  correct_option_ids:
+    - opt_f9k6n3c4
+  per_option_rationales:
+    opt_q5t2h8x6: >
+      The test says something else. Without the planner, the other 175 runs went better: 169 were right,
+      and not 157. Only the birthday parties need something from it.
+    opt_f9k6n3c4: >
+      The planner did something for birthday parties that nobody else does now. When you know what it is,
+      you can put only that back, for example as a line in the prompt, and run the same test again.
+    opt_w7r4p9v2: >
+      Both are true. But birthday parties fell from 25 right answers to 18. The track would send wrong
+      answers to families whose emails were always answered well before.
+    opt_m3d8j5b7: >
+      Then two things have changed at once. If parties still go wrong, or something new does, nobody can
+      tell which helper it was.
+  explanation_summary: >
+    A better average can hide a job that used to work and fails now. Look for such jobs, find out what
+    the helper did for them, and put back only that.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/harness-design-long-running-apps"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+      scope_constraint: standard
