@@ -19,7 +19,10 @@ tutor_notes: >
   right. The other app proves that the second model wasn't overloaded. So the cause is the kind of
   failure. Let the Learner ask what was different at 08:47. Don't say that the setting reacts to a
   refusal before they answer. Afterwards, name who can react to a 529: the app's own code, and
-  Claude Code's list inside Claude Code.
+  Claude Code's list inside Claude Code. If the Learner asks: for about one hour, the API can send
+  later requests of the conversation of 08:47 straight to the second model, so the log from 09:00 on
+  shows other conversations. And on Claude Opus 5.6, the setting never retries a refusal of the
+  categories `general_harms` and `reasoning_extraction`.
 prompt_markdown: >-
   Each request of an insurance chat has the setting `fallbacks` with `claude-opus-5-5` in it. This is
   the chat's log from one morning. From 9 to 10, another app of the company used `claude-opus-5-5`
@@ -35,7 +38,7 @@ options:
   - option_id: opt_k7m3x9vd
     label: "The second model was overloaded too, during the same hour"
   - option_id: opt_r2t8q4hn
-    label: "The setting reacts when Claude declines a request, not to a 529"
+    label: "The setting reacts to a refusal by a safety check, not to a 529"
   - option_id: opt_w5c9j6bz
     label: "The setting starts after several tries in a row, not after one 529"
   - option_id: opt_p4f7n2ys

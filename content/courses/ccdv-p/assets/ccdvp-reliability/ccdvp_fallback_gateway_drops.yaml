@@ -20,9 +20,10 @@ tutor_notes: >
   in an outage. The dropped cache mark gives no error and costs money every day on Claude's API. Just
   one of the 12 combinations makes all four parts work. Each row looks at its own part, even if
   another part fails. Without a gateway nothing is dropped, but each app has its own logins and bills.
-  Don't say what a dropped field does before the first run. Running more than one copy of the gateway
-  is general practice, not a rule from an official page. Claude Opus 5.6 has another ID form on
-  Bedrock, `global.anthropic.claude-opus-5-6`, at a different endpoint.
+  The gateway that passes on the fields it knows drops just `cache_control`, so the MCP connector works
+  on a normal day. Don't say what a dropped field does before the first run. Running more than one copy
+  of the gateway is general practice, not a rule from an official page. Claude Opus 5.6 has another ID
+  form on Bedrock, `global.anthropic.claude-opus-5-6`, at a different endpoint.
 lab:
   form: guess_and_run
   goal: "Requests go to Claude's API, and in an outage to Amazon Bedrock. Make all four parts work."
@@ -64,7 +65,7 @@ lab:
           text: "The cache marks arrive, and the fixed text is read from the cache."
         - when: { between: known_fields }
           right: false
-          text: "No error, but this gateway doesn't know `cache_control` and drops it. You pay the full input price each time."
+          text: "No error, but this gateway doesn't know one field, `cache_control`, and drops it. You pay the full input price each time."
         - when: { between: all_fields }
           right: true
           text: "The gateway passes the cache marks on, and the fixed text is read from the cache."
@@ -101,7 +102,7 @@ lab:
       why: "You would notice two of the problems in an outage. The third one costs money every day, and no error tells you."
     - when: { between: known_fields, model_id: bedrock_id, tools: connector }
       line: "2 of 4 parts work."
-      why: "A model answers on Bedrock, but without the shop's tools. And caching has stopped on Claude's API, which only `usage` shows."
+      why: "The ID is right, but the request still needs the MCP connector. And caching has stopped on Claude's API, which only `usage` shows."
     - when: { between: known_fields, model_id: same_id, tools: own_code }
       line: "2 of 4 parts work."
       why: "The tools are ready, but no model on Bedrock uses them. And caching has stopped on Claude's API, which only `usage` shows."
@@ -113,7 +114,7 @@ lab:
       why: "Nothing in the middle means that nothing gets lost. But each app must know both platforms, and this one sends Bedrock a request for Claude's API."
     - when: { between: nothing, model_id: bedrock_id, tools: connector }
       line: "2 of 4 parts work."
-      why: "A model answers on Bedrock, but without the shop's tools. And each app has to do this work again for itself."
+      why: "The ID is right, but the request still needs the MCP connector. And each app has to do this work again for itself."
     - when: { between: nothing, model_id: same_id, tools: own_code }
       line: "2 of 4 parts work."
       why: "The tools are ready, but no model on Bedrock uses them. And each app has to do this work again for itself."
@@ -128,8 +129,8 @@ lab:
       why: "A gateway passes the MCP connector's fields on, but it can't add a feature that the platform doesn't have."
     - when: { between: all_fields, model_id: same_id, tools: own_code }
       line: "3 of 4 parts work."
-      why: "Each platform has its own model IDs. The gateway or the app must change the ID before the request goes to Bedrock."
+      why: "The tools are ready, but no model uses them, because Bedrock has its own form of model IDs. The gateway or the app must change the ID."
     - when: { between: all_fields, model_id: bedrock_id, tools: own_code }
       line: "All 4 parts work."
-      why: "The gateway passes on what it doesn't know, so it can't break a feature in silence. The request to Bedrock has Bedrock's ID and needs no MCP connector."
+      why: "No header or field gets lost on the way to Claude's API, not even a new one. The request to Bedrock has Bedrock's ID and needs no MCP connector."
       note: "Both platforms now depend on the gateway. If it's down, nothing answers, so run more than one copy of it."

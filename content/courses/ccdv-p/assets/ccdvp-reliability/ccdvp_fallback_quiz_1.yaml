@@ -12,8 +12,9 @@ source_refs:
     ref_value: "platform/server-side-fallback"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact is the 529. The API's setting doesn't react to it, so the switch has to happen in
-  the app's code.
+  The deciding facts are the 529 and who sends the requests. The API's setting doesn't react to a 529,
+  and the app calls the API itself, so the switch has to happen in the app's code. Each other option
+  is right for another case: a refusal, a 429, or work in Claude Code.
 prompt_markdown: >-
   A language school has a homework app that uses one Claude model through Claude's API. On Monday,
   each request ended with a 529 for 20 minutes, and a few tries with growing waits didn't help. Other
@@ -24,9 +25,9 @@ options:
   - option_id: opt_m5q9r2zh
     label: "Let the app's code call a second model after the last try"
   - option_id: opt_v4k7b3np
-    label: "Ask Anthropic for a higher rate limit for the first model"
+    label: "Make each new try wait for the time in `retry-after`"
   - option_id: opt_g6y2f8ds
-    label: "Give each request more time before the app stops waiting"
+    label: "Add a second model to Claude Code's own list of fallbacks"
 server_only:
   correct_option_ids:
     - opt_m5q9r2zh
@@ -38,11 +39,11 @@ server_only:
       A 529 means that the model is overloaded, and the other models answered. The app sees the error,
       so its code can send the request to one of them.
     opt_v4k7b3np: >
-      A full rate limit gives a 429. This was a 529: the model was overloaded, and a higher limit for
-      the school doesn't change that.
+      That is the right wait after a full rate limit, a 429. Here the model was overloaded, and the
+      app had already tried again with growing waits.
     opt_g6y2f8ds: >
-      The requests didn't run out of time. They came back with an error, so a longer wait brings the
-      same error.
+      That list does react to an overload, but it works only inside Claude Code. The homework app calls
+      Claude's API itself.
   explanation_summary: >
     First read which failure you have. For an overload, the app's own code has to switch to another
     model. The API's `fallbacks` setting is for requests that a safety check declined.

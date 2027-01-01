@@ -28,8 +28,8 @@ differences:
   - id: ccdvp-diff-overload-fallback
     domain_id: ccdvp-d2
     exam_objective: ccdvp-reliability-engineering-for-claude-services
-    situation: "Switching models during an overload"
-    exam_guide_says: "Use a cross-model fallback."
+    situation: "Switching to another model"
+    exam_guide_says: "Design fallbacks that tell rate limits and refusals apart."
     today_says: "The API's fallbacks setting runs only after a refusal. For an overload, your own code must switch."
     lesson_id: ccdvp-pick-a-fallback
     lesson_title: "Send the call elsewhere and know that it works"

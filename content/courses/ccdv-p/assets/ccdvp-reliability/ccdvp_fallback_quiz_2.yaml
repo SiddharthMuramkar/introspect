@@ -15,22 +15,23 @@ source_refs:
     ref_value: "platform/claude-models-on-google-cloud-google-managed"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact is the 429 on Claude's API. All its regions and all keys of the company share the
-  limit, so just the other platform doesn't need the part that is full.
+  The deciding fact is the 429 on Claude's API. All its regions share the limit, and the bank wants one
+  model for all letters, so just the other platform doesn't need the part that is full.
 prompt_markdown: >-
-  A bank's app writes letters through Claude's API, with the region set to the US. At the end of the
-  month, many requests get a 429, because the bank's limit for input tokens is full. The letters may
-  be processed in any country. The bank also has a contract with Google Cloud, and the same request
-  was tested with Claude there. What gets the rest of today's letters out?
+  A bank's app writes letters through Claude's API, with the region set to the US. Today there are many
+  more letters than usual, and many requests get a 429, because the bank's limit for input tokens per
+  minute is full. The letters may be processed in any country, but the same model must write all of
+  them. The bank also has a contract with Google Cloud, and the request was tested with this model
+  there. What gets all of today's letters out?
 options:
   - option_id: opt_n4w8c2kt
     label: "Let the requests run in all regions of the same platform"
   - option_id: opt_h9r5x7bq
-    label: "Use a second API key of the bank for half of the letters"
+    label: "Use another Claude model on the same platform"
   - option_id: opt_q6m3j8vz
     label: "Send the rest of the requests to the second platform"
   - option_id: opt_x2g7t4pd
-    label: "Send failed requests again at once until they work"
+    label: "Offer a simpler service for now and tell people why"
 server_only:
   correct_option_ids:
     - opt_q6m3j8vz
@@ -39,19 +40,20 @@ server_only:
       All regions of Claude's API share the bank's rate limits. The limit is full, so it's full for
       each region.
     opt_h9r5x7bq: >
-      The limits belong to the whole organization, not to one key. Both keys use up the same limit.
+      Another model can have a limit of its own, but the bank wants the same model for all letters.
     opt_q6m3j8vz: >
       Google Cloud has limits of its own, so it doesn't share the part that is full. The contract is
       there, and the request was tested.
     opt_x2g7t4pd: >
-      More calls don't make room in a full limit. They just get more 429s.
+      That's honest when every other way is closed. But here the second platform is ready, and it can
+      write the letters today.
   explanation_summary: >
-    Ask what the fallback has in common with the place that failed. Regions and keys of Claude's API
-    share one limit. Another platform has its own, if you have a contract and your request works there.
+    Ask what the fallback has in common with the place that failed. All regions of Claude's API share
+    one limit. Another platform has its own, if you have a contract and your request works there.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/rate-limits#limits-by-model-and-tier"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "platform/rate-limits#about-rate-limits"
+      ref_value: "platform/claude-models-on-google-cloud-google-managed#rate-limits"
       scope_constraint: standard

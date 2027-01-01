@@ -20,8 +20,9 @@ tutor_notes: >
   the login and the model ID. Bedrock accepts a PDF as base64 inside the request, not as a link.
 prompt_markdown: >-
   A travel app sends this request to Claude's API. In an outage, it will call Claude on Amazon
-  Bedrock. The code for the other address, login and model ID is ready. Bedrock has no Files API and
-  no tools that run at Anthropic. Which two changes does the request need there?
+  Bedrock. The code for the other address, login and model ID is ready. Bedrock has no Files API,
+  no batches, no MCP connector and no tools that run at Anthropic. Which two changes does the request
+  need there?
 code_language: json
 code_snippet: |
   {

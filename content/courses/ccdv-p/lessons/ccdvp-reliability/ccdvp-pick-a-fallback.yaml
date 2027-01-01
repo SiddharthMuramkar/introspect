@@ -73,7 +73,9 @@ teaching_beats:
       back as usual. For those, the app's own code must call another model. Claude Code has a list of
       up to three models for an overload or a server error, but not for a rate limit. The `model`
       field of the reply names the model that answered. Log it, or a change in cost and quality stays
-      hidden.
+      hidden. The `fallbacks` setting is in beta and needs a beta header. Where a platform doesn't
+      have it, such as Amazon Bedrock, the SDK's client-side fallback retries a refusal from inside
+      the app.
     exam_traps:
       - "Expecting the API's `fallbacks` setting to help during an overload"
       - "Expecting Claude Code's list to help after a 429"
@@ -93,7 +95,7 @@ teaching_beats:
 
         Three things can start one:
 
-        - the API, if your request has the setting `fallbacks`, a list of other models
+        - the API, if your request has the setting `fallbacks`, for example a list of other models
         - your own code, which sends the request to another model
         - Claude Code, which has its own list of up to three models
 
@@ -127,7 +129,7 @@ teaching_beats:
     learner:
       title: "Ask what the two have in common"
       explain: |
-        Another model is not the only other place for a request. Big providers have computers in many **regions**, such as Europe or the US. And you can reach Claude on several platforms: Anthropic's own API, Amazon Bedrock, Google Cloud and others.
+        Big providers have computers in many **regions**, such as Europe or the US. A platform can have one address (endpoint) for a region, and another for all regions. You can also reach Claude on several platforms: Anthropic's own API, Amazon Bedrock, Google Cloud and others.
 
         - **Cross-region fallback**: the request runs in another part of the world.
         - **Cross-platform fallback**: the request goes to Claude through another provider.
@@ -170,12 +172,12 @@ teaching_beats:
         So look at your request before you choose, and write down what it uses:
 
         - batches
-        - uploaded files
+        - uploaded files (the Files API)
         - tools that run at Anthropic, such as web search
         - the MCP connector, with which Claude's API calls your MCP server itself
         - the setting `fallbacks`
 
-        Then open the official page about Claude on that platform. It tells you which features are missing there. For each one on your list, your plan needs a change. Find this out on a quiet day, not on the day of the outage.
+        Then open the official page about Claude on that platform. It tells you which features are missing there. If you use one of them, choose another platform or change the request. Find this out on a quiet day, not on the day of the outage.
       try_it: "Compare the travel app's request with what is missing. Tick two changes. Then click **Check answer**."
       opener: "Your second platform has the same Claude model. What in your request could still fail there?"
       starters:
@@ -187,15 +189,16 @@ teaching_beats:
     title: "Routing gateways: fields, model IDs and tools on the way to each platform"
     target_concept: >
       A gateway is one address in front of one or more platforms. It gives the company one place for
-      logins, rules and costs. It must pass on headers and fields that it doesn't know. If it drops
-      `cache_control`, no error appears: the input is billed without the cache. Each platform has its
-      own model IDs, so the ID must change on the way. Amazon Bedrock has no MCP connector, so there
-      the app's own code must call the MCP server. The gateway is now something that both platforms
-      share, so it needs more than one copy.
+      logins, rules and costs. On the way to Claude's API, it must pass on headers and fields that it
+      doesn't know. If it drops `cache_control`, no error appears: the input is billed without the
+      cache. Amazon Bedrock doesn't take every field of Claude's API, so the request needs another
+      form there. Bedrock has its own form of model IDs, while some other platforms use the same IDs
+      as Claude's API. Bedrock has no MCP connector, so there the app's own code must call the MCP
+      server. The gateway is now something that both platforms share, so it needs more than one copy.
     exam_traps:
       - "Trusting a gateway because no error appears"
       - "A gateway that passes on just the fields from a fixed list"
-      - "Sending the model ID of Claude's API to another platform"
+      - "Sending the model ID of Claude's API to Amazon Bedrock"
     check_goal: >
       Learner finds the setup in which all four parts work for a furniture shop. Don't say what a
       dropped field does, or what the gateway should do with unknown fields, before the first run.
@@ -207,14 +210,14 @@ teaching_beats:
     learner:
       title: "Watch what a gateway leaves out"
       explain: |
-        With several apps and two platforms, many companies put a **gateway** in the middle. It's one address that passes your requests on. The apps know just this address, and the gateway knows the platforms.
+        With several apps and two platforms, many companies put a **gateway** in the middle. It's one address that passes your requests on. The apps know only this address, and the gateway knows the platforms.
 
-        But a gateway is also a program that reads your request. Does everything in it arrive at the other end?
+        But a gateway is also a program that reads your request. Do all its headers and fields arrive at the other end?
 
-        A furniture shop uses Claude's API, with Amazon Bedrock as its fallback. Two things are different on Bedrock:
+        A furniture shop uses Claude's API, with Amazon Bedrock as its fallback. Two of the differences matter for this shop:
 
-        - Its model IDs look different, for example `anthropic.claude-opus-5-5`.
-        - There is no MCP connector.
+        - Bedrock has its own form of model IDs.
+        - It has no MCP connector.
 
         Not every problem gives an error. So also compare the token numbers in `usage` before and after you add a gateway.
       try_it: "Guess how many parts work, then click **Run**. Change the setup until all four parts work."

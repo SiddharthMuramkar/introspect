@@ -13,38 +13,41 @@ source_refs:
     ref_value: "platform/claude-models-on-google-cloud-google-managed"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact has changed: no limit is full, but one region is down. Other regions don't share
-  that failure, and the letters may go there. The second platform has no contract yet.
+  The deciding facts have changed: the whole address for the EU fails, the letters must stay in the
+  EU, and the second platform has no contract yet. So each other place is closed, and the bank gives
+  less and says so.
 prompt_markdown: >-
-  A bank's app writes letters with Claude on Google Cloud, at the address for one region. Today this
-  region is down for all models, and the other regions work. No limit is full. The letters may be
-  processed in any country. The bank talks with a second platform, but nothing is signed. What gets
-  today's letters out?
+  A bank's app writes letters with Claude on Google Cloud, at the address for the EU. Today all models
+  at this address fail, but other regions of the platform work. No limit is full. The letters must be
+  processed in the EU. The bank talks with a second platform, but nothing is signed. What should the
+  bank do today?
 options:
   - option_id: opt_e5k9v3rw
     label: "Send the rest of the requests to the second platform"
   - option_id: opt_t8c2n6jh
     label: "Let the requests run in all regions of the same platform"
   - option_id: opt_w7q4z9mf
-    label: "Use another Claude model at the address of the same region"
+    label: "Use another Claude model on the same platform"
   - option_id: opt_b3x6d8gy
-    label: "Send each failed request again at once until it works"
+    label: "Offer a simpler service for now and tell people why"
 server_only:
   correct_option_ids:
-    - opt_t8c2n6jh
+    - opt_b3x6d8gy
   per_option_rationales:
     opt_e5k9v3rw: >
       Without a contract, the bank must not send its letters there, and it has no login.
     opt_t8c2n6jh: >
-      The other regions don't need the part that failed, the letters may go there, and the contract
-      covers the platform.
+      The other regions work, but then the letters could be processed outside the EU. That isn't
+      allowed.
     opt_w7q4z9mf: >
-      The region is down for all models. Another model at the same address shares the failure.
+      All models at the address for the EU fail. Another model there shares the failure, and another
+      address is closed for these letters.
     opt_b3x6d8gy: >
-      The region is down, so each new try fails as well and adds more calls.
+      Every other place shares the failure or isn't allowed today. So the bank can, for example, send a
+      short standard letter and say when the full one follows.
   explanation_summary: >
-    Here the failed part is one region. An address for all regions sends the request to a place that
-    works, if the data may go there. Against a full limit on Claude's API, other regions don't help.
+    Ask three questions about each other place. Does it share what failed? May the data go there? Is
+    there a contract? If no place passes all three, give less and say so.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/claude-models-on-google-cloud-google-managed#global-multi-region-and-regional-endpoints"

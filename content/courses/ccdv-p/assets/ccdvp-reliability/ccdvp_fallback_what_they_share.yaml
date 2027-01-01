@@ -30,7 +30,7 @@ lab:
       text: "An insurance chat uses Claude on a cloud platform, at its address for Europe. No answers arrive. The team wants the smallest change that works and is allowed."
       reply: "That's the problem and the goal. It doesn't tell you what failed or what is allowed."
     - id: failed
-      text: "Just the model that the chat uses is overloaded."
+      text: "Only the model that the chat uses is overloaded."
       other: "No model at the address for Europe answers, but other regions work."
       decides: true
       reply: "The address for Europe works, and so do its other models. So another model is enough. If all models there failed, A would fail too."
@@ -49,7 +49,7 @@ lab:
   answers:
     - id: another_model
       text: "Use another model on the same platform"
-      fits: "Just one model is overloaded, and the others at this address answer."
+      fits: "Only one model is overloaded, and the others at this address answer."
     - id: any_region
       text: "Use the platform's address for all regions"
       fits: "The whole address for Europe fails, and the data may leave Europe."
@@ -68,7 +68,7 @@ lab:
       why: "Other regions don't need the part that failed, and the data may go there. The platform, the login and the contract stay the same."
     - when: { failed: other, data: other, contract: other }
       best: any_region
-      why: "The second platform would answer too, but it is the bigger change: another login, other model IDs and other terms. Another region of the same platform is enough."
+      why: "The second platform would answer too, but it is the bigger change: another login, other terms and maybe other features. Another region of the same platform is enough."
     - when: { failed: other, data: start, contract: other }
       best: second_platform
       why: "All models at the address for Europe fail, and the data must not leave Europe. The second platform runs there too, doesn't need the part that failed, and the contract is signed."
