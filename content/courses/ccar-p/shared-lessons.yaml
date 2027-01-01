@@ -3,7 +3,7 @@
 # `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
 schema_version: 1
 exam: ccar-p
-shared_lessons: []
+shared_lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -15,6 +15,30 @@ shared_lessons: []
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
+  - lesson_id: ccdvf-effort-and-limits
+    topic_id: ccarp-model-and-request
+    display_order: 1
+    skills:
+      - ccarp-prompting-technique-selection
+      - ccarp-reasoning-effort-and-context-lifecycle
+      - ccarp-model-tier-selection
+    sentences: []
+
+  - lesson_id: ccdvf-choose-a-model
+    topic_id: ccarp-model-and-request
+    display_order: 2
+    skills:
+      - ccarp-model-tier-selection
+    sentences: []
+
+  - lesson_id: ccdvf-place-cache-marks
+    topic_id: ccarp-model-and-request
+    display_order: 4
+    skills:
+      - ccarp-context-composition-and-token-economics
+      - ccarp-cost-and-latency-optimization
+      - ccarp-cache-breakpoints-and-reusable-packaging
+    sentences: []
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)

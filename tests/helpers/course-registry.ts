@@ -154,6 +154,12 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 3: ccarp-test-before-launch
 
   // BEGIN Topic 4: ccarp-model-and-request (#260)
+  // Position 3
+  //#fix-what-fails# 'ccarp-fix-what-fails',
+  // Position 5
+  //#cut-what-costs-most# 'ccarp-cut-what-costs-most',
+  // Position 6
+  //#keep-a-long-run-sharp# 'ccarp-keep-a-long-run-sharp',
   // END Topic 4: ccarp-model-and-request
 
   // BEGIN Topic 5: ccarp-connections (#261)
@@ -190,6 +196,9 @@ export const CCAR_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 3: ccarp-test-before-launch
 
   // BEGIN Topic 4: ccarp-model-and-request (#260)
+  'ccdvf-effort-and-limits',
+  'ccdvf-choose-a-model',
+  'ccdvf-place-cache-marks',
   // END Topic 4: ccarp-model-and-request
 
   // BEGIN Topic 5: ccarp-connections (#261)

@@ -326,7 +326,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccarp-test-before-launch`: *(none yet)*
 
-- `ccarp-model-and-request`: *(none yet)*
+- `ccarp-model-and-request`: `platform/thinking`, `platform/thinking-adaptive`, `platform/thinking-configuration`, `platform/thinking-context-and-caching`, `platform/thinking-troubleshooting`, `platform/thinking-comparing-effort-levels`, `platform/effort`, `platform/handling-stop-reasons`, `platform/glossary`, `platform/models-overview`, `platform/choosing-a-model`, `platform/reduce-latency`, `platform/develop-tests`, `platform/api-and-data-retention`, `platform/pricing`, `platform/optimizing-for-cost-and-intelligence`, `platform/claude-prompting-best-practices`, `anthropic-articles/effective-context-engineering`, `platform/prompting-claude-sonnet-5-6`, `platform/prompting-claude-opus-4-8`, `platform/prompting-claude-opus-5`, `platform/prompting-claude-fable-5-2`, `anthropic-articles/best-practices-for-prompt-engineering`, `platform/increase-consistency`, `platform/structured-outputs`, `platform/structured-outputs-troubleshooting`, `platform/define-tools`, `platform/thinking-pricing`, `platform/thinking-faq`, `platform/prompt-caching-overview`, `platform/tool-use-with-prompt-caching`, `platform/context-windows`, `platform/manage-tool-context`, `platform/token-counting`, `platform/usage-cost-analytics-api`, `platform/agent-skills-overview`, `platform/agent-skills-best-practices`, `platform/skills-guide`, `platform/effort-per-message`, `platform/context-editing`, `platform/memory-tool`, `platform/compaction`, `platform/compaction-on-demand`, `platform/compaction-background`
 
 - `ccarp-connections`: *(none yet)*
 

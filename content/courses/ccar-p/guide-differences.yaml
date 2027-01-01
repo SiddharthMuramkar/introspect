@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -13,6 +13,69 @@ differences: []
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
+  # ccdvf-effort-and-limits
+  - id: ccarp-diff-effort-all-output
+    domain_id: ccarp-d2
+    exam_objective: ccarp-reasoning-effort-and-context-lifecycle
+    situation: "Setting reasoning effort"
+    exam_guide_says: "Allocate reasoning effort."
+    today_says: "Effort affects every output token: text, tool calls and thinking. The default differs by model."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_2_effort_levels
+    step_number: 2
+    doc_title: "Effort"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+    doc_slug: platform/effort
+    checked_date: "2027-01-01"
+
+  # ccarp-fix-what-fails
+  #fix-what-fails# - id: ccarp-diff-thinking-always-on
+  #fix-what-fails#   domain_id: ccarp-d2
+  #fix-what-fails#   exam_objective: ccarp-prompting-technique-selection
+  #fix-what-fails#   situation: "Prompted reasoning or native thinking"
+  #fix-what-fails#   exam_guide_says: "Choose between the two."
+  #fix-what-fails#   today_says: "Opus 5.6, Sonnet 5.6 and Fable 5.2 can't switch thinking off. Pick an effort level."
+  #fix-what-fails#   lesson_id: ccarp-fix-what-fails
+  #fix-what-fails#   lesson_title: "Let the mistakes tell you what to add"
+  #fix-what-fails#   beat_id: beat_4_examples_or_thinking
+  #fix-what-fails#   step_number: 4
+  #fix-what-fails#   doc_title: "Thinking configuration"
+  #fix-what-fails#   doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+  #fix-what-fails#   doc_slug: platform/thinking-configuration
+  #fix-what-fails#   checked_date: "2027-01-01"
+
+  # ccarp-cut-what-costs-most
+  #cut-what-costs-most# - id: ccarp-diff-automatic-caching
+  #cut-what-costs-most#   domain_id: ccarp-d2
+  #cut-what-costs-most#   exam_objective: ccarp-cache-breakpoints-and-reusable-packaging
+  #cut-what-costs-most#   situation: "Placing cache breakpoints"
+  #cut-what-costs-most#   exam_guide_says: "Put stable content before changing content."
+  #cut-what-costs-most#   today_says: "Automatic caching marks the last block. If that block changes each time, mark the last stable block yourself."
+  #cut-what-costs-most#   lesson_id: ccarp-cut-what-costs-most
+  #cut-what-costs-most#   lesson_title: "Cut the part you pay for most"
+  #cut-what-costs-most#   beat_id: beat_3_fix_block_order
+  #cut-what-costs-most#   step_number: 3
+  #cut-what-costs-most#   doc_title: "Prompt caching"
+  #cut-what-costs-most#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  #cut-what-costs-most#   doc_slug: platform/prompt-caching-overview
+  #cut-what-costs-most#   checked_date: "2027-01-01"
+
+  # ccarp-keep-a-long-run-sharp
+  #keep-a-long-run-sharp# - id: ccarp-diff-compaction-first
+  #keep-a-long-run-sharp#   domain_id: ccarp-d2
+  #keep-a-long-run-sharp#   exam_objective: ccarp-reasoning-effort-and-context-lifecycle
+  #keep-a-long-run-sharp#   situation: "Shortening a long chat"
+  #keep-a-long-run-sharp#   exam_guide_says: "Context editing, memory tool, compaction."
+  #keep-a-long-run-sharp#   today_says: "Server-side compaction comes first for most long chats. Context editing (beta) gives finer control."
+  #keep-a-long-run-sharp#   lesson_id: ccarp-keep-a-long-run-sharp
+  #keep-a-long-run-sharp#   lesson_title: "Keep a long run fast and on track"
+  #keep-a-long-run-sharp#   beat_id: beat_2_what_fills_the_chat
+  #keep-a-long-run-sharp#   step_number: 2
+  #keep-a-long-run-sharp#   doc_title: "Context editing"
+  #keep-a-long-run-sharp#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+  #keep-a-long-run-sharp#   doc_slug: platform/context-editing
+  #keep-a-long-run-sharp#   checked_date: "2027-01-01"
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
