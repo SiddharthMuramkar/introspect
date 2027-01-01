@@ -6,11 +6,11 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # Position 1: ccarp-who-does-each-part
-  #who-does-each-part# - lessons/ccarp-who-does-what/ccarp-who-does-each-part.yaml
+  - lessons/ccarp-who-does-what/ccarp-who-does-each-part.yaml
   # Position 2: ccdvf-workflow-or-agent, in shared-lessons.yaml
   # Position 3: ccarp-one-skill-many-teams
   #one-skill-many-teams# - lessons/ccarp-who-does-what/ccarp-one-skill-many-teams.yaml
@@ -48,20 +48,20 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # ccarp-who-does-each-part
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_complaint_walkthrough.yaml
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_grade_lab.yaml
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_who_answers.yaml
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_halls_lab.yaml
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_quiz_1.yaml
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_quiz_1_twin.yaml
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_quiz_2.yaml
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_quiz_2_twin.yaml
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_quiz_3.yaml
-  #who-does-each-part# - assets/ccarp-who-does-what/ccarp_parts_quiz_3_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_complaint_walkthrough.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_grade_lab.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_who_answers.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_halls_lab.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_1.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_1_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_2.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_2_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_3.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_3_twin.yaml
   # ccarp-one-skill-many-teams
   #one-skill-many-teams# - assets/ccarp-who-does-what/ccarp_skill_where_it_lives.yaml
   #one-skill-many-teams# - assets/ccarp-who-does-what/ccarp_skill_hotel_lab.yaml

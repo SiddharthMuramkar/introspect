@@ -1,0 +1,59 @@
+asset_id: ccarp_parts_quiz_3_twin
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Twin 3: One hour at the ski school"
+check_id: chk_ccarp_parts_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_share_out_new_job
+twin_of_asset_id: ccarp_parts_quiz_3
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/measuring-agent-autonomy"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/trustworthy-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Same idea as the town office, but the Learner now shares out one hour. The option with ten from each
+  group tempts, because it sounds fair. Ask what a wrong proposal does to a guest.
+prompt_markdown: >-
+  Claude works for a ski school. Each morning, it writes 180 emails about the weather. It also names
+  four guests who should leave their course because they skied dangerously. Such a guest loses a week
+  that he has paid for. Ms. Egli has one hour for all this. How should she use it?
+options:
+  - option_id: opt_z4h8s3m9
+    label: "Look at all 184 items for a few seconds each, so that a person has seen them all"
+  - option_id: opt_u9w5j6r2
+    label: "Read the four proposals and their reasons, and let the weather emails go out"
+  - option_id: opt_e3c7v4k8
+    label: "Read two proposals and ten weather emails, so that both groups get a check"
+  - option_id: opt_a6q2x9t5
+    label: "Read the items that Claude marks as unsure, and let all the others go out"
+server_only:
+  correct_option_ids:
+    - opt_u9w5j6r2
+  per_option_rationales:
+    opt_z4h8s3m9: >
+      In a few seconds, she can't find out if a guest really skied dangerously. She has seen everything
+      and checked nothing.
+    opt_u9w5j6r2: >
+      A wrong weather email does little harm. A wrong proposal costs a guest a paid week. With about 15
+      minutes for each of the four, she can look at the reasons and say no.
+    opt_e3c7v4k8: >
+      It sounds fair, but two guests could lose their week and nobody has looked at their case. The ten
+      weather emails didn't need her.
+    opt_a6q2x9t5: >
+      How sure Claude is doesn't say how bad a mistake would be. A wrong proposal that it is sure about
+      would go out unread.
+  explanation_summary: >
+    A person's hour is limited, so spend it where a mistake hurts somebody. Seeing everything for a few
+    seconds isn't a check.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/measuring-agent-autonomy#looking-ahead"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/trustworthy-agents#designing-for-human-control"
+      scope_constraint: standard

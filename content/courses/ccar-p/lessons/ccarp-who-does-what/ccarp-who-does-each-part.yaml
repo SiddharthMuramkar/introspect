@@ -1,0 +1,230 @@
+lesson_id: ccarp-who-does-each-part
+topic_id: ccarp-who-does-what
+title: "Decide what Claude does and what a person keeps"
+learner_title: "Decide what Claude does and what a person keeps"
+slug: ccarp-who-does-each-part
+display_order: 1
+is_lab: false
+learning_goal: >
+  Share out a job part by part between Claude and people, and defend each choice by what a mistake
+  would do: can it be undone, who gets hurt and who answers for it.
+summary: >
+  Splits a job into parts that read and parts that decide, tests each part for reversibility and
+  stakes, finds the person who can answer for a result, and shares out a whole job without burying
+  that person in approvals.
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/trustworthy-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/measuring-agent-autonomy"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_parts_complaint_walkthrough
+  - ccarp_parts_grade_lab
+  - ccarp_parts_who_answers
+  - ccarp_parts_halls_lab
+
+quiz_asset_ids:
+  - ccarp_parts_quiz_1
+  - ccarp_parts_quiz_2
+  - ccarp_parts_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_split_the_job
+    title: "Delegation, part by part"
+    target_concept: >
+      Delegation is decided for each part of a job, not for the job as a whole. A part can be
+      delegated to Claude, retained by a person or handled collaboratively. A part that mixes
+      reading with deciding has to be split first.
+    exam_traps:
+      - "Giving a whole process to Claude, or keeping all of it, because of one risky part"
+      - "Splitting by volume or length, so that each half still holds a decision"
+      - "Missing the decision inside a part that sounds like writing or filing"
+    check_goal: >
+      Learner splits "handle the complaint" where reading ends and deciding begins, gives Claude the
+      reading part, and finds the promise of an exam date that nobody decided on.
+    asset_ids:
+      - ccarp_parts_complaint_walkthrough
+    pinned_source_refs:
+      - "anthropic-legal/aup#ai-recommendations"
+      - "anthropic-legal/aup#requirements"
+      - "anthropic-legal/aup#high-risk-ai-recommendations"
+    learner:
+      title: "Split the job before you share it out"
+      explain: |
+        A company asks, "Can Claude do this job?" That question is too big. Most jobs have parts that suit Claude and parts that should stay with a person.
+
+        So list the parts first. Then decide for each one who does it. This is **delegation**. You have three choices:
+
+        - **Claude does it alone** (the exam says *delegated*).
+        - **Claude prepares, and a person decides** (*handled collaboratively*).
+        - **A person does it** (*retained*).
+
+        Look twice at each part, because one part can hide two. "Check the invoice" sounds like one step. But somebody reads the invoice, and then somebody agrees to pay it. You may want a different choice for each.
+      try_it: "Make the three decisions for the school below. After each one, read what a mistake does to the student."
+      opener: "Before you choose, tell me in your own words what somebody has to do when a complaint comes in. How many different things is that?"
+      starters:
+        - "How small should one part be?"
+        - "Who should write the list of parts?"
+        - "Does every job need a person somewhere?"
+
+  - beat_id: beat_2_two_questions
+    title: "Reversibility and stakes"
+    target_concept: >
+      Reversibility and stakes are two separate tests. Either one alone brings a person back. A part
+      that needs a person in the room stays with a person. Claude's own confidence is no test at all.
+    exam_traps:
+      - "Calling a decision safe for Claude alone because it can be corrected later"
+      - "Taking a high confidence score or a high average accuracy as the reason for the split"
+      - "Keeping a part with a person although a mistake is small and easy to undo"
+    check_goal: >
+      Learner moves the best answer from a person to Claude with a person's decision, to Claude alone
+      and back, one fact at a time, and sees that a score of 97% changes nothing.
+    asset_ids:
+      - ccarp_parts_grade_lab
+    pinned_source_refs:
+      - "platform/claude-prompting-best-practices#balancing-autonomy-and-safety"
+      - "anthropic-legal/aup#high-risk-ai-recommendations"
+      - "anthropic-legal/aup#requirements"
+    learner:
+      title: "Ask two questions about a mistake"
+      explain: |
+        How do you choose? For each part, imagine that it goes wrong. Then ask two questions.
+
+        **Can it be undone?** By whom, and what does that cost? The exam calls this **reversibility**. You can throw away a bad draft. You can't call back an email.
+
+        **How bad is it, and for whom?** These are the **stakes**: what somebody can lose.
+
+        Ask both, because the two answers can be different. A bank blocks a card by mistake. One click opens it again, so the mistake can be undone. But the owner was standing at a hotel desk at midnight and couldn't pay for the room.
+
+        Below, one case changes, one fact at a time.
+      try_it: "Click the sentence that decides. Then change one fact in each round."
+      opener: "Read the case first. Suppose that the school gets her new grade wrong. What happens to this student?"
+      starters:
+        - "What if undoing a mistake is possible, but expensive?"
+        - "What if a mistake hurts many people, but only a little?"
+        - "Can the choice change after a few good months?"
+
+  - beat_id: beat_3_name_the_person
+    title: "Accountability"
+    target_concept: >
+      Somebody is accountable for a result only if they know the subject, can change the result and
+      see it before it goes out. A quick click, a log or a notice that AI was used doesn't do that job.
+    exam_traps:
+      - "Counting a person who clicks yes without reading as a review"
+      - "Taking a log for accountability, although it is read after the result has gone out"
+      - "Taking the notice that AI was used for a review, although it is a separate duty"
+    check_goal: >
+      Learner compares four ways to check grades and picks the one where a person knows the subject,
+      sees the reasons in time and has changed results.
+    asset_ids:
+      - ccarp_parts_who_answers
+    pinned_source_refs:
+      - "anthropic-legal/aup#ai-recommendations"
+      - "anthropic-legal/aup#requirements"
+      - "anthropic-legal/aup#high-risk-ai-recommendations"
+    learner:
+      title: "Name the person who answers for it"
+      explain: |
+        A wrong grade goes out, and the student calls. Who can explain this grade to her? And who can change it?
+
+        If nobody can, then nobody answers for it. **Accountability** means that a named person can explain the result, can change it, and answers for it.
+
+        A plan can have a person in it and still fail here. So look closely at that person. What do they know about the subject? What do they see, and when? Could they say no?
+
+        Ask this before the first letter goes out. When the first student calls, it's too late to look for somebody.
+      try_it: "Read how the four schools work. Pick the one where somebody answers for the grade, and click Check answer."
+      opener: "Take the four schools one at a time. A student calls about her grade. Who talks to her, and what can that person do?"
+      starters:
+        - "Can a whole team answer for a result?"
+        - "What should a person see before they say yes?"
+        - "Do I have to tell people that AI was used?"
+
+  - beat_id: beat_4_share_out_new_job
+    title: "A whole job, and one person's week"
+    target_concept: >
+      A person's attention is limited. Checks on parts where a mistake is small and easy to undo take
+      time away from the parts that need a real review, and a signature without reading is no better
+      than Claude alone. A good split holds on reversibility, stakes and accountability at once.
+    exam_traps:
+      - "Having a person approve everything to be safe"
+      - "Judging each part alone and never adding up the work of the person who reviews"
+      - "Giving Claude alone a part that says no to people, because it is fast"
+    check_goal: >
+      Learner finds a split with no serious harm, an answer within 3 days and a person who can explain
+      each no.
+    asset_ids:
+      - ccarp_parts_halls_lab
+    pinned_source_refs:
+      - "anthropic-research/measuring-agent-autonomy#looking-ahead"
+      - "anthropic-research/trustworthy-agents#designing-for-human-control"
+      - "platform/managed-agents-secure-deployment#approve-risky-actions"
+    learner:
+      title: "Share out a whole new job"
+      explain: |
+        Now share out a whole job. A sports center has three halls, and 60 clubs want to use them. Today, Ms. Ortiz does four parts:
+
+        - **Sort the requests** by sport, group size and day.
+        - **Make the weekly plan:** who gets a hall, and who doesn't.
+        - **Take a hall away** from a club that rarely uses it.
+        - **Send reminders** the day before.
+
+        She works five days a week. Each part that stays with her takes some of that time, even if Claude prepares it and she only decides.
+
+        So ask about each part: can a mistake be undone, how bad is it, and who can explain it? Then look at her week as a whole.
+      try_it: "Pick your guess and click Run. Then change one part at a time, until each row has a check mark."
+      opener: "Today, a person does all four parts. Take them one at a time: what happens if this one goes wrong?"
+      starters:
+        - "How do I notice that somebody has stopped reading?"
+        - "When can I give Claude one more part?"
+        - "Who should tell a club that the answer is no?"
+
+checked_facts:
+  - id: preparing_is_not_deciding
+    wrong_belief: "If a job holds a big decision, Claude can't help with any part of it, or a person who clicks yes at the end is enough."
+    fact: "Anthropic's Usage Policy leaves internal drafts, research and summaries out of its high-risk requirements, but the grade of an exam that decides on a certificate (multiple-choice tests aside) needs a meaningful review before it is used, by a qualified person who may change it and stays responsible, and the student must be told that AI was used."
+    sources:
+      - "anthropic-legal/aup#ai-recommendations"
+      - "anthropic-legal/aup#requirements"
+      - "anthropic-legal/aup#high-risk-ai-recommendations"
+    official_url: "https://www.anthropic.com/legal/aup"
+    steps:
+      - beat_1_split_the_job
+      - beat_3_name_the_person
+  - id: undoing_and_harm_are_two_tests
+    wrong_belief: "A decision that can be corrected later is safe for Claude alone."
+    fact: "Whether a mistake can be undone and how much harm it does are two separate tests, because Anthropic's prompting guide has a sample prompt that makes Claude ask before actions that are hard to reverse, while its Usage Policy requires a qualified reviewer where a decision can hurt a person badly, such as on credit, housing or a certificate, and makes no exception for decisions that can be corrected later."
+    sources:
+      - "platform/claude-prompting-best-practices#balancing-autonomy-and-safety"
+      - "anthropic-legal/aup#high-risk-ai-recommendations"
+      - "anthropic-legal/aup#requirements"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#balancing-autonomy-and-safety"
+    steps:
+      - beat_2_two_questions
+  - id: approving_everything_is_not_safer
+    wrong_belief: "The safest plan is one where a person approves each action."
+    fact: "Anthropic's research on agents says that a duty to approve every action creates friction without necessarily making anything safer and that users sometimes tune out repeated prompts, and its Managed Agents guide says that a program which allows every call without showing it to a person is the same as `always_allow`, the setting that asks nobody."
+    sources:
+      - "anthropic-research/measuring-agent-autonomy#looking-ahead"
+      - "anthropic-research/trustworthy-agents#designing-for-human-control"
+      - "platform/managed-agents-secure-deployment#approve-risky-actions"
+    official_url: "https://www.anthropic.com/research/measuring-agent-autonomy"
+    steps:
+      - beat_4_share_out_new_job

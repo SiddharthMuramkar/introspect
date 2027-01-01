@@ -1,0 +1,52 @@
+asset_id: ccarp_parts_quiz_1
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Quiz 1: The lost library books"
+check_id: chk_ccarp_parts_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_split_the_job
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+tutor_notes: >
+  The Learner looks for a part that prepares and decides at the same time. The option about borrowing
+  tempts, because it is a big decision. But it is one decision and nothing else. Ask who decided on
+  the sum in the letter.
+prompt_markdown: >-
+  A library wants help from Claude with lost books. Readers write why a book is gone, and the library
+  doesn't always ask for the full price. Here is the first list of parts. Before anybody decides who
+  does what, one part has to be split. Which one?
+options:
+  - option_id: opt_k3v8n5r2
+    label: "Translate the reader's email, and mark the sentences about the lost book"
+  - option_id: opt_d7q4x9m6
+    label: "Write a friendly letter to the reader, and say how much he has to pay"
+  - option_id: opt_s2h6b8w3
+    label: "Decide if the reader can borrow books before this case is closed"
+  - option_id: opt_j9c5t4z7
+    label: "Look up when the book went out, and put the date into the reader's file"
+server_only:
+  correct_option_ids:
+    - opt_d7q4x9m6
+  per_option_rationales:
+    opt_k3v8n5r2: >
+      Translating and marking both prepare the case. If Claude misses a sentence, the email is still
+      there, and the reader has lost nothing yet.
+    opt_d7q4x9m6: >
+      This part writes, and it also decides. Somebody has to choose the sum, and the library doesn't
+      always ask for the full price. Once the sum is its own part, you can choose who decides on it.
+    opt_s2h6b8w3: >
+      This is a decision, and maybe a person should make it. But it is one decision and nothing else, so
+      there is nothing to split.
+    opt_j9c5t4z7: >
+      Looking up a date and writing it down decides nothing. A wrong date can be corrected in the file.
+  explanation_summary: >
+    Split a part when it prepares something and also decides something. A letter often hides such a
+    decision: a sum, a date or a promise. Then choose for each half who does it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-legal/aup#ai-recommendations"
+      scope_constraint: standard

@@ -1,0 +1,57 @@
+asset_id: ccarp_parts_who_answers
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Quick check: Four schools, four ways to check a grade"
+check_id: chk_ccarp_parts_who_answers
+check_kind: single_choice
+covers_beat_id: beat_3_name_the_person
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+tutor_notes: >
+  Before the Learner answers, ask three things about each school: does this person know the subject,
+  what do they see, and could they say no? Don't name the school. The notice in the third school is a
+  real duty under the Usage Policy, but it doesn't replace the review. If asked: the policy has an
+  exception for some decisions that are wholly favorable to the person, such as paying an insurance
+  claim. A partial approval doesn't count as favorable.
+prompt_markdown: >-
+  In four language schools, Claude proposes the grades for a written final exam, and the letters go out
+  at five o'clock. Each school checks the grades in its own way. A student calls one of them: "Why did I
+  get a 4?" In which school does somebody answer for her grade?
+options:
+  - option_id: opt_w4k8r2n6
+    label: "A clerk in the front office looks at each letter and clicks yes, about 200 times a day"
+  - option_id: opt_c9t3m7x5
+    label: "A log keeps each grade, the time and Claude's reasons, and the whole staff can open it"
+  - option_id: opt_h6v2b9q4
+    label: "The course teacher gets each grade with Claude's reasons, and she sent six back last week"
+  - option_id: opt_z3p7d5j8
+    label: "A line in each letter says that AI helped with the grade, and it gives a phone number to call"
+server_only:
+  correct_option_ids:
+    - opt_h6v2b9q4
+  per_option_rationales:
+    opt_w4k8r2n6: >
+      There is a person, but a clerk doesn't know if the grade is right. And with 200 letters a day,
+      there is no time to find out. The click shows that somebody was there, not that somebody checked.
+    opt_c9t3m7x5: >
+      A log shows afterwards what happened. That's useful, but no person has to look at it before five
+      o'clock. The whole staff can open it, so nobody in particular has to.
+    opt_h6v2b9q4: >
+      She teaches the course, so she can judge the grade. She gets the reasons, so she can explain it.
+      And six grades went back last week, so she really can say no before a letter goes out.
+    opt_z3p7d5j8: >
+      It's right to tell the student. But the line doesn't check anything. Whoever answers the phone sees
+      this grade for the first time.
+  explanation_summary: >
+    Look for a person who knows the subject, can change the result and sees it before it goes out.
+    Anthropic's Usage Policy asks for the same when a written exam decides on a certificate: a qualified
+    person reviews the grade and may change it. The policy also says that the student must be told that
+    AI was used. So the line in the letter is a duty, but it isn't enough.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-legal/aup"
+      scope_constraint: standard

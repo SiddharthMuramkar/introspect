@@ -1,0 +1,55 @@
+asset_id: ccarp_parts_quiz_2_twin
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Twin 2: The museum shop"
+check_id: chk_ccarp_parts_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_two_questions
+twin_of_asset_id: ccarp_parts_quiz_2
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  One fact is different from the nurse question: here a mistake does hardly any harm. So the answer that
+  was wrong there is right here. If the Learner picks a person for safety, ask what that person would
+  prevent.
+prompt_markdown: >-
+  A museum shop sells postcards. Each morning, somebody decides which shelves get new cards first. The
+  staff can correct the list at noon. If the list is wrong, one shelf is half empty for a few hours.
+  Claude made a list for each of the last 100 days, and 97 of them had no mistake. Which plan has a
+  good reason?
+options:
+  - option_id: opt_c7k2v9x4
+    label: "Claude prepares the list, and the manager decides, because three lists were wrong"
+  - option_id: opt_m3d8q5j6
+    label: "Claude decides alone, because it says that it is very sure of the list for today"
+  - option_id: opt_t9b4r7n2
+    label: "Claude decides alone, because the staff can correct a wrong list at noon"
+  - option_id: opt_w5p6h3z8
+    label: "The manager decides alone, because the list tells people what to do"
+server_only:
+  correct_option_ids:
+    - opt_t9b4r7n2
+  per_option_rationales:
+    opt_c7k2v9x4: >
+      Three wrong lists cost the shop three half-empty shelves. The manager would spend 100 mornings to
+      prevent that. Look at what a mistake does, not only at how often it happens.
+    opt_m3d8q5j6: >
+      Claude may do this alone, but not for this reason. Claude can be very sure and wrong. The plan is
+      fine because a wrong list does so little.
+    opt_t9b4r7n2: >
+      A mistake can be undone at noon, and until then one shelf is half empty. Both questions have a
+      harmless answer, so Claude can do this part alone.
+    opt_w5p6h3z8: >
+      The list does tell people what to do. But the worst result is a shelf with too few postcards, and
+      the staff can correct that themselves.
+  explanation_summary: >
+    "We can correct it later" is a good reason only if nobody is hurt before then. A late injection hurts
+    a patient. An empty shelf doesn't.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/claude-prompting-best-practices#balancing-autonomy-and-safety"
+      scope_constraint: standard

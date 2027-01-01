@@ -1,0 +1,127 @@
+asset_id: ccarp_parts_complaint_walkthrough
+lesson_id: ccarp-who-does-each-part
+widget_kind: scenario_walkthrough
+title: "Walkthrough: A complaint about a grade"
+subtitle: "Three decisions for a language school, and what a mistake does to one student."
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions. 1: cut "handle the complaint" where reading ends and deciding begins, not by
+  length. 2: Claude can sum up alone, because a gap in a summary is found before it hurts anybody.
+  3: the letter hides a second decision, the promise of an exam date. Claude Academy's lesson
+  "Project planning and Delegation" works the same way: list the major tasks, then look at each one.
+  The Usage Policy leaves internal summaries out of its high-risk requirements, but a recommended
+  grade for an exam that decides on a certificate needs a qualified reviewer. Let the Learner choose
+  before you explain any of this.
+stages:
+  - stage_id: stage_cut_the_part
+    beat_id: beat_1_split_the_job
+    title: "Decision 1: What happens to the big part?"
+    prompt_markdown: >
+      A language school gives certificates, and some universities ask for them. Each month, 80 students
+      write that their grade is wrong. The school wants help from Claude. Its plan has three parts:
+      file the email, handle the complaint, write the letter. What should the school do with "handle
+      the complaint"?
+    choices:
+      - choice_id: keep_it_whole
+        label: "Keep it whole: Claude does it, and a teacher checks 10 of the 80 afterwards"
+        consequence_markdown: >
+          Lena complains. The school's scanner lost a page of her exam, and Claude doesn't know that. It
+          writes, "Your grade is correct." Her case isn't one of the ten. She loses her place at a
+          university.
+        tradeoff_note: "Nobody noticed that this part held a decision about Lena."
+        risk_level: high
+        next_stage_id: stage_which_half
+      - choice_id: cut_by_length
+        label: "Cut it by length: Claude gets the short complaints, a teacher the long ones"
+        consequence_markdown: >
+          Lena's complaint has two lines, so it goes to Claude. The school's scanner lost a page of her
+          exam, and Claude doesn't know that. It says no, and she loses her place at a university.
+        tradeoff_note: "A short email can ask for a big decision. Both halves still mix reading and deciding."
+        risk_level: high
+        next_stage_id: stage_which_half
+      - choice_id: cut_by_work
+        label: "Cut it by kind of work: first sum up the complaint, then decide on the grade"
+        consequence_markdown: >
+          Now the school can ask twice: what does a wrong summary do to Lena, and what does a wrong
+          decision do to her? Before the cut, one plan had to fit both.
+        tradeoff_note: "The cut goes where reading ends and deciding begins."
+        risk_level: low
+        next_stage_id: stage_which_half
+
+  - stage_id: stage_which_half
+    beat_id: beat_1_split_the_job
+    title: "Decision 2: What can Claude do alone?"
+    prompt_markdown: >
+      Suppose the school has cut the part in two: sum up the complaint, then decide on the grade. Lena
+      writes that her last answer isn't in her result. She is right, because the scanner lost a page. But
+      nobody knows that yet. What do you give to Claude alone?
+    choices:
+      - choice_id: summary_only
+        label: "The summary"
+        consequence_markdown: >
+          Claude sums up, "She wants a better grade." It forgets the last answer. The teacher who decides
+          has the email next to the summary, sees the gap and finds the lost page. The mistake cost five
+          minutes, and Lena gets a new grade.
+        tradeoff_note: "A mistake in a summary can be found before it hurts anybody."
+        risk_level: low
+        next_stage_id: stage_second_decision
+      - choice_id: both_halves
+        label: "The summary and the decision"
+        consequence_markdown: >
+          Claude sums up, "She wants a better grade," and keeps the old one. No person looks at it. In
+          May, the school finds the lost page and corrects the grade. But her place at the university went
+          to somebody else in April.
+        tradeoff_note: "The school could correct the grade. It couldn't give her the year back."
+        risk_level: high
+        next_stage_id: stage_second_decision
+      - choice_id: neither_half
+        label: "Nothing"
+        consequence_markdown: >
+          A teacher reads all 80 emails from the first word to the last. That takes a full week. The
+          teacher finds the lost page, but Lena's new grade comes four days after the university's last
+          day.
+        tradeoff_note: "Keeping everything has a price, too: other people wait."
+        risk_level: medium
+        next_stage_id: stage_second_decision
+
+  - stage_id: stage_second_decision
+    beat_id: beat_1_split_the_job
+    title: "Decision 3: Where is the other hidden decision?"
+    prompt_markdown: >
+      In the new plan, a teacher decides on each grade. Claude does the other three parts alone. Here is
+      its work for Tom, who keeps his old grade. **File:** "Tom Berg, complaint of May 3." **Summary:**
+      "He says that question 9 was unclear." **Letter:** "Your grade stays the same. You can take the
+      exam again on June 12." Which part hides one more decision?
+    choices:
+      - choice_id: filing
+        label: "Filing the email"
+        consequence_markdown: >
+          A wrong date in the file is corrected in a minute, and Tom never hears about it. But the letter
+          goes out as it is. On June 12, Tom stands in front of a full room, because nobody had planned a
+          seat for him.
+        tradeoff_note: "Filing promises nothing to anybody."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: writing_the_letter
+        label: "Writing the letter"
+        consequence_markdown: >
+          The teacher decided on the grade. Nobody decided on June 12, and the exam on that day is full.
+          The school cuts here, too: somebody picks a date, and then Claude writes the letter. Tom gets a
+          seat on June 19.
+        tradeoff_note: "A promise is a decision, even in the last line of a letter."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: summing_up
+        label: "Summing up the complaint"
+        consequence_markdown: >
+          The summary says what Tom wrote, and the teacher can compare it with his email. But the letter
+          goes out as it is. On June 12, Tom stands in front of a full room, because nobody had planned a
+          seat for him.
+        tradeoff_note: "A summary repeats what Tom said. It doesn't give him anything or take anything away."
+        risk_level: medium
+        next_stage_id: null
