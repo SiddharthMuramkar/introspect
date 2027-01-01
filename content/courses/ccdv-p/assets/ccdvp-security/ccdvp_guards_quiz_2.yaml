@@ -46,5 +46,5 @@ server_only:
       ref_value: "agent-sdk/secure-deployment#containers"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "agent-sdk/secure-deployment#least-privilege"
+      ref_value: "agent-sdk/secure-deployment#security-boundaries"
       scope_constraint: standard

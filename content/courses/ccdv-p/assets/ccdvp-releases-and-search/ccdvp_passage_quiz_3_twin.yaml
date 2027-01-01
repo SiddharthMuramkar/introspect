@@ -62,5 +62,5 @@ server_only:
     rule would just give an honest "not found".
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "platform/reduce-hallucinations#advanced-techniques"
+      ref_value: "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
       scope_constraint: standard
