@@ -25,7 +25,8 @@ tutor_notes: >
   bank keeps its Skills as files on its own server, so it doesn't need them through the API.
 prompt_markdown: >-
   A bank uses the Agent SDK, and its Skills are files on its own server. A new contract says that
-  only AWS may process the bank's data. It doesn't name a country. The bank wants the lowest price
+  only AWS may process the bank's data. It doesn't name a country. On Claude Platform on AWS and on
+  Amazon Bedrock, it costs 10 percent more to keep the work in the US. The bank wants the lowest price
   that the contract allows. What should it use?
 options:
   - option_id: opt_y3h8d5k6

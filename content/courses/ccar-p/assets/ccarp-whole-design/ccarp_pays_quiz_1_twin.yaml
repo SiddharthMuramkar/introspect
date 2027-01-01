@@ -16,7 +16,7 @@ source_refs:
     ref_value: "platform/develop-tests"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact has changed: nobody is turned away here, and the problem is what an offer costs.
+  The deciding fact has changed: nobody waits long for an offer here, and the problem is what it costs.
   So the number that was wrong for the moving company is right for this one.
 prompt_markdown: >-
   A company rents out party tents and writes an offer for each customer who asks. It answers all of them

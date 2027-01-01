@@ -23,11 +23,11 @@ prompt_markdown: >-
   the others. The money for the next sails goes to him. Which change closes the gap?
 options:
   - option_id: opt_d6r9v3m8
-    label: "An employee approves each new number before it gets into the list"
+    label: "An employee reads the email and approves each new number"
   - option_id: opt_k2x7h5t4
-    label: "One agent reads the emails, and another one changes the list"
+    label: "One agent reads the emails, and another one changes the payment list"
   - option_id: opt_y8b4n6w3
-    label: "Suppliers send a new number through the order page, not by email"
+    label: "The list takes new numbers from the order page, not from emails"
   - option_id: opt_s5q3c9z2
     label: "The tool changes a number only for a supplier in the list"
 server_only:
@@ -35,7 +35,7 @@ server_only:
     - opt_y8b4n6w3
   per_option_rationales:
     opt_d6r9v3m8: >
-      The employee sees the same email with the sailmaker's name. It looks like all the others, so
+      The employee reads the same email, with the sailmaker's name. It looks like all the others, so
       nothing tells the employee that a stranger wrote it.
     opt_k2x7h5t4: >
       The split keeps an agent that reads strangers' text away from the tools. But this lie looks like a
