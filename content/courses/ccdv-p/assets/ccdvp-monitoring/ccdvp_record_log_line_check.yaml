@@ -16,7 +16,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Ungraded check. All four endings are true for the same empty chat, so the question isn't which one
-  is correct but which one leads to the other empty chats. Let the Learner try each ending as a
+  is correct but which one leads to other chats like it. Let the Learner try each ending as a
   search: what else would it find? Don't say that Claude refused, or that a refusal arrives with
   HTTP 200, before they answer. Afterwards, name the job of each record: a metric tells how many, a
   trace tells where in a run, a log event tells what happened at one step.
@@ -24,7 +24,7 @@ prompt_markdown: >-
   A hotel has a guest chat with Claude. The dashboard shows no errors, but some guests say that the
   chat stays empty. Your app writes one line for each model call. The code shows how the line of one
   empty chat starts. Here are four ways to end it, and all four are true. Which one lets you find
-  the other empty chats with one search?
+  other chats like this one with one search?
 code_language: text
 code_snippet: |
   time=21:40:02 run_id=run_881 request_id=req_52
@@ -43,7 +43,7 @@ server_only:
     - opt_z7k3r8vp
   per_option_rationales:
     opt_h4t9w2mc: "Each good chat has this ending too. A refusal arrives with HTTP 200 and without an error, so this search finds all chats of the night."
-    opt_z7k3r8vp: "Claude refused. A refusal arrives like a success, with HTTP 200, and its text can be empty. Just the stop reason shows it, with the same word each time. So one search finds all of these chats."
+    opt_z7k3r8vp: "Claude refused. A refusal arrives like a success, with HTTP 200, and its text can be empty. Just the stop reason shows it, with the same word each time. So one search finds all refusals."
     opt_d5n6x1qb: "A person understands this line. But the next one has another room and another guess, so the same search doesn't find it."
     opt_u8f2j9sg: "This is a metric. It tells how many requests failed, not which chat stayed empty. And a refusal isn't a failed request, so the number stays at 0."
   explanation_summary: >

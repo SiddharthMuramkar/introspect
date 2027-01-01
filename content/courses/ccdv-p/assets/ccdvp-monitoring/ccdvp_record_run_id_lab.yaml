@@ -106,7 +106,7 @@ lab:
       why: "All steps are in one trace, the server's too. But they are just a list. All three workers book vans, and no call says whose it was."
     - when: { recorded: every_step, pass_id: false, names_parent: true }
       line: "The record answers 3 of 4 questions."
-      why: "In your app, you can follow each call back to its worker. But the API and the server never got the run's ID, so their parts are traces of their own."
+      why: "In your app, you can follow each call back to its worker. But the API and the server never got the run's ID, so their part isn't in this trace."
     - when: { recorded: every_step, pass_id: true, names_parent: true }
       line: "The record answers all 4 questions."
       why: "You can go from the run to the worker, to its tool call and into the server. The engineer knows where to look: the van database."

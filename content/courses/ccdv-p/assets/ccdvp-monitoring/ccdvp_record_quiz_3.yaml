@@ -25,20 +25,20 @@ prompt_markdown: >-
 options:
   - option_id: opt_x7p2k9dv
     label: "At Anthropic, with the stored requests"
-  - option_id: opt_j4r8t5ng
-    label: "In the summaries of Claude's thinking"
   - option_id: opt_h1z6w3cs
-    label: "In the tool output in its own traces"
+    label: "In the firm's traces, with the tool output"
   - option_id: opt_e9b3m7fq
-    label: "In Claude's replies to the lawyers"
+    label: "In the firm's traces, with Claude's replies"
+  - option_id: opt_j4r8t5ng
+    label: "In none of these places"
 server_only:
   correct_option_ids:
     - opt_h1z6w3cs
   per_option_rationales:
     opt_x7p2k9dv: "The agreement covers these requests, so Anthropic normally doesn't store them after the reply. And the hook had replaced the names before Claude got them."
-    opt_j4r8t5ng: "Claude never read the names. So a summary of its thinking can't repeat them."
     opt_h1z6w3cs: "The trace records what the tool returned, before the hook changes it. The hook changes just what Claude sees."
     opt_e9b3m7fq: "Claude got the result without the names. So its replies can't hold them."
+    opt_j4r8t5ng: "The hook hides the names from Claude, not from the traces. They had already recorded what the tool returned."
   explanation_summary: >-
     A hook that changes a tool result protects what Claude reads, not what the trace records. And the
     agreement limits what Anthropic stores, not what the firm stores. So the firm has to protect its

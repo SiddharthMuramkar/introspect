@@ -56,7 +56,7 @@ entries:
     lesson_title: "Record a run so that you can explain it later"
     beat_id: beat_1_one_run_id
     step_number: 1
-    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+    doc_url: https://code.claude.com/docs/en/monitoring-usage
 
   #alert-on-what-users-feel# - id: ccdvp-word-error-budget
   #alert-on-what-users-feel#   word: "error budget"

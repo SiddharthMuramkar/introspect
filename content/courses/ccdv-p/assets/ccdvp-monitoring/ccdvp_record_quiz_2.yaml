@@ -1,7 +1,7 @@
 asset_id: ccdvp_record_quiz_2
 lesson_id: ccdvp-record-a-run
 widget_kind: concept_check
-title: "Quiz 2: Four Messages from a Bakery's Agent"
+title: "Quiz 2: Five Messages from a Bakery's Agent"
 check_id: chk_ccdvp_record_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_count_tokens_once
@@ -16,26 +16,26 @@ tutor_notes: >-
   Ask how many replies Claude gave, not how many messages are in the log. The SDK sends one message
   for each tool call of a reply, and each one repeats the usage of the whole reply.
 prompt_markdown: >-
-  A bakery's ordering agent runs on the Agent SDK. Once, Claude called four tools in the same reply.
-  The log has four messages for it, all with the same `message.id`. Each message shows 12,000 input
-  tokens in its `usage`. How many input tokens did this reply use?
+  A bakery's ordering agent runs on the Agent SDK. The log of one run has five messages from Claude.
+  Four of them share one `message.id`, and the `usage` of each shows 12,000 input tokens. The fifth has
+  an ID of its own and shows 15,000. How many input tokens did the run use?
 options:
-  - option_id: opt_f7q3z9cm
-    label: "12,000, the number in one of the messages"
-  - option_id: opt_n2k6v8rw
-    label: "48,000, the sum of the four messages"
-  - option_id: opt_b5s1x4jp
-    label: "3,000, a quarter of the number in one message"
   - option_id: opt_t9g7d2hy
-    label: "36,000, the sum without the first message"
+    label: "15,000"
+  - option_id: opt_b5s1x4jp
+    label: "18,000"
+  - option_id: opt_f7q3z9cm
+    label: "27,000"
+  - option_id: opt_n2k6v8rw
+    label: "63,000"
 server_only:
   correct_option_ids:
     - opt_f7q3z9cm
   per_option_rationales:
-    opt_f7q3z9cm: "The same `message.id` means the same reply. Each message repeats the usage of this one reply, so you count it once."
-    opt_n2k6v8rw: "This counts the same reply four times. The four messages are parts of one reply, and each repeats the same number."
-    opt_b5s1x4jp: "The number isn't split up between the messages. Each one shows the usage of the whole reply."
-    opt_t9g7d2hy: "None of the messages is a new request, so this counts the same reply three times."
+    opt_t9g7d2hy: "This counts just the last reply. Its `usage` doesn't include the reply before it, so 12,000 tokens are missing."
+    opt_b5s1x4jp: "This splits the 12,000 between the four messages. But each of them shows the usage of the whole reply."
+    opt_f7q3z9cm: "The four messages with one ID are one reply with 12,000 tokens. The fifth is another reply with 15,000. So each ID counts once."
+    opt_n2k6v8rw: "This adds up all five messages. The first four are parts of one reply, so its 12,000 tokens count four times here."
   explanation_summary: >-
     Before you add up numbers from messages, compare the `message.id`. Messages with the same ID are
     parts of one reply and repeat its usage. Count each ID once.

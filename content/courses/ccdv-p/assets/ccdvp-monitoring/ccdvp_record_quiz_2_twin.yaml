@@ -14,30 +14,29 @@ source_refs:
     ref_value: "agent-sdk/cost-tracking"
     scope_constraint: standard
 tutor_notes: >-
-  Here the four messages have four different IDs, so they are four replies to four requests. The same
-  number in each one is no sign of a repeat: the ID decides.
+  Here, two messages show the same number but have different IDs, so they are two replies. The same
+  number is no sign of a repeat: the ID decides. Ask how many different IDs the log has.
 prompt_markdown: >-
-  A florist's agent runs on the Agent SDK. In one hour, four customers ask a short question, and
-  Claude answers each of them with one reply. The log has four messages, each with its own
-  `message.id`. Each message shows 12,000 input tokens in its `usage`. How many input tokens did these
-  replies use together?
+  A florist's agent runs on the Agent SDK. The log of one hour has four messages from Claude. Two of
+  them share one `message.id`, and the `usage` of each shows 15,000 input tokens. The other two each
+  have an ID of their own, and each shows 24,000. How many input tokens did the agent use in this hour?
 options:
-  - option_id: opt_g8c4n1xt
-    label: "36,000, the sum without the first message"
-  - option_id: opt_v3m9h7kq
-    label: "12,000, the number in one of the messages"
   - option_id: opt_d6w2r5zb
-    label: "48,000, the sum of the four messages"
+    label: "63,000"
+  - option_id: opt_v3m9h7kq
+    label: "39,000"
+  - option_id: opt_g8c4n1xt
+    label: "78,000"
   - option_id: opt_s1j8y4pf
-    label: "3,000, a quarter of the number in one message"
+    label: "24,000"
 server_only:
   correct_option_ids:
     - opt_d6w2r5zb
   per_option_rationales:
-    opt_g8c4n1xt: "The first message is a reply of its own too, with its own ID. So it counts like the other three."
-    opt_v3m9h7kq: "This would be right for four messages with the same `message.id`. Here each message has its own ID, so each one is another reply."
-    opt_d6w2r5zb: "Four different IDs mean four replies to four requests. Each one used 12,000 input tokens, so you add them up."
-    opt_s1j8y4pf: "Each message shows the usage of its own reply. There is nothing to split up."
+    opt_d6w2r5zb: "Three different IDs mean three replies: 15,000 + 24,000 + 24,000. The two messages that share an ID count once."
+    opt_v3m9h7kq: "This counts the 24,000 once. But these two messages have different IDs, so they are two replies with the same number."
+    opt_g8c4n1xt: "This adds up all four messages. Two of them share an ID, so they are one reply, and its 15,000 tokens count twice here."
+    opt_s1j8y4pf: "This counts one reply. A `usage` shows just its own reply, not the replies before it."
   explanation_summary: >-
     The ID decides, not the number. Messages with different IDs are different replies, even if their
     numbers are equal. Just messages that share one ID repeat the same usage.

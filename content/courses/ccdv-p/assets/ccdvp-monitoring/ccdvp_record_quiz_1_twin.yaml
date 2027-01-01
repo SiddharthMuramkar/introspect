@@ -21,7 +21,7 @@ tutor_notes: >-
 prompt_markdown: >-
   A boat rental's agent takes bookings. Each booking is one complete trace, with the spans of the app
   and of the API in it. A customer asks support about her three bookings in June. Support can't find
-  her traces among thousands. Names and addresses must not be in the traces. What must the app add,
+  her traces among thousands. Names and email addresses must not be in the traces. What must the app add,
   so that support finds such traces next time?
 options:
   - option_id: opt_k2x7f4bn
@@ -29,7 +29,7 @@ options:
   - option_id: opt_r5t9m6jd
     label: "The user's UUID in a field on each span of the app"
   - option_id: opt_y1h8c3vg
-    label: "The user's email address in a field on each span of the app"
+    label: "The request ID of each API call in a log line of its own"
   - option_id: opt_q4w6p2sz
     label: "The full prompts in the spans of the app"
 server_only:
@@ -38,8 +38,8 @@ server_only:
   per_option_rationales:
     opt_k2x7f4bn: "The header joins the API's spans to the app's run. Each booking is one trace already, so nothing is missing there."
     opt_r5t9m6jd: "Support looks up her UUID in the company's database and searches the traces for it. To everybody else, the UUID says nothing."
-    opt_y1h8c3vg: "This would find her traces. But her address would be readable for everybody who opens one, and that isn't allowed here."
-    opt_q4w6p2sz: "Prompts can hold her name or address, and that isn't allowed here. And a prompt without them doesn't lead to her."
+    opt_y1h8c3vg: "A request ID names one API call, not a customer. Support would have to know the call before it can search for it."
+    opt_q4w6p2sz: "Prompts can hold her name or email address, and that isn't allowed here. And a prompt without them doesn't lead to her."
   explanation_summary: >-
     One ID joins the steps of a run. Another ID tells whose run it was. For the user, take an opaque
     ID, such as a UUID: you can search for it, and it tells outsiders nothing.

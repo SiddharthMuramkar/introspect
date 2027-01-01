@@ -25,20 +25,20 @@ prompt_markdown: >-
   the letters on its own servers. Where can an auditor find their text that day?
 options:
   - option_id: opt_a6n4v8jx
-    label: "In the spans in its own traces"
+    label: "In the company's traces, with the prompts"
   - option_id: opt_l3t7q2gk
-    label: "Nowhere, because the agreement covers them"
+    label: "In none of these places"
   - option_id: opt_o8y5c1wr
-    label: "In Claude's replies to the company"
+    label: "In the company's traces, with Claude's replies"
   - option_id: opt_i2f9s6bz
     label: "At Anthropic, with the stored requests"
 server_only:
   correct_option_ids:
     - opt_i2f9s6bz
   per_option_rationales:
-    opt_a6n4v8jx: "These traces keep IDs and counts. They show that a batch ran, but not what the letters said."
-    opt_l3t7q2gk: "The agreement covers the Messages API, but not Message Batches. A batch runs later, so Anthropic has to store it."
-    opt_o8y5c1wr: "Each reply is one word, the category. The text of the letter isn't in it."
+    opt_a6n4v8jx: "These traces keep IDs and counts, no prompts. They show that a batch ran, but not what the letters said."
+    opt_l3t7q2gk: "The agreement covers normal Messages API requests, but not Message Batches. A batch runs later, so Anthropic has to store it."
+    opt_o8y5c1wr: "These traces keep no replies. And each reply is one word, the category, not the text of the letter."
     opt_i2f9s6bz: "Message Batches are outside the agreement, because they need storage. Anthropic keeps batch data for up to 29 days."
   explanation_summary: >-
     Zero data retention covers some features and leaves out others. Message Batches, the Files API and

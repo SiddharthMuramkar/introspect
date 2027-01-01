@@ -186,7 +186,12 @@ describe('ccdvp_record_clinic_text_lab: 3 × 2 × 2 × 2 = 24 combinations', () 
       );
       expect(goalReached, label).toBe(count === 4);
       expect(player.completed, label).toBe(count === 4);
-      if (player.completed) winners.push(combination);
+      if (player.completed) {
+        winners.push(combination);
+        // Who wins on the first run still reads the two facts that the quiz asks about
+        expect(player.screen.run!.note).toContain('before your hook changes it');
+        expect(player.screen.run!.note).toContain("doesn't cover Message Batches");
+      }
 
       // The explanation never blames a setting that is right
       if (rows.inside_agreement) expect(why, label).not.toContain('Message Batches');
@@ -256,6 +261,20 @@ describe('ccdvp-record-a-run: the Lesson, its walkthrough and its recall twins',
     expect(cache.choices.filter((c) => c.risk_level === 'low').map((c) => c.choice_id)).toEqual([
       'another_order',
     ]);
+  });
+
+  it('counts each message ID once in Quiz 2 and its twin', () => {
+    const replies = {
+      ccdvp_record_quiz_2: [12_000, 15_000],
+      ccdvp_record_quiz_2_twin: [15_000, 24_000, 24_000],
+    };
+    for (const [assetId, tokens] of Object.entries(replies)) {
+      for (const n of tokens) {
+        expect(check(assetId).prompt_markdown).toContain(n.toLocaleString('en-US'));
+      }
+      const sum = tokens.reduce((total, n) => total + n, 0);
+      expect(rightLabel(assetId)).toBe(sum.toLocaleString('en-US'));
+    }
   });
 
   it.each(lesson.quiz_asset_ids)('%s: the twin makes a wrong option of the quiz right', (id) => {
