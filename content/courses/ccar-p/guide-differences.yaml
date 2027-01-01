@@ -16,6 +16,50 @@ differences: []
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  #pick-the-connection# - id: ccarp-diff-two-ways-not-one
+  #pick-the-connection#   domain_id: ccarp-d3
+  #pick-the-connection#   exam_objective: ccarp-connection-mechanism-selection
+  #pick-the-connection#   situation: "Direct API or CLI"
+  #pick-the-connection#   exam_guide_says: "Direct API/CLI is one option."
+  #pick-the-connection#   today_says: "They are two options. A CLI needs a shell and usually keeps its key in a file."
+  #pick-the-connection#   lesson_id: ccarp-pick-the-connection
+  #pick-the-connection#   lesson_title: "Choose how Claude reaches another system"
+  #pick-the-connection#   beat_id: beat_2_pick_the_way_in
+  #pick-the-connection#   step_number: 2
+  #pick-the-connection#   doc_title: "Building agents that reach production systems with MCP"
+  #pick-the-connection#   doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
+  #pick-the-connection#   doc_slug: anthropic-articles/building-agents-that-reach-production-systems-with-mcp
+  #pick-the-connection#   checked_date: "2027-01-01"
+
+  #pick-the-connection# - id: ccarp-diff-mcp-is-stateless
+  #pick-the-connection#   domain_id: ccarp-d3
+  #pick-the-connection#   exam_objective: ccarp-connection-mechanism-selection
+  #pick-the-connection#   situation: "Keeping state with MCP"
+  #pick-the-connection#   exam_guide_says: "Statefulness is a constraint to weigh."
+  #pick-the-connection#   today_says: "In its 2026-07-28 version, MCP is stateless: every call that continues earlier work must send its ID."
+  #pick-the-connection#   lesson_id: ccarp-pick-the-connection
+  #pick-the-connection#   lesson_title: "Choose how Claude reaches another system"
+  #pick-the-connection#   beat_id: beat_3_where_state_lives
+  #pick-the-connection#   step_number: 3
+  #pick-the-connection#   doc_title: "MCP specification: Overview"
+  #pick-the-connection#   doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic
+  #pick-the-connection#   doc_slug: mcp/spec-basic
+  #pick-the-connection#   checked_date: "2027-01-01"
+
+  #check-who-is-asking# - id: ccarp-diff-sign-in-without-a-key
+  #check-who-is-asking#   domain_id: ccarp-d3
+  #check-who-is-asking#   exam_objective: ccarp-authentication-and-authorization-posture
+  #check-who-is-asking#   situation: "Signing your server in to Claude"
+  #check-who-is-asking#   exam_guide_says: "Find exposed credentials and name a fix for each."
+  #check-who-is-asking#   today_says: "Workload Identity Federation stores no key. But a leftover ANTHROPIC_API_KEY silently wins."
+  #check-who-is-asking#   lesson_id: ccarp-check-who-is-asking
+  #check-who-is-asking#   lesson_title: "Let nobody get more through the agent"
+  #check-who-is-asking#   beat_id: beat_2_hide_the_key
+  #check-who-is-asking#   step_number: 2
+  #check-who-is-asking#   doc_title: "Workload Identity Federation"
+  #check-who-is-asking#   doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation
+  #check-who-is-asking#   doc_slug: platform/workload-identity-federation
+  #check-who-is-asking#   checked_date: "2027-01-01"
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)

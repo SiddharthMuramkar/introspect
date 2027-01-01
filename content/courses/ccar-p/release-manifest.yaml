@@ -21,6 +21,12 @@ lessons: []
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  # Position 1: ccarp-pick-the-connection
+  #pick-the-connection# - lessons/ccarp-connections/ccarp-pick-the-connection.yaml
+  # Position 3: ccarp-trim-an-agents-tools
+  #trim-an-agents-tools# - lessons/ccarp-connections/ccarp-trim-an-agents-tools.yaml
+  # Position 4: ccarp-check-who-is-asking
+  #check-who-is-asking# - lessons/ccarp-connections/ccarp-check-who-is-asking.yaml
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
@@ -56,6 +62,39 @@ widget_assets: []
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  # ccarp-pick-the-connection
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_result_or_job.yaml
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_way_in_lab.yaml
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_order_state.yaml
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_hard_limit.yaml
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_1.yaml
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_2.yaml
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_3.yaml
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_1_twin.yaml
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_2_twin.yaml
+  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_3_twin.yaml
+  # ccarp-trim-an-agents-tools
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_agent_reach.yaml
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_two_tests_lab.yaml
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_context_fill.yaml
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_key_behind_list.yaml
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_1.yaml
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_2.yaml
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_3.yaml
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_1_twin.yaml
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_2_twin.yaml
+  #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_quiz_3_twin.yaml
+  # ccarp-check-who-is-asking
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_request_path.yaml
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_hide_key_lab.yaml
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_person_lab.yaml
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_own_token.yaml
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_1.yaml
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_2.yaml
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_3.yaml
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_1_twin.yaml
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_2_twin.yaml
+  #check-who-is-asking# - assets/ccarp-connections/ccarp_asking_quiz_3_twin.yaml
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
@@ -80,5 +119,5 @@ topic_tests: []
 mock_exams: []
 exam_words: exam-words.yaml
 guide_differences: guide-differences.yaml
-# shared_lessons: shared-lessons.yaml
+shared_lessons: shared-lessons.yaml
 approvals: private:approvals/ccar-p/approvals.yaml

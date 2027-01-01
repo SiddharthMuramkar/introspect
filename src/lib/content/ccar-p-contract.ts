@@ -496,19 +496,444 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 5: ccarp-connections (#261)
   {
     topicId: 'ccarp-connections',
-    docs: [],
+    docs: [
+      // ccarp-pick-the-connection
+      {
+        docSlug: 'platform/managed-agents-multiagent-orchestration',
+        taskStatements: [
+          'ccarp-authentication-and-authorization-posture',
+          'ccarp-connection-mechanism-selection',
+        ],
+      },
+      {
+        docSlug: 'anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+        page: {
+          docTitle: 'Anthropic — Building Multi-Agent Systems: When and How to Use Them',
+          sourceUrl:
+            'https://claude.com/resources/articles/building-multi-agent-systems-when-and-how-to-use-them',
+          canonicalUrl:
+            'https://claude.com/resources/articles/building-multi-agent-systems-when-and-how-to-use-them',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'agent-sdk',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-articles/multi-agent-coordination-patterns',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+        page: {
+          docTitle: 'Anthropic — Multi-Agent Coordination Patterns',
+          sourceUrl: 'https://claude.com/resources/articles/multi-agent-coordination-patterns',
+          canonicalUrl: 'https://claude.com/resources/articles/multi-agent-coordination-patterns',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'agent-sdk',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-articles/building-agents-that-reach-production-systems-with-mcp',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+        page: {
+          docTitle: 'Anthropic — Building Agents That Reach Production Systems with MCP',
+          sourceUrl:
+            'https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp',
+          canonicalUrl:
+            'https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'mcp',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'mcp/spec-basic',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+        page: {
+          docTitle: 'MCP Specification (2026-07-28) — Overview',
+          sourceUrl: 'https://modelcontextprotocol.io/specification/2026-07-28/basic.md',
+          canonicalUrl: 'https://modelcontextprotocol.io/specification/2026-07-28/basic',
+          sourcePortal: 'mcp_spec',
+          productArea: 'mcp',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'mcp/spec-server-tools',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+      },
+      {
+        docSlug: 'platform/how-tool-use-works',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+      },
+      {
+        docSlug: 'claude-code/costs',
+        taskStatements: [
+          'ccarp-least-privilege-tool-configuration',
+          'ccarp-connection-mechanism-selection',
+        ],
+        page: {
+          docTitle: 'Claude Code — Manage Costs Effectively',
+          sourceUrl: 'https://code.claude.com/docs/en/costs.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/costs',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/advanced-tool-use',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+        page: {
+          docTitle:
+            'Anthropic Research — Introducing Advanced Tool Use on the Claude Developer Platform',
+          sourceUrl: 'https://www.anthropic.com/research/advanced-tool-use',
+          canonicalUrl: 'https://www.anthropic.com/research/advanced-tool-use',
+          sourcePortal: 'anthropic_research',
+          productArea: 'anthropic-api',
+          kind: 'html_article',
+        },
+      },
+      // ccarp-trim-an-agents-tools
+      {
+        docSlug: 'claude-code/sub-agents',
+        taskStatements: ['ccarp-least-privilege-tool-configuration'],
+      },
+      {
+        docSlug: 'agent-sdk/subagents',
+        taskStatements: ['ccarp-least-privilege-tool-configuration'],
+      },
+      {
+        docSlug: 'platform/mcp-connector',
+        taskStatements: ['ccarp-least-privilege-tool-configuration'],
+      },
+      {
+        docSlug: 'platform/managed-agents-secure-deployment',
+        taskStatements: [
+          'ccarp-least-privilege-tool-configuration',
+          'ccarp-authentication-and-authorization-posture',
+        ],
+      },
+      {
+        docSlug: 'anthropic-articles/effective-context-engineering',
+        taskStatements: ['ccarp-least-privilege-tool-configuration'],
+      },
+      {
+        docSlug: 'platform/tool-search-tool',
+        taskStatements: [
+          'ccarp-least-privilege-tool-configuration',
+          'ccarp-progressive-discovery-vs-monolithic-context-loading',
+        ],
+      },
+      {
+        docSlug: 'platform/manage-tool-context',
+        taskStatements: [
+          'ccarp-least-privilege-tool-configuration',
+          'ccarp-progressive-discovery-vs-monolithic-context-loading',
+        ],
+      },
+      {
+        docSlug: 'mcp/client-best-practices',
+        taskStatements: [
+          'ccarp-least-privilege-tool-configuration',
+          'ccarp-progressive-discovery-vs-monolithic-context-loading',
+        ],
+        page: {
+          docTitle: 'MCP — Client Best Practices',
+          sourceUrl:
+            'https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices.md',
+          canonicalUrl:
+            'https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices',
+          sourcePortal: 'mcp_spec',
+          productArea: 'mcp',
+          kind: 'markdown',
+        },
+      },
+      // ccarp-check-who-is-asking
+      {
+        docSlug: 'agent-sdk/hosting',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'agent-sdk/permissions',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'agent-sdk/secure-deployment',
+        taskStatements: [
+          'ccarp-least-privilege-tool-configuration',
+          'ccarp-authentication-and-authorization-posture',
+          'ccarp-connection-mechanism-selection',
+        ],
+      },
+      {
+        docSlug: 'mcp/security-best-practices',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'mcp/spec-authorization',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+        page: {
+          docTitle: 'MCP Specification (2026-07-28) — Authorization',
+          sourceUrl:
+            'https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization.md',
+          canonicalUrl:
+            'https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization',
+          sourcePortal: 'mcp_spec',
+          productArea: 'mcp',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/managed-agents-vaults',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+        page: {
+          docTitle: 'Claude API — Vaults',
+          sourceUrl: 'https://platform.claude.com/docs/en/managed-agents/vaults.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/managed-agents/vaults',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/workload-identity-federation',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+        page: {
+          docTitle: 'Claude API — Workload Identity Federation',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/manage-claude/workload-identity-federation.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/manage-claude/workload-identity-federation',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      // Shared Lesson ccdvf-keep-keys-safe
+      {
+        docSlug: 'platform/authentication',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'platform/api-keys',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'platform/get-api-key',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'platform/admin-api-keys',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'platform/workspaces',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'platform/typescript-sdk',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'platform/usage-cost-api',
+        taskStatements: [
+          'ccarp-authentication-and-authorization-posture',
+          'ccarp-instrumentation-and-monitoring-gaps',
+        ],
+      },
+      {
+        docSlug: 'help-center/api-key-best-practices',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        docSlug: 'help-center/compromised-api-key',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      // The logs and traces that show a misused key
+      {
+        docSlug: 'claude-code/monitoring-usage',
+        taskStatements: [
+          'ccarp-authentication-and-authorization-posture',
+          'ccarp-instrumentation-and-monitoring-gaps',
+        ],
+        page: {
+          docTitle: 'Claude Code — Monitoring Usage',
+          sourceUrl: 'https://code.claude.com/docs/en/monitoring-usage.md',
+          canonicalUrl: 'https://code.claude.com/docs/en/monitoring-usage',
+          sourcePortal: 'code_docs',
+          productArea: 'claude-code',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/demystifying-evals-for-ai-agents',
+        taskStatements: ['ccarp-instrumentation-and-monitoring-gaps'],
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccarp_q05_token_audience',
         query: 'How do an MCP server’s access decisions use token audience?',
         category: 'ccarp_connections',
-        expectedDocSlugs: ['mcp/authorization'],
-        expectedSectionKeys: [
-          'mcp/authorization#common-pitfalls-and-how-to-avoid-them',
-          'mcp/authorization#choosing-an-authorization-server',
-        ],
+        expectedDocSlugs: ['mcp/spec-authorization'],
+        expectedSectionKeys: ['mcp/spec-authorization#token-handling'],
         expectedTerm: 'audience',
         taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        id: 'ccarp_t05_q01_api_cli_or_mcp',
+        query: 'When should an agent use direct API calls, a command-line tool or an MCP server?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: [
+          'anthropic-articles/building-agents-that-reach-production-systems-with-mcp',
+        ],
+        expectedSectionKeys: [
+          'anthropic-articles/building-agents-that-reach-production-systems-with-mcp#direct-api-calls',
+          'anthropic-articles/building-agents-that-reach-production-systems-with-mcp#command-line-interface-cli',
+          'anthropic-articles/building-agents-that-reach-production-systems-with-mcp#model-context-protocol-mcp',
+        ],
+        expectedTerm: 'MCP',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+      },
+      {
+        id: 'ccarp_t05_q02_hand_over_whole_job',
+        query: 'How does one agent hand work to another agent in a multiagent session?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['platform/managed-agents-multiagent-orchestration'],
+        expectedSectionKeys: [
+          'platform/managed-agents-multiagent-orchestration#hand-work-to-other-agents',
+          'platform/managed-agents-multiagent-orchestration#what-to-delegate',
+          'platform/managed-agents-multiagent-orchestration#how-it-works',
+        ],
+        expectedTerm: 'agent',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+      },
+      {
+        id: 'ccarp_t05_q03_when_multi_agent',
+        query: 'When is a multi-agent system worth its extra cost over a single agent?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: [
+          'anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them',
+        ],
+        expectedSectionKeys: [
+          'anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#when-should-you-use-a-multi-agent-system',
+          'anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#the-case-for-starting-with-a-single-agent',
+          'anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#choosing-between-single-agent-and-multi-agent-systems',
+        ],
+        expectedTerm: 'multi-agent',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+      },
+      {
+        id: 'ccarp_t05_q04_orchestrator_subagent',
+        query: 'Where does the orchestrator-subagent pattern work well?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['anthropic-articles/multi-agent-coordination-patterns'],
+        expectedTerm: 'orchestrator',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+      },
+      {
+        id: 'ccarp_t05_q05_mcp_stateless',
+        query: 'May an MCP server rely on information from an earlier request?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['mcp/spec-basic'],
+        expectedSectionKeys: ['mcp/spec-basic#statelessness'],
+        expectedTerm: 'stateless',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+      },
+      {
+        id: 'ccarp_t05_q06_mcp_tool_listing_cost',
+        query: 'How can I reduce the context that MCP servers use in Claude Code?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['claude-code/costs'],
+        expectedSectionKeys: ['claude-code/costs#reduce-mcp-server-overhead'],
+        expectedTerm: 'MCP',
+        taskStatements: [
+          'ccarp-connection-mechanism-selection',
+          'ccarp-least-privilege-tool-configuration',
+        ],
+      },
+      {
+        id: 'ccarp_t05_q07_fewer_round_trips',
+        query: 'How does programmatic tool calling avoid an inference pass for each tool call?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['anthropic-research/advanced-tool-use'],
+        expectedTerm: 'inference',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+      },
+      {
+        id: 'ccarp_t05_q08_client_tool_discovery',
+        query: 'When should an MCP client switch to progressive tool discovery?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['mcp/client-best-practices'],
+        expectedSectionKeys: [
+          'mcp/client-best-practices#when-to-use-progressive-discovery',
+          'mcp/client-best-practices#progressive-tool-discovery',
+        ],
+        expectedTerm: 'context',
+        taskStatements: [
+          'ccarp-least-privilege-tool-configuration',
+          'ccarp-progressive-discovery-vs-monolithic-context-loading',
+        ],
+      },
+      {
+        id: 'ccarp_t05_q09_smallest_tool_set',
+        query: 'How do I give a managed agent the smallest tool set for its job?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['platform/managed-agents-secure-deployment'],
+        expectedSectionKeys: [
+          'platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set',
+        ],
+        expectedTerm: 'tool',
+        taskStatements: ['ccarp-least-privilege-tool-configuration'],
+      },
+      {
+        id: 'ccarp_t05_q10_vault_credentials',
+        query: 'How does a managed agent session use the credentials in a vault?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['platform/managed-agents-vaults'],
+        expectedSectionKeys: [
+          'platform/managed-agents-vaults#overview',
+          'platform/managed-agents-vaults#reference-the-vault-at-session-creation',
+          'platform/managed-agents-vaults#add-a-credential',
+        ],
+        expectedTerm: 'vault',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        id: 'ccarp_t05_q11_leftover_api_key',
+        query:
+          'Which credential wins when ANTHROPIC_API_KEY is set next to workload identity federation?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['platform/workload-identity-federation'],
+        expectedSectionKeys: ['platform/workload-identity-federation#credential-precedence'],
+        expectedTerm: 'ANTHROPIC_API_KEY',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        id: 'ccarp_t05_q12_token_passthrough',
+        query: 'Why is token passthrough forbidden for MCP servers?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['mcp/security-best-practices'],
+        expectedSectionKeys: ['mcp/security-best-practices#token-passthrough'],
+        expectedTerm: 'token',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        id: 'ccarp_t05_q13_proxy_holds_key',
+        query: 'How does a proxy keep credentials outside the agent?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['agent-sdk/secure-deployment'],
+        expectedSectionKeys: ['agent-sdk/secure-deployment#the-proxy-pattern'],
+        expectedTerm: 'proxy',
+        taskStatements: ['ccarp-authentication-and-authorization-posture'],
+      },
+      {
+        id: 'ccarp_t05_q14_claude_code_events',
+        query: 'Which metrics and events does Claude Code export with OpenTelemetry?',
+        category: 'ccarp_connections',
+        expectedDocSlugs: ['claude-code/monitoring-usage'],
+        expectedTerm: 'OpenTelemetry',
+        taskStatements: ['ccarp-instrumentation-and-monitoring-gaps'],
       },
     ],
   },

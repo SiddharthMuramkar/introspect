@@ -16,6 +16,113 @@ entries: []
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  #pick-the-connection# - id: ccarp-word-agent-to-agent-handoff
+  #pick-the-connection#   word: "agent-to-agent handoff"
+  #pick-the-connection#   plain_sentence: "One agent gives a whole job to another agent."
+  #pick-the-connection#   lesson_id: ccarp-pick-the-connection
+  #pick-the-connection#   lesson_title: "Choose how Claude reaches another system"
+  #pick-the-connection#   beat_id: beat_1_result_or_whole_job
+  #pick-the-connection#   step_number: 1
+  #pick-the-connection#   doc_url: https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration
+
+  #check-who-is-asking# - id: ccarp-word-authentication
+  #check-who-is-asking#   word: "authentication"
+  #check-who-is-asking#   plain_sentence: "Proving who is calling."
+  #check-who-is-asking#   lesson_id: ccarp-check-who-is-asking
+  #check-who-is-asking#   lesson_title: "Let nobody get more through the agent"
+  #check-who-is-asking#   beat_id: beat_1_follow_one_request
+  #check-who-is-asking#   step_number: 1
+  #check-who-is-asking#   doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
+
+  #check-who-is-asking# - id: ccarp-word-authorization
+  #check-who-is-asking#   word: "authorization"
+  #check-who-is-asking#   plain_sentence: "What that caller may do."
+  #check-who-is-asking#   lesson_id: ccarp-check-who-is-asking
+  #check-who-is-asking#   lesson_title: "Let nobody get more through the agent"
+  #check-who-is-asking#   beat_id: beat_1_follow_one_request
+  #check-who-is-asking#   step_number: 1
+  #check-who-is-asking#   doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+
+  #pick-the-connection# - id: ccarp-word-cli
+  #pick-the-connection#   word: "CLI"
+  #pick-the-connection#   plain_sentence: "A command line program, such as git or gh."
+  #pick-the-connection#   lesson_id: ccarp-pick-the-connection
+  #pick-the-connection#   lesson_title: "Choose how Claude reaches another system"
+  #pick-the-connection#   beat_id: beat_2_pick_the_way_in
+  #pick-the-connection#   step_number: 2
+  #pick-the-connection#   doc_url: https://code.claude.com/docs/en/costs
+
+  #check-who-is-asking# - id: ccarp-word-credential-exposure
+  #check-who-is-asking#   word: "credential exposure"
+  #check-who-is-asking#   plain_sentence: "Someone who shouldn't can read a key."
+  #check-who-is-asking#   lesson_id: ccarp-check-who-is-asking
+  #check-who-is-asking#   lesson_title: "Let nobody get more through the agent"
+  #check-who-is-asking#   beat_id: beat_2_hide_the_key
+  #check-who-is-asking#   step_number: 2
+  #check-who-is-asking#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+
+  #trim-an-agents-tools# - id: ccarp-word-deferred-tool-loading
+  #trim-an-agents-tools#   word: "deferred tool loading"
+  #trim-an-agents-tools#   plain_sentence: "Loading a tool's description only when needed — saves context space, not permission scope."
+  #trim-an-agents-tools#   lesson_id: ccarp-trim-an-agents-tools
+  #trim-an-agents-tools#   lesson_title: "Take away the tools a job doesn't need"
+  #trim-an-agents-tools#   beat_id: beat_2_test_each_tool
+  #trim-an-agents-tools#   step_number: 2
+  #trim-an-agents-tools#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
+
+  #pick-the-connection# - id: ccarp-word-direct-api-call
+  #pick-the-connection#   word: "direct API call"
+  #pick-the-connection#   plain_sentence: "Your own code calls the other system."
+  #pick-the-connection#   lesson_id: ccarp-pick-the-connection
+  #pick-the-connection#   lesson_title: "Choose how Claude reaches another system"
+  #pick-the-connection#   beat_id: beat_2_pick_the_way_in
+  #pick-the-connection#   step_number: 2
+  #pick-the-connection#   doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
+
+  #trim-an-agents-tools# - id: ccarp-word-minimal-footprint
+  #trim-an-agents-tools#   word: "minimal footprint"
+  #trim-an-agents-tools#   plain_sentence: "An agent takes up no more context space and access than its job needs."
+  #trim-an-agents-tools#   lesson_id: ccarp-trim-an-agents-tools
+  #trim-an-agents-tools#   lesson_title: "Take away the tools a job doesn't need"
+  #trim-an-agents-tools#   beat_id: beat_2_test_each_tool
+  #trim-an-agents-tools#   step_number: 2
+  #trim-an-agents-tools#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  #check-who-is-asking# - id: ccarp-word-privilege-escalation
+  #check-who-is-asking#   word: "privilege escalation"
+  #check-who-is-asking#   plain_sentence: "Getting more rights than you were given."
+  #check-who-is-asking#   lesson_id: ccarp-check-who-is-asking
+  #check-who-is-asking#   lesson_title: "Let nobody get more through the agent"
+  #check-who-is-asking#   beat_id: beat_3_person_not_message
+  #check-who-is-asking#   step_number: 3
+  #check-who-is-asking#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+
+  #pick-the-connection# - id: ccarp-word-stateless
+  #pick-the-connection#   word: "stateless"
+  #pick-the-connection#   plain_sentence: "Nothing is remembered between two calls."
+  #pick-the-connection#   lesson_id: ccarp-pick-the-connection
+  #pick-the-connection#   lesson_title: "Choose how Claude reaches another system"
+  #pick-the-connection#   beat_id: beat_3_where_state_lives
+  #pick-the-connection#   step_number: 3
+  #pick-the-connection#   doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic
+
+  #check-who-is-asking# - id: ccarp-word-token-passthrough
+  #check-who-is-asking#   word: "token passthrough"
+  #check-who-is-asking#   plain_sentence: "Sending a token on to a service it wasn't made for."
+  #check-who-is-asking#   lesson_id: ccarp-check-who-is-asking
+  #check-who-is-asking#   lesson_title: "Let nobody get more through the agent"
+  #check-who-is-asking#   beat_id: beat_4_token_for_your_server
+  #check-who-is-asking#   step_number: 4
+  #check-who-is-asking#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+
+  #trim-an-agents-tools# - id: ccarp-word-tool-search
+  #trim-an-agents-tools#   word: "tool search"
+  #trim-an-agents-tools#   plain_sentence: "Letting Claude search for a tool on demand instead of loading dozens of descriptions up front."
+  #trim-an-agents-tools#   lesson_id: ccarp-trim-an-agents-tools
+  #trim-an-agents-tools#   lesson_title: "Take away the tools a job doesn't need"
+  #trim-an-agents-tools#   beat_id: beat_3_what_fills_context
+  #trim-an-agents-tools#   step_number: 3
+  #trim-an-agents-tools#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
