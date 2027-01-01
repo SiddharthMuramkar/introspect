@@ -154,7 +154,6 @@ teaching_beats:
     pinned_source_refs:
       - "platform/managed-agents-secure-deployment-risks#why-this-matters"
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
-      - "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
       - "agent-sdk/hosting#auth-and-secrets"
     learner:
       title: "Find every point that trusts too much"
@@ -238,7 +237,6 @@ checked_facts:
     sources:
       - "platform/managed-agents-secure-deployment-risks#why-this-matters"
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
-      - "platform/managed-agents-secure-deployment#give-the-agent-the-smallest-tool-set"
       - "agent-sdk/hosting#auth-and-secrets"
     official_url: "https://platform.claude.com/docs/en/managed-agents/secure-deployment#keep-untrusted-input-away-from-powerful-tools"
     steps:
