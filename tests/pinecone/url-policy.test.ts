@@ -197,6 +197,11 @@ describe('Part 1 client-safe shared official allowlist & attribution registry (s
       // Two Topics may list one page, but then with the same words and license.
       expect(getExternalSourceAttribution(entry.url), entry.url).toEqual(entry);
       expect(isAllowedReferenceUrl(entry.url, 'ccar-p'), entry.url).toBe(true);
+      // Two Lessons of this Course are shared with Developer – Professional and keep their links.
+      expect(isAllowedReferenceUrl(entry.url, 'ccdv-p'), entry.url).toBe(true);
+      for (const other of ['ccar-f', 'ccdv-f', 'demo-f']) {
+        expect(isAllowedReferenceUrl(entry.url, other), `${other} ${entry.url}`).toBe(false);
+      }
       expect(
         APPROVED_EXTERNAL_SOURCES.some((known) => known.url === entry.url),
         `${entry.url} is approved already`
@@ -598,7 +603,7 @@ describe('Part 2 server-only per-exam URL policy (src/lib/content/exam-url-polic
         'https://platform.claude.com/docs/en/about-claude/pricing',
         'https://platform.claude.com/docs/en/build-with-claude/embeddings',
         ...CCAR_F_EXPLICITLY_FORBIDDEN_PLATFORM_URLS,
-        ...POLICY_APPROVED_EXTERNAL_PAGES.map((p) => p.url),
+        ...APPROVED_EXTERNAL_SOURCES.map((p) => p.url),
       ];
 
       for (const exam of ['demo-f', 'ccdv-f', 'ccar-p', 'ccdv-p'] as const) {
