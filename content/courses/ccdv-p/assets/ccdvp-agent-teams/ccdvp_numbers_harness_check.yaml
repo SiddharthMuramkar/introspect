@@ -26,10 +26,11 @@ tutor_notes: >
   itself: the open one fails here only because of its three changed copies. Anthropic's article counts
   the Agent SDK as a framework, too, so it has to pass the same test. To log full requests and replies
   with it, set `CLAUDE_CODE_ENABLE_TELEMETRY=1`, choose a logs exporter, and set
-  `OTEL_LOG_RAW_API_BODIES`: with `1`, long bodies are cut at 60 KB, and with `file:<dir>` they go to
-  disk in full. From PHP, you can call a service that runs the Agent SDK, or run the Claude Code command
-  line with `-p`. In Managed Agents, the event history has messages, tool results and status updates.
-  You can read the system prompt in its OpenTelemetry export with full content.
+  `OTEL_LOG_RAW_API_BODIES`: with `1`, long bodies are cut (at 60 KB by default), and with
+  `file:<dir>` they go to disk in full. From PHP, you can call a service that runs the Agent SDK, or
+  run the Claude Code command line with `-p`. In Managed Agents, the event history has messages, tool
+  results and status updates. You can read the system prompt in its OpenTelemetry export with full
+  content.
 prompt_markdown: >-
   The shoe shop now has three teams with an agent each: returns, repairs and questions. Two teams write
   PHP, and one writes TypeScript. In a first test, an agent gave many wrong answers, and nobody could

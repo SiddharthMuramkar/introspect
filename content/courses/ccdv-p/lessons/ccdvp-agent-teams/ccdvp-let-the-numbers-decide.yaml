@@ -98,7 +98,7 @@ teaching_beats:
         - **The kind of job.** Some are easy, others hard. Count each kind on its own.
         - **Luck.** The same case can work today and fail tomorrow. So run each case several times, and count those that work *every* time.
 
-        Anthropic calls the second number **pass^k**: how often all *k* runs of a case work. If four of five runs work, the case doesn't count. One good try is enough only when a person picks the best.
+        Anthropic calls the second number **pass^k**: how often all *k* runs of a case work. If four of five runs work, the case doesn't count. One good try is enough only if you can pick it out.
       try_it: "Work out what one finished job costs, for each kind of job. Then pick a conclusion and click Check answer."
       opener: "Take the exchanges first and the claims second. Which design looks better for each job, and which line of the table tells you that?"
       starters:
