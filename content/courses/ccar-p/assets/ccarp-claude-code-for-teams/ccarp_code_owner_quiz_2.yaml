@@ -19,18 +19,18 @@ tutor_notes: >
   ask who had seen the code by Tuesday evening.
 prompt_markdown: >-
   A ski school's repository has a rule: a change needs a yes from one person before it merges. On
-  Monday, Mia and Claude write a new price list, and she pushes it. On Tuesday, she reads it again,
-  says yes and merges it. On Wednesday, all lessons cost half. Nobody else had seen the change. What
-  should the school change in the rule?
+  Monday, Mia and Claude write a new price list, and she pushes it. On Tuesday, she reads all 40
+  prices again, says yes with a long comment, and merges it. On Wednesday, all lessons cost half.
+  Nobody else had seen the change. Which yes should no longer count in this repository?
 options:
   - option_id: opt_k3x8d6t2
-    label: "A push deletes the yes, so new code always needs a new one"
+    label: "A yes that is older than the last push to the change"
   - option_id: opt_m9f5c2w7
-    label: "The yes has to come from somebody who isn't an author of the change"
+    label: "A yes from a person who has worked on the change"
   - option_id: opt_s4h7n9b5
-    label: "The change needs a second yes, and Claude can give it after a fresh review"
+    label: "A yes from Claude that no person has checked"
   - option_id: opt_y6z2q4j8
-    label: "The agent's account comes off the bypass list, so it has to follow the rule"
+    label: "A yes that comes without a comment or a question"
 server_only:
   correct_option_ids:
     - opt_m9f5c2w7
@@ -39,14 +39,13 @@ server_only:
       This closes a real hole, but not this one. Mia pushed on Monday and said yes on Tuesday, so
       her yes was for the final code.
     opt_m9f5c2w7: >
-      Mia's yes was enough, and she wrote the change. With this rule, the price list waits until a
-      colleague has looked at it.
+      Mia wrote the change and then said yes to it herself. When an author's yes doesn't count, the
+      price list waits until a colleague has looked at it.
     opt_s4h7n9b5: >
-      Claude may find the wrong price, or may miss it. With a yes from Mia and a yes from Claude, the
-      change can still merge before a colleague has seen it.
+      This is a real hole when a person should decide. But here, Claude gave no yes. Mia gave it.
     opt_y6z2q4j8: >
-      This is a good idea for each repository. But here no agent went around the rule. Mia followed
-      it, and she merged the change herself.
+      A yes without a word can mean that nobody has read the change. But Mia read all the prices and
+      wrote a comment. She just didn't see her own mistake.
   explanation_summary: >
     Look for the hole that was used. "One person" can mean the author, and some tools count it that
     way. When you want a second pair of eyes, the rule has to say so: a person who isn't an author.

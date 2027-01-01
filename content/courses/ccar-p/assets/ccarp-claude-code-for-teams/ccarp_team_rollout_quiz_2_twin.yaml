@@ -17,29 +17,31 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Flips the deciding fact of Quiz 2: there is no lock on permission rules here, and only one job
-  may get the permission. So `--allowedTools`, the tempting wrong answer of Quiz 2, is right.
+  may get the permission. So `--allowedTools`, the tempting wrong answer of Quiz 2, is right. Ask
+  for each place: who else would get the rule?
 prompt_markdown: >-
   A cable car company has one key in its managed settings: `permissions.defaultMode` is
-  `dontAsk`. Rules from other places count too. Now one team adds a nightly job. It runs
-  `claude -p` in a fresh copy of the repository and needs `php artisan test`. Only this job should get the new
-  permission: no developer and no other job. How should the team allow the command?
+  `dontAsk`. Rules from other places count too. Now one team adds a nightly job on the build
+  server, where the jobs of all teams run with the same account. It runs `claude -p` in a fresh copy
+  of the repository and needs `php artisan test`. Only this job should get the new permission: no
+  developer and no other job. How should the team allow the command?
 options:
   - option_id: opt_m8v3k6d5
-    label: "Add a rule for `php artisan test` to the managed settings, which all computers in the company read"
+    label: "Add the rule to the managed settings, where no other file ranks above it"
   - option_id: opt_j2r7x4h9
-    label: "Start the job with `--permission-mode acceptEdits`, which overrides the managed `defaultMode`"
+    label: "Add the rule to `~/.claude/settings.json` on the build server, where no developer has it"
   - option_id: opt_f9c5n8w3
-    label: "Add a rule for `php artisan test` to the repository's settings, which travel with the code"
+    label: "Add the rule to the repository's settings, where the whole team can see it"
   - option_id: opt_q4t6b2g7
-    label: "Start the job with `--allowedTools \"Bash(php artisan test)\"`, which gives this run its own rule"
+    label: "Pass the rule with `--allowedTools`, where no settings file shows it"
 server_only:
   correct_option_ids:
     - opt_q4t6b2g7
   per_option_rationales:
     opt_m8v3k6d5: "The tests would run. But each developer and each other job in the company would get the same permission."
-    opt_j2r7x4h9: "This mode approves changes to files, which nobody asked for. It doesn't approve `php artisan test`, and at night nobody can answer."
+    opt_j2r7x4h9: "No developer would get it. But all jobs on this server use the same account, so they all read this file, and each of them could run the command."
     opt_f9c5n8w3: "Each developer who works in this repository would get the permission too. And in a fresh folder that nobody trusted, `claude -p` doesn't use the repository's allow rules."
-    opt_q4t6b2g7: "No lock drops this rule here. It counts for this run alone, and `dontAsk` refuses other commands that need a yes."
+    opt_q4t6b2g7: "No lock drops this rule here. It counts for this run alone, and `dontAsk` refuses other commands that need a yes. You find it in the job's command, not in a file."
   explanation_summary: >
     The deciding fact is that rules from other places count. Then the smallest place is best:
     a flag on the one job that needs the command. With `allowManagedPermissionRulesOnly`, the
