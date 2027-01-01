@@ -1,3 +1,6 @@
+dda24a9eaf6561f319774c97ea7e77af17259936a5f370971cce4ea0833fec42  content/courses/ccar-p/lessons/ccarp-search-and-uptime/ccarp-notice-a-hidden-failure.yaml
+2ff73f08e72043c31eb59b71f2e9b383e77f12a2ffa66026f5874812fffd47d2  content/courses/ccar-p/lessons/ccarp-search-and-uptime/ccarp-pick-a-way-to-search.yaml
+e57f557d7bcc8b9f01b4f32cb881ba9d733991e24216f90b3d02ab341fd29796  content/courses/ccar-p/lessons/ccarp-search-and-uptime/ccarp-stop-retries-piling-up.yaml
 d4a63102862e5fe6e707e2975234decd86cfb0420d61e6883ced4a420d53bd31  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-who-runs-the-agent.yaml
 ba62f933a7e8b49eea22f5f502e3879d896c3324cd1af2e1621c047673079b7c  content/courses/ccdv-f/lessons/ccdvf-agent-design/ccdvf-workflow-or-agent.yaml
 501392351bac10d6d83405808629f03b297f3f295d46c76503e6c9741c8b27ed  content/courses/ccdv-f/lessons/ccdvf-agent-rules/ccdvf-fix-a-lost-agent.yaml
