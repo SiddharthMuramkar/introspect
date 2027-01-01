@@ -61,14 +61,14 @@ entries:
   #check-who-is-asking#   step_number: 2
   #check-who-is-asking#   doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
 
-  #trim-an-agents-tools# - id: ccarp-word-deferred-tool-loading
-  #trim-an-agents-tools#   word: "deferred tool loading"
-  #trim-an-agents-tools#   plain_sentence: "Loading a tool's description only when needed — saves context space, not permission scope."
-  #trim-an-agents-tools#   lesson_id: ccarp-trim-an-agents-tools
-  #trim-an-agents-tools#   lesson_title: "Take away the tools a job doesn't need"
-  #trim-an-agents-tools#   beat_id: beat_2_test_each_tool
-  #trim-an-agents-tools#   step_number: 2
-  #trim-an-agents-tools#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
+  - id: ccarp-word-deferred-tool-loading
+    word: "deferred tool loading"
+    plain_sentence: "Loading a tool's description only when needed: this saves context space, but Claude can still use the tool."
+    lesson_id: ccarp-trim-an-agents-tools
+    lesson_title: "Take away the tools a job doesn't need"
+    beat_id: beat_2_test_each_tool
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
 
   - id: ccarp-word-direct-api-call
     word: "direct API call"
@@ -79,14 +79,14 @@ entries:
     step_number: 2
     doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
 
-  #trim-an-agents-tools# - id: ccarp-word-minimal-footprint
-  #trim-an-agents-tools#   word: "minimal footprint"
-  #trim-an-agents-tools#   plain_sentence: "An agent takes up no more context space and access than its job needs."
-  #trim-an-agents-tools#   lesson_id: ccarp-trim-an-agents-tools
-  #trim-an-agents-tools#   lesson_title: "Take away the tools a job doesn't need"
-  #trim-an-agents-tools#   beat_id: beat_2_test_each_tool
-  #trim-an-agents-tools#   step_number: 2
-  #trim-an-agents-tools#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+  - id: ccarp-word-minimal-footprint
+    word: "minimal footprint"
+    plain_sentence: "An agent takes up no more context space and access than its job needs."
+    lesson_id: ccarp-trim-an-agents-tools
+    lesson_title: "Take away the tools a job doesn't need"
+    beat_id: beat_2_test_each_tool
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
 
   #check-who-is-asking# - id: ccarp-word-privilege-escalation
   #check-who-is-asking#   word: "privilege escalation"
@@ -115,14 +115,14 @@ entries:
   #check-who-is-asking#   step_number: 4
   #check-who-is-asking#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
 
-  #trim-an-agents-tools# - id: ccarp-word-tool-search
-  #trim-an-agents-tools#   word: "tool search"
-  #trim-an-agents-tools#   plain_sentence: "Letting Claude search for a tool on demand instead of loading dozens of descriptions up front."
-  #trim-an-agents-tools#   lesson_id: ccarp-trim-an-agents-tools
-  #trim-an-agents-tools#   lesson_title: "Take away the tools a job doesn't need"
-  #trim-an-agents-tools#   beat_id: beat_3_what_fills_context
-  #trim-an-agents-tools#   step_number: 3
-  #trim-an-agents-tools#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
+  - id: ccarp-word-tool-search
+    word: "tool search"
+    plain_sentence: "Letting Claude search for a tool on demand instead of loading dozens of descriptions up front."
+    lesson_id: ccarp-trim-an-agents-tools
+    lesson_title: "Take away the tools a job doesn't need"
+    beat_id: beat_3_what_fills_context
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)

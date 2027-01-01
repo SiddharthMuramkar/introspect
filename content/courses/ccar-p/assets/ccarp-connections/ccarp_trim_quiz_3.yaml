@@ -1,0 +1,56 @@
+asset_id: ccarp_trim_quiz_3
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "Quiz 3: The deleted order"
+check_id: chk_ccarp_trim_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_key_behind_the_list
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+tutor_notes: >
+  The tool list has one tool already, so a shorter list isn't the answer. Ask who carries out the
+  query, and what that system allows.
+prompt_markdown: >-
+  A print shop's agent tells customers where their order is. It has one tool, `run_query`, which
+  sends a database query from Claude to the order database. The tool signs in with the account of
+  the back office, which can also change and delete orders. In a test, a customer's message made
+  Claude delete an order. Which change stops this for every message?
+options:
+  - option_id: opt_f3t8k6y2
+    label: "Allow one call of `run_query` for each message that the agent answers"
+  - option_id: opt_r9c4w7p5
+    label: "Let `run_query` sign in with another account that can only read orders"
+  - option_id: opt_z5g2m8x3
+    label: "Describe `run_query` as a tool for looking up orders with `SELECT` queries"
+  - option_id: opt_j7n6b4d9
+    label: "Load `run_query` on demand, when a customer's message is about an order"
+server_only:
+  correct_option_ids:
+    - opt_r9c4w7p5
+  per_option_rationales:
+    opt_f3t8k6y2: >
+      One call is enough to delete an order. This limits how often the agent acts, not what it can
+      do.
+    opt_r9c4w7p5: >
+      Claude can write any query, and the database refuses each one that changes an order. The
+      limit doesn't depend on what Claude believes.
+    opt_z5g2m8x3: >
+      A description tells Claude how to use a tool. The tool still sends every query that Claude
+      writes, also a `DELETE`.
+    opt_j7n6b4d9: >
+      Each of these customers writes about an order, so the tool will be there. Loading on demand
+      changes when Claude sees a tool, not what the tool can do.
+  explanation_summary: >
+    A short tool list doesn't help when a powerful key stands behind it. The agent can do anything
+    that the key allows, so give it the rights that the job needs.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
+      scope_constraint: standard

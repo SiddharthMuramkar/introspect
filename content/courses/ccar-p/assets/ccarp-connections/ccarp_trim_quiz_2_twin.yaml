@@ -1,0 +1,61 @@
+asset_id: ccarp_trim_quiz_2_twin
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "Twin 2: Ninety harmless tools"
+check_id: chk_ccarp_trim_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_test_each_tool
+twin_of_asset_id: ccarp_trim_quiz_2
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts are turned around: these tools do no harm, and the job needs all of them at some time.
+  So the setting that failed in the diving school's story solves this one.
+prompt_markdown: >-
+  A botanical garden's agent answers visitors' questions. Its MCP server has 90 tools. Each one
+  reads one public list, such as the opening times or the plants in one house. Visitors ask about
+  every list at some time, and about three of them all day. The descriptions crowd the context
+  window before the first question. Which change frees this room, keeps every answer possible and
+  gives the agent no new power?
+options:
+  - option_id: opt_w8f2n6k9
+    label: "Set `enabled: false` for the tools that visitors need less than once a day"
+  - option_id: opt_q4z7d3r5
+    label: "Shorten the lists that the tools return, so that each answer takes less room"
+  - option_id: opt_s6b9x4g2
+    label: "Replace the server with `Bash`, so that Claude reads the lists with commands"
+  - option_id: opt_h9m5v2c8
+    label: "Add tool search and `defer_loading: true` for all but the three common tools"
+server_only:
+  correct_option_ids:
+    - opt_h9m5v2c8
+  per_option_rationales:
+    opt_w8f2n6k9: >
+      This frees the room, but questions about these lists get no answer anymore. Seldom isn't
+      never.
+    opt_q4z7d3r5: >
+      The room is gone before the first question, so no list has been read yet. The descriptions
+      take it, not the results.
+    opt_s6b9x4g2: >
+      This frees the room, but `Bash` runs any command. Tools that could only read public lists
+      become one tool that can change files.
+    opt_h9m5v2c8: >
+      Claude searches for a rare tool when a visitor asks, and the three common ones are ready at
+      once. The tools are harmless, so it is fine that Claude can still run them.
+  explanation_summary: >
+    These tools pass the harm test and fail the room test. Load them on demand, and keep the few
+    that almost every chat uses.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/tool-search-tool#deferred-tool-loading"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/tool-search-tool#optimization-tips"
+      scope_constraint: standard

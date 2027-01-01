@@ -1,0 +1,257 @@
+lesson_id: ccarp-trim-an-agents-tools
+topic_id: ccarp-connections
+title: "Take away the tools a job doesn't need"
+learner_title: "Take away the tools a job doesn't need"
+slug: ccarp-trim-an-agents-tools
+display_order: 3
+is_lab: false
+learning_goal: >
+  Look at each tool twice, once for the harm that it could do and once for the room that it
+  takes, and choose the fix that solves the problem you really have.
+summary: >
+  Reads what an agent can really reach, tests each tool for harm and for room, finds what fills
+  a context window, and checks the key behind a short tool list.
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+  - ccarp-progressive-discovery-vs-monolithic-context-loading
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/manage-tool-context"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/client-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/costs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+
+widget_asset_ids:
+  - ccarp_trim_agent_reach
+  - ccarp_trim_two_tests_lab
+  - ccarp_trim_context_fill
+  - ccarp_trim_key_behind_list
+
+quiz_asset_ids:
+  - ccarp_trim_quiz_1
+  - ccarp_trim_quiz_2
+  - ccarp_trim_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_what_it_can_reach
+    title: "What a subagent can reach, including what it gets by default"
+    target_concept: >
+      A subagent's prompt doesn't limit it; its tool list does. Without a `tools` list it gets
+      every tool that is available to subagents, `Bash` can change files without `Edit` and
+      `Write`, and a tool that only reads can still open private data that the job doesn't need.
+    exam_traps:
+      - "Reading a missing `tools` line as no tools, or as safe ones only"
+      - "Calling a subagent read-only because `Edit` and `Write` aren't on its list, although `Bash` is"
+      - "Keeping a tool that the job doesn't need because it only reads"
+    check_goal: >
+      Learner repairs three definitions, each with a different reason why the agent can reach
+      more than its job needs.
+    asset_ids:
+      - ccarp_trim_agent_reach
+    pinned_source_refs:
+      - "agent-sdk/subagents#agentdefinition-configuration"
+      - "agent-sdk/subagents#tool-restrictions"
+      - "claude-code/sub-agents#available-tools"
+      - "claude-code/sub-agents#restrict-which-tools-a-subagent-can-use"
+    learner:
+      title: "See what an agent can really reach"
+      explain: |
+        In an app, an `AgentDefinition` describes one subagent, a helper that the main agent can start. Its `prompt` says what the agent **should** do. Its tools decide what it **can** do. When Claude makes a mistake or is fooled, only the second part still sets a limit.
+
+        So read the tools first, and ask three questions:
+
+        - Which tools does the agent get? Check what is written, and what isn't.
+        - What is the strongest thing that each tool can do?
+        - Whose data can each tool open? What an agent reads can end up in its answer.
+
+        In Claude Code, you can write a subagent as a file in `.claude/agents/`. A missing `tools` line means the same there.
+      try_it: "Open the three files. Compare each agent's job with what it can reach, and repair what doesn't fit. Then click **Check my work**."
+      opener: "Start with one of the three files. What is this agent's job, and what could it do on its worst day?"
+      starters:
+        - "Why doesn't the prompt set a limit?"
+        - "How do I find out what one tool can do?"
+        - "Can an agent do harm by reading?"
+
+  - beat_id: beat_2_test_each_tool
+    title: "Two tests for each tool: harm and room"
+    target_concept: >
+      Harm and room are two separate problems. Loading a tool on demand saves context space, but
+      Claude can still find it and run it. Switching it off saves the space and takes the power
+      away. The job decides what stays, not how often a tool runs.
+    exam_traps:
+      - "Loading a dangerous tool on demand and calling it out of reach"
+      - "Removing a tool that the job needs because it seldom runs"
+      - "Leaving tools switched on that a server adds later"
+    check_goal: >
+      Learner finds settings that send the reminder, close three dangers and leave the context
+      window free, and sees that loading on demand fixes only the last of these.
+    asset_ids:
+      - ccarp_trim_two_tests_lab
+    pinned_source_refs:
+      - "platform/tool-search-tool#deferred-tool-loading"
+      - "platform/manage-tool-context#the-four-approaches"
+      - "platform/mcp-connector#tool-configuration-options"
+      - "platform/mcp-connector#configuration-merging"
+      - "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta"
+      - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
+    learner:
+      title: "Test each tool twice"
+      explain: |
+        A tool gives Claude a power, and its description takes room in the context window. Test each tool twice:
+
+        - **Harm:** what is the worst it could do?
+        - **Room:** how much does it fill before the first message?
+
+        An agent with no more access and context than its job needs passes both (the exam says *minimal footprint*).
+
+        In the Claude API, each MCP tool has two settings:
+
+        - `enabled: false` switches it off.
+        - `defer_loading: true` keeps its description out until Claude searches for it: **deferred tool loading**.
+
+        Each week, a choir's agent reminds one singer by email to unlock the hall. It looks up the address. Every day, it opens sheet-music tools for a fun fact nobody needs.
+      try_it: "Pick your guess and click **Run**. Then change one setting at a time and run it again, until all five rows go right."
+      opener: "Pick one of the choir's tools. What does the reminder need from it, and what else could it do?"
+      starters:
+        - "Can a harmless tool still be a problem?"
+        - "How do I find the worst thing a tool can do?"
+        - "What does Claude see before the first message?"
+
+  - beat_id: beat_3_what_fills_context
+    title: "Descriptions, results or noise: what fills the context window"
+    target_concept: >
+      Tool search helps against many descriptions, a script in a sandbox against large results,
+      and a subagent against noisy output that needs judgment. Keep the few most used tools
+      loaded, and don't swap a limited server for `Bash` just to save room.
+    exam_traps:
+      - "Turning on tool search when large results fill the window"
+      - "Deferring the few tools that almost every chat uses"
+      - "Replacing limited tools with `Bash` to save room, which gives the agent more power"
+    check_goal: >
+      Learner matches three full context windows to three fixes, and rejects a fix that saves
+      room but adds power.
+    asset_ids:
+      - ccarp_trim_context_fill
+    pinned_source_refs:
+      - "platform/tool-search-tool#deferred-tool-loading"
+      - "platform/manage-tool-context#the-four-approaches"
+      - "platform/mcp-connector#tool-configuration-options"
+    learner:
+      title: "Find what fills the context window"
+      explain: |
+        "The context window is full" is a complaint, not a cause. What fills it?
+
+        - **Descriptions** of tools can be there before the first message.
+        - **Results** are data from a tool call, such as a long table.
+        - **Noise** is long output that someone has to read and judge, such as a test log.
+
+        Three fixes can help. A subagent has its own context window and sends a short report. With **tool search** in the request, Claude finds tools with `defer_loading: true`. A script can call tools from a **sandbox** (a closed-off place to run code) and return only what it prints.
+
+        Each has a price: a second agent, an extra step, a safe place for code.
+      try_it: "Make the three decisions below. Before each one, say what fills the window. After each choice, read what happens."
+      opener: "Look at the first company. At which moment does its context window fill up?"
+      starters:
+        - "How can I see what fills the window?"
+        - "What does a search for a tool cost?"
+        - "Why does a script need a sandbox?"
+
+  - beat_id: beat_4_key_behind_the_list
+    title: "Tool, data and key: three limits behind one call"
+    target_concept: >
+      A short tool list with a powerful key is still powerful. Limit the tool, the data and the
+      key together, outside Claude, so that another limit holds when one of them fails. An MCP
+      toolset without settings switches on every tool of its server.
+    exam_traps:
+      - "Trusting a short tool list although the key behind it allows everything"
+      - "Storing a full-access key more safely instead of giving it fewer rights"
+      - "Writing 'never delete' into the system prompt instead of taking the right away"
+    check_goal: >
+      Learner finds the one line in a request that lets a fooled agent delete the bookings.
+    asset_ids:
+      - ccarp_trim_key_behind_list
+    pinned_source_refs:
+      - "platform/mcp-connector#tool-configuration-options"
+      - "platform/mcp-connector#configuration-merging"
+      - "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta"
+      - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
+    learner:
+      title: "Check the key behind the list"
+      explain: |
+        Claude asks for a tool. Behind the tool, another system does the work. So three things decide what one call can do:
+
+        - **Tool:** which actions can Claude ask for?
+        - **Data:** which records can these actions touch?
+        - **Key:** what does the other system allow?
+
+        With the **MCP connector**, the Claude API calls a remote MCP server for you. In your request, `mcp_servers` holds the server's address and the key for it, `authorization_token`. That isn't your API key for Claude: it opens the other system.
+
+        In `tools`, an `mcp_toolset` holds the settings for the server's tools. `default_config` is for all of them, and `configs` is for single ones.
+      try_it: "Read the request line by line. Ask what each line allows on a bad day. Then choose one change and click **Check answer**."
+      opener: "Follow the one query from Claude to the bookings. Who or what could say no on the way?"
+      starters:
+        - "Who checks the key, Claude or the other system?"
+        - "What is the difference between tool and data limits?"
+        - "Does a system prompt count as a limit?"
+
+checked_facts:
+  - id: missing_tools_list_inherits
+    wrong_belief: "A subagent without a `tools` list has no tools, or only the safe ones."
+    fact: "A subagent without a `tools` list gets every tool that is available to subagents, MCP tools included, and a subagent that lists `Bash` can change files even when `Edit` and `Write` aren't on its list."
+    sources:
+      - "agent-sdk/subagents#agentdefinition-configuration"
+      - "agent-sdk/subagents#tool-restrictions"
+      - "claude-code/sub-agents#available-tools"
+      - "claude-code/sub-agents#restrict-which-tools-a-subagent-can-use"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/subagents#tool-restrictions"
+    steps:
+      - beat_1_what_it_can_reach
+  - id: loading_on_demand_takes_no_tool_away
+    wrong_belief: "A dangerous tool is out of reach when `defer_loading: true` keeps its description out of the context window."
+    fact: "`defer_loading: true` keeps a tool's description out of the context window until Claude finds it with tool search, but Claude can then call the tool and gets its full result, while `enabled: false` switches a tool of an MCP server off."
+    sources:
+      - "platform/tool-search-tool#deferred-tool-loading"
+      - "platform/manage-tool-context#the-four-approaches"
+      - "platform/mcp-connector#tool-configuration-options"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#deferred-tool-loading"
+    steps:
+      - beat_2_test_each_tool
+      - beat_3_what_fills_context
+  - id: new_tools_and_the_key_behind_the_list
+    wrong_belief: "A short tool list makes an agent safe, whatever key stands behind it."
+    fact: "An MCP server's tools are all on by default, also the ones that it adds later, while `enabled: false` in `default_config` leaves on only the tools that `configs` switches on, and a short list doesn't narrow what the key behind a tool allows."
+    sources:
+      - "platform/mcp-connector#tool-configuration-options"
+      - "platform/mcp-connector#configuration-merging"
+      - "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta"
+      - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#tool-configuration-options"
+    steps:
+      - beat_2_test_each_tool
+      - beat_4_key_behind_the_list
