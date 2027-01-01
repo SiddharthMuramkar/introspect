@@ -118,7 +118,7 @@ stages:
         label: "Stop the other run, and do all 40 pages from the start"
         consequence_markdown: >
           37 finished pages are done a second time. If this run also needs more than a day, tomorrow's
-          run stops it in the same way, and pages 39 and 40 are never done.
+          run stops it in the same way, and the last pages are never done.
         tradeoff_note: "Stop a run if it does harm, not because it is late."
         risk_level: medium
         next_stage_id: null
