@@ -19,14 +19,14 @@ source_refs:
     ref_value: "platform/optimizing-for-cost-and-intelligence"
     scope_constraint: standard
 tutor_notes: >-
-  No clear difference overall, none on the hardest questions, and both keep the 90%. Then the price
+  No clear difference overall, none on the hardest questions, and both reach the 85%. Then the price
   decides.
 prompt_markdown: >-
-  A museum's app answers its visitors. At least 90% of the answers must be right, in total and for
-  the 80 hardest questions. Version A is live. Version B has a bigger model and costs four times as
+  A museum's app answers its visitors. At least 85% of the answers must be right, in total and for
+  the 40 hardest questions. Version A is live. Version B has a bigger model and costs four times as
   much. Both answered the same 300 questions three times: A got 93%, 94% and 92%, B 94%, 95% and
-  93%. On the hardest questions, each got 91%. The test is big enough to show a 3-point lead. What
-  should the museum do?
+  93%. On the hardest questions, each got 91%. With scores this high, the test can show a 3-point
+  lead. What should the museum do?
 options:
   - option_id: opt_t4x7t3dj
     label: "Move to B, because its average is 1 point higher than that of A"
@@ -44,7 +44,7 @@ server_only:
       A moves by 2 points alone, so 1 point can be luck. And for this point, the museum would pay
       four times as much.
     opt_s7c7x4hd: >-
-      Both versions keep the 90%, in total and for the hardest questions. B shows no lead that
+      Both versions reach the 85%, in total and for the hardest questions. B shows no lead that
       matters here, so the cheaper version wins.
     opt_v3f6d5zk: >-
       The test was big enough to show a lead of 3 points, and there is none. To find a smaller one

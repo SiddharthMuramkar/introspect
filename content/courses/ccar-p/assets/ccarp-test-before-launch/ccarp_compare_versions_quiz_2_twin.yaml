@@ -29,7 +29,7 @@ options:
   - option_id: opt_t8c4w7pq
     label: "The ten questions about safety, 30 trials each, with the new version"
   - option_id: opt_c4h4q4jx
-    label: "The ten questions about safety, 1 trial each, with the new version"
+    label: "30 other questions about safety, 10 trials each, with the new version"
   - option_id: opt_z8n5g6sn
     label: "150 other questions from guests, 2 trials each, with the new version"
 server_only:
@@ -40,11 +40,11 @@ server_only:
       Only 20 of these 300 replies are about safety. An answer that is wrong once in ten times would
       probably stay hidden.
     opt_t8c4w7pq: >-
-      Now you want to know if the same ten answers are right each time. Only many trials of the same
-      question can show a mistake that happens once in ten times.
+      Now you want to know if the same ten answers are right each time. One right answer can be luck.
+      Only many trials of the same question can show a mistake that happens once in ten times.
     opt_c4h4q4jx: >-
-      This is cheap, but one right answer can be luck. An answer that is right nine times out of ten
-      will usually pass this test.
+      This tells you more about safety questions in general. But the ten that have to be right each
+      time aren't in this test.
     opt_z8n5g6sn: >-
       New questions show how the version does in general. But that isn't the open question, and the
       ten safety questions aren't even in this test.

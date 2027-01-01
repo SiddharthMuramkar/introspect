@@ -20,7 +20,8 @@ tutor_notes: >
   shows up in about 8 of 10 tests. Only 200 tickets, 3 trials and the same tickets for both versions
   keep all three rows right. Before the Learner finds it, don't name it. Ask which setting made the
   smallest lead drop most, and what it cost. Three plans cost exactly 1,200 replies with the same
-  tickets: 50 x 12 shows 9 points, 100 x 6 shows 7 and 200 x 3 shows 6. If asked how many trials are
+  tickets: 50 x 12 shows 9 points, 100 x 6 shows 7 and 200 x 3 shows 6. The smallest lead is about a
+  real difference: if B is better by less, the test can easily miss it. If asked how many trials are
   normal: no page gives one number for each test. Plugin evals and /eval-builder run each case three
   times by default.
 lab:
@@ -54,11 +55,11 @@ lab:
         - { id: different, label: "Different tickets for A and B" }
         - { id: same, label: "The same tickets for A and B" }
   guess:
-    label: "If B leads by 6 points in this test, what is that?"
+    label: "If B is really 6 points better, will this test show it?"
     options:
-      - { id: maybe_luck, label: "Maybe just luck" }
-      - { id: real_lead, label: "A real lead" }
-      - { id: too_expensive, label: "Nothing, the test costs too much" }
+      - { id: can_miss_it, label: "No, it can easily miss it" }
+      - { id: will_show_it, label: "Yes, most likely" }
+      - { id: too_expensive, label: "It doesn't matter, the test costs too much" }
   rows:
     - id: price
       title: "Price (at most 1,200 replies)"
@@ -175,7 +176,7 @@ lab:
           right: true
           text: "About 4 points. A lead of 6 is big enough to see."
     - id: verdict
-      title: "If B leads by 6 points, the company can say"
+      title: "If B is really 6 points better, what does the company learn?"
       outcomes:
         - when:
             - { tickets: t100, trials: k12 }
@@ -187,19 +188,19 @@ lab:
             - { pairing: different, tickets: t100, trials: [k1, k3, k6] }
             - { pairing: different, tickets: t200, trials: [k1, k3] }
           right: false
-          text: "Maybe B just got the easier tickets."
+          text: "Not enough. A can get the easier tickets, and that hides the lead."
         - when: { pairing: same, trials: k1 }
           right: false
-          text: "Maybe B was lucky. Each ticket ran only once."
+          text: "Not enough. Each ticket runs only once, so luck can hide the lead."
         - when: { pairing: same, tickets: t50, trials: [k3, k6, k12] }
           right: false
-          text: "Maybe B is only better on these 50 tickets."
+          text: "Not enough. 50 tickets say too little about all the others."
         - when: { pairing: same, tickets: t100, trials: [k3, k6] }
           right: false
-          text: "B may be better, or it may be luck."
+          text: "Not enough. It's close, but the test can miss the lead."
         - when: { pairing: same, tickets: t200, trials: k3 }
           right: true
-          text: "B is better. That's hardly luck."
+          text: "Most likely, it sees the lead. And then it's hardly luck."
   results:
     - when:
         - { pairing: different, tickets: t100, trials: k12 }
@@ -228,5 +229,5 @@ lab:
       why: "With 100 tickets, the company can pay for 6 trials at most, and then the smallest lead is 7 points. Could the same 1,200 replies do more?"
     - when: { pairing: same, tickets: t200, trials: k3 }
       line: "The company can pay for this test, and it can show a lead of 6 points."
-      why: "You have 200 different tickets, three trials of each, and you compare A and B ticket by ticket. 50 tickets with 12 trials cost the same 1,200 replies, but they only show a lead of 9 points."
+      why: "You have 200 different tickets, three trials of each, and you compare A and B ticket by ticket. 50 tickets with 12 trials cost the same 1,200 replies, but they only show a lead of 9 points. Many trials of one ticket answer another question: does Claude get it right each time?"
       note: "The judge's calls cost money too, so add them to your price. If nobody waits for the results, send the requests as a batch, for half the price."

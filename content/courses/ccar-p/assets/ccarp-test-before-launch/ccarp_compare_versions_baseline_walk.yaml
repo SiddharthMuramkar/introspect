@@ -28,9 +28,9 @@ stages:
     beat_id: beat_2_old_against_itself
     title: "Decision 1: One run each"
     prompt_markdown: >
-      The company starts with a small test. Each version answers the same 100 tickets once. A gets 78
-      right, and B gets 82. Only the prompt is different. The boss asks, "Does B win?" What do you
-      say?
+      The boss is in a hurry, so the company starts small: each version answers the same 100 tickets,
+      and only once. A gets 78 right, and B gets 82. Only the prompt is different. The boss asks,
+      "Does B win?" What do you say?
     choices:
       - choice_id: prompt_did_it
         label: "Yes. Only the prompt is different, so the 4 points come from the prompt"
@@ -53,7 +53,7 @@ stages:
         label: "Not yet. First, run A two more times, with 100 other tickets each time"
         consequence_markdown: >
           A gets 88 and 70. But some tickets are easier than others. Did A move, or were the tickets
-          different? You can't say, because two things changed again.
+          different? You can't say, because two things changed again. So these two scores don't help.
         tradeoff_note: "Other tickets are useful for a bigger test. They don't show how far A moves by itself."
         risk_level: medium
         next_stage_id: stage_three_scores

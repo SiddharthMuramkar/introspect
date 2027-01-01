@@ -120,13 +120,13 @@ teaching_beats:
       - "platform/glossary#temperature"
       - "platform/optimizing-for-cost-and-intelligence#automate-the-search-with-the-claude-api-skill"
     learner:
-      title: "Run the old version against itself"
+      title: "Decide if a lead is real"
       explain: |
-        The backup company from Step 1 has repaired its plan. Now A and B differ in one thing: the prompt.
+        The backup company from Step 1 has repaired its plan. Now only the prompt is different.
 
         But send Claude the same ticket twice, and you can get two different answers, one right and one wrong. So the score of a version can move, although nobody changed anything. This is called **run-to-run variance**.
 
-        Can't you switch it off? An old tip says: set the *temperature* to 0. This setting controls how random the answers are. But even at 0, they can differ. And newer Claude models don't accept it: the request fails.
+        An old tip says: set the *temperature* to 0. This setting controls how random the answers are. At 0, Claude picks the most likely next word. But the answers can still differ, and newer Claude models and the newest API version refuse the setting: the request fails.
 
         The version that you compare with is your **baseline**. Usually it's the one that is live, so here it's A.
       try_it: "Make the two decisions below. Each time, pick what you would tell the boss, and click **Choose**. Then read what happens."
@@ -167,9 +167,9 @@ teaching_beats:
         - How many trials for each ticket?
         - The same tickets for both versions, or different ones?
 
-        These three set the price: *tickets × trials × 2 versions*. They also decide how small a lead the test can show. If a lead is smaller than that, it can be luck.
+        These three set the price: *tickets × trials × 2 versions*. They also decide how small a lead the test can show. If B is better by less than that, the test can easily miss it.
 
-        The company hopes that B gets about 6 points more than A. It can pay for 1,200 replies.
+        If B is really 6 points better than A, the company wants to see it. It can pay for 1,200 replies.
       try_it: "Pick your guess and click **Run**. Look at the smallest lead that the test can show. Then change one setting at a time, until all rows are right."
       opener: "You can pay for 1,200 replies. Would you spend them on more tickets, or on more trials of each ticket? What makes you think so?"
       starters:
@@ -204,9 +204,9 @@ teaching_beats:
     learner:
       title: "Say only what the test shows"
       explain: |
-        The test is done. Both versions answered 200 tickets, with three trials each. What do you tell the boss? There are three verdicts, not two:
+        The test is done. Both versions answered the same 200 tickets, with three trials each. What do you tell the boss? There are three verdicts, not two:
 
-        - **B is better.** Its lead is clearly bigger than what A moves by itself.
+        - **B is better.** Only one thing changed, the test was big enough to show this lead, and A alone moves much less.
         - **No clear difference.** The test was big enough to show a lead that matters, and there is none. Then keep the version that costs less.
         - **Too small to tell.** B may be better or worse, but this test can't show it.
 

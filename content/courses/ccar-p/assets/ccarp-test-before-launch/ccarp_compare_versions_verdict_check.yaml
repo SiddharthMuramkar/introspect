@@ -27,8 +27,7 @@ tutor_notes: >-
   ask what three more trials of the same 14 tickets can teach. Don't point to the row before they
   answer.
 prompt_markdown: >-
-  Each number is the share of right answers. When A ran against itself, it moved by 2 points. A
-  wrong answer about lost data costs the company the most: the customer may lose files forever. B
+  Each number is the share of right answers. When A ran against itself, it moved by 2 points. B
   costs the same as A. What should the team do next?
 code_language: markdown
 code_snippet: |
@@ -52,8 +51,9 @@ server_only:
     - opt_v7n3b7bk
   per_option_rationales:
     opt_c2s6w8wj: >-
-      That's true for all tickets together. But B looks worse for lost data, the group where a
-      mistake costs the most. The total hides it, because this group has only 14 of 200 tickets.
+      That's true for all tickets together. But B looks worse for lost data, and there a wrong answer
+      costs the most: the customer may lose files forever. The total hides it, because this group has
+      only 14 of 200 tickets.
     opt_v7n3b7bk: >-
       B is better overall. For lost data, 14 tickets are too few to tell. One ticket is worth about
       7 points there, so 12 points are less than two tickets. More tickets of this kind can show if
@@ -68,7 +68,8 @@ server_only:
     One test, two verdicts. Overall, B is better. For lost data, the test is too small to tell. So
     ask the open question first, with more tickets of this kind. And before you release a winner,
     check it on fresh runs: in one Anthropic test, a new prompt won at first, but lost its lead in
-    three fresh runs.
+    three fresh runs. If B cost more, you'd also ask: is A good enough, in total and for each
+    important group? Then the cheaper version can stay.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/statistical-approach-to-model-evals"

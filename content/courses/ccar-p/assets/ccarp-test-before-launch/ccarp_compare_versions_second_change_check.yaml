@@ -29,9 +29,9 @@ prompt_markdown: >-
 code_language: yaml
 code_snippet: |
   question: Does the shorter prompt give better answers?
-  tickets: tickets/spring.csv    # 120 real tickets, for A and B
-  runs_per_ticket: 3             # for A and B
-  judge: claude-opus-5-6         # marks A and B
+  tickets: tickets/spring.csv    # 120 real tickets
+  runs_per_ticket: 3
+  judge: claude-opus-5-6         # marks the answers
   version_a:
     model: claude-sonnet-5-5
     prompt: prompts/live.md
@@ -59,7 +59,7 @@ server_only:
       runs can't say which of the two helped.
     opt_c8z2w8xm: >
       Now only the prompt is different, so only the prompt can explain a better score. The new model
-      gets its own test later. Then the model changes, and the prompt stays the same.
+      gets its own test later. There, a new system prompt would be the second change.
     opt_p3b5k6ws: >
       That test answers another question: is the new pair better than the old one? Maybe the model
       brings 5 points, and the shorter prompt costs 3. She would see a plus and keep a bad prompt.

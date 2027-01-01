@@ -73,7 +73,7 @@ describe('ccarp_compare_versions_budget_lab: 3 × 4 × 2 = 24 combinations', () 
     const player = newPlayer();
     expect(player.draft.settings).toEqual({ tickets: 't50', trials: 'k1', pairing: 'different' });
     expect(player.screen.run).toBeNull();
-    const shown = run(player.draft.settings, 'real_lead');
+    const shown = run(player.draft.settings, 'will_show_it');
     expect(shown.goalReached).toBe(false);
     expect(shown.rows.price).toMatchObject({ right: true });
 
@@ -91,7 +91,7 @@ describe('ccarp_compare_versions_budget_lab: 3 × 4 × 2 = 24 combinations', () 
           count += 1;
           const settings = { tickets: ticketsId, trials: trialsId, pairing };
           const label = JSON.stringify(settings);
-          const { rows, line, goalReached } = run(settings, 'maybe_luck');
+          const { rows, line, goalReached } = run(settings, 'can_miss_it');
 
           const replies = tickets * trials * 2;
           const affordable = replies <= BUDGET;
@@ -162,6 +162,37 @@ describe('the scores around the lab', () => {
     // "12 points are less than two tickets" in a group of 14
     expect(86 - 74).toBeLessThan((2 * 100) / 14);
   });
+
+  it.each(['ccarp_compare_versions_quiz_3', 'ccarp_compare_versions_quiz_3_twin'])(
+    'keeps the total and the hardest questions of %s possible together',
+    (assetId) => {
+      const asset = load(assetId);
+      if (asset.widget_kind !== 'concept_check') throw new Error('not a concept_check');
+      const text = asset.prompt_markdown.replace(/\s+/g, ' ');
+      const questions = Number(/same (\d+) questions/.exec(text)![1]);
+      const hardest = Number(/the (\d+) hardest questions/.exec(text)![1]);
+      const limit = Number(/At least (\d+)%/.exec(text)![1]);
+      const runs = /A got (\d+)%, (\d+)% and (\d+)%, B (\d+)%, (\d+)% and (\d+)%/.exec(text)!;
+      const [a1, a2, a3, b1, b2, b3] = runs.slice(1).map(Number);
+      const each = /hardest questions, each got (\d+)%/.exec(text);
+      const split = /hardest questions, A got (\d+)%, B (\d+)%/.exec(text);
+      const [hardA, hardB] = (each ? [each[1], each[1]] : split!.slice(1)).map(Number);
+
+      const others = (total: number, hard: number) =>
+        (total * questions - hard * hardest) / (questions - hardest);
+      const othersA = others((a1 + a2 + a3) / 3, hardA);
+      const othersB = others((b1 + b2 + b3) / 3, hardB);
+      for (const share of [othersA, othersB]) expect(share).toBeLessThan(98);
+      // The hardest questions are the hard ones, and the two versions are about equal on the others
+      expect(othersA).toBeGreaterThan(hardA);
+      expect(othersB).toBeGreaterThan(hardB);
+      expect(Math.abs(othersA - othersB)).toBeLessThan(3);
+      // No total and no group is so close to the limit that one or two questions decide
+      for (const hard of [hardA, hardB]) {
+        expect(Math.abs(hard - limit)).toBeGreaterThan((2 * 100) / hardest);
+      }
+    }
+  );
 
   it('keeps the lead of Step 2 smaller than the movement of the old version', () => {
     const asset = load('ccarp_compare_versions_baseline_walk');

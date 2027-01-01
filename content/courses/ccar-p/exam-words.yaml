@@ -98,7 +98,7 @@ entries:
     lesson_title: "Find out if the new version is really better"
     beat_id: beat_2_old_against_itself
     step_number: 2
-    doc_url: https://code.claude.com/docs/en/eval-builder
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
   #check-the-judge# - id: ccarp-word-self-preference
   #check-the-judge#   word: "self-preference"

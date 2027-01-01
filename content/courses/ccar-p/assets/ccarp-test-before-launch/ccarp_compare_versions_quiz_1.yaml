@@ -21,7 +21,7 @@ prompt_markdown: >-
   A garden center has an app that tells customers how to care for their plants. In May, the live
   version answered 150 questions from customers. It ran three times and got 74%, 75% and 73%. Then
   the team wrote a new prompt. In June, the version with this prompt answered 150 new questions. It
-  also ran three times and got 81%, 82% and 80%. The model and the judge were the same. What do the
+  also ran three times and got 83%, 84% and 82%. The model and the judge were the same. What do the
   scores say about the new prompt?
 options:
   - option_id: opt_j3g6z9rh
@@ -31,7 +31,7 @@ options:
   - option_id: opt_m8z6k5ts
     label: "We can't tell, because three runs of each version may be too few"
   - option_id: opt_x5d8d7hd
-    label: "We can't tell, because the questions in June may be easier"
+    label: "We can't tell, because the second set of questions may be easier"
 server_only:
   correct_option_ids:
     - opt_x5d8d7hd
