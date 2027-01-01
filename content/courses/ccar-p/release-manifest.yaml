@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -22,7 +22,7 @@ lessons: []
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
   # Position 1: ccarp-pick-the-connection
-  #pick-the-connection# - lessons/ccarp-connections/ccarp-pick-the-connection.yaml
+  - lessons/ccarp-connections/ccarp-pick-the-connection.yaml
   # Position 3: ccarp-trim-an-agents-tools
   #trim-an-agents-tools# - lessons/ccarp-connections/ccarp-trim-an-agents-tools.yaml
   # Position 4: ccarp-check-who-is-asking
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -63,16 +63,16 @@ widget_assets: []
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
   # ccarp-pick-the-connection
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_result_or_job.yaml
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_way_in_lab.yaml
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_order_state.yaml
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_hard_limit.yaml
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_1.yaml
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_2.yaml
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_3.yaml
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_1_twin.yaml
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_2_twin.yaml
-  #pick-the-connection# - assets/ccarp-connections/ccarp_connection_quiz_3_twin.yaml
+  - assets/ccarp-connections/ccarp_connection_result_or_job.yaml
+  - assets/ccarp-connections/ccarp_connection_way_in_lab.yaml
+  - assets/ccarp-connections/ccarp_connection_order_state.yaml
+  - assets/ccarp-connections/ccarp_connection_hard_limit.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_1.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_2.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_3.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_1_twin.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_2_twin.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_3_twin.yaml
   # ccarp-trim-an-agents-tools
   #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_agent_reach.yaml
   #trim-an-agents-tools# - assets/ccarp-connections/ccarp_trim_two_tests_lab.yaml

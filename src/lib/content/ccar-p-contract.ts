@@ -562,6 +562,10 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: ['ccarp-connection-mechanism-selection'],
       },
       {
+        docSlug: 'platform/bash-tool',
+        taskStatements: ['ccarp-connection-mechanism-selection'],
+      },
+      {
         docSlug: 'platform/how-tool-use-works',
         taskStatements: ['ccarp-connection-mechanism-selection'],
       },

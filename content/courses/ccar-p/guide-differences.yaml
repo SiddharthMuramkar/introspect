@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -16,35 +16,35 @@ differences: []
   # END Topic 4: ccarp-model-and-request
 
   # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
-  #pick-the-connection# - id: ccarp-diff-two-ways-not-one
-  #pick-the-connection#   domain_id: ccarp-d3
-  #pick-the-connection#   exam_objective: ccarp-connection-mechanism-selection
-  #pick-the-connection#   situation: "Direct API or CLI"
-  #pick-the-connection#   exam_guide_says: "Direct API/CLI is one option."
-  #pick-the-connection#   today_says: "They are two options. A CLI needs a shell and usually keeps its key in a file."
-  #pick-the-connection#   lesson_id: ccarp-pick-the-connection
-  #pick-the-connection#   lesson_title: "Choose how Claude reaches another system"
-  #pick-the-connection#   beat_id: beat_2_pick_the_way_in
-  #pick-the-connection#   step_number: 2
-  #pick-the-connection#   doc_title: "Building agents that reach production systems with MCP"
-  #pick-the-connection#   doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
-  #pick-the-connection#   doc_slug: anthropic-articles/building-agents-that-reach-production-systems-with-mcp
-  #pick-the-connection#   checked_date: "2027-01-01"
+  - id: ccarp-diff-two-ways-not-one
+    domain_id: ccarp-d3
+    exam_objective: ccarp-connection-mechanism-selection
+    situation: "Direct API or CLI"
+    exam_guide_says: "Direct API/CLI is one option."
+    today_says: "They are two options. A CLI needs a shell and usually keeps its key in a file."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_2_pick_the_way_in
+    step_number: 2
+    doc_title: "Building agents that reach production systems with MCP"
+    doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
+    doc_slug: anthropic-articles/building-agents-that-reach-production-systems-with-mcp
+    checked_date: "2027-01-01"
 
-  #pick-the-connection# - id: ccarp-diff-mcp-is-stateless
-  #pick-the-connection#   domain_id: ccarp-d3
-  #pick-the-connection#   exam_objective: ccarp-connection-mechanism-selection
-  #pick-the-connection#   situation: "Keeping state with MCP"
-  #pick-the-connection#   exam_guide_says: "Statefulness is a constraint to weigh."
-  #pick-the-connection#   today_says: "In its 2026-07-28 version, MCP is stateless: every call that continues earlier work must send its ID."
-  #pick-the-connection#   lesson_id: ccarp-pick-the-connection
-  #pick-the-connection#   lesson_title: "Choose how Claude reaches another system"
-  #pick-the-connection#   beat_id: beat_3_where_state_lives
-  #pick-the-connection#   step_number: 3
-  #pick-the-connection#   doc_title: "MCP specification: Overview"
-  #pick-the-connection#   doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic
-  #pick-the-connection#   doc_slug: mcp/spec-basic
-  #pick-the-connection#   checked_date: "2027-01-01"
+  - id: ccarp-diff-mcp-is-stateless
+    domain_id: ccarp-d3
+    exam_objective: ccarp-connection-mechanism-selection
+    situation: "Keeping state with MCP"
+    exam_guide_says: "Statefulness is a constraint to weigh."
+    today_says: "In its 2026-07-28 version, MCP is stateless: every call that continues earlier work must send its ID."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_3_where_state_lives
+    step_number: 3
+    doc_title: "MCP specification: Overview"
+    doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic
+    doc_slug: mcp/spec-basic
+    checked_date: "2027-01-01"
 
   #check-who-is-asking# - id: ccarp-diff-sign-in-without-a-key
   #check-who-is-asking#   domain_id: ccarp-d3

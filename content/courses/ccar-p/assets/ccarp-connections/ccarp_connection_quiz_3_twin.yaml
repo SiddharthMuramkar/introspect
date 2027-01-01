@@ -1,0 +1,62 @@
+asset_id: ccarp_connection_quiz_3_twin
+lesson_id: ccarp-pick-the-connection
+widget_kind: concept_check
+title: "Twin 3: New rules for the charity"
+check_id: chk_ccarp_connection_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_hard_limit_decides
+twin_of_asset_id: ccarp_connection_quiz_3
+task_statement_ids:
+  - ccarp-connection-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-multiagent-orchestration"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding facts are changed: the job needs judgment, and there are three days for it. Ask
+  what the hard limit is now. It's the room in the assistant's chat, not the time. Don't name
+  the answer first.
+prompt_markdown: >-
+  A charity gives money to 60 projects. Today it got 250 pages of new rules, and it wants to
+  know which projects could break one of them, and why. Nobody can write down the steps for
+  this. The answer is needed in three days. The charity's assistant answers questions from
+  donors all day, and its chat must stay short. Who should do the job?
+options:
+  - option_id: opt_t3k6w9hb
+    label: "The assistant, with tools that open the rules and the projects"
+  - option_id: opt_c8n4z7xp
+    label: "The charity's own code, with a list of important words from the rules"
+  - option_id: opt_j5d2v8rm
+    label: "A second agent for the rules, and the assistant for the 60 projects"
+  - option_id: opt_q9f7b3gs
+    label: "A second agent, with tools that open the rules and the projects"
+server_only:
+  correct_option_ids:
+    - opt_q9f7b3gs
+  per_option_rationales:
+    opt_t3k6w9hb: >-
+      Each page that it opens stays in its chat after Claude has read it. The chat fills up, and
+      donors can get worse answers.
+    opt_c8n4z7xp: >-
+      Code is fast, but speed isn't the problem here. Whether a project breaks a rule is a
+      question of judgment, and a list of words can't answer it.
+    opt_j5d2v8rm: >-
+      Then 60 projects go through the assistant's chat, and that one must stay short. And
+      whoever looks for a broken rule needs the rules and the project together.
+    opt_q9f7b3gs: >-
+      This is a whole job with many steps and a lot of judgment. The second agent can read
+      for hours, and only its report comes back to the assistant.
+  explanation_summary: >-
+    At the gate, each run of Claude was too slow for one fixed step. Here there are three
+    days, the steps are open, and the assistant's chat must stay short, so a handoff is the
+    right way.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-multiagent-orchestration"
+      scope_constraint: standard

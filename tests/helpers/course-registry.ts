@@ -159,7 +159,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 5: ccarp-connections (#261)
   // Position 1: ccarp-pick-the-connection
-  //#pick-the-connection# 'ccarp-pick-the-connection',
+  'ccarp-pick-the-connection',
   // Position 3: ccarp-trim-an-agents-tools
   //#trim-an-agents-tools# 'ccarp-trim-an-agents-tools',
   // Position 4: ccarp-check-who-is-asking

@@ -1,0 +1,136 @@
+asset_id: ccarp_connection_order_state
+lesson_id: ccarp-pick-the-connection
+widget_kind: scenario_walkthrough
+title: "Will the third call find the order?"
+subtitle: "An order for 40 boxes of tiles takes four calls. Decide three times where its memory lives."
+task_statement_ids:
+  - ccarp-connection-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-basic"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/bash-tool"
+    scope_constraint: standard
+tutor_notes: >
+  In each decision, ask what the third call brings along and who can look it up. Decision 1: neither
+  the memory of one copy nor the open connection is a safe place. A shared database is, and the ID
+  tells the server which order is meant. Decision 2: each agent signs in here, so the ID is a name, not a
+  permission, and the server checks the caller's rights on every call. Decision 3: folder and variables
+  belong to one shell session and end with it, a file stays on the disk. In this story, all commands run
+  in one open terminal. Claude Code starts a new shell for each command, so there a variable is gone
+  at the next command already. The spec also says to tell Claude in the tool's
+  description how long an order is kept, and to answer an expired ID with a clear tool error. Let the
+  learner choose before you explain any of this.
+stages:
+  - stage_id: stage_two_copies
+    beat_id: beat_3_where_state_lives
+    title: "Decision 1: The server runs twice"
+    prompt_markdown: >
+      A tile shop has an MCP server for its orders. Many people order in spring, so the server runs
+      twice, and each call can arrive at either copy. The agent's first call starts an order for 40
+      boxes of tiles. The third call will set the delivery day. Where does the server keep the order
+      until then?
+    context_note: "The four calls: start the order, add the tiles, set the delivery day, confirm."
+    choices:
+      - choice_id: copy_memory
+        label: "In the memory of the copy that got the first call"
+        consequence_markdown: >
+          **Third call: order not found.** It arrives at the other copy, and that one has never heard of
+          the order. Your own test looked fine, because you tested with one copy.
+        tradeoff_note: "Memory is fast, but it belongs to one copy. A restart empties it, too."
+        risk_level: high
+        next_stage_id: stage_second_agent
+      - choice_id: open_connection
+        label: "With the open connection: as long as it's the same one, it's the same order"
+        consequence_markdown: >
+          **Third call: order not found.** The network failed for a second, so the agent's app opened a
+          new connection. The server waits for the old one. In MCP, it must not do that: a connection
+          says nothing about earlier calls.
+        tradeoff_note: "One open connection can also carry calls for several orders at once."
+        risk_level: high
+        next_stage_id: stage_second_agent
+      - choice_id: shared_database
+        label: "In a database for both copies, under an ID that the agent gets back"
+        consequence_markdown: >
+          **Third call: order found.** The first call answered with `order_id: ord_7f3k`, and the agent
+          sends this ID with each later call. Both copies look it up in the same database, so it doesn't
+          matter which one gets the call.
+        tradeoff_note: "Claude has to carry the ID along. The server can't guess which order is meant."
+        risk_level: low
+        next_stage_id: stage_second_agent
+
+  - stage_id: stage_second_agent
+    beat_id: beat_3_where_state_lives
+    title: "Decision 2: A second agent goes on"
+    prompt_markdown: >
+      Suppose the order is now in the shared database, under the ID `ord_7f3k`. After the second call, the sales
+      agent stops. The delivery team has an agent of its own, and that one should make the third call. It
+      hasn't seen the chat with the customer. What does it need from you?
+    context_note: "The MCP server knows which agent is calling, because each agent signs in."
+    choices:
+      - choice_id: chat_summary
+        label: "A good summary of the chat: who the customer is, 40 boxes of gray tiles, delivery on Friday"
+        consequence_markdown: >
+          **Third call: order not found.** The agent knows everything about the order, except which one it
+          is. To be helpful, it starts a new order. Now there are two, for 80 boxes.
+        tradeoff_note: "A summary helps Claude to understand the job. It doesn't tell the server which record to open."
+        risk_level: high
+        next_stage_id: stage_after_weekend
+      - choice_id: id_alone
+        label: "The ID `ord_7f3k`, so that it can name the right order"
+        consequence_markdown: >
+          **Third call: order found, but refused.** The server sees that this agent has no rights to sales
+          orders. It's right to check that on each call, because an ID isn't a secret: it also stands in
+          logs and chats.
+        tradeoff_note: "An ID says which order is meant. It doesn't say who may change it."
+        risk_level: medium
+        next_stage_id: stage_after_weekend
+      - choice_id: id_and_rights
+        label: "The ID `ord_7f3k`, and on the server the right to change this order"
+        consequence_markdown: >
+          **Third call: order found.** The server looks up `ord_7f3k`, checks the rights of the delivery
+          agent, and sets the day to Friday. It didn't need the old chat or the old connection for that.
+        tradeoff_note: "Somebody has to set up these rights before the first order."
+        risk_level: low
+        next_stage_id: stage_after_weekend
+
+  - stage_id: stage_after_weekend
+    beat_id: beat_3_where_state_lives
+    title: "Decision 3: The command line after the weekend"
+    prompt_markdown: >
+      At this shop, the agent orders with a CLI program, `tiles`, and all its commands run in one open
+      terminal. On Friday it goes to the folder `orders/april`, starts an order, puts its ID in the
+      variable `ORDER_ID`, and adds the tiles. In the evening, somebody closes the terminal. On Monday,
+      the agent starts with a new one, and the third call is `tiles set-day $ORDER_ID friday`. What has to
+      happen on Friday, so that this call finds the order?
+    context_note: "A second shop of the same company. It has no MCP server, and its agent works on a laptop."
+    choices:
+      - choice_id: keep_variable
+        label: "Nothing more. The ID is already in `ORDER_ID`"
+        consequence_markdown: >
+          **Third call: order not found.** `ORDER_ID` is empty. A variable belongs to one shell session
+          and ends with it. The new terminal also starts in another folder.
+        tradeoff_note: "While the session was open, this worked well. That's why nobody noticed on Friday."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: note_folder
+        label: "The agent writes down which folder it used, so that it can go back there"
+        consequence_markdown: >
+          **Third call: order not found.** The agent goes back to `orders/april`, but `ORDER_ID` is empty.
+          The new session has lost the folder and the variable, and the note brings back only one of them.
+        tradeoff_note: "It's a useful note, but it's only half of what the old session knew."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: write_file
+        label: "The agent writes the ID to a file in `orders/april`, and the task for Monday says where this file is"
+        consequence_markdown: >
+          **Third call: order found.** The new session starts in another folder and without the variable, but
+          the file is still on the disk. The agent goes to `orders/april`, reads the ID from the file, sets
+          `ORDER_ID` again and makes the call.
+        tradeoff_note: "Now the memory of this order is one file on one laptop."
+        risk_level: low
+        next_stage_id: null
