@@ -1,0 +1,60 @@
+asset_id: ccarp_code_owner_quiz_2_twin
+lesson_id: ccarp-keep-code-owned
+widget_kind: concept_check
+title: "Twin 2: The bread that nobody ordered"
+check_id: chk_ccarp_code_owner_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_enforce_required_review
+twin_of_asset_id: ccarp_code_owner_quiz_2
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-github-rules"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/pr-steward-setup"
+    scope_constraint: standard
+tutor_notes: >
+  Here a colleague did say yes, and the code changed after that. That turns the new yes after a
+  push, wrong in the ski school question, into the right answer.
+prompt_markdown: >-
+  A bakery's repository has a rule: a change needs a yes from a person who isn't an author. On
+  Monday, Tom reads Lena's change to the order page and says yes. On Tuesday, she and Claude add ten
+  lines. She pushes them and merges. On Wednesday, each order is baked twice, because of the ten
+  lines. What should the bakery change in the rule?
+options:
+  - option_id: opt_w7j3p8k4
+    label: "The yes has to come from a person who has worked on the order page"
+  - option_id: opt_c6r9x4h2
+    label: "Two colleagues read the change together, and both have to say yes"
+  - option_id: opt_q2v5m7z9
+    label: "A push deletes the yes, so that the new code needs a new one"
+  - option_id: opt_d4b8t3n6
+    label: "The agent's account comes off the bypass list, so it has to follow the rule"
+server_only:
+  correct_option_ids:
+    - opt_q2v5m7z9
+  per_option_rationales:
+    opt_w7j3p8k4: >
+      An expert may read better than Tom. But the ten lines didn't exist on Monday, so an expert
+      would have missed them too.
+    opt_c6r9x4h2: >
+      On Monday, both colleagues would have said yes to code without the ten lines. On Tuesday, those
+      lines could still go in.
+    opt_q2v5m7z9: >
+      Tom's yes was for Monday's code. With this rule, the push on Tuesday makes it stale, and the
+      change waits until a colleague has read the ten lines.
+    opt_d4b8t3n6: >
+      No agent went around the rule here. Lena merged the change herself, and the rule let her,
+      because Tom's old yes still counted.
+  explanation_summary: >
+    Look at the days. The right person said yes, and then the code changed. An approval belongs to
+    the code that the person has seen. When new code comes, the rule has to ask again.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/approvals-github-rules#required-reviews-and-codeowners"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/pr-steward-setup#require-reviews-with-branch-rules"
+      scope_constraint: standard

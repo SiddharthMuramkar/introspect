@@ -1,0 +1,61 @@
+asset_id: ccarp_code_owner_quiz_3
+lesson_id: ccarp-keep-code-owned
+widget_kind: concept_check
+title: "Quiz 3: The music school's 90 changes"
+check_id: chk_ccarp_code_owner_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_spend_peoples_time
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/our-prs-doubled-every-45-days"
+    scope_constraint: standard
+tutor_notes: >
+  Let the learner count for each option: how many changes ask for a yes, how many can people read,
+  and do the 8 salary changes reach somebody who knows that code?
+prompt_markdown: >-
+  At a music school, Claude Code writes 90 changes a week, and a developer reads and opens each one.
+  8 changes touch the teachers' salaries, and the others fix texts on the website. Each change also
+  needs a yes from one of four colleagues, and gets it within seconds. Together, the four can really
+  read 25 a week. Two of them know the salary code. Last week, a teacher was paid twice. What should
+  the team change?
+options:
+  - option_id: opt_n8c4r7v2
+    label: "Ask two of the four for a yes on each change, so that one sees what the other missed"
+  - option_id: opt_g5t9k3x6
+    label: "Let the two read the 8 salary changes, and let tests and Claude's review look at the texts"
+  - option_id: opt_h2w6p4d9
+    label: "Choose 25 changes by chance for the four to read, and let tests and Claude's review look at the rest"
+  - option_id: opt_z7m3j8b5
+    label: "Let Claude review all 90 changes and give the yes, because it has the time to read them"
+server_only:
+  correct_option_ids:
+    - opt_g5t9k3x6
+  per_option_rationales:
+    opt_n8c4r7v2: >
+      This asks for 180 yeses, and there is time to read 25 changes. The clicks get faster, and the
+      salary changes are still lost among the texts.
+    opt_g5t9k3x6: >
+      8 changes fit into the week, and the two who read them know the code. A wrong text is easy to
+      repair, so tests and Claude's review are enough there, and its owner still answers for it.
+    opt_h2w6p4d9: >
+      25 changes fit into the week, so each yes is a real one. But chance doesn't know what is
+      dangerous: only about 2 of the 8 salary changes are among the 25, and anybody can get them.
+    opt_z7m3j8b5: >
+      Claude can read all 90, and that is a good first look. But no findings doesn't mean no errors,
+      and a mistake in the salary code costs real money.
+  explanation_summary: >
+    A yes within seconds shows that people click and don't read. More clicks don't help. Give
+    people's time to the few changes where a mistake is expensive, and let checks look at the many
+    others first.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#set-your-risk-levels"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-dev/our-prs-doubled-every-45-days"
+      scope_constraint: standard

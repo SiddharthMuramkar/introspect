@@ -32,14 +32,14 @@ entries:
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
   # code ownership
-  #keep-code-owned# - id: ccarp-word-code-ownership
-  #keep-code-owned#   word: "code ownership"
-  #keep-code-owned#   plain_sentence: "A named developer understands the change, vouches for it, and maintains it."
-  #keep-code-owned#   lesson_id: ccarp-keep-code-owned
-  #keep-code-owned#   lesson_title: "Keep a person in charge of Claude's code"
-  #keep-code-owned#   beat_id: beat_2_check_or_owner
-  #keep-code-owned#   step_number: 2
-  #keep-code-owned#   doc_url: https://claude.dev/champion-kit/
+  - id: ccarp-word-code-ownership
+    word: "code ownership"
+    plain_sentence: "A named developer understands the change, vouches for it, and maintains it."
+    lesson_id: ccarp-keep-code-owned
+    lesson_title: "Keep a person in charge of Claude's code"
+    beat_id: beat_2_check_or_owner
+    step_number: 2
+    doc_url: https://claude.dev/champion-kit/
   # headless
   - id: ccarp-word-headless
     word: "headless"
@@ -86,14 +86,14 @@ entries:
     step_number: 4
     doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
   # required review
-  #keep-code-owned# - id: ccarp-word-required-review
-  #keep-code-owned#   word: "required review"
-  #keep-code-owned#   plain_sentence: "Repository branch protection that blocks merge without a fresh non-author human approval."
-  #keep-code-owned#   lesson_id: ccarp-keep-code-owned
-  #keep-code-owned#   lesson_title: "Keep a person in charge of Claude's code"
-  #keep-code-owned#   beat_id: beat_3_enforce_required_review
-  #keep-code-owned#   step_number: 3
-  #keep-code-owned#   doc_url: https://code.claude.com/docs/en/approvals-github-rules
+  - id: ccarp-word-required-review
+    word: "required review"
+    plain_sentence: "Repository branch protection that blocks a merge without approval; a strict one asks for a fresh yes from a person who isn't an author."
+    lesson_id: ccarp-keep-code-owned
+    lesson_title: "Keep a person in charge of Claude's code"
+    beat_id: beat_3_enforce_required_review
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/approvals-github-rules
   # subagent definition
   - id: ccarp-word-subagent-definition
     word: "subagent definition"

@@ -41,7 +41,7 @@ lessons:
   # Position 4: ccarp-package-and-lock-claude-code
   - lessons/ccarp-claude-code-for-teams/ccarp-package-and-lock-claude-code.yaml
   # Position 5: ccarp-keep-code-owned
-  #keep-code-owned# - lessons/ccarp-claude-code-for-teams/ccarp-keep-code-owned.yaml
+  - lessons/ccarp-claude-code-for-teams/ccarp-keep-code-owned.yaml
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
@@ -100,16 +100,16 @@ widget_assets:
   - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_2_twin.yaml
   - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_3_twin.yaml
   # ccarp-keep-code-owned
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_merge_walk.yaml
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_owner_check.yaml
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_review_lab.yaml
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_time_lab.yaml
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_1.yaml
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_2.yaml
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_3.yaml
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_1_twin.yaml
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_2_twin.yaml
-  #keep-code-owned# - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_3_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_merge_walk.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_owner_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_review_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_time_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_1.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_2.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_3.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_1_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_2_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_3_twin.yaml
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
