@@ -1,0 +1,53 @@
+asset_id: ccdvp_contain_quiz_3_twin
+lesson_id: ccdvp-contain-and-roll-back
+widget_kind: concept_check
+title: "Twin 3: Opening Hours at the Pool"
+check_id: chk_ccdvp_contain_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_tell_people
+twin_of_asset_id: ccdvp_contain_quiz_3
+task_statement_ids:
+  - ccdvp-incident-response-and-learning-loops
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: this time, nobody has tested the chat after the change. So "right again" is a
+  hope. The website is still wrong, and the staff on the phone have the right hours.
+prompt_markdown: >-
+  A swimming pool's chat gave wrong opening hours. This is the team's log. It's 13:30. Which message
+  do you publish?
+code_language: text
+code_snippet: |
+  12:00   first wrong opening hour in the traces
+  12:40   first complaint
+  13:00   the old list of hours is live again, deploy without errors
+  13:10   the pool's website still has the wrong hours
+  13:15   the staff on the phone have the right hours
+  13:25   nobody has tested the chat since 13:00
+options:
+  - option_id: opt_b3w9k5xr
+    label: "Our chat gives the right hours again. If you asked between 12:40 and 13:00, please ask it once more."
+  - option_id: opt_q8n2f7cj
+    label: "Our chat can still give wrong hours. Please look at our website until our next message at 14:00."
+  - option_id: opt_y4v6h1tm
+    label: "Our chat can still give wrong hours. Please phone our staff until our next message at 14:00."
+  - option_id: opt_d7z5s9gp
+    label: "Our chat gives the right hours again. If you asked between 12:00 and 13:00, please ask it once more."
+server_only:
+  correct_option_ids:
+    - opt_y4v6h1tm
+  per_option_rationales:
+    opt_b3w9k5xr: "Nobody has tested the chat since the old list came back. And the first wrong hour was at 12:00. The first complaint came later."
+    opt_q8n2f7cj: "The first sentence is right. But the website still has the wrong hours, so people would stand at a closed door."
+    opt_y4v6h1tm: "You don't know yet if the chat is right, and you say so. The staff have the right hours, and people know when to look again."
+    opt_d7z5s9gp: "The time is right, and maybe the chat is right, too. But nobody has tested it since 13:00. If it's still wrong, you have to take this message back."
+  explanation_summary: >-
+    One fact decides: nobody has tested the chat after the change. A deploy without errors isn't a
+    test. So you say what can still be wrong, where the right hours are, and when you write again. If
+    the tests were done and all right, you could write "right again".
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/april-23-postmortem#an-update-on-recent-claude-code-quality-reports"
+      scope_constraint: standard

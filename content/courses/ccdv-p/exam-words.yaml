@@ -40,23 +40,23 @@ entries:
   #learn-from-the-incident#   step_number: 3
   #learn-from-the-incident#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
 
-  #contain-and-roll-back# - id: ccdvp-word-incident-communication
-  #contain-and-roll-back#   word: "incident communication"
-  #contain-and-roll-back#   plain_sentence: "Clear updates on impact, workarounds, and next check-in without guessing."
-  #contain-and-roll-back#   lesson_id: ccdvp-contain-and-roll-back
-  #contain-and-roll-back#   lesson_title: "Cut the harm first, then roll back safely"
-  #contain-and-roll-back#   beat_id: beat_4_tell_people
-  #contain-and-roll-back#   step_number: 4
-  #contain-and-roll-back#   doc_url: https://sre.google/workbook/incident-response/
+  - id: ccdvp-word-incident-communication
+    word: "incident communication"
+    plain_sentence: "Clear updates on impact, workarounds, and next check-in without guessing."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_4_tell_people
+    step_number: 4
+    doc_url: https://sre.google/workbook/incident-response/
 
-  #contain-and-roll-back# - id: ccdvp-word-mitigation
-  #contain-and-roll-back#   word: "mitigation"
-  #contain-and-roll-back#   plain_sentence: "A move that cuts harm before the cause is known."
-  #contain-and-roll-back#   lesson_id: ccdvp-contain-and-roll-back
-  #contain-and-roll-back#   lesson_title: "Cut the harm first, then roll back safely"
-  #contain-and-roll-back#   beat_id: beat_2_smallest_undoable_move
-  #contain-and-roll-back#   step_number: 2
-  #contain-and-roll-back#   doc_url: https://sre.google/workbook/incident-response/
+  - id: ccdvp-word-mitigation
+    word: "mitigation"
+    plain_sentence: "A move that cuts harm before the cause is known."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_2_smallest_undoable_move
+    step_number: 2
+    doc_url: https://sre.google/workbook/incident-response/
 
   - id: ccdvp-word-multi-agent-failure
     word: "multi-agent failure"
@@ -112,23 +112,23 @@ entries:
   #learn-from-the-incident#   step_number: 1
   #learn-from-the-incident#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #contain-and-roll-back# - id: ccdvp-word-targeted-rollback
-  #contain-and-roll-back#   word: "targeted rollback"
-  #contain-and-roll-back#   plain_sentence: "Reverting only the changed prompt, model, tool, or config."
-  #contain-and-roll-back#   lesson_id: ccdvp-contain-and-roll-back
-  #contain-and-roll-back#   lesson_title: "Cut the harm first, then roll back safely"
-  #contain-and-roll-back#   beat_id: beat_3_roll_back_right_part
-  #contain-and-roll-back#   step_number: 3
-  #contain-and-roll-back#   doc_url: https://www.anthropic.com/research/april-23-postmortem
+  - id: ccdvp-word-targeted-rollback
+    word: "targeted rollback"
+    plain_sentence: "Reverting only the changed prompt, model, tool, or config."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_3_roll_back_right_part
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/april-23-postmortem
 
-  #contain-and-roll-back# - id: ccdvp-word-triage
-  #contain-and-roll-back#   word: "triage"
-  #contain-and-roll-back#   plain_sentence: "What kind of trouble, who is hit, and since when."
-  #contain-and-roll-back#   lesson_id: ccdvp-contain-and-roll-back
-  #contain-and-roll-back#   lesson_title: "Cut the harm first, then roll back safely"
-  #contain-and-roll-back#   beat_id: beat_1_size_the_impact
-  #contain-and-roll-back#   step_number: 1
-  #contain-and-roll-back#   doc_url: https://sre.google/workbook/incident-response/
+  - id: ccdvp-word-triage
+    word: "triage"
+    plain_sentence: "What kind of trouble, who is hit, and since when."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_1_size_the_impact
+    step_number: 1
+    doc_url: https://sre.google/workbook/incident-response/
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)

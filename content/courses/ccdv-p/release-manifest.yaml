@@ -30,7 +30,7 @@ lessons:
   # Position 1: ccdvp-find-the-first-wrong-step
   - lessons/ccdvp-incidents/ccdvp-find-the-first-wrong-step.yaml
   # Position 2: ccdvp-contain-and-roll-back
-  #contain-and-roll-back# - lessons/ccdvp-incidents/ccdvp-contain-and-roll-back.yaml
+  - lessons/ccdvp-incidents/ccdvp-contain-and-roll-back.yaml
   # Position 3: ccdvp-learn-from-the-incident
   #learn-from-the-incident# - lessons/ccdvp-incidents/ccdvp-learn-from-the-incident.yaml
   # END Topic 7: ccdvp-incidents
@@ -80,16 +80,16 @@ widget_assets:
   - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_2_twin.yaml
   - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_3_twin.yaml
   # ccdvp-contain-and-roll-back
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_impact.yaml
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_first_move.yaml
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_rollback_lab.yaml
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_updates.yaml
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_quiz_1.yaml
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_quiz_2.yaml
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_quiz_3.yaml
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_quiz_1_twin.yaml
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_quiz_2_twin.yaml
-  #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_quiz_3_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_impact.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_first_move.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_rollback_lab.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_updates.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_1.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_2.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_3.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_1_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_2_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_contain_quiz_3_twin.yaml
   # ccdvp-learn-from-the-incident
   #learn-from-the-incident# - assets/ccdvp-incidents/ccdvp_learn_saved_cases.yaml
   #learn-from-the-incident# - assets/ccdvp-incidents/ccdvp_learn_test_lab.yaml

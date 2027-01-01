@@ -37,20 +37,20 @@ differences:
     doc_slug: platform/refusals-and-fallback-troubleshooting
     checked_date: "2027-01-01"
 
-  #contain-and-roll-back# - id: ccdvp-diff-incidents-same-model-id
-  #contain-and-roll-back#   domain_id: ccdvp-d4
-  #contain-and-roll-back#   exam_objective: ccdvp-incident-response-and-learning-loops
-  #contain-and-roll-back#   situation: "Rolling back after a quality drop"
-  #contain-and-roll-back#   exam_guide_says: "Rollback is one response option."
-  #contain-and-roll-back#   today_says: "Behavior can also shift under an unchanged model ID, when the systems that serve the model change. Then you have nothing to roll back."
-  #contain-and-roll-back#   lesson_id: ccdvp-contain-and-roll-back
-  #contain-and-roll-back#   lesson_title: "Cut the harm first, then roll back safely"
-  #contain-and-roll-back#   beat_id: beat_3_roll_back_right_part
-  #contain-and-roll-back#   step_number: 3
-  #contain-and-roll-back#   doc_title: "Model IDs and versioning"
-  #contain-and-roll-back#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
-  #contain-and-roll-back#   doc_slug: platform/model-ids-and-versions
-  #contain-and-roll-back#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-incidents-same-model-id
+    domain_id: ccdvp-d4
+    exam_objective: ccdvp-incident-response-and-learning-loops
+    situation: "Rolling back after a quality drop"
+    exam_guide_says: "Rollback is one response option."
+    today_says: "Behavior can also shift under an unchanged model ID, when the systems that serve the model change. Then you have nothing to roll back."
+    lesson_id: ccdvp-contain-and-roll-back
+    lesson_title: "Cut the harm first, then roll back safely"
+    beat_id: beat_3_roll_back_right_part
+    step_number: 3
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
