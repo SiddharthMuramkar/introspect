@@ -17,6 +17,12 @@ export interface AttemptOfflineEntry {
   flagConfirmed?: boolean;
   serverConfirmedOptionId?: string | null;
   serverConfirmedOptionIds?: string[] | null;
+  /**
+   * Click time of the newest answer sent without a settled outcome. Until the server
+   * reports an answer at least this new, it may hold something other than
+   * `serverConfirmedOptionIds`, so a matching answer is not proof that it is saved.
+   */
+  uncertainAnswerSentAtMs?: number | null;
 }
 
 export type AttemptOfflineBuffer = Record<string, AttemptOfflineEntry>;
@@ -43,8 +49,16 @@ export function isEntryFlagConfirmed(entry: AttemptOfflineEntry): boolean {
   return entry.flagConfirmed ?? entry.confirmed;
 }
 
+export function getEntryUncertainAnswerSentAtMs(
+  entry: AttemptOfflineEntry | undefined
+): number | null {
+  const sentAtMs = entry?.uncertainAnswerSentAtMs;
+  return typeof sentAtMs === 'number' && Number.isFinite(sentAtMs) ? sentAtMs : null;
+}
+
 export function isEntryAnswerUnconfirmed(entry: AttemptOfflineEntry): boolean {
   if (isEntryAnswerConfirmed(entry)) return false;
+  if (getEntryUncertainAnswerSentAtMs(entry) !== null) return true;
   const localSelection = normalizeSelectedOptionIds(
     entry.selectedOptionIds,
     entry.selectedOptionId
@@ -226,9 +240,11 @@ export function writeAttemptOfflineEntry(
     };
   }
 
+  // Only `setAttemptOfflineUncertainAnswer` changes this, so no other write can lose it.
+  const uncertainAnswerSentAtMs = getEntryUncertainAnswerSentAtMs(existing);
   const next: AttemptOfflineBuffer = {
     ...current,
-    [key]: merged,
+    [key]: uncertainAnswerSentAtMs === null ? merged : { ...merged, uncertainAnswerSentAtMs },
   };
 
   if (storage && learnerId && attemptId && !isBrowserDraftStorageLocked()) {
@@ -239,6 +255,30 @@ export function writeAttemptOfflineEntry(
     }
   }
   return next;
+}
+
+/** Records the newest answer sent without a settled outcome, or clears it with `null`. */
+export function setAttemptOfflineUncertainAnswer(
+  learnerId: string,
+  attemptId: string,
+  itemPosition: number,
+  sentAtMs: number | null
+): void {
+  const storage = getSafeStorage();
+  const current = readAttemptOfflineBuffer(learnerId, attemptId);
+  const key = String(itemPosition);
+  const existing = current[key];
+  if (!storage || !existing || isBrowserDraftStorageLocked()) return;
+  const nextEntry: AttemptOfflineEntry = { ...existing, uncertainAnswerSentAtMs: sentAtMs };
+  if (sentAtMs === null) delete nextEntry.uncertainAnswerSentAtMs;
+  try {
+    storage.setItem(
+      getAttemptBufferStorageKey(learnerId, attemptId),
+      JSON.stringify({ ...current, [key]: nextEntry })
+    );
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function markAttemptOfflineEntryConfirmed(
