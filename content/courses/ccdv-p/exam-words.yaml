@@ -43,14 +43,14 @@ entries:
     step_number: 4
     doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
 
-  #make-it-faster# - id: ccdvp-word-cache-checkpoint
-  #make-it-faster#   word: "cache checkpoint"
-  #make-it-faster#   plain_sentence: "The guide's word for the mark up to which a start is saved."
-  #make-it-faster#   lesson_id: ccdvp-make-it-faster
-  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
-  #make-it-faster#   beat_id: beat_3_place_cache_marks
-  #make-it-faster#   step_number: 3
-  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  - id: ccdvp-word-cache-checkpoint
+    word: "cache checkpoint"
+    plain_sentence: "The guide's word for the mark up to which a start is saved."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_3_place_cache_marks
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
 
   - id: ccdvp-word-capacity-planning
     word: "capacity planning"
@@ -70,14 +70,14 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
-  #make-it-faster# - id: ccdvp-word-effort-level-tuning
-  #make-it-faster#   word: "effort-level tuning"
-  #make-it-faster#   plain_sentence: "Less work per answer where tests still pass."
-  #make-it-faster#   lesson_id: ccdvp-make-it-faster
-  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
-  #make-it-faster#   beat_id: beat_4_one_change_that_fits
-  #make-it-faster#   step_number: 4
-  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+  - id: ccdvp-word-effort-level-tuning
+    word: "effort-level tuning"
+    plain_sentence: "Less work per answer where tests still pass."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_4_one_change_that_fits
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
 
   - id: ccdvp-word-model-cascade
     word: "model cascade"
@@ -106,14 +106,14 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
 
-  #make-it-faster# - id: ccdvp-word-parallel-tool-execution
-  #make-it-faster#   word: "parallel tool execution"
-  #make-it-faster#   plain_sentence: "Your code runs independent tools at the same time."
-  #make-it-faster#   lesson_id: ccdvp-make-it-faster
-  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
-  #make-it-faster#   beat_id: beat_2_side_by_side
-  #make-it-faster#   step_number: 2
-  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+  - id: ccdvp-word-parallel-tool-execution
+    word: "parallel tool execution"
+    plain_sentence: "Your code runs independent tools at the same time."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_2_side_by_side
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
 
   - id: ccdvp-word-per-tenant-budget
     word: "per-tenant budget"
@@ -133,23 +133,23 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/manage-claude/workspaces#workspace-limits
 
-  #make-it-faster# - id: ccdvp-word-time-to-first-token
-  #make-it-faster#   word: "time to first token"
-  #make-it-faster#   plain_sentence: "The wait until the first piece of the answer."
-  #make-it-faster#   lesson_id: ccdvp-make-it-faster
-  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
-  #make-it-faster#   beat_id: beat_1_read_the_waits
-  #make-it-faster#   step_number: 1
-  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/about-claude/glossary#ttft-time-to-first-token
+  - id: ccdvp-word-time-to-first-token
+    word: "time to first token"
+    plain_sentence: "The wait until the first piece of the answer."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_1_read_the_waits
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/glossary#ttft-time-to-first-token
 
-  #make-it-faster# - id: ccdvp-word-total-latency
-  #make-it-faster#   word: "total latency"
-  #make-it-faster#   plain_sentence: "The wait until the answer is complete."
-  #make-it-faster#   lesson_id: ccdvp-make-it-faster
-  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
-  #make-it-faster#   beat_id: beat_1_read_the_waits
-  #make-it-faster#   step_number: 1
-  #make-it-faster#   doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization#measuring-latency
+  - id: ccdvp-word-total-latency
+    word: "total latency"
+    plain_sentence: "The wait until the answer is complete."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_1_read_the_waits
+    step_number: 1
+    doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization#measuring-latency
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)

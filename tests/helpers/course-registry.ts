@@ -264,7 +264,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 2
   'ccdvp-share-limits-fairly',
   // Position 3
-  //#make-it-faster# 'ccdvp-make-it-faster',
+  'ccdvp-make-it-faster',
   // END Topic 8: ccdvp-cost-and-speed
 
   // BEGIN Topic 9: ccdvp-security (#288)

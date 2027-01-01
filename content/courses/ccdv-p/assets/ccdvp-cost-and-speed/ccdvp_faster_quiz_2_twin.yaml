@@ -1,0 +1,56 @@
+asset_id: ccdvp_faster_quiz_2_twin
+lesson_id: ccdvp-make-it-faster
+widget_kind: concept_check
+title: "Twin 2: Thirty rooms at seven"
+check_id: chk_ccdvp_faster_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_place_cache_marks
+twin_of_asset_id: ccdvp_faster_quiz_2
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact: the handbook was already saved at 6:30, half an hour before it's needed. So the
+  lifetime is the problem now, and one hour becomes right. One list first is the tempting wrong
+  answer: it saves money, but 29 rooms then wait for the first. Ask until what time the saved
+  handbook lives.
+prompt_markdown: >-
+  A hospital plans its operating rooms with Claude. Each request has a 90,000-token handbook, a
+  cache mark and the list for one room. Saved text lives for five minutes. At 6:30 a.m., the server
+  sends the handbook with the mark, `max_tokens: 0` and the same settings as later. At 7 a.m., a
+  program sends the lists for 30 rooms in the same second. Claude reads the handbook 30 times, and
+  all 30 answers start late. Which change makes all 30 start sooner?
+options:
+  - option_id: opt_x2b6s9wt
+    label: "Give the request at 6:30 the same effort level as the later ones"
+  - option_id: opt_m8q3d5vh
+    label: "Keep the saved handbook for one hour instead of five minutes"
+  - option_id: opt_f7k9n4rj
+    label: "Add a second cache mark in the middle of the handbook"
+  - option_id: opt_t3g5z8yc
+    label: "Send one list first, and the other 29 when its answer starts"
+server_only:
+  correct_option_ids:
+    - opt_m8q3d5vh
+  per_option_rationales:
+    opt_x2b6s9wt: "It already has the same settings as the later ones. The right text was saved, but it was gone at 6:35."
+    opt_m8q3d5vh: "The handbook was saved at 6:30 and is needed at 7:00. With one hour, it's still there, and all 30 requests use it."
+    opt_f7k9n4rj: "Two marks save two pieces of the same handbook. Both pieces live for five minutes, so both are gone at 7:00."
+    opt_t3g5z8yc: "The first room still waits until Claude has read the handbook, and the other 29 wait for the first. That saves money, but no answer starts sooner than today."
+  explanation_summary: >-
+    One fact decides: the handbook was saved in time, but it lived only until 6:35. One hour reaches
+    7 a.m. To save for an hour costs more than to save for five minutes. A request at 6:58 would help
+    too.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#1-hour-cache-duration"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#pre-warming-the-cache"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#how-prompt-caching-works"
+      scope_constraint: standard

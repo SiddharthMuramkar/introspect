@@ -70,20 +70,20 @@ differences:
     doc_slug: platform/rate-limits
     checked_date: "2027-01-01"
 
-  #make-it-faster# - id: ccdvp-diff-effort-keeps-cache
-  #make-it-faster#   domain_id: ccdvp-d6
-  #make-it-faster#   exam_objective: ccdvp-latency-engineering
-  #make-it-faster#   situation: "Lowering effort during a chat"
-  #make-it-faster#   exam_guide_says: "Tune the effort level."
-  #make-it-faster#   today_says: "A new top-level effort can break the cache. Per-message effort keeps it on models that support it."
-  #make-it-faster#   lesson_id: ccdvp-make-it-faster
-  #make-it-faster#   lesson_title: "Shorten the wait where people feel it"
-  #make-it-faster#   beat_id: beat_4_one_change_that_fits
-  #make-it-faster#   step_number: 4
-  #make-it-faster#   doc_title: "Effort"
-  #make-it-faster#   doc_url: https://platform.claude.com/docs/en/build-with-claude/effort#change-effort-mid-conversation
-  #make-it-faster#   doc_slug: platform/effort
-  #make-it-faster#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-effort-keeps-cache
+    domain_id: ccdvp-d6
+    exam_objective: ccdvp-latency-engineering
+    situation: "Lowering effort during a chat"
+    exam_guide_says: "Tune the effort level."
+    today_says: "A new top-level effort can break the cache. Per-message effort keeps it on models that support it."
+    lesson_id: ccdvp-make-it-faster
+    lesson_title: "Shorten the wait where people feel it"
+    beat_id: beat_4_one_change_that_fits
+    step_number: 4
+    doc_title: "Effort"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort#changing-effort-mid-conversation
+    doc_slug: platform/effort
+    checked_date: "2027-01-01"
   # END Topic 8: ccdvp-cost-and-speed
 
   # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)

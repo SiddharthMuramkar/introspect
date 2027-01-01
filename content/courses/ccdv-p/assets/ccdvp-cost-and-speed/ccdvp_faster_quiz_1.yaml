@@ -1,0 +1,60 @@
+asset_id: ccdvp_faster_quiz_1
+lesson_id: ccdvp-make-it-faster
+widget_kind: concept_check
+title: "Quiz 1: A question to the library"
+check_id: chk_ccdvp_faster_quiz_1
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_1_read_the_waits
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+tutor_notes: >
+  Exact set: both right answers and no other. The first words come after 20 seconds today. Side by
+  side saves 6 seconds, streaming 6, lower effort 3 and the cache less than 1. Lower effort is the
+  tempting wrong answer, because the test went well. Let the Learner write down what each change
+  saves before the first words.
+prompt_markdown: >-
+  Readers ask a library's chat, and each answer appears when it's complete. In a slow run, Claude
+  reads for 1 second and thinks for 4. Then your code runs three lookups one after another, 3 seconds
+  each, and Claude writes for 6. No lookup needs the result of another. In a test, a
+  lower effort level cut the thinking to 1 second, and the answers stayed just as good. You can make
+  two changes. Which two bring the first words to the reader soonest?
+options:
+  - option_id: opt_r5d8w2kn
+    label: "Use the lower effort level from your test"
+  - option_id: opt_g9x3m6tb
+    label: "Start the three lookups at the same moment"
+  - option_id: opt_k2v7q4hs
+    label: "Save the start of the request with a cache mark"
+  - option_id: opt_z8c5n3jf
+    label: "Show each word as soon as Claude writes it"
+server_only:
+  correct_option_ids:
+    - opt_g9x3m6tb
+    - opt_z8c5n3jf
+  per_option_rationales:
+    opt_r5d8w2kn: "This saves 3 seconds, and the test shows that it's safe. But each of two other changes saves 6."
+    opt_g9x3m6tb: "Right: the three lookups take 3 seconds instead of 9. That saves 6 seconds."
+    opt_k2v7q4hs: "Reading takes 1 second in all. Even with a full cache, you save less than that."
+    opt_z8c5n3jf: "Right: the reader sees the first words when Claude starts to write, not 6 seconds later."
+  explanation_summary: >-
+    Today, the reader sees nothing for 20 seconds. With both changes, the first words come after 1 +
+    4 + 3 = 8 seconds. Lower effort is a good third step. Streaming helps here because a person reads
+    along. It doesn't make Claude finish sooner.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#measuring-latency"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#streaming"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/parallel-tool-use#execution-semantics"
+      scope_constraint: standard

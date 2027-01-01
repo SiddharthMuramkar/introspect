@@ -1,0 +1,60 @@
+asset_id: ccdvp_faster_quiz_1_twin
+lesson_id: ccdvp-make-it-faster
+widget_kind: concept_check
+title: "Twin 1: A delivery note for the driver"
+check_id: chk_ccdvp_faster_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_read_the_waits
+twin_of_asset_id: ccdvp_faster_quiz_1
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts decide. A printer needs the complete note, so streaming saves nothing. And the longest
+  part is the reading: 3 x 3 = 9 of 21 seconds. Another note comes every minute, so the saved price
+  list stays alive. Lower effort is the tempting wrong answer, because the test went well, but it
+  saves just 3 seconds. Half a note saves 3 at most. Let the Learner add up the seconds of each part
+  first.
+prompt_markdown: >-
+  At a freight company, a program prints a delivery note from each complete answer, one every
+  minute. In a slow run, Claude replies three times and reads the same 200,000-token price list each
+  time, 3 seconds per reply. It thinks for 4 seconds, two lookups run side by side in 2, and it
+  writes for 6. In a test, lower effort cut the thinking to 1 second, and the notes stayed just as
+  good. With which change is a note printed soonest?
+options:
+  - option_id: opt_h4t9b2wc
+    label: "Stream the note to the program while Claude writes"
+  - option_id: opt_d2k6v5yp
+    label: "Save the price list with a cache mark right after it"
+  - option_id: opt_q7m3x8rd
+    label: "Use the lower effort level from your test for the notes"
+  - option_id: opt_n9f4j7gz
+    label: "Ask for a note that is only half as long"
+server_only:
+  correct_option_ids:
+    - opt_d2k6v5yp
+  per_option_rationales:
+    opt_h4t9b2wc: "The program gets the first words sooner, but it can't print them. It waits for the last word, and that comes as late as before."
+    opt_d2k6v5yp: "Claude reads the same list three times, which takes 9 seconds. From the cache, only a small part of these seconds is left. Another note comes every minute, so the saved list stays alive."
+    opt_q7m3x8rd: "This saves 3 seconds, and the test shows that it's safe. But the reading takes 9 seconds, and most of them can go."
+    opt_n9f4j7gz: "Half the text saves about 3 seconds of writing. The reading costs three times as much, and the note can stay as it is."
+  explanation_summary: >-
+    Today, the note is complete after 9 + 4 + 2 + 6 = 21 seconds. A program waits here, and it needs
+    the complete answer. So look at the total latency and change the longest part: 9 of the 21
+    seconds are reading. Lower effort is a good second step.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#measuring-latency"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#prompt-caching"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#how-prompt-caching-works"
+      scope_constraint: standard

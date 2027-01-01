@@ -1,0 +1,58 @@
+asset_id: ccdvp_faster_quiz_3
+lesson_id: ccdvp-make-it-faster
+widget_kind: concept_check
+title: "Quiz 3: Easy questions in a long chat"
+check_id: chk_ccdvp_faster_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_one_change_that_fits
+task_statement_ids:
+  - ccdvp-latency-engineering
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact: this model supports per-message effort, so easy questions can get less thinking
+  and the saved chat stays. One level for the whole chat is the tempting wrong answer. It keeps the
+  cache, but then either the easy or the hard questions have the wrong level. Ask what the team wants
+  to keep, and there are two things.
+prompt_markdown: >-
+  A music school's chat plans practice with students. A chat can have 80,000 tokens, and Claude reads
+  the earlier messages from the cache. Hard questions need a high effort level. For easy ones, a low
+  level is enough. So at the first easy question, your code sends `low` for the whole request. Claude
+  thinks less, but it reads the 80,000 tokens again. A new question comes every minute. The model
+  supports per-message effort. How do easy questions get a short wait, while hard ones keep their
+  level?
+options:
+  - option_id: opt_b5x9f2nt
+    label: "Keep the saved messages for one hour instead of five minutes"
+  - option_id: opt_w3h7c8qk
+    label: "Choose one level that passes your tests, and keep it for the whole chat"
+  - option_id: opt_s8d4m6vz
+    label: 'Set the level for each question in a message with `role: "system"`'
+  - option_id: opt_k6r2y9pg
+    label: "Send the easy questions without the tools that they don't need"
+server_only:
+  correct_option_ids:
+    - opt_s8d4m6vz
+  per_option_rationales:
+    opt_b5x9f2nt: "A question comes every minute, so the saved messages are still there. They don't match any more, because the request has another effort level. A longer life doesn't change that."
+    opt_w3h7c8qk: "This keeps the cache. But with a high level, easy questions wait for long thinking, and with a low level, hard ones lose the level that they need."
+    opt_s8d4m6vz: "The level for the whole request stays as it is, so the saved messages still match. A small message in `messages` sets `low` before an easy question and the high level again before a hard one."
+    opt_k6r2y9pg: "The list of tools comes first in every request. If it changes, nothing that Claude saved matches, and it reads even more again."
+  explanation_summary: >-
+    A new effort level for the whole request can cost you saved text. A level inside `messages`
+    doesn't. This form is in beta and needs a beta header, and only some models support it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/cookbook-latency-optimization#per-turn-effort"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/effort#top-level-effort-on-the-next-request"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#what-invalidates-the-cache"
+      scope_constraint: standard
