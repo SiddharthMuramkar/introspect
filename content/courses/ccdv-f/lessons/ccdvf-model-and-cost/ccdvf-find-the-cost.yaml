@@ -133,10 +133,11 @@ teaching_beats:
     target_concept: >
       max_tokens is a hard limit on one reply that Claude doesn't see. A task budget (beta,
       output_config.task_budget, at least 20,000 tokens) is an advisory number for a whole
-      agent turn. Claude sees a countdown and tries to finish in time, but it can go past the
-      budget, and a budget that is far too small makes it stop early or decline. A hard stop
-      needs a limit in your own loop or, in Claude Managed Agents, a session budget in dollars
-      (beta), which pauses the session before its next request.
+      agent turn. Claude sees a countdown and tries to finish in time. The countdown counts only
+      tokens that are new to Claude, while the bill also charges the history sent again in each
+      request. Claude can go past the budget, and a budget that is far too small makes it stop
+      early or decline. A hard stop needs a limit in your own loop or, in Claude Managed
+      Agents, a session budget in dollars (beta), which pauses the session before its next request.
     exam_traps:
       - "Treating a task budget as a guaranteed stop"
       - "Lowering max_tokens to stop a run that makes too many requests"
