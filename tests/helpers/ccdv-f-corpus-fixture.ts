@@ -519,6 +519,8 @@ List a Skill in \`container.skills\` and include the code execution tool, becaus
 ## Forcing tool use
 
 Some models return a 400 error for forced tool use. Leave \`tool_choice\` on \`auto\` there.
+
+Some newer models return a 400 error when \`tool_choice\` forces a tool call with \`any\` or a named tool.
 `,
   'platform/tool-search-tool': `# Tool search tool
 
@@ -561,12 +563,89 @@ In the MCP architecture, the data layer holds the messages, and the transport la
 ## When to use structured outputs
 
 Use structured outputs when the reply itself needs a fixed JSON shape, and strict tool use when the tool inputs need one.
+
+JSON outputs with \`output_config.format\` and strict tool use work in the same request. Check the type of each block.
 `,
   'platform/structured-outputs-schema-rules': `# Structured outputs schema rules
 
 ## Unsupported features
 
 Numerical constraints such as \`minimum\` and \`maximum\` are unsupported in a JSON Schema and return a 400 error.
+
+The JSON Schema keywords \`minimum\`, \`maximum\`, and \`oneOf\` return a 400 error in structured outputs. The API accepts \`maxLength\` but does not enforce it.
+`,
+  // Topic 4: ccdvf-prompts-and-data (#240)
+  'platform/prompt-engineering-be-clear': `# Prompting best practices
+
+## Be clear and direct
+
+Write specific prompt instructions. To test them, show the prompt to a colleague who knows little about the task.
+`,
+  'platform/prompt-engineering-xml-tags': `# Use XML tags
+
+## Structure prompts with XML tags
+
+Wrap instructions, context, and examples in separate XML tags, so that Claude does not mix them up.
+`,
+  'claude-code/code-review-customize': `# Code Review
+
+## Use REVIEW\\.md for review-only rules
+
+Rules for reviews alone belong in \`REVIEW.md\`. Rules for the whole project belong in \`CLAUDE.md\`, which Code Review also reads.
+`,
+  'platform/multishot-prompting': `# Multishot prompting
+
+## Use examples effectively
+
+Three to five few-shot examples give the best results. They should vary, so that Claude finds no accidental pattern.
+`,
+  'platform/reduce-hallucinations': `# Reduce hallucinations
+
+## Basic hallucination minimization strategies
+
+Let Claude admit uncertainty, so that it does not give false information.
+`,
+  'platform/chain-prompts': `# Prompting best practices
+
+## Chain complex prompts
+
+Prompt chaining is still useful for a self-correction review step, because your code can look at each reply.
+`,
+  'platform/claude-prompting-best-practices': `# Prompting best practices
+
+## Migrating away from prefilled responses
+
+Replace a prefilled response with a direct instruction, and strip an occasional preamble in your own code.
+`,
+  'platform/structured-outputs-earlier-models': `# Structured outputs on Claude 5.5 and earlier
+
+## Enum value capitalization
+
+On Claude 5.5 and earlier models, an \`enum\` value can come back with different capitalization and no error.
+`,
+  'platform/structured-outputs-sdk-helpers': `# Structured outputs SDK helpers
+
+## How SDK transformation works
+
+Most SDK helpers transform a schema that has unsupported constraints: they remove each one and add it to the description.
+`,
+  'platform/fine-grained-tool-streaming': `# Fine-grained tool streaming
+
+## Handling invalid JSON in tool responses
+
+When fine-grained tool streaming gives invalid JSON, return the unparseable tool input to Claude in a \`tool_result\` with \`is_error\` set to true.
+`,
+  'platform/structured-outputs-troubleshooting': `# Troubleshooting structured outputs
+
+## The stop reason is \`schema_enforcement_failed\`
+
+At \`schema_enforcement_failed\`, discard the reply and send the same request again. Parse the JSON only at \`end_turn\`.
+`,
+  'platform/citations': `# Citations
+
+## Get structured data with citations
+
+To get a citation for each extracted value, ask for one line per field and parse the lines in your code.
 `,
 };
 
@@ -586,6 +665,9 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Implement retry logic for pause\\_turn',
     'Stop reasons versus errors',
     'Streaming considerations',
+    'end\\_turn',
+    'tool\\_use',
+    'schema\\_enforcement\\_failed',
   ],
   'platform/handle-tool-calls': ['Handling errors with is\\_error'],
   'platform/how-tool-use-works': [
@@ -598,6 +680,7 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'Basic request and response',
     'System role in messages',
     'Prefilling Claude’s response',
+    'Alternatives to a prefill',
   ],
   'platform/files': [
     'How the Files API works',
@@ -1051,12 +1134,44 @@ const CITABLE_HEADINGS: Readonly<Record<string, readonly string[]>> = {
     'How structured outputs work',
     'Considerations',
     'Feature compatibility',
+    'Basic usage',
+    'Streaming structured outputs',
   ],
   'platform/structured-outputs-schema-rules': [
     'Supported features',
     'Regex patterns',
     'Additional internal limits',
+    'JSON Schema limitations',
+    'Nonstandard keywords',
+    'Property ordering',
   ],
+  // Topic 4: ccdvf-prompts-and-data (#240)
+  'platform/prompt-engineering-be-clear': ['Use examples effectively'],
+  'claude-code/code-review-customize': [
+    'Customize Code Review',
+    'Use CLAUDE.md or AGENTS.md for project-wide rules',
+  ],
+  'platform/claude-prompting-best-practices': [
+    'Be clear and direct',
+    'Use examples effectively',
+    'Structure prompts with XML tags',
+    'Control the format of responses',
+    'Chain complex prompts',
+  ],
+  'platform/structured-outputs-earlier-models': ['Responses', 'Property ordering', 'Schema rules'],
+  'platform/structured-outputs-sdk-helpers': ['Type inference', 'Constraints'],
+  'platform/fine-grained-tool-streaming': [
+    'How to use fine-grained tool streaming',
+    'Accumulating tool input deltas',
+  ],
+  'platform/structured-outputs-troubleshooting': [
+    'The JSON is cut off',
+    'Claude refuses the request',
+    'The API rejects the schema with a 400 error',
+    'What the response contains',
+    'SDK helpers',
+  ],
+  'platform/citations': ['How citations work', 'Feature compatibility', 'Response structure'],
 };
 
 /** The chunker joins a section under about 100 tokens to its neighbor, so every section gets padding. */

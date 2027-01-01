@@ -1,0 +1,59 @@
+asset_id: ccdvf_check_quiz_2
+lesson_id: ccdvf-check-before-you-save
+widget_kind: concept_check
+title: "Quiz 2: A sign-up with an empty line"
+check_id: chk_ccdvf_check_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_defensive_parsing
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+tutor_notes: >
+  The reply is plain text, but it has a form that code can read. Ask what the parser can
+  take from it, what the email never said, and what each option writes in the age column.
+prompt_markdown: >
+  A dance school uses Claude to read sign-up emails. An older prompt asks for one line for
+  each field, not for JSON. One email gives no age. The `age` column holds a whole number or
+  `NULL`, and 300 more replies wait in the same job. What should the code do with this
+  reply?
+code_language: text
+code_snippet: |
+  Claude's reply:
+  Here is the sign-up you asked for.
+  Student: Ana Ruiz
+  Class: tango
+  Age:
+options:
+  - option_id: opt_e2varstc
+    label: "Read the lines, and save the age as `0`, because the column holds numbers. The job then goes on with the next reply."
+  - option_id: opt_kpzq8dkt
+    label: "Stop the job with an error, so that a person can look at this reply before anything else is saved."
+  - option_id: opt_b2k6rqcx
+    label: "Ask Claude for the age again and again, until the line has a number in it."
+  - option_id: opt_khxme7zf
+    label: "Read the lines, save the age as `null`, and mark it as missing. The job then goes on with the next reply."
+server_only:
+  correct_option_ids:
+    - opt_khxme7zf
+  per_option_rationales:
+    opt_e2varstc: "`0` looks like a real age. A report on young students would count this person as a baby, and nobody would see that the age is missing."
+    opt_kpzq8dkt: "One reply without an age now holds back 300 others. Good code sets this one problem aside and goes on."
+    opt_b2k6rqcx: "The email gives no age, so another try can't find one. It can only push Claude to make one up."
+    opt_khxme7zf: "The name and the class are there, so the code can use them. The age stays missing, and someone can ask for it later."
+  explanation_summary: >
+    Code can read a free-text reply line by line. A value that the source never gave stays
+    missing: not zero, not empty text and not a guess. One incomplete reply doesn't stop the
+    job.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/working-with-messages"
+      scope_constraint: standard
