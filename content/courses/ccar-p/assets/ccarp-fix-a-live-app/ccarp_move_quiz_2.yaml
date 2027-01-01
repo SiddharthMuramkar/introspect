@@ -13,39 +13,41 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The average hides one group that fell from 95% to 70%. Each case ran five times, so luck doesn't
-  explain it. To move only some of the chats is tempting, but this app can't split them. In the
-  twin, the weak group is equally weak on both models.
+  explain it. To move only some of the chats is tempting, but this app can use only one model at a
+  time. In the twin, the weak group is equally weak on both models.
 prompt_markdown: >-
   A phone company tests a new model for its support chat. It ran 600 saved cases five times on
   each model. The old model got 84% right, and the new one 88%. In 40 of the cases, somebody's
-  phone was stolen. There, the old model got 95% right, and the new one 70%. The old model stops
-  in six months. The app sends all chats to one model and can't split them. Which next step is best
-  for the customers?
+  phone was stolen, and a wrong answer helps the thief. In these 40 cases, the old model got 95%
+  right, and the new one 70%. The old model stops in six months. The app can use only one model at
+  a time, for all its chats. Which next step is best for the customers?
 options:
   - option_id: opt_r6d3w8hy
-    label: "Move now, and repair the stolen phone cases while the new model is live"
+    label: "Move all chats now, and repair one weak group while the new model is live"
   - option_id: opt_k4z9b5tp
-    label: "Move all other chats now, and keep the stolen phone cases on the old model"
+    label: "Move most chats now, and leave one weak group on the old model"
   - option_id: opt_v7n2g6cx
-    label: "Move a few customers now, and watch the stolen phone cases before the rest"
+    label: "Move a few chats now, and go back to the old model if the replies get worse"
   - option_id: opt_m3q8f4js
-    label: "Move nobody yet, and repair the stolen phone cases before the move"
+    label: "Move no chats yet, and spend some weeks on 40 of the 600 cases"
 server_only:
   correct_option_ids:
     - opt_m3q8f4js
   per_option_rationales:
     opt_r6d3w8hy: >
-      Until the repair works, more people with a stolen phone would get a wrong answer than today.
-      The old model runs for six more months, so nothing forces this.
+      This is right when no group got worse. Here, more people with a stolen phone would get a wrong
+      answer than today, until the repair works. The old model runs for six more months, so nothing
+      forces this.
     opt_k4z9b5tp: >
-      This would give each customer the better model, but the app can't split its chats. It's a good
-      plan for an app that sorts its cases first and then picks a model for each.
+      This would give each customer the better model, but the app can use only one at a time. It's a
+      good plan for an app that sorts its chats first and then picks a model for each.
     opt_v7n2g6cx: >
-      The app can't split its chats, so it can't start with a few customers. And the test already
-      shows what goes wrong: people with a stolen phone get worse answers.
+      The app can use only one model at a time, so it can't start with a few chats. These small steps
+      are right for an app that can split its chats, after a test in which no group got worse.
     opt_m3q8f4js: >
-      This group got much worse, and a wrong answer is expensive here: a thief can use the phone.
-      There are six months to repair the group and run all cases again.
+      The 40 stolen phone cases got much worse, and a wrong answer is expensive here: a thief can use
+      the phone. There are six months to repair this group and run all cases again. Until then, no
+      customer gets a worse answer than today.
   explanation_summary: >
     Compare each group with its own old result. A higher average can hide a small group that got
     much worse. If there is time, repair that group before customers meet the new model.
