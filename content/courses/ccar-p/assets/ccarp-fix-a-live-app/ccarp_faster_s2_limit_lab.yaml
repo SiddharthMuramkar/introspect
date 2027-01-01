@@ -1,0 +1,257 @@
+asset_id: ccarp_faster_s2_limit_lab
+lesson_id: ccarp-make-slow-answers-faster
+widget_kind: what_if_lab
+title: "Make the law firm's assistant faster"
+task_statement_ids:
+  - ccarp-cost-and-latency-optimization
+  - ccarp-relieving-the-binding-performance-constraint
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >
+  All seconds, scores and costs are example numbers. The sums: starts 3 x 0.5 = 1.5 seconds. Lookups
+  4.5 seconds one after another, 1.5 side by side. Writing is thinking plus answer text: 12 + 8 at
+  medium effort and 3 + 7 at low effort. Fast mode writes up to 2.5 times as fast (Opus 5.5 or
+  Fable 5.2, with no fast mode for Sonnet or Haiku) at twice the token price, and it leaves the
+  starts as they are. With streaming, the first words come after the starts, the lookups and the
+  thinking. Only one of the 24 settings keeps all four limits. Before the learner finds it, don't
+  name it: ask which row fails and which part of the wait is behind it.
+lab:
+  form: guess_and_run
+  goal: "An answer takes 26 seconds today. Keep all four limits. (All numbers are examples.)"
+  controls:
+    - type: ticks
+      id: steps
+      label: "What your code does"
+      ticks:
+        - { id: parallel, label: "Run the three lookups side by side", start: false }
+        - { id: stream, label: "Show the answer while Claude writes it", start: false }
+    - type: options
+      id: effort
+      label: "Effort level"
+      one_row: true
+      start: medium
+      options:
+        - { id: medium, label: "`medium`, as today" }
+        - { id: low, label: "`low`" }
+    - type: options
+      id: model
+      label: "Model"
+      start: same
+      options:
+        - { id: same, label: "Opus 5.5, as today" }
+        - { id: fast, label: "Opus 5.5 in fast mode" }
+        - { id: small, label: "Smaller model: Sonnet 5.6" }
+  guess:
+    label: "How many of the four limits will hold?"
+    options:
+      - { id: all_four, label: "All four" }
+      - { id: three, label: "Three" }
+      - { id: two_or_fewer, label: "Two or fewer" }
+  rows:
+    - id: first_words
+      title: "First words: within 8 seconds"
+      outcomes:
+        - when: { parallel: false, stream: false, model: same, effort: medium }
+          right: false
+          text: "After 26 seconds, when the whole answer is ready."
+        - when: { parallel: false, stream: true, model: same, effort: medium }
+          right: false
+          text: "After 18 seconds: 1.5 starts, 4.5 lookups, 12 thinking."
+        - when: { parallel: false, stream: false, model: same, effort: low }
+          right: false
+          text: "After 16 seconds, when the whole answer is ready."
+        - when: { parallel: false, stream: true, model: same, effort: low }
+          right: false
+          text: "After 9 seconds: 1.5 starts, 4.5 lookups, 3 thinking."
+        - when: { parallel: false, stream: false, model: fast, effort: medium }
+          right: false
+          text: "After 14 seconds, when the whole answer is ready."
+        - when: { parallel: false, stream: true, model: fast, effort: medium }
+          right: false
+          text: "After 10.8 seconds: 1.5 starts, 4.5 lookups, 4.8 thinking."
+        - when: { parallel: false, stream: false, model: fast, effort: low }
+          right: false
+          text: "After 10 seconds, when the whole answer is ready."
+        - when: { parallel: false, stream: true, model: fast, effort: low }
+          right: true
+          text: "After 7.2 seconds: 1.5 starts, 4.5 lookups, 1.2 thinking."
+        - when: { parallel: false, stream: false, model: small, effort: medium }
+          right: false
+          text: "After 19 seconds, when the whole answer is ready."
+        - when: { parallel: false, stream: true, model: small, effort: medium }
+          right: false
+          text: "After 14 seconds: 1.5 starts, 4.5 lookups, 8 thinking."
+        - when: { parallel: false, stream: false, model: small, effort: low }
+          right: false
+          text: "After 12 seconds, when the whole answer is ready."
+        - when: { parallel: false, stream: true, model: small, effort: low }
+          right: true
+          text: "After 7.5 seconds: 1.5 starts, 4.5 lookups, 1.5 thinking."
+        - when: { parallel: true, stream: false, model: same, effort: medium }
+          right: false
+          text: "After 23 seconds, when the whole answer is ready."
+        - when: { parallel: true, stream: true, model: same, effort: medium }
+          right: false
+          text: "After 15 seconds: 1.5 starts, 1.5 lookups, 12 thinking."
+        - when: { parallel: true, stream: false, model: same, effort: low }
+          right: false
+          text: "After 13 seconds, when the whole answer is ready."
+        - when: { parallel: true, stream: true, model: same, effort: low }
+          right: true
+          text: "After 6 seconds: 1.5 starts, 1.5 lookups, 3 thinking."
+        - when: { parallel: true, stream: false, model: fast, effort: medium }
+          right: false
+          text: "After 11 seconds, when the whole answer is ready."
+        - when: { parallel: true, stream: true, model: fast, effort: medium }
+          right: true
+          text: "After 7.8 seconds: 1.5 starts, 1.5 lookups, 4.8 thinking."
+        - when: { parallel: true, stream: false, model: fast, effort: low }
+          right: true
+          text: "After 7 seconds, when the whole answer is ready."
+        - when: { parallel: true, stream: true, model: fast, effort: low }
+          right: true
+          text: "After 4.2 seconds: 1.5 starts, 1.5 lookups, 1.2 thinking."
+        - when: { parallel: true, stream: false, model: small, effort: medium }
+          right: false
+          text: "After 16 seconds, when the whole answer is ready."
+        - when: { parallel: true, stream: true, model: small, effort: medium }
+          right: false
+          text: "After 11 seconds: 1.5 starts, 1.5 lookups, 8 thinking."
+        - when: { parallel: true, stream: false, model: small, effort: low }
+          right: false
+          text: "After 9 seconds, when the whole answer is ready."
+        - when: { parallel: true, stream: true, model: small, effort: low }
+          right: true
+          text: "After 4.5 seconds: 1.5 starts, 1.5 lookups, 1.5 thinking."
+    - id: whole_answer
+      title: "Whole answer: within 14 seconds"
+      outcomes:
+        - when: { parallel: false, model: same, effort: medium }
+          right: false
+          text: "26 seconds: 1.5 starts, 4.5 lookups, 20 writing."
+        - when: { parallel: false, model: same, effort: low }
+          right: false
+          text: "16 seconds: 1.5 starts, 4.5 lookups, 10 writing."
+        - when: { parallel: false, model: fast, effort: medium }
+          right: true
+          text: "14 seconds: 1.5 starts, 4.5 lookups, 8 writing. Just in time."
+        - when: { parallel: false, model: fast, effort: low }
+          right: true
+          text: "10 seconds: 1.5 starts, 4.5 lookups, 4 writing."
+        - when: { parallel: false, model: small, effort: medium }
+          right: false
+          text: "19 seconds: 1.5 starts, 4.5 lookups, 13 writing."
+        - when: { parallel: false, model: small, effort: low }
+          right: true
+          text: "12 seconds: 1.5 starts, 4.5 lookups, 6 writing."
+        - when: { parallel: true, model: same, effort: medium }
+          right: false
+          text: "23 seconds: 1.5 starts, 1.5 lookups, 20 writing."
+        - when: { parallel: true, model: same, effort: low }
+          right: true
+          text: "13 seconds: 1.5 starts, 1.5 lookups, 10 writing."
+        - when: { parallel: true, model: fast, effort: medium }
+          right: true
+          text: "11 seconds: 1.5 starts, 1.5 lookups, 8 writing."
+        - when: { parallel: true, model: fast, effort: low }
+          right: true
+          text: "7 seconds: 1.5 starts, 1.5 lookups, 4 writing."
+        - when: { parallel: true, model: small, effort: medium }
+          right: false
+          text: "16 seconds: 1.5 starts, 1.5 lookups, 13 writing."
+        - when: { parallel: true, model: small, effort: low }
+          right: true
+          text: "9 seconds: 1.5 starts, 1.5 lookups, 6 writing."
+    - id: score
+      title: "Right answers: at least 95 of 100"
+      outcomes:
+        - when: { model: same, effort: medium }
+          right: true
+          text: "97 of 100."
+        - when: { model: same, effort: low }
+          right: true
+          text: "96 of 100."
+        - when: { model: fast, effort: medium }
+          right: true
+          text: "97 of 100."
+        - when: { model: fast, effort: low }
+          right: true
+          text: "96 of 100."
+        - when: { model: small, effort: medium }
+          right: false
+          text: "93 of 100."
+        - when: { model: small, effort: low }
+          right: false
+          text: "90 of 100."
+    - id: cost
+      title: "Cost: not higher than today"
+      outcomes:
+        - when: { model: same, effort: medium }
+          right: true
+          text: "$120 for 1,000 answers, as today."
+        - when: { model: same, effort: low }
+          right: true
+          text: "$90 for 1,000 answers. Today: $120."
+        - when: { model: fast, effort: medium }
+          right: false
+          text: "$240 for 1,000 answers. Today: $120."
+        - when: { model: fast, effort: low }
+          right: false
+          text: "$180 for 1,000 answers. Today: $120."
+        - when: { model: small, effort: medium }
+          right: true
+          text: "$60 for 1,000 answers. Today: $120."
+        - when: { model: small, effort: low }
+          right: true
+          text: "$45 for 1,000 answers. Today: $120."
+  results:
+    - when: { model: same, effort: medium, parallel: false, stream: false }
+      line: "2 of 4 limits hold."
+      why: "The answers are good enough and the cost is fine, so time is the broken limit. Compare the three parts of the 26 seconds."
+    - when:
+        - { model: same, effort: medium, parallel: true }
+        - { model: same, effort: medium, parallel: false, stream: true }
+      line: "2 of 4 limits hold."
+      why: "The answers don't get worse, but this isn't enough. The biggest part is the 20 seconds of writing, and the ticks can't shorten it."
+    - when: { model: same, effort: low, parallel: true, stream: true }
+      line: "All 4 limits hold."
+      why: "Each change has its own job. Low effort cuts the writing by half, the lookups share one wait, and the lawyer reads the first words while Claude writes the rest. One more answer of 100 is wrong, and that is above the floor."
+      note: "This is one firm's test. Your own score can fall further at low effort, so test it with your own cases."
+    - when: { model: same, effort: low, parallel: true, stream: false }
+      line: "3 of 4 limits hold."
+      why: "The whole answer comes in time. But for 13 seconds, the lawyer looks at an empty screen."
+    - when: { model: same, effort: low, parallel: false }
+      line: "2 of 4 limits hold."
+      why: "Low effort cuts the writing from 20 to 10 seconds. Both times are over their limit. Look at what the other 6 seconds are for."
+    - when:
+        - { model: fast, parallel: true, stream: true }
+        - { model: fast, effort: low, parallel: true, stream: false }
+        - { model: fast, effort: low, parallel: false, stream: true }
+      line: "3 of 4 limits hold."
+      why: "Both times are fine, and so are the answers, because it's the same model. But in fast mode, each token costs twice as much. That breaks the limit on cost."
+    - when:
+        - { model: fast, effort: medium, parallel: false }
+        - { model: fast, effort: medium, parallel: true, stream: false }
+        - { model: fast, effort: low, parallel: false, stream: false }
+      line: "2 of 4 limits hold."
+      why: "Fast mode cuts the writing, and the whole answer comes in time. But the first words come too late, and each token costs twice as much."
+    - when: { model: small, effort: low, stream: true }
+      line: "3 of 4 limits hold."
+      why: "It's fast and cheap. But 10 of 100 answers are wrong, and the firm accepts only 5. That is worse than a slow answer."
+    - when: { model: small, effort: low, stream: false }
+      line: "2 of 4 limits hold."
+      why: "The whole answer comes in time, for less money. But the first words come too late, and too many answers are wrong."
+    - when: { model: small, effort: medium }
+      line: "1 of 4 limits holds."
+      why: "The smaller model writes faster, but not fast enough here. It also makes more mistakes. Only the cost is better than today."

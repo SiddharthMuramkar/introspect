@@ -167,7 +167,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 8: ccarp-fix-a-live-app (#268)
   // Position 1
-  //#make-slow-answers-faster# 'ccarp-make-slow-answers-faster',
+  'ccarp-make-slow-answers-faster',
   // Position 2
   //#find-the-real-cause# 'ccarp-find-the-real-cause',
   // Position 3

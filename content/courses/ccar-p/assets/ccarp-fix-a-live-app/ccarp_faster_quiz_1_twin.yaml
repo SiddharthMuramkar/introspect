@@ -1,0 +1,56 @@
+asset_id: ccarp_faster_quiz_1_twin
+lesson_id: ccarp-make-slow-answers-faster
+widget_kind: concept_check
+title: "Twin 1: The Plant Book"
+check_id: chk_ccarp_faster_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_4_fix_the_broken_limit
+twin_of_asset_id: ccarp_faster_quiz_1
+task_statement_ids:
+  - ccarp-relieving-the-binding-performance-constraint
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is flipped. In the quiz, the lookups were the biggest part and the starts were
+  small. Here there are no lookups, and the wait is Claude reading the same long book again. So the
+  cache, the tempting wrong answer of the quiz, is right here. Questions come every few seconds, so
+  the cached book stays in use. Fast mode doesn't shorten the wait for the first token.
+prompt_markdown: >-
+  A garden center's chat answers questions about plants. Each request starts with the same plant
+  book of 300,000 tokens, and then comes the question. New questions arrive every few seconds. Each
+  answer needs one call and no lookup. The chat already shows the text while Claude writes it. But
+  the first words come after 3.4 seconds, mostly because Claude reads the whole book first. The
+  limit is 2 seconds. Which change helps most?
+options:
+  - option_id: opt_t8m2c6xw
+    label: "Keep the plant book in the cache, so Claude doesn't read all of it anew"
+  - option_id: opt_k5h9q3vb
+    label: "Switch on fast mode, so Claude writes each answer up to 2.5 times as fast"
+  - option_id: opt_z1d7n4rf
+    label: "Lower the effort level, so Claude writes shorter answers and saves tokens"
+  - option_id: opt_j6y3g8ps
+    label: "Split each question into two calls, so both halves run side by side"
+server_only:
+  correct_option_ids:
+    - opt_t8m2c6xw
+  per_option_rationales:
+    opt_t8m2c6xw: "The biggest part of the wait is reading the same book for each question. From the cache, this goes much faster, and Claude still has the whole book."
+    opt_k5h9q3vb: "Fast mode speeds up the writing. Here, the long wait comes before the first word, and fast mode hardly changes that."
+    opt_z1d7n4rf: "A shorter answer ends sooner. But the broken limit is for the first words, and Claude reads the whole book before them at any effort level."
+    opt_j6y3g8ps: "Both calls would start with the whole plant book, so each one has the same long wait. Side by side helps when the lookups take the time."
+  explanation_summary: >
+    Here, the start is the biggest part of the wait, because the same 300,000 tokens come first in
+    each request. That is what a cache is for. With slow lookups and short starts, it would save
+    very little.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-latency-optimization"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard

@@ -1,0 +1,128 @@
+asset_id: ccarp_faster_s3_page_arrived
+lesson_id: ccarp-make-slow-answers-faster
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Three Wrong Answers"
+subtitle: "A moving company's chat gets three questions wrong. Decide what to change."
+task_statement_ids:
+  - ccarp-relieving-the-binding-performance-constraint
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >
+  1: the right passage never reached Claude, so the search has to change. Ten passages don't help,
+  because the right one is in place 27. 2: the right passage was there and the conclusion was wrong,
+  so Claude has to think more. The day count: delivery on Thursday, then Friday 1, Saturday 2,
+  Monday 3, Tuesday 4, Wednesday 5, Thursday 6, Friday 7. 3: too many passages, and a similar one
+  distracted Claude. All scores and seconds are example numbers. Anthropic's article tested 5, 10
+  and 20 passages and found 20 best of these three. It doesn't say that 20 is best for every app.
+  Let the learner choose before you explain.
+stages:
+  - stage_id: stage_broken_piano
+    beat_id: beat_3_did_the_page_arrive
+    title: "Decision 1: The Broken Piano"
+    prompt_markdown: >
+      A customer asks, "Who pays for my broken piano?" The chat gives a wrong answer. You open the
+      request: the rule about pianos isn't in it. Your search put that passage in place 27, and your
+      code sends only the first 5. Today, 78 of 100 test answers are right, and an answer takes 9
+      seconds. What do you change?
+    choices:
+      - choice_id: stronger_model
+        label: "Use a stronger model, and leave the search and the 5 passages as they are"
+        consequence_markdown: >
+          **79 of 100 right, 12 seconds.** The piano answer is still wrong. The rule isn't in the
+          request, so a stronger model can't read it, either.
+        tradeoff_note: "You pay more and wait longer, and the fact is still missing."
+        risk_level: medium
+        next_stage_id: stage_last_day
+      - choice_id: first_ten
+        label: "Send the first 10 passages to Claude instead of the first 5"
+        consequence_markdown: >
+          **82 of 100 right, 9 seconds.** Some other questions now get their passage. But the piano
+          rule is in place 27, so it still doesn't arrive.
+        tradeoff_note: "More passages help only when the right one is among them."
+        risk_level: medium
+        next_stage_id: stage_last_day
+      - choice_id: sort_again
+        label: "Fetch 150 passages, sort them again and send the best 20"
+        consequence_markdown: >
+          **90 of 100 right, 9.3 seconds.** The second sorting compares each passage with the
+          question. The piano rule moves up to place 4, and Claude reads it.
+        tradeoff_note: "The second sorting is an extra step, so it adds a short wait."
+        risk_level: low
+        next_stage_id: stage_last_day
+
+  - stage_id: stage_last_day
+    beat_id: beat_3_did_the_page_arrive
+    title: "Decision 2: The Last Day"
+    prompt_markdown: >
+      By now, your code sends the best 20 passages. A table arrived on Thursday, with a scratch. The
+      rule says, "Report damage within 7 days. Sundays don't count." Claude names the next Thursday as
+      the last day, but it's Friday. The rule was in the request, in place 2. Claude works at `low`
+      effort. Today, 90 of 100 answers are right, in 9 seconds. What do you change?
+    choices:
+      - choice_id: forty_passages
+        label: "Send the best 40 passages, so that Claude can read more of the rules"
+        consequence_markdown: >
+          **89 of 100 right, 9 seconds.** Claude had the right rule before, and it has it now. It
+          counts the Sunday again.
+        tradeoff_note: "More text can't repair a wrong count."
+        risk_level: medium
+        next_stage_id: stage_free_boxes
+      - choice_id: more_effort
+        label: "Raise the effort level to `high`, and run the 100 test questions again"
+        consequence_markdown: >
+          **95 of 100 right, 12 seconds.** Claude thinks longer, leaves out the Sunday and says
+          Friday. The answer takes 3 seconds more, so check your time limit, too.
+        tradeoff_note: "If more effort isn't enough, test the next stronger model."
+        risk_level: low
+        next_stage_id: stage_free_boxes
+      - choice_id: better_place
+        label: "Sort the passages once more, so that this rule moves up to place 1"
+        consequence_markdown: >
+          **90 of 100 right, 9.3 seconds.** The rule is now in place 1, and Claude counts the Sunday
+          again.
+        tradeoff_note: "Sorting decides what Claude reads. It doesn't help Claude count."
+        risk_level: medium
+        next_stage_id: stage_free_boxes
+
+  - stage_id: stage_free_boxes
+    beat_id: beat_3_did_the_page_arrive
+    title: "Decision 3: The Free Boxes"
+    prompt_markdown: >
+      Later, a colleague changes the code: now it sends 60 passages with each question. A customer who
+      moves to the next street asks, "How many boxes are free?" The rule for short moves was in the
+      request, and so was the rule for moves abroad. Claude used the second one. Today, 87 of 100
+      answers are right, in 12 seconds. What do you change?
+    choices:
+      - choice_id: all_found
+        label: "Send all 150 passages that the search finds, so that nothing is missing"
+        consequence_markdown: >
+          **84 of 100 right, 12.2 seconds.** Nothing was missing before. Now Claude reads even more
+          rules that look right and don't fit.
+        tradeoff_note: "Each extra passage can be the wrong one that Claude picks."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: one_level_up
+        label: "Raise the effort level by one step, and keep the 60 passages"
+        consequence_markdown: >
+          **89 of 100 right, 16 seconds.** Claude compares the rules for longer and finds the right
+          one a little more often. Both rules are still there to mix up.
+        tradeoff_note: "You pay with seconds for each question, and the cause stays."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: best_twenty
+        label: "Go back to fewer passages, and send only the best 20 of them"
+        consequence_markdown: >
+          **95 of 100 right, 12 seconds.** The rule for short moves is among the 20. The rule for
+          moves abroad isn't, so Claude can't mix them up.
+        tradeoff_note: "Anthropic once tested 5, 10 and 20 passages, and 20 did best. Test which number fits your own documents."
+        risk_level: low
+        next_stage_id: null

@@ -1,0 +1,241 @@
+lesson_id: ccarp-make-slow-answers-faster
+topic_id: ccarp-fix-a-live-app
+title: "Latency and accuracy limits: find the binding constraint and relieve it"
+learner_title: "Make slow answers faster, not worse"
+slug: ccarp-make-slow-answers-faster
+display_order: 1
+is_lab: false
+learning_goal: >
+  Find the limit that is broken and the part of the work that breaks it, then pick the fix for that
+  part that leaves the other limit standing.
+summary: >
+  A slow answer has four parts, and a wrong answer has a cause. Name the limit that is broken, find
+  the part behind it, and fix that part without breaking the other limit.
+task_statement_ids:
+  - ccarp-cost-and-latency-optimization
+  - ccarp-relieving-the-binding-performance-constraint
+  - ccarp-root-cause-isolation-from-logs-and-traces
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/parallel-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_faster_s1_wait_parts
+  - ccarp_faster_s2_limit_lab
+  - ccarp_faster_s3_page_arrived
+  - ccarp_faster_s4_fix_lab
+
+quiz_asset_ids:
+  - ccarp_faster_quiz_1
+  - ccarp_faster_quiz_2
+  - ccarp_faster_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_split_the_wait
+    title: "The binding constraint and the four parts of a slow answer"
+    target_concept: >
+      The binding constraint is the limit that isn't met, and it decides what to fix. A slow answer
+      has four parts: the wait for the first token of each call, the number of calls, the writing
+      (output tokens divided by the writing speed, thinking included), and tools or other waiting.
+      Add up each part before you pick a fix. Look at slow cases (p90) as well as the typical one
+      (p50). Fast mode makes the same model write faster at a higher price and mostly leaves the
+      wait for the first token as it is.
+    exam_traps:
+      - "Naming the longest single line of a trace instead of the biggest part"
+      - "Forgetting that thinking is writing, too"
+    check_goal: "Learner adds up the timings of one slow answer by part and names the biggest part."
+    asset_ids:
+      - ccarp_faster_s1_wait_parts
+    pinned_source_refs:
+      - "platform/cookbook-latency-optimization#measuring-latency"
+      - "platform/cookbook-latency-optimization#fast-mode"
+      - "platform/cookbook-latency-optimization#user-experience-design"
+    learner:
+      title: "Split the wait into its parts"
+      explain: |
+        Your app is live, and people call it slow. First name the limit that isn't met. This is the **binding constraint**: it decides what you fix. Here, it's time.
+
+        Then split the wait for one answer into four parts:
+
+        - **Start:** the wait before Claude's first token. The exam calls it *time to first token*.
+        - **Calls:** each call to Claude has its own start.
+        - **Writing:** each token takes time, also in the thinking that nobody sees.
+        - **Tools:** searches and other lookups.
+
+        Add up each part. A fix helps only the part that it touches. **Fast mode**, for example, lets the same model write faster, for a higher price. It shortens the writing, but hardly the start.
+      try_it: "Read the times of one slow answer. Add up each part, pick where most of the time went, and click **Check answer**."
+      opener: "Look at the nine lines of the ferry chat. Which lines belong together, and why did you sort them that way?"
+      starters:
+        - "Why does each call have its own start?"
+        - "How do I measure these times in my app?"
+        - "Is one slow answer enough to look at?"
+
+  - beat_id: beat_2_limit_and_quality
+    title: "Meet the time limit without falling under the quality floor"
+    target_concept: >
+      The quality floor is the lowest score you accept. Hold each fix against it. Parallel lookups,
+      streaming and fast mode leave the model and its instructions alone. Streaming brings the first
+      words sooner and doesn't finish the answer sooner. Lower effort and a smaller model can lower
+      the score, so test them on saved cases. Tuning effort often works better than switching
+      models. Fast mode (Claude Opus 5.5 or Fable 5.2 on the Claude API) writes up to 2.5 times as
+      fast at twice the token price.
+    exam_traps:
+      - "Counting on streaming when the whole answer has a time limit"
+      - "Taking the fastest model although its score is under the floor"
+      - "Forgetting that fast mode doubles the token price"
+    check_goal: "Learner finds the one setting that meets both time limits, the quality floor and the cost limit."
+    asset_ids:
+      - ccarp_faster_s2_limit_lab
+    pinned_source_refs:
+      - "platform/cookbook-latency-optimization#measuring-latency"
+      - "platform/cookbook-latency-optimization#fast-mode"
+      - "platform/cookbook-latency-optimization#user-experience-design"
+    learner:
+      title: "Reach the time limit and keep the quality"
+      explain: |
+        A law firm's assistant is too slow. But a fast wrong answer helps no lawyer. So the firm sets a **quality floor**, the lowest score that it accepts: 95 right answers of 100.
+
+        Ask two questions about each fix. Which part of the wait gets shorter? Can the answers get worse?
+
+        - **Lookups side by side:** possible when no lookup needs a result of the others.
+        - **Streaming:** your app shows the text while Claude writes it. The last word doesn't come sooner.
+        - **Fast mode:** the same model, so the same quality.
+        - **Lower effort:** Claude thinks and writes less.
+        - **Smaller model:** it usually writes faster.
+
+        The last two can lower the score, so test them.
+      try_it: "Guess how many limits will hold today and click **Run**. Then change the settings and run it again, until all four limits hold."
+      opener: "Run the assistant as it is today. Which limits are broken, and which part of the 26 seconds would you work on?"
+      starters:
+        - "How do I know which lookups can run side by side?"
+        - "How many test cases do I need to trust a score?"
+        - "Who decides where the quality floor is?"
+
+  - beat_id: beat_3_did_the_page_arrive
+    title: "Retrieval depth: did the right passage reach Claude?"
+    target_concept: >
+      When answers are wrong, first check if the passage with the right fact was in the request. If
+      it wasn't, change the search: fetch more, sort again (rerank), send the best ones. If it was
+      and the conclusion is wrong, more passages can't help: raise effort, then test a stronger
+      model. Retrieval depth works in both directions. More passages raise the chance that the
+      right one is there, and too many can distract Claude. Reranking adds a small wait.
+    exam_traps:
+      - "Moving to a stronger model when the passage never arrived"
+      - "Raising retrieval depth when the right passage was already in the request"
+      - "Believing that more passages are always better"
+    check_goal: "Learner looks at what reached Claude in three wrong answers and changes the search, the effort or the number of passages."
+    asset_ids:
+      - ccarp_faster_s3_page_arrived
+    pinned_source_refs:
+      - "anthropic-research/contextual-retrieval#implementation-considerations"
+      - "anthropic-research/contextual-retrieval#cost-and-latency-considerations"
+    learner:
+      title: "Ask if the right page ever arrived"
+      explain: |
+        Another app is fast enough, but too many of its answers are wrong. It answers from your documents: a search picks passages (short parts), and your code sends them to Claude.
+
+        Take one wrong answer and open its request. Is the passage with the right fact in it?
+
+        - **No:** Claude never saw the fact. Work on the search.
+        - **Yes:** Claude saw the fact and drew the wrong conclusion. The search did its job.
+
+        The exam calls the number of passages that the search hands over the **retrieval depth**. With too few, the right one can be missing. With too many, the wrong ones can distract Claude.
+
+        After each change, measure both sides: the right answers and the seconds.
+      try_it: "Read what reached Claude in each of the three cases. Pick what you would change, and click **Choose**."
+      opener: "Three answers are wrong. What would you check first in each request, before you change anything?"
+      starters:
+        - "How can I see which passages reached Claude?"
+        - "What does it mean to sort passages again?"
+        - "Do more passages make the answer much slower?"
+
+  - beat_id: beat_4_fix_the_broken_limit
+    title: "Pick the fix that acts on the binding constraint"
+    target_concept: >
+      Name the broken limit first: time or right answers. For time, fix the biggest part of the
+      wait: cache a long start that repeats, or run independent lookups side by side. For right
+      answers, ask if the right passage arrived: if not, fetch more, and if so, raise effort or use
+      a stronger model. A fix for the limit that is already met changes nothing that matters.
+      Caching shortens the wait for the first token on long repeated prompts. It doesn't change the
+      writing time or the quality of the answer.
+    exam_traps:
+      - "Caching a long prompt when the answers are wrong, not slow"
+      - "Expecting a cache to shorten the writing or a slow tool"
+      - "Picking a good fix for the limit that is already met"
+    check_goal: "Learner names the broken limit, then picks the one fix of four that acts on its cause."
+    asset_ids:
+      - ccarp_faster_s4_fix_lab
+    pinned_source_refs:
+      - "platform/cookbook-latency-optimization#prompt-caching"
+      - "anthropic-research/contextual-retrieval#implementation-considerations"
+      - "anthropic-research/contextual-retrieval#cost-and-latency-considerations"
+    learner:
+      title: "Pick the fix for the limit that is broken"
+      explain: |
+        Now one app has two limits: one for the time and one for the right answers. Compare today's numbers with both. While you fix the broken one, the other one has to stay fine.
+
+        Only then look for the cause. For the time, find the biggest part of the wait. For the answers, check if the right passage arrived.
+
+        You know one more fix, **prompt caching**: the API keeps the start that your requests share, so Claude doesn't read it anew each time. With a very long start, the first words come sooner. The writing takes as long as before, and the answers don't get better.
+
+        A fix for the wrong limit can work perfectly, and your users notice nothing.
+      try_it: "Click the sentence that shows which limit is broken. Then change one fact at a time, and watch which fix is best."
+      opener: "Compare the hotline's numbers of today with its two limits. Which limit would you work on, and what would you leave alone?"
+      starters:
+        - "What if both limits are broken?"
+        - "Why does a cache help little with a short prompt?"
+        - "What do I measure after a fix?"
+
+checked_facts:
+  - id: wait_has_parts_fast_mode_and_streaming
+    wrong_belief: "Fast mode and streaming both make the whole answer finish sooner, whatever the wait is made of."
+    fact: "The time for a whole answer is about the number of calls times the wait for the first token, plus the output tokens (thinking included) divided by the writing speed, plus other waiting such as tools, so fast mode mostly shortens the writing, and streaming shows the text sooner even when the total time stays the same."
+    sources:
+      - "platform/cookbook-latency-optimization#measuring-latency"
+      - "platform/cookbook-latency-optimization#fast-mode"
+      - "platform/cookbook-latency-optimization#user-experience-design"
+    official_url: "https://platform.claude.com/cookbook/latency-optimization-latency-optimization"
+    steps:
+      - beat_1_split_the_wait
+      - beat_2_limit_and_quality
+  - id: more_passages_help_up_to_a_point
+    wrong_belief: "The more passages you send, the better the answers get, and sorting them again costs no time."
+    fact: "More passages raise the chance that the right one is there but can also distract Claude: of 5, 10 and 20 passages, Anthropic found 20 best and advises you to test your own case, and sorting them again (reranking) adds a small wait."
+    sources:
+      - "anthropic-research/contextual-retrieval#implementation-considerations"
+      - "anthropic-research/contextual-retrieval#cost-and-latency-considerations"
+    official_url: "https://www.anthropic.com/research/contextual-retrieval"
+    steps:
+      - beat_3_did_the_page_arrive
+      - beat_4_fix_the_broken_limit
+  - id: caching_cuts_the_start_of_long_prompts
+    wrong_belief: "Prompt caching makes every answer clearly faster."
+    fact: "Prompt caching shortens the wait for the first token, and the gain grows with the length of the start that repeats: in Anthropic's tests, a second answer began 1.2 seconds sooner with about 146,000 tokens, but tasks with prompts of about 17,000 tokens got no significant gain in time."
+    sources:
+      - "platform/cookbook-latency-optimization#prompt-caching"
+    official_url: "https://platform.claude.com/cookbook/latency-optimization-latency-optimization"
+    steps:
+      - beat_4_fix_the_broken_limit

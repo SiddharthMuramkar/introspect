@@ -1,0 +1,54 @@
+asset_id: ccarp_faster_quiz_2_twin
+lesson_id: ccarp-make-slow-answers-faster
+widget_kind: concept_check
+title: "Twin 2: The Costume Rental"
+check_id: chk_ccarp_faster_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_did_the_page_arrive
+twin_of_asset_id: ccarp_faster_quiz_2
+task_statement_ids:
+  - ccarp-relieving-the-binding-performance-constraint
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is flipped. In the quiz, the right passage reached Claude. Here it was found in
+  place 10 to 18, and only the first 8 were sent. So more passages, the tempting wrong answer of the
+  quiz, is right here, and more effort can't help.
+prompt_markdown: >-
+  A shop rents out costumes. Its chat often gives wrong rules for late returns. You open 12 wrong
+  answers. In 11 of them, the search found the right rule, but in place 10 to 18. Your code sends
+  only the first 8 passages to Claude. The chat works at `low` effort, and it's well within its time
+  limit. What should you try first?
+options:
+  - option_id: opt_b4x7p2hn
+    label: "Raise the effort level for these questions, and run the test again"
+  - option_id: opt_m8k3z6cw
+    label: "Send Claude 20 passages per question, and run the test again"
+  - option_id: opt_v1t9d5qg
+    label: "Move the chat to a stronger model, and run the test again"
+  - option_id: opt_r6j2f8ys
+    label: "Keep the first 8 passages in the cache, and run the test again"
+server_only:
+  correct_option_ids:
+    - opt_m8k3z6cw
+  per_option_rationales:
+    opt_b4x7p2hn: "More thinking helps when Claude has the right rule. In 11 of 12 cases, the rule never arrived, so Claude would think longer about the wrong passages."
+    opt_m8k3z6cw: "The right rule was in place 10 to 18. With 20 passages, it reaches Claude. The test also shows if the extra passages distract Claude."
+    opt_v1t9d5qg: "A stronger model reads the same 8 passages. The right rule isn't among them, so a stronger model can't find it, either."
+    opt_r6j2f8ys: "A cache can shorten a wait, and the chat is fast enough. The 8 passages in it would be the same ones, without the right rule."
+  explanation_summary: >
+    First ask if the right passage arrived. Here it didn't, because the code sent too few. Change the
+    search, then test again. If the right rule had arrived, more effort would come first.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard

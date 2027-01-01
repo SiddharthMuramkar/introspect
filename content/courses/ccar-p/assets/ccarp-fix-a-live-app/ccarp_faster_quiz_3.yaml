@@ -1,0 +1,58 @@
+asset_id: ccarp_faster_quiz_3
+lesson_id: ccarp-make-slow-answers-faster
+widget_kind: concept_check
+title: "Quiz 3: The Ski School's Day Plan"
+check_id: chk_ccarp_faster_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_2_limit_and_quality
+task_statement_ids:
+  - ccarp-cost-and-latency-optimization
+  - ccarp-relieving-the-binding-performance-constraint
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-latency-optimization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+tutor_notes: >
+  Three limits count: the whole plan within 10 seconds, at least 95 of 100 right, and no higher
+  cost. Only low effort keeps all three. Streaming is the tempting answer. It brings the first words
+  after 4 seconds, but the teacher prints the whole plan, so the last word counts.
+prompt_markdown: >-
+  A ski school's app writes a day plan for each teacher. The teacher prints it, so the whole plan
+  must be ready within 10 seconds. At least 95 of 100 test plans must be right, and the cost must
+  not go up. Your team tested four changes, one at a time. Which one should you choose?
+code_language: markdown
+code_snippet: |
+  | Version             | First words | Whole plan | Right | Cost |
+  | ------------------- | ----------- | ---------- | ----- | ---- |
+  | Today               | 16 s        | 16 s       | 97    | $40  |
+  | Show text early     | 4 s         | 16 s       | 97    | $40  |
+  | Low effort          | 9 s         | 9 s        | 96    | $30  |
+  | Smaller model       | 7 s         | 7 s        | 91    | $20  |
+  | Fast mode           | 8 s         | 8 s        | 97    | $80  |
+options:
+  - option_id: opt_c3w8n5xk
+    label: "Show text early, because the teacher sees the first words after 4 seconds"
+  - option_id: opt_h7q2v9td
+    label: "Low effort, because 96 right plans are enough and it takes 9 seconds"
+  - option_id: opt_y4b6m1rz
+    label: "The smaller model, because it's the fastest and the cheapest of the four"
+  - option_id: opt_p8g5j3fs
+    label: "Fast mode, because it's the same model and 97 plans stay right"
+server_only:
+  correct_option_ids:
+    - opt_h7q2v9td
+  per_option_rationales:
+    opt_c3w8n5xk: "The teacher can't print the first words. The whole plan still takes 16 seconds, and the limit is 10."
+    opt_h7q2v9td: "9 seconds, 96 right plans and a lower cost: all three limits hold. One plan fewer is right, but the quality floor is 95."
+    opt_y4b6m1rz: "It's fast and cheap, but only 91 plans are right. That is under the quality floor of 95, so the other two numbers can't save it."
+    opt_p8g5j3fs: "The time and the plans are fine. But the cost goes from $40 to $80, and it must not go up."
+  explanation_summary: >
+    Check each change against all three limits. Showing text early misses the time for the whole
+    plan, the smaller model misses the quality floor, and fast mode misses the limit on cost.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-latency-optimization"
+      scope_constraint: standard
