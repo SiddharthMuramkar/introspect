@@ -26,13 +26,13 @@ prompt_markdown: >-
   waves, 20 seconds apart. Which change breaks up the later waves?
 options:
   - option_id: opt_v3c9t7k2
-    label: "Make each wait of the loop twice as long"
+    label: "Double the wait time after each failed try in the loop"
   - option_id: opt_m8x5d4w6
-    label: "Add a different random time to each wait of the loop"
+    label: "Add a random offset to each wait time inside the loop"
   - option_id: opt_b6q2j9r4
-    label: "Send the request to another model after the loop's last try"
+    label: "Fall back to another model after the loop's last try"
   - option_id: opt_h7n3f8p5
-    label: "Turn off the SDK's own retries and keep the loop"
+    label: "Turn off the SDK's built-in retries and keep the loop"
 server_only:
   correct_option_ids:
     - opt_m8x5d4w6

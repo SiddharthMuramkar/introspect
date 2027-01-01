@@ -29,13 +29,13 @@ prompt_markdown: >
   price. Which two jobs stop that?
 options:
   - option_id: opt_y8f3q5
-    label: "Go through the bookings that release 31 saved, and change the old prices."
+    label: "Update the saved bookings from release 31 with the current prices."
   - option_id: opt_e4w9m7
-    label: "Go through the open chats, and start each one again with checked facts only."
+    label: "Restart the open chats from release 31 with checked facts only."
   - option_id: opt_p6k2r8
-    label: "Add cases about prices to the saved cases, and run them before each release."
+    label: "Add the price checks from release 31 to the saved release tests."
   - option_id: opt_u3c7t4
-    label: "Go through the notes that release 31 saved, and change the old prices."
+    label: "Correct the customer notes from release 31 that later chats read."
 server_only:
   correct_option_ids:
     - opt_y8f3q5

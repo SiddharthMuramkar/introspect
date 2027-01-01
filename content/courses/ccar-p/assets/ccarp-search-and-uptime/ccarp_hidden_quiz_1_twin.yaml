@@ -25,20 +25,20 @@ prompt_markdown: >-
   date. What should the team change?
 options:
   - option_id: opt_r6t2h9vx
-    label: "Give each poster its own ID, and pass it on to each worker and each tool"
+    label: "Attach one trace ID per poster and pass it to each worker and tool"
   - option_id: opt_m3k7w4cz
-    label: "Add a last line with the total time and the number of calls of a poster"
+    label: "Log a summary span with total duration and call count per poster"
   - option_id: opt_y9b5f8qn
-    label: "Sort all the calls by start time, and open the longest one first"
+    label: "Log failed retry spans even when a later attempt succeeds"
   - option_id: opt_j4d8p2gs
-    label: "Write the full prompts and tool results of each call into this record"
+    label: "Record the full prompts and tool outputs of each call in the trace"
 server_only:
   correct_option_ids:
     - opt_j4d8p2gs
   per_option_rationales:
     opt_r6t2h9vx: "The calls already share one trace ID, so the team can follow this poster through all parts. It only can't read what the parts said."
     opt_m3k7w4cz: "A wrong date doesn't take longer and doesn't need more calls. These two numbers would look normal."
-    opt_y9b5f8qn: "The trace already shows the order and the length. A call can be quick and still pass on a wrong date."
+    opt_y9b5f8qn: "Each span in this trace already has the status OK, so logging failed retries adds nothing when a call succeeds with a wrong date."
     opt_j4d8p2gs: "Traces leave out prompts and tool results until you switch them on. With the text, the team can see where the date changed first. It should check before that it may store this text."
   explanation_summary: >-
     One fact decides: the steps are joined, but their text is missing. So an ID adds nothing, and the

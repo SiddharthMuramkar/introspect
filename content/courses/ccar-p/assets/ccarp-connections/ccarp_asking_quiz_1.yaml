@@ -29,7 +29,7 @@ options:
   - option_id: opt_kx8ykgcf
     label: "Move the key to a gateway that all calls pass through"
   - option_id: opt_gw5583rs
-    label: "Replace the key with a new one every night"
+    label: "Replace the key with a fresh one each night"
   - option_id: opt_gcgvcsax
     label: "Let calls go only to the one address that this job needs"
 server_only:

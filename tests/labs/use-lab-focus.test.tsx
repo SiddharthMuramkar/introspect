@@ -6,7 +6,7 @@ import { WidgetCallbacksContext, type WidgetCallbacksValue } from '@/components/
 import { ProgramSendsBox } from '@/components/a2ui/widgets/labs/boxes';
 import { BuildView } from '@/components/a2ui/widgets/labs/BuildView';
 import { ChangeAFactView } from '@/components/a2ui/widgets/labs/ChangeAFactView';
-import { OptionCards, firstFocusableInput } from '@/components/a2ui/widgets/labs/controls';
+import { ActionCards, OptionCards, firstFocusableInput } from '@/components/a2ui/widgets/labs/controls';
 import { GuessAndRunView } from '@/components/a2ui/widgets/labs/GuessAndRunView';
 import {
   ASK_ABOUT_REPLY,
@@ -5026,5 +5026,42 @@ describe('useLab focus management across 409 conflicts, network errors, and acti
     } finally {
       nowSpy.mockRestore();
     }
+  });
+
+  it('ActionCards (columns) preserves the text span DOM node when switching readOnly true -> false (no checkmark-span reuse layout spike)', async () => {
+    const cards = [
+      { id: 'f-start', text: 'The stock is in the private database.', checked: true, disabled: false },
+      { id: 'f-other', text: 'The stock is on the public web page.', checked: false, disabled: false },
+    ];
+
+    let setReadOnly!: (next: boolean) => void;
+    function Host() {
+      const [readOnly, updateReadOnly] = useState(true);
+      setReadOnly = updateReadOnly;
+      return <ActionCards label="Fact" columns readOnly={readOnly} cards={cards} onChoose={() => {}} />;
+    }
+
+    await React.act(async () => {
+      root.render(<Host />);
+    });
+
+    const startLabel = doc.querySelector('[data-testid="lab-card-f-start"]')!;
+    const spansBefore = startLabel.querySelectorAll('span');
+    expect(spansBefore).toHaveLength(2);
+    const checkSpanBefore = spansBefore[0];
+    const textSpanBefore = spansBefore[1];
+    expect(checkSpanBefore.getAttribute('aria-hidden')).toBe('true');
+    expect(textSpanBefore.textContent).toContain('The stock is in the private database.');
+
+    await React.act(async () => {
+      setReadOnly(false);
+    });
+
+    const spansAfter = startLabel.querySelectorAll('span');
+    expect(spansAfter).toHaveLength(1);
+    const textSpanAfter = spansAfter[0];
+    expect(textSpanAfter).toBe(textSpanBefore);
+    expect(textSpanAfter).not.toBe(checkSpanBefore);
+    expect(textSpanAfter.textContent).toContain('The stock is in the private database.');
   });
 });

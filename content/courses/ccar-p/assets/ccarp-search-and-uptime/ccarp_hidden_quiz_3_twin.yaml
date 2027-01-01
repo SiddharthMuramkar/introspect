@@ -23,13 +23,13 @@ prompt_markdown: >-
   the team look first?
 options:
   - option_id: opt_h8c5v3rw
-    label: "In the traces of some bookings that customers made since Monday"
+    label: "In traces of customer bookings completed since Monday"
   - option_id: opt_z4n9f6xd
-    label: "In the chart of bookings that failed in the last 30 days"
+    label: "In error-rate charts for bookings over the last 30 days"
   - option_id: opt_b7t2y8gm
-    label: "In 50 random live answers from today, read by a trained person"
+    label: "In a sample of today's live replies reviewed by staff"
   - option_id: opt_k6p3j5qs
-    label: "In the complaints of customers who rented a bike this week"
+    label: "In support tickets opened by rental customers this week"
 server_only:
   correct_option_ids:
     - opt_b7t2y8gm

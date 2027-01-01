@@ -22,13 +22,13 @@ prompt_markdown: >-
   getting money back. Which check would have caught this?
 options:
   - option_id: opt_x4n8g2mt
-    label: "If the search brings the current page for each question"
+    label: "Whether the search brings back the current page each time"
   - option_id: opt_f7b3w9kp
-    label: "If more questions about fees also get the agreed answer"
+    label: "Whether more fee questions match the agreed target answer"
   - option_id: opt_v5d9r6cj
-    label: "If the page backs each of the claims in the reply"
+    label: "Whether the source page supports each claim in a reply"
   - option_id: opt_s2z6h4qx
-    label: "If Claude refuses questions that the page could answer"
+    label: "Whether Claude refuses questions the page can answer"
 server_only:
   correct_option_ids:
     - opt_v5d9r6cj
