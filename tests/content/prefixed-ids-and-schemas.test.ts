@@ -1401,7 +1401,7 @@ describe('Draft validation gating & zero-import official-urls.ts (#204)', () => 
       // Direct contract lookups still throw on unregistered pairs
       expect(() => getExamContract('ccdv-f', '1.0')).toThrow();
       expect(() => getExamContract('ccar-p', '1.0')).toThrow();
-      expect(() => getExamContract('ccdv-p', '1.0')).toThrow();
+      expect(() => getExamContract('ccdv-p', '1.1')).toThrow();
 
       // Test-only demo-f fails validation outside NODE_ENV === 'test'
       const demofReport = await validateContentRelease({
