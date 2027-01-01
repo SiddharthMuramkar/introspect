@@ -87,9 +87,11 @@ teaching_beats:
       clear seldom and a lot at once (`clear_at_least` sets a minimum). Context editing keeps the
       last three tool uses by default. On-demand compaction summarizes every message that is sent
       with the request. Recent turns stay word for word only if the app leaves them out and sends
-      them after the summary. Compaction at a token threshold runs inside an ordinary request.
-      There, the app has to pause after the summary and put recent turns back. Don't name the best
-      answer for the current facts before the Learner has clicked.
+      them after the summary. ("Let an agent go on after a restart" says that a shortened chat has a
+      changed start and can get a 400. Here, the API's own summary stands in front of the kept turns,
+      so their thinking can stay valid.) Compaction at a token threshold runs inside an ordinary
+      request. There, the app has to pause after the summary and put recent turns back. Don't name
+      the best answer for the current facts before the Learner has clicked.
     exam_traps:
       - "Clearing one old result before every request, which breaks the cached start each time"
       - "Believing that compaction keeps the newest turns word for word by itself"

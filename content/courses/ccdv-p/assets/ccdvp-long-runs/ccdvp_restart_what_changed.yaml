@@ -36,7 +36,7 @@ stages:
     title: "Decision 1: A new version on Tuesday"
     prompt_markdown: >
       On Monday night, a run stops at page 30. It uses Opus 5.6, and your own code keeps its
-      conversation. Claude's thinking is in there, too: the notes that it makes before an answer. On
+      conversation. Claude's thinking is in there, too: what it worked out before each answer. On
       Tuesday you release a new system prompt and a changed tool. On Tuesday night, the run should go
       on. What does your code send?
     choices:

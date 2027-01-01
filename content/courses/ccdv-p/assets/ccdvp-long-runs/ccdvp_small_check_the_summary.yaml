@@ -5,6 +5,7 @@ title: "A lost rule and a flood of rows"
 check_id: chk_ccdvp_small_check_the_summary
 check_kind: multi_select
 pick_count: 2
+covers_beat_id: beat_4_check_the_summary
 task_statement_ids:
   - ccdvp-context-and-memory-architecture
 source_refs:

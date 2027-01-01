@@ -20,7 +20,7 @@ source_refs:
 tutor_notes: >
   Before the learner answers, ask for each note what the new run would do wrong without it. Don't say
   which one is missing. The tone is a rule from the owner for every text, so it is needed at the start
-  of each run. Progress says what is done, memory holds what the agent found out by itself, and the
+  of each run. Progress says what is done, memory holds what the agent learned while it worked, and the
   conversation explains one night. If asked: the system prompt can hold the rule, too, as long as each
   new run gets it from outside the container.
 prompt_markdown: >-
@@ -59,8 +59,8 @@ server_only:
       The owner's tone holds for each text, so each run needs it from its first word. `CLAUDE.md` is
       read at the start of a session. It has to come from the repo too, not only from the old disk.
     opt_z5j7p3d8: >
-      Memory is for what the agent finds out by itself, such as a photo server that is slow at night.
-      Without this note, it finds that out again. The tone came from the owner and was fixed before
+      Memory is for what the agent learns while it works, such as a photo server that is slow at night.
+      Without this note, it has to learn that again. The tone came from the owner and was fixed before
       the first night.
   explanation_summary: >
     Look at what the new run does wrong, then ask which note would have told it. A rule for each run
