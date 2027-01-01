@@ -93,9 +93,9 @@ stages:
     beat_id: beat_1_who_starts_it
     title: "Decision 3: The catalog that never arrives"
     prompt_markdown: >-
-      The server offers the plant catalog as a resource. In Claude Code, you type `@`, pick the
-      catalog, and it works. The shop's web app uses the MCP connector, and there Claude never sees
-      the catalog. What do you change?
+      The server offers the plant catalog as a resource. Each app decides how a resource gets into
+      the chat. Claude Code lets you type `@` and pick the catalog, and it works. The shop's web app
+      uses the MCP connector, and there Claude never sees the catalog. What do you change?
     context_note: "The server's log shows `tools/list` from the web app, but never `resources/list`."
     choices:
       - choice_id: catalog_instruction
