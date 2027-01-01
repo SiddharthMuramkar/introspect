@@ -378,7 +378,7 @@ differences:
     doc_slug: platform/rate-limits
     checked_date: "2027-01-01"
 
-  - id: ccdvp-diff-ramp-limit
+  - id: ccdvp-diff-plan-for-a-rush
     domain_id: ccdvp-d2
     exam_objective: ccdvp-scale-and-throughput-management
     situation: "Planning for a rush"

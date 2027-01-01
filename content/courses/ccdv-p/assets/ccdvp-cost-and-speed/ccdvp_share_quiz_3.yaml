@@ -21,9 +21,10 @@ tutor_notes: >
   app knows for sure about a call before it starts.
 prompt_markdown: >
   In a homework app, each school has a budget of $200 a month and must never pay more. The app keeps
-  a total for each school. One school's total is at $198 when a lesson begins, and 30 students press
-  the button in the same second. With the `max_tokens` of this app, a call costs $0.50 at most. Most
-  calls cost about $0.25, and $0.10 of it is the input. What should the app do in this second?
+  a total for each school. One school's total is at $198, and none of its calls is running. Then a
+  lesson begins, and 30 students press the button in the same second. With the `max_tokens` of this
+  app, a call costs $0.50 at most. Most calls cost about $0.25, and $0.10 of it is the input. What
+  should the app do in this second?
 options:
   - option_id: opt_k5w9t3
     label: "Start 8 calls, and let the other 22 wait."
