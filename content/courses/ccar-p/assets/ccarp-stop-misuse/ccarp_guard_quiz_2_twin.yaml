@@ -17,10 +17,10 @@ tutor_notes: >
   too slow, ask how long a school can wait.
 prompt_markdown: >-
   A map archive lets an agent lend old maps to schools. About four requests come in a month, and a
-  school is happy with an answer within a week. In March, a thief wrote in the name of a real
-  school, asked for one map from 1790 and picked it up. Everything in his request was copied from
-  the school's website. Such a map can't be replaced. Which check stops this and keeps the lending
-  going for real schools?
+  school can wait a week. In March, a thief wrote in the name of a real school and picked up one
+  map from 1790. Everything in his request was copied from the school's website. Such a map can't
+  be replaced. Employees can phone a school, but that often takes days. Which check stops this and
+  keeps the lending going for real schools?
 options:
   - option_id: opt_t3m8w5c9
     label: "Within seconds: code lends each school only one map at a time"
@@ -42,8 +42,8 @@ server_only:
       The thief copied everything from this website, so it all fits. The model sees only what he
       wrote and what the school shows to everybody.
     opt_p5r7j3n6: >
-      An employee can call the school and ask if it wants the map. A week is fast enough here. And
-      with four requests a month, nobody gets tired of checking.
+      An employee can phone the school and ask if it wants the map. That can take days, but a week
+      is fast enough here. And with four requests a month, nobody gets tired of checking.
   explanation_summary: >
     No number and no list shows this misuse, and the harm can't be undone. So a person decides.
     That works here because there are few requests and nobody is in a hurry. With hundreds of
