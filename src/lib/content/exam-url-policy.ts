@@ -18,6 +18,7 @@ import {
   DEMO_F_EXAM_GUIDE_PDF_URL,
   EXAM_GUIDE_PDF_URLS_BY_EXAM,
   PRODUCTION_EXAM_GUIDE_PDF_URLS,
+  getExactOfficialPage,
   isHelpCenterArticleUrl,
   isTestGuideUrlGateEnabled,
   type ExternalSourceAttribution,
@@ -69,6 +70,16 @@ const GUIDE_OWNER_BY_EXACT_URL: ReadonlyMap<string, ExamCode> = new Map(
     ([examCode, urls]) => urls.map((url) => [url, examCode] as const)
   )
 );
+
+const CCAR_P_LINK_ONLY_URLS: ReadonlySet<string> = new Set(
+  CCAR_P_LINK_ONLY_SOURCES.map((entry) => entry.url)
+);
+
+/**
+ * The Exams that may link to `CCAR_P_LINK_ONLY_SOURCES` (#255). Developer – Professional is here only
+ * because it shares two Lessons of Architect – Professional, and the copies keep their links.
+ */
+const CCAR_P_LINK_ONLY_EXAMS: ReadonlySet<ExamCode> = new Set<ExamCode>(['ccar-p', 'ccdv-p']);
 
 const APPROVED_EXTERNAL_BY_URL: ReadonlyMap<string, ApprovedExternalPageEntry> = new Map(
   POLICY_APPROVED_EXTERNAL_PAGES.map((entry) => [entry.url, entry])
@@ -261,6 +272,12 @@ function matchesAnySubtreeRule(
   return { excluded: false };
 }
 
+function isAuthoredContentSlug(docSlug: string): boolean {
+  return [docSlug, decodePercentEncoding(docSlug).decoded].some((slug) =>
+    AUTHORED_CONTENT_FORBIDDEN_RULE.pattern.test(slug)
+  );
+}
+
 function isCcarFExplicitlyForbiddenPlatformPath(parsed: URL, decodedPath: string): boolean {
   if (parsed.hostname.toLowerCase() !== 'platform.claude.com') return false;
   const normalize = (p: string) =>
@@ -345,6 +362,7 @@ export interface ExamUrlPolicyResult {
 
 function checkPart1OuterGate(
   rawUrl: string | null | undefined,
+  examCode: ExamCode,
   env?: GuideUrlGateEnv
 ):
   | {
@@ -365,11 +383,14 @@ function checkPart1OuterGate(
   }
   const { parsed, baseUrl, decodedPath } = parsedInfo;
 
-  // Site-wide authored_content_forbidden applies everywhere regardless of exam
+  // Single Anthropic pages that only the listed exams may use
+  const isExactPageOfExam = getExactOfficialPage(parsed)?.examCodes.includes(examCode) ?? false;
+
+  // Site-wide authored_content_forbidden applies everywhere, except to an exact page of this exam
   const authoredCheck = matchesAnySubtreeRule(rawUrl!, parsed.pathname, decodedPath, [
     AUTHORED_CONTENT_FORBIDDEN_RULE,
   ]);
-  if (authoredCheck.excluded) {
+  if (authoredCheck.excluded && !isExactPageOfExam) {
     return {
       ok: false,
       ruleId: authoredCheck.ruleId,
@@ -414,8 +435,8 @@ function checkPart1OuterGate(
     return { ok: true, parsed, baseUrl, decodedPath, guideOwner: null, externalEntry };
   }
 
-  // 3. Official Anthropic / MCP hosts and paths
-  if (isAnthropicOrMcpHostPath(parsed)) {
+  // 3. Official Anthropic / MCP hosts and paths, and this exam's exact pages
+  if (isExactPageOfExam || isAnthropicOrMcpHostPath(parsed)) {
     if (parsed.hash !== '' && !SAFE_HASH_RE.test(parsed.hash)) {
       return { ok: false, reason: 'URL fragment contains unsafe characters' };
     }
@@ -444,26 +465,17 @@ export function evaluateIndexedCorpusUrl(
 ): ExamUrlPolicyResult {
   const normalizedExam = normalizeExamCode(examCode);
 
-  const part1 = checkPart1OuterGate(rawUrl, options?.env);
+  const part1 = checkPart1OuterGate(rawUrl, normalizedExam, options?.env);
   if (!part1.ok) {
     return { allowed: false, reason: part1.reason, ruleId: part1.ruleId };
   }
 
-  if (options?.docSlug) {
-    const slugAuthored = matchesAnySubtreeRule(
-      rawUrl!,
-      part1.parsed.pathname,
-      part1.decodedPath,
-      [AUTHORED_CONTENT_FORBIDDEN_RULE],
-      options.docSlug
-    );
-    if (slugAuthored.excluded) {
-      return {
-        allowed: false,
-        ruleId: slugAuthored.ruleId,
-        reason: `docSlug "${options.docSlug}" targets forbidden authored content path`,
-      };
-    }
+  if (options?.docSlug && isAuthoredContentSlug(options.docSlug)) {
+    return {
+      allowed: false,
+      ruleId: AUTHORED_CONTENT_FORBIDDEN_RULE.ruleId,
+      reason: `docSlug "${options.docSlug}" targets forbidden authored content path`,
+    };
   }
 
   const contract = resolveOptionalContract(normalizedExam, options);
@@ -629,26 +641,17 @@ export function evaluateReferenceUrl(
 ): ExamUrlPolicyResult {
   const normalizedExam = normalizeExamCode(examCode);
 
-  const part1 = checkPart1OuterGate(rawUrl, options?.env);
+  const part1 = checkPart1OuterGate(rawUrl, normalizedExam, options?.env);
   if (!part1.ok) {
     return { allowed: false, reason: part1.reason, ruleId: part1.ruleId };
   }
 
-  if (options?.docSlug) {
-    const slugAuthored = matchesAnySubtreeRule(
-      rawUrl!,
-      part1.parsed.pathname,
-      part1.decodedPath,
-      [AUTHORED_CONTENT_FORBIDDEN_RULE],
-      options.docSlug
-    );
-    if (slugAuthored.excluded) {
-      return {
-        allowed: false,
-        ruleId: slugAuthored.ruleId,
-        reason: `docSlug "${options.docSlug}" targets forbidden authored content path`,
-      };
-    }
+  if (options?.docSlug && isAuthoredContentSlug(options.docSlug)) {
+    return {
+      allowed: false,
+      ruleId: AUTHORED_CONTENT_FORBIDDEN_RULE.ruleId,
+      reason: `docSlug "${options.docSlug}" targets forbidden authored content path`,
+    };
   }
 
   const contract = resolveOptionalContract(normalizedExam, options);
@@ -678,6 +681,17 @@ export function evaluateReferenceUrl(
       }
     }
     return { allowed: true };
+  }
+
+  if (
+    part1.externalEntry !== null &&
+    CCAR_P_LINK_ONLY_URLS.has(part1.externalEntry.url) &&
+    !CCAR_P_LINK_ONLY_EXAMS.has(normalizedExam)
+  ) {
+    return {
+      allowed: false,
+      reason: `Link-only page "${part1.baseUrl}" belongs to Architect – Professional, not "${normalizedExam}"`,
+    };
   }
 
   // ccar-f tightening: reject all approved external pages and all 5 leaking platform URLs
