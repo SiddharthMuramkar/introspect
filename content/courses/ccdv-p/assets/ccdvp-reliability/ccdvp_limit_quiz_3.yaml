@@ -1,0 +1,58 @@
+asset_id: ccdvp_limit_quiz_3
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "Quiz 3: Labels for a seed bank"
+check_id: chk_ccdvp_limit_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_4_read_every_row
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+tutor_notes: >
+  Exact set: both right answers and no other. The new batch is the tempting wrong answer, because
+  it is cheaper and usually fast. 300 rows at 10 per minute take 30 minutes. Ask what each group
+  of rows still needs, and how much time is left.
+prompt_markdown: >
+  A seed bank lets a batch write the labels for 6,000 seed bags. The batch ends today at noon:
+  5,700 rows are `succeeded`, and 300 are `expired`. In 40 of the `succeeded` rows, `stop_reason`
+  is `refusal` and the text is missing. All labels must be at the printer at 3 p.m. today. Which
+  two steps should the team take now?
+options:
+  - option_id: opt_e7k4v9rn
+    label: "Print all 5,700 labels of the `succeeded` rows first, since the printer is waiting."
+  - option_id: opt_u2w6h3xt
+    label: "Send the 300 expired rows as a new batch at half the price."
+  - option_id: opt_m9s5b8qd
+    label: "Give the 40 refused rows to another model, or let a person write them."
+  - option_id: opt_y6z3p7jf
+    label: "Send the 300 expired rows as live requests at about 10 per minute."
+server_only:
+  correct_option_ids:
+    - opt_m9s5b8qd
+    - opt_y6z3p7jf
+  per_option_rationales:
+    opt_e7k4v9rn: "40 of them have no text, so 40 bags would get an empty label. `succeeded` just says that there is a message."
+    opt_u2w6h3xt: "Half the price is tempting, and most batches are done within an hour. But a batch can take up to 24 hours, and the printer wants the labels in three."
+    opt_m9s5b8qd: "Right: the same model would probably decline again. Another model or a person can write these labels before 3 p.m."
+    opt_y6z3p7jf: "Right: at this pace, all 300 are done after half an hour. They cost the full price, but they are there in time, and the steady pace stays clear of a 429."
+  explanation_summary: >
+    Read `stop_reason` in each `succeeded` row, and let the deadline choose the way for the
+    expired ones. With three hours left, a live request is the safe way. The expired rows cost
+    nothing so far.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/refusals-and-fallback-responses#batch-requests"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#batch-limitations"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#retrieving-batch-results"
+      scope_constraint: standard

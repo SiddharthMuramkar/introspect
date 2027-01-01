@@ -1,0 +1,55 @@
+asset_id: ccdvp_limit_quiz_2_twin
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "Twin 2: A bird club's busy evening"
+check_id: chk_ccdvp_limit_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_batch_limits
+twin_of_asset_id: ccdvp_limit_quiz_2
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped facts from the parent quiz: the rows are done in time, and the live requests fail. So a
+  higher live limit, a wrong answer of the parent, is right here. Fewer rows per evening is now
+  the tempting wrong answer. Ask which of the two jobs gets the 429.
+prompt_markdown: >
+  A bird club sorts its members' notes in batches. At 6 p.m., it puts 60,000 rows into the queue,
+  and by 7 p.m. all of them are done. In the same hour, members ask questions in the club's live
+  app. One question in four gets a 429 with `retry-after`, and the tokens in for live requests are
+  at 99%. Each question comes with a long report that is different each time, and the answers are
+  short. What should the club change?
+options:
+  - option_id: opt_h6d3w9kp
+    label: "Put 20,000 rows into the queue each evening, and take three evenings for the job."
+  - option_id: opt_s8n5y2vq
+    label: "Ask Anthropic for more tokens in per minute for live requests."
+  - option_id: opt_j4x7t6bm
+    label: "Put the 60,000 rows into the queue as 60 batches with 1,000 rows each."
+  - option_id: opt_r9c2f8zg
+    label: "Ask Claude for answers that are half as long."
+server_only:
+  correct_option_ids:
+    - opt_s8n5y2vq
+  per_option_rationales:
+    opt_h6d3w9kp: "The batch is done after an hour, so its queue is fine. And it has limits of its own: fewer rows there give the live app no extra room."
+    opt_s8n5y2vq: "The live tokens in are the full limit. The reports are different each time, so a cache can't help, and members want their answers now. What's left is a higher limit."
+    opt_j4x7t6bm: "The size of a batch doesn't matter here. The batch works, and it doesn't use the limits of the live app."
+    opt_r9c2f8zg: "The answers are short already, and they count as tokens out. The tokens in are the full limit."
+  explanation_summary: >
+    The deciding fact is who has the problem: the live app, not the batch. The two have separate
+    limits, so a change to the batch can't help the app. When nothing in the request repeats and
+    nobody can wait, ask for a higher limit.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#message-batches-api"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#requesting-higher-limits"
+      scope_constraint: standard

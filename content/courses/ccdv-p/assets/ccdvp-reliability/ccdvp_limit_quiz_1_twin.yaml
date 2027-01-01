@@ -1,0 +1,52 @@
+asset_id: ccdvp_limit_quiz_1_twin
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "Twin 1: A chess club's app"
+check_id: chk_ccdvp_limit_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_cure_that_fits
+twin_of_asset_id: ccdvp_limit_quiz_1
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact from the parent quiz: the tokens in are full, not the tokens out. So the cache, the
+  tempting wrong answer of the parent, is right here. 500 x 4,000 = 2,000,000 tokens in and 500 x
+  100 = 50,000 tokens out. With the cache, each question counts for 1,000 tokens in. Then 1,000
+  requests per minute is the next limit.
+prompt_markdown: >
+  A chess club's app answers questions about moves. In the busiest minute, 500 questions get an
+  answer, and the rest get a 429. That minute uses 500 of 1,000 requests, all 2,000,000 tokens in
+  and 50,000 of 400,000 tokens out. Each request starts with the same 3,000 tokens of chess rules,
+  and each answer is two sentences long. Which change gets more questions answered per minute?
+options:
+  - option_id: opt_n4b9s6xe
+    label: "Tell Claude to answer in one sentence, so that each answer is half as long."
+  - option_id: opt_t7h2q5kv
+    label: "Ask Anthropic for more requests per minute, so that more questions can go out at the same time."
+  - option_id: opt_c3w8r5mz
+    label: "Cache the chess rules, so that most of each request stops counting as tokens in."
+  - option_id: opt_x6y4j9dg
+    label: "Retry each failed question up to five times."
+server_only:
+  correct_option_ids:
+    - opt_c3w8r5mz
+  per_option_rationales:
+    opt_n4b9s6xe: "The tokens out are at 50,000 of 400,000, so they have a lot of room. Shorter answers let no extra question through."
+    opt_t7h2q5kv: "500 of 1,000 requests are in use. This limit has room already."
+    opt_c3w8r5mz: "The tokens in are the full limit: 500 questions with 4,000 tokens each. Without the 3,000 tokens of rules, each one counts for 1,000, so up to 2,000 questions fit into this limit."
+    opt_x6y4j9dg: "A new try needs 4,000 tokens in again, and there are none left in this minute. Retries add no room."
+  explanation_summary: >
+    The deciding fact is which limit is full. Here it's the tokens in, and most of them are text
+    that repeats, so the cache is the cure. If the tokens out were full, shorter answers would
+    help. Next to fill up: the requests, at 1,000 questions per minute.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#cache-aware-itpm"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#rate-limits"
+      scope_constraint: standard

@@ -1,0 +1,63 @@
+asset_id: ccdvp_limit_read_the_limit
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "A Ferry Company's Chat (example numbers)"
+check_id: chk_ccdvp_limit_read_the_limit
+check_kind: single_choice
+covers_beat_id: beat_1_read_the_limit
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  The report is made up. 1,960,000 tokens in 300 requests are about 6,500 for each one, and the docs
+  say that the API estimates the tokens in at the start of each request. So the next long request
+  doesn't fit at 98%. Two facts rule out the other causes: the traffic is the same as last week, so
+  no ramp limit, and the 429 has `retry-after`, which the 429 of the spend cap never has. A spend
+  limit that the company sets itself would return a 400. Before they answer, ask which numbers are
+  close to their limit. Don't point at a line of the report.
+prompt_markdown: >-
+  A ferry company's chat answers questions about tickets. This is the report of its busiest minute
+  today. Which limit holds the chat back?
+code_language: text
+code_snippet: |
+  Requests      300 of 1,000            30%
+  Tokens in     1,960,000 of 2,000,000  98%
+  Tokens out    80,000 of 400,000       20%
+
+  Failed calls  every fifth one: 429, retry-after: 4
+  Traffic       same as last week
+  Spend         $210 of the $500 cap for this month
+options:
+  - option_id: opt_r4k8w2mp
+    label: "Requests: 300 calls go out, and one in five is too many"
+  - option_id: opt_h7t3x9vc
+    label: "Tokens in: there are few calls, but each one is long"
+  - option_id: opt_z5n6q2jd
+    label: "The monthly spend cap: calls fail, but two limits are almost empty"
+  - option_id: opt_b9f4y7ks
+    label: "A ramp limit: calls fail, but no limit is at 100%"
+server_only:
+  correct_option_ids:
+    - opt_h7t3x9vc
+  per_option_rationales:
+    opt_r4k8w2mp: "The chat uses 300 of 1,000 requests, so 700 more could go out in this minute. The number of calls isn't the problem."
+    opt_h7t3x9vc: "Each call sends about 6,500 tokens. At 98%, a long question no longer fits and gets a 429, while a short one may still get through. That's why some calls fail and others don't."
+    opt_z5n6q2jd: "The company has spent $210 of $500. At the cap, all calls fail, not one in five. And that 429 never has a `retry-after` header, because waiting a few seconds can't help."
+    opt_b9f4y7ks: "You're right that a ramp limit stops calls below 100%. But it needs a jump, and this traffic is the same as last week. Its error code is `ramp_limit_exceeded`."
+  explanation_summary: >
+    Compare each number with its limit, and then check what the other causes would look like. A ramp
+    limit needs a jump in usage. At the spend cap, every call fails and there is no `retry-after`. If
+    the company sets a lower spend limit itself, calls fail with a 400, not a 429.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#rate-limits"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#reaching-your-spend-cap"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#ramp-limits"
+      scope_constraint: standard

@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -40,20 +40,20 @@ differences: []
   #pick-a-fallback#   doc_slug: platform/server-side-fallback
   #pick-a-fallback#   checked_date: "2027-01-01"
 
-  #find-the-full-limit# - id: ccdvp-diff-ramp-limit
-  #find-the-full-limit#   domain_id: ccdvp-d2
-  #find-the-full-limit#   exam_objective: ccdvp-scale-and-throughput-management
-  #find-the-full-limit#   situation: "Finding the full limit"
-  #find-the-full-limit#   exam_guide_says: "It is rate limits, token throughput, or batch economics."
-  #find-the-full-limit#   today_says: "A sharp rise in usage can return a 429 below your rate limits."
-  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
-  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
-  #find-the-full-limit#   beat_id: beat_1_read_the_limit
-  #find-the-full-limit#   step_number: 1
-  #find-the-full-limit#   doc_title: "Rate limits"
-  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#ramp-limits
-  #find-the-full-limit#   doc_slug: platform/rate-limits
-  #find-the-full-limit#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-ramp-limit
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-scale-and-throughput-management
+    situation: "Finding the full limit"
+    exam_guide_says: "It is rate limits, token throughput, or batch economics."
+    today_says: "A sharp rise in usage can return a 429 below your rate limits."
+    lesson_id: ccdvp-find-the-full-limit
+    lesson_title: "Find the limit that holds you back"
+    beat_id: beat_1_read_the_limit
+    step_number: 1
+    doc_title: "Rate limits"
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits#ramp-limits
+    doc_slug: platform/rate-limits
+    checked_date: "2027-01-01"
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)

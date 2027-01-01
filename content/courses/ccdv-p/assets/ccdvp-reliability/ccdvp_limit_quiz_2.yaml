@@ -1,0 +1,54 @@
+asset_id: ccdvp_limit_quiz_2
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: concept_check
+title: "Quiz 2: Subtitles for 400,000 film scenes"
+check_id: chk_ccdvp_limit_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_batch_limits
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  The queue limit (200,000 to 500,000 in the standard tiers) counts the rows of all batches. The
+  docs say that the company's own volume can slow processing down and that more rows may then
+  expire. The small batches are the tempting wrong answer. Ask how many rows wait at the same time
+  with each option.
+prompt_markdown: >
+  A film archive translates its subtitles in batches. On Sunday at noon, it puts 400,000 rows into
+  the queue. On Monday at noon, 310,000 rows are done and 90,000 have expired. The archive's live
+  search for visitors uses the same model and works well all week. The translations are needed in
+  ten days. What should the archive change for the next 400,000 rows?
+options:
+  - option_id: opt_p8f5k2wc
+    label: "Ask Anthropic for more tokens in per minute for live requests."
+  - option_id: opt_v3r7n6tj
+    label: "Put 100,000 rows into the queue each day from Sunday to Wednesday."
+  - option_id: opt_b5q9x4hy
+    label: "Put them into the queue on Sunday as 400 batches with 1,000 rows each."
+  - option_id: opt_z2m6g8ds
+    label: "Correct the mistakes in the expired rows first."
+server_only:
+  correct_option_ids:
+    - opt_v3r7n6tj
+  per_option_rationales:
+    opt_p8f5k2wc: "Batches and live requests have separate limits. The live search has no problem, and more room there doesn't help the rows in the queue."
+    opt_v3r7n6tj: "Then a quarter of the rows waits at the same time, and each day's rows have their own 24 hours. The whole job takes four days, and the archive has ten."
+    opt_b5q9x4hy: "All batches share one queue. The same 400,000 rows would still wait there at the same time."
+    opt_z2m6g8ds: "`expired` doesn't mean that a row has a mistake. Its 24 hours were over before Claude got to it. A mistake in the request gives `errored`."
+  explanation_summary: >
+    The rows expired because too many of them waited at the same time. The archive has ten days,
+    so it can spread them. Neither the size of each batch nor the live limits change how many rows
+    wait.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#batch-limitations"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#message-batches-api"
+      scope_constraint: standard

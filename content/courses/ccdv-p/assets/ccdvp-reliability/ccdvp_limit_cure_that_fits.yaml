@@ -1,0 +1,131 @@
+asset_id: ccdvp_limit_cure_that_fits
+lesson_id: ccdvp-find-the-full-limit
+widget_kind: what_if_lab
+title: "A tax app on a normal day and on tax day (example app)"
+task_statement_ids:
+  - ccdvp-scale-and-throughput-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  The app and its traffic are made up. The limits are real ones: 1,000 requests, 2,000,000 tokens in
+  and 400,000 tokens out per minute are the Start tier limits of, for example, Claude Opus 5 and
+  Claude Sonnet 5. The newest models allow 4,000 requests. Requests per minute that fit: tokens in
+  2,000,000 / 8,000 = 250 without the cache and 2,000,000 / 1,500 = 1,333 with it; tokens out
+  400,000 / 500 = 800 and 400,000 / 250 = 1,600; requests 1,000. The lab leaves out the cache write
+  of 6,500 tokens, which counts but happens rarely while requests keep coming. The three limit rows
+  show tax day. Don't name a setting before the learner has run one. Ask how many requests fit into
+  each limit. After the win, ask which limit fills up next.
+lab:
+  form: guess_and_run
+  goal: "Every request gets an answer, on both days, and no limit is full."
+  controls:
+    - type: options
+      id: input_change
+      label: "What goes in"
+      start: as_it_is
+      options:
+        - { id: as_it_is, label: "Leave it as it is" }
+        - { id: batch_share, label: "Move 10% of the requests to a batch" }
+        - { id: cache_rules, label: "Cache the 6,500 tokens of tax rules" }
+    - type: options
+      id: answer_length
+      label: "Length of each answer"
+      start: normal
+      options:
+        - { id: normal, label: "500 tokens" }
+        - { id: tight, label: "250 tokens" }
+  guess:
+    label: "How many of the 900 requests on tax day get an answer?"
+    options:
+      - { id: all_900, label: "All 900" }
+      - { id: most, label: "More than half" }
+      - { id: few, label: "Less than half" }
+  rows:
+    - id: normal_day
+      title: "Normal day: 600 requests a minute"
+      outcomes:
+        - when: { input_change: as_it_is }
+          right: false
+          text: "250 get an answer, 350 get a 429."
+        - when: { input_change: batch_share }
+          right: false
+          text: "60 go to the batch, 250 get an answer, 290 get a 429."
+        - when: { input_change: cache_rules }
+          right: true
+          text: "All 600 get an answer."
+    - id: tax_day
+      title: "Tax day: 900 requests a minute"
+      outcomes:
+        - when: { input_change: as_it_is }
+          right: false
+          text: "250 get an answer, 650 get a 429."
+        - when: { input_change: batch_share }
+          right: false
+          text: "90 go to the batch, 250 get an answer, 560 get a 429."
+        - when: { input_change: cache_rules, answer_length: normal }
+          right: false
+          text: "800 get an answer, 100 get a 429."
+        - when: { input_change: cache_rules, answer_length: tight }
+          right: true
+          text: "All 900 get an answer."
+    - id: tokens_in
+      title: "Tokens in on tax day, limit 2,000,000"
+      outcomes:
+        - when: { input_change: [as_it_is, batch_share] }
+          right: false
+          text: "Full: 250 requests with 8,000 tokens each."
+        - when: { input_change: cache_rules, answer_length: normal }
+          right: true
+          text: "1,200,000: 800 requests with 1,500 tokens each."
+        - when: { input_change: cache_rules, answer_length: tight }
+          right: true
+          text: "1,350,000: 900 requests with 1,500 tokens each."
+    - id: tokens_out
+      title: "Tokens out on tax day, limit 400,000"
+      outcomes:
+        - when: { input_change: [as_it_is, batch_share], answer_length: normal }
+          right: true
+          text: "125,000: 250 answers with 500 tokens each."
+        - when: { input_change: [as_it_is, batch_share], answer_length: tight }
+          right: true
+          text: "62,500: 250 answers with 250 tokens each."
+        - when: { input_change: cache_rules, answer_length: normal }
+          right: false
+          text: "Full: 800 answers with 500 tokens each."
+        - when: { input_change: cache_rules, answer_length: tight }
+          right: true
+          text: "225,000: 900 answers with 250 tokens each."
+    - id: requests
+      title: "Requests on tax day, limit 1,000"
+      outcomes:
+        - when: { input_change: [as_it_is, cache_rules] }
+          right: true
+          text: "900: there is room for 100 more."
+        - when: { input_change: batch_share }
+          right: true
+          text: "810 without the batch: there is room for 190 more."
+  results:
+    - when: { input_change: as_it_is, answer_length: normal }
+      line: "2 of 5 right. Only 250 requests a minute get an answer."
+      why: "2,000,000 tokens in, divided by 8,000 for each request, is 250. The tokens out look fine, but just because so few answers are written."
+    - when: { input_change: as_it_is, answer_length: tight }
+      line: "2 of 5 right. Shorter answers let no extra request through."
+      why: "They save tokens out, but that limit isn't full. The tokens in are full, at 250 requests."
+    - when: { input_change: batch_share, answer_length: normal }
+      line: "2 of 5 right. The batch takes some of the work, but far too little."
+      why: "All other requests send 8,000 tokens each, so 250 a minute is the end. On tax day, 650 of the 900 would have to move, and those customers can't wait up to 24 hours."
+    - when: { input_change: batch_share, answer_length: tight }
+      line: "2 of 5 right. Two changes, and both miss the full limit."
+      why: "The batch takes just 10%, and shorter answers save tokens out. All other requests send 8,000 tokens in, so 250 a minute is the end."
+    - when: { input_change: cache_rules, answer_length: normal }
+      line: "3 of 5 right. The tokens in have room, but the tokens out are full."
+      why: "Each request counts for just 1,500 tokens in. So more requests get through, and more answers are written. 800 answers use up all 400,000 tokens out."
+    - when: { input_change: cache_rules, answer_length: tight }
+      line: "5 of 5 right. All 900 requests get an answer."
+      why: "The cache makes room for tokens in. That alone would fill the tokens out, so the shorter answers help here. Without the cache, they bring nothing."
+      note: "Which limit fills up next? Requests: 900 of 1,000. If more people come, neither the cache nor shorter answers will help."
