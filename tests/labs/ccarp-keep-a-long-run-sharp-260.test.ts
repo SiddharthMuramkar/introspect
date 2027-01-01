@@ -60,20 +60,15 @@ describe('Lesson "Keep a long run fast and on track" (#260)', () => {
 
   it('every way through the walkthrough passes the same four moments', () => {
     const { stages } = readWalk();
-    const byId = new Map(stages.map((s) => [s.stage_id, s]));
+    expect(stages).toHaveLength(4);
     let ways: string[][] = [[]];
-    let current: string | null = stages[0].stage_id;
-    const visited: string[] = [];
-    while (current) {
-      const stage = byId.get(current)!;
-      visited.push(current);
-      const next = new Set(stage.choices.map((c) => c.next_stage_id ?? null));
-      expect(next.size, current).toBe(1);
+    stages.forEach((stage, i) => {
+      const nextStageId = stages[i + 1]?.stage_id ?? null;
+      for (const choice of stage.choices) {
+        expect(choice.next_stage_id ?? null, choice.choice_id).toBe(nextStageId);
+      }
       ways = ways.flatMap((way) => stage.choices.map((c) => [...way, c.choice_id]));
-      current = [...next][0];
-    }
-    expect(visited).toEqual(stages.map((s) => s.stage_id));
-    expect(visited).toHaveLength(4);
+    });
     expect(ways).toHaveLength(81);
   });
 
