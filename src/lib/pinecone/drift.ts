@@ -960,6 +960,8 @@ export async function fetchCertificationPageWithPlaywright(
     const context = await browser.newContext({
       userAgent: 'Introspect-MultiExam-DriftMonitor/2.0',
     });
+    // tsx wraps named functions in a helper that exists only in Node, so the page needs a stand-in.
+    await context.addInitScript('globalThis.__name ??= (fn) => fn');
     const page = await context.newPage();
 
     let status = 0;
