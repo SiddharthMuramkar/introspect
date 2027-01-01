@@ -1,0 +1,255 @@
+lesson_id: ccdvp-show-how-sure-you-are
+topic_id: ccdvp-releases-and-search
+title: "Source citation, uncertainty, confidence signals and retrieval metrics"
+learner_title: "Show how far an answer can be trusted"
+slug: ccdvp-show-how-sure-you-are
+display_order: 4
+is_lab: false
+learning_goal: >
+  Show how far to trust an answer through things that code can check: a source that leads back to
+  one page, an open word about what the documents don't answer, signs that were tested on checked
+  answers, and separate scores for the search and the answer.
+summary: >
+  Covers sources and dates in search_result blocks, answers that name their gap, the difference
+  between an empty and a failed search, confidence signals with a tested line, and recall, retrieval
+  precision and groundedness as separate scores.
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+  - ccdvp-complex-failure-diagnosis
+  - ccdvp-evaluation-system-design
+  - ccdvp-online-quality-measurement
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/embeddings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_trust_source_bug
+  - ccdvp_trust_say_what_is_missing
+  - ccdvp_signs_of_trust_lab
+  - ccdvp_trust_score_apart
+
+quiz_asset_ids:
+  - ccdvp_trust_quiz_1
+  - ccdvp_trust_quiz_2
+  - ccdvp_trust_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_source_with_passage
+    title: "Source citation with search_result blocks"
+    target_concept: >
+      Each found passage goes into its own `search_result` block with a source, a title and its text.
+      With citations on, the reply brings back exactly that source and title, and the full text of the
+      cited blocks. The API takes any text as `source`, so the app has to send something that leads to
+      one page: an address or a fixed ID. The block has no field for a date, so the date goes into the
+      title or the text. Claude cites whole text blocks, so short blocks give a more exact pointer. A
+      citation always points to a real passage, but a claim can come without one.
+    exam_traps:
+      - "Naming the database or the search system as the source, so that nobody finds the page"
+      - "Believing that only a web address is allowed as a source"
+      - "Putting a long page into one text block, so that each citation points to all of it"
+      - "Reading a claim without a citation as if it had been checked"
+    check_goal: >
+      Learner finds the line that leaves a clerk without a page. Don't point to the two sources, or
+      say what a good source looks like, before the learner answers.
+    asset_ids:
+      - ccdvp_trust_source_bug
+    pinned_source_refs:
+      - "platform/citations#overview"
+      - "platform/citations#get-structured-data-with-citations"
+      - "platform/search-results#how-it-works"
+    learner:
+      title: "Send the source along with the passage"
+      explain: |
+        A town's website answers questions about building permits. A search finds passages in the town's rules. Your code puts each one into its own block:
+
+        ```php
+        [
+          'type' => 'search_result',
+          'source' => $passage['source'],
+          'title' => $passage['title'],
+          'content' => $textBlocks,
+          'citations' => ['enabled' => true],
+        ]
+        ```
+
+        Now each claim in the reply can point to the passage behind it. This is **source citation**. The citation brings back the source and the title that you sent, and the words of the passage.
+
+        Claude always cites whole text blocks. So short blocks make the pointer more exact. And there is no field for the date of a rule, so put it into the title or the text.
+      try_it: "Read the two search results below. Imagine that you have to check both claims by hand. Pick the line that stops you, and click **Check answer**."
+      opener: "You want to check a claim in the reply. What do you need from the citation to get to the right page?"
+      starters:
+        - "What does a citation look like in the reply?"
+        - "How short should a text block be?"
+        - "What does a claim without a citation mean?"
+
+  - beat_id: beat_2_say_what_is_missing
+    title: "Uncertainty declaration: partial, empty and failed searches"
+    target_concept: >
+      If the documents answer half of a question, the answer gives that half with its source and names
+      the other half as open. "The documents don't say" and "the search failed" are two different
+      messages, because the user does different things next. Claude needs permission to say what it
+      doesn't know, and a plain text from the code that says what happened in the search. Weak matches
+      about something else are a gap, too, even if each one could be cited.
+    exam_traps:
+      - "Leaving out the part that the documents don't answer, so that the user thinks it doesn't matter"
+      - "Returning an empty list after a timeout, so that a failure looks like a result"
+      - "Sending weak matches about another case, because a citation will make them look right"
+      - "Saying 'I'm not sure' without naming what is missing"
+    check_goal: >
+      Learner makes three decisions for one visitor and reads what he does next. Don't say which parts
+      have to be named, or what the code should return, before the learner chooses.
+    asset_ids:
+      - ccdvp_trust_say_what_is_missing
+    pinned_source_refs:
+      - "platform/search-results#general-best-practices"
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+    learner:
+      title: "Say what you didn't find"
+      explain: |
+        Ben wants to build a garage, and he asks the town's website about it. The rules may answer all of his question, a part of it, or nothing. Or the search breaks down, and nobody has looked into the rules at all.
+
+        Ben can't see any of this. He sees only the answer, and then he starts to build.
+
+        If an answer says openly what the documents don't cover, the exam calls it an **uncertainty declaration**. Claude needs two things for it:
+
+        - **Your permission.** Without it, Claude may fill a gap with a guess.
+        - **The facts about the search.** Claude knows only what your code returns.
+      try_it: "Make the three decisions below. Each time, pick one, click **Choose**, and read what Ben does next with his garage."
+      opener: "Put yourself in Ben's place. What would you do after each of these answers?"
+      starters:
+        - "How do I give Claude this permission?"
+        - "Should my code try a failed search again?"
+        - "When is a match too weak to send?"
+
+  - beat_id: beat_3_sign_to_check
+    title: "Confidence signals that code can check"
+    target_concept: >
+      A percentage that Claude gives itself is only text. Other signs can be checked in code: a claim
+      without a passage, answers that differ from run to run, and a score with a line that was tested
+      on checked answers. A search score says how similar a passage is, not that it is true. Each sign
+      misses some mistakes: runs that agree can agree on a mistake, and a claim can have a passage that
+      doesn't fit. So combine them, test each one, and keep checking a sample.
+    exam_traps:
+      - "Holding back answers by a percentage that Claude gives itself, without a test"
+      - "Taking a strict line for a safe one, although nobody has tested it"
+      - "Reading a high search score as proof that the answer is true"
+      - "Believing an answer because several runs agree"
+    check_goal: >
+      Learner runs the opening settings and then finds out what each sign catches and misses. Don't
+      name the best settings, or say which sign catches which answer, before the learner has run a few.
+    asset_ids:
+      - ccdvp_signs_of_trust_lab
+    pinned_source_refs:
+      - "platform/citations#overview"
+      - "platform/citations#get-structured-data-with-citations"
+      - "platform/search-results#how-it-works"
+    learner:
+      title: "Pick a sign that you can check"
+      explain: |
+        The town's website can show an answer or hold it back. If it holds one back, the visitor reads: "Please ask the permit office." Your code can decide by a few signs:
+
+        - a percentage that Claude gives itself, which is only text
+        - the **search score**: how similar a passage is to the question, not if it's true
+        - a claim with no passage behind it
+        - an answer that changes when you ask again
+
+        The exam calls such a sign a **confidence signal**. A score also needs a line: an answer below it is held back. You can choose the line yourself or take it from a test with checked answers. All numbers below are invented.
+      try_it: "Make a guess, click **Run**, and read why each answer was shown or held back. Then change the settings until all five are handled well."
+      opener: "Look at one of the wrong answers. What could your code see that tells it apart from a right one?"
+      starters:
+        - "Why can't I just ask Claude how sure it is?"
+        - "How do I find a good line for a score?"
+        - "What does it cost to ask three times?"
+
+  - beat_id: beat_4_score_apart
+    title: "Recall, retrieval precision and groundedness"
+    target_concept: >
+      Score the search and the answer apart. Recall is the share of the needed passages that the search
+      found. Retrieval precision is the share of the found passages that were needed. Groundedness is
+      the share of the claims that have a passage behind them. Low recall: repair the search first,
+      because Claude can't use what it never gets. Low groundedness: repair the prompt or the answer
+      step. If all three are high and answers are wrong anyway, the documents may be out of date.
+    exam_traps:
+      - "Changing the prompt when the needed passages never reached Claude"
+      - "Mixing up recall (what is missing) and precision (what is too much)"
+      - "Reading high groundedness as proof that an answer is complete or up to date"
+    check_goal: >
+      Learner reads three scores and says what to repair first. Don't say which score decides, or which
+      part it belongs to, before the learner answers.
+    asset_ids:
+      - ccdvp_trust_score_apart
+    pinned_source_refs:
+      - "anthropic-research/contextual-retrieval#methodology"
+      - "anthropic-research/demystifying-evals-for-ai-agents#evaluating-research-agents"
+    learner:
+      title: "Score the search and the answer apart"
+      explain: |
+        Some of the website's answers are wrong. But does it go wrong in the search, or when Claude writes? One score for the whole answer can't show you that.
+
+        So the town collects 100 test questions. For each one, a clerk marks the passages that a good answer needs. Then the test counts three things:
+
+        - **Recall:** how many of the needed passages did the search find?
+        - **Retrieval precision:** how many of the found passages were needed?
+        - **Groundedness:** how many claims in the answer have a passage behind them?
+
+        The first two look only at the search. The third one looks at what Claude did with the passages.
+      try_it: "Read the town's three scores below. For each one, say in your own words what it counts. Then pick the first repair and click **Check answer**."
+      opener: "Take the three scores one by one. For each one, what would a visitor notice if it were low?"
+      starters:
+        - "How do I know which passages a question needs?"
+        - "Who checks if a passage really backs a claim?"
+        - "Can precision be low and the answer still good?"
+
+checked_facts:
+  - id: citation_real_but_not_for_every_claim
+    wrong_belief: "If citations are on, every claim in the answer has a source."
+    fact: "Every citation that the API returns points to a real passage, but the API doesn't guarantee that every claim gets one, so your code has to look for claims without a citation."
+    sources:
+      - "platform/citations#overview"
+      - "platform/citations#get-structured-data-with-citations"
+      - "platform/search-results#how-it-works"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/citations"
+    steps:
+      - beat_1_source_with_passage
+      - beat_3_sign_to_check
+  - id: say_what_happened_in_the_search
+    wrong_belief: "After a failed search, an empty list is enough, because Claude then tells the user what went wrong."
+    fact: "When a search fails or finds nothing, return a plain text that describes what happened, and allow Claude to say what it doesn't know, so that it can explain the gap to the user."
+    sources:
+      - "platform/search-results#general-best-practices"
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/search-results"
+    steps:
+      - beat_2_say_what_is_missing
+  - id: test_search_and_claims_apart
+    wrong_belief: "One score for the whole answer shows if the search or the prompt needs a repair."
+    fact: "Test the search and the answer apart, because a recall test counts the needed passages that the search missed, and a groundedness check finds claims that the retrieved sources don't support."
+    sources:
+      - "anthropic-research/contextual-retrieval#methodology"
+      - "anthropic-research/demystifying-evals-for-ai-agents#evaluating-research-agents"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_4_score_apart

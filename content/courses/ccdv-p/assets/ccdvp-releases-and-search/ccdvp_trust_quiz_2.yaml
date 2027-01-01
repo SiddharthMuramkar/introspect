@@ -1,0 +1,68 @@
+asset_id: ccdvp_trust_quiz_2
+lesson_id: ccdvp-show-how-sure-you-are
+widget_kind: concept_check
+title: "Quiz 2: Plants That Are Safe for Cats"
+check_id: chk_ccdvp_trust_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_sign_to_check
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the learner read both columns: how many wrong answers does a check catch, and how many
+  right ones does it cost? The percentage catches the most, but it holds back almost everything.
+  All counts are invented.
+prompt_markdown: >-
+  A plant shop's chat says which plants are safe for cats. People have checked 200 of its
+  answers: 20 were wrong, and 180 were right. The table shows how many of them each check would
+  hold back. The shop wants to stop most of the wrong answers, but customers should still get
+  nearly all the right ones. Which check fits best?
+code_language: text
+code_snippet: |
+  Held back, if ...                    of 20 wrong   of 180 right
+  a claim has no citation                       17              4
+  three runs give different answers              8             15
+  Claude's own percentage is below 95           19            150
+  the search score is below 80                   6             70
+options:
+  - option_id: opt_s6t3w9xk
+    label: "Hold back an answer if the search score is below 80"
+  - option_id: opt_n2c7v5jr
+    label: "Hold back an answer if Claude's own percentage is below 95"
+  - option_id: opt_x8m4g6pd
+    label: "Hold back an answer if three runs give different answers"
+  - option_id: opt_b5k9h2qz
+    label: "Hold back an answer if one of its claims has no citation"
+server_only:
+  correct_option_ids:
+    - opt_b5k9h2qz
+  per_option_rationales:
+    opt_s6t3w9xk: >-
+      This misses 14 of the 20 wrong answers and holds back 70 right ones. The score says
+      how similar a passage is, not if the answer is true.
+    opt_n2c7v5jr: >-
+      This catches the most wrong answers, 19 of 20. But it also holds back 150 of 180 right
+      ones, so most customers get nothing.
+    opt_x8m4g6pd: >-
+      This misses 12 of the 20 wrong answers. For these, Claude gives the same wrong answer
+      three times.
+    opt_b5k9h2qz: >-
+      This catches 17 of the 20 wrong answers and holds back only 4 of 180 right ones. Three
+      wrong ones still get through, so keep checking a sample.
+  explanation_summary: >-
+    A check has to do two things: hold back the wrong answers and let the right ones pass.
+    Count both on answers that people have checked. A check that holds back almost everything
+    also catches every mistake, but then the chat is useless.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard

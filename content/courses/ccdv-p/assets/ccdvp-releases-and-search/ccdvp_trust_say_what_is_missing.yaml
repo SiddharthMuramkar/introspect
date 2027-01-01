@@ -1,0 +1,142 @@
+asset_id: ccdvp_trust_say_what_is_missing
+lesson_id: ccdvp-show-how-sure-you-are
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Ben Builds a Garage"
+subtitle: "You decide what the website says. Then Ben acts on it."
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/search-results"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  1: give the half that the rules answer, and name the other half as open. 2: an empty list after a
+  timeout looks like "we looked, and there is nothing". The text has to say that the search failed. In
+  a tool result, the flag `is_error: true` can say the same. 3: ten weak matches about the next town
+  are a gap, not half an answer. Claude could cite them, and the citations would be real. The true
+  rules in this story: 5 meters to the street, and no wood for a garage. Keep them for after the
+  choices. Let the learner choose before you explain.
+stages:
+  - stage_id: stage_half_an_answer
+    beat_id: beat_2_say_what_is_missing
+    title: "Decision 1: Two Questions in One"
+    prompt_markdown: >
+      Ben asks, "How high may my garage be, and how far from the street does it have to be?" The search
+      works. It finds a passage about the height: at most 4 meters. It finds nothing about the distance.
+      What should the website answer?
+    choices:
+      - choice_id: height_only
+        label: "The height with its source, and no word about the distance"
+        consequence_markdown: >
+          Ben reads, "At most 4 meters." He thinks that the distance doesn't matter, and he builds 1 meter
+          from the street. Later, the town makes him take the garage down.
+        tradeoff_note: "Every word was true. What was missing did the damage."
+        risk_level: high
+        next_stage_id: stage_timeout
+      - choice_id: nothing_found
+        label: "That the rules don't answer his question, and whom he can ask"
+        consequence_markdown: >
+          Ben calls the permit office and waits two days for an appointment. There he hears both numbers.
+          Your search had one of them all the time.
+        tradeoff_note: "This is safe, but it throws away a good passage."
+        risk_level: medium
+        next_stage_id: stage_timeout
+      - choice_id: height_and_gap
+        label: "The height with its source, and that the distance is still open"
+        consequence_markdown: >
+          Ben reads, "At most 4 meters. I found no rule about the distance to the street. Please ask the
+          permit office before you build." He calls and asks this one question. The answer is 5 meters.
+        tradeoff_note: "Say what is missing, and say who knows it."
+        risk_level: low
+        next_stage_id: stage_timeout
+      - choice_id: usual_distance
+        label: "The height with its source, and the distance that is usual elsewhere"
+        consequence_markdown: >
+          Ben reads, "At most 4 meters high, and 3 meters from the street." He builds with 3 meters. But in
+          this town, the rule is 5 meters, and he has to start again.
+        tradeoff_note: "Ben can't see that only the first number comes from the rules."
+        risk_level: high
+        next_stage_id: stage_timeout
+
+  - stage_id: stage_timeout
+    beat_id: beat_2_say_what_is_missing
+    title: "Decision 2: No Reply After Ten Seconds"
+    prompt_markdown: >
+      Another day, Ben asks only about the distance. Your code sends the search, tries it a second time,
+      and gets a timeout both times. Now it has to give something back to Claude. What does it send?
+    choices:
+      - choice_id: empty_list
+        label: "An empty list of results, so that the chat can go on"
+        consequence_markdown: >
+          Claude sees a search without a match. Ben reads, "Our rules say nothing about the distance." He
+          builds right next to the street.
+        tradeoff_note: "An empty list says: we looked, and there is nothing. But nobody looked."
+        risk_level: high
+        next_stage_id: stage_next_town
+      - choice_id: keep_trying
+        label: "Nothing for now, and the code tries again until the search replies"
+        consequence_markdown: >
+          Ben looks at three moving dots for two minutes. Then he closes the page and asks a neighbor. The
+          neighbor is wrong.
+        tradeoff_note: "One more try is fine. But after that, Ben has to hear something."
+        risk_level: medium
+        next_stage_id: stage_next_town
+      - choice_id: last_passage
+        label: "The passage about the height, which is saved from his last question"
+        consequence_markdown: >
+          Ben reads, "I only have a rule about the height. It doesn't name a distance." He takes this for a
+          no, and builds where he likes.
+        tradeoff_note: "The passage is real. But it hides that the search failed."
+        risk_level: high
+        next_stage_id: stage_next_town
+      - choice_id: say_timeout
+        label: "A text which says that the search timed out and read no rules"
+        consequence_markdown: >
+          Ben reads, "I can't look into the rules right now. Please try again in a few minutes." He drinks a
+          coffee and asks again. Now the search works, and he reads, "5 meters," with the source.
+        tradeoff_note: "Claude can only pass on what your code tells it."
+        risk_level: low
+        next_stage_id: stage_next_town
+
+  - stage_id: stage_next_town
+    beat_id: beat_2_say_what_is_missing
+    title: "Decision 3: Ten Weak Matches"
+    prompt_markdown: >
+      Ben asks, "May I build my garage out of wood?" The index also holds the rules of the next town. The
+      search finds ten passages, all with low scores. They are about wooden garages, and all ten come from
+      the next town. What does your code send to Claude?
+    choices:
+      - choice_id: all_ten
+        label: "All ten passages, so that Claude can look for the best one"
+        consequence_markdown: >
+          Ben reads, "Yes, wood is allowed," with a link to a real rule. But it's a rule of the next town. In
+          his town, a garage of wood is forbidden.
+        tradeoff_note: "The citation is real, and the passage is real. It's only about another town."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: no_match
+        label: "None of the ten, and the message that it found no rule of this town about wood"
+        consequence_markdown: >
+          Ben reads, "I found no rule of our town about wood. Please ask the permit office." He calls, hears
+          that wood is forbidden, and orders bricks.
+        tradeoff_note: "Ten weak matches are still a gap. Filter by town before you send anything."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: with_warning
+        label: "All ten passages, and a note that their scores are low"
+        consequence_markdown: >
+          Ben reads, "Probably yes, but I'm not quite sure." He doesn't know what is unsure about it. The
+          wood is cheap this week, so he buys it.
+        tradeoff_note: "\"Not quite sure\" doesn't tell Ben what is missing."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: top_three
+        label: "Only the three passages with the highest scores"
+        consequence_markdown: >
+          Ben reads, "Yes, wood is allowed," with three links. All three lead to the rules of the next town.
+        tradeoff_note: "The best of ten wrong passages is still wrong."
+        risk_level: high
+        next_stage_id: null

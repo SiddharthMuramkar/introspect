@@ -1,0 +1,63 @@
+asset_id: ccdvp_trust_quiz_3_twin
+lesson_id: ccdvp-show-how-sure-you-are
+widget_kind: concept_check
+title: "Twin 3: Where Does This Waste Go?"
+check_id: chk_ccdvp_trust_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_score_apart
+twin_of_asset_id: ccdvp_trust_quiz_3
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+  - ccdvp-complex-failure-diagnosis
+  - ccdvp-evaluation-system-design
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: all three scores are high, and the wrong answers say what their
+  passages say. So the mistake is already in the documents.
+prompt_markdown: >-
+  A recycling center's app says where each kind of waste goes. In a test with 50 questions, 12
+  answers were wrong. Recall is 97%, retrieval precision is 88%, and groundedness is 99%. Each
+  of the 12 wrong answers says exactly what its passage says. What explains them best?
+options:
+  - option_id: opt_t7k3n6rz
+    label: "Claude claimed several things that no passage says"
+  - option_id: opt_x5v9d2hq
+    label: "A needed passage never reached Claude"
+  - option_id: opt_c4j8w7gm
+    label: "Claude got passages that it didn't need"
+  - option_id: opt_p6f2b9sy
+    label: "Claude repeated a passage that is out of date"
+server_only:
+  correct_option_ids:
+    - opt_p6f2b9sy
+  per_option_rationales:
+    opt_t7k3n6rz: >-
+      Groundedness is 99%, and each wrong answer matches its passage. So Claude added
+      nothing of its own.
+    opt_x5v9d2hq: >-
+      Recall is 97%, and each wrong answer has a passage that says the same. So something
+      did reach Claude, but it was wrong.
+    opt_c4j8w7gm: >-
+      Only about one in eight passages wasn't needed. And an extra passage doesn't explain
+      an answer that says what its own passage says.
+    opt_p6f2b9sy: >-
+      The search worked, and Claude stayed with the passage. Then the passage itself must be
+      wrong, for example because the rules changed after the index was made.
+  explanation_summary: >-
+    The three scores compare the answer with your documents. They don't compare your documents
+    with the real world. If all three are high and answers are wrong anyway, look at the age
+    of the documents and of the index.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

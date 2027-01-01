@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -23,7 +23,7 @@ lessons: []
   # ccdvp-find-the-lost-passage
   #find-the-lost-passage# - lessons/ccdvp-releases-and-search/ccdvp-find-the-lost-passage.yaml
   # ccdvp-show-how-sure-you-are
-  #show-how-sure-you-are# - lessons/ccdvp-releases-and-search/ccdvp-show-how-sure-you-are.yaml
+  - lessons/ccdvp-releases-and-search/ccdvp-show-how-sure-you-are.yaml
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -82,16 +82,16 @@ widget_assets: []
   #find-the-lost-passage# - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_2_twin.yaml
   #find-the-lost-passage# - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_3_twin.yaml
   # ccdvp-show-how-sure-you-are
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_trust_source_bug.yaml
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_trust_say_what_is_missing.yaml
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_signs_of_trust_lab.yaml
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_trust_score_apart.yaml
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_1.yaml
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_2.yaml
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_3.yaml
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_1_twin.yaml
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_2_twin.yaml
-  #show-how-sure-you-are# - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_3_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_source_bug.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_say_what_is_missing.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_signs_of_trust_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_score_apart.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_1.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_2.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_3.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_1_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_2_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_3_twin.yaml
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)

@@ -1,0 +1,69 @@
+asset_id: ccdvp_trust_quiz_2_twin
+lesson_id: ccdvp-show-how-sure-you-are
+widget_kind: concept_check
+title: "Twin 2: Tickets for the Mountain Train"
+check_id: chk_ccdvp_trust_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_sign_to_check
+twin_of_asset_id: ccdvp_trust_quiz_2
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding numbers have changed: in this test, Claude's own percentage separates right from
+  wrong. A sign isn't good or bad by its name. The test on your own answers decides. All counts
+  are invented.
+prompt_markdown: >-
+  A mountain railway's chat answers questions about tickets. People have checked 200 of its
+  answers: 20 were wrong, and 180 were right. The table shows how many of them each check would
+  hold back. The railway wants to stop most of the wrong answers, but guests should still get
+  nearly all the right ones. Which check fits best?
+code_language: text
+code_snippet: |
+  Held back, if ...                    of 20 wrong   of 180 right
+  a claim has no citation                        6              5
+  three runs give different answers              9             14
+  Claude's own percentage is below 95           18              7
+  the search score is below 80                  12             80
+options:
+  - option_id: opt_h7q4z8nc
+    label: "Hold back an answer if one of its claims has no citation"
+  - option_id: opt_d3w6r2yb
+    label: "Hold back an answer if Claude's own percentage is below 95"
+  - option_id: opt_v9p5k7mt
+    label: "Hold back an answer if the search score is below 80"
+  - option_id: opt_j4g8x3fs
+    label: "Hold back an answer if three runs give different answers"
+server_only:
+  correct_option_ids:
+    - opt_d3w6r2yb
+  per_option_rationales:
+    opt_h7q4z8nc: >-
+      This misses 14 of the 20 wrong answers. Most of them cite a passage and are wrong
+      anyway.
+    opt_d3w6r2yb: >-
+      This catches 18 of the 20 wrong answers and holds back only 7 of 180 right ones. The
+      percentage is only text, but this test shows that it works for this chat.
+    opt_v9p5k7mt: >-
+      This misses 8 wrong answers and holds back 80 right ones. Many good answers come from
+      a passage that uses other words than the guest.
+    opt_j4g8x3fs: >-
+      This misses 11 of the 20 wrong answers, and each question costs about three times as
+      much.
+  explanation_summary: >-
+    Don't choose a sign by its name. Choose it by a test on checked answers of your own app. In
+    another app, Claude's own percentage may tell you nothing. Here, it separates right from wrong
+    well. After a change of the prompt or the model, run the test again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/citations"
+      scope_constraint: standard
