@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -37,23 +37,23 @@ entries: []
   #find-the-full-limit#   step_number: 1
   #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
 
-  #stop-calling-a-dead-service# - id: ccdvp-word-circuit-breaker
-  #stop-calling-a-dead-service#   word: "circuit breaker"
-  #stop-calling-a-dead-service#   plain_sentence: "A switch that stops calls to a service that keeps failing."
-  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
-  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
-  #stop-calling-a-dead-service#   beat_id: beat_3_circuit_breaker
-  #stop-calling-a-dead-service#   step_number: 3
-  #stop-calling-a-dead-service#   doc_url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html
+  - id: ccdvp-word-circuit-breaker
+    word: "circuit breaker"
+    plain_sentence: "A switch that stops calls to a service that keeps failing."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_3_circuit_breaker
+    step_number: 3
+    doc_url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html
 
-  #stop-calling-a-dead-service# - id: ccdvp-word-context-window-stop
-  #stop-calling-a-dead-service#   word: "context-window stop"
-  #stop-calling-a-dead-service#   plain_sentence: "Claude stopped because the window was full."
-  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
-  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
-  #stop-calling-a-dead-service#   beat_id: beat_1_path_per_cause
-  #stop-calling-a-dead-service#   step_number: 1
-  #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#model-context-window-exceeded
+  - id: ccdvp-word-context-window-stop
+    word: "context-window stop"
+    plain_sentence: "Claude stopped because the window was full."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_1_path_per_cause
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#model-context-window-exceeded
 
   #pick-a-fallback# - id: ccdvp-word-cross-model-fallback
   #pick-a-fallback#   word: "cross-model fallback"
@@ -82,14 +82,14 @@ entries: []
   #pick-a-fallback#   step_number: 2
   #pick-a-fallback#   doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#global-multi-region-and-regional-endpoints
 
-  #stop-calling-a-dead-service# - id: ccdvp-word-exponential-backoff
-  #stop-calling-a-dead-service#   word: "exponential backoff"
-  #stop-calling-a-dead-service#   plain_sentence: "Each wait is longer than the last, with a little chance in it."
-  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
-  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
-  #stop-calling-a-dead-service#   beat_id: beat_2_count_real_calls
-  #stop-calling-a-dead-service#   step_number: 2
-  #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/api/errors#retries
+  - id: ccdvp-word-exponential-backoff
+    word: "exponential backoff"
+    plain_sentence: "Each wait is longer than the last."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_2_count_real_calls
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/errors#retries
 
   #pick-a-fallback# - id: ccdvp-word-feature-parity
   #pick-a-fallback#   word: "feature parity"
@@ -109,23 +109,23 @@ entries: []
   #pick-a-fallback#   step_number: 4
   #pick-a-fallback#   doc_url: https://code.claude.com/docs/en/claude-apps-gateway-config#upstreams
 
-  #stop-calling-a-dead-service# - id: ccdvp-word-graceful-degradation
-  #stop-calling-a-dead-service#   word: "graceful degradation"
-  #stop-calling-a-dead-service#   plain_sentence: "The app does less, says so, and keeps its main job going."
-  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
-  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
-  #stop-calling-a-dead-service#   beat_id: beat_4_give_less
-  #stop-calling-a-dead-service#   step_number: 4
-  #stop-calling-a-dead-service#   doc_url: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+  - id: ccdvp-word-graceful-degradation
+    word: "graceful degradation"
+    plain_sentence: "The app does less, says so, and keeps its main job going."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_4_give_less
+    step_number: 4
+    doc_url: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
 
-  #stop-calling-a-dead-service# - id: ccdvp-word-refusal-handling
-  #stop-calling-a-dead-service#   word: "refusal handling"
-  #stop-calling-a-dead-service#   plain_sentence: "A path of its own for a request that Claude declined."
-  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
-  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
-  #stop-calling-a-dead-service#   beat_id: beat_1_path_per_cause
-  #stop-calling-a-dead-service#   step_number: 1
-  #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
+  - id: ccdvp-word-refusal-handling
+    word: "refusal handling"
+    plain_sentence: "A path of its own for a request that Claude declined."
+    lesson_id: ccdvp-stop-calling-a-dead-service
+    lesson_title: "Stop calling a service that is down"
+    beat_id: beat_1_path_per_cause
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
 
   #find-the-full-limit# - id: ccdvp-word-token-throughput
   #find-the-full-limit#   word: "token throughput"

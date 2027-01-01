@@ -1,0 +1,77 @@
+asset_id: ccdvp_dead_count_real_calls
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Quick check: One email in an outage"
+check_id: chk_ccdvp_dead_count_real_calls
+check_kind: single_choice
+covers_beat_id: beat_2_count_real_calls
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask who retries in this job and how often. Don't name the product. The
+  SDK makes up to 3 attempts by default, the loop has 3 rounds, and the queue runs the job 3 times.
+  The official page covers the SDK's retries and its backoff. Jitter, a shared retry budget, a
+  deadline and an idempotency key are general engineering practice. To retry in one layer only is
+  also a sound plan. It isn't among the options.
+prompt_markdown: >-
+  A furniture store answers customer emails with Claude. Each email is one job in a Laravel queue.
+  Tonight, each call gets a 529 for 20 minutes. How many calls does the job below send for one
+  email, and which change helps the email to get an answer?
+code_language: php
+code_snippet: |
+  public $tries = 3; // after a failed run, the queue starts the job again at once
+
+  public function handle(): void
+  {
+      $client = new Client(); // default settings
+
+      for ($i = 1; $i <= 3; $i++) {
+          try {
+              $this->reply($client->messages->create(...$this->request));
+              return;
+          } catch (APIException) {
+              sleep(1);
+          }
+      }
+      throw new RuntimeException('No answer');
+  }
+options:
+  - option_id: opt_w4k8t2n6
+    label: "9 calls. Give each run of the job a fixed wait of 10 minutes, the same for each email"
+  - option_id: opt_b7q3x9m5
+    label: "27 calls. Raise `$tries` to 10, so that the job runs for longer than the outage does"
+  - option_id: opt_h5d2r8c4
+    label: "9 calls. Turn off the SDK's retries, and leave the loop and the queue as they are"
+  - option_id: opt_z6v9j3p7
+    label: "27 calls. Remove the loop, and let the queue wait longer each time with some jitter"
+server_only:
+  correct_option_ids:
+    - opt_z6v9j3p7
+  per_option_rationales:
+    opt_w4k8t2n6: >
+      The SDK's retries are missing in this count: 3 runs, 3 rounds and 3 attempts make 27. A long
+      wait is a good idea. But with the same wait for all, the emails of this evening come back at
+      the same moment and hit a weak service together. Jitter spreads them.
+    opt_b7q3x9m5: >
+      27 is right. But each run sends 9 calls and is over in a few seconds. So 10 runs send 90 calls,
+      and they all fail in the first minutes of the outage.
+    opt_h5d2r8c4: >
+      9 is the number after this change, not before it. And all 9 calls still fail, because they are
+      over in less than half a minute.
+    opt_z6v9j3p7: >
+      3 runs, 3 rounds and 3 attempts of the SDK make 27. After the change, the SDK helps with a
+      problem of a second or two, and the long waits of the queue outlast the outage. Jitter keeps
+      the emails from coming back all at once.
+  explanation_summary: >
+    Layers that retry multiply: 3 x 3 x 3 = 27. Two plans work. Retry in one layer only. Or use quick
+    retries for short problems and the queue for long ones. Then both need one shared number of
+    attempts (a retry budget), a time when everybody stops (a deadline), and an ID that stays the same
+    in each attempt (an idempotency key), so that no customer gets two replies.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

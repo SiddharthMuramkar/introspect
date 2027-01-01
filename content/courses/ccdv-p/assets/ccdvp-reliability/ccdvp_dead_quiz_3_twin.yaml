@@ -1,0 +1,60 @@
+asset_id: ccdvp_dead_quiz_3_twin
+lesson_id: ccdvp-stop-calling-a-dead-service
+widget_kind: concept_check
+title: "Twin 3: The bakery chat after the outage"
+check_id: chk_ccdvp_dead_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_circuit_breaker
+twin_of_asset_id: ccdvp_dead_quiz_3
+task_statement_ids:
+  - ccdvp-reliability-engineering-for-claude-services
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "aws/circuit-breaker"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: all servers share one breaker, and the trouble comes when
+  it is half open.
+prompt_markdown: >-
+  A bakery's chat runs on 20 servers with one circuit breaker for all. In an outage, it
+  opens after 5 failures in a row. Now Claude works again, but the chat stays shut. The log
+  shows the same every 2 minutes: 300 waiting questions go out in one second, most of them
+  get a 429, and the breaker opens again. Which change brings the chat back?
+options:
+  - option_id: opt_z4m8q3r6
+    label: "Leave refusals out of the count of failures"
+  - option_id: opt_d5h9t4n3
+    label: "Send one test call when it is half open"
+  - option_id: opt_r8b6c2w7
+    label: "Count the failures of all servers together"
+  - option_id: opt_k7x2g9v5
+    label: "Open it only after more failures in a row"
+server_only:
+  correct_option_ids:
+    - opt_d5h9t4n3
+  per_option_rationales:
+    opt_z4m8q3r6: >
+      The log shows no refusals. The breaker opens because too many questions in one second
+      go over the rate limit.
+    opt_d5h9t4n3: >
+      One call is enough to find out if Claude works. Then the breaker closes, and the
+      waiting questions can follow step by step, below the rate limit.
+    opt_r8b6c2w7: >
+      This chat does that already, with one breaker for all its servers. The trouble starts
+      when the waiting questions go out.
+    opt_k7x2g9v5: >
+      Most of 300 questions fail, so a higher number doesn't help. And the breaker would
+      find the next outage later.
+  explanation_summary: >
+    Half open means a careful test. One call shows if the service is back. All waiting
+    questions at once can go over your rate limit, and then the breaker opens again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "aws/circuit-breaker"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/rate-limits"
+      scope_constraint: standard
