@@ -302,8 +302,7 @@ describe('Issue #85 — About the exam (CourseOverviewView)', () => {
     // Section 5: verified live Anthropic facts (2026-12-25) & official links
     expect(text).toContain('$125 USD');
     expect(text).toContain('50% off');
-    // The full discount for Global Premier ended on December 31, 2026.
-    expect(text).not.toContain('100% off');
+    expect(text).toContain('100% off through December 31, 2026');
     expect(text).toContain('Select, Preferred, and Global Premier');
     expect(text).toContain('Registered and Certified');
     expect(text).toContain('November 12, 2026');

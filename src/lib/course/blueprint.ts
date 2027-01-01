@@ -246,7 +246,7 @@ export const CPN_AND_PEARSON_VUE_LOGISTICS = {
   feesAndDiscounts: {
     heading: 'Exam fee and partner discounts',
     details:
-      'Claude Certified Architect – Foundations costs $125 USD before partner-tier discounts. Select, Preferred, and Global Premier tiers receive 50% off. Registered and Certified tiers pay full price.',
+      'Claude Certified Architect – Foundations costs $125 USD before partner-tier discounts. Select, Preferred, and Global Premier tiers receive 50% off (Global Premier receives 100% off through December 31, 2026). Registered and Certified tiers pay full price.',
   },
   pearsonVueDelivery: {
     heading: 'Pearson VUE delivery, score and validity',
