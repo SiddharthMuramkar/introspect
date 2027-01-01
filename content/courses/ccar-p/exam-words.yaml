@@ -76,32 +76,32 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/api/rate-limits
 
-  #pay-for-what-helps# - id: ccarp-word-sla-ceiling
-  #pay-for-what-helps#   word: "SLA ceiling"
-  #pay-for-what-helps#   plain_sentence: "The longest wait that the agreement allows."
-  #pay-for-what-helps#   lesson_id: ccarp-pay-for-what-helps
-  #pay-for-what-helps#   lesson_title: "Choose the design that pays off"
-  #pay-for-what-helps#   beat_id: beat_2_ceiling_or_wish
-  #pay-for-what-helps#   step_number: 2
-  #pay-for-what-helps#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+  - id: ccarp-word-sla-ceiling
+    word: "SLA ceiling"
+    plain_sentence: "The longest wait that the agreement allows."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_2_ceiling_or_wish
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
 
-  #pay-for-what-helps# - id: ccarp-word-solution-cost
-  #pay-for-what-helps#   word: "solution cost"
-  #pay-for-what-helps#   plain_sentence: "What each finished case costs, staff time included."
-  #pay-for-what-helps#   lesson_id: ccarp-pay-for-what-helps
-  #pay-for-what-helps#   lesson_title: "Choose the design that pays off"
-  #pay-for-what-helps#   beat_id: beat_2_ceiling_or_wish
-  #pay-for-what-helps#   step_number: 2
-  #pay-for-what-helps#   doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+  - id: ccarp-word-solution-cost
+    word: "solution cost"
+    plain_sentence: "What each finished case costs, staff time included."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_2_ceiling_or_wish
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
-  #pay-for-what-helps# - id: ccarp-word-trade-off
-  #pay-for-what-helps#   word: "trade-off"
-  #pay-for-what-helps#   plain_sentence: "What you give up for what you gain."
-  #pay-for-what-helps#   lesson_id: ccarp-pay-for-what-helps
-  #pay-for-what-helps#   lesson_title: "Choose the design that pays off"
-  #pay-for-what-helps#   beat_id: beat_3_design_moves_number
-  #pay-for-what-helps#   step_number: 3
-  #pay-for-what-helps#   doc_url: https://www.anthropic.com/research/building-effective-agents
+  - id: ccarp-word-trade-off
+    word: "trade-off"
+    plain_sentence: "What you give up for what you gain."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_3_design_moves_number
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-effective-agents
 
   - id: ccarp-word-trust-condition
     word: "trust condition"
@@ -112,14 +112,14 @@ entries:
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
 
-  #pay-for-what-helps# - id: ccarp-word-value-pillar
-  #pay-for-what-helps#   word: "value pillar"
-  #pay-for-what-helps#   plain_sentence: "A goal the business has named, such as less staff time or lower cost."
-  #pay-for-what-helps#   lesson_id: ccarp-pay-for-what-helps
-  #pay-for-what-helps#   lesson_title: "Choose the design that pays off"
-  #pay-for-what-helps#   beat_id: beat_1_wish_to_number
-  #pay-for-what-helps#   step_number: 1
-  #pay-for-what-helps#   doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents
+  - id: ccarp-word-value-pillar
+    word: "value pillar"
+    plain_sentence: "A goal the business has named, such as less staff time or lower cost."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_1_wish_to_number
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents
 
   - id: ccarp-word-zero-data-retention
     word: "zero data retention"

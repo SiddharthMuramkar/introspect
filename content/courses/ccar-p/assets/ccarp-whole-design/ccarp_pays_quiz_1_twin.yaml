@@ -1,0 +1,59 @@
+asset_id: ccarp_pays_quiz_1_twin
+lesson_id: ccarp-pay-for-what-helps
+widget_kind: concept_check
+title: "Twin 1: Party tents for rent"
+check_id: chk_ccarp_pays_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_wish_to_number
+twin_of_asset_id: ccarp_pays_quiz_1
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: nobody is turned away here, and the problem is what an offer costs.
+  So the number that was wrong for the moving company is right for this one.
+prompt_markdown: >-
+  A company rents out party tents and writes an offer for each customer who asks. It answers all of them
+  on the same day, and nobody is sent away. But most orders are small, and the work on an offer often
+  costs more than the order brings in. The director says: "Small orders must earn money again." Claude
+  will help to write the offers. Which goal belongs in the plan?
+options:
+  - option_id: opt_p7h2v9kd
+    label: "From $12 to $5 of cost for each offer by May"
+  - option_id: opt_t5m8c3wr
+    label: "From 40 to 70 finished offers a day by May"
+  - option_id: opt_g9z4n6bx
+    label: "From 88% to 96% right prices in our test by May"
+  - option_id: opt_k2y6f7js
+    label: "An office that works much more efficiently by May"
+server_only:
+  correct_option_ids:
+    - opt_p7h2v9kd
+  per_option_rationales:
+    opt_p7h2v9kd: >
+      A small order loses money because the work on the offer costs too much. This counts that cost for
+      each offer, with a start, a target and a date.
+    opt_t5m8c3wr: >
+      This is the number for a company that can't keep up. Here, each customer already gets an offer on
+      the same day, so there aren't 30 more offers to write.
+    opt_g9z4n6bx: >
+      This is a test score. It can go up while the work on each offer costs as much as before.
+    opt_k2y6f7js: >
+      This is a wish. "Much more efficiently" doesn't say what you count, and it has no start and no
+      target. So nobody can check it in May.
+  explanation_summary: >
+    The goal that the business has named decides which number you count. Nobody waits for an offer here.
+    What hurts is the cost of each one, so that's what the plan counts.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard
