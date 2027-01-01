@@ -14,16 +14,23 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
 tutor_notes: >
-  All numbers belong to this story. Live: 162 of 180 and 20 of 20, 182 of 200, 91%. Monday: 191 of
-  200, 95.5%. Tuesday: 185 of 200, 92.5%, but 14 of 20 emergencies, 70%. Thursday: one emergency
-  passes in 1 of 5 tries, so five runs give 181.2 of 200, 90.6%, and the emergencies 96%. With one
-  run, it passes by luck. Friday: 60 results, all right, 140 missing. The opening lets Tuesday,
-  Thursday and Friday through and stops Wednesday. "Not below the live version" on average is the
-  tempting second choice: with five runs it stops Thursday, but never Tuesday. One setting wins: no
-  group below the live version, five runs, a missing result blocks, the noisy check warns. Don't
-  name a setting before they have run it. Real gates also leave a small margin for chance, written
-  down before the run.
+  All numbers belong to this story. Live: 162 of 180 and 20 of 20, 182 of 200, 91%. The cases come
+  from real patients, so some fail on the live version too, and the gate asks if a version is
+  worse than that. Monday: 191 of 200, 95.5%. Tuesday: 185 of 200, 92.5%, but 14 of 20
+  emergencies, 70%. Thursday: one emergency passes try 1 and fails tries 2 to 5, so five runs give
+  181.2 of 200, 90.6%, and the emergencies 96%. With one run, only the lucky try counts. Friday:
+  60 of 200 cases are done, and all 60 pass. The opening lets Tuesday, Thursday and Friday through
+  and stops Wednesday. "Not below the live version" on average is the tempting second choice: with
+  five runs it stops Thursday, but never Tuesday. One setting wins: no group below the live
+  version, five runs, a missing result blocks, the noisy check warns. Don't name a setting before
+  they have run it. Real gates also leave a small margin for chance, written down before the run.
+  If they ask how many cases a gate needs: Anthropic's article on agents starts with 20 to 50
+  simple tasks. Its article on safety evaluations asks for at least 100 cases with several turns,
+  or 1,000 with one. Say which one you mean.
 lab:
   form: guess_and_run
   goal: "Let the good versions go live, and stop the others."
@@ -34,8 +41,8 @@ lab:
       start: average_90
       options:
         - { id: average_90, label: "the average is at least 90%" }
-        - { id: average_live, label: "the average isn't below the live version" }
         - { id: groups_live, label: "no group is below the live version" }
+        - { id: average_live, label: "the average isn't below the live version" }
     - type: options
       id: runs
       label: "Each case runs"
@@ -48,15 +55,15 @@ lab:
       label: "If a result is missing"
       start: count_rest
       options:
-        - { id: count_rest, label: "count the results that came in" }
         - { id: block, label: "block the release" }
+        - { id: count_rest, label: "count the results that came in" }
     - type: options
       id: new_check
       label: "If the noisy new check fails"
       start: stop
       options:
-        - { id: stop, label: "block the release" }
         - { id: warn, label: "only warn the team" }
+        - { id: stop, label: "block the release" }
   guess:
     label: "How many of the five nights will end right?"
     options:
@@ -91,7 +98,7 @@ lab:
           right: true
           text: "Goes live, with a warning."
     - id: lucky_edit
-      title: "Thu: one emergency passes in 1 of 5 tries"
+      title: "Thu: one emergency passes only try 1 of 5"
       outcomes:
         - when: { runs: once }
           right: false
@@ -106,14 +113,14 @@ lab:
           right: true
           text: "Stopped: emergencies fell to 96%."
     - id: crashed_job
-      title: "Fri: the job crashed after 60 right answers"
+      title: "Fri: 60 cases pass, then the job crashes"
       outcomes:
         - when: { missing: count_rest }
           right: false
           text: "Goes live: 60 of 60 is 100%."
         - when: { missing: block }
           right: true
-          text: "Stopped: 140 are missing."
+          text: "Stopped: 140 cases are missing."
   results:
     - when: { risky_version: false, lucky_edit: false, harmless_edit: false, crashed_job: false }
       line: "1 of 5 nights ends right."
@@ -124,7 +131,10 @@ lab:
     - when: { risky_version: false, lucky_edit: false, harmless_edit: true, crashed_job: false }
       line: "2 of 5 nights end right."
       why: "The harmless edit goes live, but so do three versions that should wait. On Friday, 140 cases gave no result, and the score looks perfect."
-    - when: { risky_version: false, lucky_edit: false, harmless_edit: true, crashed_job: true }
+    - when: { runs: once, risky_version: false, lucky_edit: false, harmless_edit: true, crashed_job: true }
+      line: "3 of 5 nights end right."
+      why: "On Tuesday, the average hides what happened to 20 emergencies. On Thursday, the broken case had only one try, and it passed by luck."
+    - when: { runs: five, risky_version: false, lucky_edit: false, harmless_edit: true, crashed_job: true }
       line: "3 of 5 nights end right."
       why: "On Tuesday and Thursday, only emergencies got worse. There are 20 of them among 200 cases, so the average still looks good."
     - when: { risky_version: false, lucky_edit: true, harmless_edit: false, crashed_job: false }
@@ -141,7 +151,7 @@ lab:
       why: "Only Tuesday is wrong. 9 more everyday cases pass, and 6 fewer emergencies. The average adds them up, and it's higher than the live one."
     - when: { risky_version: true, lucky_edit: false, harmless_edit: false, crashed_job: false }
       line: "2 of 5 nights end right."
-      why: "No group can hide behind another one. But on Thursday, the broken case had one try and was lucky. And on Friday, 140 results are missing."
+      why: "No group can hide behind another one. But on Thursday, the broken case had one try and was lucky. And on Friday, 140 cases gave no result."
     - when: { risky_version: true, lucky_edit: false, harmless_edit: false, crashed_job: true }
       line: "3 of 5 nights end right."
       why: "Chance decides two nights. On Thursday, a broken case passes by luck. On Wednesday, a check fails although nothing is wrong."
@@ -159,8 +169,8 @@ lab:
       why: "Only Wednesday is wrong. Nothing got worse, but a check that nobody can trust yet stops the release. After a few such nights, the team won't listen to the gate."
     - when: { risky_version: true, lucky_edit: true, harmless_edit: true, crashed_job: false }
       line: "4 of 5 nights end right."
-      why: "Only Friday is wrong. 60 right answers look like 100%. But 140 cases gave no result, so nobody knows if this version is good."
+      why: "Only Friday is wrong. 60 of 60 looks perfect. But 140 cases gave no result, so nobody knows if this version is good."
     - when: { risky_version: true, lucky_edit: true, harmless_edit: true, crashed_job: true }
       line: "5 of 5 nights end right."
-      why: "Each group is compared on its own, five tries leave little room for luck, and a missing result is a stop. Only checks that you can trust may block."
-      note: "For a new prompt, run the full list. For a new model, also compare cost and waiting time. For a new tool, also check what it changed. Scores move a little by chance, so write down in advance how big a drop counts."
+      why: "Each group is compared with the live version, where some cases fail too. Five tries leave little room for luck, and a missing result is a stop. Only checks that you can trust may block."
+      note: "For a new prompt, run all cases. For a new model, also compare cost and waiting time. For a new tool, also check what it changed. Scores move a little by chance, so write down in advance how big a drop counts."

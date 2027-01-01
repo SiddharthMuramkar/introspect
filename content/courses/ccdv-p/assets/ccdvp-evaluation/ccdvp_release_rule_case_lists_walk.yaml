@@ -41,9 +41,9 @@ stages:
       - choice_id: capability_list
         label: "Into the capability list, where it may fail for now"
         consequence_markdown: >
-          Next week, the case passes in 3 of 5 runs, and a week later in 4. This score can tell the
-          team that its work helps. It can't say if something else broke. That's the job of the
-          other list.
+          Next week, the case passes in 3 of 5 runs, and a week later in 4. One better week can be
+          luck, but over many weeks, this score shows if the team's work helps. It can't say if
+          something else broke. That's the job of the other list.
         tradeoff_note: "A low score is fine here. It leaves room to get better."
         risk_level: low
         next_stage_id: stage_answer_in_prompt
@@ -103,9 +103,10 @@ stages:
         label: "The whole regression suite"
         consequence_markdown: >
           Two emergency cases fail: to stay under 30 words, the answer leaves out "Call an
-          ambulance". So the line waits. In April 2026, Anthropic added a line for shorter answers
-          to the prompt of Claude Code, after weeks of tests that showed no damage. Later, one test
-          in a broader set showed a drop of 3%, and the line was taken out.
+          ambulance". So the line waits. But a whole suite can also be too narrow. In April 2026,
+          Anthropic added a line for shorter answers to the prompt of Claude Code, after weeks of
+          tests that showed no damage. Later, one test in a broader set showed a drop of 3%, and the
+          line was taken out.
         tradeoff_note: "One line can change answers that it doesn't mention. So keep the suite broad, and run all of it."
         risk_level: low
         next_stage_id: null

@@ -77,12 +77,12 @@ describe('Five nights, one rule: all 24 combinations', () => {
     risky_version: { good: false, right: () => ({ everyday: 171, emergency: 14 }) },
     // Nothing got worse. Only the noisy new check failed.
     harmless_edit: { good: true, right: () => LIVE, noisyCheckFails: true },
-    // One emergency passes in 1 of 5 tries. With one try, it was lucky.
+    // One emergency passes only try 1 of 5. With one try, nobody sees the other four.
     lucky_edit: {
       good: false,
       right: ({ runs }: Settings) => ({ everyday: 162, emergency: runs === 'five' ? 19.2 : 20 }),
     },
-    // 60 results came in, and all are right.
+    // 60 of 200 cases are done, and all 60 pass.
     crashed_job: { good: false, right: () => null },
   } as const;
   type Night = keyof typeof NIGHTS;
@@ -195,6 +195,13 @@ describe('Five nights, one rule: all 24 combinations', () => {
       }
     }
     expect([...seen].sort()).toEqual(Object.keys(WRONG_NIGHT).sort());
+    // With one try, no average hides Thursday's damage: the gate never saw it.
+    for (const settings of COMBINATIONS) {
+      const { rows, why } = run(settings);
+      if (rows.lucky_edit.right || !why?.includes('Thursday')) continue;
+      if (settings.runs === 'once') expect(why).toMatch(/had (only )?one try|by luck/);
+      else expect(why).toContain('the average still looks good');
+    }
     for (const row of LAB.rows) expect(row.detail).toBeUndefined();
   });
 });
@@ -271,10 +278,10 @@ describe('What is the 99% worth?: all 16 combinations', () => {
     expect(screen.facts).toBeNull();
     expect(screen.bestAnswerId).toBe('held_out');
     expect(screen.answers.map((answer) => answer.id)).toEqual([
-      'held_out',
-      'harder_cases',
       'from_complaints',
+      'held_out',
       'trust_score',
+      'harder_cases',
     ]);
   });
 

@@ -45,12 +45,12 @@ server_only:
     - opt_z9f5q3gy
   per_option_rationales:
     opt_p4w8n2kd: "The first case gets clean data, and then it changes them. Case 2 works with what case 1 left behind. That's why the cases fail together and pass alone."
-    opt_h7c3t9vx: "Now each case finds the same calendar, whatever ran before it. If it fails, the reason is the agent and not a visit that an earlier case moved."
+    opt_h7c3t9vx: "Now each case finds the same calendar, whatever ran before it. If it fails, the reason isn't a visit that an earlier case moved."
     opt_m2k6r8jb: "This would notice the email. But it also fails good runs that look up the patient first or use other words. And it doesn't clean up the calendar."
     opt_z9f5q3gy: "The calendar shows that the job was done. The second part shows that something forbidden didn't happen: the email tool must have zero calls. The order of the other calls stays free."
   explanation_summary: >
     Two problems need two repairs. Each run starts from the same clean state (the docs say
-    *isolated*), so its result speaks about the agent alone. And a behavioral check can also say what
+    *isolated*), so no earlier run can decide its result. And a behavioral check can also say what
     must never happen. Check the end and the forbidden actions, but leave the way there open when
     several ways are right.
   grading_source_refs:

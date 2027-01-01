@@ -79,7 +79,7 @@ teaching_beats:
         In Foundations, you collected cases with agreed answers and ran them all again before a release. For a live app, one list isn't enough, because you ask two questions:
 
         - **Did we break something?** For this, you need cases that must go on passing after each change: the **regression suite**.
-        - **Are we getting better?** For this, you need jobs that are still hard for your app. The docs call them *capability evals*. We say **capability list**.
+        - **Are we getting better?** For this, you need jobs that are still hard for your app. Anthropic calls them *capability evals*. We say **capability list**.
 
         Also keep some *held-out* cases, which nobody works with while changing the prompt.
 
@@ -115,7 +115,7 @@ teaching_beats:
       explain: |
         An agent doesn't only write. Its tools change data, such as a calendar. This makes its tests harder in two ways:
 
-        - **What is left over.** One test run books a visit at ten. The next one finds that hour taken. So its result also depends on the run before it.
+        - **What is left over.** One test run books a visit at ten. The next one finds that hour taken.
         - **What happens on the way.** A **behavioral check** looks at what the agent did, not at what it said. In Foundations, it showed if the job was really done. But an agent can finish a job and still do something forbidden on the way.
 
         The clinic's agent also moves appointments. Its tests looked fine on a developer's laptop. Then they moved into the CI pipeline.
@@ -151,13 +151,13 @@ teaching_beats:
     learner:
       title: "Let the pipeline say yes or no"
       explain: |
-        An **evaluation gate** is a step in your pipeline that runs cases and can stop a release. Often, a short list runs on each change, and the full list before a release.
+        An **evaluation gate** is a step in your pipeline that runs cases and can stop a release. A few quick cases can run on each commit, and all of them before a release.
 
         The gate follows a rule: the **release criteria**. Write them before you see any score. Afterwards, it's easy to find a reason why 92% is enough.
 
-        The clinic's full list has two groups: 180 everyday cases and 20 emergency calls. The live version gets 162 and 20 right. That's 91%. There is also a new check: are the answers easy to read? It's still **noisy**: sometimes it fails although nothing is wrong.
+        The clinic's gate runs 180 everyday cases and 20 emergency calls from real patients. Some fail even on the live version: it gets 162 and 20 right, 91%. One check is new: are the answers easy to read? It's **noisy**: sometimes it fails although nothing is wrong.
 
-        Five new versions come in, one each night. Everybody is asleep, so your rule decides.
+        Five new versions come in, one each night. While everybody sleeps, your rule decides.
       try_it: "Pick your guess and click **Run**. Read how each night ends. Then change one setting at a time, until all five nights end right."
       opener: "Read what comes in on each of the five nights. Which versions would you let go live, and why?"
       starters:
@@ -190,7 +190,7 @@ teaching_beats:
       explain: |
         Your gate is green, week after week. That can be good news. But cases can also wear out, in three ways:
 
-        - **Contamination**: the right answers leaked. For example, they stand in the prompt, or you changed the prompt until it fit exactly these cases.
+        - **Contamination**: the right answers leaked, onto the public web or into your own prompt. Or you changed the prompt until it fit exactly these cases.
         - **Saturation**: the cases are so easy that a weak version and a good one get the same score.
         - **Coverage gap**: users do something that no case tests.
 
@@ -225,7 +225,7 @@ checked_facts:
     steps:
       - beat_2_isolate_and_forbid
   - id: rule_before_results
-    wrong_belief: "You can look at the scores first and then decide what is good enough, and a run that ended on an error can be left out."
+    wrong_belief: "You can look at the scores first and then decide what is good enough, and a run that ended on an error can be left out without a word."
     fact: "Anthropic's advice for safety evaluations is to write down the metrics, the groups that you compare and the threshold before you see the results and to run each case several times, and Claude Code's plugin eval command gives a run that ends on an API error a score of 0 and exits non-zero whatever the threshold is."
     sources:
       - "anthropic-research/building-strong-safety-evaluations#preregister"

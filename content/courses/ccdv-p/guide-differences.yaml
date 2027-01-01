@@ -12,7 +12,7 @@ differences:
     exam_objective: ccdvp-evaluation-system-design
     situation: "Checking what an agent did"
     exam_guide_says: "Test agents with behavioral checks."
-    today_says: "Check what the agent produced. A test of one fixed tool order fails runs that are right."
+    today_says: "It's often better to check what the agent produced. A test of one fixed tool order can fail runs that are right."
     lesson_id: ccdvp-write-the-release-rule
     lesson_title: "Write the rule before you see the scores"
     beat_id: beat_2_isolate_and_forbid

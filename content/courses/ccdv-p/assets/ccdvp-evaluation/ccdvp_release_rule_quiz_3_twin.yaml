@@ -18,8 +18,8 @@ tutor_notes: >-
 prompt_markdown: >-
   A language school's assistant helps people find the right course. Its 70 test cases come from
   real chats with adults, and nobody used them while writing the prompt. The live version gets
-  97%, and last year's weaker version 78%. This month, the school opened courses for children.
-  Since then, parents complain: the assistant sends eight-year-olds to evening courses for adults.
+  97%, and last year's weaker version 78%. This month, the school opened courses for children. Now
+  parents call, because the assistant sends their eight-year-olds to evening courses for adults.
   The score is still 97%. What should the team do with its cases first?
 options:
   - option_id: opt_s6k9w3nf

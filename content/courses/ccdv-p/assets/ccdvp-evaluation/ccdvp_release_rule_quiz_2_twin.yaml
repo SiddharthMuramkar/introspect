@@ -17,20 +17,20 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   The deciding facts: Version B is equal to the live version in both groups and has all its
-  results. Only a new check failed, and that check also fails for no reason. The other three look
-  better in one number and break the rule in another one.
+  results. Only a new check failed, and that check also fails for no reason. Version C looks best,
+  but 20 results are missing. If all 20 failed, a group would be below the live version.
 prompt_markdown: >-
-  A campsite tests its booking assistant with 100 everyday cases and 10 storm cases. The team
-  wrote this rule: "If a group is below the live version, or if a result is missing, the release
-  stops." There is also a new check for a friendly tone. It fails now and then, even on the live
-  version. The table shows last night's results. Which version can go live?
+  A campsite tests its booking assistant with 100 everyday cases and 10 storm cases. Before the
+  test, the team agreed that each group must be at least as good as on the live version. There is
+  also a new check for a friendly tone. It fails now and then, even on the live version. The table
+  shows last night's scores, and how many results came in. Which version can go live?
 code_snippet: |-
-  Version        Everyday     Storm      Friendly tone
-  Live version   88 of 100    10 of 10   passed
-  Version A      97 of 100    9 of 10    passed
-  Version B      88 of 100    10 of 10   failed
-  Version C      80 of 80     10 of 10   passed
-  Version D      86 of 100    10 of 10   passed
+  Version        Everyday   Storm   Friendly tone   Results
+  Live version   88%        100%    passed          110 of 110
+  Version A      97%        90%     passed          110 of 110
+  Version B      88%        100%    failed          110 of 110
+  Version C      100%       100%    passed          90 of 110
+  Version D      86%        100%    passed          110 of 110
 code_language: text
 options:
   - option_id: opt_t9f3w6bd
@@ -45,9 +45,9 @@ server_only:
   correct_option_ids:
     - opt_h5x8k2qm
   per_option_rationales:
-    opt_t9f3w6bd: "It has the best everyday score. But one storm case fails that passes on the live version, and the rule looks at each group on its own."
+    opt_t9f3w6bd: "Nine more everyday cases pass than on the live version. But a storm case fails that passes there, and each group counts on its own."
     opt_h5x8k2qm: "Both groups are as good as on the live version, and no result is missing. The tone check also fails when nothing is wrong, so it should warn the team and not block."
-    opt_p7v4n9cj: "All 80 everyday results that came in are right, but 20 are missing. Nobody knows how they would end. So this version has to be tested again."
+    opt_p7v4n9cj: "All results that came in are right, but 20 are missing. Nobody knows how they would end. So this version has to be tested again."
     opt_m3g6r8zy: "All results are there, and no check complains. But two more everyday cases fail than on the live version, so this group got worse."
   explanation_summary: >-
     Compare each group with the live version, and count a missing result as a stop. Then only
