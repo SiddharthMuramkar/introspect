@@ -1,0 +1,235 @@
+lesson_id: ccdvp-write-the-release-rule
+topic_id: ccdvp-evaluation
+title: "Regression and capability suites, clean test runs, evaluation gates and worn-out cases"
+learner_title: "Write the rule before you see the scores"
+slug: ccdvp-write-the-release-rule
+display_order: 1
+is_lab: false
+learning_goal: >
+  Put each test case where its result means something, test an agent that changes real data, write
+  a release rule before the results are in, and find out why a high score has stopped helping.
+summary: >
+  Covers regression suites and capability evals, held-out cases, clean starting states, checks for
+  forbidden tool calls, evaluation gates with release criteria per group of cases, missing results
+  and noisy checks, and contamination, saturation and coverage gaps.
+task_statement_ids:
+  - ccdvp-evaluation-system-design
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/eval-awareness-browsecomp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_release_rule_case_lists_walk
+  - ccdvp_release_rule_isolation_check
+  - ccdvp_release_rule_gate_lab
+  - ccdvp_release_rule_decay_lab
+
+quiz_asset_ids:
+  - ccdvp_release_rule_quiz_1
+  - ccdvp_release_rule_quiz_2
+  - ccdvp_release_rule_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_two_case_lists
+    title: "Regression suite, capability list and held-out cases"
+    target_concept: >
+      A regression suite holds cases that must go on passing after each change. Capability evals
+      hold jobs that are still hard, so a low score is normal there. A hard case that has become
+      reliable moves to the regression suite. Some cases stay held out. A case whose answer stands
+      in the prompt tests copying, so a fresh case for the same job takes its place. A change of
+      one line still runs the whole regression suite.
+    exam_traps:
+      - "Blocking releases on a hard case that has never passed reliably"
+      - "Counting a case whose answer stands in the prompt"
+      - "Running only the cases that a small change was meant to touch"
+    check_goal: >
+      Learner makes three decisions for a clinic and sees what next week's score can and can't
+      say. Don't name the right list before they choose.
+    asset_ids:
+      - ccdvp_release_rule_case_lists_walk
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals"
+      - "anthropic-research/demystifying-evals-for-ai-agents#maintain-and-use-the-eval-long-term"
+    learner:
+      title: "Keep two lists of cases"
+      explain: |
+        In Foundations, you collected cases with agreed answers and ran them all again before a release. For a live app, one list isn't enough, because you ask two questions:
+
+        - **Did we break something?** For this, you need cases that must go on passing after each change: the **regression suite**.
+        - **Are we getting better?** For this, you need jobs that are still hard for your app. Anthropic calls them *capability evals*. We say **capability list**.
+
+        Also keep some *held-out* cases, which nobody works with while changing the prompt.
+
+        If a case is in the wrong place, next week's score tells you something false. A clinic's agent books appointments, and its team has three decisions to make.
+      try_it: "Make the three decisions below. Each time, pick one and click **Choose**. Then read what next week's score can tell you."
+      opener: "For each decision, ask one question: if next week's score goes down, what would the clinic know?"
+      starters:
+        - "How many cases does each list need?"
+        - "Where do I find good hard cases?"
+        - "Who should add new cases?"
+
+  - beat_id: beat_2_isolate_and_forbid
+    title: "Test runs of an agent that changes real data"
+    target_concept: >
+      Each test run starts from the same clean state (isolated), so that leftovers of an earlier
+      run can't decide its result. A behavioral check looks at the end state and can also say what
+      must never happen: a forbidden tool was not called. It doesn't demand one saved order of tool
+      calls, because good runs differ.
+    exam_traps:
+      - "Sharing one set of test data between cases that change it"
+      - "Checking only the end state when an action on the way is forbidden"
+      - "Demanding the same tool calls and the same words as in a saved run"
+    check_goal: >
+      Learner finds the two changes that repair a suite that fails only in CI and misses a forbidden
+      email. Don't name the calendar's starting state or the email tool as the fix before they answer.
+    asset_ids:
+      - ccdvp_release_rule_isolation_check
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "claude-code/plugin-evals#grader-types"
+    learner:
+      title: "Test an agent that changes real data"
+      explain: |
+        An agent doesn't only write. Its tools change data, such as a calendar. This makes its tests harder in two ways:
+
+        - **What is left over.** One test run books a visit at ten. The next one finds that hour taken.
+        - **What happens on the way.** A **behavioral check** looks at what the agent did, not at what it said. In Foundations, it showed if the job was really done. But an agent can finish a job and still do something forbidden on the way.
+
+        The clinic's agent also moves appointments. Its tests looked fine on a developer's laptop. Then they moved into the CI pipeline.
+      try_it: "Read the two problems. Ask of each change: which problem does it solve, and does it cause a new one? Pick two, and click **Check answer**."
+      opener: "The clinic has two different problems. What would you look at first for each of them?"
+      starters:
+        - "What can one test run leave behind?"
+        - "How do I see which tools an agent called?"
+        - "Can test runs go in parallel?"
+
+  - beat_id: beat_3_pipeline_gate
+    title: "Evaluation gates and release criteria"
+    target_concept: >
+      An evaluation gate runs the cases and can stop a release. Its release criteria are written
+      before the results: compare each group of cases with the live version, run each case several
+      times, and treat a missing result as a stop. Proven regression checks block. A new, noisy
+      check only warns. A new prompt needs the full suite, a new model also cost and waiting time,
+      a new tool also checks of what it changed.
+    exam_traps:
+      - "One average over all cases, which hides a small group that got worse"
+      - "One run per case, where luck can decide"
+      - "Reading the score of a crashed job as a good score"
+      - "Letting a check block releases before anyone can trust it"
+      - "Choosing the threshold after seeing the scores"
+    check_goal: >
+      Learner finds the one rule that ends all five nights right. Don't name a setting that is
+      wrong before they have run it.
+    asset_ids:
+      - ccdvp_release_rule_gate_lab
+    pinned_source_refs:
+      - "anthropic-research/building-strong-safety-evaluations#preregister"
+      - "claude-code/plugin-evals#ended-on-an-api-error-and-scored-0-without-grading"
+    learner:
+      title: "Let the pipeline say yes or no"
+      explain: |
+        An **evaluation gate** is a step in your pipeline that runs cases and can stop a release. A few quick cases can run on each commit, and all of them before a release.
+
+        The gate follows a rule: the **release criteria**. Write them before you see any score. Afterwards, it's easy to find a reason why 92% is enough.
+
+        The clinic's gate runs 180 everyday cases and 20 emergency calls from real patients. Some fail even on the live version: it gets 162 and 20 right, 91%. One check is new: are the answers easy to read? It's **noisy**: sometimes it fails although nothing is wrong.
+
+        Five new versions come in, one each night. While everybody sleeps, your rule decides.
+      try_it: "Pick your guess and click **Run**. Read how each night ends. Then change one setting at a time, until all five nights end right."
+      opener: "Read what comes in on each of the five nights. Which versions would you let go live, and why?"
+      starters:
+        - "How many cases does a gate need?"
+        - "Who should write the release criteria?"
+        - "Can I change the rule later?"
+
+  - beat_id: beat_4_score_stopped_helping
+    title: "Contamination, saturation and coverage gaps"
+    target_concept: >
+      A high score can stop helping in three ways. Contamination: the right answers leaked, so take
+      those cases out and measure with held-out ones. Saturation: a weak and a good version get the
+      same score, so add harder cases and keep the old ones, which still find what breaks. Coverage
+      gap: users do something that no case tests, so make cases from the complaints. Repair leaked
+      answers first, because they make the score itself untrue.
+    exam_traps:
+      - "Trusting a high score without asking where the cases came from"
+      - "Throwing away an easy suite that still finds what breaks"
+      - "Blaming the CI service for a score that no longer helps"
+    check_goal: >
+      Learner finds which fault comes first and matches each fault to its repair. Don't name the
+      deciding sentence, or the fact to switch, before they try.
+    asset_ids:
+      - ccdvp_release_rule_decay_lab
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals"
+      - "anthropic-research/demystifying-evals-for-ai-agents#maintain-and-use-the-eval-long-term"
+    learner:
+      title: "Find out why the score stopped helping"
+      explain: |
+        Your gate is green, week after week. That can be good news. But cases can also wear out, in three ways:
+
+        - **Contamination**: the right answers leaked, onto the public web or into your own prompt. Or you changed the prompt until it fit exactly these cases.
+        - **Saturation**: the cases are so easy that a weak version and a good one get the same score.
+        - **Coverage gap**: users do something that no case tests.
+
+        In all three, the score can look great. So look behind the number before you repair anything, because each fault needs its own repair.
+
+        The team of a gift shop has a score like this: 99%. What is it worth?
+      try_it: "Click the sentence that decides. Then switch one fact at a time, and watch which repair becomes the best one."
+      opener: "A score of 99% can mean very different things. What would you want to know about the cases behind it?"
+      starters:
+        - "How do answers leak into a test?"
+        - "How often should I look at my cases?"
+        - "Can Claude help me find a gap?"
+
+checked_facts:
+  - id: two_lists_two_questions
+    wrong_belief: "All test cases belong in one list that must pass before each release, and a score of 100% shows that the app keeps getting better."
+    fact: "A regression eval asks if the agent still handles what it handled before and should pass almost every time, while a capability eval starts with a low pass rate and can move to the regression suite once its pass rate is high, and an eval at 100% still tracks regressions but gives no signal for improvement."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#capability-vs-regression-evals"
+      - "anthropic-research/demystifying-evals-for-ai-agents#maintain-and-use-the-eval-long-term"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_1_two_case_lists
+      - beat_4_score_stopped_helping
+  - id: clean_start_and_forbidden_tools
+    wrong_belief: "Test runs can share their data, and a run with the right result has done nothing wrong on the way."
+    fact: "Each test run should start from a clean environment, because leftovers can cause linked failures or make a score too high, and it is often better to grade what the agent produced than to demand one order of tool calls, while a separate check can assert that a tool was never called."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "claude-code/plugin-evals#grader-types"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_2_isolate_and_forbid
+  - id: rule_before_results
+    wrong_belief: "You can look at the scores first and then decide what is good enough, and a run that ended on an error can be left out without a word."
+    fact: "Anthropic's advice for safety evaluations is to write down the metrics, the groups that you compare and the threshold before you see the results and to run each case several times, and Claude Code's plugin eval command gives a run that ends on an API error a score of 0 and exits non-zero whatever the threshold is."
+    sources:
+      - "anthropic-research/building-strong-safety-evaluations#preregister"
+      - "claude-code/plugin-evals#ended-on-an-api-error-and-scored-0-without-grading"
+    official_url: "https://www.anthropic.com/research/building-strong-safety-evaluations"
+    steps:
+      - beat_3_pipeline_gate

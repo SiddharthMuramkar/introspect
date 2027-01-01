@@ -6,14 +6,14 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
   # Position 1: ccdvp-write-the-release-rule
-  #write-the-release-rule# - lessons/ccdvp-evaluation/ccdvp-write-the-release-rule.yaml
+  - lessons/ccdvp-evaluation/ccdvp-write-the-release-rule.yaml
   # Position 4: ccdvp-measure-live-quality
   #measure-live-quality# - lessons/ccdvp-evaluation/ccdvp-measure-live-quality.yaml
   # END Topic 2: ccdvp-evaluation
@@ -45,23 +45,23 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
   # ccdvp-write-the-release-rule
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_case_lists_walk.yaml
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_isolation_check.yaml
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_gate_lab.yaml
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_decay_lab.yaml
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_1.yaml
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_2.yaml
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_3.yaml
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_1_twin.yaml
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_2_twin.yaml
-  #write-the-release-rule# - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_3_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_case_lists_walk.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_isolation_check.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_gate_lab.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_decay_lab.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_1.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_2.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_3.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_1_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_2_twin.yaml
+  - assets/ccdvp-evaluation/ccdvp_release_rule_quiz_3_twin.yaml
   # ccdvp-measure-live-quality
   #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_method_check.yaml
   #measure-live-quality# - assets/ccdvp-evaluation/ccdvp_live_quality_sample_walk.yaml

@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -16,41 +16,41 @@ entries: []
   #measure-live-quality#   step_number: 3
   #measure-live-quality#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #write-the-release-rule# - id: ccdvp-word-behavioral-check
-  #write-the-release-rule#   word: "behavioral check"
-  #write-the-release-rule#   plain_sentence: "A check of what the agent did, not of what it said."
-  #write-the-release-rule#   lesson_id: ccdvp-write-the-release-rule
-  #write-the-release-rule#   lesson_title: "Write the rule before you see the scores"
-  #write-the-release-rule#   beat_id: beat_2_isolate_and_forbid
-  #write-the-release-rule#   step_number: 2
-  #write-the-release-rule#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvp-word-behavioral-check
+    word: "behavioral check"
+    plain_sentence: "A check of what the agent did, not of what it said."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_2_isolate_and_forbid
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #write-the-release-rule# - id: ccdvp-word-contamination
-  #write-the-release-rule#   word: "contamination"
-  #write-the-release-rule#   plain_sentence: "The right answers leaked into the prompt or the tuning."
-  #write-the-release-rule#   lesson_id: ccdvp-write-the-release-rule
-  #write-the-release-rule#   lesson_title: "Write the rule before you see the scores"
-  #write-the-release-rule#   beat_id: beat_4_score_stopped_helping
-  #write-the-release-rule#   step_number: 4
-  #write-the-release-rule#   doc_url: https://www.anthropic.com/research/eval-awareness-browsecomp
+  - id: ccdvp-word-contamination
+    word: "contamination"
+    plain_sentence: "The right answers leaked into the prompt or the tuning."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_4_score_stopped_helping
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/eval-awareness-browsecomp
 
-  #write-the-release-rule# - id: ccdvp-word-coverage-gap
-  #write-the-release-rule#   word: "coverage gap"
-  #write-the-release-rule#   plain_sentence: "Something users do that no case tests."
-  #write-the-release-rule#   lesson_id: ccdvp-write-the-release-rule
-  #write-the-release-rule#   lesson_title: "Write the rule before you see the scores"
-  #write-the-release-rule#   beat_id: beat_4_score_stopped_helping
-  #write-the-release-rule#   step_number: 4
-  #write-the-release-rule#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvp-word-coverage-gap
+    word: "coverage gap"
+    plain_sentence: "Something users do that no case tests."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_4_score_stopped_helping
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #write-the-release-rule# - id: ccdvp-word-evaluation-gate
-  #write-the-release-rule#   word: "evaluation gate"
-  #write-the-release-rule#   plain_sentence: "A step in the pipeline that can stop a release."
-  #write-the-release-rule#   lesson_id: ccdvp-write-the-release-rule
-  #write-the-release-rule#   lesson_title: "Write the rule before you see the scores"
-  #write-the-release-rule#   beat_id: beat_3_pipeline_gate
-  #write-the-release-rule#   step_number: 3
-  #write-the-release-rule#   doc_url: https://code.claude.com/docs/en/plugin-evals
+  - id: ccdvp-word-evaluation-gate
+    word: "evaluation gate"
+    plain_sentence: "A step in the pipeline that can stop a release."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_3_pipeline_gate
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/plugin-evals
 
   #measure-live-quality# - id: ccdvp-word-feedback-loop
   #measure-live-quality#   word: "feedback loop"
@@ -79,32 +79,32 @@ entries: []
   #measure-live-quality#   step_number: 1
   #measure-live-quality#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
 
-  #write-the-release-rule# - id: ccdvp-word-regression-suite
-  #write-the-release-rule#   word: "regression suite"
-  #write-the-release-rule#   plain_sentence: "Cases that must go on passing after each change."
-  #write-the-release-rule#   lesson_id: ccdvp-write-the-release-rule
-  #write-the-release-rule#   lesson_title: "Write the rule before you see the scores"
-  #write-the-release-rule#   beat_id: beat_1_two_case_lists
-  #write-the-release-rule#   step_number: 1
-  #write-the-release-rule#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvp-word-regression-suite
+    word: "regression suite"
+    plain_sentence: "Cases that must go on passing after each change."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_1_two_case_lists
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #write-the-release-rule# - id: ccdvp-word-release-criteria
-  #write-the-release-rule#   word: "release criteria"
-  #write-the-release-rule#   plain_sentence: "The rule for a release, written before the results."
-  #write-the-release-rule#   lesson_id: ccdvp-write-the-release-rule
-  #write-the-release-rule#   lesson_title: "Write the rule before you see the scores"
-  #write-the-release-rule#   beat_id: beat_3_pipeline_gate
-  #write-the-release-rule#   step_number: 3
-  #write-the-release-rule#   doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+  - id: ccdvp-word-release-criteria
+    word: "release criteria"
+    plain_sentence: "The rule for a release, written before the results."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_3_pipeline_gate
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
 
-  #write-the-release-rule# - id: ccdvp-word-saturation
-  #write-the-release-rule#   word: "saturation"
-  #write-the-release-rule#   plain_sentence: "The cases are too easy to tell two versions apart."
-  #write-the-release-rule#   lesson_id: ccdvp-write-the-release-rule
-  #write-the-release-rule#   lesson_title: "Write the rule before you see the scores"
-  #write-the-release-rule#   beat_id: beat_4_score_stopped_helping
-  #write-the-release-rule#   step_number: 4
-  #write-the-release-rule#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccdvp-word-saturation
+    word: "saturation"
+    plain_sentence: "The cases are too easy to tell two versions apart."
+    lesson_id: ccdvp-write-the-release-rule
+    lesson_title: "Write the rule before you see the scores"
+    beat_id: beat_4_score_stopped_helping
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
