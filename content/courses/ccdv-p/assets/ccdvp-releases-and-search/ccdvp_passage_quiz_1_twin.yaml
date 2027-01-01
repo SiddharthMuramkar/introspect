@@ -35,7 +35,7 @@ server_only:
     - opt_m7r3k9w5
   per_option_rationales:
     opt_m7r3k9w5: >-
-      Last night's index says nearly always the same as the articles, and one search was enough in all
+      Last night's index nearly always says the same as the articles, and one search was enough in all
       500 tests. That's the fastest way, and there is nothing more to build.
     opt_b4x8h2n6: >-
       This helps when one article points to another. In 500 tests, no clue was missing, so the team
