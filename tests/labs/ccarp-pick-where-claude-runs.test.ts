@@ -260,12 +260,11 @@ describe('ccarp-pick-where-claude-runs: the Lesson and its recall twins', () => 
     }
   });
 
-  it.each(lesson.quiz_asset_ids)('%s: the twin makes a wrong option of the quiz right', (id) => {
+  it.each(lesson.quiz_asset_ids)('%s: another fact decides the twin, so the answer of the quiz is not right there', (id) => {
     const twin = check(`${id}_twin`);
     expect(twin.twin_of_asset_id).toBe(id);
     expect(rightLabel(twin.asset_id)).not.toBe(rightLabel(id));
-    expect(check(id).options.map((o) => o.label).sort()).toEqual(
-      twin.options.map((o) => o.label).sort()
-    );
+    expect(twin.prompt_markdown).not.toBe(check(id).prompt_markdown);
+    expect(new Set(twin.options.map((o) => o.label)).size).toBe(4);
   });
 });
