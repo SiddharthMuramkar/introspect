@@ -25,6 +25,122 @@ entries: []
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
+  #move-to-a-new-model# - id: ccarp-word-behavioral-drift
+  #move-to-a-new-model#   word: "behavioral drift"
+  #move-to-a-new-model#   plain_sentence: "The same prompt gets different answers after a change of model."
+  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
+  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
+  #move-to-a-new-model#   beat_id: beat_2_compare_by_group
+  #move-to-a-new-model#   step_number: 2
+  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+
+  #make-slow-answers-faster# - id: ccarp-word-binding-constraint
+  #make-slow-answers-faster#   word: "binding constraint"
+  #make-slow-answers-faster#   plain_sentence: "The limit that isn't met, so it decides what you choose or fix."
+  #make-slow-answers-faster#   lesson_id: ccarp-make-slow-answers-faster
+  #make-slow-answers-faster#   lesson_title: "Make slow answers faster, not worse"
+  #make-slow-answers-faster#   beat_id: beat_1_split_the_wait
+  #make-slow-answers-faster#   step_number: 1
+  #make-slow-answers-faster#   doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization
+
+  #move-to-a-new-model# - id: ccarp-word-deprecated
+  #move-to-a-new-model#   word: "deprecated"
+  #move-to-a-new-model#   plain_sentence: "Still running, but with an end in sight."
+  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
+  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
+  #move-to-a-new-model#   beat_id: beat_1_read_model_dates
+  #move-to-a-new-model#   step_number: 1
+  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+  #find-the-real-cause# - id: ccarp-word-hallucination
+  #find-the-real-cause#   word: "hallucination"
+  #find-the-real-cause#   plain_sentence: "The answer says something that no source supports."
+  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
+  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
+  #find-the-real-cause#   beat_id: beat_2_first_wrong_step
+  #find-the-real-cause#   step_number: 2
+  #find-the-real-cause#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+
+  #find-the-real-cause# - id: ccarp-word-model-mismatch
+  #find-the-real-cause#   word: "model mismatch"
+  #find-the-real-cause#   plain_sentence: "The task is too hard for the model or the effort in use."
+  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
+  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
+  #find-the-real-cause#   beat_id: beat_3_prove_model_mismatch
+  #find-the-real-cause#   step_number: 3
+  #find-the-real-cause#   doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+
+  #move-to-a-new-model# - id: ccarp-word-pin
+  #move-to-a-new-model#   word: "pin"
+  #move-to-a-new-model#   plain_sentence: "Name the exact model version, so that the model doesn't change by itself."
+  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
+  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
+  #move-to-a-new-model#   beat_id: beat_1_read_model_dates
+  #move-to-a-new-model#   step_number: 1
+  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+
+  #make-slow-answers-faster# - id: ccarp-word-quality-floor
+  #make-slow-answers-faster#   word: "quality floor"
+  #make-slow-answers-faster#   plain_sentence: "The lowest score that you accept."
+  #make-slow-answers-faster#   lesson_id: ccarp-make-slow-answers-faster
+  #make-slow-answers-faster#   lesson_title: "Make slow answers faster, not worse"
+  #make-slow-answers-faster#   beat_id: beat_2_limit_and_quality
+  #make-slow-answers-faster#   step_number: 2
+  #make-slow-answers-faster#   doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization
+
+  #move-to-a-new-model# - id: ccarp-word-re-baseline
+  #move-to-a-new-model#   word: "re-baseline"
+  #move-to-a-new-model#   plain_sentence: "Measure again and use the new numbers for comparison."
+  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
+  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
+  #move-to-a-new-model#   beat_id: beat_3_repair_each_failure
+  #move-to-a-new-model#   step_number: 3
+  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide
+
+  #move-to-a-new-model# - id: ccarp-word-retired
+  #move-to-a-new-model#   word: "retired"
+  #move-to-a-new-model#   plain_sentence: "Switched off: each request fails."
+  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
+  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
+  #move-to-a-new-model#   beat_id: beat_1_read_model_dates
+  #move-to-a-new-model#   step_number: 1
+  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+  #make-slow-answers-faster# - id: ccarp-word-retrieval-depth
+  #make-slow-answers-faster#   word: "retrieval depth"
+  #make-slow-answers-faster#   plain_sentence: "How many passages the search hands over."
+  #make-slow-answers-faster#   lesson_id: ccarp-make-slow-answers-faster
+  #make-slow-answers-faster#   lesson_title: "Make slow answers faster, not worse"
+  #make-slow-answers-faster#   beat_id: beat_3_did_the_page_arrive
+  #make-slow-answers-faster#   step_number: 3
+  #make-slow-answers-faster#   doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  #find-the-real-cause# - id: ccarp-word-retrieval-failure
+  #find-the-real-cause#   word: "retrieval failure"
+  #find-the-real-cause#   plain_sentence: "The text with the answer never reached Claude."
+  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
+  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
+  #find-the-real-cause#   beat_id: beat_2_first_wrong_step
+  #find-the-real-cause#   step_number: 2
+  #find-the-real-cause#   doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  #find-the-real-cause# - id: ccarp-word-root-cause
+  #find-the-real-cause#   word: "root cause"
+  #find-the-real-cause#   plain_sentence: "The first thing that went wrong, from which the rest follows."
+  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
+  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
+  #find-the-real-cause#   beat_id: beat_1_read_from_the_top
+  #find-the-real-cause#   step_number: 1
+  #find-the-real-cause#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+
+  #make-slow-answers-faster# - id: ccarp-word-time-to-first-token
+  #make-slow-answers-faster#   word: "time to first token"
+  #make-slow-answers-faster#   plain_sentence: "How long it takes until the first words appear."
+  #make-slow-answers-faster#   lesson_id: ccarp-make-slow-answers-faster
+  #make-slow-answers-faster#   lesson_title: "Make slow answers faster, not worse"
+  #make-slow-answers-faster#   beat_id: beat_1_split_the_wait
+  #make-slow-answers-faster#   step_number: 1
+  #make-slow-answers-faster#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)

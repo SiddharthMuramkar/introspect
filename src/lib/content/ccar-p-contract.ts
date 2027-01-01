@@ -552,7 +552,195 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 8: ccarp-fix-a-live-app (#268)
   {
     topicId: 'ccarp-fix-a-live-app',
-    docs: [],
+    docs: [
+      {
+        docSlug: 'anthropic-research/building-effective-agents',
+        taskStatements: ['ccarp-relieving-the-binding-performance-constraint'],
+      },
+      {
+        docSlug: 'platform/cookbook-latency-optimization',
+        taskStatements: [
+          'ccarp-relieving-the-binding-performance-constraint',
+          'ccarp-cost-and-latency-optimization',
+        ],
+        page: {
+          docTitle: 'Claude Cookbook — Latency Optimization on the Claude API',
+          sourceUrl:
+            'https://platform.claude.com/cookbook/latency-optimization-latency-optimization',
+          canonicalUrl:
+            'https://platform.claude.com/cookbook/latency-optimization-latency-optimization',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/reduce-latency',
+        taskStatements: [
+          'ccarp-relieving-the-binding-performance-constraint',
+          'ccarp-cost-and-latency-optimization',
+        ],
+      },
+      {
+        docSlug: 'platform/optimizing-for-cost-and-intelligence',
+        taskStatements: [
+          'ccarp-relieving-the-binding-performance-constraint',
+          'ccarp-root-cause-isolation-from-logs-and-traces',
+          'ccarp-cost-and-latency-optimization',
+          'ccarp-model-version-migration',
+        ],
+      },
+      {
+        docSlug: 'platform/choosing-a-model',
+        taskStatements: [
+          'ccarp-relieving-the-binding-performance-constraint',
+          'ccarp-root-cause-isolation-from-logs-and-traces',
+          'ccarp-cost-and-latency-optimization',
+        ],
+      },
+      {
+        docSlug: 'platform/effort',
+        taskStatements: [
+          'ccarp-relieving-the-binding-performance-constraint',
+          'ccarp-root-cause-isolation-from-logs-and-traces',
+          'ccarp-cost-and-latency-optimization',
+        ],
+      },
+      {
+        docSlug: 'platform/prompt-caching-overview',
+        taskStatements: [
+          'ccarp-relieving-the-binding-performance-constraint',
+          'ccarp-cost-and-latency-optimization',
+        ],
+      },
+      {
+        docSlug: 'platform/parallel-tool-use',
+        taskStatements: [
+          'ccarp-relieving-the-binding-performance-constraint',
+          'ccarp-cost-and-latency-optimization',
+        ],
+      },
+      {
+        docSlug: 'platform/usage-cost-analytics-api',
+        taskStatements: ['ccarp-cost-and-latency-optimization'],
+      },
+      {
+        docSlug: 'anthropic-research/contextual-retrieval',
+        taskStatements: [
+          'ccarp-relieving-the-binding-performance-constraint',
+          'ccarp-root-cause-isolation-from-logs-and-traces',
+        ],
+      },
+      {
+        docSlug: 'platform/cookbook-retrieval-augmented-generation-guide',
+        taskStatements: [
+          'ccarp-relieving-the-binding-performance-constraint',
+          'ccarp-root-cause-isolation-from-logs-and-traces',
+        ],
+        page: {
+          docTitle: 'Claude Cookbook — Retrieval Augmented Generation',
+          sourceUrl:
+            'https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide',
+          canonicalUrl:
+            'https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/opentelemetry',
+        taskStatements: [
+          'ccarp-root-cause-isolation-from-logs-and-traces',
+          'ccarp-cost-and-latency-optimization',
+        ],
+        page: {
+          docTitle: 'Claude API — OpenTelemetry Tracing',
+          sourceUrl: 'https://platform.claude.com/docs/en/manage-claude/opentelemetry.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/manage-claude/opentelemetry',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'agent-sdk/observability',
+        taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
+      },
+      {
+        docSlug: 'platform/troubleshooting-tool-use',
+        taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
+      },
+      {
+        docSlug: 'platform/handle-tool-calls',
+        taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
+      },
+      {
+        docSlug: 'platform/reduce-hallucinations',
+        taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
+      },
+      {
+        docSlug: 'anthropic-research/writing-tools-for-agents',
+        taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
+      },
+      {
+        docSlug: 'platform/claude-prompting-best-practices',
+        taskStatements: [
+          'ccarp-root-cause-isolation-from-logs-and-traces',
+          'ccarp-model-version-migration',
+        ],
+      },
+      {
+        docSlug: 'anthropic-research/demystifying-evals-for-ai-agents',
+        taskStatements: [
+          'ccarp-root-cause-isolation-from-logs-and-traces',
+          'ccarp-model-version-migration',
+        ],
+      },
+      { docSlug: 'platform/model-deprecations', taskStatements: ['ccarp-model-version-migration'] },
+      {
+        docSlug: 'platform/model-ids-and-versions',
+        taskStatements: ['ccarp-model-version-migration'],
+      },
+      {
+        docSlug: 'platform/prompting-claude-opus-5-6',
+        taskStatements: ['ccarp-model-version-migration'],
+        page: {
+          docTitle: 'Claude API — Prompting Claude Opus 5.6',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/opus-5-6-migration-guide',
+        taskStatements: ['ccarp-model-version-migration'],
+        page: {
+          docTitle: 'Claude API — Claude Opus 5.6 Migration Guide',
+          sourceUrl: 'https://platform.claude.com/docs/en/models/opus-5-6/migration-guide.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/models/opus-5-6/migration-guide',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'platform/haiku-5-5-migration-guide',
+        taskStatements: ['ccarp-model-version-migration'],
+        page: {
+          docTitle: 'Claude API — Claude Haiku 5.5 Migration Guide',
+          sourceUrl: 'https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccarp_q08_before_model_migration',
@@ -560,6 +748,68 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         category: 'ccarp_fix_a_live_app',
         expectedDocSlugs: ['exam-guide/ccar-p-v1.1'],
         expectedTerm: 'Model Version Migration',
+        taskStatements: ['ccarp-model-version-migration'],
+      },
+      {
+        id: 'ccarp_q08_measure_latency',
+        query: 'How do I measure the time to first token and the output tokens per second?',
+        category: 'ccarp_fix_a_live_app',
+        expectedDocSlugs: ['platform/cookbook-latency-optimization', 'platform/reduce-latency'],
+        expectedSectionKeys: [
+          'platform/cookbook-latency-optimization#measuring-latency',
+          'platform/reduce-latency#how-to-measure-latency',
+        ],
+        expectedTerm: 'first token',
+        taskStatements: [
+          'ccarp-cost-and-latency-optimization',
+          'ccarp-relieving-the-binding-performance-constraint',
+        ],
+      },
+      {
+        id: 'ccarp_q08_trace_content',
+        query: 'Which content mode puts model prompts and responses into the exported trace?',
+        category: 'ccarp_fix_a_live_app',
+        expectedDocSlugs: ['platform/opentelemetry'],
+        expectedSectionKeys: ['platform/opentelemetry#content-modes'],
+        expectedTerm: 'Full content',
+        taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
+      },
+      {
+        id: 'ccarp_q08_search_and_answer_apart',
+        query: 'Should I evaluate the retrieval system and the end to end system separately?',
+        category: 'ccarp_fix_a_live_app',
+        expectedDocSlugs: ['platform/cookbook-retrieval-augmented-generation-guide'],
+        expectedSectionKeys: [
+          'platform/cookbook-retrieval-augmented-generation-guide#eval-setup',
+        ],
+        expectedTerm: 'end to end',
+        taskStatements: ['ccarp-root-cause-isolation-from-logs-and-traces'],
+      },
+      {
+        id: 'ccarp_q08_forced_tool_use',
+        query: 'Why does forced tool use return a 400 error on Claude Opus 5.6?',
+        category: 'ccarp_fix_a_live_app',
+        expectedDocSlugs: ['platform/opus-5-6-migration-guide'],
+        expectedSectionKeys: [
+          'platform/opus-5-6-migration-guide#forced-tool-use-is-not-supported',
+        ],
+        expectedTerm: 'tool_choice',
+        taskStatements: ['ccarp-model-version-migration'],
+      },
+      {
+        id: 'ccarp_q08_recount_tokens',
+        query: 'Why does the same text have more tokens on Claude Haiku 5.5 than on Claude Haiku 4.5?',
+        category: 'ccarp_fix_a_live_app',
+        expectedDocSlugs: ['platform/haiku-5-5-migration-guide'],
+        expectedSectionKeys: ['platform/haiku-5-5-migration-guide#recount-tokens'],
+        expectedTerm: 'tokenizer',
+        taskStatements: ['ccarp-model-version-migration'],
+      },
+      {
+        id: 'ccarp_q08_keep_prompts',
+        query: 'Should I keep the prompts I run on Claude Opus 5.5 when I move to Claude Opus 5.6?',
+        category: 'ccarp_fix_a_live_app',
+        expectedDocSlugs: ['platform/prompting-claude-opus-5-6'],
         taskStatements: ['ccarp-model-version-migration'],
       },
     ],

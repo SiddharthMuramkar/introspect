@@ -334,7 +334,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccarp-whole-design`: *(none yet)*
 
-- `ccarp-fix-a-live-app`: *(none yet)*
+- `ccarp-fix-a-live-app`: `anthropic-research/building-effective-agents`, `platform/cookbook-latency-optimization`, `platform/reduce-latency`, `platform/optimizing-for-cost-and-intelligence`, `platform/choosing-a-model`, `platform/effort`, `platform/prompt-caching-overview`, `platform/parallel-tool-use`, `platform/usage-cost-analytics-api`, `anthropic-research/contextual-retrieval`, `platform/cookbook-retrieval-augmented-generation-guide`, `platform/opentelemetry`, `agent-sdk/observability`, `platform/troubleshooting-tool-use`, `platform/handle-tool-calls`, `platform/reduce-hallucinations`, `anthropic-research/writing-tools-for-agents`, `platform/claude-prompting-best-practices`, `anthropic-research/demystifying-evals-for-ai-agents`, `platform/model-deprecations`, `platform/model-ids-and-versions`, `platform/prompting-claude-opus-5-6`, `platform/opus-5-6-migration-guide`, `platform/haiku-5-5-migration-guide`
 
 - `ccarp-rules-and-risks`: *(none yet)*
 

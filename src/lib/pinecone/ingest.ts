@@ -194,11 +194,14 @@ const articleMarkdown = new NodeHtmlMarkdown(
   { ignore: ['aside', 'footer', 'nav', 'svg'] },
   {
     'h1,h2,h3,h4': ({ node }) => {
-      const id = node.getAttribute('id');
+      // The Claude Cookbook keeps the ID and the text of a heading in a `div` inside the heading.
+      const wrapper = node.querySelector('div[id]');
+      const id = node.getAttribute('id') ?? wrapper?.getAttribute('id');
       return {
         prefix: `${'#'.repeat(Number(node.tagName[1]))} `,
         postfix: id && /^[a-z][a-z0-9_-]*$/i.test(id) ? ` {#${id}}` : '',
         surroundingNewlines: 2,
+        ...(wrapper && { content: wrapper.textContent.replace(/\s+/g, ' ').trim() }),
       };
     },
   }

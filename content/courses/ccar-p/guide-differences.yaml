@@ -25,6 +25,65 @@ differences: []
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
+  #make-slow-answers-faster# - id: ccarp-diff-effort-first
+  #make-slow-answers-faster#   domain_id: ccarp-d3
+  #make-slow-answers-faster#   exam_objective: ccarp-relieving-the-binding-performance-constraint
+  #make-slow-answers-faster#   situation: "Fixing a speed or quality limit"
+  #make-slow-answers-faster#   exam_guide_says: "Change retrieval depth, model tier, caching or call pattern."
+  #make-slow-answers-faster#   today_says: "Try effort too: tuning it often works better than switching models."
+  #make-slow-answers-faster#   lesson_id: ccarp-make-slow-answers-faster
+  #make-slow-answers-faster#   lesson_title: "Make slow answers faster, not worse"
+  #make-slow-answers-faster#   beat_id: beat_2_limit_and_quality
+  #make-slow-answers-faster#   step_number: 2
+  #make-slow-answers-faster#   doc_title: "Choosing the right model"
+  #make-slow-answers-faster#   doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+  #make-slow-answers-faster#   doc_slug: platform/choosing-a-model
+  #make-slow-answers-faster#   checked_date: "2027-01-01"
+
+  #find-the-real-cause# - id: ccarp-diff-trace-content
+  #find-the-real-cause#   domain_id: ccarp-d4
+  #find-the-real-cause#   exam_objective: ccarp-root-cause-isolation-from-logs-and-traces
+  #find-the-real-cause#   situation: "Reading an exported trace"
+  #find-the-real-cause#   exam_guide_says: "Logs or traces show the root cause."
+  #find-the-real-cause#   today_says: "Exported traces leave out prompts and answers until you turn on full content."
+  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
+  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
+  #find-the-real-cause#   beat_id: beat_1_read_from_the_top
+  #find-the-real-cause#   step_number: 1
+  #find-the-real-cause#   doc_title: "OpenTelemetry tracing for the Claude API"
+  #find-the-real-cause#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+  #find-the-real-cause#   doc_slug: platform/opentelemetry
+  #find-the-real-cause#   checked_date: "2027-01-01"
+
+  #move-to-a-new-model# - id: ccarp-diff-model-id-pinned
+  #move-to-a-new-model#   domain_id: ccarp-d4
+  #move-to-a-new-model#   exam_objective: ccarp-model-version-migration
+  #move-to-a-new-model#   situation: "Pinning a model"
+  #move-to-a-new-model#   exam_guide_says: "Pinning is one response to a migration."
+  #move-to-a-new-model#   today_says: "Every model ID is pinned already. Only short aliases can move."
+  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
+  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
+  #move-to-a-new-model#   beat_id: beat_1_read_model_dates
+  #move-to-a-new-model#   step_number: 1
+  #move-to-a-new-model#   doc_title: "Model IDs and versioning"
+  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+  #move-to-a-new-model#   doc_slug: platform/model-ids-and-versions
+  #move-to-a-new-model#   checked_date: "2027-01-01"
+
+  #move-to-a-new-model# - id: ccarp-diff-change-the-request
+  #move-to-a-new-model#   domain_id: ccarp-d4
+  #move-to-a-new-model#   exam_objective: ccarp-model-version-migration
+  #move-to-a-new-model#   situation: "Repairing a failed migration test"
+  #move-to-a-new-model#   exam_guide_says: "Re-tune prompts, re-baseline or wait."
+  #move-to-a-new-model#   today_says: "A new model can refuse old settings with a 400 error. Then change the request."
+  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
+  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
+  #move-to-a-new-model#   beat_id: beat_3_repair_each_failure
+  #move-to-a-new-model#   step_number: 3
+  #move-to-a-new-model#   doc_title: "Claude Opus 5.6 migration guide"
+  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide
+  #move-to-a-new-model#   doc_slug: platform/opus-5-6-migration-guide
+  #move-to-a-new-model#   checked_date: "2027-01-01"
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)

@@ -30,6 +30,12 @@ lessons: []
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
+  # Position 1: ccarp-make-slow-answers-faster
+  #make-slow-answers-faster# - lessons/ccarp-fix-a-live-app/ccarp-make-slow-answers-faster.yaml
+  # Position 2: ccarp-find-the-real-cause
+  #find-the-real-cause# - lessons/ccarp-fix-a-live-app/ccarp-find-the-real-cause.yaml
+  # Position 3: ccarp-move-to-a-new-model
+  #move-to-a-new-model# - lessons/ccarp-fix-a-live-app/ccarp-move-to-a-new-model.yaml
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
@@ -65,6 +71,39 @@ widget_assets: []
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
+  # ccarp-make-slow-answers-faster
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_s1_wait_parts.yaml
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_s2_limit_lab.yaml
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_s3_page_arrived.yaml
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_s4_fix_lab.yaml
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_1.yaml
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_2.yaml
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_3.yaml
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_1_twin.yaml
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_2_twin.yaml
+  #make-slow-answers-faster# - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_3_twin.yaml
+  # ccarp-find-the-real-cause
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_s1_first_wrong_step.yaml
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_s2_match_the_fix.yaml
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_s3_mismatch_lab.yaml
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_s4_close_the_case.yaml
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_1.yaml
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_2.yaml
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_3.yaml
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_1_twin.yaml
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_2_twin.yaml
+  #find-the-real-cause# - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_3_twin.yaml
+  # ccarp-move-to-a-new-model
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_s1_model_dates.yaml
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_s2_by_group.yaml
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_s3_repair_lab.yaml
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_s4_stay_or_move_lab.yaml
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_1.yaml
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_2.yaml
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_3.yaml
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_1_twin.yaml
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_2_twin.yaml
+  #move-to-a-new-model# - assets/ccarp-fix-a-live-app/ccarp_move_quiz_3_twin.yaml
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
