@@ -1,0 +1,56 @@
+asset_id: ccdvf_effort_quiz_2
+lesson_id: ccdvf-effort-and-limits
+widget_kind: concept_check
+title: "Quiz 2: Museum texts that are too long"
+check_id: chk_ccdvf_effort_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_effort_levels
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-comparing-effort-levels"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what effort changes and what it barely changes. The texts are right, so the amount of
+  checking isn't the fault. Then ask what each option would do to a text that needs 300
+  words today.
+prompt_markdown: >-
+  A museum asks Claude for a short text about each painting. The facts are right, but the
+  texts have about 300 words, and the sign next to a painting has room for 60. A developer
+  lowers the effort from `high` to `low`. The texts still have about 300 words. What should
+  the developer do next?
+options:
+  - option_id: opt_g6w2z9kt
+    label: "Set `max_tokens` to 80, so that Claude has to finish each text within the space on the sign"
+  - option_id: opt_n3q8f5vx
+    label: "Raise the effort to `max`, so that Claude counts the words with care before it answers"
+  - option_id: opt_y7d4s1mb
+    label: "Say in the prompt that each text may have at most 60 words"
+  - option_id: opt_k8h5r3cj
+    label: "Set a small `budget_tokens`"
+server_only:
+  correct_option_ids:
+    - opt_y7d4s1mb
+  per_option_rationales:
+    opt_g6w2z9kt: "Claude doesn't plan its text around `max_tokens`. The limit cuts the text off, often in the middle of a sentence."
+    opt_n3q8f5vx: "Claude hasn't been told about the 60 words, so there is nothing to count. More effort brings more thinking, not a shorter text."
+    opt_y7d4s1mb: "Lower effort didn't make these texts shorter, and on some models it hardly ever does. So tell Claude the length you need."
+    opt_k8h5r3cj: "`budget_tokens` was about thinking, not the answer, and newer models refuse it with status 400."
+  explanation_summary: "Effort steers how much work Claude puts in, so it isn't the way to set a length. Ask for the length in the prompt. `max_tokens` only cuts the text off, so keep it as a safety limit."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-comparing-effort-levels"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard

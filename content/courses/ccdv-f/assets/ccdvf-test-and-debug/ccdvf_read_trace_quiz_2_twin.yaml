@@ -1,0 +1,49 @@
+asset_id: ccdvf_read_trace_quiz_2_twin
+lesson_id: ccdvf-read-a-trace
+widget_kind: concept_check
+title: "Twin 2: Court 2 on Friday"
+check_id: chk_ccdvf_read_trace_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_talk_without_action
+twin_of_asset_id: ccdvf_read_trace_quiz_2
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/troubleshooting-tool-use"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the tool is there and well described, but the system prompt asks only for
+  suggestions.
+prompt_markdown: >-
+  A member of a tennis club writes, "I need court 2 on Friday at 6." Claude answers, "You could book
+  court 2 for Friday at 6." The stop reason is `end_turn`, and there is no booking. The system prompt
+  says, "Suggest what the member could do next." The `tools` list holds `book_court`, and its
+  description says clearly when to call it. What should the club change?
+options:
+  - option_id: opt_y4k9b6tz
+    label: "The `tools` list: add another tool that can book a court"
+  - option_id: opt_e7g2r5nw
+    label: "The limit: raise `max_tokens`, so that the booking still fits into Claude's answer"
+  - option_id: opt_s1x8h3jq
+    label: "The model: remove the declined message and send the rest to another model"
+  - option_id: opt_a9v5p7df
+    label: "The system prompt: tell Claude to book the court when a member asks for one"
+server_only:
+  correct_option_ids:
+    - opt_a9v5p7df
+  per_option_rationales:
+    opt_y4k9b6tz: "The list already holds `book_court`, with a clear description. A second tool for the same job makes the choice harder."
+    opt_e7g2r5nw: "The stop reason is `end_turn`, so Claude wrote everything that it wanted to write."
+    opt_s1x8h3jq: "Nothing was declined. A safety refusal has the stop reason `refusal`."
+    opt_a9v5p7df: "The system prompt asks for a suggestion, and Claude gives one. When it asks for the booking, Claude has the tool to do it."
+  explanation_summary: >-
+    One fact decides: the tool is there, but the instruction asks only for a suggestion. So change the
+    words and ask for the action. If the tool were missing from the list, better words wouldn't help.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard

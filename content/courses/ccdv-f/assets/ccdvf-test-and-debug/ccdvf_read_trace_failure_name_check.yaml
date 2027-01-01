@@ -1,0 +1,59 @@
+asset_id: ccdvf_read_trace_failure_name_check
+lesson_id: ccdvf-read-a-trace
+widget_kind: concept_check
+title: "Quick check: A Delivery That Nobody Booked"
+check_id: chk_ccdvf_read_trace_failure_name_check
+check_kind: single_choice
+covers_beat_id: beat_1_name_the_failure
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-windows"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. The address was in turn 1, and the summary in turn 40 left it out, so Claude
+  can't book in turn 42: context loss. Under-acting is the tempting answer, because the manager
+  complains that Claude only asks. Before they answer, let the Learner say what Claude can still
+  read in turn 42. Don't point to the summary.
+prompt_markdown: >-
+  A garden shop's chat should book a delivery. It didn't, and the manager says, "Claude is lazy.
+  It asks questions instead of doing its job." You open the trace. Which failure caused this?
+code_language: text
+code_snippet: |
+  Turn 1   Customer:   Please send my chairs to 12 Mill Lane.
+  Turn 2   Claude:     Thank you. I'll use 12 Mill Lane.
+  ...
+  Turn 40  Your code:  replaces turns 1 to 39 with this summary:
+                       "The customer bought four garden chairs."
+  Turn 41  Customer:   Please book the delivery for Friday.
+  Turn 42  Claude:     Sure. Which address should I use?
+                       (no tool call)
+options:
+  - option_id: opt_k4v8t2mq
+    label: "Under-acting: Claude only talked about the booking and didn't make it"
+  - option_id: opt_w9c3h6zp
+    label: "Hallucination: Claude used an address that nobody gave it"
+  - option_id: opt_e5r7j1nx
+    label: "Context loss: Claude no longer has the address that the customer gave"
+  - option_id: opt_b2y6s8fd
+    label: "Inconsistent output: Claude gave two answers to the same question"
+server_only:
+  correct_option_ids:
+    - opt_e5r7j1nx
+  per_option_rationales:
+    opt_k4v8t2mq: "It looks like that, because Claude asks and books nothing. But Claude doesn't only talk about the job here. It asks for a fact that it needs and doesn't have. Look for what took the address away."
+    opt_w9c3h6zp: "A hallucination is an invented fact. Claude invented nothing here. It says openly that it has no address."
+    opt_e5r7j1nx: "The address was there in turn 1. Your code then replaced the old turns with a summary, and the summary doesn't hold the address. In turn 42, Claude can't know it anymore."
+    opt_b2y6s8fd: "The customer asked for the booking only once. To see this failure, compare several runs of the same request."
+  explanation_summary: >
+    A hallucination adds a fact, and context loss takes one away. Two more names are easy to mix up:
+    in a refusal, Claude won't do the job, but under-acting sounds willing and still does nothing.
+    Here, keep the address outside the summary, for example in a case facts block.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/context-windows"
+      scope_constraint: standard

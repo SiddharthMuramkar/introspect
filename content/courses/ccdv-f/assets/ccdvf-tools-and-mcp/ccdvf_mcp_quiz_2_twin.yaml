@@ -1,0 +1,51 @@
+asset_id: ccdvf_mcp_quiz_2_twin
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: concept_check
+title: "Twin 2: Seats that disappear"
+check_id: chk_ccdvf_mcp_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_host_the_server
+twin_of_asset_id: ccdvf_mcp_quiz_2
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/streamable-http"
+    scope_constraint: standard
+tutor_notes: >-
+  One copy only, so the load balancer isn't the cause. The release empties the memory. The way
+  out is the same: an ID and a store outside the program.
+prompt_markdown: >-
+  A cinema's server runs as one copy at a public address. The tool `hold_seats` keeps the seats
+  in memory, and `pay_seats` takes the payment. After each release, `pay_seats` can't find the
+  seats that were held before. What fixes this?
+options:
+  - option_id: opt_fgnp96xp
+    label: "Save the held seats in a database under an ID that `pay_seats` takes back"
+  - option_id: opt_p8arbtj9
+    label: "Run a second copy, so that one of them still has the seats in its memory"
+  - option_id: opt_mch9ehm6
+    label: "Ask the client to keep its connection open until the release is over"
+  - option_id: opt_y2m69m7d
+    label: "Tell Claude in the description of `pay_seats` to call it quickly after `hold_seats`"
+server_only:
+  correct_option_ids:
+    - opt_fgnp96xp
+  per_option_rationales:
+    opt_fgnp96xp: "The database survives the release, and the ID leads the next call to the right seats."
+    opt_p8arbtj9: "Each copy has its own memory. Now a call can also land on the copy that never saw the seats."
+    opt_mch9ehm6: "An open connection doesn't save the memory of a program that restarts."
+    opt_y2m69m7d: "This makes the gap shorter, but a release can still fall between the two calls."
+  explanation_summary: >-
+    The memory of a server is empty after a restart, even with a single copy. Keep the data in a
+    store outside the program, return an ID, and take the ID back as an input.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/streamable-http"
+      scope_constraint: standard

@@ -1,0 +1,49 @@
+asset_id: ccdvf_cache_quiz_3
+lesson_id: ccdvf-place-cache-marks
+widget_kind: concept_check
+title: "Quiz 3: A Bakery Orders with Claude"
+check_id: chk_ccdvf_cache_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_why_nothing_is_read
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the Learner look at both cache numbers. Zero saved tokens means that Claude never saved
+  anything, so there was nothing to lose or to miss.
+prompt_markdown: >-
+  A bakery takes orders on its website with Claude Opus 5.6. The system prompt has 300 tokens,
+  with a mark at its end. The request has no tools. A question comes in every few seconds. In
+  every reply, `cache_creation_input_tokens` and `cache_read_input_tokens` are both 0. There is no
+  error. What is the reason?
+options:
+  - option_id: opt_z5m8d3kv
+    label: "The question after the mark is new in each request"
+  - option_id: opt_f9q2t6wj
+    label: "The text before the mark is too short for this model"
+  - option_id: opt_c7x4n8rb
+    label: "The saved text is gone before the next question comes in"
+  - option_id: opt_j3h9p5gs
+    label: "A value in the system prompt changes in each request"
+server_only:
+  correct_option_ids:
+    - opt_f9q2t6wj
+  per_option_rationales:
+    opt_z5m8d3kv: "Text after the mark can change each time. It has no effect on what comes before the mark."
+    opt_f9q2t6wj: "Claude Opus 5.6 needs at least 512 tokens before the mark. With 300, Claude answers normally and saves nothing, without an error."
+    opt_c7x4n8rb: "Questions come in every few seconds, and saved text lasts five minutes. Also, `cache_creation_input_tokens` would show that something was saved."
+    opt_j3h9p5gs: "With a changing value in a long text, Claude would save it again each time, and `cache_creation_input_tokens` wouldn't be 0. These 300 tokens are too few to be saved at all, changed or not."
+  explanation_summary: >-
+    Both numbers are 0, so Claude never saved anything. Each model needs a minimum length before
+    the mark: 512 tokens on Claude Opus 5.6. The API doesn't send an error for shorter text, so
+    check `usage` after you set a mark.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#prompts-below-the-minimum"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#cache-limitations"
+      scope_constraint: standard

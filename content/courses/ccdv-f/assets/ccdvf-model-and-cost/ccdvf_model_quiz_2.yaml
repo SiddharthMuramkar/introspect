@@ -1,0 +1,58 @@
+asset_id: ccdvf_model_quiz_2
+lesson_id: ccdvf-choose-a-model
+widget_kind: concept_check
+title: "Quiz 2: The Newspaper's Crosswords"
+check_id: chk_ccdvf_model_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_cost_per_finished_job
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+tutor_notes: >
+  Sonnet: 1,500 tries at $0.02 are $30, and $30 / 750 is $0.04. Opus: 1,000 tries at $0.04 are $40,
+  and $40 / 800 is $0.05. The model that fails more often still wins here.
+prompt_markdown: >-
+  A newspaper has Claude write small crosswords. Code checks each one, and a puzzle that fails is
+  written again. The table shows one example week. An editor says: "Sonnet fails half of the time,
+  so Opus must be cheaper." Which model is cheaper per finished puzzle, and at what price?
+code_language: markdown
+code_snippet: |
+  | One week         | Sonnet | Opus  |
+  | ---------------- | ------ | ----- |
+  | Tries            | 1,500  | 1,000 |
+  | Price of one try | $0.02  | $0.04 |
+  | Finished puzzles | 750    | 800   |
+options:
+  - option_id: opt_f6s2k9vd
+    label: "Opus, at $0.05 a puzzle"
+  - option_id: opt_u3y8m5jw
+    label: "Sonnet, at $0.04 a puzzle"
+  - option_id: opt_p7c4b2zr
+    label: "Opus, at $0.04 a puzzle"
+  - option_id: opt_d9h6x3ng
+    label: "Sonnet, at $0.02 a puzzle"
+server_only:
+  correct_option_ids:
+    - opt_u3y8m5jw
+  per_option_rationales:
+    opt_f6s2k9vd: "The price is right: $40 ÷ 800 is $0.05. But Sonnet's puzzle costs $30 ÷ 750, which is $0.04. Its failed tries are cheap enough to lose."
+    opt_u3y8m5jw: "1,500 tries at $0.02 are $30, and $30 ÷ 750 is $0.04. With Opus, it is $40 ÷ 800, which is $0.05."
+    opt_p7c4b2zr: "$0.04 is the price of one Opus try. Opus needs 1,000 tries for 800 puzzles, so a finished one costs $0.05."
+    opt_d9h6x3ng: "Sonnet is right, but $0.02 is the price of one try. It takes two tries, on average, to finish a puzzle."
+  explanation_summary: >
+    Add up all tries, then divide by the finished jobs. Sonnet fails more often here, and it is
+    still cheaper per finished puzzle: $0.04 against $0.05. The number of failures alone doesn't
+    tell you which model wins.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/pricing"
+      scope_constraint: standard

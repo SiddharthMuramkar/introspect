@@ -1,0 +1,120 @@
+asset_id: ccdvf_reach_rule_lab
+lesson_id: ccdvf-what-reaches-claude
+widget_kind: what_if_lab
+title: "One rule, four places"
+task_statement_ids:
+  - ccdvf-application-boundary-and-surface-behavior
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/cloud-environments"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+tutor_notes: >
+  The learner looks for the places where a shop's rule must be saved so that it reaches Claude
+  everywhere. For each row, ask what Claude reads there, and who put it there. A cloud session has
+  a fresh clone of the repo and nothing from the home folder. The app's request holds what the
+  app's code sends, so a file in the same repo is not part of it. Rows say if the rule arrives, not
+  if Claude always follows it. Don't name the winning boxes before the learner has run some of
+  their own.
+lab:
+  form: guess_and_run
+  goal: "A shop must never promise a delivery date. Get this rule to Claude in all four places."
+  controls:
+    - type: ticks
+      id: rule_places
+      label: "Where you save the rule"
+      ticks:
+        - { id: repo_file, label: "`CLAUDE.md` in the shop's repo", start: false }
+        - { id: personal_file, label: "Your own `~/.claude/CLAUDE.md`, in your home folder", start: true }
+        - { id: app_system, label: "System prompt in the code of the shop's app", start: false }
+  guess:
+    label: "How many of the 4 places get the rule?"
+    options:
+      - { id: guess_all, label: "All 4" }
+      - { id: guess_some, label: "2 or 3" }
+      - { id: guess_few, label: "1 or none" }
+  rows:
+    - id: laptop
+      title: "Claude Code on your laptop"
+      outcomes:
+        - when: { repo_file: true, personal_file: false }
+          right: true
+          text: "Claude Code reads the file in the repo."
+        - when: { repo_file: false, personal_file: true }
+          right: true
+          text: "Claude Code reads the file in your home folder."
+        - when: { repo_file: true, personal_file: true }
+          right: true
+          text: "Claude Code reads both files. Today they say the same."
+        - when: { repo_file: false, personal_file: false }
+          right: false
+          text: "No `CLAUDE.md` here has the rule."
+    - id: cloud
+      title: "A cloud session that you start on your phone"
+      outcomes:
+        - when: { repo_file: true }
+          right: true
+          text: "The file is part of the repo, so the fresh clone has it."
+        - when: { repo_file: false, personal_file: true }
+          right: false
+          text: "It works on a fresh clone. Your home folder isn't part of it."
+        - when: { repo_file: false, personal_file: false }
+          right: false
+          text: "No file in the clone has the rule."
+    - id: colleague
+      title: "Claude Code on a colleague's laptop"
+      outcomes:
+        - when: { repo_file: true }
+          right: true
+          text: "Your colleague gets the file with `git pull`."
+        - when: { repo_file: false, personal_file: true }
+          right: false
+          text: "Your home folder is on your laptop, not on this one."
+        - when: { repo_file: false, personal_file: false }
+          right: false
+          text: "No `CLAUDE.md` here has the rule."
+    - id: api_app
+      title: "The shop's app, which calls the Messages API"
+      outcomes:
+        - when: { app_system: true }
+          right: true
+          text: "Your code sends the rule with each request."
+        - when: { app_system: false, repo_file: true }
+          right: false
+          text: "The app's code is in this repo, but the request doesn't contain the file."
+        - when: { app_system: false, repo_file: false }
+          right: false
+          text: "Your code doesn't send the rule, so Claude never sees it."
+  results:
+    - when: { repo_file: false, personal_file: false, app_system: false }
+      line: "None of the 4 places gets the rule."
+      why: "The rule isn't saved anywhere that Claude can see."
+    - when: { repo_file: false, personal_file: true, app_system: false }
+      line: "1 of 4 places gets the rule."
+      why: "Your own file works on one computer: yours. The other three places never see it."
+    - when: { repo_file: true, personal_file: false, app_system: false }
+      line: "3 of 4 places get the rule."
+      why: "Each Claude Code session in this repo has the rule. The app sends its own request, and the rule isn't in it."
+    - when: { repo_file: true, personal_file: true, app_system: false }
+      line: "3 of 4 places get the rule."
+      why: "Your own copy reaches no new place. The app sends its own request, and the rule isn't in it."
+    - when: { repo_file: false, personal_file: false, app_system: true }
+      line: "1 of 4 places gets the rule."
+      why: "The app sends the rule. Claude Code doesn't load your app's system prompt, so both laptops and the cloud session miss it."
+    - when: { repo_file: false, personal_file: true, app_system: true }
+      line: "2 of 4 places get the rule."
+      why: "The app and your laptop have the rule. The cloud session and your colleague can't see your home folder."
+    - when: { repo_file: true, personal_file: false, app_system: true }
+      line: "All 4 places get the rule."
+      why: "The repo file covers each Claude Code session, and the system prompt covers the app."
+      note: "When the rule changes, change it in both places."
+    - when: { repo_file: true, personal_file: true, app_system: true }
+      line: "All 4 places get the rule."
+      why: "The repo file covers each Claude Code session, and the system prompt covers the app."
+      note: "Your own copy reaches no new place. If you later change only one of the two files, they disagree, and Claude may follow either one."

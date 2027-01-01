@@ -1,0 +1,104 @@
+asset_id: ccdvf_read_trace_parcel_lab
+lesson_id: ccdvf-read-a-trace
+widget_kind: what_if_lab
+title: "Where is parcel 408?"
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handle-tool-calls"
+    scope_constraint: standard
+tutor_notes: >
+  One case, four facts, four places where a fault can begin. When two checks fail, the first one is
+  fixed first: stop reason, then an unmarked failed lookup, then a result that never reached Claude,
+  and only then Claude's own text. Opening: B is best, and the lookup sentence decides. Round 1 (to D)
+  needs the lookup, round 2 (to C) the passed-on result, round 3 is the trick (a surer tone
+  changes nothing), round 4 (to A) the stop reason. Don't name the deciding sentence or the fact
+  to switch before the Learner has tried. If the code left out only the tool_result and kept the
+  tool_use block, the API would answer with status 400. That is why the code here drops both.
+lab:
+  form: change_a_fact
+  first_task: "Which fault do you fix first? Click the sentence that decides."
+  sentences:
+    - id: case_rule
+      text: "A shop's chat said that parcel 408 arrived, but it didn't. Check in this order: stop reason, failed lookup, result passed on, Claude's text."
+      reply: "This is the order of the checks. It doesn't say which check fails first."
+    - id: stop
+      text: "Claude's last reply has the stop reason `end_turn`."
+      other: "Claude's last reply has the stop reason `max_tokens`."
+      reply: "True, and it rules out A: Claude finished its answer. But B, C and D are still open."
+    - id: lookup
+      text: "The parcel lookup timed out. Its `tool_result` is empty and has no `is_error: true`."
+      other: "The parcel lookup worked. Its `tool_result` says \"status: in transit\"."
+      decides: true
+      reply: "The lookup failed, and nothing told Claude. It saw an empty result and guessed. So the fault began in your code, before Claude wrote a word."
+    - id: passed
+      text: "The next request holds the tool call and its `tool_result`."
+      other: "Your code left the tool call and its `tool_result` out of the next request."
+      reply: "True, and it rules out C. But a result can reach Claude and still hide a failure."
+    - id: tone
+      text: "Claude's reply sounds careful: \"It looks like parcel 408 arrived.\""
+      other: "Claude's reply sounds very sure: \"Parcel 408 was definitely delivered.\""
+      reply: "The tone tells you how Claude wrote it. It doesn't tell you what Claude knew."
+  answers:
+    - id: half_answer
+      text: "Your code showed half an answer as a whole one"
+      fits: "The stop reason is `max_tokens`. It's the first check, so the other facts can wait."
+    - id: hidden_failure
+      text: "Your code hid a failed lookup"
+      fits: "Claude finished its answer, and the lookup failed without `is_error: true`."
+    - id: not_passed
+      text: "Your code never passed the result on"
+      fits: "Claude finished its answer and the lookup worked, but the next request doesn't hold the result."
+    - id: claude_wrong
+      text: "Claude had the facts and said something else"
+      fits: "Claude finished its answer, the lookup worked, and the result reached Claude."
+  results:
+    - when: { stop: other }
+      best: half_answer
+      why: "`max_tokens` means that Claude's answer was cut off. The missing part could be \"at our depot, not at your door\". Mark the answer as cut off, or let Claude finish it. Then go on with the next check."
+    - when: { stop: start, lookup: start, passed: start }
+      best: hidden_failure
+      why: "The lookup failed, and Claude saw only an empty result. Send `is_error: true` and a short message. Then Claude can try again or say that it doesn't know."
+    - when: { stop: start, lookup: start, passed: other }
+      best: hidden_failure
+      why: "Two things are wrong here. The failed lookup comes first, so start there: mark it with `is_error: true`. Then make sure that the result goes into the next request."
+    - when: { stop: start, lookup: other, passed: other }
+      best: not_passed
+      why: "The lookup worked, but the next request doesn't show it. Claude never saw \"in transit\". Keep the tool call and its `tool_result` in the `messages` list."
+    - when: { stop: start, lookup: other, passed: start }
+      best: claude_wrong
+      why: "Your code did its job: Claude finished, the lookup worked, and \"in transit\" was in the request. Claude still wrote that the parcel arrived. Now it makes sense to work on the prompt."
+  rounds:
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: claude_wrong
+      replies:
+        stop: "Now the answer was cut off. That is the first check, so A becomes the best answer."
+        lookup: "Now the lookup worked, and \"in transit\" reached Claude. It had the facts and said something else, so D is best."
+        passed: "This adds a second fault. The lookup still failed without a mark, and that comes first. B stays the best answer."
+        tone: "Claude sounds surer now, but it still saw only an empty result. B stays the best answer."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: not_passed
+      replies:
+        stop: "Now the answer was cut off. That is the first check, so A becomes the best answer."
+        lookup: "Now the lookup failed again without a mark, so B becomes the best answer."
+        passed: "The lookup worked, but the next request doesn't show it. Claude never saw \"in transit\", so C is best."
+        tone: "The tone changes nothing. Claude still had the facts, so D stays the best answer."
+    - type: trick
+      task: "Claude's reply now sounds very sure. Which fault do you fix first now?"
+      switches: tone
+      reply: "The same one as before: C. Claude can sound sure without any facts. Its tone never shows where a fault began."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: half_answer
+      replies:
+        stop: "Now the answer was cut off, and your code showed it as a whole one. That is the first check, so A is best. The result is still missing, too. Fix that next."
+        lookup: "Now the lookup failed without a mark. That comes before the missing result, so B becomes the best answer."
+        passed: "Now the result reached Claude. It had the facts and said something else, so D becomes the best answer."
+        tone: "Claude sounds careful again, but it still never saw the result. C stays the best answer."
+  free_task: "Now switch any fact you like."

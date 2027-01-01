@@ -1,0 +1,77 @@
+asset_id: ccdvf_workflow_two_logs
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: concept_check
+title: "Quick check: Two programs, two days"
+check_id: chk_ccdvf_workflow_two_logs
+check_kind: single_choice
+covers_beat_id: beat_1_who_picks_next
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/workflows"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask what each program did right after "not packed yet". Don't name the
+  agent. The number of calls, the tools and the written reply don't tell the two apart. If asked: a
+  workflow can branch, but only into paths that somebody wrote in advance. Anthropic's article calls
+  both kinds "agentic systems", while the exam guide sets a workflow against an agent. A "dynamic
+  workflow" in Claude Code is a script that Claude writes first, and then the script picks the steps.
+prompt_markdown: >-
+  A garden center tests two programs, Fern and Moss. One is a workflow without any `if` in its code,
+  and the other one is an agent. Both got the same question on Monday and on Tuesday: "Where are my
+  roses?" The log shows each tool and its result. Which one is the agent, and how can you tell?
+code_language: text
+code_snippet: |
+  FERN
+    Monday    find_order    -> on the van
+              track_van     -> 2 stops away
+              write_reply
+    Tuesday   find_order    -> not packed yet
+              track_van     -> no van found
+              write_reply
+
+  MOSS
+    Monday    find_order    -> on the van
+              track_van     -> 2 stops away
+              write_reply
+    Tuesday   find_order    -> not packed yet
+              check_stock   -> red roses sold out
+              find_similar  -> pink roses in stock
+              write_reply
+options:
+  - option_id: opt_f3w8k2m6
+    label: "Fern, because it looked for a van that didn't exist, and code never does that"
+  - option_id: opt_r6t9x4b7
+    label: "Moss, because it made four calls on Tuesday, and a workflow can't make that many"
+  - option_id: opt_m2v5h8q3
+    label: "Moss, because it went on with other tools after a different result"
+  - option_id: opt_c7n4z9d5
+    label: "Fern, because it wrote a reply, and only an agent does that"
+server_only:
+  correct_option_ids:
+    - opt_m2v5h8q3
+  per_option_rationales:
+    opt_f3w8k2m6: >
+      Nobody made a decision there. Fern's code runs `track_van` after `find_order`, whatever the
+      result is. So it even ran for roses that weren't packed yet.
+    opt_r6t9x4b7: >
+      The number of calls doesn't tell you much. A workflow can have 50 steps, and an agent can stop
+      after one.
+    opt_m2v5h8q3: >
+      On Monday the roses were on the van, so Moss tracked the van. On Tuesday they weren't packed, so
+      it checked the stock and looked for similar ones. Claude read the result and picked the next tool.
+    opt_c7n4z9d5: >
+      A workflow calls Claude, too, for example to write the reply. That doesn't tell you who picked the
+      steps.
+  explanation_summary: >
+    Both programs have tools and call Claude. The difference is who picks the next step. In Fern, the
+    code does, so the path is the same on both days. In Moss, Claude does. In a real project, look at
+    the code as well: a workflow can branch with an `if`, but only into paths that somebody wrote.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

@@ -1,0 +1,47 @@
+asset_id: ccdvf_team_setup_quiz_1_twin
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: concept_check
+title: "Twin 1: The polite travel texts"
+check_id: chk_ccdvf_team_setup_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_pick_mechanism
+twin_of_asset_id: ccdvf_team_setup_quiz_1
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Flips the deciding fact of Quiz 1: this advice may be missed now and then, and it is one short
+  convention for some files. So the rule file, the tempting wrong answer of Quiz 1, is right.
+prompt_markdown: >-
+  A travel agency keeps the texts of its website in `resources/lang/`. When Claude writes such a
+  text, it should speak to travellers in a polite form. A translator reads each text later, so a
+  missed one does no harm. Today this advice is in `CLAUDE.md`, and it also loads in sessions
+  that have nothing to do with texts. Which form fits best?
+options:
+  - option_id: opt_c8r3m6w9
+    label: "A `PostToolUse` hook for `Edit|Write` that runs a script for each changed text"
+  - option_id: opt_k5j9t2h7
+    label: "A rule file with `paths:` for `resources/lang/**` that asks for the polite form"
+  - option_id: opt_x4b7q8n3
+    label: "A skill `/polite` that a developer starts after each change to one of the texts"
+  - option_id: opt_d6v2f5p4
+    label: "A subagent that reads all of the texts and returns a list of the impolite ones"
+server_only:
+  correct_option_ids:
+    - opt_k5j9t2h7
+  per_option_rationales:
+    opt_c8r3m6w9: "A hook is for a job that must happen each time. This is advice about style that may be missed, and a script can't judge well if a text is polite."
+    opt_k5j9t2h7: "This is one short convention for some files, and it may be missed now and then. The rule file loads when Claude works on a text and stays out of the other sessions."
+    opt_x4b7q8n3: "A skill is for a list of steps. For one line of advice, nobody should have to start something after each change."
+    opt_d6v2f5p4: "A subagent helps when there is a lot to read. Here Claude needs one line of advice while it writes a text."
+  explanation_summary: >
+    The deciding fact is that a missed text does no harm. So no hook is needed. One short
+    convention for some files belongs in a rule file with `paths:`, which loads when Claude
+    works on those files.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/features-overview"
+      scope_constraint: standard

@@ -1,0 +1,154 @@
+asset_id: ccdvf_cache_marks_lab
+lesson_id: ccdvf-place-cache-marks
+widget_kind: what_if_lab
+title: "Four requests to the rental office within five minutes"
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-use-with-prompt-caching"
+    scope_constraint: standard
+tutor_notes: >
+  Token counts are invented: rules and tools 6,000, contract 4,000, question 100. Costs count 1.25
+  times the input price for saving (five minutes) and 0.1 times for reading. Some newer models read
+  for less. Totals in normal input tokens: no mark 40,400; question 50,500; contract 38,900;
+  contract and question 39,000; rules 25,700; rules and question 29,800; rules and contract 25,100;
+  all three 25,200. A row is right when all text that an earlier request sent is read from the cache
+  and no one-time text is saved. The lab opens with the mark after the question, which costs more
+  than no mark at all. Don't name the winning marks before the learner finds them. Ask which part of
+  the request is the same as before, and if a mark sits right at its end.
+lab:
+  form: guess_and_run
+  goal: "In each request, reuse everything that was already sent before, and save nothing that can't be reused."
+  controls:
+    - type: ticks
+      id: marks
+      label: "Put a mark after"
+      ticks:
+        - { id: mark_rules, label: "The rules and tools", start: false }
+        - { id: mark_contract, label: "The contract", start: false }
+        - { id: mark_question, label: "The question", start: true }
+  guess:
+    label: "How many of the four requests go right?"
+    options:
+      - { id: all_four, label: "All 4" }
+      - { id: some, label: "1 to 3" }
+      - { id: none, label: "None" }
+  rows:
+    - id: first_q
+      title: "1. The first question"
+      detail: "Contract A. Nothing is saved yet."
+      outcomes:
+        - when: { mark_rules: false, mark_contract: false, mark_question: false }
+          right: true
+          text: "Reused: 0. Saved: 0. Normal price: 10,100. There was nothing to reuse yet."
+        - when: { mark_question: true }
+          right: false
+          text: "Reused: 0. Saved: 10,100. Normal price: 0. The question is saved too, but nobody sends it again."
+        - when: { mark_contract: true, mark_question: false }
+          right: true
+          text: "Reused: 0. Saved: 10,000. Normal price: 100. The rules and the contract are saved for later."
+        - when: { mark_rules: true, mark_contract: false, mark_question: false }
+          right: true
+          text: "Reused: 0. Saved: 6,000. Normal price: 4,100. The rules are saved for later."
+    - id: same_customer
+      title: "2. The same customer asks again"
+      detail: "Contract A again, with a new question. The old question isn't sent again."
+      outcomes:
+        - when: { mark_rules: false, mark_contract: false, mark_question: false }
+          right: false
+          text: "Reused: 0. Saved: 0. Normal price: 10,100. Claude reads the same rules and the same contract again."
+        - when: { mark_rules: false, mark_contract: false, mark_question: true }
+          right: false
+          text: "Reused: 0. Saved: 10,100. Normal price: 0. What was saved ends with the old question, so it doesn't match."
+        - when: { mark_contract: true, mark_question: false }
+          right: true
+          text: "Reused: 10,000. Saved: 0. Normal price: 100. The new question is all that Claude reads."
+        - when: { mark_contract: true, mark_question: true }
+          right: false
+          text: "Reused: 10,000. Saved: 100. Normal price: 0. It saves one more question that nobody sends again."
+        - when: { mark_rules: true, mark_contract: false, mark_question: false }
+          right: false
+          text: "Reused: 6,000. Saved: 0. Normal price: 4,100. The contract was sent before, but it wasn't saved."
+        - when: { mark_rules: true, mark_contract: false, mark_question: true }
+          right: false
+          text: "Reused: 6,000. Saved: 4,100. Normal price: 0. The contract was saved together with the old question, so it doesn't match."
+    - id: other_customer
+      title: "3. Another customer asks"
+      detail: "The same rules, but contract B and a new question."
+      outcomes:
+        - when: { mark_rules: false, mark_contract: false, mark_question: false }
+          right: false
+          text: "Reused: 0. Saved: 0. Normal price: 10,100. Claude reads the same rules a third time."
+        - when: { mark_rules: false, mark_contract: false, mark_question: true }
+          right: false
+          text: "Reused: 0. Saved: 10,100. Normal price: 0. The rules didn't change, but they are saved again."
+        - when: { mark_rules: false, mark_contract: true, mark_question: false }
+          right: false
+          text: "Reused: 0. Saved: 10,000. Normal price: 100. What was saved ends with contract A. So the rules are saved again, with contract B."
+        - when: { mark_rules: false, mark_contract: true, mark_question: true }
+          right: false
+          text: "Reused: 0. Saved: 10,100. Normal price: 0. What was saved ends with contract A. So the rules are saved again, with contract B."
+        - when: { mark_rules: true, mark_contract: false, mark_question: false }
+          right: true
+          text: "Reused: 6,000. Saved: 0. Normal price: 4,100. The rules are reused. Contract B is new."
+        - when: { mark_rules: true, mark_contract: true, mark_question: false }
+          right: true
+          text: "Reused: 6,000. Saved: 4,000. Normal price: 100. The rules are reused, and contract B is saved for this customer's next question."
+        - when: { mark_rules: true, mark_question: true }
+          right: false
+          text: "Reused: 6,000. Saved: 4,100. Normal price: 0. The rules are reused. But the question is saved too."
+    - id: changed_contract
+      title: "4. That customer's contract changes"
+      detail: "Contract B with a new end date, and a new question."
+      outcomes:
+        - when: { mark_rules: false, mark_contract: false, mark_question: false }
+          right: false
+          text: "Reused: 0. Saved: 0. Normal price: 10,100. Claude reads the same rules a fourth time."
+        - when: { mark_rules: false, mark_contract: false, mark_question: true }
+          right: false
+          text: "Reused: 0. Saved: 10,100. Normal price: 0. The rules didn't change, but they are saved again."
+        - when: { mark_rules: false, mark_contract: true, mark_question: false }
+          right: false
+          text: "Reused: 0. Saved: 10,000. Normal price: 100. The new date changes the text before the mark, so the rules are saved again too."
+        - when: { mark_rules: false, mark_contract: true, mark_question: true }
+          right: false
+          text: "Reused: 0. Saved: 10,100. Normal price: 0. The new date changes the text before the mark, so the rules are saved again too."
+        - when: { mark_rules: true, mark_contract: false, mark_question: false }
+          right: true
+          text: "Reused: 6,000. Saved: 0. Normal price: 4,100. The rules are reused. The contract has a new text."
+        - when: { mark_rules: true, mark_contract: true, mark_question: false }
+          right: true
+          text: "Reused: 6,000. Saved: 4,000. Normal price: 100. The rules are reused, and the new contract is saved for the next question."
+        - when: { mark_rules: true, mark_question: true }
+          right: false
+          text: "Reused: 6,000. Saved: 4,100. Normal price: 0. The rules are reused. But the question is saved too."
+  results:
+    - when: { mark_rules: false, mark_contract: false, mark_question: false }
+      line: "1 of 4 right. You pay as much as for 40,400 normal input tokens."
+      why: "Without a mark, Claude saves nothing. So it reads the same text at the normal price again and again."
+    - when: { mark_rules: false, mark_contract: false, mark_question: true }
+      line: "0 of 4 right. You pay as much as for 50,500 normal input tokens."
+      why: "The question is new every time, so what was saved never matches. Saving costs 1.25 times the normal price. Without any mark, you would pay less: 40,400."
+    - when: { mark_rules: false, mark_contract: true, mark_question: false }
+      line: "2 of 4 right. You pay as much as for 38,900 normal input tokens."
+      why: "This helps when the same customer asks again. But with a different contract, the rules before it are saved again too."
+    - when: { mark_rules: false, mark_contract: true, mark_question: true }
+      line: "0 of 4 right. You pay as much as for 39,000 normal input tokens."
+      why: "Each request saves a question that nobody sends again. And with a different contract, the rules before it are saved again too."
+    - when: { mark_rules: true, mark_contract: false, mark_question: false }
+      line: "3 of 4 right. You pay as much as for 25,700 normal input tokens."
+      why: "The rules are always reused now. But when the same customer asks again, Claude reads the whole contract at the normal price."
+    - when: { mark_rules: true, mark_contract: false, mark_question: true }
+      line: "0 of 4 right. You pay as much as for 29,800 normal input tokens."
+      why: "The rules are always reused now. But the contract is saved together with a question that is new every time, so the contract is never reused."
+    - when: { mark_rules: true, mark_contract: true, mark_question: false }
+      line: "4 of 4 right. You pay as much as for 25,100 normal input tokens."
+      why: "The rules have their own mark, so a different contract doesn't touch them. The question comes after the last mark, so it's never saved."
+      note: "Here, reading from the cache costs a tenth of the normal price. On some newer models, it costs even less."
+    - when: { mark_rules: true, mark_contract: true, mark_question: true }
+      line: "0 of 4 right. You pay as much as for 25,200 normal input tokens."
+      why: "Two of the marks do a good job. The third one saves questions that nobody sends again, and that costs a little extra each time."

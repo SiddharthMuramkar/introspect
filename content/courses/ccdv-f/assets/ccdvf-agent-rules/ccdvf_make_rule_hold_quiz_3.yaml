@@ -1,0 +1,53 @@
+asset_id: ccdvf_make_rule_hold_quiz_3
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: concept_check
+title: "Quiz 3: The vineyard's big order"
+check_id: chk_ccdvf_make_rule_hold_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_guard_custom_loop
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+  - ccdvf-tool-design-and-response-shaping
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/tool-runner"
+    scope_constraint: standard
+tutor_notes: >
+  The tool runner runs each tool without asking anyone. Ask at which moment the owner could
+  still stop the order, and whose code runs at that moment.
+prompt_markdown: >-
+  A vineyard's assistant orders bottles over the Messages API. It uses the tool runner, the beta
+  helper of the Claude SDK. Orders above 2,000 euros should wait for the owner's yes. In a test,
+  Claude ordered for 6,000 euros, and the owner found it in the log the next day. What do you
+  change?
+options:
+  - option_id: opt_a6w3t9k5
+    label: "Write the loop yourself, and ask the owner before your code runs a big order"
+  - option_id: opt_e8n5r2j7
+    label: "Set `always_ask` in the request, so that the Messages API asks the owner about big orders"
+  - option_id: opt_l3h9c6x4
+    label: "Keep the tool runner, and show the owner each result before Claude reads it"
+  - option_id: opt_u7d2v4m8
+    label: "Tell Claude in the system prompt to wait for the owner's yes above 2,000 euros"
+server_only:
+  correct_option_ids:
+    - opt_a6w3t9k5
+  per_option_rationales:
+    opt_a6w3t9k5: >
+      Claude's reply with `tool_use` is only a request for a call. In your own loop, your code can
+      stop there, ask the owner, and run the tool after a yes.
+    opt_e8n5r2j7: >
+      The Messages API has no approval setting. `always_ask` belongs to Claude Managed Agents.
+    opt_l3h9c6x4: >
+      When there is a result, the order is already placed. The owner sees it sooner, but she can't
+      stop it.
+    opt_u7d2v4m8: >
+      Claude follows such a line most of the time. For 6,000 euros, that isn't enough, and the tool
+      runner would run the call without a question.
+  explanation_summary: >
+    The tool runner is handy when each call may run at once. When a person must say yes first, write
+    the loop yourself and stop between the `tool_use` and the tool.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/tool-runner#overview"
+      scope_constraint: standard

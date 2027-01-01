@@ -1,0 +1,112 @@
+asset_id: ccdvf_team_setup_plugin_lab
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: what_if_lab
+title: "Will the plugin work on a colleague's computer?"
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-create"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-components"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-publish"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  Each row depends on one setting: the skill on the place of `skills/`, the hook on the script's
+  path, the fix on the raised `version`. At the start all three fail. Do NOT say which setting
+  fixes which row before the Learner has run it. This plugin sets a `version` in `plugin.json`. A
+  plugin in a git marketplace that leaves `version` out uses the commit instead. A `PostToolUse`
+  hook that exits with 2 shows its error to Claude, but the edit has already happened.
+lab:
+  form: guess_and_run
+  goal: "The plugin `shop-tools` carries a skill, `review`, and a `PostToolUse` hook for `Edit|Write` that formats each file that Claude edits. Its `plugin.json` sets a `version`. Make all three rows work for a colleague in another repository."
+  controls:
+    - type: options
+      id: skills_place
+      label: "Where the plugin keeps `skills/`"
+      start: inside_meta
+      options:
+        - { id: inside_meta, label: "In `.claude-plugin/`, with `plugin.json`" }
+        - { id: plugin_top, label: "Next to `.claude-plugin/`" }
+    - type: options
+      id: script_place
+      label: "Where the hook looks for its script"
+      start: open_project
+      options:
+        - { id: open_project, label: "`${CLAUDE_PROJECT_DIR}/scripts/format.sh`" }
+        - { id: plugin_folder, label: "`${CLAUDE_PLUGIN_ROOT}/scripts/format.sh`" }
+    - type: ticks
+      id: release_steps
+      label: "Before you push a fix"
+      ticks:
+        - { id: raise_version, label: "Raise `version` in `plugin.json`", start: false }
+  guess:
+    label: "What will work for the colleague?"
+    options:
+      - { id: guess_all, label: "All three" }
+      - { id: guess_some, label: "One or two" }
+      - { id: guess_none, label: "Nothing" }
+  rows:
+    - id: skill_shows
+      title: "The skill appears as `/shop-tools:review`"
+      outcomes:
+        - when: { skills_place: inside_meta }
+          right: false
+          text: "It isn't in the `/` menu. Claude Code reads only `plugin.json` in that folder."
+        - when: { skills_place: plugin_top }
+          right: true
+          text: "It is in the `/` menu, with the plugin's name in front."
+    - id: hook_runs
+      title: "The formatter hook runs in the second repository"
+      outcomes:
+        - when: { script_place: open_project }
+          right: false
+          text: "The script isn't found. The path leads into the colleague's own repository."
+        - when: { script_place: plugin_folder }
+          right: true
+          text: "The script runs after each edit. The path leads into the installed plugin."
+    - id: fix_arrives
+      title: "A colleague who updates gets last week's fix"
+      outcomes:
+        - when: { raise_version: false }
+          right: false
+          text: "The update finds the same version number and keeps the old copy."
+        - when: { raise_version: true }
+          right: true
+          text: "The update finds a higher version number and installs the new copy."
+  results:
+    - when: { skill_shows: false, hook_runs: false, fix_arrives: false }
+      line: "Nothing works for the colleague."
+      why: "The skill is in a folder where Claude Code doesn't look for it, the hook looks for its script in the wrong repository, and the version number says that nothing is new."
+    - when: { skill_shows: true, hook_runs: false, fix_arrives: false }
+      line: "1 of 3 works."
+      why: "Claude Code finds the skill now. The hook still looks for its script in the open repository, and the version number says that nothing is new."
+      note: "The folders `agents/` and `hooks/` belong in the same place as `skills/`."
+    - when: { skill_shows: false, hook_runs: true, fix_arrives: false }
+      line: "1 of 3 works."
+      why: "The hook finds its script wherever the plugin is installed. The skill is still in a folder where Claude Code doesn't look, and the version number says that nothing is new."
+    - when: { skill_shows: false, hook_runs: false, fix_arrives: true }
+      line: "1 of 3 works."
+      why: "The new copy arrives, but it has the same two faults: Claude Code doesn't find the skill, and the hook doesn't find its script."
+      note: "A plugin in a git marketplace can also leave `version` out. Then each new commit counts as a new version."
+    - when: { skill_shows: true, hook_runs: true, fix_arrives: false }
+      line: "2 of 3 work."
+      why: "The skill and the hook work in every repository. But the version number is the same as before, so colleagues who update keep the copy without the fix."
+      note: "One more limit: a subagent in a plugin ignores `hooks`, `mcpServers` and `permissionMode` in its header."
+    - when: { skill_shows: true, hook_runs: false, fix_arrives: true }
+      line: "2 of 3 work."
+      why: "The skill appears and the fix arrives. But `${CLAUDE_PROJECT_DIR}` is the repository that is open, and the plugin's script isn't in it."
+      note: "A full path from your own computer would fail for the same reason."
+    - when: { skill_shows: false, hook_runs: true, fix_arrives: true }
+      line: "2 of 3 work."
+      why: "The hook runs and the fix arrives. But nothing in `.claude-plugin/` loads except `plugin.json`, so the skill stays hidden."
+    - when: { skill_shows: true, hook_runs: true, fix_arrives: true }
+      line: "All three work for the colleague."
+      why: "Only `plugin.json` is in `.claude-plugin/`, the script's path follows the plugin to each computer, and the higher version number tells Claude Code that there is something new."
+      note: "If the script exits with `2`, Claude reads the error and can fix the file. The edit itself is already done, and the hook can't undo it."

@@ -1,0 +1,127 @@
+asset_id: ccdvf_measure_app_golden_set_walk
+lesson_id: ccdvf-measure-your-app
+widget_kind: scenario_walkthrough
+title: "Walkthrough: The Hotel's First Golden Set"
+subtitle: "Three decisions. Each one can make the score honest or useless."
+task_statement_ids:
+  - ccdvf-evaluation-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions. 1: real missed reports plus strange and ordinary emails, never the examples
+  that are already in the system prompt. Claude can help to write more cases later, from real
+  ones. 2: when two managers disagree, the written rule gets clearer first, because two experts
+  should reach the same answer on their own. 3: part of the set stays closed until the final
+  check (a held-out set). Let the Learner choose before you explain.
+stages:
+  - stage_id: stage_first_cases
+    beat_id: beat_2_golden_set
+    title: "Decision 1: The first 30 cases"
+    prompt_markdown: >
+      The app has flagged safety reports for a month. Its system prompt holds ten example emails.
+      The staff kept a list of 14 safety reports that the app missed. Where should the first 30
+      cases come from?
+    choices:
+      - choice_id: prompt_examples
+        label: "The ten example emails, and 20 more that are nearly the same"
+        consequence_markdown: >
+          The score is 30 of 30. But Claude sees these ten emails and their answers in each
+          request. The score doesn't say what happens with an email that isn't in the prompt.
+        tradeoff_note: "Never test with the examples that you gave to Claude."
+        risk_level: high
+        next_stage_id: stage_two_answers
+      - choice_id: real_mix
+        label: "The 14 missed reports, a few strange emails, and ordinary emails that need no flag"
+        consequence_markdown: >
+          The first score is only 16 of 30, and that is useful: now the hotel sees where the app
+          fails. The ordinary emails matter too. Without them, a version that flags everything
+          would get 100%.
+        tradeoff_note: "Test what the app should do, and also when it should do nothing."
+        risk_level: low
+        next_stage_id: stage_two_answers
+      - choice_id: invented
+        label: "30 short, clear safety reports that Claude makes up"
+        consequence_markdown: >
+          The score is 29 of 30. Then a real guest writes a long, angry email about the breakfast,
+          and the broken fire door is in the last line. The app misses it. Invented cases are often
+          easier than real ones.
+        tradeoff_note: "Claude can help you write more cases later. Give it real ones to start from."
+        risk_level: medium
+        next_stage_id: stage_two_answers
+
+  - stage_id: stage_two_answers
+    beat_id: beat_2_golden_set
+    title: "Decision 2: One email, two right answers"
+    prompt_markdown: >
+      A guest writes, "The gate to the pool was open again last night." One manager says that this
+      is a safety report. The other one says that it's an ordinary complaint. The hotel's written
+      rule only says, "Flag safety problems." What goes into the golden set?
+    choices:
+      - choice_id: rule_first
+        label: "Nothing yet. They make the rule clearer, until both give the same answer on their own"
+        consequence_markdown: >
+          The new rule says, "Flag each door, gate or window that should be closed and isn't." Now
+          both managers say safety report. The email goes into the set, and the clearer rule goes
+          into the prompt.
+        tradeoff_note: "If two experts don't agree, the app can't know what you want either."
+        risk_level: low
+        next_stage_id: stage_keep_back
+      - choice_id: senior_manager
+        label: "The answer of the manager who has worked there longer"
+        consequence_markdown: >
+          The set has an answer now, but the rule doesn't explain it. The app follows the unclear
+          rule and gives the other answer. The score goes down, although the app did nothing wrong.
+        tradeoff_note: "An answer that nobody can explain makes the score jump for no reason."
+        risk_level: high
+        next_stage_id: stage_keep_back
+      - choice_id: both_right
+        label: "Both answers, so that the app is right with either one"
+        consequence_markdown: >
+          This case can never fail, so it tests nothing. The score goes up a little, and the hotel
+          still hasn't decided what it wants.
+        tradeoff_note: "A case that can't fail tells you nothing."
+        risk_level: medium
+        next_stage_id: stage_keep_back
+
+  - stage_id: stage_keep_back
+    beat_id: beat_2_golden_set
+    title: "Decision 3: Weeks of changes"
+    prompt_markdown: >
+      The set has grown to 60 cases. For the next weeks, the team will change the prompt, run
+      cases, and change it again. Before the release, the director will ask, "Will it work on
+      emails that it has never seen?" Which cases should the team run during these weeks?
+    choices:
+      - choice_id: all_sixty
+        label: "All 60, because more cases give a steadier score"
+        consequence_markdown: >
+          After three weeks, the score is 59 of 60. But each change was made to repair one of these
+          60 cases, so the prompt fits them. On next month's emails, the app does much worse, and
+          no number warned the team.
+        tradeoff_note: "A score on cases that you worked on says little about new ones."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: twenty_twice
+        label: "All 60, and then 20 of the same ones again as the final check"
+        consequence_markdown: >
+          The final check gives 20 of 20. That's no surprise, because the team has already repaired
+          the prompt for these 20 cases. The director gets a good number that means little.
+        tradeoff_note: "A final check needs cases that nobody has worked on."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: closed_part
+        label: "40 of them. The other 20 stay closed until the final check"
+        consequence_markdown: >
+          The 40 cases reach 39 of 40. Then the team opens the other 20 and gets 17. That's lower,
+          but it's an honest answer for the director. Cases that are kept back like this are called
+          **held out**.
+        tradeoff_note: "Fewer cases for daily work, but one score that you can trust."
+        risk_level: low
+        next_stage_id: null

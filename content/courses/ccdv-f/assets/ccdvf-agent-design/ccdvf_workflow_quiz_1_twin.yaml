@@ -1,0 +1,54 @@
+asset_id: ccdvf_workflow_quiz_1_twin
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: concept_check
+title: "Twin 1: Late buses on a city tour"
+check_id: chk_ccdvf_workflow_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_4_choose_the_path
+twin_of_asset_id: ccdvf_workflow_quiz_1
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: one step, finding the delay, is now open. The other steps are still
+  known. So only that step gets an agent.
+prompt_markdown: >-
+  A tour company answers complaints in fixed steps: a call to Claude finds the tour, code looks up the
+  delay, code works out the refund, and a second call writes the reply. Since May, other companies drive
+  many of the tours. Their delays are on a website, in an email or on a photo of a notice, and nobody
+  can say in advance where. The refund rule is the same as before. What is the best change?
+options:
+  - option_id: opt_n6x2p8v4
+    label: "Keep the whole path in code, and use a stronger model in the two calls"
+  - option_id: opt_j3m7t5k9
+    label: "Add one fixed step for each company, which reads the delays from its website"
+  - option_id: opt_y9c4b6r2
+    label: "Turn it into one agent that finds the delay, decides on the refund and writes the reply"
+  - option_id: opt_s7d8f3h5
+    label: "Let Claude search for the delay with tools in a loop, and keep the rest in code"
+server_only:
+  correct_option_ids:
+    - opt_s7d8f3h5
+  per_option_rationales:
+    opt_n6x2p8v4: >
+      A stronger model doesn't help here. The code still looks for the delay in a place where it often
+      isn't.
+    opt_j3m7t5k9: >
+      Many delays aren't on a website. They are in an email or on a photo, and next month they can be in
+      a place that nobody has thought of.
+    opt_y9c4b6r2: >
+      The refund rule is known, so Claude doesn't have to decide on it. If it does, a mistake in the
+      search can turn into a wrong payment.
+    opt_s7d8f3h5: >
+      Only the search for the delay is open, so Claude is free in that step. Your code still works out
+      the refund and runs the other steps in order.
+  explanation_summary: >
+    The steps are still known, but nobody can say in advance how to do one of them. Put an agent inside
+    that step, and leave the steps around it in code.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

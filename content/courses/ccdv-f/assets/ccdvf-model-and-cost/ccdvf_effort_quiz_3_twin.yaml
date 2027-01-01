@@ -1,0 +1,50 @@
+asset_id: ccdvf_effort_quiz_3_twin
+lesson_id: ccdvf-effort-and-limits
+widget_kind: concept_check
+title: "Twin 3: Library books with changing fields"
+check_id: chk_ccdvf_effort_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_symptom_to_setting
+twin_of_asset_id: ccdvf_effort_quiz_3
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+tutor_notes: >-
+  In the theater question the shape was right and a value was wrong. Ask which of the two is
+  wrong here. Then ask which option acts on that.
+prompt_markdown: >-
+  A library uses Claude to turn old book cards into JSON. In a test of 300 cards, every
+  author, title and year is right. But the year is in `year` in some replies and in
+  `published` in others, so the import program stops. All replies are complete, and the
+  request sends `effort: "high"`. What should the team do?
+options:
+  - option_id: opt_k2d6y9wv
+    label: "Read each card with the library's own code, and don't send the text to Claude at all"
+  - option_id: opt_c7n4r8tb
+    label: "Raise the effort to `max`, so that Claude remembers which names it used before"
+  - option_id: opt_q3x5m2hp
+    label: "Lower the effort to `low`"
+  - option_id: opt_g9z7f4js
+    label: "Send a JSON schema that names the fields, through structured outputs"
+server_only:
+  correct_option_ids:
+    - opt_g9z7f4js
+  per_option_rationales:
+    opt_k2d6y9wv: "Claude reads the cards well: every value is right. Only the field names change, and that has a much smaller fix."
+    opt_c7n4r8tb: "Each card is a new request, and Claude doesn't see the replies to the others. More effort can't change that."
+    opt_q3x5m2hp: "Less effort means less work on each card. It doesn't fix the field names, and values that are right today may get worse."
+    opt_g9z7f4js: "The values are right and only the shape moves. A schema fixes the field names, so the import program finds the year in the same place."
+  explanation_summary: "Look at what is wrong: the shape or the value. A changing shape needs a JSON schema. A value that must be right every single time needs your own code."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking"
+      scope_constraint: standard

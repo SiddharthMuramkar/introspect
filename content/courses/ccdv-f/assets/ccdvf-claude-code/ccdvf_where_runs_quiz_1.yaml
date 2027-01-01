@@ -1,0 +1,58 @@
+asset_id: ccdvf_where_runs_quiz_1
+lesson_id: ccdvf-where-claude-code-runs
+widget_kind: concept_check
+title: "Question 1: The office closes at six"
+check_id: chk_ccdvf_where_runs_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_choose_surface
+task_statement_ids:
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/remote-control"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/cloud-environments"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mobile"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is that the computer goes off. Ask which computer does the work in each
+  answer.
+prompt_markdown: >-
+  At five o'clock you want Claude to rename a class in 60 files and repair the tests. The job
+  takes about three hours. At six you switch your computer off and go home. In the evening you
+  want to see on your phone how far Claude is. All your work is on GitHub. How do you start the
+  job?
+options:
+  - option_id: opt_c3s4y5g8
+    label: "In the terminal, and steer it from your phone with Remote Control"
+  - option_id: opt_c5v2g7d6
+    label: "In the terminal, as a script with `claude -p` that needs no chat"
+  - option_id: opt_c8k6h7v9
+    label: "In the desktop app, as a local session that stays open"
+  - option_id: opt_d9t3f7f9
+    label: "As a cloud session, and open that session on your phone"
+server_only:
+  correct_option_ids:
+    - opt_d9t3f7f9
+  per_option_rationales:
+    opt_c3s4y5g8: "Your phone shows the session, but your computer does the work. At six the computer goes off, and the job stops."
+    opt_c5v2g7d6: "A script needs no chat, but it runs on your computer. When the computer goes off, the script stops too."
+    opt_c8k6h7v9: "A local session works on your own computer. When the computer is off, the session stops."
+    opt_d9t3f7f9: "Another computer does the work, so it goes on after six. Your code is on GitHub, so the fresh clone has it."
+  explanation_summary: >-
+    The computer that does the work must stay on. A cloud session runs on another computer from a
+    fresh clone. The terminal, a script, a local desktop session and Remote Control all need your
+    own computer.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/remote-control"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/cloud-environments"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/mobile"
+      scope_constraint: standard

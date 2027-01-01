@@ -1,0 +1,53 @@
+asset_id: ccdvf_fix_prompt_quiz_2
+lesson_id: ccdvf-fix-a-prompt
+widget_kind: concept_check
+title: "Quiz 2: Express or Normal at the Flower Shop"
+check_id: chk_ccdvf_fix_prompt_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_change_one_thing
+task_statement_ids:
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Ask in which direction the mistakes go. They go both ways, the rule is clear, and people agree. So
+  Claude has to see where the line is, from both sides.
+prompt_markdown: >-
+  A flower shop lets Claude mark each order `express` or `normal`. The rule in the prompt is clear and
+  gives its reason. Still, 7 of 50 saved cases fail, and all of them are close calls. 4 of them should
+  be `express`, and Claude said `normal`. In the other 3, it's the other way around. Two employees
+  marked these orders on their own, and they agree on each one. What should the team add to the prompt?
+options:
+  - option_id: opt_y1c6r8vk
+    label: "A new version of the rule that says the same in other words"
+  - option_id: opt_j4t9m2xw
+    label: "Two examples of close calls that should be `express`"
+  - option_id: opt_h7p3g5qz
+    label: "A sentence with strong words: \"You MUST think hard about each close call\""
+  - option_id: opt_d2n8k6sb
+    label: "Four examples from both sides of the line, with their reasons"
+server_only:
+  correct_option_ids:
+    - opt_d2n8k6sb
+  per_option_rationales:
+    opt_y1c6r8vk: >
+      The rule is clear, and two people use it in the same way. The same rule in other words tells
+      Claude nothing new about the close calls.
+    opt_j4t9m2xw: >
+      This can repair the four `express` cases. But both examples pull to the same side, so more normal
+      orders can become `express`.
+    opt_h7p3g5qz: >
+      It says that close calls are important. It doesn't say which mark is right, so Claude still has to
+      guess.
+    opt_d2n8k6sb: >
+      The mistakes go in both directions. With examples from both sides, Claude can see where the line
+      is, and the reasons help with new orders.
+  explanation_summary: >
+    When a clear rule still leaves close calls, show examples from both sides, with their reasons. The
+    exam calls this multi-shot. The docs say few-shot or multishot and recommend 3 to 5 examples.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard

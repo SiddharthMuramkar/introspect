@@ -1,0 +1,51 @@
+asset_id: ccdvf_mcp_quiz_3
+lesson_id: ccdvf-run-an-mcp-server
+widget_kind: concept_check
+title: "Quiz 3: A token for another app"
+check_id: chk_ccdvf_mcp_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_check_the_caller
+task_statement_ids:
+  - ccdvf-mcp-server-development-and-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  The token is real and not expired, but it was issued for another service. For this server it
+  is invalid, so the answer is 401, not 403.
+prompt_markdown: >-
+  A music school's MCP server uses the school's sign-in service. A call arrives with a token
+  from this service. The token is valid until tonight, but it was issued for the room booking
+  app. What should the MCP server do?
+options:
+  - option_id: opt_2gyfh2m4
+    label: "Answer `401`, because the token wasn't issued for this MCP server"
+  - option_id: opt_4p8dshjc
+    label: "Answer `403`, because the token lacks the right to use this tool"
+  - option_id: opt_76jr5j99
+    label: "Accept it, because the school's own sign-in service issued it"
+  - option_id: opt_yr7ant3n
+    label: "Accept it for reading, but refuse every tool that changes something"
+server_only:
+  correct_option_ids:
+    - opt_2gyfh2m4
+  per_option_rationales:
+    opt_2gyfh2m4: "A server must accept only tokens that were issued for it. Any other token counts as invalid here, and an invalid token gets `401`."
+    opt_4p8dshjc: "`403` is for a token that is good here but lacks a right. This token isn't good here at all."
+    opt_76jr5j99: "The same service issues tokens for many apps. If each server took them all, one stolen token would open every app."
+    opt_yr7ant3n: "Reading private data needs a good token too. This one was issued for another app."
+  explanation_summary: >-
+    Check first whether the token is good for this server: a missing, expired or invalid token
+    gets `401`, and so does a token for another service. Only then check the rights: a good
+    token without the right gets `403`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/authorization"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/security-best-practices"
+      scope_constraint: standard

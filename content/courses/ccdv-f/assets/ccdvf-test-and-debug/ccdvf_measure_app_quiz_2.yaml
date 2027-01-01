@@ -1,0 +1,52 @@
+asset_id: ccdvf_measure_app_quiz_2
+lesson_id: ccdvf-measure-your-app
+widget_kind: concept_check
+title: "Quiz 2: A Ticket Shop Before the Release"
+check_id: chk_ccdvf_measure_app_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_golden_set
+task_statement_ids:
+  - ccdvf-evaluation-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+tutor_notes: >-
+  The team changed the prompt for three weeks on the same 60 cases. Let the Learner ask what the
+  97% is made of, and which cases could still surprise the team.
+prompt_markdown: >-
+  A ticket shop has 60 saved cases with agreed answers. For three weeks, the team changed the
+  prompt and ran these 60 cases after each change. The score went from 70% to 97%. The release is
+  tomorrow. What should the team do first, to learn if the app will do as well on next week's
+  messages?
+options:
+  - option_id: opt_n8c5x3rg
+    label: "Run new real cases with agreed answers that nobody used during the three weeks"
+  - option_id: opt_f2j9m6tk
+    label: "Run the same 60 cases five more times and take the average of all these results"
+  - option_id: opt_q4w7v8bz
+    label: "Let Claude write the 60 cases again in other words and run these versions"
+  - option_id: opt_h6s3d9py
+    label: "Look at the two cases that still fail, change the prompt and run all 60 again"
+server_only:
+  correct_option_ids:
+    - opt_n8c5x3rg
+  per_option_rationales:
+    opt_n8c5x3rg: "The prompt was never changed to fit these cases. So their score says what to expect from messages that the app hasn't seen."
+    opt_f2j9m6tk: "The average is steadier, but it's still about cases that the prompt was repaired for. It says nothing about new messages."
+    opt_q4w7v8bz: "The words are new, but the situations are the same ones that the prompt was changed for. New messages bring new situations."
+    opt_h6s3d9py: "The score may reach 100%. But the prompt then fits these 60 cases even more, and the team knows no more about next week."
+  explanation_summary: >-
+    For three weeks, each change was made to fit these 60 cases. So the 97% belongs to them, not to
+    new messages. Only cases that nobody worked on can answer the question. Next time, keep some
+    cases back from the start: a held-out set.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/eval-builder"
+      scope_constraint: standard

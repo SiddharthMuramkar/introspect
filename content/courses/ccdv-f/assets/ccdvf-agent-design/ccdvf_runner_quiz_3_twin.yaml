@@ -1,0 +1,65 @@
+asset_id: ccdvf_runner_quiz_3_twin
+lesson_id: ccdvf-who-runs-the-agent
+widget_kind: concept_check
+title: "Twin 3: The Boat Rental After an Update"
+check_id: chk_ccdvf_runner_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_keep_the_chat
+twin_of_asset_id: ccdvf_runner_quiz_3
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/session-storage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: there is one server, and the restart deletes its files. No second
+  server needs a copy. The team also wants to write no new code, and a session store needs code.
+prompt_markdown: >-
+  The assistant of a boat rental uses the Agent SDK. It runs on one server. Each update restarts
+  the server with an empty disk, and then all open chats are gone. The provider also offers disks
+  that keep their files. The team doesn't want to write new code. What should it do?
+options:
+  - option_id: opt_c8x3v7n5
+    label: "Add a session store that each of the servers can read"
+  - option_id: opt_j4k9d6t2
+    label: "Put the session files on a disk that survives a restart"
+  - option_id: opt_q2h7b5r3
+    label: "Raise the round limit, so that the agent remembers more rounds"
+  - option_id: opt_v5w8m4z9
+    label: "Send just the newest message, because the API has the others"
+server_only:
+  correct_option_ids:
+    - opt_j4k9d6t2
+  per_option_rationales:
+    opt_c8x3v7n5: >
+      This helps when several servers need the same chats. Here, there is just one, and the
+      team would have to write or add code for the store.
+    opt_j4k9d6t2: >
+      One server is enough here. When its disk keeps the session files, the assistant finds
+      them after each update.
+    opt_q2h7b5r3: >
+      The round limit says how often the loop may run. The files would still be gone after
+      each update.
+    opt_v5w8m4z9: >
+      By default, the API remembers no chat. After an update, nobody would have the old
+      messages.
+  explanation_summary: >
+    A session is a file. With one server, it only has to be on a disk that survives a restart. A
+    session store is for several servers, or when no disk lasts.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/sessions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/session-storage"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard

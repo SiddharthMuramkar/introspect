@@ -1,0 +1,154 @@
+asset_id: ccdvf_check_stop_reason_lab
+lesson_id: ccdvf-check-before-you-save
+widget_kind: what_if_lab
+title: "Four invoice replies and the next move for each"
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  Claude turns bookings into invoices as JSON, on a model later than Claude 5.5. Four replies
+  need a next move. Each row depends on one setting only. Don't name the moves before the
+  learner has run the lab. After a run, take one wrong row and ask what that stop reason says
+  about the reply: did it run out of room, was it declined, did it never fit, or did it finish
+  with a wrong number? A reply that ended with schema_enforcement_failed is thrown away and
+  stays out of the conversation. If the second try fails too, the team checks that the prompt
+  and the schema ask for the same keys and values, then logs the case or gives it to a person.
+  A cut-off reply needs room for about twice the expected output, thinking included.
+lab:
+  form: guess_and_run
+  goal: "Pick the next move that fixes or safely handles all four booking-invoice replies."
+  controls:
+    - type: options
+      id: on_cut_off
+      label: "Cut off (`max_tokens`)"
+      start: send_again
+      options:
+        - { id: send_again, label: "Send the same request again" }
+        - { id: more_room, label: "Give it more room (`max_tokens`)" }
+    - type: options
+      id: on_refusal
+      label: "Refused (`refusal`)"
+      start: send_again
+      options:
+        - { id: send_again, label: "Send the same request again" }
+        - { id: other_model, label: "Use another model" }
+    - type: options
+      id: on_schema_fail
+      label: "Didn't fit the schema (`schema_enforcement_failed`)"
+      start: send_bad_json
+      options:
+        - { id: send_bad_json, label: "Send the bad JSON back" }
+        - { id: send_again, label: "Send the same request again" }
+        - { id: more_room, label: "Give it more room (`max_tokens`)" }
+    - type: options
+      id: on_wrong_total
+      label: "Finished (`end_turn`), wrong total"
+      start: send_again
+      options:
+        - { id: send_again, label: "Send the same request again" }
+        - { id: more_room, label: "Give it more room (`max_tokens`)" }
+        - { id: repair_exact, label: "One repair with the exact error" }
+  guess:
+    label: "How many of the four replies get the right next move?"
+    options:
+      - { id: all_four, label: "All four" }
+      - { id: only_some, label: "Only some" }
+      - { id: none_right, label: "None" }
+  rows:
+    - id: cut_off_reply
+      title: "Example reply 1: cut off (`max_tokens`)"
+      outcomes:
+        - when: { on_cut_off: send_again }
+          right: false
+          text: "Cut off again at the same limit. Half an invoice can't be saved."
+        - when: { on_cut_off: more_room }
+          right: true
+          text: "The reply has room to finish, and the whole invoice arrives."
+    - id: refused_reply
+      title: "Example reply 2: refused (`refusal`)"
+      outcomes:
+        - when: { on_refusal: send_again }
+          right: false
+          text: "The same model refuses again. There is still no invoice."
+        - when: { on_refusal: other_model }
+          right: true
+          text: "Another model writes the invoice, and your code checks it as usual."
+    - id: unfit_reply
+      title: "Example reply 3: didn't fit the schema (`schema_enforcement_failed`)"
+      outcomes:
+        - when: { on_schema_fail: send_bad_json }
+          right: false
+          text: "The bad JSON is now part of the conversation, where it doesn't belong."
+        - when: { on_schema_fail: send_again }
+          right: true
+          text: "The bad reply is thrown away, and the new one fits the schema."
+        - when: { on_schema_fail: more_room }
+          right: false
+          text: "The reply didn't run out of room, so a higher limit is no answer."
+    - id: wrong_total_reply
+      title: "Example reply 4: finished (`end_turn`), wrong total"
+      outcomes:
+        - when: { on_wrong_total: send_again }
+          right: false
+          text: "Nobody tells Claude about the total, so the mistake can come back."
+        - when: { on_wrong_total: more_room }
+          right: false
+          text: "The reply was already complete. More room doesn't correct a number."
+        - when: { on_wrong_total: repair_exact }
+          right: true
+          text: "Claude reads the exact error and corrects the total. Your code checks it again."
+  results:
+    - when: { cut_off_reply: false, refused_reply: false, unfit_reply: false, wrong_total_reply: false }
+      line: "None of the 4 replies gets the right next move."
+      why: "Look at reply 1 first. The same request has the same limit, so ask what this reply ran out of."
+    - when: { cut_off_reply: false, refused_reply: false, unfit_reply: false, wrong_total_reply: true }
+      line: "1 of 4 replies gets the right next move."
+      why: "Look at reply 1 first. The same request has the same limit, so ask what this reply ran out of."
+    - when: { cut_off_reply: false, refused_reply: false, unfit_reply: true, wrong_total_reply: false }
+      line: "1 of 4 replies gets the right next move."
+      why: "Look at reply 1 first. The same request has the same limit, so ask what this reply ran out of."
+    - when: { cut_off_reply: false, refused_reply: false, unfit_reply: true, wrong_total_reply: true }
+      line: "2 of 4 replies get the right next move."
+      why: "Look at reply 1 first. The same request has the same limit, so ask what this reply ran out of."
+    - when: { cut_off_reply: false, refused_reply: true, unfit_reply: false, wrong_total_reply: false }
+      line: "1 of 4 replies gets the right next move."
+      why: "Look at reply 1 first. The same request has the same limit, so ask what this reply ran out of."
+    - when: { cut_off_reply: false, refused_reply: true, unfit_reply: false, wrong_total_reply: true }
+      line: "2 of 4 replies get the right next move."
+      why: "Look at reply 1 first. The same request has the same limit, so ask what this reply ran out of."
+    - when: { cut_off_reply: false, refused_reply: true, unfit_reply: true, wrong_total_reply: false }
+      line: "2 of 4 replies get the right next move."
+      why: "Look at reply 1 first. The same request has the same limit, so ask what this reply ran out of."
+    - when: { cut_off_reply: false, refused_reply: true, unfit_reply: true, wrong_total_reply: true }
+      line: "3 of 4 replies get the right next move."
+      why: "Look at reply 1 first. The same request has the same limit, so ask what this reply ran out of."
+    - when: { cut_off_reply: true, refused_reply: false, unfit_reply: false, wrong_total_reply: false }
+      line: "1 of 4 replies gets the right next move."
+      why: "Look at reply 2. This model declined the request, and the request is still the same."
+    - when: { cut_off_reply: true, refused_reply: false, unfit_reply: false, wrong_total_reply: true }
+      line: "2 of 4 replies get the right next move."
+      why: "Look at reply 2. This model declined the request, and the request is still the same."
+    - when: { cut_off_reply: true, refused_reply: false, unfit_reply: true, wrong_total_reply: false }
+      line: "2 of 4 replies get the right next move."
+      why: "Look at reply 2. This model declined the request, and the request is still the same."
+    - when: { cut_off_reply: true, refused_reply: false, unfit_reply: true, wrong_total_reply: true }
+      line: "3 of 4 replies get the right next move."
+      why: "Look at reply 2. This model declined the request, and the request is still the same."
+    - when: { cut_off_reply: true, refused_reply: true, unfit_reply: false, wrong_total_reply: false }
+      line: "2 of 4 replies get the right next move."
+      why: "Look at reply 3. Its data never fitted the schema, so there is nothing in it to keep, to correct or to make longer."
+    - when: { cut_off_reply: true, refused_reply: true, unfit_reply: false, wrong_total_reply: true }
+      line: "3 of 4 replies get the right next move."
+      why: "Look at reply 3. Its data never fitted the schema, so there is nothing in it to keep, to correct or to make longer."
+    - when: { cut_off_reply: true, refused_reply: true, unfit_reply: true, wrong_total_reply: false }
+      line: "3 of 4 replies get the right next move."
+      why: "Look at reply 4. It is complete and fits the schema. Only your own check knows what is wrong with it."
+    - when: { cut_off_reply: true, refused_reply: true, unfit_reply: true, wrong_total_reply: true }
+      line: "All 4 replies get the right next move."
+      why: "Each stop reason says something different about the reply, so each one needs its own next move. Only the finished reply gets a repair, because only that one holds data that your code could check."

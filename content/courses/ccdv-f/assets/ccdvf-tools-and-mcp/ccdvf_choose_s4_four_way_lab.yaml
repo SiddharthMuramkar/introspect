@@ -1,0 +1,108 @@
+asset_id: ccdvf_choose_s4_four_way_lab
+lesson_id: ccdvf-tool-skill-or-server
+widget_kind: what_if_lab
+title: "A shop's chat gives wrong answers"
+task_statement_ids:
+  - ccdvf-capability-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-use-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Fixed order of the rules: if Claude lacks know-how, C (a skill) is best. Otherwise, if the
+  stock is on a public web page, A (a built-in tool) is best. Otherwise, if the staff app needs
+  the lookup too and the warehouse team maintains it, D (an MCP server) is best. Otherwise B (a
+  tool of your own) is best. The number of code lines never changes the answer. The lab opens
+  with B. Check `bestAnswerNow` before you talk about the current case. While a round is open,
+  don't say which fact to switch and don't quote the deciding sentence. If the learner asks why a
+  server isn't simply always better: it has to be hosted, kept running and protected, and that
+  pays off only when something outside the app needs it.
+lab:
+  form: change_a_fact
+  first_task: "B is the best answer for this case. Read from the top, and click the sentence where only B is left."
+  sentences:
+    - id: chat
+      text: "A furniture shop's customer chat gives wrong answers."
+      reply: "True, but any of the four could repair a wrong answer. It depends on what is missing."
+    - id: missing
+      text: "Claude doesn't know what is in stock."
+      other: "Claude knows what is in stock, but handles damage claims the wrong way."
+      reply: "This rules out C, because know-how can't tell Claude what is in stock. But A, B and D are all still possible."
+    - id: source
+      text: "The stock is in the shop's private database."
+      other: "The stock is on the shop's public web page."
+      reply: "This rules out A, because Anthropic's web tools can't open a private database. But B and D can both read it."
+    - id: shared
+      text: "Only the chat needs a stock lookup, and your app team maintains it."
+      other: "The staff app needs the lookup too, and the warehouse team maintains it."
+      decides: true
+      reply: "Claude lacks data, and the data is private, so C and A were already out. Now D is out too: only one app needs the lookup, and its own team maintains it. A separate server would only add work."
+    - id: size
+      text: "The lookup is 20 lines of code."
+      other: "The lookup has grown to 2,000 lines of code."
+      reply: "True, but this rules out nothing: 20 lines can live in your app or on a server."
+  answers:
+    - id: builtin
+      text: "A built-in tool"
+      fits: "Claude lacks data, and the data is on public web pages."
+    - id: custom
+      text: "A tool of your own"
+      fits: "Claude lacks private data, and one app and its own team are the only ones involved."
+    - id: skill
+      text: "A skill"
+      fits: "Claude already has the data, but it lacks the know-how."
+    - id: server
+      text: "An MCP server"
+      fits: "Claude lacks private data, and another app or another team is involved."
+  results:
+    - when: { missing: other }
+      best: skill
+      why: "Claude already knows the stock, so where it is and who maintains the lookup no longer matter. It lacks the steps for a damage claim, and a skill holds steps."
+    - when: { missing: start, source: other }
+      best: builtin
+      why: "Anthropic's web tools can read a public page, for the chat and for any other app. Nobody has to write, run or maintain a lookup."
+    - when: { missing: start, source: start, shared: other }
+      best: server
+      why: "Two apps need the same lookup, and a third team changes it. On a server, that team changes it in one place, and neither app needs a new release."
+    - when: { missing: start, source: start, shared: start }
+      best: custom
+      why: "The data is private, one app needs it, and its own team maintains the lookup. A tool in the app does the job, and there is no server to host."
+  rounds:
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: server
+      replies:
+        missing: "Now Claude lacks know-how, not data. The tag moves to C, a skill."
+        source: "Now anyone can read the stock on the web. The tag moves to A, a built-in tool."
+        shared: "Two apps need the same lookup now, and a third team changes it. On a server, that team changes it once, and neither app needs a new release."
+        size: "The lookup is much longer, but it's still one app and one team. B stays the best answer."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: builtin
+      replies:
+        missing: "Now Claude lacks know-how, not data. The tag moves to C, a skill."
+        source: "Anthropic's web tools can read a public page, for both apps. Nobody has to write the lookup, so nobody has to maintain it either."
+        shared: "Now it's one app and one team again, so the tag goes back to B, a tool of your own."
+        size: "The lookup is much longer, but two apps still need it and the data is still private. D stays the best answer."
+    - type: trick
+      task: "The lookup has grown to 2,000 lines of code. Which answer is best now?"
+      switches: size
+      reply: "The number of lines changes nothing. The stock is on a public page, so a built-in tool can read it, and the shop doesn't need its lookup at all, short or long."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: skill
+      replies:
+        missing: "Claude knows the stock now, so none of the other facts matter. It lacks the steps for a damage claim, and a skill holds steps."
+        source: "The stock is private again, and two apps need it. The tag moves to D, an MCP server."
+        shared: "It's one app and one team again, but the stock is still on a public page. A stays the best answer."
+        size: "The length of the code still changes nothing. A stays the best answer."
+  free_task: "Now switch any fact you like, and say which answer will get the tag before you click."

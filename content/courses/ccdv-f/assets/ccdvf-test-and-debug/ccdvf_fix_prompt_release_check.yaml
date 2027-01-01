@@ -1,0 +1,56 @@
+asset_id: ccdvf_fix_prompt_release_check
+lesson_id: ccdvf-fix-a-prompt
+widget_kind: concept_check
+title: "Quick check: Release Day at the Travel Site"
+check_id: chk_ccdvf_fix_prompt_release_check
+check_kind: single_choice
+covers_beat_id: beat_4_keep_it_fixed
+task_statement_ids:
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. The new wording repairs a rare complaint and breaks a daily one in 2 of 5 runs. That
+  is a regression, so the release waits. The new case stays in the set, and the next wording must pass
+  both. Before they answer, ask how often each complaint comes in, and if the old expected answer is
+  still right. Don't say that the release should wait. An old case may go when its expected answer is no
+  longer right, as in Step 1.
+prompt_markdown: >-
+  A traveler got a voucher and wants money instead. Claude sent her to the wrong team, so the team
+  saved her complaint as a new case. This complaint is rare. With new wording, the new case passes in 5
+  of 5 runs. But an old case about a late bus now fails in 2 of 5 runs. It passed each time before. Such
+  complaints come in daily, and the expected answer is still right. All other cases pass. What should
+  the team do?
+options:
+  - option_id: opt_f8t2k6vx
+    label: "Hold the release, and look for wording that passes both cases"
+  - option_id: opt_a3w9d5rn
+    label: "Release it, because the old case still passes in most runs"
+  - option_id: opt_q7b4h1zc
+    label: "Run the old case until it passes five times in a row, and then release"
+  - option_id: opt_l6p2s8gj
+    label: "Take the old case out, because the new wording fits newer complaints"
+server_only:
+  correct_option_ids:
+    - opt_f8t2k6vx
+  per_option_rationales:
+    opt_f8t2k6vx: "The old case worked before, so this is a regression. Keep the new case in the set too, and change the wording until both pass in all runs. Then run the held-out cases, because nobody has changed the prompt to fit those."
+    opt_a3w9d5rn: "This complaint comes in daily, and it would go to the wrong team about 2 times in 5. That is a high price for repairing a rare one."
+    opt_q7b4h1zc: "Try long enough, and you get five good runs by luck. The wording is still the same, so travelers with a late bus still go to the wrong team about 2 times in 5."
+    opt_l6p2s8gj: "The expected answer is still right, so the case is right too. Without it, travelers have the same problem, and your tests no longer show it."
+  explanation_summary: >
+    A new prompt must repair the new case and keep the old ones. If an old case fails now, hold the
+    release, change the wording and run all saved cases again. Each new failure stays in the set as a
+    case. Do the same with a newer model, well before Anthropic retires the one that you use.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard

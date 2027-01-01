@@ -1,0 +1,80 @@
+asset_id: ccdvf_workflow_ticket_team
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: concept_check
+title: "Quick check: A rule that got lost"
+check_id: chk_ccdvf_workflow_ticket_team
+check_kind: single_choice
+covers_beat_id: beat_3_split_the_work
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+  - ccdvf-prompt-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-multiagent-orchestration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask who knew the rule about old cards and what the next one was told.
+  Don't name the option. Longer briefs are the tempting answer: they fix this one case, but the
+  handovers stay. If asked: when two subagents must change the same files, each can get its own copy of
+  the repository (in Claude Code, `isolation: worktree`), or they work one after the other. In Managed
+  Agents, all agents of a session share one file system.
+prompt_markdown: >-
+  A swimming pool sells tickets on its website. For each new feature, the team starts three subagents,
+  one after the other: a planner, a coder and a tester. The tests keep checking the wrong cases. The log
+  shows how it went with gift cards. The next two features are group tickets and a waiting list. They
+  have nothing to do with each other, and their code is in different folders. Which change removes the
+  cause?
+code_language: text
+code_snippet: |
+  planner   reads the old code and sees: cards from before 2025 never expire
+            brief for the coder: "Give gift cards an expiry date."
+  coder     finds the old rule again and builds it in
+            report: "Gift cards now have an expiry date."
+  tester    writes this test: "A card from 2024 has expired."  <- wrong
+options:
+  - option_id: opt_w8c3n6t2
+    label: "Write longer briefs for the handover between planner, coder, and tester"
+  - option_id: opt_d5j9r2k7
+    label: "Let planner, coder, and tester work on each feature at the same time"
+  - option_id: opt_q4b7x3v9
+    label: "Add a fourth subagent that compares the tests with the planner's brief for the coder"
+  - option_id: opt_h6m2f8p4
+    label: "Use one subagent per feature for plan, code and tests, in its own folder"
+server_only:
+  correct_option_ids:
+    - opt_h6m2f8p4
+  per_option_rationales:
+    opt_w8c3n6t2: >
+      This saves the gift cards, because now you know what was missing. But a brief holds only what its
+      writer finds important. The next surprise in the code gets lost at the same place, and every
+      feature still has two handovers where that can happen.
+    opt_d5j9r2k7: >
+      Now the coder starts without a plan, and the tester starts without code. They need the same
+      knowledge, and each one has less of it than before.
+    opt_q4b7x3v9: >
+      The rule about old cards is missing in the brief, too. So the fourth subagent finds nothing wrong,
+      and you have one more handover.
+    opt_h6m2f8p4: >
+      The subagent that finds a rule in the old code also writes the code and the tests, so nothing gets
+      lost on the way. The two features need nothing from each other, so both subagents can work side by
+      side. Each one changes only its own folder.
+  explanation_summary: >
+    Plan, code and tests of one feature need the same knowledge, so they stay together. Cut where two
+    parts need nothing from each other: here, between the features. If two subagents have to change the
+    same files, give each one its own copy of the code, or let them work one after the other.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/sub-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

@@ -1,0 +1,53 @@
+asset_id: ccdvf_workflow_quiz_3_twin
+lesson_id: ccdvf-workflow-or-agent
+widget_kind: concept_check
+title: "Twin 3: Labels in a photo archive"
+check_id: chk_ccdvf_workflow_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_2_cost_of_a_mistake
+twin_of_asset_id: ccdvf_workflow_quiz_3
+task_statement_ids:
+  - ccdvf-architecture-and-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: a mistake now costs one click, and nobody has to prove anything. So a
+  person's yes for each photo costs more than the mistakes that it stops.
+prompt_markdown: >-
+  An agent works through a newspaper's old photos. Each photo is different, so the agent picks its own
+  steps to find out what it shows. After that, the photo gets a label such as "sports". Anyone in the
+  office can change a label with one click, and nobody ever has to prove who set it. The team has no
+  time to look at single photos. How should the labels be set?
+options:
+  - option_id: opt_z5t8w3c6
+    label: "The agent sets each label itself, and lists them in a report at the end"
+  - option_id: opt_k2n7r4v9
+    label: "The agent makes a list, and code sets and logs the labels after a person's yes"
+  - option_id: opt_q8h5x2m7
+    label: "The agent makes a list, and a second agent checks it and sets the labels"
+  - option_id: opt_j4d6b9f3
+    label: "Code sets each label in fixed steps, and there is no agent"
+server_only:
+  correct_option_ids:
+    - opt_z5t8w3c6
+  per_option_rationales:
+    opt_z5t8w3c6: >
+      A wrong label costs one click, so the agent may set it. The report is enough to find the strange
+      ones later.
+    opt_k2n7r4v9: >
+      This is right when a mistake can't be undone or someone has to prove the yes. Here, a person would
+      have to look at each photo, and the team has no time for that.
+    opt_q8h5x2m7: >
+      The second agent costs money for each photo, only to stop mistakes that anyone can correct with one
+      click.
+    opt_j4d6b9f3: >
+      Each photo is different, so nobody can write down the steps that find out what it shows.
+  explanation_summary: >
+    When a mistake is cheap and nobody has to prove anything, the agent can do the last step, too. A
+    person's yes is for steps where a mistake is costly.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

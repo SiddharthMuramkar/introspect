@@ -1,0 +1,71 @@
+asset_id: ccdvf_choose_s3_one_or_many
+lesson_id: ccdvf-tool-skill-or-server
+widget_kind: concept_check
+title: "Quick check: A stock function for two apps"
+check_id: chk_ccdvf_choose_s3_one_or_many
+check_kind: single_choice
+covers_beat_id: beat_3_one_app_or_many
+task_statement_ids:
+  - ccdvf-capability-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/how-tool-use-works"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Go through the same three questions for each place: who starts it, who runs it, and who has to
+  release again when the rules change next month? Two of the places also can't give Claude the
+  live numbers. Don't name the best place before the learner answers.
+prompt_markdown: >-
+  The furniture shop's customer chat has a function that works out what is in stock, and Claude
+  calls it as a tool. Now the staff app needs exactly the same answer. The warehouse team, which
+  works on neither app, changes the stock rules every month. Where should the function live?
+options:
+  - option_id: opt_u5k9d3wn
+    label: "In both apps, as a custom tool with the same code"
+  - option_id: opt_b8t2x6fh
+    label: "On a separate MCP server, which both apps connect to"
+  - option_id: opt_m3r7v4jq
+    label: "In a skill that both apps load, with the stock rules written out"
+  - option_id: opt_w6y4c8pz
+    label: "At Anthropic, as code that Claude writes and runs with the code execution tool"
+server_only:
+  correct_option_ids:
+    - opt_b8t2x6fh
+  per_option_rationales:
+    opt_u5k9d3wn: >
+      Each app starts and runs its own copy. That works today. Next month, both app teams must
+      change their copy and release again. If one forgets, the two apps give different answers.
+    opt_b8t2x6fh: >
+      The warehouse team can start and run the server itself. Next month it changes the rules in
+      one place, and both apps get the new answer without a new release.
+    opt_m3r7v4jq: >
+      Claude opens the skill and learns the rules, but a skill can't tell it what is in stock right
+      now. Next month, someone has to change the skill and upload it again.
+    opt_w6y4c8pz: >
+      Anthropic starts and runs this code, on a closed machine without internet access. It can't
+      reach the shop's stock data, so there is nothing to work out.
+  explanation_summary: >
+    A function can leave its app when others need it too, or when another team maintains it. Here
+    both are true. The price is a server that somebody has to host and protect.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/how-tool-use-works"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/mcp-connector"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-overview"
+      scope_constraint: standard

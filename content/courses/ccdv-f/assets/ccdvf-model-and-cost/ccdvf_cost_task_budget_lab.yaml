@@ -1,0 +1,103 @@
+asset_id: ccdvf_cost_task_budget_lab
+lesson_id: ccdvf-find-the-cost
+widget_kind: what_if_lab
+title: "Two runs of one coding agent (example runs)"
+task_statement_ids:
+  - ccdvf-cost-diagnosis-and-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/task-budgets"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-budgets"
+    scope_constraint: standard
+tutor_notes: >
+  Both runs and all token counts are invented examples. The lab opens with max_tokens 64,000 and no
+  task budget, so just the run in circles fails. Don't name the winning pair before the learner
+  finds it. Keep three controls apart: max_tokens is a hard limit on one reply that Claude doesn't
+  see, a task budget (beta) is advice for the whole run that Claude sees, and a hard stop is a limit
+  in your own code or a Claude Managed Agents session budget (beta). Task budgets aren't available
+  in Claude Managed Agents. The smallest accepted task budget is 20,000 tokens. The docs advise
+  measuring normal runs without a budget first, and starting at the 99th percentile. In another run,
+  Claude could go further past the budget.
+lab:
+  form: guess_and_run
+  goal: "The ordinary run finishes. The run in circles ends below 120,000 tokens."
+  controls:
+    - type: options
+      id: reply_limit
+      label: "`max_tokens` for each reply"
+      start: high
+      options:
+        - { id: low, label: "2,000" }
+        - { id: high, label: "64,000" }
+    - type: options
+      id: run_budget
+      label: "Task budget for the whole run"
+      start: no_budget
+      options:
+        - { id: no_budget, label: "None" }
+        - { id: too_small, label: "20,000 tokens" }
+        - { id: just_above, label: "100,000 tokens" }
+  guess:
+    label: "How many runs end well?"
+    options:
+      - { id: both, label: "Both" }
+      - { id: one, label: "Only one" }
+      - { id: neither, label: "Neither" }
+  rows:
+    - id: ordinary_run
+      title: "Ordinary run: the agent fixes a broken test"
+      detail: "It needs about 80,000 new tokens in 12 replies. The longest reply has 9,000 tokens."
+      outcomes:
+        - when: { reply_limit: low, run_budget: [no_budget, just_above] }
+          right: false
+          text: "The longest reply stops at 2,000 tokens with `stop_reason: \"max_tokens\"`. The fix is incomplete, and you still pay for it."
+        - when: { reply_limit: low, run_budget: too_small }
+          right: false
+          text: "Claude sees that 20,000 tokens are too few and leaves out most of the work. One reply is also cut off at 2,000 tokens."
+        - when: { reply_limit: high, run_budget: no_budget }
+          right: true
+          text: "Claude finishes the fix after 80,000 tokens."
+        - when: { reply_limit: high, run_budget: too_small }
+          right: false
+          text: "Claude sees that 20,000 tokens are too few. It stops early, and the fix is incomplete."
+        - when: { reply_limit: high, run_budget: just_above }
+          right: true
+          text: "Claude finishes the fix after 80,000 tokens, with 20,000 tokens left."
+    - id: circling_run
+      title: "Run in circles: the agent reads the same files again and again"
+      detail: "Each round adds about 3,000 new tokens and finds nothing useful."
+      outcomes:
+        - when: { reply_limit: high, run_budget: no_budget }
+          right: false
+          text: "After 300 rounds and 900,000 tokens, it's still reading. You have to stop it by hand."
+        - when: { reply_limit: low, run_budget: no_budget }
+          right: false
+          text: "No single reply reaches 2,000 tokens. After 300 rounds and 900,000 tokens, it's still reading."
+        - when: { run_budget: too_small }
+          right: true
+          text: "Claude sees that the budget is almost gone. It stops at 21,000 tokens and says what it couldn't find."
+        - when: { run_budget: just_above }
+          right: true
+          text: "Claude sees that the budget is almost gone. It stops at 103,000 tokens, a little too late, and says what it couldn't find."
+  results:
+    - when: { reply_limit: high, run_budget: no_budget }
+      line: "1 of 2 right: the ordinary run."
+      why: "Each reply has enough room, but nothing limits the number of rounds. So the run in circles goes on."
+    - when: { reply_limit: low, run_budget: no_budget }
+      line: "0 of 2 right."
+      why: "The low limit cuts off the one reply that needs room. It doesn't stop the run in circles, because each of its replies is short."
+    - when: { reply_limit: low, run_budget: too_small }
+      line: "1 of 2 right: the run in circles."
+      why: "The budget ends the run in circles. But the ordinary run now has too few tokens and too little room for its longest reply."
+    - when: { reply_limit: low, run_budget: just_above }
+      line: "1 of 2 right: the run in circles."
+      why: "The budget is big enough for an ordinary run. But it doesn't change the limit on one reply, so the longest reply is still cut off."
+    - when: { reply_limit: high, run_budget: too_small }
+      line: "1 of 2 right: the run in circles."
+      why: "The budget is smaller than an ordinary run, so Claude stops before the job is done. Measure the new tokens of some normal runs before you set a budget."
+    - when: { reply_limit: high, run_budget: just_above }
+      line: "2 of 2 right."
+      why: "Each reply has enough room. The budget is a little higher than an ordinary run needs, so it only matters when a run goes wrong."
+      note: "Another run could go further past the budget, because it's only advice. If a run must never cost more than a fixed sum, stop it in your own code. The budget counts only new tokens. Your bill also counts the history that you send again."

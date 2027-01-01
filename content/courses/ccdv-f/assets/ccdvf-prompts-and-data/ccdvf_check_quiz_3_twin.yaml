@@ -1,0 +1,54 @@
+asset_id: ccdvf_check_quiz_3_twin
+lesson_id: ccdvf-check-before-you-save
+widget_kind: concept_check
+title: "Twin 3: The delivery note that says 94"
+check_id: chk_ccdvf_check_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_stop_reasons
+twin_of_asset_id: ccdvf_check_quiz_3
+task_statement_ids:
+  - ccdvf-structured-output-and-defensive-parsing
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/handling-stop-reasons"
+    scope_constraint: standard
+tutor_notes: >
+  In the price list question the reply never fitted the schema. Ask what is different about
+  the stop reason here, and who knows that the total is wrong: the API, Claude or the team's
+  code?
+prompt_markdown: >
+  A canteen turns delivery notes into JSON with `output_config.format` on Claude Opus 5.6.
+  One reply ends with `stop_reason: "end_turn"` and fits the schema. But `total` is 49. The
+  delivery note says 94, and the lines in the reply add up to 94 too. This is the first
+  failure for this note. What should the code do next?
+options:
+  - option_id: opt_3nhr3dkm
+    label: "Throw this reply away, and send exactly the same request one more time."
+  - option_id: opt_5pp9vjzz
+    label: "Send the request again with twice the `max_tokens`, so that Claude has room to finish the total."
+  - option_id: opt_psvxfqy3
+    label: "Send one repair turn that holds the delivery note, this reply and the exact error."
+  - option_id: opt_dqcppgva
+    label: "Save the reply, because it ended with `end_turn` and fits the schema."
+server_only:
+  correct_option_ids:
+    - opt_psvxfqy3
+  per_option_rationales:
+    opt_3nhr3dkm: "Claude never hears what was wrong, so it can make the same mistake. A plain second try is for a reply that didn't fit the schema."
+    opt_5pp9vjzz: "The reply ended with `end_turn`, so Claude was finished. More room doesn't correct a number."
+    opt_psvxfqy3: "The reply is complete, and one number is wrong. With the note, the reply and the exact error, Claude can correct it. Then the code checks again."
+    opt_dqcppgva: "A schema checks the shape of the data. It can't see that 49 should be 94, so your own check has the last word."
+  explanation_summary: >
+    The stop reason decides. A finished reply that fails your own check gets one repair with
+    the exact error. A reply that ended with schema_enforcement_failed is thrown away, and
+    the same request goes out again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/structured-outputs-troubleshooting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handling-stop-reasons"
+      scope_constraint: standard

@@ -1,0 +1,247 @@
+lesson_id: ccdvf-measure-your-app
+topic_id: ccdvf-test-and-debug
+title: "Success criteria, golden sets, behavioral checks and a calibrated judge"
+learner_title: "Measure if your app's answers are good"
+slug: ccdvf-measure-your-app
+display_order: 1
+is_lab: false
+learning_goal: >
+  Turn "the answers should be good" into a number that a broken app can't reach, measure it on
+  real cases with agreed answers, choose who marks each part, and check a Claude judge against
+  people's marks before trusting it.
+summary: >
+  Covers success criteria and defensible metrics for rare events, golden sets with edge cases,
+  do-nothing cases and a held-out part, behavioral checks of tool calls and end state, and
+  calibrating an LLM-as-judge against human labels.
+task_statement_ids:
+  - ccdvf-evaluation-design
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_measure_app_target_lab
+  - ccdvf_measure_app_golden_set_walk
+  - ccdvf_measure_app_refund_check
+  - ccdvf_measure_app_judge_lab
+
+quiz_asset_ids:
+  - ccdvf_measure_app_quiz_1
+  - ccdvf_measure_app_quiz_2
+  - ccdvf_measure_app_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_wish_to_number
+    title: "Success criteria that a broken app can't reach"
+    target_concept: >
+      Success criteria say what is counted, on which cases, and the number to reach. When the
+      thing you look for is rare, overall accuracy misleads, because a version that flags nothing
+      is almost always right. Pair how many real cases were found (recall) with how many flags
+      were right (precision), on cases of both kinds and on enough of them.
+    exam_traps:
+      - "Reading a high overall accuracy as proof that rare events are found"
+      - "Counting only the real cases found, which a version that flags everything also reaches"
+      - "Judging by a handful of rare cases, where one email decides"
+    check_goal: >
+      Learner finds the number and the cases that stop both broken versions and let the working
+      one pass. Don't name the winning pair, or say that accuracy misleads, before they have run
+      it.
+    asset_ids:
+      - ccdvf_measure_app_target_lab
+    pinned_source_refs:
+      - "claude-code/eval-builder#read-eval-scores"
+      - "claude-code/eval-builder#grow-a-test-set"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis"
+      - "platform/develop-tests#define-your-success-criteria"
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    learner:
+      title: "Turn a wish into a number"
+      explain: |
+        Everyone wants an app that gives good answers. But "good" is a wish, and you can't test a wish. So write **success criteria**: what you count, on which cases, and the number to reach.
+
+        Be careful: a broken app can reach a badly chosen number too. A number that stops the broken ones is a **defensible metric**.
+
+        A hotel group gets 1,000 guest emails. 20 of them are **safety reports**, such as "Our balcony door doesn't lock". Claude must flag these, so that a manager reads them first. The group has three versions of its app:
+
+        - **A** flags no email.
+        - **B** flags every email.
+        - **C** flags 30 emails. 18 of them are safety reports.
+      try_it: "Pick your guess and click **Run**. Read which versions pass. Then change one setting at a time, until only Version C passes."
+      opener: "Which of the three versions would you put to work? Now look at the numbers: would they agree with you?"
+      starters:
+        - "How do I choose the number to reach?"
+        - "What if I want to measure something like politeness?"
+        - "Can I have more than one success criterion?"
+
+  - beat_id: beat_2_golden_set
+    title: "Golden sets: real cases with agreed answers"
+    target_concept: >
+      A golden set (a test set with golden answers in the docs) holds real cases whose right
+      answers people agree on, including edge cases and cases where the app should do nothing.
+      Start with 20 to 50 real failures and add cases to see smaller changes. Hold part of the
+      set out for the final check, because a prompt changed again and again on the same cases
+      fits those cases.
+    exam_traps:
+      - "Filling the set with easy invented cases, or with the examples from the system prompt"
+      - "Keeping a case whose right answer two experts don't agree on"
+      - "Reporting the score on the same cases that the prompt was changed on"
+    check_goal: >
+      Learner makes three decisions about the hotel's first set and sees what each one does to
+      the score. Don't name the right choice before they decide.
+    asset_ids:
+      - ccdvf_measure_app_golden_set_walk
+    pinned_source_refs:
+      - "claude-code/eval-builder#read-eval-scores"
+      - "claude-code/eval-builder#grow-a-test-set"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis"
+      - "platform/develop-tests#define-your-success-criteria"
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    learner:
+      title: "Collect cases people agree on"
+      explain: |
+        Your number needs cases to run on. Collect inputs, and write down the right answer to each one. This collection is a **golden set**. The docs also call it a *test set*.
+
+        You don't need hundreds of cases to begin. 20 to 50 real failures are a good start, because early changes have a big effect. Later, add more cases to see smaller changes too.
+
+        But a golden set can fool you in three ways:
+
+        - Its cases are easier than real life.
+        - People don't agree on a right answer.
+        - You changed the prompt until it fit exactly these cases.
+
+        The hotel group from Step 1 now builds its first set.
+      try_it: "Make the three decisions below. Each time, pick one and click **Choose**. Then read what it does to the score."
+      opener: "For each decision, ask one question: could this make the score look better than the app really is?"
+      starters:
+        - "What is an edge case?"
+        - "Can Claude write test cases for me?"
+        - "How do I know when my set is big enough?"
+
+  - beat_id: beat_3_who_marks
+    title: "Code, Claude and people as markers, and behavioral checks"
+    target_concept: >
+      Code checks what a rule can settle, Claude judges what needs judgment, and people set the
+      standard on a sample. A behavioral check looks at what the app did: its tool calls and the
+      state they leave behind (tool calls verification and outcome in the docs). Don't demand one
+      fixed order of tool calls when several ways are right.
+    exam_traps:
+      - "Checking the words of the reply when the job is an action"
+      - "Demanding one fixed order of tool calls, which fails good runs"
+      - "Planning for people to mark each run"
+    check_goal: >
+      Learner finds the check that notices a refund that was announced but never saved. Don't
+      point to the database before they answer.
+    asset_ids:
+      - ccdvf_measure_app_refund_check
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "claude-code/plugin-evals#grader-types"
+      - "platform/develop-tests#grade-your-evaluations"
+    learner:
+      title: "Choose who marks the answers"
+      explain: |
+        Who decides if an answer is right? There are three kinds of markers (the docs say *graders*):
+
+        - **Code** checks what a rule can settle, such as a date format. It's fast, and it gives the same mark each time.
+        - **Claude** judges what no simple rule can settle, such as a polite tone.
+        - **People** set the standard. They are slow and expensive, so save them for a sample.
+
+        Then decide what they look at. An app can say that it did a job and not do it. A check of what the app did, not of what it said, is a **behavioral check**.
+      try_it: "Read what went wrong in the toy shop. For each check, ask what it would miss. Pick one and click **Check answer**."
+      opener: "Take the four checks one at a time. What would each one have said about yesterday's chat?"
+      starters:
+        - "When does the order of tool calls matter?"
+        - "Can code check a polite tone?"
+        - "How often should people read the answers?"
+
+  - beat_id: beat_4_check_the_judge
+    title: "Calibrating an LLM-as-judge"
+    target_concept: >
+      An LLM-as-judge counts only after its marks agree with people's marks on a sample. Clear
+      questions stop the tone from deciding, an "unknown" mark stops guessing, and code compares
+      exact facts such as prices.
+    exam_traps:
+      - "Trusting a judge's score that nobody compared with people's marks"
+      - "Asking one broad question, so that a friendly tone passes"
+      - "Leaving an exact fact, such as a price, to the judge"
+    check_goal: >
+      Learner finds the settings that make the judge match the team leads on all six replies. Don't
+      name the setting that is missing before they have run it.
+    asset_ids:
+      - ccdvf_measure_app_judge_lab
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "claude-code/plugin-evals#grader-types"
+      - "platform/develop-tests#grade-your-evaluations"
+    learner:
+      title: "Check the judge before you trust it"
+      explain: |
+        So Claude can mark answers. It reads an answer and your questions about it, and returns a mark such as Pass or Fail. This is called an **LLM-as-judge**. An LLM is a language model, such as Claude.
+
+        But who checks the judge? People do. They mark a sample by hand, and the judge marks the same answers. Where the marks differ, you improve the judge and compare again. A judge that agrees with people is **calibrated**. From then on, people only look in now and then.
+
+        At a driving school, the team leads marked six chat replies. Now they check their judge against these marks.
+      try_it: "Pick your guess and click **Run**. Find the replies where the judge and the team leads don't agree. Change one setting, then run it again."
+      opener: "Take the six replies one at a time. What would you need to know before you could mark each one?"
+      starters:
+        - "Should the judge be a different model?"
+        - "One judge for everything, or one for each question?"
+        - "How many replies should people mark?"
+
+checked_facts:
+  - id: accuracy_hides_rare_failures
+    wrong_belief: "95% overall accuracy proves a classifier works on rare events."
+    fact: "When target events are rare, a model that flags nothing can score above 95% overall accuracy, so you need metrics for how many real cases were found and how many flags were right, on enough cases."
+    sources:
+      - "claude-code/eval-builder#read-eval-scores"
+      - "claude-code/eval-builder#grow-a-test-set"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis"
+      - "platform/develop-tests#define-your-success-criteria"
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    official_url: "https://code.claude.com/docs/en/eval-builder#read-eval-scores"
+    steps:
+      - beat_1_wish_to_number
+      - beat_2_golden_set
+  - id: grade_outcomes_not_transcripts
+    wrong_belief: "Checking that Claude wrote 'done' or followed one fixed order of tool calls proves the app succeeded."
+    fact: "Verify the tool calls and final state in your system, and avoid requiring one rigid sequence of steps when several valid paths reach the same outcome."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "claude-code/plugin-evals#grader-types"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_3_who_marks
+      - beat_4_check_the_judge
+  - id: calibrate_llm_judge
+    wrong_belief: "An LLM-as-judge works reliably out of the box without human comparison."
+    fact: "Compare an LLM-as-judge against human-labeled answers first, give it clear criteria and a way to answer unknown, and let code verify exact rules like prices or schemas."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+      - "platform/develop-tests#grade-your-evaluations"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_3_who_marks
+      - beat_4_check_the_judge

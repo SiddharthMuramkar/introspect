@@ -1,0 +1,68 @@
+asset_id: ccdvf_make_rule_hold_quiz_1
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: concept_check
+title: "Quiz 1: The museum's night reviewer"
+check_id: chk_ccdvf_make_rule_hold_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_check_what_loads
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/claude-code-features"
+    scope_constraint: standard
+tutor_notes: >
+  Go through the options one by one. allowedTools approves in advance and takes nothing away.
+  settingSources is left out, so the project's settings load, with the hook in them.
+prompt_markdown: >-
+  A museum's agent reads the code of the ticket shop each night and lists problems. It must not
+  change a file. A hook in the project's `.claude/settings.json` must log each file that the agent
+  reads. The agent starts with these options. What can go wrong?
+code_language: typescript
+code_snippet: |
+  const options = {
+    allowedTools: ["Read", "Grep"],
+    permissionMode: "acceptEdits",
+    maxTurns: 40
+  };
+options:
+  - option_id: opt_b7k3w9f2
+    label: "A night that goes in circles never ends, because 40 turns are only a warning"
+  - option_id: opt_h4t8c2v6
+    label: "The log stays empty, because no option names the project's settings file"
+  - option_id: opt_m9d5r3x7
+    label: "The agent waits at each `Read`, because nobody is there to say yes"
+  - option_id: opt_w6n2j8q4
+    label: "Claude can change a file, because the list only approves tools in advance"
+server_only:
+  correct_option_ids:
+    - opt_w6n2j8q4
+  per_option_rationales:
+    opt_b7k3w9f2: >
+      `maxTurns` is a real limit. At 40 turns, the run stops, and the `subtype` of the result is
+      `error_max_turns`.
+    opt_h4t8c2v6: >
+      `settingSources` is left out, and then the user's, the project's and the local settings load.
+      The hook comes with them.
+    opt_m9d5r3x7: >
+      `Read` is on the list in `allowedTools`, so it has its yes in advance.
+    opt_w6n2j8q4: >
+      `allowedTools` takes nothing away. `Edit` and `Write` are still there, and `acceptEdits` says
+      yes to them. With `tools: ["Read", "Grep"]`, Claude wouldn't have them.
+  explanation_summary: >
+    Ask of each option: does it approve, remove or load something? `allowedTools` approves.
+    `tools` and `disallowedTools` decide what Claude has. `settingSources`, left out, loads the
+    normal settings files with their hooks.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#allow-and-deny-rules"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/claude-code-features#control-filesystem-settings-with-settingsources"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/agent-loop#turns-and-budget"
+      scope_constraint: standard

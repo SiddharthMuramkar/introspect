@@ -1,0 +1,134 @@
+asset_id: ccdvf_effort_symptom_walk
+lesson_id: ccdvf-effort-and-limits
+widget_kind: scenario_walkthrough
+title: "Three complaints about one app"
+subtitle: "A bike insurer uses Claude to read damage claims. Choose one change for each complaint."
+task_statement_ids:
+  - ccdvf-generation-mechanics-and-model-options
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+tutor_notes: >
+  Three faults that look alike to the people who complain. Before each choice, ask what the
+  evidence shows: did Claude finish (end_turn) or was it cut off, is the content wrong or only
+  its shape, and what exactly does the program send back after a tool call? Don't name the fix
+  first. Afterwards, contrast the three fixes, and add the fourth case from the Step: a value
+  that must never be wrong belongs in the insurer's own code. If the learner asks about thinking
+  blocks: leaving all of them out loses the reasoning even when there's no error, and changing or
+  leaving out only some of them returns status 400.
+stages:
+  - stage_id: stage_shallow_summary
+    beat_id: beat_4_symptom_to_setting
+    title: "Complaint 1: \"It misses things\""
+    prompt_markdown: >
+      Claude reads each claim, up to 30 pages long, and writes a summary. The claims manager
+      says: "The summary looks finished, but it didn't notice that the bike was sold two weeks
+      before the accident." These replies use about 700 tokens and end with
+      `stop_reason: "end_turn"`. The request sends `effort: "low"` and `max_tokens: 16000`.
+      What do you change?
+    context_note: "Short claims are fine. Only the long, difficult ones have this problem."
+    choices:
+      - choice_id: shallow_raise_limit
+        label: "Raise `max_tokens` to 32000"
+        consequence_markdown: >
+          Nothing changes. Claude used about 700 of its 16,000 tokens and stopped because it had
+          finished. More room doesn't make it look harder, so the sale is still missed.
+        tradeoff_note: "More room helps an answer that was cut off. This one wasn't."
+        risk_level: medium
+        next_stage_id: stage_changing_format
+      - choice_id: shallow_raise_effort
+        label: "Send `effort: \"high\"` for the long claims"
+        consequence_markdown: >
+          Claude now thinks before it writes. It compares the dates in the claim, sees that the
+          bike was sold before the accident, and says so. Short claims keep the low level.
+        tradeoff_note: "Long claims take more time and tokens, and here the extra work finds something."
+        risk_level: low
+        next_stage_id: stage_changing_format
+      - choice_id: shallow_longer_prompt
+        label: "Ask in the prompt for a summary that is twice as long"
+        consequence_markdown: >
+          The summaries get longer. They repeat more of the claim, and the dates still aren't
+          compared, so the sale is still missed.
+        tradeoff_note: "The prompt sets the length. A longer text isn't a deeper check."
+        risk_level: medium
+        next_stage_id: stage_changing_format
+
+  - stage_id: stage_changing_format
+    beat_id: beat_4_symptom_to_setting
+    title: "Complaint 2: \"The import keeps breaking\""
+    prompt_markdown: >
+      The content is now right. A small program saves each result in the insurer's database, and
+      its developer complains: "Yesterday the date was in `date`. Today it's in `claim_date`, and
+      one reply was a table." The prompt already says: "Always use the same format." What do you
+      change?
+    context_note: "Every reply is complete and ends with `stop_reason: \"end_turn\"`."
+    choices:
+      - choice_id: format_max_effort
+        label: "Send `effort: \"max\"`, so that Claude takes more care"
+        consequence_markdown: >
+          Claude thinks for much longer about each claim. The content stays right, and the field
+          names still change from one reply to the next.
+        tradeoff_note: "Effort changes how much work Claude does. It doesn't fix the shape of the reply."
+        risk_level: medium
+        next_stage_id: stage_lost_thinking
+      - choice_id: format_firmer_prompt
+        label: "Write the prompt rule in capital letters and add an example"
+        consequence_markdown: >
+          It helps, and most replies now use `date`. On Friday one reply uses `day_of_claim`, and
+          the import breaks again. A prompt asks for a format, but it can't hold Claude to it.
+        tradeoff_note: "Fewer failures, but the program still has to expect them."
+        risk_level: medium
+        next_stage_id: stage_lost_thinking
+      - choice_id: format_schema
+        label: "Send a JSON schema with the request, through structured outputs"
+        consequence_markdown: >
+          Each finished reply now has the same fields with the same names, and the import runs.
+          The program still checks the values, because a schema fixes the shape and not the facts.
+        tradeoff_note: "You write the schema once and update it when the database changes."
+        risk_level: low
+        next_stage_id: stage_lost_thinking
+
+  - stage_id: stage_lost_thinking
+    beat_id: beat_4_symptom_to_setting
+    title: "Complaint 3: \"It forgets its own plan\""
+    prompt_markdown: >
+      Claude can now look up a policy with a tool. A tester says: "It makes a good plan, looks up
+      the policy, and then starts again as if it had never made the plan." After each lookup, the
+      program adds two things to `messages`: Claude's `tool_use` block and the `tool_result`.
+      What do you change?
+    context_note: "The API returns no error, and each `tool_use_id` matches."
+    choices:
+      - choice_id: lost_more_effort
+        label: "Send a higher effort level, so that Claude makes the plan again after each lookup"
+        consequence_markdown: >
+          Claude thinks longer before the lookup, and that thinking is lost as well. After the
+          lookup it starts again, so you pay for the same plan twice.
+        tradeoff_note: "More thinking doesn't help while the program throws it away."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: lost_whole_message
+        label: "Add Claude's whole message, with its thinking blocks unchanged, and then the `tool_result`"
+        consequence_markdown: >
+          Claude gets its own thinking back and goes on from its plan. The program copies the
+          blocks exactly as they came, even when they look empty.
+        tradeoff_note: "The blocks take up some room in the request, and Claude keeps its plan."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: lost_own_summary
+        label: "Write a short summary of Claude's plan yourself and add it to the `tool_result`"
+        consequence_markdown: >
+          The newest models don't show the text of their thinking by default, so your program has
+          nothing to summarize. Claude still doesn't get its own thinking back.
+        tradeoff_note: "Extra code, and it can't replace the original blocks."
+        risk_level: medium
+        next_stage_id: null

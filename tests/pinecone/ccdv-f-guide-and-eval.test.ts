@@ -66,7 +66,25 @@ describe('Developer Foundations v1.1 guide cutter and golden queries (#232)', ()
     }
   });
 
-  it('passes the 27 golden queries offline over all 24 docs in its own namespace', async () => {
+  it('cuts every guide section that a Lesson or widget cites', () => {
+    // In the real PDF an area has no text of its own, so its heading gives no section to cite.
+    const keys = new Set(guide.map((d) => d.section_key).filter((key) => !/-domain-\d-/.test(key)));
+    const root = path.resolve('content/courses/ccdv-f');
+    const cited = fs
+      .readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.yaml'))
+      .flatMap((file) =>
+        [
+          ...fs
+            .readFileSync(path.join(root, file), 'utf8')
+            .matchAll(/exam-guide\/ccdv-f-v1\.1#[a-z0-9-]+/g),
+        ].map(([key]) => ({ file, key }))
+      );
+    expect(cited.length).toBeGreaterThan(0);
+    expect(cited.filter(({ key }) => !keys.has(key))).toEqual([]);
+  });
+
+  it('passes the 242 golden queries offline over all 176 docs in its own namespace', async () => {
     const manifest = parseYaml(
       fs.readFileSync(path.resolve('content/courses/ccdv-f/release-manifest.yaml'), 'utf8')
     ) as { pinecone_namespace: string };
@@ -91,7 +109,7 @@ describe('Developer Foundations v1.1 guide cutter and golden queries (#232)', ()
       requiredAnchors: contract.allowedDocSlugs.map((docSlug) => ({ type: 'page', docSlug })),
       ...deps,
     });
-    expect(report.queryCount).toBe(27);
+    expect(report.queryCount).toBe(242);
     expect(report.modes[0].anchorRegressions).toEqual([]);
     for (const q of report.modes[0].perQuery) {
       expect(q.hitAt5, q.id).toBe(true);

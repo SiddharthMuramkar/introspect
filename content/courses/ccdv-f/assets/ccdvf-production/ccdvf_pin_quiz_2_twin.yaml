@@ -1,0 +1,52 @@
+asset_id: ccdvf_pin_quiz_2_twin
+lesson_id: ccdvf-pin-versions
+widget_kind: concept_check
+title: "Twin 2: The Tailor's New Prompt"
+check_id: chk_ccdvf_pin_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_prompt_version
+twin_of_asset_id: ccdvf_pin_quiz_2
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-sessions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-agent-setup"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: this request names version 8, so a new version changes nothing for
+  customers until somebody changes the number in the app.
+prompt_markdown: >-
+  A tailor has a chat for customers on Managed Agents. The request for each new chat has the line
+  below. On Monday, a colleague improves the system prompt of the agent and saves it. This makes
+  version 9. Which version answers a customer who starts a chat on Tuesday?
+code_language: json
+code_snippet: |
+  "agent": { "type": "agent", "id": "agent_tailor_chat", "version": 8 }
+options:
+  - option_id: opt_u5k2n8xt
+    label: "Version 9, because the agent always answers with its latest version"
+  - option_id: opt_a7r9w4cd
+    label: "Version 9, because saving it replaced version 8"
+  - option_id: opt_s3b6m9vh
+    label: "Version 8, because the code of the app is still the same"
+  - option_id: opt_e8q4j2yp
+    label: "None. The API returns an error, because version 8 is no longer the latest one"
+server_only:
+  correct_option_ids:
+    - opt_s3b6m9vh
+  per_option_rationales:
+    opt_u5k2n8xt: "That happens when a request has only the agent ID. This request names version 8."
+    opt_a7r9w4cd: "A new version doesn't replace the old one. Version 8 is still stored, and the app can ask for it."
+    opt_s3b6m9vh: "The app asks for version 8 by number, and nobody changed that number. So customers see the new prompt only after the app names version 9."
+    opt_e8q4j2yp: "An older version is allowed. That is also why you can go back to it when a new one goes wrong."
+  explanation_summary: "Look for a number in the request. With a number, the app stays on that version until somebody changes it. With only the agent ID, the same Monday edit would reach customers at once."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-sessions"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-agent-setup"
+      scope_constraint: standard

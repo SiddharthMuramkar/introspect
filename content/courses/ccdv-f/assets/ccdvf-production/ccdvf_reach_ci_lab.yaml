@@ -1,0 +1,116 @@
+asset_id: ccdvf_reach_ci_lab
+lesson_id: ccdvf-what-reaches-claude
+widget_kind: what_if_lab
+title: "Who may run the tests?"
+task_statement_ids:
+  - ccdvf-configuration-and-sdlc-integration
+  - ccdvf-claude-code-operation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+tutor_notes: >
+  The learner follows one permission, "Claude may run the tests", from a laptop to a CI job. Ask two
+  questions for each row: is the file there, and does Claude Code use it there? The CI job works in a
+  folder that nobody trusted, so the repo's allow rules don't count, but its deny rules hold and
+  `claude -p` runs its hooks. `--bare` skips hooks, MCP servers and CLAUDE.md, and still reads the
+  permission rules. `acceptEdits` stays in the CI command in all six runs, so Claude can edit files
+  there. Both laptops use `default` mode. In `auto` mode, where a new terminal session often starts,
+  a second model checks the test command and can let it run without a rule. Don't name the winning
+  settings before the learner has run some of their own.
+lab:
+  form: guess_and_run
+  goal: "Claude may run the tests without a question in all three places, and the repo's hook formats each file that Claude edits in CI."
+  controls:
+    - type: options
+      id: where_allowed
+      label: "Where you allow the test command"
+      stacked: true
+      start: shared
+      options:
+        - { id: personal, label: "Your own `~/.claude/settings.json`, in your home folder" }
+        - { id: shared, label: "The repo's `.claude/settings.json`" }
+        - { id: shared_plus_flag, label: "The repo's `.claude/settings.json`, plus `--allowedTools` in the CI command" }
+    - type: options
+      id: ci_start
+      label: "How the CI job starts Claude"
+      start: p
+      options:
+        - { id: p, label: "`claude -p`" }
+        - { id: p_bare, label: "`claude -p --bare`" }
+  guess:
+    label: "How many of the 4 go right?"
+    options:
+      - { id: guess_all, label: "All 4" }
+      - { id: guess_some, label: "2 or 3" }
+      - { id: guess_few, label: "1 or none" }
+  rows:
+    - id: laptop_tests
+      title: "Tests on your laptop, in a trusted folder"
+      detail: "Claude Code is in `default` mode here, so it asks before it runs tests that no rule allows."
+      outcomes:
+        - when: { where_allowed: personal }
+          right: true
+          text: "Your own settings file allows them."
+        - when: { where_allowed: [shared, shared_plus_flag] }
+          right: true
+          text: "The repo's file allows them, because you trusted this folder."
+    - id: colleague_tests
+      title: "Tests on a colleague's laptop, in a trusted folder"
+      detail: "Claude Code is in `default` mode here too."
+      outcomes:
+        - when: { where_allowed: personal }
+          right: false
+          text: "Your own file isn't on this laptop, so Claude Code stops and asks your colleague."
+        - when: { where_allowed: [shared, shared_plus_flag] }
+          right: true
+          text: "The repo's file allows them, because your colleague trusted this folder."
+    - id: ci_tests
+      title: "Tests in the CI job, in a fresh folder"
+      outcomes:
+        - when: { where_allowed: personal }
+          right: false
+          text: "Your own file isn't on this computer. Nobody can say yes, so the tests are refused."
+        - when: { where_allowed: shared }
+          right: false
+          text: "The file is there, but nobody trusted this folder. Its `allow` rule doesn't count, so the tests are refused."
+        - when: { where_allowed: shared_plus_flag }
+          right: true
+          text: "The command itself allows them, so the folder needs no trust."
+    - id: ci_hook
+      title: "The repo's formatting hook in the CI job"
+      detail: "The CI command uses `acceptEdits`, so Claude may edit files there."
+      outcomes:
+        - when: { ci_start: p }
+          right: true
+          text: "`claude -p` runs the repo's hooks without a question."
+        - when: { ci_start: p_bare }
+          right: false
+          text: "`--bare` skips all hooks, so the files stay unformatted."
+  results:
+    - when: { where_allowed: personal, ci_start: p }
+      line: "2 of 4 go right."
+      why: "Your own settings file works on one computer: yours. The hook is in the repo, so it works in CI."
+    - when: { where_allowed: personal, ci_start: p_bare }
+      line: "1 of 4 goes right."
+      why: "Your own settings file works on one computer: yours. In CI, `--bare` also switched off the hook."
+    - when: { where_allowed: shared, ci_start: p }
+      line: "3 of 4 go right."
+      why: "Both laptops use the repo's `allow` rule. The CI job has the same file, but not the trust."
+    - when: { where_allowed: shared, ci_start: p_bare }
+      line: "2 of 4 go right."
+      why: "Without trust, the `allow` rule still doesn't count in CI, and `--bare` also switched off the hook."
+    - when: { where_allowed: shared_plus_flag, ci_start: p }
+      line: "All 4 go right."
+      why: "The repo's file covers the laptops, the flag covers the CI job, and the hook runs."
+      note: "The repo's `deny` rules need no trust either, so they hold in CI. `claude -p` also connects the servers in `.mcp.json` without a question. Read a repo's hooks and servers before you run it like this."
+    - when: { where_allowed: shared_plus_flag, ci_start: p_bare }
+      line: "3 of 4 go right."
+      why: "The flag allows the tests here too, but `--bare` switched off the hook."
+      note: "`--bare` also skips `.mcp.json` servers and `CLAUDE.md`. `deny` rules are different: a repo rule that blocks `git push --force` still holds."

@@ -2,6 +2,7 @@ import { PRODUCT_NAME } from '@/lib/brand';
 import type { PublicLessonDTO } from '@/lib/content/projections';
 import { CourseFitJsonSchema } from '@/lib/content/shared-lessons';
 import type { TeachingBeatDTO } from '@/lib/contracts';
+import { formatLearnerTitle } from '@/lib/course/learner-copy';
 import {
   formatExamDomainsLine,
   formatExamHeaderLine,
@@ -65,8 +66,12 @@ ${learningGoal ? `Learning Goal: ${learningGoal}` : ''}${sharedChatSuffix}`;
   });
   const skillsSegment = skillNames.length > 0 ? ` | Exam skills: ${skillNames.join('; ')}` : '';
 
+  // A Shared Lesson keeps its Home title ("Topic 5.1 · Lesson 2: …"), and those numbers don't exist
+  // in this Course. Name the Lesson the way the Learner sees it.
+  const lessonTitle = formatLearnerTitle(lesson.title, lesson.learnerTitle);
+
   return [
-    `You are the ${PRODUCT_NAME} Tutor sitting beside the learner during "${lesson.title}".`,
+    `You are the ${PRODUCT_NAME} Tutor sitting beside the learner during "${lessonTitle}".`,
     examLine,
     ...(domainsLine ? [domainsLine] : []),
     `Pinned Lesson ID: ${lesson.lessonId} | Release: ${lesson.contentReleaseId}${skillsSegment}.`,

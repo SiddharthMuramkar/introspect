@@ -173,7 +173,7 @@ describe('demo-f template eval set & multi-exam eval runners (#222)', () => {
 
       // Case 2: own lesson fact
       const ownReq = captured.find((r) => r.evalCase.id === 'demof-02-own-lesson-fact')!;
-      expect(ownReq.system).toContain('Catalog Intake, Patron Cards, Holds, Transfers, and Return Audits');
+      expect(ownReq.system).toContain('Running the library lending desk');
 
       // Case 3: shared lesson framing includes shared-chat exam-naming sentence
       const sharedReq = captured.find((r) => r.evalCase.id === 'demof-03-shared-lesson-framing')!;

@@ -1,0 +1,47 @@
+asset_id: ccdvf_measure_app_quiz_1_twin
+lesson_id: ccdvf-measure-your-app
+widget_kind: concept_check
+title: "Twin 1: Damaged Books"
+check_id: chk_ccdvf_measure_app_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_wish_to_number
+twin_of_asset_id: ccdvf_measure_app_quiz_1
+task_statement_ids:
+  - ccdvf-evaluation-design
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: both kinds are equally common and each mistake costs the same, so the overall
+  share is a fair number here.
+prompt_markdown: >-
+  A book exchange gets 2,000 notes about used books. About half of them say that a book is
+  damaged. Its app sorts the notes into "damaged" and "fine". A wrong "damaged" costs ten minutes
+  of work, and so does a wrong "fine". The director wants one number in which each mistake counts
+  the same. Which number fits?
+options:
+  - option_id: opt_w3d8n5kv
+    label: "The share of all 2,000 notes that it sorted right"
+  - option_id: opt_c9t4h7qm
+    label: "The share of the damaged books that it found"
+  - option_id: opt_x6b2r8jf
+    label: "The share of its \"damaged\" marks that were right"
+  - option_id: opt_k7z5g3wp
+    label: "The share of the books in good condition that it left alone"
+server_only:
+  correct_option_ids:
+    - opt_w3d8n5kv
+  per_option_rationales:
+    opt_w3d8n5kv: "Both kinds are common, so a version that always gives the same answer gets only about 50%. And each mistake lowers the number by the same amount."
+    opt_c9t4h7qm: "A version that marks each book as damaged gets 100%. The number doesn't see any wrong \"damaged\"."
+    opt_x6b2r8jf: "This sees each wrong \"damaged\", but no wrong \"fine\". A version with one single right mark gets 100%."
+    opt_k7z5g3wp: "A version that marks each book as fine gets 100% and finds no damaged book."
+  explanation_summary: >-
+    Two facts decide: both kinds are equally common, and both mistakes cost the same. Then the
+    overall share is fair, and doing nothing doesn't pay. For something rare, this number would hide
+    the failures.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard

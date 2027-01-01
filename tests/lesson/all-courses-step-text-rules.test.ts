@@ -9,7 +9,7 @@ import {
   resolveSweepCourses,
   walkCourseYamlFiles,
 } from '../helpers/course-registry';
-import { scanLessonYamlForBannedTerms } from '../helpers/learner-copy-scanner';
+import { resolveCourseCopyRules, scanLessonYamlForBannedTerms } from '../helpers/learner-copy-scanner';
 
 interface RawLessonYaml {
   lesson_id: string;
@@ -124,8 +124,13 @@ describe('General Step-text & widget rules across all registered courses (#210)'
           ).toBe(true);
         }
 
-        // Banned terms scanner (including #104 exam-word rule and #202 API-economics rule)
-        const scan = scanLessonYamlForBannedTerms(repoRelPath, rawYaml);
+        // Banned terms scanner (#104 exam-word rule, #202 API-economics rule), with the exam words
+        // and the token policy that the course's own exam contract sets
+        const scan = scanLessonYamlForBannedTerms(
+          repoRelPath,
+          rawYaml,
+          resolveCourseCopyRules(course)
+        );
         expect(
           scan.violations,
           `${course.examCode}:${lesson.lesson_id} banned-term violations`

@@ -1,0 +1,252 @@
+lesson_id: ccdvf-choose-a-model
+topic_id: ccdvf-model-and-cost
+title: "Choose a Model: Tiers, Binding Constraints, Cost per Finished Task and a Defensible Selection"
+learner_title: "Choose a model you can defend"
+slug: ccdvf-choose-a-model
+display_order: 2
+is_lab: false
+learning_goal: >
+  Rule out every model that breaks a hard limit, then take the cheapest one left that passes
+  your own test, counting the cost of each finished job.
+summary: >
+  What each model tier is for, how latency, quality, price and stored-data limits rule models
+  out, why failed tries change the price of a finished job, and how to defend the final choice
+  with test numbers.
+task_statement_ids:
+  - ccdvf-model-tier-selection-and-release-planning
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-f-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/models-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_model_tier_start
+  - ccdvf_model_limits_walk
+  - ccdvf_model_finished_job_cost
+  - ccdvf_model_defend_choice_lab
+
+quiz_asset_ids:
+  - ccdvf_model_quiz_1
+  - ccdvf_model_quiz_2
+  - ccdvf_model_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_model_tier_roles
+    title: "Model Tier Roles and Two Ways to Start"
+    target_concept: >
+      Each model tier has a role: Haiku has the lowest latency and price, Sonnet fits
+      well-scoped work, Opus fits complex agentic coding and enterprise work, and Fable has the
+      highest capability. Start efficiency-first with Haiku when speed, price or volume decide,
+      or capability-first with Opus when the work is complex. The first pick is only a starting
+      point for the team's own test. Roles, names and prices change with releases.
+    exam_traps:
+      - "Starting every job on the strongest model because the job matters to the business"
+      - "Treating the default advice (start with Opus) as a rule for simple, high-volume work"
+      - "Treating the first pick as final, without a test on your own cases"
+    check_goal: >
+      Learner picks the first model to try for one of a shoe shop's four jobs and sees which
+      job each other model fits.
+    asset_ids:
+      - ccdvf_model_tier_start
+    pinned_source_refs:
+      - "platform/choosing-a-model#model-selection-matrix"
+      - "platform/choosing-a-model#establish-key-criteria"
+      - "platform/optimizing-for-cost-and-intelligence#start-here"
+    learner:
+      title: "Know what each model is for"
+      explain: |
+        Claude is a family of models. Each class in it is a **model tier**, and each tier trades ability against speed and price:
+
+        - **Haiku**: the fastest and cheapest.
+        - **Sonnet**: fast, for clearly described work.
+        - **Opus**: for complex coding and company work.
+        - **Fable**: for the hardest work, like hours of research.
+
+        There are two good ways to start. **Start small** when speed and price matter most: try Haiku, and move up only if your own test shows a gap. **Start strong** when the work is complex: try Opus, then test less effort or a cheaper one. Anthropic suggests Opus for most work.
+
+        Roles and prices change with new releases, so check the official model page first.
+      try_it: "Read the shop's four jobs, then pick the first model to try for job 1. After you answer, match the other three jobs too."
+      opener: "Look at the shop's four jobs. Which one looks hardest to you, and which one comes most often?"
+      starters:
+        - "When should I start with Haiku?"
+        - "What is Fable better at than Opus?"
+        - "How often do the roles of the models change?"
+
+  - beat_id: beat_2_rule_out_limits
+    title: "Binding Constraints Before Trade-offs"
+    target_concept: >
+      A latency limit, a budget, a quality floor or a stored-data rule removes a model before
+      any comparison starts. Measure time to first token and full-reply latency apart, because
+      streaming shortens only the wait for the first words, and fast mode (up to 2.5 times faster
+      output, higher price) only the writing after them. On the Claude API, Fable 5.2 has fast
+      mode, and Opus 5.6, Sonnet and Haiku don't. Covered Models
+      (Opus 5.6, Fable and Mythos) need 30-day data retention unless the organization qualifies
+      to use them with zero data retention. Sonnet 5.6 and Haiku 5.5 have no such rule. Message
+      Batches is half price but stores data for 29 days.
+    exam_traps:
+      - "Comparing scores first and checking the hard limits afterwards"
+      - "Using streaming or time to first token to meet a limit on the whole reply"
+      - "Telling Claude in the prompt not to store data, as if a prompt changed data retention"
+      - "Sending data under a zero data retention agreement as a Message Batch, because nobody waits"
+    check_goal: >
+      Learner decides for two apps of an animal clinic which models a two-second limit and a
+      no-storage rule leave on the list.
+    asset_ids:
+      - ccdvf_model_limits_walk
+    pinned_source_refs:
+      - "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      - "platform/batch-processing#data-handling"
+    learner:
+      title: "Rule out what breaks a limit"
+      explain: |
+        A limit that rules a model out, whatever else is good, is a **binding constraint**. Check limits before you compare models. Common limits are price, quality, stored data and **latency**: how long the reader waits.
+
+        Measure two waits. **Time to first token** ends at the first word, and full latency at the last. On the Claude API, **fast mode** makes Fable 5.2 write faster, at a higher price, but not Opus 5.6, Sonnet or Haiku. When nobody waits, Message Batches costs half.
+
+        Anthropic normally keeps prompts and replies for up to 30 days. A **zero data retention** agreement stops that, with few exceptions. Opus 5.6 and Fable 5.2 need the 30 days, unless your company may use them without.
+      try_it: "Make two decisions for an animal clinic. After each one, look at which models are still on the list."
+      opener: "The clinic has two apps. Before you choose, can you name the one limit that matters most for each app?"
+      starters:
+        - "What is time to first token?"
+        - "When does fast mode help, and when not?"
+        - "What does zero data retention mean for my app?"
+
+  - beat_id: beat_3_cost_per_finished_job
+    title: "Cost per Finished Task, Not per Token"
+    target_concept: >
+      You pay for failed tries too, so compare models by all tries added up, divided by the
+      jobs that worked. A cheaper model can lose when it fails often, and a stronger model can
+      lose when it doesn't fail less often enough. Work it out each time. If people finish the
+      failed jobs, their cost counts as well. The 50% Message Batches discount applies to both
+      token prices on every model that supports it.
+    exam_traps:
+      - "Comparing list prices per token and stopping there"
+      - "Comparing the bill for the day without dividing by the jobs that worked"
+      - "Dividing by all jobs started instead of the finished ones"
+      - "Assuming that the stronger model always wins per finished job"
+    check_goal: >
+      Learner works out from a table which of two models has the cheaper finished letter.
+    asset_ids:
+      - ccdvf_model_finished_job_cost
+    pinned_source_refs:
+      - "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+      - "platform/pricing#model-pricing"
+    learner:
+      title: "Count the cost of a finished job"
+      explain: |
+        A price list shows the price of tokens. You need finished jobs, and you pay for failed tries too. So compare models by **cost per finished task**: all tries added up, divided by the jobs that worked.
+
+        ```text
+        one try      = input tokens × input price
+                     + output tokens × output price
+        finished job = cost of all tries ÷ jobs that worked
+        ```
+
+        A cheap model can lose here, because it fails more often. A strong model can lose too, so do the math each time. If a person must finish the failed jobs, add that cost.
+
+        When the answer can wait, Message Batches takes 50% off both token prices, whichever model you choose.
+      try_it: "Work out one try, then the whole day, then one finished letter. Do it for both models, then pick the cheaper one and its price."
+      opener: "Look at the table before you calculate. Which model do you expect to win, and what makes you think so?"
+      starters:
+        - "Why do I pay for a failed try?"
+        - "When does the cheaper model win?"
+        - "Can Message Batches change which model wins?"
+
+  - beat_id: beat_4_defend_model_choice
+    title: "Justify the Selection with Your Own Numbers"
+    target_concept: >
+      A defensible choice says why the chosen model passes and why each alternative fails.
+      Count hard cases apart from the total score, because a good average can hide them. Tune
+      effort on the current model before switching models. The strongest model is out if it
+      breaks a hard limit, and the cheapest tokens can give the most expensive finished answer.
+      Before the learner has run the lab, never name the setting that keeps all four limits.
+    exam_traps:
+      - "Defending a model with its total score while it fails most of the hard cases"
+      - "Picking the strongest model to be safe, although it breaks a hard limit"
+      - "Switching models before testing another effort level"
+    check_goal: >
+      Learner tries models and effort levels for a parcel app until all four limits hold, and
+      can say what each other setting breaks.
+    asset_ids:
+      - ccdvf_model_defend_choice_lab
+    pinned_source_refs:
+      - "platform/choosing-a-model#model-selection-matrix"
+      - "platform/choosing-a-model#establish-key-criteria"
+      - "platform/optimizing-for-cost-and-intelligence#start-here"
+      - "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      - "platform/batch-processing#data-handling"
+    learner:
+      title: "Defend your choice"
+      explain: |
+        To **justify the selection**, say why this model passes and why each other one fails. Three steps get you there:
+
+        1. Write down your limits, and the test score that is good enough.
+        2. Test the models on your own cases. Count the hard cases on their own, because a good average can hide them.
+        3. From the settings that keep every limit, take the one with the cheapest finished job.
+
+        Before you switch to another model, change the effort level on the one you have. More effort can fix weak answers. Less effort saves time and money.
+
+        Now choose for a parcel service. Its app answers one question: "Where is my parcel?"
+      try_it: "The app opens on the strongest model. Guess how many limits hold and click **Run**. Then change the model or the effort, and run again."
+      opener: "Read the four limits before you run anything. Which one do you think is the hardest to keep?"
+      starters:
+        - "Why count the hard cases on their own?"
+        - "When should I change the effort, not the model?"
+        - "How do I explain my choice to my team?"
+
+checked_facts:
+  - id: first_model_follows_the_workload
+    wrong_belief: "Every important job should start on the strongest model, and weak answers always mean a move to a stronger one."
+    fact: "Most work can start with Claude Opus 5.6, but high-volume work with outputs you can check should try Claude Haiku 5.5 first, and changing the effort level often works better than switching to another model."
+    sources:
+      - "platform/choosing-a-model#model-selection-matrix"
+      - "platform/choosing-a-model#establish-key-criteria"
+      - "platform/optimizing-for-cost-and-intelligence#start-here"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model#model-selection-matrix"
+    steps:
+      - beat_1_model_tier_roles
+      - beat_4_defend_model_choice
+  - id: covered_models_need_30_day_storage
+    wrong_belief: "Under a zero data retention agreement, every Claude model can be used, or a line in the prompt can stop the storage."
+    fact: "Claude Opus 5.6 and the current Claude Fable and Claude Mythos models require 30-day data retention unless the organization qualifies to use them with zero data retention, while Claude Sonnet 5.6 and Claude Haiku 5.5 have no such rule, and Message Batches isn't covered by zero data retention on any model, because it stores data for 29 days."
+    sources:
+      - "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      - "platform/batch-processing#data-handling"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements"
+    steps:
+      - beat_2_rule_out_limits
+      - beat_4_defend_model_choice
+  - id: failed_tries_count_per_finished_task
+    wrong_belief: "The model with the lowest price per token always gives the cheapest finished job, or extra tries alone make Haiku more expensive than Sonnet."
+    fact: "Compare models on cost per completed task, because failed attempts are billed too, and note that in the December 2026 price list Claude Sonnet 5.6 costs 20 times as much per token as Claude Haiku 5.5 (prompts up to 100,000 tokens), so it is usually the cost after a failure, such as a person who finishes the job, that makes Haiku the more expensive one."
+    sources:
+      - "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+      - "platform/pricing#model-pricing"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+    steps:
+      - beat_3_cost_per_finished_job

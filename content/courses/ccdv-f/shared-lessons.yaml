@@ -52,12 +52,450 @@ shared_lessons:
         home_says: "There is no fixed plan of what comes next (the exam calls that a *decision tree*)."
         this_exam_says: "There is no fixed plan of what comes next."
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
+  - lesson_id: topic-3-1-lesson-1
+    topic_id: ccdvf-claude-code
+    display_order: 1
+    skills:
+      - ccdvf-claude-code-operation
+    sentences:
+      # Source: https://code.claude.com/docs/en/quickstart
+      - step: beat_1_memory_scopes
+        home_says: "Every new Claude Code session starts fresh—not empty, because your `CLAUDE.md` files load before you type."
+        this_exam_says: "Claude Code is Anthropic's coding agent: it reads and edits the files of your project and runs commands there. You start it by typing `claude` in your project's folder. Each new conversation with it, a **session**, starts fresh, and by default your `CLAUDE.md` files load before you type."
+      # Tested in ccdvf-tt-claude-code.
+      - step: beat_1_memory_scopes
+        id: ea-3-1-1-s1-managed-claude-md
+        exam_answer: true
+        home_says: "Where you place a file decides who gets it:"
+        this_exam_says: "Where you place a file decides who gets it. A company can deploy a managed `CLAUDE.md` for every repo; these are the three you write yourself:"
+      - step: beat_2_loading_and_specificity
+        home_says: "The exam guide says `/memory` shows what loaded. Today it lists and opens the files,"
+        this_exam_says: "`/memory` lists and opens the files,"
+      - step: beat_2_loading_and_specificity
+        field: target_concept
+        home_says: "the exam guide uses /memory to check which files loaded, while in current Claude Code /memory lists and opens memory files (including ones that don't exist yet) and /context all shows what loaded at launch."
+        this_exam_says: "/memory lists and opens memory files (including ones that don't exist yet) and /context all shows what loaded at launch."
+      - fact: memory_vs_context_all
+        this_exam_says: "/memory lists and opens the files, /context all shows what loaded at the start, and a folder beside your start folder never loads."
+  - lesson_id: topic-3-1-lesson-2
+    topic_id: ccdvf-claude-code
+    display_order: 2
+    skills:
+      - ccdvf-claude-code-customization-and-extension
+    sentences:
+      - step: beat_1_conditional_context
+        home_says: "The exam guide says a rule with `paths` loads when Claude edits a matching file. Today reading is enough, so opening a matching file loads it too."
+        this_exam_says: "A rule with `paths` loads as soon as Claude reads or edits a matching file."
+      - fact: path_rule_loads_on_read
+        this_exam_says: "A rule with paths loads as soon as Claude reads or edits a matching file."
+  - lesson_id: topic-3-1-lesson-3
+    topic_id: ccdvf-claude-code
+    display_order: 3
+    skills:
+      - ccdvf-claude-code-operation
+      - ccdvf-claude-code-customization-and-extension
+    sentences:
+      # Tested later in ccdvf-tt-agent-rules.
+      - step: beat_4_command_hooks_exit_2
+        id: ea-3-1-3-s4-onfailure-block
+        exam_answer: true
+        home_says: "**Other non-zero (`1`)**: non-blocking error; normal checks continue."
+        this_exam_says: "**Other non-zero (`1`)**: by default a non-blocking error; normal checks continue."
+      - fact: failed_hook_lets_the_call_go_on
+        this_exam_says: "By default, a PreToolUse hook that exits with code 1 or omits hookEventName in JSON fails non-blockingly and lets the call go on, while exit code 2, or JSON with hookEventName and permissionDecision set to deny, blocks it."
+  - lesson_id: topic-3-2-lesson-1
+    topic_id: ccdvf-claude-code
+    display_order: 5
+    skills:
+      - ccdvf-claude-code-customization-and-extension
+    # When #244 moves its Architect-only sentence into Step 3, a `leave_out` entry for that sentence belongs here.
+    sentences:
+      - step: beat_1_commands_vs_skills
+        home_says: "The exam guide says `argument-hint` prompts for missing arguments; today it is only an autocomplete hint."
+        this_exam_says: "`argument-hint` is only an autocomplete hint; it doesn't ask for missing arguments."
+      # Tested in ccdvf-tt-claude-code.
+      - step: beat_2_project_vs_personal_scope
+        id: ea-3-2-1-s2-plugins-place
+        exam_answer: true
+        home_says: "A skill or slash command can live in two places:"
+        this_exam_says: "Most skills and slash commands live in one of two places:"
+      - step: beat_4_allowed_tools_and_invocation
+        home_says: "(built-in read-only search subagent, covered in Topic 3.3)"
+        this_exam_says: "(built-in read-only search subagent)"
+      # Tested in ccdvf-tt-claude-code.
+      - step: beat_4_allowed_tools_and_invocation
+        id: ea-3-2-1-s4-allowed-tools
+        exam_answer: true
+        home_says: "The exam guide says `allowed-tools` limits a skill, so expect that answer. Today it only skips the question for the listed tools, and `disallowed-tools` blocks."
+        this_exam_says: "`allowed-tools` doesn't limit a skill: it only skips the question for the listed tools. To block a tool, use `disallowed-tools`."
+      - step: beat_4_allowed_tools_and_invocation
+        field: target_concept
+        home_says: "The exam guide says `allowed-tools` limits a skill, so expect that answer; today it only skips the question for the listed tools"
+        this_exam_says: "`allowed-tools` only skips the question for the listed tools"
+      - fact: team_command_and_argument_hint
+        this_exam_says: "Files in ~/.claude/skills/ stay on your machine, while project files in .claude/skills/ or .claude/commands/ are shared via git; if personal and project skills share a name, the personal one runs; argument-hint is only a menu hint and the command still starts without one."
+      - fact: allowed_tools_exam_vs_today
+        this_exam_says: "allowed-tools does not limit a skill: it only skips the approval question for the listed tools, and disallowed-tools is what blocks tools."
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  - lesson_id: topic-2-1-lesson-1
+    topic_id: ccdvf-tools-and-mcp
+    display_order: 1
+    skills:
+      - ccdvf-tool-design-and-response-shaping
+      - ccdvf-mcp-server-development-and-integration
+      - ccdvf-capability-mechanism-selection
+    sentences:
+      - step: beat_1_boundary_descriptions
+        home_says: "The exam guide also says to put example requests and edge cases in the description. Today there is also a field, `input_examples`,"
+        this_exam_says: "It can also hold example requests and edge cases. There is a field for examples too, `input_examples`,"
+      - step: beat_1_boundary_descriptions
+        field: target_concept
+        home_says: "The exam guide also puts example requests and edge cases in the description, and today the API also supports an `input_examples` field (all three appear in the finished example)."
+        this_exam_says: "Effective descriptions can also include example requests and edge cases, and the API also supports an `input_examples` field (all three appear in the finished example)."
+      - step: beat_4_granularity_and_consolidation
+        id: ea-2-1-1-s4-action-field
+        exam_answer: true
+        home_says: "The exam guide says: split a broad tool into tools with one job each. Today the docs also advise one tool with an `action` field for related actions. In the exam, split."
+        this_exam_says: "For closely related actions, the docs advise one tool with an `action` field."
+      - step: beat_4_granularity_and_consolidation
+        field: target_concept
+        home_says: "(the exam guide says to split a broad tool into tools with one job each, while today's docs also advise one tool with an `action` field for related actions—in the exam, split)"
+        this_exam_says: "(group closely related actions into one tool with an `action` field, and split tools whose effects or required fields differ)"
+      - fact: one_big_tool_or_several
+        this_exam_says: "Group closely related actions into one tool with an `action` field, and split unrelated reads and writes whose effects or required fields differ."
+  - lesson_id: topic-2-2-lesson-1
+    topic_id: ccdvf-tools-and-mcp
+    display_order: 2
+    skills:
+      - ccdvf-tool-design-and-response-shaping
+      - ccdvf-mcp-server-development-and-integration
+    sentences:
+      - step: beat_2_structured_error_taxonomy
+        home_says: "app fields are a convention tested on this exam."
+        this_exam_says: "the app fields are a convention of your own."
+      - step: beat_2_structured_error_taxonomy
+        id: ea-2-2-1-s2-error-next-step
+        exam_answer: true
+        home_says: '"text": "Bad instrument ID; errorCategory: validation, isRetryable: false"'
+        this_exam_says: '"text": "Bad instrument ID. Send INS- and four digits, such as INS-0042; errorCategory: validation, isRetryable: false"'
+  - lesson_id: topic-2-3-lesson-1
+    topic_id: ccdvf-tools-and-mcp
+    display_order: 4
+    skills:
+      - ccdvf-mcp-server-development-and-integration
+      - ccdvf-capability-mechanism-selection
+    sentences:
+      - step: beat_1_project_vs_user_scoping
+        home_says: "The exam guide says: `.mcp.json` for the team, your own"
+        this_exam_says: "Use `.mcp.json` for the team and your own"
+      - step: beat_1_project_vs_user_scoping
+        home_says: "for you. Today your"
+        this_exam_says: "for you. Your"
+      - step: beat_3_transport_declarations
+        home_says: "**Remote `http`**: connects to a hosted endpoint"
+        this_exam_says: "**Remote `http`**: in `.mcp.json`, connects to a hosted endpoint"
+      # The Home text has no connector sentence, so only this Course says it.
+      - step: beat_4_existing_vs_custom_servers
+        id: ea-2-3-1-s4-progressive-mcp
+        exam_answer: true
+        home_says: "The exam guide says: all servers' tools are discovered on connection and available together. Today full definitions load only when needed, after tool names and usage instructions."
+        this_exam_says: "In Claude Code and the Agent SDK, full definitions load only when needed, after tool names and usage instructions. In the Messages API MCP connector, explicitly set `defer_loading` to put off loading a tool’s full definition."
+      - step: beat_4_existing_vs_custom_servers
+        id: ea-2-3-1-s4-single-app-tool
+        exam_answer: true
+        home_says: "Build a **custom MCP server** for internal rules"
+        this_exam_says: "In Claude Code, build a **custom MCP server** for internal rules"
+      - fact: when_mcp_tools_load
+        this_exam_says: "In Claude Code and the Agent SDK, MCP tool names and server instructions load first and full definitions fetch only when needed (while a Messages API request with the MCP connector sends all definitions unless `defer_loading` is set); `/mcp` switches unused servers off."
+      - fact: grep_and_glob_often_off
+        this_exam_says: "Claude may choose built-in code search over a vague MCP tool; today `Grep` and `Glob` are on by default only on Windows, and on macOS, Linux, and WSL Claude searches with `grep` and `find` through `Bash`."
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  - lesson_id: topic-4-1-lesson-1
+    topic_id: ccdvf-prompts-and-data
+    display_order: 1
+    skills:
+      - ccdvf-prompt-revision
+    sentences:
+      - step: beat_1_explicit_rubrics
+        home_says: "(the exam says **precision**)"
+        this_exam_says: "(**precision**)"
+      # Tested later in the Topic 11 assessment.
+      - step: beat_3_xml_prompt_boundaries
+        id: ea-4-1-1-s3-outside-text-tool-result
+        exam_answer: true
+        home_says: "(Today, text from strangers goes in a `tool_result`, as JSON.)"
+        this_exam_says: "Text that outsiders wrote, such as an email or a web page, goes in a `tool_result`, as JSON."
+      - fact: review_rules_files
+        this_exam_says: "Code Review, the service that checks pull requests, reads project-wide rules from CLAUDE.md and AGENTS.md, and review-only rules from REVIEW.md at the repository root plus added checks from REVIEW.md in most subfolders on a protected branch."
+      - fact: xml_tag_names_are_yours
+        this_exam_says: "Give each part of your own prompt a clear XML tag—such as <rubric>, <exclusions>, and <diff>—so Claude keeps your team's rules and diff apart; today's docs recommend passing text from strangers in a tool_result block as JSON rather than raw prompt text."
+  - lesson_id: topic-4-1-lesson-2
+    topic_id: ccdvf-prompts-and-data
+    display_order: 2
+    skills:
+      - ccdvf-prompt-revision
+    sentences:
+      - step: beat_1_boundary_examples
+        home_says: "three to five realistic borderline examples (the exam guide says two to four), drawn"
+        this_exam_says: "three to five realistic borderline examples, drawn"
+      - step: beat_1_boundary_examples
+        field: target_concept
+        home_says: "Why 2–4 realistic examples"
+        this_exam_says: "Why 3–5 realistic examples"
+      - step: beat_4_few_shot_scope_fit
+        field: target_concept
+        home_says: "strict JSON schemas (4.3) or deterministic hooks (1.5)"
+        this_exam_says: "strict JSON schemas or deterministic hooks"
+      - fact: number_of_examples
+        this_exam_says: "Today's docs say that three to five realistic, varied examples for unclear cases give the best results."
+      - fact: empty_answer_example
+        this_exam_says: "Show Claude acceptable inputs next to real problems: negative and abstention examples reduce false alarms, and the docs say examples should vary enough that Claude does not pick up a pattern you did not intend."
+  - lesson_id: topic-4-2-lesson-1
+    topic_id: ccdvf-prompts-and-data
+    display_order: 3
+    skills:
+      - ccdvf-structured-output-and-defensive-parsing
+      - ccdvf-prompt-revision
+    sentences:
+      - step: beat_1_schema_vs_prose_json
+        home_says: "A **tool** is a function your code runs for Claude."
+        this_exam_says: "A **tool** is a function that Claude can ask for; your code runs most of them."
+      - step: beat_2_nullable_and_unknown_fields
+        home_says: 'The exam guide says "optional (nullable)"; today''s docs keep the field in `required`'
+        this_exam_says: "Keep the field in `required`"
+      - fact: forced_tool_call_support
+        this_exam_says: "Some newer models, such as Opus 5.5, Opus 5.6, Sonnet 5.5, Sonnet 5.6, Fable 5.1, Fable 5.2, Mythos 5.1, and Mythos 5.2, return a 400 error when tool_choice forces a tool (any or a named tool); use structured outputs (output_config.format) to get JSON in a fixed shape without forcing a tool."
+      - fact: json_without_a_tool
+        this_exam_says: "Structured outputs (output_config.format) put JSON matching your JSON Schema straight into Claude's reply without defining or forcing a tool; strict: true on a tool enforces the tool's input arguments."
+      - fact: required_and_nullable
+        this_exam_says: 'Today''s docs say to keep absent-capable fields in required and allow null (such as ["string", "null"]), because Claude might skip an optional field even when the value is present; note that the PHP SDK helper turns a nullable property (?string) into an optional field, so this rule applies to raw JSON Schemas.'
+  - lesson_id: topic-4-2-lesson-2
+    topic_id: ccdvf-prompts-and-data
+    display_order: 4
+    skills:
+      - ccdvf-structured-output-and-defensive-parsing
+    sentences:
+      - step: beat_1_two_layer_validation
+        home_says: "(the exam calls this **semantic validation**)"
+        this_exam_says: "(also called **semantic validation**)"
+      # Tested in ccdvf-tt-prompts-and-data.
+      - step: beat_2_diagnostic_error_feedback
+        id: ea-4-2-2-s2-repair-finished-only
+        exam_answer: true
+        home_says: "When either check fails, ask Claude to repair its answer in a follow-up call"
+        this_exam_says: "When a finished reply fails a check, ask Claude to repair its answer in a follow-up call"
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
+  - lesson_id: topic-5-1-lesson-1
+    topic_id: ccdvf-documents-and-long-chats
+    display_order: 1
+    skills:
+      - ccdvf-context-management-for-long-running-sessions
+      - ccdvf-grounding-and-source-citation
+    sentences:
+      # Tested in ccdvf-tt-documents-and-long-chats.
+      - step: beat_2_progressive_disclosure
+        id: ea-5-1-1-s2-full-cached-set
+        exam_answer: true
+        home_says: "Loading every manual up front slows chats"
+        this_exam_says: "Loading a large set of manuals up front slows chats"
+      # Tested in ccdvf-tt-model-and-cost.
+      - step: beat_4_conceptual_prefix_stability
+        id: ea-5-1-1-s4-cache-saves-money
+        exam_answer: true
+        home_says: "It saves time, not context-window space:"
+        this_exam_says: "It saves time and money, not context-window space:"
+      # Tested in ccdvf-tt-production.
+      - step: beat_4_conceptual_prefix_stability
+        id: ea-5-1-1-s4-cache-last-mark
+        exam_answer: true
+        home_says: "Reuse stops at the first difference (even reordered parts with no word changed), so everything from there on is read again."
+        this_exam_says: "At the first difference (even reordered parts with no word changed), reuse goes back to the last mark before it, so everything after that mark is read again."
+      - fact: mcp_tool_definitions_load_when_needed
+        this_exam_says: "Claude Code and the Agent SDK normally defer MCP tool definitions and load a tool's full definition into the context window only when Claude needs it via tool search, rather than loading every connected MCP server's full schemas at startup."
+  - lesson_id: topic-5-1-lesson-2
+    topic_id: ccdvf-documents-and-long-chats
+    display_order: 3
+    skills:
+      - ccdvf-context-management-for-long-running-sessions
+    sentences:
+      - step: beat_1_compaction_triggers
+        home_says: "The exam guide says a **sliding window** keeps only the latest turns and drops older ones (fine for standalone questions, though long tasks lose early rules) and only asks you to know prompt caching by name."
+        this_exam_says: "A **sliding window** keeps only the latest turns and drops older ones. That is fine for standalone questions, but long tasks lose early rules."
+      # Tested in ccdvf-tt-documents-and-long-chats.
+      - step: beat_1_compaction_triggers
+        id: ea-5-1-2-s1-api-compaction-all
+        exam_answer: true
+        home_says: "**Compaction** replaces older turns with a summary and keeps recent turns."
+        this_exam_says: "**Compaction** replaces older turns with a summary. The API summarizes every message you send it, so leave out the recent turns that you want to keep word for word."
+      - step: beat_4_exploration_scratchpads
+        home_says: "The exam guide advises sending wide searches"
+        this_exam_says: "Three things help: sending wide searches"
+      # Tested in ccdvf-tt-documents-and-long-chats.
+      - step: beat_4_exploration_scratchpads
+        id: ea-5-1-2-s4-compact-root-claude-md
+        exam_answer: true
+        home_says: "`/compact` summarizes the chat and rereads `CLAUDE.md`;"
+        this_exam_says: "`/compact` summarizes the chat and rereads the `CLAUDE.md` in the project's root;"
+      - step: beat_1_compaction_triggers
+        field: target_concept
+        home_says: "The exam guide describes a sliding window that keeps the latest turns while older turns roll off—fine for standalone questions, but harmful on long tasks because it silently drops early rules; on newer models, cutting old turns while sending back Claude's earlier thinking can also be refused. Compaction summarizes older turns while keeping recent turns,"
+        this_exam_says: "A sliding window keeps the latest turns while older turns roll off—fine for standalone questions, but harmful on long tasks because it silently drops early rules; on newer models, cutting old turns while sending back Claude's earlier thinking can also be refused. Compaction replaces older turns with a summary (on the API, an on-demand request summarizes every message you send it, so your code must leave out recent turns you want kept word for word),"
+      - step: beat_4_exploration_scratchpads
+        field: target_concept
+        home_says: "link to Lesson 1.4.2 step 4 (topic-1-4-lesson-2)"
+        this_exam_says: "link to step 4 of the Lesson on resuming sessions (topic-1-4-lesson-2)"
+      - fact: changing_earlier_turns_can_end_in_400
+        this_exam_says: "A sliding window keeps only the latest turns and drops older ones, and on newer Claude models cutting old turns or changing the request prefix while sending back Claude's earlier thinking can be refused with a 400 error."
   # Topic 6: ccdvf-agent-design (Planning an agent)
+  - lesson_id: topic-1-2-lesson-1
+    topic_id: ccdvf-agent-design
+    display_order: 1
+    skills:
+      - ccdvf-architecture-and-runtime-selection
+    sentences:
+      - step: beat_3_scoped_toolsets
+        home_says: "The exam guide says 18 tools instead of 4 or 5 make Claude choose worse. Today **tool search**"
+        this_exam_says: "Too many tools make Claude choose worse. **Tool search**"
+      # True here too: the v1.1 guide also says "least privilege".
+      - step: beat_3_scoped_toolsets
+        home_says: "(the exam says *least privilege*)"
+        stays: true
+      - step: beat_4_synthesis_governance
+        home_says: "(the exam calls this *synthesis*)"
+        this_exam_says: "(*synthesis*)"
+  - lesson_id: topic-1-4-lesson-1
+    topic_id: ccdvf-agent-design
+    display_order: 2
+    skills:
+      - ccdvf-architecture-and-runtime-selection
+    sentences:
+      # True here too: the v1.1 guide also says "deterministic".
+      - step: beat_2_prompt_chaining_gates
+        home_says: "(the exam says *deterministic*)"
+        stays: true
+  - lesson_id: topic-1-2-lesson-2
+    topic_id: ccdvf-agent-design
+    display_order: 4
+    skills:
+      - ccdvf-architecture-and-runtime-selection
+    sentences:
+      - step: beat_1_context_isolation
+        home_says: 'Later lessons cover two other "forks"—a saved chat (session) and a reusable instruction file (skill)—which work differently.'
+        this_exam_says: 'Two other "forks" have Lessons of their own: a saved chat (session) and a reusable instruction file (skill). They work differently.'
+      # Tested in ccdvf-tt-agent-rules.
+      - step: beat_2_agent_definition_contract
+        id: ea-1-2-2-s2-agent-tool-allowed
+        exam_answer: true
+        home_says: "On the exam, `Task` starts subagents and must be in `allowedTools`. Today it's `Agent` (no listing needed); `allowedTools` only skips"
+        this_exam_says: "The `Agent` tool (`Task` in older code) starts subagents and needs no listing; `allowedTools` only skips"
+      - step: beat_2_agent_definition_contract
+        home_says: 'allowedTools: ["Task"], // coordinator: starts workers (Agent today)'
+        this_exam_says: 'allowedTools: ["Agent"], // coordinator: approved in advance'
+      - step: beat_2_agent_definition_contract
+        field: starters
+        home_says: "Why do the exam and today's code differ here?"
+        this_exam_says: "What is the difference between `tools` and `allowedTools`?"
+      # Tested in ccdvf-tt-model-and-cost.
+      - step: beat_3_parallel_task_fanout
+        id: ea-1-2-2-s3-lighter-model-retries
+        exam_answer: true
+        home_says: "That cuts both cost and waiting."
+        this_exam_says: "That can cut cost and waiting."
+      - step: beat_2_agent_definition_contract
+        field: target_concept
+        home_says: "while including 'Task' ('Agent' in current SDK code) in the coordinator's allowedTools per Exam Guide v1.2 (clarifying that in live Agent SDK releases allowedTools only auto-approves listed tools and Agent runs without prompting unless removed via tools or disallowedTools)."
+        this_exam_says: "while using 'Agent' ('Task' in older code) to spawn subagents with no listing required (allowedTools only auto-approves listed tools, whereas tools or disallowedTools limits available tools)."
+      - step: beat_3_parallel_task_fanout
+        field: target_concept
+        home_says: "multiple Task tool calls"
+        this_exam_says: "multiple Agent tool calls"
+      - step: beat_2_agent_definition_contract
+        field: check_goal
+        home_says: "Quiz 2 practises the Task wiring from Exam Guide v1.2."
+        this_exam_says: "Quiz 2 practises limiting a subagent through its own tools list."
+      - step: beat_2_agent_definition_contract
+        field: exam_traps
+        home_says: "Omitting 'Task' from the coordinator's allowedTools when tested on Exam Guide v1.2 coordinator wiring (or conflating allowedTools auto-approval with tool availability in live SDK releases)"
+        this_exam_says: "Conflating allowedTools auto-approval with tool availability (allowedTools only skips approval prompts; tools or disallowedTools limits which tools a subagent or coordinator can use)"
+      - fact: task_tool_is_now_agent
+        this_exam_says: "The tool that starts subagents is `Agent` (`Task` in older code; old `Task(...)` entries in settings and agent definitions still work), and it needs no listing in `allowedTools` because `allowedTools` only approves tools in advance and leaves unlisted tools available."
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
+  - lesson_id: topic-1-3-lesson-1
+    topic_id: ccdvf-agent-rules
+    display_order: 1
+    skills:
+      - ccdvf-agent-sdk-construction-and-hooks
+      - ccdvf-tool-design-and-response-shaping
+    sentences:
+      # True here too: the v1.1 guide also expects hooks so that actions run deterministically.
+      - step: beat_1_deterministic_vs_probabilistic
+        home_says: "The exam guide says a rule in code—such as a **hook** running at a set moment in the loop—runs every time (the exam says *deterministic*)."
+        stays: true
+      # Tested in ccdvf-tt-agent-rules.
+      - step: beat_3_approval_boundaries
+        id: ea-1-3-1-s3-deny-ask-still-count
+        exam_answer: true
+        home_says: "turns prompts off for the session."
+        this_exam_says: "turns most prompts off for the session; deny and ask rules still count."
+      - fact: hook_guarantee_and_failure
+        this_exam_says: "The exam guide expects hooks to enforce required rules in code instead of leaving them to the model; today's docs add that an Agent SDK hook function that crashes doesn't block the tool call unless `onFailure` is `\"block\"`."
+  - lesson_id: topic-1-3-lesson-2
+    topic_id: ccdvf-agent-rules
+    display_order: 2
+    skills:
+      - ccdvf-agent-sdk-construction-and-hooks
+    sentences:
+      - fact: failed_hook_does_not_block
+        this_exam_says: "The exam guide expects hooks to enforce required rules reliably in code; today's docs add that a `PreToolUse` hook that fails—by crashing or ending with exit code 1 without printing valid JSON—normally lets the call run unless `onFailure` is set to `\"block\"`."
+  - lesson_id: topic-1-4-lesson-2
+    topic_id: ccdvf-agent-rules
+    display_order: 4
+    skills:
+      - ccdvf-agent-pattern-diagnosis
+    sentences:
+      # Tested in ccdvf-tt-agent-rules.
+      - step: beat_1_session_id_persistence
+        id: ea-1-4-2-s1-messages-api-stateless
+        exam_answer: true
+        home_says: "Claude saves each conversation as a **session**: your prompts, its tool calls and the results."
+        this_exam_says: "Claude Code and the Agent SDK save each conversation as a **session**: your prompts, Claude's tool calls and the results."
+      # The v1.1 guide does not use the word "fork".
+      - step: beat_3_fork_session_branching
+        home_says: "The exam guide means the first or the last."
+        leave_out: true
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
   # Topic 9: ccdvf-production (Going live and staying live)
+  - lesson_id: topic-4-3-lesson-1
+    topic_id: ccdvf-production
+    display_order: 2
+    skills:
+      - ccdvf-messages-api-mechanics
+    sentences:
+      # True here too: the v1.1 guide also says "deterministic".
+      - step: beat_1_sla_workload_matching
+        home_says: "(the exam says *deterministic*: same result every time)"
+        stays: true
+  - lesson_id: topic-3-4-lesson-1
+    topic_id: ccdvf-production
+    display_order: 3
+    skills:
+      - ccdvf-configuration-and-sdlc-integration
+      - ccdvf-claude-code-operation
+      - ccdvf-application-boundary-and-surface-behavior
+    sentences:
+      # The v1.1 guide names headless use and CI integration, never `-p`.
+      - step: beat_1_headless_print_mode
+        home_says: "The exam guide uses `-p` to stop a job from hanging while it waits for input."
+        this_exam_says: "With `-p`, a job can't hang while it waits for input."
+      - step: beat_1_headless_print_mode
+        field: target_concept
+        home_says: "The exam guide's reason for `-p` is to prevent interactive input hangs."
+        this_exam_says: "Passing `-p` prevents interactive input hangs in CI and scripts."
+      # True here too: the v1.1 guide also says "deterministic".
+      - step: beat_2_structured_json_schema
+        home_says: "(the exam says *deterministic*)"
+        stays: true
+      - fact: no_terminal_also_means_no_chat
+        this_exam_says: "Passing -p keeps a CI job from waiting for input on every runner, and today Claude Code also runs non-interactively by itself when its output does not go to a terminal."
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
   # Topic 11: ccdvf-security (Keeping an app safe)

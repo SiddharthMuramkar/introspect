@@ -1,0 +1,271 @@
+lesson_id: ccdvf-keep-keys-safe
+topic_id: ccdvf-security
+title: "Keep your API key out of reach"
+learner_title: "Keep your API key out of reach"
+slug: ccdvf-keep-keys-safe
+display_order: 3
+is_lab: false
+learning_goal: >
+  Keep an API key on the server, give each app a key that opens only its own workspace, replace
+  a key in the right order for a planned change and for a leak, and find the one key that is
+  used wrongly.
+summary: >
+  Plan for the day a key leaks. Covers calls through your own server, a key scoped to one
+  workspace versus an Admin API key, the first step of a planned key change and of a leak, and
+  usage per key.
+task_statement_ids:
+  - ccdvf-api-key-and-credential-handling
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-f-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/authentication"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/get-api-key"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/admin-api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/typescript-sdk"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/usage-cost-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "help-center/api-key-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "help-center/compromised-api-key"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_keys_exposed_line
+  - ccdvf_keys_scope_lab
+  - ccdvf_keys_rotation_lab
+  - ccdvf_keys_night_calls
+
+quiz_asset_ids:
+  - ccdvf_keys_quiz_1
+  - ccdvf_keys_quiz_2
+  - ccdvf_keys_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_key_off_the_page
+    title: "The page calls your server, and your server calls Claude"
+    target_concept: >
+      Anyone who opens a web page can read a key in its code, and the same is true for a key
+      inside a phone app. Minifying the script or moving the key to a build variable of the
+      frontend doesn't hide it, and an internal tool is no exception. So the page calls your own
+      back end, which holds the key and calls Claude. The back end reads ANTHROPIC_API_KEY from a
+      .env file that Git ignores on a laptop, and from a secrets manager or a CI secret elsewhere.
+      The official docs suggest ways without a stored key where they work: CLI sign-in on a
+      laptop, and Workload Identity Federation in CI or on a server with an identity provider. An
+      iOS or macOS app can use App Attest, which also needs no key in the app.
+    exam_traps:
+      - "Minifying the script or using a frontend build variable to hide the key"
+      - "Leaving the key in the page because only staff can open it"
+      - "Sending the key from the server to the page after a login"
+    check_goal: >
+      Learner reads the script of an internal booking page and finds what gives the key away,
+      and why a hidden or internal key isn't a safe one. Don't name the fix before they answer.
+    asset_ids:
+      - ccdvf_keys_exposed_line
+    pinned_source_refs:
+      - "platform/typescript-sdk#browser-usage"
+      - "platform/api-keys#keep-a-key-safe"
+      - "help-center/api-key-best-practices#h_b568d214ca"
+    learner:
+      title: "Keep the key off the page"
+      explain: |
+        An API key is a secret. Whoever has it can use Claude, and you pay. Every visitor can read the code of a web page, and phone apps can be read too.
+
+        So your page calls your server, and your server calls Claude. The exam says **server-side proxying**.
+
+        Your server reads the key from `ANTHROPIC_API_KEY`. The key never goes into code, Git or a prompt. Keep it here:
+
+        - **Laptop:** a `.env` file that Git ignores.
+        - **Server:** a secrets manager, a service that stores secrets.
+        - **CI:** a CI secret.
+
+        The docs also suggest ways without a stored key: a sign-in on the command line, or Workload Identity Federation, where a server proves who it is.
+      try_it: "Read the code of the booking page. What do you tell your colleague? Pick an answer and click **Check answer**."
+      opener: "This script runs on a page that only staff can open. Which line would you look at first, and who else could read it?"
+      starters:
+        - "How would somebody find a key in my page?"
+        - "What is a secrets manager?"
+        - "How does Workload Identity Federation work?"
+
+  - beat_id: beat_2_one_key_per_place
+    title: "One workspace and one key for each place"
+    target_concept: >
+      An organization is the company's account in the Claude Console. A workspace is one part of
+      it, with its own Developer API keys, Files, Message Batches, Skills, spend limit and rate
+      limits. The limits belong to the workspace, not to the key. A Developer API key calls
+      Claude, and a key scoped to one workspace works only there. It's a personal key or a service
+      account key; the separate "workspace key" type is legacy. An Admin API key manages members,
+      workspaces and keys and reads usage for the whole organization, but it can't call Claude, so
+      an app that calls Claude never gets one. It isn't the only credential for the Admin API: a
+      personal or service account key scoped to the whole organization can reach it too.
+    exam_traps:
+      - "One key for the live site, the tests and the reports"
+      - "Giving an app an Admin API key, which can't call Claude and can manage the whole organization"
+      - "Saying that only an Admin API key reaches the Admin API"
+    check_goal: >
+      Learner gives a key to a live site, a test script and a report, and sees how far one loop
+      and one stolen laptop reach. Don't name the winning keys before they have run the lab.
+    asset_ids:
+      - ccdvf_keys_scope_lab
+    pinned_source_refs:
+      - "platform/authentication#api-keys"
+      - "platform/api-keys#scope"
+      - "platform/workspaces#workspace-limits"
+      - "platform/admin-api-keys#what-a-console-admin-api-key-works-with"
+    learner:
+      title: "Give each place its own key"
+      explain: |
+        Your company's account is called an **organization**. You manage it on a website, the **Claude Console**. There you can split it into **workspaces**. Each one has its own keys, files, Message Batches and Skills, and you can set limits for its spending and its requests.
+
+        There are two kinds of key:
+
+        - A **Developer API key** calls Claude. A key scoped to one workspace works only there. The exam says **workspace-scoped key**.
+        - An **Admin API key**, or **admin key**, manages the organization: members, workspaces, keys and usage reports. It can't call Claude.
+
+        When the live site, tests and reports each have their own key, the exam says **environment separation**.
+      try_it: "Three places need a key, and one night goes wrong. Pick a guess, run it, then change the keys until all four events go right."
+      opener: "All three places use the same key now. What happens to the live site when the test script goes wrong? Pick a guess and run it."
+      starters:
+        - "How many workspaces does a small app need?"
+        - "What is the old \"workspace key\"?"
+        - "What can somebody do with a stolen Admin API key?"
+
+  - beat_id: beat_3_change_a_key
+    title: "The first step of a planned change and of a leak"
+    target_concept: >
+      Rotation means replacing a key with a new one. In a planned change, create the new key,
+      deploy it, disable the old one, check that requests still succeed, then delete the old one:
+      the site stays online. After a leak, stop the leaked key first, with Disable or Delete, then
+      create and deploy a new one. Disable can be undone, although not while the organization
+      blocks the creation of new keys. Delete is permanent. The Console shows a full key only
+      once. The expiration is chosen when the key is created and can't be changed later, and an
+      expired key can only be deleted. The platform docs say to rotate on a schedule and name no
+      number of days.
+    exam_traps:
+      - "Disabling or deleting the old key first in a planned change, which takes the site offline"
+      - "Deploying a new key first after a leak, while the leaked key may still work"
+      - "Waiting for somebody else to turn off a leaked key"
+      - "Treating one number of days as the official rule for rotation"
+    check_goal: >
+      Learner picks a first step for a planned change and for a leak, and sees that the same
+      step is right in one case and wrong in the other. Don't say the order before they run it.
+    asset_ids:
+      - ccdvf_keys_rotation_lab
+    pinned_source_refs:
+      - "platform/api-keys#keep-a-key-safe"
+      - "platform/api-keys#replace-a-workspace-key"
+      - "help-center/api-key-best-practices#h_6f66ef1259"
+      - "help-center/api-key-best-practices#h_aaca5e7a72"
+    learner:
+      title: "Change a key without going offline"
+      explain: |
+        Replacing a key with a new one is called **rotation**. You do it on a schedule, and you do it when a key has leaked.
+
+        You create the new key in the Claude Console. It shows the full key only once, so store it right away. You can also choose a date when the key stops working. You can't change that date later.
+
+        For the old key, the Console has two buttons:
+
+        - **Disable** turns the key off. You can turn it on again.
+        - **Delete** removes the key for good.
+
+        Both buttons stop the key for everybody who uses it, and that includes your own site. So the first step matters.
+      try_it: "The same site has to change its key in two cases. Pick a guess, run it, then change the first steps until both cases go right."
+      opener: "Two cases, two first steps. Who can use the old key in each case? Pick a guess and run it."
+      starters:
+        - "How often should I change a key?"
+        - "Can two keys work at the same time?"
+        - "What happens when a key expires?"
+
+  - beat_id: beat_4_watch_key_use
+    title: "Usage per key shows where the problem is"
+    target_concept: >
+      Access monitoring means watching which key was used, where and how much. The Console has a
+      Usage page and a Logs page, and usage reports can be filtered by API key and by workspace.
+      When each place has its own key, a strange number points to one place, and only that key has
+      to be stopped. Stop a key that looks leaked at once, then find the cause and give that place
+      a new key. Look at the list of keys regularly too: which ones exist, who needs them and when
+      they expire.
+    exam_traps:
+      - "Stopping every key when the report points to one"
+      - "Creating and deploying a new key first while a stranger may be using the old one"
+      - "Lowering a limit instead of stopping a key that has leaked"
+    check_goal: >
+      Learner reads usage per key for one night and chooses the first action. Don't name the
+      suspicious key before they answer.
+    asset_ids:
+      - ccdvf_keys_night_calls
+    pinned_source_refs:
+      - "platform/api-keys#keep-a-key-safe"
+      - "platform/api-keys#replace-a-workspace-key"
+      - "help-center/api-key-best-practices#h_6f66ef1259"
+      - "help-center/api-key-best-practices#h_aaca5e7a72"
+    learner:
+      title: "Notice a key that is used wrongly"
+      explain: |
+        A stolen key makes no noise. Your site goes on working, and somebody else uses Claude on your bill. Often you find out only when you look.
+
+        So look often: which key was used, where and how much? The exam calls this **access monitoring**. In the Claude Console, the **Usage** page shows how much was used, and the **Logs** page lists the requests. You can also get usage reports for one key or one workspace. A shared key tells you little here, because its number mixes all the places that use it.
+
+        Check your list of keys too. Do you still need each one? When does it stop working?
+      try_it: "Read last night's report. Pick the first thing you would do and click **Check answer**."
+      opener: "Compare the two lines of the report, hour by hour. Which numbers would you expect at night, and which not?"
+      starters:
+        - "Where do I see the usage of one key?"
+        - "How would I find out how a key leaked?"
+        - "Can I get a warning when spending goes up?"
+
+checked_facts:
+  - id: no_key_in_the_client
+    wrong_belief: "A minified script, a frontend build variable or a page that only staff can open keeps an API key safe in the browser."
+    fact: "Browser code and mobile apps can't keep an API key secret, not even in an internal tool, because anyone who can open the page can copy the key from its code; send the call through your own back end, which reads `ANTHROPIC_API_KEY` from a `.env` file that Git ignores on a laptop, and from a secrets manager or CI secret elsewhere."
+    sources:
+      - "platform/typescript-sdk#browser-usage"
+      - "platform/api-keys#keep-a-key-safe"
+      - "help-center/api-key-best-practices#h_b568d214ca"
+    official_url: "https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/typescript#browser-usage"
+    steps:
+      - beat_1_key_off_the_page
+  - id: scoped_key_versus_admin_key
+    wrong_belief: "An Admin API key is a stronger key that can also call Claude, and it's the only key that reaches the Admin API."
+    fact: "Give each environment its own workspace, with its own spend and rate limits, and a Developer API key scoped to that workspace; an Admin API key manages the organization and reads its usage reports but can't call Claude, and it isn't the only key for the Admin API, because a personal or service account key scoped to the whole organization works there too."
+    sources:
+      - "platform/authentication#api-keys"
+      - "platform/api-keys#scope"
+      - "platform/workspaces#workspace-limits"
+      - "platform/admin-api-keys#what-a-console-admin-api-key-works-with"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/authentication#api-keys"
+    steps:
+      - beat_2_one_key_per_place
+  - id: planned_change_versus_leak
+    wrong_belief: "A new key always goes live before the old one is stopped, and the docs require a new key every 90 days."
+    fact: "In a planned change, create and deploy the new key first, then disable the old one, check that requests succeed and delete it, so nothing goes offline; a leaked key is stopped first, with Disable (can be undone) or Delete (permanent), and replaced after that; the platform docs require no number of days for rotation, and the 90 days in the Help Center are only an example."
+    sources:
+      - "platform/api-keys#keep-a-key-safe"
+      - "platform/api-keys#replace-a-workspace-key"
+      - "help-center/api-key-best-practices#h_6f66ef1259"
+      - "help-center/api-key-best-practices#h_aaca5e7a72"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/api-keys#keep-a-key-safe"
+    steps:
+      - beat_3_change_a_key
+      - beat_4_watch_key_use

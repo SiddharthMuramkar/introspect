@@ -1,0 +1,47 @@
+asset_id: ccdvf_team_setup_quiz_3
+lesson_id: ccdvf-share-a-team-setup
+widget_kind: concept_check
+title: "Quiz 3: The skill that isn't there"
+check_id: chk_ccdvf_team_setup_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_distribute_plugin
+task_statement_ids:
+  - ccdvf-claude-code-customization-and-extension
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-install"
+    scope_constraint: standard
+tutor_notes: >
+  A committed `enabledPlugins` entry turns the plugin on but downloads nothing. Each colleague
+  adds the marketplace and installs the plugin once. An update can't help someone who has no
+  copy yet.
+prompt_markdown: >-
+  The developers of a music school keep a plugin in a private marketplace. The lead adds it to
+  `enabledPlugins` in the committed `.claude/settings.json`. On Monday two new colleagues clone
+  the repository and start Claude Code. They have never used this marketplace. The plugin's
+  skill isn't there. What is missing?
+options:
+  - option_id: opt_j6t9r4b8
+    label: "The lead raises `version` in `plugin.json`, because the old number hides the plugin"
+  - option_id: opt_z3w7m2k5
+    label: "The lead moves the entry to `.claude/settings.local.json`, because that file goes first"
+  - option_id: opt_c4n8x6h2
+    label: "Each colleague runs `claude plugin update` for it, because a newer copy is waiting"
+  - option_id: opt_s9p5v3q7
+    label: "Each colleague adds the marketplace, and then installs the plugin once from it"
+server_only:
+  correct_option_ids:
+    - opt_s9p5v3q7
+  per_option_rationales:
+    opt_j6t9r4b8: "The version number matters for people who already have a copy. The new colleagues have none."
+    opt_z3w7m2k5: "That file is only for the lead's own computer and isn't committed. Then the entry would reach nobody else."
+    opt_c4n8x6h2: "An update replaces a copy that is already installed. The new colleagues have never installed the plugin."
+    opt_s9p5v3q7: "The committed entry turns the plugin on, but it downloads nothing. Each colleague still adds the marketplace and runs `claude plugin install`."
+  explanation_summary: >
+    Turning a plugin on and installing it are two different things. The committed settings do
+    the first for everyone. Each colleague does the second on their own computer: add the
+    marketplace, then install the plugin with project scope.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-install"
+      scope_constraint: standard

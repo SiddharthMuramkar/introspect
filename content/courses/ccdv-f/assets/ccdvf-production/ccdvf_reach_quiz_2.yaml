@@ -1,0 +1,52 @@
+asset_id: ccdvf_reach_quiz_2
+lesson_id: ccdvf-what-reaches-claude
+widget_kind: concept_check
+title: "Quiz 2: No More Cable Cars Today"
+check_id: chk_ccdvf_reach_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_rule_weight
+task_statement_ids:
+  - ccdvf-prompt-revision
+  - ccdvf-application-boundary-and-surface-behavior
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mid-conversation-system-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/working-with-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  Two facts decide: the chats are already running, and the rule must hold against the guest. Ask who seems to speak in each option, and what changes at the start of the request.
+prompt_markdown: >-
+  A cable car company has a chat for guests. Its app calls the Messages API with one of the newest Claude models. At 3 p.m. a storm stops the cable cars. Many long chats are open, and a large part of each one is in the cache. From now on, Claude must say that no car runs today, even if a guest claims to see one. What should the app do in the open chats?
+options:
+  - option_id: opt_g4k8v3ny
+    label: 'Add a message with `role: "system"` after the guest''s next message'
+  - option_id: opt_r7b2t9mf
+    label: "Add the news to the `system` field at the start of the request"
+  - option_id: opt_x3w6c5qj
+    label: "Add the news to the guest's next message, as its first sentence"
+  - option_id: opt_d9h5p2zs
+    label: "Add the news to the `CLAUDE.md` file, and deploy the app again"
+server_only:
+  correct_option_ids:
+    - opt_g4k8v3ny
+  per_option_rationales:
+    opt_g4k8v3ny: "This message speaks for you, the operator, so it beats what a guest claims. It stands at the end, so all that comes before it stays the same and can still be read from the cache."
+    opt_r7b2t9mf: "This gives the news the right weight, but it changes the start of each open chat. The cache no longer matches, and the newest models can refuse the request with a 400 error."
+    opt_x3w6c5qj: "Then the news counts as the guest's own words. A guest who claims to see a car has the same weight."
+    opt_d9h5p2zs: "Claude Code reads `CLAUDE.md`. This app calls the Messages API, so the file never reaches Claude."
+  explanation_summary: 'For a new rule in an open chat, add a message with `role: "system"`. It has the weight of the system prompt and leaves the earlier part of the request as it was. For a rule from the first message on, use the `system` field.'
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/mid-conversation-system-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/working-with-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard

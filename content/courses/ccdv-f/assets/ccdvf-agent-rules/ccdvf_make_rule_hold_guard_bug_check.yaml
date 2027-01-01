@@ -1,0 +1,75 @@
+asset_id: ccdvf_make_rule_hold_guard_bug_check
+lesson_id: ccdvf-make-a-rule-hold
+widget_kind: concept_check
+title: "The guard that refuses everything"
+check_id: chk_ccdvf_make_rule_hold_guard_bug_check
+check_kind: spot_the_bug
+covers_beat_id: beat_3_clear_guard_answer
+task_statement_ids:
+  - ccdvf-agent-sdk-construction-and-hooks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  Have the learner follow two amounts through the function, 600 and 20, and say what comes back at
+  the end of each path. In Python, a function that ends without return gives back None. The Agent
+  SDK counts that as a failed callback, and on_failure "block" then refuses the call. The opposite
+  mistake is to catch the database error and return an empty dict: that is no failure, so the call
+  goes on. Don't name the path before the learner has answered.
+prompt_markdown: >-
+  A shop's agent can pay money back. This guard should stop each refund above $500. But since it is
+  switched on, no refund works, not even $20. The database is fine. Where is the bug?
+code_language: python
+code_snippet: |
+  # async and await: here Python can wait for slow work. None is Python's null.
+  async def check_refund(data, call_id, context):
+      amount = data["tool_input"]["amount"]  # reads like a PHP array
+      limit = await read_limit("refund")     # 500, from the database
+      if amount > limit:
+          return deny("Ask a manager first")  # our helper: builds the "no"
+      print("Small enough:", amount)          # like echo
+
+  guard = HookMatcher(
+      matcher="mcp__shop__refund",  # the full name of the refund tool
+      hooks=[check_refund],         # the function above
+      on_failure="block",
+  )
+options:
+  - option_id: opt_c8r3n6w2
+    label: "`on_failure=\"block\"` refuses each call that the matcher finds"
+  - option_id: opt_j5v9d4k7
+    label: "The comparison is the wrong way round, so small amounts get the \"no\""
+  - option_id: opt_p2x7t8m3
+    label: "A small refund gets no answer at all, so the guard counts as broken"
+  - option_id: opt_y6b4h9q5
+    label: "The database read needs a `try` that returns `{}` when it fails"
+server_only:
+  correct_option_ids:
+    - opt_p2x7t8m3
+  per_option_rationales:
+    opt_c8r3n6w2: >
+      It refuses a call only when the guard breaks. A guard that answers can still let a call
+      through, with this setting too.
+    opt_j5v9d4k7: >
+      `amount > limit` is right: 600 is above 500 and gets the "no". 20 isn't, so it goes past the
+      `if`. Look at what comes back after that.
+    opt_p2x7t8m3: >
+      With 20, the function goes past the `if`, writes a line, and ends without a `return`. As in
+      PHP, the caller then gets null, here `None`. The SDK counts that as a broken guard, and
+      `on_failure="block"` refuses the call. The missing last line is `return {}`.
+    opt_y6b4h9q5: >
+      The database is fine, so nothing fails there. And this change would open a hole: when the
+      database is down, the guard would answer "no objection", and a $2,000 refund would go
+      through. Let the error out, and `on_failure="block"` stops the call.
+  explanation_summary: >
+    Give each path of a guard an answer: a deny, or `{}` for "no objection". Then test the guard
+    with three calls: one that it must stop, one that it must let through, and one while the
+    database is down.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/hooks#block-the-action-when-a-callback-fails"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/hooks#outputs"
+      scope_constraint: standard

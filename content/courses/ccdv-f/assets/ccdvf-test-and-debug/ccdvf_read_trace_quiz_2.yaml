@@ -1,0 +1,50 @@
+asset_id: ccdvf_read_trace_quiz_2
+lesson_id: ccdvf-read-a-trace
+widget_kind: concept_check
+title: "Quiz 2: A Book That Wasn't Renewed"
+check_id: chk_ccdvf_read_trace_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_talk_without_action
+task_statement_ids:
+  - ccdvf-failure-mode-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/troubleshooting-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what Claude was told to do, and whether it had a way to do it.
+prompt_markdown: >-
+  A reader writes to a town library's chat, "Please renew my book until 30 May." Claude answers, "I
+  would renew the book now and then confirm the date." The stop reason is `end_turn`, and nothing was
+  renewed. The system prompt says, "When a reader asks for it, renew the book yourself." The `tools`
+  list holds `search_books` and `opening_hours`. What should the team change?
+options:
+  - option_id: opt_c8n4x7wm
+    label: "The system prompt: tell Claude to renew books and not only to talk about it"
+  - option_id: opt_h5t1q9kb
+    label: "The `tools` list: add a tool for renewals and describe when to call it"
+  - option_id: opt_r3d7v2yf
+    label: "The model: take this message out of the chat and ask another Claude model"
+  - option_id: opt_z6j8m4pc
+    label: "The limit: raise `max_tokens`, so that Claude can finish the renewal"
+server_only:
+  correct_option_ids:
+    - opt_h5t1q9kb
+  per_option_rationales:
+    opt_c8n4x7wm: "The system prompt already says that. Claude can't follow it, because no tool in the list renews a book."
+    opt_h5t1q9kb: "Claude can call only the tools in the request. Neither of the two can renew a book, so it could only describe the step."
+    opt_r3d7v2yf: "That is a way out of a refusal. Here the stop reason is `end_turn`, and Claude sounds willing."
+    opt_z6j8m4pc: "`end_turn` means that Claude finished its answer. Nothing was cut off, so more room changes nothing."
+  explanation_summary: >-
+    Claude talks and doesn't act: that is under-acting. The instruction was clear, so look at the
+    `tools` list next. When a tool is missing, no wording and no other model can replace it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/handle-tool-calls"
+      scope_constraint: standard

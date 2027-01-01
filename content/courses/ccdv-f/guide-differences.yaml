@@ -63,12 +63,588 @@ differences:
     doc_slug: platform/server-side-fallback
     checked_date: "2026-12-31"
   # Topic 2: ccdvf-claude-code (Working with Claude Code)
+  - id: ccdvf-diff-mobile-surface
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-operation
+    situation: "Working from your phone"
+    exam_guide_says: "Mobile is one surface."
+    today_says: "The phone runs no code. It steers a cloud session or, through Remote Control, your computer."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_1_choose_surface
+    step_number: 1
+    doc_title: "Claude Code on mobile"
+    doc_url: https://code.claude.com/docs/en/mobile
+    doc_slug: claude-code/mobile
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-claude-md-conflict
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-operation
+    situation: "Two CLAUDE.md files disagree"
+    exam_guide_says: "CLAUDE.md files have a hierarchy and precedence."
+    today_says: "All of them load, so Claude may follow either line. Strict precedence belongs to settings files."
+    lesson_id: ccdvf-where-claude-code-runs
+    lesson_title: "Open Claude Code in the right place"
+    beat_id: beat_4_inspect_config
+    step_number: 4
+    doc_title: "How Claude remembers your project"
+    doc_url: https://code.claude.com/docs/en/memory
+    doc_slug: claude-code/memory
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-plugin-role
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-customization-and-extension
+    situation: "Choosing a plugin"
+    exam_guide_says: "A plugin is one of six mechanisms."
+    today_says: "A plugin is the package: it carries skills, hooks, subagents and MCP servers."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_3_pack_plugin
+    step_number: 3
+    doc_title: "Extend Claude Code"
+    doc_url: https://code.claude.com/docs/en/features-overview
+    doc_slug: claude-code/features-overview
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-rules-in-plugin
+    domain_id: ccdvf-d3
+    exam_objective: ccdvf-claude-code-customization-and-extension
+    situation: "Sharing a rules file"
+    exam_guide_says: "Rules files can be packaged."
+    today_says: "A plugin has no place for rules. Write a skill or hook, or commit .claude/rules/."
+    lesson_id: ccdvf-share-a-team-setup
+    lesson_title: "Share your Claude Code setup with the team"
+    beat_id: beat_3_pack_plugin
+    step_number: 3
+    doc_title: "Add components to a plugin"
+    doc_url: https://code.claude.com/docs/en/plugins/components
+    doc_slug: claude-code/plugins-components
+    checked_date: "2026-12-31"
   # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  - id: ccdvf-diff-forced-tool-choice
+    domain_id: ccdvf-d8
+    exam_objective: ccdvf-tool-design-and-response-shaping
+    situation: "Forcing a tool call"
+    exam_guide_says: "The description drives correct invocation."
+    today_says: "The newest Opus and Sonnet models answer forced tool_choice with a 400. Keep auto."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_3_tool_choice
+    step_number: 3
+    doc_title: "Define tools"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+    doc_slug: platform/define-tools
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-strict-in-scripts
+    domain_id: ccdvf-d8
+    exam_objective: ccdvf-tool-design-and-response-shaping
+    situation: "Calling strict tools from a script"
+    exam_guide_says: "Assemble the tool set for performance."
+    today_says: "Programmatic tool calling doesn't support strict tools."
+    lesson_id: ccdvf-fix-a-tool
+    lesson_title: "Fix a tool that Claude uses badly"
+    beat_id: beat_4_parallel_calls
+    step_number: 4
+    doc_title: "Programmatic tool calling"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling
+    doc_slug: platform/programmatic-tool-calling
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-connector-tools-only
+    domain_id: ccdvf-d8
+    exam_objective: ccdvf-mcp-server-development-and-integration
+    situation: "Connecting a server to the Messages API"
+    exam_guide_says: "A server has resources, tools and prompts."
+    today_says: "The MCP connector brings only its tools."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_1_who_starts_it
+    step_number: 1
+    doc_title: "MCP connector"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
+    doc_slug: platform/mcp-connector
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-http-transport
+    domain_id: ccdvf-d8
+    exam_objective: ccdvf-mcp-server-development-and-integration
+    situation: "Choosing a transport"
+    exam_guide_says: "stdio or HTTP."
+    today_says: "HTTP means Streamable HTTP. HTTP+SSE is deprecated."
+    lesson_id: ccdvf-run-an-mcp-server
+    lesson_title: "Build a small MCP server and put it online"
+    beat_id: beat_3_host_the_server
+    step_number: 3
+    doc_title: "Streamable HTTP"
+    doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http
+    doc_slug: mcp/streamable-http
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-built-in-tools
+    domain_id: ccdvf-d8
+    exam_objective: ccdvf-capability-mechanism-selection
+    situation: "Choosing a built-in tool"
+    exam_guide_says: "Built-in tools are one choice."
+    today_says: "Bash and the text editor are Anthropic tools, yet your app runs them."
+    lesson_id: ccdvf-tool-skill-or-server
+    lesson_title: "Tool, skill or MCP server?"
+    beat_id: beat_1_built_in_tools
+    step_number: 1
+    doc_title: "Tool reference"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
+    doc_slug: platform/tool-reference
+    checked_date: "2026-12-31"
   # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  - id: ccdvf-diff-two-strict-settings
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-structured-output-and-defensive-parsing
+    situation: "Making JSON strict"
+    exam_guide_says: "Structured outputs use strict schema validation."
+    today_says: "There are two settings: output_config.format for the reply, and strict: true for a tool's input."
+    lesson_id: topic-4-2-lesson-1
+    lesson_title: "Get JSON you can rely on"
+    beat_id: beat_1_schema_vs_prose_json
+    step_number: 1
+    doc_title: "Structured outputs"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+    doc_slug: platform/structured-outputs
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-forced-tool-for-json
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-structured-output-and-defensive-parsing
+    situation: "Forcing a tool call to get JSON"
+    exam_guide_says: "Use structured outputs with strict schemas."
+    today_says: "On newer models, such as Opus 5.6, forcing a tool returns 400. Use output_config.format."
+    lesson_id: topic-4-2-lesson-1
+    lesson_title: "Get JSON you can rely on"
+    beat_id: beat_1_schema_vs_prose_json
+    step_number: 1
+    doc_title: "Define tools"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+    doc_slug: platform/define-tools
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-schema-can-miss
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-structured-output-and-defensive-parsing
+    situation: "Trusting a strict schema"
+    exam_guide_says: "Strict schemas protect the code that comes next."
+    today_says: "A reply can still rarely miss the schema. Models after Claude 5.5 can then stop with schema_enforcement_failed."
+    lesson_id: ccdvf-check-before-you-save
+    lesson_title: "Check a messy reply before you save it"
+    beat_id: beat_3_stop_reasons
+    step_number: 3
+    doc_title: "Troubleshooting structured outputs"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting
+    doc_slug: platform/structured-outputs-troubleshooting
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-json-prefill
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-prompt-revision
+    situation: "Forcing a format"
+    exam_guide_says: "Use output constraints."
+    today_says: "Starting Claude's reply with { returns 400 on Claude 4.6 and later."
+    lesson_id: ccdvf-check-before-you-save
+    lesson_title: "Check a messy reply before you save it"
+    beat_id: beat_4_final_answer_format
+    step_number: 4
+    doc_title: "Prompting best practices"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+    doc_slug: platform/claude-prompting-best-practices
+    checked_date: "2026-12-31"
   # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
+  - id: ccdvf-diff-built-in-citations
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-grounding-and-source-citation
+    situation: "Naming the source of a claim"
+    exam_guide_says: "Answers cite their source."
+    today_says: "Built-in citations are more reliable than asking for quotes in the prompt."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_2_built_in_citations
+    step_number: 2
+    doc_title: "Citations"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
+    doc_slug: platform/citations
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-corpus-size
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-grounding-and-source-citation
+    situation: "Deciding whether documents fit"
+    exam_guide_says: "Weigh corpus size."
+    today_says: "The 200,000-token rule dates from 2024. Most current models hold 1M tokens."
+    lesson_id: ccdvf-answer-from-documents
+    lesson_title: "Answer only from your own documents"
+    beat_id: beat_4_send_search_or_look_up
+    step_number: 4
+    doc_title: "Introducing Contextual Retrieval"
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+    doc_slug: anthropic-research/contextual-retrieval
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-compaction-first
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-context-management-for-long-running-sessions
+    situation: "Choosing a fix for a full chat"
+    exam_guide_says: "Lists four techniques as equals."
+    today_says: "Compaction is the main strategy. Use context editing when you need finer control."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_title: "Context editing"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+    doc_slug: platform/context-editing
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-subagents-save-space
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-context-management-for-long-running-sessions
+    situation: "Using subagents to save space"
+    exam_guide_says: "Subagent isolation is one fix for bloat."
+    today_says: "Most current models hold 1M tokens. Use subagents for noisy output, parallel work and independent review."
+    lesson_id: ccdvf-clean-up-a-long-chat
+    lesson_title: "Find what fills a long chat and clear it out"
+    beat_id: beat_4_pick_the_lightest_fix
+    step_number: 4
+    doc_title: "Best practices for Claude Code"
+    doc_url: https://code.claude.com/docs/en/best-practices
+    doc_slug: claude-code/best-practices
+    checked_date: "2026-12-31"
   # Topic 6: ccdvf-agent-design (Planning an agent)
+  - id: ccdvf-diff-dynamic-workflow
+    domain_id: ccdvf-d1
+    exam_objective: ccdvf-architecture-and-runtime-selection
+    situation: "Running several agents on one job"
+    exam_guide_says: "Pick a workflow or an agent, then an orchestrator and subagents."
+    today_says: "Managed Agents suggests a dynamic workflow for most of this work: Claude writes a script that runs the agents."
+    lesson_id: ccdvf-workflow-or-agent
+    lesson_title: "Fixed steps or a free agent?"
+    beat_id: beat_1_who_picks_next
+    step_number: 1
+    doc_title: "Multiagent orchestration"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration
+    doc_slug: platform/managed-agents-multiagent-orchestration
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-self-hosted
+    domain_id: ccdvf-d1
+    exam_objective: ccdvf-architecture-and-runtime-selection
+    situation: 'What "self-hosted" means'
+    exam_guide_says: "Self-hosted describes the harness: you run it."
+    today_says: "In Managed Agents, it can mean only the sandbox. Anthropic still runs the loop and keeps the history."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_3_what_leaves_your_servers
+    step_number: 3
+    doc_title: "Choosing an agent environment"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/choosing-an-environment
+    doc_slug: platform/managed-agents-choosing-an-environment
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-managed-agents-beta
+    domain_id: ccdvf-d1
+    exam_objective: ccdvf-architecture-and-runtime-selection
+    situation: "Choosing the managed runtime"
+    exam_guide_says: "Two runtimes: a self-hosted harness, or a managed, sandboxed one."
+    today_says: "Managed Agents is in beta. Check its limits and availability first."
+    lesson_id: ccdvf-who-runs-the-agent
+    lesson_title: "Decide who runs your agent: you or Anthropic"
+    beat_id: beat_3_what_leaves_your_servers
+    step_number: 3
+    doc_title: "Claude Managed Agents overview"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/overview
+    doc_slug: platform/managed-agents-overview
+    checked_date: "2026-12-31"
   # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
+  - id: ccdvf-diff-stop-hook-limits
+    domain_id: ccdvf-d1
+    exam_objective: ccdvf-agent-sdk-construction-and-hooks
+    situation: "Stopping an early finish"
+    exam_guide_says: "Hooks make required actions deterministic."
+    today_says: "Stop hooks ignore onFailure, and Claude Code overrides them after eight blocks in a row. Check after the run."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_2_stop_before_finish
+    step_number: 2
+    doc_title: "Hooks reference"
+    doc_url: https://code.claude.com/docs/en/hooks
+    doc_slug: claude-code/hooks
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-model-decides-in-hook
+    domain_id: ccdvf-d1
+    exam_objective: ccdvf-agent-sdk-construction-and-hooks
+    situation: "Asking a model in a hook"
+    exam_guide_says: "Hooks make required actions deterministic."
+    today_says: "Prompt and agent hooks can vary. Use a script to enforce a rule."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_2_stop_before_finish
+    step_number: 2
+    doc_title: "Best practices for Claude Code"
+    doc_url: https://code.claude.com/docs/en/best-practices
+    doc_slug: claude-code/best-practices
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-failed-hook
+    domain_id: ccdvf-d1
+    exam_objective: ccdvf-agent-sdk-construction-and-hooks
+    situation: "A hook crashes"
+    exam_guide_says: "Hooks make required actions deterministic."
+    today_says: 'The action still runs on most events, unless onFailure is "block".'
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_3_clear_guard_answer
+    step_number: 3
+    doc_title: "Intercept and control agent behavior with hooks"
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hooks
+    doc_slug: agent-sdk/hooks
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-messages-api-approval
+    domain_id: ccdvf-d8
+    exam_objective: ccdvf-tool-design-and-response-shaping
+    situation: "Asking a person first"
+    exam_guide_says: "Choose an approval pattern."
+    today_says: "The Messages API has no approval setting. Pause your own loop, not the tool runner."
+    lesson_id: ccdvf-make-a-rule-hold
+    lesson_title: "Test that your hook really stops the agent"
+    beat_id: beat_4_guard_custom_loop
+    step_number: 4
+    doc_title: "Tool runner (SDK)"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner
+    doc_slug: platform/tool-runner
+    checked_date: "2026-12-31"
   # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
+  - id: ccdvf-diff-golden-set-size
+    domain_id: ccdvf-d4
+    exam_objective: ccdvf-evaluation-design
+    situation: "Sizing a golden set"
+    exam_guide_says: "Build golden sets."
+    today_says: "Start with 20 to 50 real failures. Add cases to spot smaller changes."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_2_golden_set
+    step_number: 2
+    doc_title: "Demystifying evals for AI agents"
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+    doc_slug: anthropic-research/demystifying-evals-for-ai-agents
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-human-grading
+    domain_id: ccdvf-d4
+    exam_objective: ccdvf-evaluation-design
+    situation: "Using people as graders"
+    exam_guide_says: "Calibrate the judge against human-labeled data."
+    today_says: "Avoid human grading if possible. Have people label only the sample that checks the judge."
+    lesson_id: ccdvf-measure-your-app
+    lesson_title: "Measure if your app's answers are good"
+    beat_id: beat_4_check_the_judge
+    step_number: 4
+    doc_title: "Define success criteria and build evaluations"
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+    doc_slug: platform/develop-tests
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-safety-refusal
+    domain_id: ccdvf-d4
+    exam_objective: ccdvf-failure-mode-diagnosis
+    situation: "Recovering from a refusal"
+    exam_guide_says: "Refusal is one failure mode."
+    today_says: "A safety refusal is a normal 200. Reword or drop that turn, or switch models."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_3_talk_without_action
+    step_number: 3
+    doc_title: "Refusals and fallback troubleshooting"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/troubleshooting
+    doc_slug: platform/refusals-and-fallback-troubleshooting
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-sampling-parameters
+    domain_id: ccdvf-d4
+    exam_objective: ccdvf-failure-mode-diagnosis
+    situation: "Fixing inconsistent output"
+    exam_guide_says: "Know sampling and non-determinism."
+    today_says: "API version 2026-10-21 returns a 400 for temperature, top_p and top_k. No other setting replaces them."
+    lesson_id: ccdvf-read-a-trace
+    lesson_title: "Read a trace: your code or Claude?"
+    beat_id: beat_4_changing_answers
+    step_number: 4
+    doc_title: "Migrating to API version 2026-10-21"
+    doc_url: https://platform.claude.com/docs/en/api/migration-2026-10-21
+    doc_slug: platform/api-migration-2026-10-21
+    checked_date: "2026-12-31"
   # Topic 9: ccdvf-production (Going live and staying live)
+  - id: ccdvf-diff-automatic-caching
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-messages-api-mechanics
+    situation: "Placing cache marks"
+    exam_guide_says: "Prompt caching works through breakpoints."
+    today_says: "One top-level cache_control field can also move the mark for you."
+    lesson_id: ccdvf-place-cache-marks
+    lesson_title: "Place cache marks so that you pay less"
+    beat_id: beat_3_rolling_mark
+    step_number: 3
+    doc_title: "Prompt caching"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+    doc_slug: platform/prompt-caching-overview
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-mid-chat-system-message
+    domain_id: ccdvf-d6
+    exam_objective: ccdvf-prompt-revision
+    situation: "Adding a rule mid-chat"
+    exam_guide_says: "Placement is system or user."
+    today_says: 'A later message can carry role: "system" on supported models.'
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_2_rule_weight
+    step_number: 2
+    doc_title: "Mid-conversation system messages"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
+    doc_slug: platform/mid-conversation-system-messages
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-bare-mode-default
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-configuration-and-sdlc-integration
+    situation: "Running Claude in CI"
+    exam_guide_says: "CI integration, without naming flags."
+    today_says: "--bare skips CLAUDE.md and hooks. It will become the default for -p."
+    lesson_id: ccdvf-what-reaches-claude
+    lesson_title: "See what really reaches Claude"
+    beat_id: beat_4_change_to_ci
+    step_number: 4
+    doc_title: "Run Claude Code programmatically"
+    doc_url: https://code.claude.com/docs/en/headless
+    doc_slug: claude-code/headless
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-dateless-model-id
+    domain_id: ccdvf-d2
+    exam_objective: ccdvf-configuration-and-sdlc-integration
+    situation: "Pinning a model"
+    exam_guide_says: "Pin the model version."
+    today_says: "From Claude 4.6, a dateless ID is already fixed. Claude 4.5 aliases can still move."
+    lesson_id: ccdvf-pin-versions
+    lesson_title: "Keep updates from surprising your live app"
+    beat_id: beat_1_exact_model
+    step_number: 1
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2026-12-31"
   # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
+  - id: ccdvf-diff-fixed-thinking-budget
+    domain_id: ccdvf-d5
+    exam_objective: ccdvf-generation-mechanics-and-model-options
+    situation: "Limiting thinking"
+    exam_guide_says: "Model options include adaptive thinking."
+    today_says: "From Claude 4.7, a fixed budget_tokens returns 400. Send adaptive thinking and steer it with effort."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_1_adaptive_thinking
+    step_number: 1
+    doc_title: "Thinking configuration"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+    doc_slug: platform/thinking-configuration
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-effort-default
+    domain_id: ccdvf-d5
+    exam_objective: ccdvf-generation-mechanics-and-model-options
+    situation: "Setting the effort"
+    exam_guide_says: "Model options include effort levels."
+    today_says: "Effort is a signal, not a limit. The default is medium on Opus 5.6, Sonnet 5.6 and Haiku 5.5, high on Fable 5.2."
+    lesson_id: ccdvf-effort-and-limits
+    lesson_title: "Give Claude enough room to think"
+    beat_id: beat_2_effort_levels
+    step_number: 2
+    doc_title: "Effort"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/effort
+    doc_slug: platform/effort
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-advisory-task-budget
+    domain_id: ccdvf-d5
+    exam_objective: ccdvf-cost-diagnosis-and-optimization
+    situation: "Capping a long run"
+    exam_guide_says: "Token budgets can cut cost."
+    today_says: "A task budget (beta) only advises Claude. max_tokens cuts one reply. A Managed Agents session can have a dollar cap (beta)."
+    lesson_id: ccdvf-find-the-cost
+    lesson_title: "Find what makes the bill big, then fix that"
+    beat_id: beat_3_long_run_budget
+    step_number: 3
+    doc_title: "Task budgets"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/task-budgets
+    doc_slug: platform/task-budgets
+    checked_date: "2026-12-31"
+
   # Topic 11: ccdvf-security (Keeping an app safe)
+  - id: ccdvf-diff-injection-risk
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-prompt-injection-and-jailbreak-defense
+    situation: "Trusting your defenses"
+    exam_guide_says: "Layered mitigations prevent data leakage."
+    today_says: "They lower the risk. Claude's behavior is not a security control."
+    lesson_id: ccdvf-outside-text
+    lesson_title: "Treat a stranger's text as data"
+    beat_id: beat_3_text_as_data
+    step_number: 3
+    doc_title: "Security risks and sandbox boundaries"
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks
+    doc_slug: platform/managed-agents-secure-deployment-risks
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-hook-failure
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
+    situation: "Blocking an action with a hook"
+    exam_guide_says: "With hooks, destructive actions cannot execute."
+    today_says: "A crashed hook can let the call through unless onFailure is \"block\". Prompt and agent hooks ask a model."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_1_what_still_holds
+    step_number: 1
+    doc_title: "Hooks reference"
+    doc_url: https://code.claude.com/docs/en/hooks
+    doc_slug: claude-code/hooks
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-bash-sandbox
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-deterministic-guardrails-and-least-privilege
+    situation: "Running an agent unattended"
+    exam_guide_says: "Destructive actions cannot execute."
+    today_says: "Claude Code's Bash sandbox is not a security boundary. Use a container or virtual machine."
+    lesson_id: ccdvf-stop-the-damage
+    lesson_title: "Limit what a fooled agent can do"
+    beat_id: beat_2_command_reach
+    step_number: 2
+    doc_title: "Bash sandboxing overview"
+    doc_url: https://code.claude.com/docs/en/sandboxing
+    doc_slug: claude-code/sandboxing
+    checked_date: "2026-12-31"
+
+  - id: ccdvf-diff-workspace-key
+    domain_id: ccdvf-d7
+    exam_objective: ccdvf-api-key-and-credential-handling
+    situation: "Choosing a key for one app"
+    exam_guide_says: "Workspace-scoped keys versus admin keys."
+    today_says: "Use a Developer API key scoped to one workspace. The \"workspace key\" type is legacy."
+    lesson_id: ccdvf-keep-keys-safe
+    lesson_title: "Keep your API key out of reach"
+    beat_id: beat_2_one_key_per_place
+    step_number: 2
+    doc_title: "Developer API keys"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys
+    doc_slug: platform/api-keys
+    checked_date: "2026-12-31"

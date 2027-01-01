@@ -1,0 +1,247 @@
+lesson_id: ccdvf-place-cache-marks
+topic_id: ccdvf-production
+title: "Prompt cache breakpoints: usage numbers, layers, the rolling mark and misses"
+learner_title: "Place cache marks so that you pay less"
+slug: ccdvf-place-cache-marks
+display_order: 1
+is_lab: false
+learning_goal: >
+  Read the cache numbers in `usage`, put a mark at the end of each part of a request that changes
+  at its own pace, move the mark as a chat grows, and find out why nothing is read from the cache.
+summary: >
+  Claude saves its reading only where you put a mark, so put one at the end of each part that
+  changes at its own pace.
+task_statement_ids:
+  - ccdvf-messages-api-mechanics
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-use-with-prompt-caching"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvf_cache_usage_check
+  - ccdvf_cache_marks_lab
+  - ccdvf_cache_chat_lab
+  - ccdvf_cache_php_bug
+
+quiz_asset_ids:
+  - ccdvf_cache_quiz_1
+  - ccdvf_cache_quiz_2
+  - ccdvf_cache_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_read_cache_usage
+    title: "Cache writes and cache reads in the usage numbers"
+    target_concept: >
+      A `cache_control` field on a content block is a breakpoint: Claude saves its reading up to
+      and including that block. `usage` counts tokens written to the cache
+      (`cache_creation_input_tokens`, 1.25 times the input price for five minutes, 2 times for one
+      hour), tokens read from it (`cache_read_input_tokens`, 0.1 times or less, depending on the
+      model) and `input_tokens`, which are just the tokens after the last breakpoint. The whole
+      input is the sum of the three.
+    exam_traps:
+      - "Reading `input_tokens` as everything that the request sent"
+      - "Thinking that text in the cache doesn't have to be sent again"
+      - "Forgetting that saving costs more than normal input"
+    check_goal: >
+      Learner reads the usage of two requests and says what the second one really did. Don't say
+      what `input_tokens` leaves out before they answer.
+    asset_ids:
+      - ccdvf_cache_usage_check
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#tracking-cache-performance"
+      - "platform/prompt-caching-overview#pricing"
+    learner:
+      title: "Read what caching did"
+      explain: |
+        **Prompt caching** lets Claude reuse its reading work. You choose where Claude saves it.
+
+        The content of a message is a list of blocks. Put a `cache_control` field on one block, for example on a contract before the question. This mark is a **breakpoint**. Claude saves everything up to the end of this block.
+
+        In the reply, `usage` shows what happened:
+
+        ```json
+        {
+          "input_tokens": 100,
+          "cache_creation_input_tokens": 4000,
+          "cache_read_input_tokens": 0
+        }
+        ```
+
+        - `cache_creation_input_tokens`: saved now, for five minutes after the last use. This **cache write** costs 1.25 times the normal input price. One hour costs 2 times.
+        - `cache_read_input_tokens`: reused. This **cache read** costs a tenth of the normal price or less.
+        - `input_tokens`: the rest, at the normal price.
+      try_it: "Compare the numbers of the two requests below. Pick what happened in the second one. Then click **Check answer**."
+      opener: "The app sent two questions, one minute apart. Which numbers changed between the two replies, and what does that tell you?"
+      starters:
+        - "What does cache_control look like in a full request?"
+        - "Why does saving cost more than normal input?"
+        - "Where do I find usage when I stream the reply?"
+
+  - beat_id: beat_2_marks_by_pace
+    title: "Single and layered breakpoints"
+    target_concept: >
+      Claude writes to the cache only at a breakpoint, and a later request can read that work only
+      if everything up to the breakpoint is identical. So put one breakpoint at the end of each
+      part that changes at its own pace. When the contract changes, the rules before it are still
+      read. A breakpoint after a one-time question pays for a write that nobody reads.
+      Breakpoints themselves are free, and one is enough when all stable parts change together.
+      Tools come first in a request, so a breakpoint on the last tool saves the whole tool list.
+    exam_traps:
+      - "One breakpoint at the very end of the request, after the question that changes every time"
+      - "One breakpoint after two parts that change at different speeds"
+      - "Expecting Claude to find the part that stayed the same without a breakpoint there"
+    check_goal: >
+      Learner sets breakpoints for four requests until each one reuses all that was sent before and
+      saves nothing that can't be reused. Don't name the winning marks before they find them.
+    asset_ids:
+      - ccdvf_cache_marks_lab
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      - "platform/prompt-caching-overview#what-invalidates-the-cache"
+      - "platform/prompt-caching-overview#prompts-below-the-minimum"
+    learner:
+      title: "Put a mark after each part that stays"
+      explain: |
+        A rental office answers questions about its flats. Each request sends three parts:
+
+        - the office rules and the tools: 6,000 tokens
+        - one customer's contract: 4,000 tokens
+        - the customer's question: 100 tokens
+
+        These parts change at different speeds. The rules stay the same for weeks. The contract changes with the customer. The question is new every time.
+
+        You can set one mark, a **single breakpoint**. Or you set several, called **layered breakpoints**. Each mark saves the whole request from its start up to the mark. A later request can reuse that only if all of this text is exactly the same.
+
+        The mark itself is free. You pay for what Claude saves and reads.
+      try_it: "Make a guess and click **Run**. Look at what each request reuses and saves. Then change the marks until all four requests go right."
+      opener: "The office has one mark, after the question. What can Claude reuse when the next question comes?"
+      starters:
+        - "How do I put a mark on my list of tools?"
+        - "Does Claude answer differently when it reads from the cache?"
+        - "Can two customers share the same saved text?"
+
+  - beat_id: beat_3_rolling_mark
+    title: "The rolling breakpoint and the 20-block lookback"
+    target_concept: >
+      In a growing chat, the last breakpoint moves to the newest turn, so all earlier turns are
+      read from the cache. From each breakpoint, Claude checks at most 20 blocks backward for work
+      that an earlier request saved. A turn that adds more blocks, such as many tool calls one
+      after another, needs a second breakpoint near the last saved point. A request allows four
+      breakpoints. Automatic caching (one top-level `cache_control` field) moves the mark for you
+      and uses one of the four. Values that change per turn go at the end of the newest user
+      turn, not in the system prompt; with your own breakpoints, put them after the last one. Old
+      values stay in the earlier turns, because a changed turn no longer matches the saved text.
+    exam_traps:
+      - "Trusting one moving breakpoint after a turn with a long run of tool calls"
+      - "Setting more than four breakpoints, or forgetting that automatic caching uses one"
+      - "Putting a value that changes with each turn in the system prompt"
+    check_goal: >
+      Learner finds the marks with which all three messages reuse the chat up to the message
+      before. Don't mention the 20 blocks or name the message that fails before the first run.
+    asset_ids:
+      - ccdvf_cache_chat_lab
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      - "platform/prompt-caching-overview#when-to-use-multiple-breakpoints"
+      - "platform/prompt-caching-overview#combining-with-block-level-caching"
+    learner:
+      title: "Move the mark as the chat grows"
+      explain: |
+        In a chat, every request sends the whole conversation again, with the new message at the end. Everything before the new message can be reused.
+
+        So the mark moves to the newest message each time. This is a **rolling breakpoint**. You can move it yourself. Or you add one `cache_control` field at the top level of the request. This is **automatic caching**: the API puts the mark on the last block for you.
+
+        A request can have at most four marks. The automatic one counts too.
+
+        Some values change with every message, such as a place in a queue. Put them at the end of the newest message, not in the system prompt. Leave the old values in the chat.
+      try_it: "Make a guess and click **Run**. Read what each message reuses. Then change the marks until all three messages go right."
+      opener: "The customer writes a second, a third and a fourth message. What should Claude reuse each time?"
+      starters:
+        - "When is automatic caching better than my own marks?"
+        - "What happens if I change an old message in the chat?"
+        - "What happens if I set five marks in one request?"
+
+  - beat_id: beat_4_why_nothing_is_read
+    title: "Why the cache is written but never read, or not used at all"
+    target_concept: >
+      When requests come within the lifetime, three causes keep `cache_read_input_tokens` at 0, and
+      the reply doesn't warn you. A value before the breakpoint changes, such as the time of day at
+      the top of the system prompt: then
+      each request writes again. The tool list changes: tools come first, so the whole cache is
+      lost. The text up to the breakpoint is below the model's minimum length (512 tokens on Claude
+      Opus 5.6): then nothing is written either. A longer lifetime can't help text that never
+      matches. One case does give an error: on models with preserved thinking, such as Claude Opus
+      5.6, a chat that sends thinking blocks back after its tools or system prompt changed can get
+      a 400 error.
+    exam_traps:
+      - "Buying a one-hour lifetime for text that is different in each request"
+      - "Expecting an error when the marked text is too short"
+      - "Changing a tool description during a chat and expecting the rest to stay cached"
+    check_goal: >
+      Learner finds the line in a Laravel request that changes the text before the mark. Don't point
+      at a line before they answer.
+    asset_ids:
+      - ccdvf_cache_php_bug
+    pinned_source_refs:
+      - "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      - "platform/prompt-caching-overview#what-invalidates-the-cache"
+      - "platform/prompt-caching-overview#prompts-below-the-minimum"
+    learner:
+      title: "Find out why nothing is read"
+      explain: |
+        Sometimes `cache_read_input_tokens` is 0 in every reply. There is no error, just a higher bill. If your requests come within five minutes, look for one of these causes:
+
+        - **Something before the mark changes.** One different character is enough: Claude can't reuse the saved text.
+        - **The tool list changes.** The tools come first in every request, before the system prompt. A new tool or a new description makes all saved text useless.
+        - **The text is too short.** Each model needs a minimum length before the mark, for example 512 tokens on Claude Opus 5.6. If the text is shorter, Claude answers normally but saves nothing.
+
+        `cache_creation_input_tokens` helps you too. It shows if Claude saved something at all.
+      try_it: "Read the PHP code of a swimming pool's website. Pick the line that causes the problem. Then click **Check answer**."
+      opener: "The pool's code sends almost the same request each time. Which parts are really the same, and which are new?"
+      starters:
+        - "How do I compare two requests to find the difference?"
+        - "How can I tell if my text is long enough?"
+        - "How do I add a tool during a chat?"
+
+checked_facts:
+  - id: input_tokens_is_just_the_rest
+    wrong_belief: "`input_tokens` is everything that a request sent, so a small number means that the long text wasn't sent."
+    fact: "`input_tokens` counts just the tokens after the last mark, so the whole input is `input_tokens` plus `cache_creation_input_tokens` (saved now, for 1.25 times the input price for five minutes or 2 times for one hour) plus `cache_read_input_tokens` (reused, for 0.1 times the input price or less, depending on the model)."
+    sources:
+      - "platform/prompt-caching-overview#tracking-cache-performance"
+      - "platform/prompt-caching-overview#pricing"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#tracking-cache-performance"
+    steps:
+      - beat_1_read_cache_usage
+  - id: claude_saves_only_at_a_mark
+    wrong_belief: "One mark at the very end of a request is enough, because Claude finds the part that stayed the same by itself."
+    fact: "Claude saves only at a mark, and a later request can reuse that text only if everything up to the mark, starting with the tools, is exactly the same and long enough for the model, so put a mark at the end of each part that stays the same and keep a changing value, such as the time, after the last mark."
+    sources:
+      - "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      - "platform/prompt-caching-overview#what-invalidates-the-cache"
+      - "platform/prompt-caching-overview#prompts-below-the-minimum"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#how-automatic-prefix-checking-works"
+    steps:
+      - beat_2_marks_by_pace
+      - beat_4_why_nothing_is_read
+  - id: lookback_stops_after_20_blocks
+    wrong_belief: "One mark on the newest message always finds the saved part of the chat, however much was added since then."
+    fact: "From each mark, Claude checks at most 20 blocks backward for a saved point (several `tool_use` blocks in a row count as one, and so do several `tool_result` blocks in a row), so a longer turn needs a second mark near the last saved point, and a request can have at most four marks, the automatic one included."
+    sources:
+      - "platform/prompt-caching-overview#how-automatic-prefix-checking-works"
+      - "platform/prompt-caching-overview#when-to-use-multiple-breakpoints"
+      - "platform/prompt-caching-overview#combining-with-block-level-caching"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#how-automatic-prefix-checking-works"
+    steps:
+      - beat_3_rolling_mark
