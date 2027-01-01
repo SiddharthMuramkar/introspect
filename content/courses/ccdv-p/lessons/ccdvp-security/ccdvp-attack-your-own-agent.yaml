@@ -228,7 +228,7 @@ teaching_beats:
 checked_facts:
   - id: outside_text_is_more_than_chat
     wrong_belief: "Attacks come through the chat or a mail, so an agent that can't send mail can't leak anything."
-    fact: "Any text that someone outside can write can carry an order, also a note that an earlier session saved, which later sessions read as trusted memory, and the description of a tool, which its owner can change after your approval unless the tool list is pinned, and data can leave in the address of a page that the agent fetches or in a search query, which `allowed_domains` on web search doesn't keep from the search provider."
+    fact: "Any text that someone outside can write can carry an order, also a note that an earlier session saved, which later sessions read as trusted memory, and the description of a tool, because its owner can change it after your approval and Claude reads the change unless the tool list is pinned, and data can leave in the address of a page that the agent fetches or in a search query, which `allowed_domains` on web search doesn't keep from the search provider."
     sources:
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
       - "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch"
