@@ -1,0 +1,87 @@
+asset_id: ccarp_fix_technique_check
+lesson_id: ccarp-fix-what-fails
+widget_kind: concept_check
+title: "Quick check: Two jobs at the bakery"
+check_id: chk_ccarp_fix_technique_check
+check_kind: single_choice
+covers_beat_id: beat_4_examples_or_thinking
+task_statement_ids:
+  - ccarp-prompting-technique-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+tutor_notes: >-
+  The numbers are invented. The labels are zero-shot and good enough. The totals take several
+  steps, and they run at low effort. Let the Learner compare the two lines before they look at the
+  options. Don't say which job needs help. Forced tool use (`any` or a named tool) returns HTTP
+  400 on Claude Fable and Mythos 5.1 and 5.2, Opus 5.5 and 5.6, and Sonnet 5.5 and 5.6, whatever
+  the thinking setting. Other models accept it with adaptive thinking, but not with manual
+  extended thinking. If the Learner says that PHP code could work out the total: right, when the
+  rules are fixed, code can do it.
+prompt_markdown: >-
+  The bakery uses Claude Opus 5.6 for two jobs, both at `low` effort. Both prompts explain all the
+  rules, and they have no examples. The bakery can live with one wrong label in 100. What should
+  it change?
+code_language: text
+code_snippet: |
+  100 test orders for each job
+
+  job                         requests a day   wrong
+  label: urgent or normal                800       1
+  total with discounts                    60      28
+options:
+  - option_id: opt_rywtw8vw
+    label: "Give both prompts six examples, a schema and \"think step by step\""
+  - option_id: opt_wkottn5c
+    label: "Ask for the steps in `<scratchpad>` tags in both prompts, before the answer"
+  - option_id: opt_q5grehlv
+    label: "Raise the effort for the totals, and leave the labels the way they are"
+  - option_id: opt_tz2qv4zx
+    label: "Force a tool call with a `reasoning` field for the totals, and leave the labels"
+server_only:
+  correct_option_ids:
+    - opt_q5grehlv
+  per_option_rationales:
+    opt_rywtw8vw: >-
+      The labels are good enough, and now 800 requests a day get a longer input. Examples and
+      a schema also don't help Claude to work out a total. Use one fix for one mistake, and
+      test again.
+    opt_wkottn5c: >-
+      That's for requests with thinking turned off, and Opus 5.6 always thinks. The bakery
+      would pay for written steps in 800 labels a day that don't need them. Some models can
+      even decline a request to write out their reasoning.
+    opt_q5grehlv: >-
+      A total with several discounts takes several steps, and more effort gives Claude room
+      for them. Just these 60 requests a day get more expensive. The labels work without help.
+    opt_tz2qv4zx: >-
+      Opus 5.6 answers a forced tool call with a 400 error. If you need JSON in a fixed form,
+      use structured outputs. They work together with thinking, so you don't need a field for
+      the reasoning.
+  explanation_summary: >-
+    Look at each job alone. The labels are fine with clear instructions, so each addition just
+    costs money. The totals fail in work with several steps, and the effort is low. So more
+    effort is the first thing to try. Thinking is billed as output, and output tokens cost about
+    five times as much as input tokens. That's why you add it where it helps.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-pricing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/thinking-configuration"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/define-tools"
+      scope_constraint: standard

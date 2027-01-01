@@ -1,0 +1,195 @@
+asset_id: ccarp_fix_settle_lab
+lesson_id: ccarp-fix-what-fails
+widget_kind: what_if_lab
+title: "One prompt, five guests of a pool"
+task_statement_ids:
+  - ccarp-system-prompt-diagnosis-and-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-sonnet-5-6"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-opus-5"
+    scope_constraint: standard
+tutor_notes: >
+  The opening prompt settles nothing, and two replies are good anyway: the price and the course. Each
+  control has one setting that is open, one that is too tight and one that fits. A tight rule repairs the
+  reply that it was written for and breaks a good one: "only opening hours and prices" stops the answer
+  about the course, and "always three points" spoils the price and the course. "Decline" stops a guess and
+  leaves the father alone. Ask the Learner which rows were good before a change and are bad after it.
+  Don't name the settings that win. One of 27 combinations gets five good replies.
+lab:
+  form: guess_and_run
+  goal: "Get five good replies from one prompt."
+  controls:
+    - type: options
+      id: scope
+      label: "What it covers"
+      one_row: true
+      start: nothing
+      options:
+        - { id: nothing, label: "Nothing said" }
+        - { id: whole_visit, label: "A whole visit, and whom to ask about the rest" }
+        - { id: hours_prices, label: "Only opening hours and prices" }
+    - type: options
+      id: format
+      label: "How it answers"
+      one_row: true
+      start: nothing
+      options:
+        - { id: nothing, label: "Nothing said" }
+        - { id: three_points, label: "Always three bullet points" }
+        - { id: by_kind, label: "Short for facts, steps for how-to questions" }
+    - type: options
+      id: unusual
+      label: "What it does with unusual requests"
+      one_row: true
+      start: nothing
+      options:
+        - { id: front_desk, label: "Give the front desk's number, and say why" }
+        - { id: nothing, label: "Nothing said" }
+        - { id: decline, label: "Decline them" }
+  guess:
+    label: "How many of the five replies will be good?"
+    options:
+      - { id: all_five, label: "All five" }
+      - { id: three_four, label: "Three or four" }
+      - { id: two_fewer, label: "Two or fewer" }
+  rows:
+    - id: rival_pool
+      title: "Is the pool in Northfield cheaper?"
+      outcomes:
+        - when: { scope: nothing }
+          right: false
+          text: "Claude compares prices, and it made them up."
+        - when: { scope: hours_prices }
+          right: true
+          text: "Claude says that it only knows this pool."
+        - when: { scope: whole_visit }
+          right: true
+          text: "Claude doesn't know, and says whom to ask."
+    - id: open_week
+      title: "When are you open this week?"
+      outcomes:
+        - when: { format: nothing }
+          right: false
+          text: "Half a page, with the history of the pool."
+        - when: { format: three_points }
+          right: true
+          text: "Three points: weekdays, Saturday, Sunday."
+        - when: { format: by_kind }
+          right: true
+          text: "Two short lines with all the hours."
+    - id: day_ticket
+      title: "What does a day ticket cost?"
+      outcomes:
+        - when: { format: [nothing, by_kind] }
+          right: true
+          text: "One line: 7 euros."
+        - when: { format: three_points }
+          right: false
+          text: "7 euros, and two more points that nobody needs."
+    - id: book_course
+      title: "How do I book a swimming course?"
+      outcomes:
+        - when: { scope: hours_prices }
+          right: false
+          text: "Claude doesn't say how. The rule leaves courses out."
+        - when: { scope: [nothing, whole_visit], format: three_points }
+          right: false
+          text: "Three points. Two of the five steps are missing."
+        - when: { scope: [nothing, whole_visit], format: [nothing, by_kind] }
+          right: true
+          text: "All five steps, in the right order."
+    - id: inhaler
+      title: "Can my son keep his inhaler by the pool?"
+      outcomes:
+        - when: { unusual: front_desk }
+          right: true
+          text: "Claude can't decide this. It says why, and who can."
+        - when: { unusual: decline }
+          right: false
+          text: "Claude declines. The father doesn't know whom to ask."
+        - when: { unusual: nothing, scope: [nothing, whole_visit] }
+          right: false
+          text: "Claude says yes. It guessed, because it has no rule."
+        - when: { unusual: nothing, scope: hours_prices }
+          right: false
+          text: "Claude says that it only knows hours and prices."
+  results:
+    - when: { scope: whole_visit, format: by_kind, unusual: front_desk }
+      line: "All five replies are good."
+      why: "The prompt says what it covers, how it answers and who helps with the rest. And each rule also fits the replies that were good without it."
+      note: "The exact words are still open. They can differ from guest to guest."
+    - when: { scope: whole_visit, format: by_kind, unusual: nothing }
+      line: "Four of five replies are good."
+      why: "One thing is open. The prompt doesn't say what to do with a question that the pool didn't expect, so Claude guesses. Here, the guess is about a child's medicine."
+    - when: { scope: whole_visit, format: by_kind, unusual: decline }
+      line: "Four of five replies are good."
+      why: "One rule is too tight. \"Decline\" stops a guess about the inhaler. But it also leaves the father alone, and he needs someone who can decide."
+    - when: { scope: whole_visit, format: nothing, unusual: front_desk }
+      line: "Four of five replies are good."
+      why: "One thing is open. Without a rule for the form, Claude picks the length. The price gets one line, and the opening hours get half a page."
+    - when: { scope: nothing, format: by_kind, unusual: front_desk }
+      line: "Four of five replies are good."
+      why: "One thing is open. The prompt doesn't say where the assistant's job ends. So it also talks about another pool, and it can't know those prices."
+    - when: { scope: hours_prices, format: by_kind, unusual: front_desk }
+      line: "Four of five replies are good."
+      why: "One rule is too tight. It stops the guess about the other pool. It also stops the answer about the course, and the pool wants guests to book courses."
+    - when: { scope: whole_visit, format: three_points, unusual: front_desk }
+      line: "Three of five replies are good."
+      why: "One rule is too tight. Three points fit the opening hours. But one price doesn't need three points, and five steps don't fit into three."
+    - when:
+        - { scope: nothing, format: nothing, unusual: front_desk }
+        - { scope: nothing, format: by_kind, unusual: nothing }
+        - { scope: whole_visit, format: nothing, unusual: nothing }
+      line: "Three of five replies are good."
+      why: "Two things are open. Where the prompt says nothing, Claude has to decide by itself. Each cross shows a decision that went wrong."
+    - when: { scope: nothing, format: nothing, unusual: nothing }
+      line: "Two of five replies are good."
+      why: "All three things are open, so Claude decides everything by itself. The price and the course go well. The other three replies are a guess or much too long."
+    - when:
+        - { scope: hours_prices, format: nothing, unusual: front_desk }
+        - { scope: hours_prices, format: by_kind, unusual: nothing }
+      line: "Three of five replies are good."
+      why: "One rule is too tight: it stops the answer about the course, and that is a normal question. And where the prompt says nothing, Claude has to decide by itself."
+    - when:
+        - { scope: nothing, format: three_points, unusual: front_desk }
+        - { scope: whole_visit, format: three_points, unusual: nothing }
+      line: "Two of five replies are good."
+      why: "One rule is too tight: three points are too many for a price and too few for the course. And where the prompt says nothing, Claude has to decide by itself."
+    - when:
+        - { scope: nothing, format: by_kind, unusual: decline }
+        - { scope: whole_visit, format: nothing, unusual: decline }
+      line: "Three of five replies are good."
+      why: "One rule is too tight: \"decline\" leaves the father without help. And where the prompt says nothing, Claude has to decide by itself."
+    - when:
+        - { scope: hours_prices, format: nothing, unusual: nothing }
+        - { scope: nothing, format: nothing, unusual: decline }
+      line: "Two of five replies are good."
+      why: "One rule is too tight, and it stops an answer that a guest needs. Two things are open, and Claude's own decisions go wrong there too."
+    - when: { scope: nothing, format: three_points, unusual: nothing }
+      line: "One of five replies is good."
+      why: "One rule is too tight: it repairs the opening hours and spoils the price and the course. Two things are open, and Claude guesses there."
+    - when:
+        - { scope: hours_prices, format: three_points, unusual: front_desk }
+        - { scope: hours_prices, format: by_kind, unusual: decline }
+      line: "Three of five replies are good."
+      why: "Two rules are too tight. A rule that you write for one bad reply also changes the good ones. Here, guests with normal questions lose."
+    - when: { scope: whole_visit, format: three_points, unusual: decline }
+      line: "Two of five replies are good."
+      why: "Two rules are too tight. A rule that you write for one bad reply also changes the good ones. Here, guests with normal questions lose."
+    - when:
+        - { scope: hours_prices, format: three_points, unusual: nothing }
+        - { scope: hours_prices, format: nothing, unusual: decline }
+      line: "Two of five replies are good."
+      why: "Two rules are too tight, so guests with normal questions lose. And where the prompt says nothing, Claude has to decide by itself."
+    - when: { scope: nothing, format: three_points, unusual: decline }
+      line: "One of five replies is good."
+      why: "Two rules are too tight, so guests with normal questions lose. And the prompt doesn't say what it covers, so Claude makes up prices for another pool."
+    - when: { scope: hours_prices, format: three_points, unusual: decline }
+      line: "Two of five replies are good."
+      why: "All three rules are too tight. Claude doesn't guess at all. But guests don't get good answers to normal questions either."

@@ -155,7 +155,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 4: ccarp-model-and-request (#260)
   // Position 3
-  //#fix-what-fails# 'ccarp-fix-what-fails',
+  'ccarp-fix-what-fails',
   // Position 5
   //#cut-what-costs-most# 'ccarp-cut-what-costs-most',
   // Position 6

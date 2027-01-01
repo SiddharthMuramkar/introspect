@@ -1,0 +1,112 @@
+asset_id: ccarp_fix_match_lab
+lesson_id: ccarp-fix-what-fails
+widget_kind: what_if_lab
+title: "Which fix does the bakery need?"
+task_statement_ids:
+  - ccarp-prompting-technique-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/structured-outputs"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking"
+    scope_constraint: standard
+tutor_notes: >
+  Which fix is best depends on three facts, checked in this order. The program can't read some replies:
+  schema (D), because those orders are lost. The prompt never says what "urgent" means: write the rule
+  (B), because a cake that comes too late is useless. Totals with several discounts are wrong: more
+  effort (A). If none of these is true, just the look of the notes is left: a few examples (C). Capital
+  letters never change the best answer. Don't quote the deciding sentence, don't say which fact to
+  switch, and don't give the order away. If asked: the prompt explains all the discounts, so no fact is
+  missing for the totals.
+lab:
+  form: change_a_fact
+  first_task: "Click the sentence that decides which fix comes first."
+  sentences:
+    - id: notes_style
+      text: "Claude reads a bakery's orders and writes a note to each customer. Each note looks different."
+      reply: "True, and a few examples (C) can help with that. But these notes harm nobody. Look for a mistake that does."
+    - id: json_form
+      text: "The bakery's program can read all the JSON."
+      other: "The program can't read one JSON reply in ten, and that order is lost."
+      reply: "True, so the form is fine, and D is out. But three fixes are left."
+    - id: urgent_word
+      text: "The prompt never says what \"urgent\" means, and one label in five is wrong."
+      other: "The prompt says what \"urgent\" means, and the labels are right."
+      decides: true
+      reply: "Claude has to guess what \"urgent\" means. With a wrong label, a cake can come after the party. So write the missing rule (B)."
+    - id: totals
+      text: "The totals are right, even with several discounts."
+      other: "The prompt explains the discounts, but totals with several of them are often wrong."
+      reply: "True, so Claude gets the sums right, and A is out. But you still can't choose between B and C."
+    - id: capitals
+      text: "The prompt is written in a calm tone."
+      other: "A colleague adds \"BE 100% ACCURATE\" to the prompt."
+      reply: "That tells you how the prompt sounds. It doesn't tell you what goes wrong."
+  answers:
+    - id: raise_effort
+      text: "Raise the effort"
+      fits: "The program can read all the JSON, the labels are right, and totals with several discounts are wrong."
+    - id: write_rule
+      text: "Write the missing rule"
+      fits: "The program can read all the JSON, and the prompt never says what \"urgent\" means."
+    - id: add_examples
+      text: "Add three examples of good notes"
+      fits: "The program can read all the JSON, labels and totals are right, and the notes look different."
+    - id: add_schema
+      text: "Set the form with a JSON schema"
+      fits: "The program can't read some of the replies."
+  results:
+    - when: { json_form: other, urgent_word: other, totals: start }
+      best: add_schema
+      why: "An order that the program can't read is lost. With structured outputs, the reply follows your schema. The notes can wait."
+    - when:
+        - { json_form: other, urgent_word: start }
+        - { json_form: other, urgent_word: other, totals: other }
+      best: add_schema
+      why: "An order that the program can't read is lost, so begin with the form. A schema doesn't make a label or a total right. Repair those next."
+    - when: { json_form: start, urgent_word: start, totals: start }
+      best: write_rule
+      why: "Write down what \"urgent\" means, for example an order for today or tomorrow. Without this, Claude has to guess, however long it thinks."
+    - when: { json_form: start, urgent_word: start, totals: other }
+      best: write_rule
+      why: "Both mistakes do harm. But the bakery can pay money back, and a cake that comes after the party is useless. So write the rule first, and raise the effort next."
+    - when: { json_form: start, urgent_word: other, totals: other }
+      best: raise_effort
+      why: "A total with several discounts takes several steps, and Claude has all the facts for them. More effort gives it room to work them out and check them."
+    - when: { json_form: start, urgent_word: other, totals: start }
+      best: add_examples
+      why: "The orders are right, so just the look of the notes is left. A few good notes show Claude the tone and the layout that you want."
+  rounds:
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: add_examples
+      replies:
+        json_form: "Now orders get lost. That's worse than a wrong label, so D becomes the best answer."
+        urgent_word: "Now the labels are right, and so are the totals. Just the look of the notes is left, so a few examples (C) are best."
+        totals: "Now totals are wrong, too. The bakery can pay money back, but it can't repair a cake that comes too late. So B stays the best answer."
+        capitals: "Capital letters don't say what \"urgent\" means, so B stays the best answer."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: raise_effort
+      replies:
+        json_form: "Now orders get lost. That's worse than notes that look different, so D becomes the best answer."
+        urgent_word: "Now Claude has to guess what \"urgent\" means, so B becomes the best answer."
+        totals: "Several discounts on one order take several steps. More effort gives Claude room to work them out, so A is best."
+        capitals: "Capital letters don't show Claude what a good note looks like, so C stays the best answer."
+    - type: trick
+      task: "A colleague adds \"BE 100% ACCURATE\" to the prompt. Which answer is best now?"
+      switches: capitals
+      reply: "A stays the best answer. \"BE 100% ACCURATE\" is a wish. It doesn't give Claude more room to work out a total with several discounts."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: add_schema
+      replies:
+        json_form: "An order that the program can't read is lost. A schema sets the form of the reply, so D is best. The totals come next."
+        urgent_word: "Now labels are wrong, too. A cake that comes too late does more harm than a wrong total, so B becomes the best answer."
+        totals: "Now the totals are right, and just the look of the notes is left. So C becomes the best answer."
+        capitals: "Without the capital letters, the totals are still wrong. So A stays the best answer."
+  free_task: "Now switch any fact you like."
