@@ -102,7 +102,10 @@ describe("ccdvp-choose-the-guards Step 3 lab (18 combinations)", () => {
       const expected = {
         // The sandbox holds shell commands. A local MCP server runs outside it.
         script_bug: place !== "live_server",
-        planted_order: sites !== "all_sites" && ticket_key === "key_proxy",
+        // Without the network, the agent never reads the page with the order.
+        planted_order:
+          sites === "no_sites" ||
+          (sites === "short_list" && ticket_key === "key_proxy"),
         server_writes: place === "container_copy",
         weather_job: sites !== "no_sites",
       };

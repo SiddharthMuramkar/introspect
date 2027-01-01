@@ -25,21 +25,21 @@ prompt_markdown: >-
   wasn't ill at all. Which guard is missing?
 options:
   - option_id: opt_k5x9b2rw
-    label: "A stricter classifier for the questions that parents write"
+    label: "A second classifier for each message that raises a doubt"
   - option_id: opt_t3g7n6vd
-    label: "A person who says yes before `cancel_lesson` takes a place away"
+    label: "A person who says yes before `cancel_lesson` runs"
   - option_id: opt_q8m4f2hj
-    label: "A stricter classifier for the replies that the parents of riders read"
+    label: "A hook that checks the lesson's number before `cancel_lesson` runs"
   - option_id: opt_c6s2y9pz
-    label: "A hook that reads the result after `cancel_lesson` has run"
+    label: "A log with the time of each cancellation"
 server_only:
   correct_option_ids:
     - opt_t3g7n6vd
   per_option_rationales:
-    opt_k5x9b2rw: "The message looks like one from any honest parent. A stricter classifier would block many of those and still can't know who wrote it."
+    opt_k5x9b2rw: "This message raised no doubt. It looks like one from any honest parent, so the second classifier would never see it."
     opt_t3g7n6vd: "The harm was the action, and the place couldn't be won back. A person can call Mia's parents before the lesson is gone."
-    opt_q8m4f2hj: "The reply was kind and correct. There was no harm in its words, so a check of the reply finds nothing."
-    opt_c6s2y9pz: "By then, the lesson is canceled and the place is free for others. This hook can report it, but not stop it."
+    opt_q8m4f2hj: "The number was right: it was Mia's lesson. This hook can't know if her father wrote the message."
+    opt_c6s2y9pz: "It shows later what happened. But by then, the lesson is canceled, and another girl has the place."
   explanation_summary: >
     This time the words were harmless, and the action did the damage. A call that takes something
     away for good should wait for a person. A check of texts can't find a lie that sounds honest.

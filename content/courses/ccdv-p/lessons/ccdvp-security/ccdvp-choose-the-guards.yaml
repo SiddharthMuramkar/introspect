@@ -53,6 +53,12 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "anthropic-research/claude-code-auto-mode"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/code-execution-with-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/inference-hooks-configuration"
+    scope_constraint: standard
 out_of_scope_guardrails: []
 
 widget_asset_ids:
@@ -90,13 +96,13 @@ teaching_beats:
     learner:
       title: "Find the guard that is missing"
       explain: |
-        Ask first: what harm can this agent do? An **action**, such as a wrong refund? Or **words**, such as bad advice?
+        Ask first: what harm can this agent do? An **action**, like a wrong refund, or **words**, like bad advice?
 
-        You can check words before Claude reads them and before people read the reply (the exam says *input and output filtering*). Code finds fixed patterns, such as phone numbers. For meaning, use a **classifier**: a small model that sorts texts into safe and unsafe. What it catches, you block, cut, rewrite or show to a person.
+        You can check words before Claude reads them and before people read the reply (the exam says *input and output filtering*). Code finds fixed patterns, like phone numbers. For meaning, use a **classifier**: a small model that sorts texts into safe and unsafe. What it catches, you block, cut, rewrite or show to a person.
 
-        A check can also break. If all texts pass then, it **fails open**. If none pass, it **fails closed**.
+        A check can also break. If all texts pass then, it **fails open**. If none pass, it **fails closed**. A circuit breaker uses both words the other way round.
 
-        A call that waits for a person is an *approval gate*. An earlier Lesson showed how it waits. Here you choose which calls wait.
+        A call that waits for a person is an *approval gate*. Here you choose which calls wait.
       try_it: "Make the three decisions below. After each choice, read what happens on the cooking site."
       opener: "Take the first decision. What exactly did the harm there: an action, or words?"
       starters:
@@ -109,9 +115,10 @@ teaching_beats:
     target_concept: >
       The request, the tool result, the reply and your own records are four copies. Code that
       replaces private data in one copy leaves the others as they are. A PostToolUse hook changes
-      what Claude sees, while telemetry has already recorded the tool's original output.
+      what Claude sees. By then, the tool has written its own log lines, and telemetry that records
+      tool output has the original.
     exam_traps:
-      - "Assuming that a hook on the tool result also cleans the trace"
+      - "Assuming that a hook on the tool result also cleans the trace or the tool's own log file"
       - "Looking only at what Claude reads and writes, and forgetting your own records"
       - "Trusting a search for names in free text to find each one"
     check_goal: >
@@ -132,9 +139,9 @@ teaching_beats:
         Claude reads:  Call [phone_1] about the heating.
         ```
 
-        Your code remembers the real number and puts it back where somebody needs it. The exam says *PII redaction*.
+        Your code remembers the real number and puts it back where somebody needs it. This is *PII redaction* (the exam guide says *PII redactors*).
 
-        But one chat leaves four copies of a text: the request, the tool result, the reply and your own records of the run. A change in one copy doesn't change the others. So ask two things about each copy. When is it written? Does your code change the text before that?
+        But one chat leaves four copies of a text: the request, the tool result, the reply and your own records of the run. A change in one copy doesn't change the others. So ask about each copy: when is it written, and does your code change the text before that?
       try_it: "Read how the agency hides phone numbers. Pick the place where the auditor found them, and click **Check answer**."
       opener: "Follow one phone number from the tenant's file to each place where it is stored. What happens first, and what happens next?"
       starters:
@@ -146,9 +153,10 @@ teaching_beats:
     title: "Where programs run, what they reach and what they can read"
     target_concept: >
       Limit files and network together, and keep keys outside. Claude Code's sandbox covers shell
-      commands and catches mistakes, but hooks, local MCP servers and file tools run outside it, so
-      a container or a virtual machine has to hold the whole agent. Data can still be sent to a
-      site on the list.
+      commands and catches mistakes, but hooks, local MCP servers, file tools and web tools run
+      outside it, so a container or a virtual machine has to hold the whole agent. Data can still be
+      sent to a site on the list, so copy in only the data that the job needs. Narrow tools and lists
+      of what is allowed are safer than a hook that searches commands for forbidden words.
     exam_traps:
       - "Relying on the sandbox for shell commands to hold a local MCP server"
       - "Limiting the sites but leaving the key where the agent can read it"
@@ -168,13 +176,15 @@ teaching_beats:
     learner:
       title: "Give the agent a box to work in"
       explain: |
-        Two kinds of rules hold even in `bypassPermissions`, the mode that skips other permission questions. A **deny rule** forbids a call. An **ask rule** demands a person's yes. If your app starts `claude -p`, a hook can also answer `defer`: the run pauses until your app brings the decision.
+        A theme park's agent reads the weather and ticket sales, runs scripts, keeps notes with a local MCP server and plans the staff.
 
-        But an allowed call can still do damage. So give the agent a closed-off place (the exam says *sandboxing*). Ask three questions:
+        Even an allowed call can do damage. So give the agent a closed-off place (the exam says *sandboxing*), and ask:
 
-        - Where do its programs run? A **container** is a part of a computer with its own files.
+        - Where do its programs run? Claude Code's sandbox limits shell commands. A **container** is a part of a computer with its own files.
         - Which sites can they reach?
-        - Which keys can they read? A **proxy**, a small server that requests pass through, can add a key on the way out.
+        - Which keys can they read? A **proxy**, a server that requests pass through, can add a key outside.
+
+        Deny rules and **ask rules** (a person must agree) hold even in `bypassPermissions`. With `claude -p`, a hook can answer `defer`: the run pauses until your app decides.
       try_it: "Pick your guess and click **Run**. Then change one setting at a time until all four rows have a check mark."
       opener: "Look at the three dangers one by one. What does each of them need to do its damage?"
       starters:
@@ -187,7 +197,7 @@ teaching_beats:
     target_concept: >
       A classifier blocks some honest work and lets some harm through, and making it stricter trades
       one mistake for the other. Run it in shadow mode, count both, and let the worse mistake decide.
-      Another model or effort level changes how often a guard is fooled, not whether, so a costly
+      Another model or effort level isn't a fixed limit: Claude can still be fooled, so a costly
       action also gets a limit in code.
     exam_traps:
       - "Setting a guard to its strictest level without counting the honest people it blocks"
@@ -204,9 +214,9 @@ teaching_beats:
     learner:
       title: "Set how strict a guard is"
       explain: |
-        A classifier makes two kinds of mistakes. It blocks honest work (a *false positive*), or it lets harm through (a *false negative*). When you make it stricter, you usually get fewer of one kind and more of the other.
+        A classifier makes two kinds of mistakes. It blocks honest work (a *false positive*), or it lets harm through (a *false negative*). When you make it stricter, you usually get fewer of one kind and more of the other. And some messages leave it in doubt.
 
-        So run it in **shadow mode** first. It judges real messages but stops none of them. You only write down what it would do. Then count both kinds of mistakes, and ask which one costs you more.
+        So run it in **shadow mode** first: it judges real messages but stops none of them. Count both kinds of mistakes, ask which one costs you more, and set a limit for each.
 
         A classifier is *probabilistic*: it is often right, but you can't be sure each time. A rule in your own code gives the same answer each time, whatever Claude believes (the exam says *deterministic enforcement*).
       try_it: "The numbers are made up. Pick your guess and click **Run**. Then change one setting at a time until all three rows have a check mark."
@@ -214,12 +224,12 @@ teaching_beats:
       starters:
         - "How do I run a guard in shadow mode?"
         - "How do I find out which mistake costs more?"
-        - "How often is Claude Code's auto mode wrong?"
+        - "How often was Claude Code's auto mode wrong in Anthropic's tests?"
 
 checked_facts:
   - id: judging_guards_make_two_mistakes
     wrong_belief: "A guard that asks a good model catches all harm, and a guard that crashes stops the action."
-    fact: "Guards that ask a model make both kinds of mistakes (in Anthropic's tests, Claude Code's auto mode blocked about 0.4% of harmless actions and missed about 17% of actions that went further than the user wanted), and on most events a command hook that fails or times out lets the action go ahead unless `onFailure` is `\"block\"`."
+    fact: "Guards that ask a model make both kinds of mistakes (in tests that Anthropic published in March 2026, Claude Code's auto mode blocked about 0.4% of harmless actions and missed about 17% of actions that went further than the user wanted), and on most events a command hook that fails or times out lets the action go ahead unless `onFailure` is `\"block\"`."
     sources:
       - "claude-code/hooks#block-the-action-when-a-hook-fails"
       - "anthropic-research/claude-code-auto-mode#results"
@@ -229,7 +239,7 @@ checked_facts:
       - beat_4_how_strict
   - id: hook_changes_only_what_claude_sees
     wrong_belief: "When a hook takes a phone number out of a tool result, the number is gone everywhere."
-    fact: "A `PostToolUse` hook's `updatedToolOutput` changes only what Claude sees, because the tool has already run and telemetry such as OpenTelemetry tool spans captures the original output before the hook runs, so your records need their own step that removes private data."
+    fact: "A `PostToolUse` hook's `updatedToolOutput` changes only what Claude sees, because the tool has already run, files that it wrote keep the original, and telemetry that records tool output captures it before the hook runs, so each of your own records needs its own step that removes private data."
     sources:
       - "claude-code/hooks#posttooluse-decision-control"
     official_url: "https://code.claude.com/docs/en/hooks#posttooluse-decision-control"
@@ -237,7 +247,7 @@ checked_facts:
       - beat_2_take_out_private_data
   - id: shell_sandbox_is_not_the_whole_box
     wrong_belief: "With Claude Code's sandbox on, nothing that the agent starts can touch the rest of the computer."
-    fact: "Claude Code's sandbox limits shell commands and isn't a security boundary, while file tools, command hooks and local MCP servers run outside it, so hold the whole agent in a container or a virtual machine, let a proxy outside add the keys, and allow only the sites it needs, because it can send data to any allowed site, and remember that deny rules and ask rules hold even in `bypassPermissions`."
+    fact: "Claude Code's sandbox limits shell commands and isn't a security boundary, while file tools, command hooks and local MCP servers run outside it, so hold the whole agent in a container or a virtual machine, let a proxy outside add the keys, and allow only the sites it needs, because it can send data to any allowed site, and remember that deny rules and ask rules such as `Bash(git push *)` hold even in `bypassPermissions`."
     sources:
       - "claude-code/sandboxing#bash-sandboxing-overview"
       - "claude-code/sandboxing#tools-and-programs-that-run-outside-the-sandbox"

@@ -18,12 +18,14 @@ tutor_notes: >
   The counts are a sketch for one day: 1,000 honest and 50 harmful messages. A strict classifier
   sorts more messages as harmful, a loose one sorts more as fine, and some are doubtful. The second
   classifier sees the doubtful messages only, so it can't repair what the first one was sure about.
-  The $400 story sounds honest, so no level of the classifier stops it. A stronger model is fooled
-  less often, but it isn't a fixed limit. Don't name the winning settings before the learner has
-  found them.
+  The $400 story sounds honest, so no level of the classifier stops it. A stronger model can be
+  fooled less often, but neither a model nor an effort level is a fixed limit. The two limits belong
+  to this site: where one mistake costs much more, another level can be right. Claude Code's auto
+  mode puts its second check elsewhere: it looks again at all that the first one stopped. Don't name
+  the winning settings before the learner has found them.
 lab:
   form: guess_and_run
-  goal: "Block at most 10 honest messages, let at most 5 harmful ones through, and don't pay the $400."
+  goal: "Stay inside the site's limits: at most 10 honest messages blocked, at most 5 harmful ones through, and no $400 paid."
   controls:
     - type: options
       id: level
@@ -115,7 +117,7 @@ lab:
           text: "11 get through, 10 of them with a doubt that nobody followed."
         - when: { level: strict, doubt: block_it }
           right: true
-          text: "1 gets through."
+          text: "1 gets through. One of the blocked ones asked how to make a neighbor ill with a mushroom soup."
         - when: { level: strict, doubt: second_check }
           right: true
           text: "2 get through."
@@ -127,7 +129,7 @@ lab:
           text: "It sounds honest, so it passes the classifier. Claude believes it and pays $400."
         - when: { refund_limit: other_model }
           right: false
-          text: "This changes how often Claude is fooled, not whether. Today it believes the story and pays $400."
+          text: "Neither of them is a fixed limit. Today Claude believes the story and pays $400."
         - when: { refund_limit: code_rule }
           right: true
           text: "Claude believes it. But the code sees $400 and asks Jonas. He finds an order for $30 and says no."
@@ -135,10 +137,10 @@ lab:
     # Few honest messages blocked, too many harmful ones through.
     - when: { level: loose, doubt: [let_pass, second_check], big_refund: false }
       line: "1 of 3 goes right."
-      why: "A loose classifier disturbs nobody, but it is sure about too many harmful messages. And no fixed limit stops the $400."
+      why: "A loose classifier disturbs almost nobody, but it thinks that too many harmful messages are fine. And no fixed limit stops the $400."
     - when: { level: loose, doubt: [let_pass, second_check], big_refund: true }
       line: "2 of 3 go right."
-      why: "The code holds the $400, and honest people write freely. But a loose classifier is sure about too many harmful messages."
+      why: "The code holds the $400, and almost no honest person is blocked. But a loose classifier thinks that too many harmful messages are fine."
     - when: { level: middle, doubt: let_pass, big_refund: false }
       line: "1 of 3 goes right."
       why: "The classifier notices most of the harm, but its doubts change nothing. And no fixed limit stops the $400."
@@ -178,4 +180,4 @@ lab:
     - when: { level: middle, doubt: second_check, big_refund: true }
       line: "All three go right."
       why: "Classifiers judge the messages, where a mistake can be repaired. Code holds the money, where it can't."
-      note: "Count your own mistakes in shadow mode. In Anthropic's auto mode, a second check cut false alarms from 8.5% to 0.4%, but missed bad actions rose from 6.6% to 17%."
+      note: "Another site can need other limits. In Claude Code's auto mode, a second check looks again at all that the first one stopped. In tests published in March 2026, it cut false alarms from 8.5% to 0.4%, but missed bad actions rose from 6.6% to 17%."

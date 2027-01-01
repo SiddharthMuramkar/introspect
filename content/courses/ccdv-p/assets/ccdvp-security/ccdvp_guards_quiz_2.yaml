@@ -1,7 +1,7 @@
 asset_id: ccdvp_guards_quiz_2
 lesson_id: ccdvp-choose-the-guards
 widget_kind: concept_check
-title: "Quiz 2: The Key in the Snow Report"
+title: "Quiz 2: The Snow Report"
 check_id: chk_ccdvp_guards_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_box_to_work_in
@@ -11,42 +11,40 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "agent-sdk/secure-deployment"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "claude-code/sandboxing"
-    scope_constraint: standard
 tutor_notes: >
-  The key left in the agent's own text, so no network rule was involved. Ask the learner what the
-  agent had to be able to do before it could write the key down.
+  The list left through a site that the agent needs, so a shorter list of sites breaks the job. Ask
+  the learner two things about the guest list and the file site: does the snow report need it?
 prompt_markdown: >-
-  A ski school's agent writes the snow report for the public page. It works in a container and
-  can reach all websites. The key for the booking system is in a file there. Hidden text on a
-  weather page told it to copy this file into its report, and it did. Which change keeps the key
-  out of the report?
+  A ski school's agent writes the snow report. It works in a container with a copy of the school's
+  data: old reports, a map of the slopes and the guest list. A proxy outside adds its keys. It can
+  reach a weather service, and a file site where the report has to go. Hidden text on a weather page
+  made it upload the guest list to a stranger's folder on the file site. Which change stops this, and
+  the report still goes out?
 options:
   - option_id: opt_r9b5t3mc
-    label: "Let it reach only the two sites that its work needs"
+    label: "Take the file site off the agent's list of sites"
   - option_id: opt_d4w7k8fx
-    label: "Let a proxy outside the container add the key to requests"
+    label: "Leave the guest list out of the container"
   - option_id: opt_y2h6q4ns
-    label: "Let it run its commands in Claude Code's sandbox as well"
+    label: "Run the agent in a virtual machine instead"
   - option_id: opt_g5p3j9vz
-    label: "Let a hook stop each command with the key file's name in it"
+    label: "Let a hook stop commands with the word `upload`"
 server_only:
   correct_option_ids:
     - opt_d4w7k8fx
   per_option_rationales:
-    opt_r9b5t3mc: "The weather page is one of these two sites, and the report itself carries the key out. This list stops other leaks, not this one."
-    opt_d4w7k8fx: "What the agent never sees, it can't write down. It sends its request without the key, and the proxy adds it on the way out."
-    opt_y2h6q4ns: "This sandbox limits where commands write. By default, they can read most files, and the key file is one of them."
-    opt_g5p3j9vz: "A script can open all files in a folder without naming one, and the `Read` tool needs no command at all."
+    opt_r9b5t3mc: "Then the stranger gets nothing, but the report can't go out either. The agent needs this site for its work."
+    opt_d4w7k8fx: "What isn't in the container can't leave it. And the snow report doesn't need a single name from that list."
+    opt_y2h6q4ns: "This puts a thicker wall around its files. But the guest list is behind the new wall too, and the file site is still open."
+    opt_g5p3j9vz: "A short script can send the file without that word. A list of forbidden words misses the next way."
   explanation_summary: >
-    Hidden text can make an agent repeat whatever it can read. Limits on sites and commands leave
-    the key in its sight. Keep the key outside, where a proxy adds it to the requests that need
-    it.
+    Each site on the list can also receive private data. This agent needs both sites, so look at the
+    data: copy in only what the job needs. The proxy keeps the keys out of sight, but it doesn't hold
+    back a list that the agent can read.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "agent-sdk/secure-deployment#the-proxy-pattern"
+      ref_value: "agent-sdk/secure-deployment#containers"
       scope_constraint: standard
     - ref_type: section_key
-      ref_value: "claude-code/sandboxing#bash-sandboxing-overview"
+      ref_value: "agent-sdk/secure-deployment#least-privilege"
       scope_constraint: standard
