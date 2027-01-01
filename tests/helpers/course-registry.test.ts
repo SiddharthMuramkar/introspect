@@ -9,6 +9,9 @@ import {
   CCAR_P_SHARED_LESSON_IDS,
   CCDV_F_COURSE_SWEEP_ENTRY,
   CCDV_F_OWN_LESSON_IDS,
+  CCDV_P_COURSE_SWEEP_ENTRY,
+  CCDV_P_OWN_LESSON_IDS,
+  CCDV_P_SHARED_LESSON_IDS,
   DEMO_F_COURSE_SWEEP_ENTRY,
   getSweepCourseByCode,
   isCourseRegistryTestAdapterEnabled,
@@ -50,6 +53,7 @@ describe('Shared multi-exam course-list registry (tests/helpers/course-registry.
 
   it.each([
     [CCAR_P_COURSE_SWEEP_ENTRY, CCAR_P_OWN_LESSON_IDS, CCAR_P_SHARED_LESSON_IDS],
+    [CCDV_P_COURSE_SWEEP_ENTRY, CCDV_P_OWN_LESSON_IDS, CCDV_P_SHARED_LESSON_IDS],
   ] as const)(
     'lists $examCode as a hidden Course whose files match the Lesson list of each Topic',
     (entry, ownIds, sharedIds) => {
@@ -102,15 +106,15 @@ describe('Shared multi-exam course-list registry (tests/helpers/course-registry.
 
     expect(
       listRegisteredSweepCourses({ env: { NODE_ENV: 'test' } }).map((c) => c.examCode)
-    ).toEqual(['ccar-f', 'ccdv-f', 'ccar-p', 'demo-f']);
+    ).toEqual(['ccar-f', 'ccdv-f', 'ccar-p', 'ccdv-p', 'demo-f']);
     expect(
       listRegisteredSweepCourses({ env: { NODE_ENV: 'development' } }).map((c) => c.examCode)
-    ).toEqual(['ccar-f', 'ccdv-f', 'ccar-p']);
+    ).toEqual(['ccar-f', 'ccdv-f', 'ccar-p', 'ccdv-p']);
     expect(
       listRegisteredSweepCourses({
         env: { NODE_ENV: 'development', INTROSPECT_TEST_ADAPTERS: '1' },
       }).map((c) => c.examCode)
-    ).toEqual(['ccar-f', 'ccdv-f', 'ccar-p', 'demo-f']);
+    ).toEqual(['ccar-f', 'ccdv-f', 'ccar-p', 'ccdv-p', 'demo-f']);
 
     expect(DEMO_F_COURSE_SWEEP_ENTRY.expectsRealPrivateFiles).toBe(false);
     expect(DEMO_F_COURSE_SWEEP_ENTRY.isHidden).toBe(true);
@@ -131,7 +135,7 @@ describe('Shared multi-exam course-list registry (tests/helpers/course-registry.
       resolveSweepCourses({ env: { NODE_ENV: 'test' }, excludeTestOnly: true }).map(
         (c) => c.examCode
       )
-    ).toEqual(['ccar-f', 'ccdv-f', 'ccar-p']);
+    ).toEqual(['ccar-f', 'ccdv-f', 'ccar-p', 'ccdv-p']);
     expect(
       resolveSweepCourses({
         env: { NODE_ENV: 'test' },
