@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -16,35 +16,35 @@ differences: []
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
-  #choose-a-team-shape# - id: ccdvp-diff-nesting-default
-  #choose-a-team-shape#   domain_id: ccdvp-d1
-  #choose-a-team-shape#   exam_objective: ccdvp-multi-agent-orchestration
-  #choose-a-team-shape#   situation: "Letting workers start workers"
-  #choose-a-team-shape#   exam_guide_says: "Delegation needs boundaries."
-  #choose-a-team-shape#   today_says: "Claude Code stops at three layers by default. You can change that number."
-  #choose-a-team-shape#   lesson_id: ccdvp-choose-a-team-shape
-  #choose-a-team-shape#   lesson_title: "Choose who holds the plan in a team of agents"
-  #choose-a-team-shape#   beat_id: beat_3_worker_boundary
-  #choose-a-team-shape#   step_number: 3
-  #choose-a-team-shape#   doc_title: "Create custom subagents"
-  #choose-a-team-shape#   doc_url: https://code.claude.com/docs/en/sub-agents
-  #choose-a-team-shape#   doc_slug: claude-code/sub-agents
-  #choose-a-team-shape#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-nesting-default
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-multi-agent-orchestration
+    situation: "Letting workers start workers"
+    exam_guide_says: "Delegation needs boundaries."
+    today_says: "Claude Code stops at three layers by default. You can change that number."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_3_worker_boundary
+    step_number: 3
+    doc_title: "Create custom subagents"
+    doc_url: https://code.claude.com/docs/en/sub-agents
+    doc_slug: claude-code/sub-agents
+    checked_date: "2027-01-01"
 
-  #choose-a-team-shape# - id: ccdvp-diff-agent-teams-off
-  #choose-a-team-shape#   domain_id: ccdvp-d1
-  #choose-a-team-shape#   exam_objective: ccdvp-multi-agent-orchestration
-  #choose-a-team-shape#   situation: "Letting agents write to each other"
-  #choose-a-team-shape#   exam_guide_says: "Evaluate inter-agent communication."
-  #choose-a-team-shape#   today_says: "Agent teams in Claude Code are experimental and off by default."
-  #choose-a-team-shape#   lesson_id: ccdvp-choose-a-team-shape
-  #choose-a-team-shape#   lesson_title: "Choose who holds the plan in a team of agents"
-  #choose-a-team-shape#   beat_id: beat_4_findings_travel
-  #choose-a-team-shape#   step_number: 4
-  #choose-a-team-shape#   doc_title: "Orchestrate teams of Claude Code sessions"
-  #choose-a-team-shape#   doc_url: https://code.claude.com/docs/en/agent-teams
-  #choose-a-team-shape#   doc_slug: claude-code/agent-teams
-  #choose-a-team-shape#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-agent-teams-off
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-multi-agent-orchestration
+    situation: "Letting agents write to each other"
+    exam_guide_says: "Evaluate inter-agent communication."
+    today_says: "Agent teams in Claude Code are experimental and off by default. Subagents can send messages without them."
+    lesson_id: ccdvp-choose-a-team-shape
+    lesson_title: "Choose who holds the plan in a team of agents"
+    beat_id: beat_4_findings_travel
+    step_number: 4
+    doc_title: "Orchestrate teams of Claude Code sessions"
+    doc_url: https://code.claude.com/docs/en/agent-teams
+    doc_slug: claude-code/agent-teams
+    checked_date: "2027-01-01"
 
   #hold-a-workers-call# - id: ccdvp-diff-stricter-worker-mode
   #hold-a-workers-call#   domain_id: ccdvp-d1
