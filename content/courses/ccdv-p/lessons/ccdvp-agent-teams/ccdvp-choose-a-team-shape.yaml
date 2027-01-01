@@ -56,9 +56,10 @@ teaching_beats:
     title: "When a team pays, and the order of its jobs"
     target_concept: >
       A team typically uses several times as many tokens as one agent for the same task. It pays when
-      parts don't need each other and time counts, when there is too much for one context window, or
-      when tools and instructions would get in each other's way. Independent jobs start together. A job
-      that needs the results of others waits, and gets a structured summary of them in its brief.
+      parts don't need each other and doing them side by side covers more or saves time, when there is
+      too much for one context window, or when tools and instructions would get in each other's way.
+      Independent jobs start together. A job that needs the results of others waits, and gets a
+      structured summary of them in its brief.
     exam_traps:
       - "Splitting one short text among a planner, a writer and a checker"
       - "Starting a job together with the jobs whose results it needs"
@@ -80,7 +81,7 @@ teaching_beats:
 
         So a team needs a good reason:
 
-        - Some parts don't need each other, and you save time by doing them side by side.
+        - Some parts don't need each other. Side by side, they can cover more or save time.
         - There is too much to read for one window.
         - One agent has so many tools that it picks the wrong ones.
 
@@ -98,13 +99,13 @@ teaching_beats:
     title: "Orchestration patterns: one agent, supervisor, team or script"
     target_concept: >
       The facts of the job decide who holds the plan. The same checks in the same order for every item:
-      a script. Otherwise, everything fits in one window: one agent. Otherwise, finds change each
-      other's search: agents that write to each other. Otherwise: a supervisor with workers. The number
-      of items and the job titles of the agents decide nothing.
+      a script. Otherwise, everything fits in one window: one agent. Otherwise, one finding
+      changes the search for the others: agents that write to each other. Otherwise: a supervisor with
+      workers. The number of items and the job titles of the agents decide nothing.
     exam_traps:
       - "Choosing a team because the number of items sounds large"
       - "Splitting by job title although all agents read the same papers"
-      - "Sending finds through a supervisor although they change the work of the others"
+      - "Sending findings through a supervisor although they change the work of the others"
     check_goal: >
       Learner finds a fact that makes one agent the best answer, then moves the best answer to a
       supervisor, to agents that write to each other and to a script, and sees that job titles change
@@ -119,16 +120,16 @@ teaching_beats:
     learner:
       title: "Pick the shape from the facts"
       explain: |
-        You know the coordinator: it hands out the jobs and collects the reports. The exam calls it a supervisor, and this shape **supervisor and worker**. Agents can be put together in other ways, too. The exam calls each way an **orchestration pattern**:
+        You know the coordinator: it hands out the jobs and collects the reports. The exam calls it a supervisor, and this shape **supervisor and worker**. Each way to put agents together is an **orchestration pattern**. What differs is who holds the plan and decides what comes next:
 
         - One agent does everything itself.
-        - A supervisor gives parts to workers.
-        - The agents of a team write to each other.
+        - A supervisor plans and gives parts to workers.
+        - The agents of a team share the plan and write to each other.
         - A script (normal code) holds the plan and starts the agents.
 
         The facts of the job decide, not how big it sounds.
 
-        Below, a museum borrows 40 paintings. For each one, it checks who owned it, who may lend it and how it may travel. All of that is in letters, contracts and lists.
+        Below, another museum checks who owned 40 paintings, who may lend them and how they may travel. The case is invented.
       try_it: "Click a sentence that decides. Then follow the tasks and change one fact at a time."
       opener: "Read the five sentences about the museum. Which one would change your answer if it said something else?"
       starters:
@@ -158,19 +159,19 @@ teaching_beats:
     learner:
       title: "Draw the line around a worker"
       explain: |
-        A worker sees only what it was given. The exam calls this **context isolation**. (A fork is the exception: it gets a copy of the supervisor's chat.)
+        A worker sees only what it was given. The exam calls this **context isolation**. A worker usually loads `CLAUDE.md`, too, and a fork even gets a copy of the supervisor's chat.
 
         So decide what each worker may do and what it hands back. That's its **delegation boundary**: the job, the facts that it needs, its exact tools and the form of its report.
 
-        In Claude Code and the Agent SDK, a worker can also start workers of its own. Each level below the supervisor is a **layer**. By default, there can be three layers, with up to 64 workers at once. Money has no limit until you set one.
+        In Claude Code and the Agent SDK, a worker can also start workers of its own. Each level below the supervisor is a **layer**. By default, there can be three layers. Money has no limit until you set one.
 
-        Below is a worker that reads loan contracts. Its first contract became very expensive.
+        Below is a worker that reads loan contracts. Its first contract became very expensive. The case is invented.
       try_it: "Read what the worker does with one contract. Pick the best change and click Check answer."
       opener: "Play the worker for a moment: a contract with 12 clauses arrives. What do you do first, and with which tool?"
       starters:
         - "What does a worker in the last layer do?"
         - "Where do I set a limit for money?"
-        - "Does a worker know the rules in `CLAUDE.md`?"
+        - "When is a fork better than a new worker?"
 
   - beat_id: beat_4_findings_travel
     title: "Inter-agent communication: report, file, shared list, message"
@@ -203,7 +204,7 @@ teaching_beats:
 
         On each way, something can get lost: a detail, time, or the answer to the question "How do you know that?"
 
-        Below, three things have to reach another agent in the museum's team.
+        Below, three things have to reach another agent in the museum's team. The case is invented.
       try_it: "Make three decisions. After each one, compare what arrives with what gets lost."
       opener: "Before you choose in Decision 1: what does each of the three agents want to do with the 80 pages?"
       starters:
@@ -214,7 +215,7 @@ teaching_beats:
 checked_facts:
   - id: a_team_needs_a_reason
     wrong_belief: "A team of agents costs about as much as one agent and is always the better choice for a big job."
-    fact: "In Anthropic's tests, a team of agents typically used 3 to 10 times as many tokens as one agent for the same task, so start with one agent, and if the job needs more, take a supervisor for clearly divided parts, agents that share their finds when they build on each other, or a script when the plan itself has to be repeatable."
+    fact: "In Anthropic's tests, a team of agents typically used 3 to 10 times as many tokens as one agent for the same task, so start with one agent, and if the job needs more, take a supervisor for clearly divided parts, agents that share their findings when they build on each other, or a script when the plan itself has to be repeatable."
     sources:
       - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#the-case-for-starting-with-a-single-agent"
       - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#when-should-you-use-a-multi-agent-system"

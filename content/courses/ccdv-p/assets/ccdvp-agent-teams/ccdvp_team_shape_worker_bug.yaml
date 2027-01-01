@@ -62,9 +62,9 @@ server_only:
       The worker never had these three tools, because they aren't in its `tools` list. So this changes
       nothing. It can still start others.
   explanation_summary: >
-    The default limit is there for emergencies. Each worker needs its own line: does its job split into
-    parts that don't need each other, and is it too much for one window? A contract with 900 pages of
-    annexes may be like that. Then a second layer pays. Give these helpers a definition of their own,
+    The default limit is there for emergencies. So draw the boundary for each worker: does its job
+    split into parts that don't need each other, and is it too much for one window? A contract of 900
+    pages may be like that. Then a second layer pays. Give these helpers a definition of their own,
     without `Agent`, and set a limit for the layers (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`) and for the
     money (`maxBudgetUsd`).
   grading_source_refs:

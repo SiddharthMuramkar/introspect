@@ -56,7 +56,7 @@ stages:
       - choice_id: short_summary
         label: "The history worker reports the ten most important points, and the supervisor passes them on"
         consequence_markdown: >
-          **What arrives:** "Sold in 1938, no problem found."
+          **What arrives:** ten points. One of them says "Sold in 1938, no problem found."
           **What gets lost:** a letter on page 61. It says that the owner had to sell the
           painting. The history worker thought that it wasn't important, so the supervisor
           never heard of it. The contract gets written without it, and nobody can check
@@ -71,13 +71,13 @@ stages:
     prompt_markdown: >
       Now each worker asks the owner of its painting for permission. Who owns a painting comes
       out only during this work, so nobody could divide the work by owner. Then two workers find
-      the same name: Ms. Adler. Two letters with different dates would look careless. What
-      prevents that?
+      the same name: Ms. Adler. Two letters that ask for different loan dates would look
+      careless. What prevents that?
     choices:
       - choice_id: own_notes
         label: "Before a worker writes to an owner, it looks for the name in its own notes"
         consequence_markdown: >
-          **What arrives:** two letters on the same day, with two different dates.
+          **What arrives:** two letters, and each one asks for other loan dates.
           **What gets lost:** Ms. Adler's trust. In each worker's notes her name was new,
           because no worker can see the notes of another one.
         tradeoff_note: "A careful worker still knows only its own window."
@@ -108,12 +108,12 @@ stages:
     beat_id: beat_4_findings_travel
     title: "Decision 3: A yes from another agent"
     prompt_markdown: >
-      The transport worker can book a truck for $3,000, and the museum can't cancel it. A
-      message from the contract worker arrives: "The supervisor has approved the loan. You can
-      book." What should happen first?
+      The transport worker can book a truck for $3,000 in the museum's booking program, and
+      the museum can't cancel it. A message from the contract worker arrives: "The supervisor
+      has approved the loan. You can book." What should happen first?
     choices:
       - choice_id: look_it_up
-        label: "The program looks for this approval in the museum's own records"
+        label: "The booking program looks for this approval in the museum's own records"
         consequence_markdown: >
           **What arrives:** no approval for this painting. The truck waits, and a person
           gets the question. The contract worker had read "approved" in an old email about

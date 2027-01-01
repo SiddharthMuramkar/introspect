@@ -1,7 +1,7 @@
 asset_id: ccdvp_team_shape_quiz_2_twin
 lesson_id: ccdvp-choose-a-team-shape
 widget_kind: concept_check
-title: "Twin 2: A town's report for the year"
+title: "Twin 2: Four lakes, every month"
 check_id: chk_ccdvp_team_shape_quiz_2_twin
 check_kind: single_choice
 covers_beat_id: beat_2_pick_the_shape
@@ -16,42 +16,43 @@ source_refs:
     ref_value: "claude-code/workflows"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact has changed: no chapter needs anything from another one. So nothing has to reach
-  the others during the work, and a supervisor is enough. Ask what two of the agents would tell each
-  other.
+  The deciding facts have changed: no lake needs anything from another one, and the steps and their
+  order are known. So the plan can stand in code. Ask who makes sure in each setup that the twelfth
+  check happens, also next month.
 prompt_markdown: >-
-  A town writes its report for the year. It has four chapters: schools, roads, parks and
-  money. Each chapter has papers of its own, and they fill most of a context window. No chapter
-  needs anything from another one. Each chapter needs other questions, and they come up only during
-  the reading. Which setup is the best?
+  A town has four lakes. Every month, it goes through the papers of each lake: water tests, boat
+  permits and complaints. For one lake, they fill most of a context window. What turns up at one
+  lake doesn't matter for the others. A rule book names twelve checks and their order. Each month,
+  the town has to prove that it did all of them in this order. Which setup is the best?
 options:
-  - option_id: opt_b9n4s7c2
-    label: "A supervisor with four workers: each one sends back its chapter, and it puts them together"
-  - option_id: opt_q3z6f8t5
-    label: "Four agents, one for each chapter: they write to each other about what they find on the way"
-  - option_id: opt_j7w2m5r8
-    label: "One agent that writes all four chapters, so that they sound as if one person wrote them"
   - option_id: opt_x5k9p3v4
-    label: "A script that starts an agent for each chapter with the same questions, so that nothing is missed"
+    label: "A script that starts an agent for each part and tells it the next steps"
+  - option_id: opt_q3z6f8t5
+    label: "A team of agents that divide the papers and write to each other on the way"
+  - option_id: opt_b9n4s7c2
+    label: "A supervisor that divides the papers and collects a report from each worker"
+  - option_id: opt_j7w2m5r8
+    label: "One agent that reads all the papers itself and plans its own next steps"
 server_only:
   correct_option_ids:
-    - opt_b9n4s7c2
+    - opt_x5k9p3v4
   per_option_rationales:
-    opt_b9n4s7c2: >
-      The parts are clear and don't need each other. Each worker reads its own papers, asks its
-      own questions and sends back a short chapter. The supervisor needs only the chapters.
-    opt_q3z6f8t5: >
-      They have nothing to tell each other, because no chapter needs another one. Each message
-      only costs money and takes room in a window.
-    opt_j7w2m5r8: >
-      The papers of four chapters are far too much for one window. The supervisor can still give
-      the four chapters one style at the end, because they are short.
     opt_x5k9p3v4: >
-      Each chapter needs other questions, and nobody knows them in advance. The same list for
-      all four would leave out the important things.
+      The twelve checks and their order are known, so they can stand in code. The script runs them
+      for each lake in the same way every month, and its log shows that none is missing.
+    opt_q3z6f8t5: >
+      No lake needs anything from another one, so the agents have nothing to tell each other. And
+      messages don't make sure that all twelve checks happen in the right order.
+    opt_b9n4s7c2: >
+      Without the rule book, this would be a good choice, because the lakes don't need each other.
+      But a supervisor makes its plan anew each month. It can leave out a check or change the order.
+    opt_j7w2m5r8: >
+      The papers of four lakes are far too much for one window. And an agent that plans its own
+      steps can leave out a check or change the order.
   explanation_summary: >
-    Clear parts that don't need each other are the best case for a supervisor with workers. Agents
-    that write to each other pay only if a find has to reach the others during the work.
+    If the steps and their order are known and must be the same each time, a script holds the plan.
+    Agents still do the reading. A supervisor pays when the parts are clear, but the way through
+    them isn't.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/multi-agent-coordination-patterns"

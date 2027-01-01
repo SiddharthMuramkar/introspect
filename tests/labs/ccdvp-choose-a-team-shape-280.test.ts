@@ -94,7 +94,7 @@ describe("ccdvp_team_shape_facts_lab: 2 × 2 × 2 × 2 = 16 combinations", () =>
 
       // A reason may only speak of a fact that is switched that way
       if (/Names don't change/.test(row.why)) expect(facts.names, label).toBe("other");
-      if (/finds? (?:change|in one agent's)|collects the finds|what turned up/.test(row.why)) {
+      if (/finding (?:changes|in one agent's)|collects the findings|what turned up/.test(row.why)) {
         expect(facts.finds, label).toBe("other");
       }
       if (/don't need each other/.test(row.why)) expect(facts.finds, label).toBe("start");

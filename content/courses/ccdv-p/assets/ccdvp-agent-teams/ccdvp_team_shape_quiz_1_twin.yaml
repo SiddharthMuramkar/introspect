@@ -1,7 +1,7 @@
 asset_id: ccdvp_team_shape_quiz_1_twin
 lesson_id: ccdvp-choose-a-team-shape
 widget_kind: concept_check
-title: "Twin 1: Two hundred plays by tomorrow"
+title: "Twin 1: Forty tools for eight plays"
 check_id: chk_ccdvp_team_shape_quiz_1_twin
 check_kind: single_choice
 covers_beat_id: beat_1_does_a_team_pay
@@ -13,43 +13,44 @@ source_refs:
     ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
     scope_constraint: standard
 tutor_notes: >
-  The deciding facts have changed: there is a lot of work, no play needs another one, and time
-  counts. So now agents side by side pay. The cut is by play, because an agent that has read a play
-  can write all its texts. Ask how long each setup takes before the last text is done.
+  The deciding facts have changed: no play needs another one, and one agent has too many tools. So
+  now a team pays, and the cut is by job, because each job has its own tools. In the lab of this
+  Lesson, all agents had the same tools, so a cut by job title was no help there. Ask how many tools
+  each agent would have in each setup.
 prompt_markdown: >-
-  A theatre archive has 200 short plays. For each one, it needs a poster, a summary for the website
-  and a page for schools. All of them have to be ready tomorrow morning. In a test, one agent needed
-  ten minutes for a play, nearly all of it for reading. No play has to do with another one. Which
-  setup is the best?
+  A theatre shows eight short plays this season. For each play, it needs a poster, a short film and
+  a page in its ticket shop. No play has to do with another one, and all eight fit easily into one
+  context window. There are 12 tools for drawing, 15 for film and 13 for the shop. In a test, one
+  agent with all 40 tools often picked the wrong one. The season starts in two months. Which setup
+  is the best?
 options:
   - option_id: opt_n3c8w5y7
-    label: "One agent that takes the plays one after another, and writes the three texts for each of them"
+    label: "One agent that reads all the plays and then does the three jobs one by one"
   - option_id: opt_r6t2k9g4
-    label: "Ten agents that start together, so that each one writes all the texts for 20 of the plays"
+    label: "Several agents that start together, each with one job for all the plays"
   - option_id: opt_h4b7z3m9
-    label: "Three agents that start together, so that each one writes one kind of text for all 200 plays"
+    label: "Several agents that start together, each with its own share of the plays"
   - option_id: opt_v8p5x2d6
-    label: "Three agents in a row, so that one reads the plays, one writes and one checks all the texts"
+    label: "One agent that reads the plays, and a second one that works from its notes"
 server_only:
   correct_option_ids:
     - opt_r6t2k9g4
   per_option_rationales:
     opt_n3c8w5y7: >
-      200 plays at ten minutes each take more than 33 hours. This was right for a single play
-      without a hurry, but the morning comes sooner.
+      That's the setup from the test: one agent with all 40 tools, and it often picks the wrong one.
     opt_r6t2k9g4: >
-      Each agent needs a bit more than three hours, and no play is read twice. No play needs
-      another one, so the agents have nothing to wait for.
+      Each agent gets just the tools for its own job, so it has far fewer to choose from. All three
+      read the plays, but these are short.
     opt_h4b7z3m9: >
-      Nearly all the time goes into reading, and here each agent reads all 200 plays. So it
-      takes about as long as with one agent, and costs about three times as much.
+      Each of these agents does all three jobs, so each one needs all 40 tools. The mistake from the
+      test stays, and now several agents make it. This pays when there are too many plays for one
+      agent.
     opt_v8p5x2d6: >
-      The first one still has to read 200 plays one after another. That alone takes longer than
-      one night.
+      The second agent still does all three jobs with all 40 tools. Notes save it some reading, but
+      the reading wasn't the problem.
   explanation_summary: >
-    Parts that don't need each other can run side by side, and that pays when time counts. Divide
-    the work by what an agent has to read. An agent that knows a play can write everything about
-    it.
+    Divide the work where the problem is. Here it's the number of tools, so each agent gets one job
+    and the tools for it. With too much to read or too little time, you'd divide the plays.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"

@@ -25,10 +25,9 @@ tutor_notes: >
   waits and don't say which one is too small. Ask what each job needs to know before it can start.
 prompt_markdown: >-
   A museum borrows 60 paintings from 60 owners. The contracts have to go out on Friday. There are three
-  jobs. **The owners:** find out where each painting is now and what it's worth. No lookup helps with
-  another one. **The transport:** plan one tour for the truck and one insurance for everything. This
-  needs all 60 places and values. **The wall text:** write 80 words for the entrance from one page of
-  notes. Which two decisions fit?
+  jobs. **The owners:** find out where each painting is now and what it's worth. **The transport:** plan
+  one tour for the truck that collects all the paintings, and one insurance for their total value.
+  **The wall text:** write 80 words for the entrance from one page of notes. Which two decisions fit?
 options:
   - option_id: opt_w3n8k5r2
     label: "Divide the wall text among a planner, a writer and a checker, who all get the page of notes"
@@ -54,7 +53,7 @@ server_only:
       that the eleventh one breaks. It starts again and again, you pay for each try, and it still can't
       finish before the last lookup.
     opt_p4d9z7b6: >
-      The transport worker can't see what the others found. So the supervisor gives it what it needs: one
+      The transport worker can't see what the others found. So its brief has to hold what it needs: one
       row for each painting, with the place, the value and the source. The 60 full reports would only
       fill its window.
   explanation_summary: >

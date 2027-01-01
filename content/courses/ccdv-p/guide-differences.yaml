@@ -36,7 +36,7 @@ differences:
     exam_objective: ccdvp-multi-agent-orchestration
     situation: "Letting agents write to each other"
     exam_guide_says: "Evaluate inter-agent communication."
-    today_says: "Agent teams in Claude Code are experimental and off by default."
+    today_says: "Agent teams in Claude Code are experimental and off by default. Subagents can send messages without them."
     lesson_id: ccdvp-choose-a-team-shape
     lesson_title: "Choose who holds the plan in a team of agents"
     beat_id: beat_4_findings_travel
