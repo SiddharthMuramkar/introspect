@@ -1,0 +1,82 @@
+asset_id: ccarp_compare_versions_verdict_check
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "The Results of the Big Test"
+check_id: chk_ccarp_compare_versions_verdict_check
+check_kind: single_choice
+covers_beat_id: beat_4_say_what_it_shows
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+  - ccarp-deriving-evaluations-from-business-processes
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Ungraded check. B wins on all tickets together: 6 points, and A moves by only 2. But the group
+  "Lost data" has 14 tickets, so one ticket is worth about 7 points there, and B lost 5 of 42
+  replies. That may be a regression, or luck. So one test gives two verdicts: better overall, too
+  small to tell for lost data. If the Learner wants to release, ask which group a wrong answer hurts
+  most. If they want to drop B, ask how many tickets those 12 points are. If they want more trials,
+  ask what three more trials of the same 14 tickets can teach. Don't point to the row before they
+  answer.
+prompt_markdown: >-
+  Each number is the share of right answers. When A ran against itself, it moved by 2 points. B
+  costs the same as A. What should the team do next?
+code_language: markdown
+code_snippet: |
+  | Group      | Tickets | A   | B   |
+  | ---------- | ------- | --- | --- |
+  | Installing | 96      | 76% | 84% |
+  | Billing    | 90      | 79% | 85% |
+  | Lost data  | 14      | 86% | 74% |
+  | All        | 200     | 78% | 84% |
+options:
+  - option_id: opt_c2s6w8wj
+    label: "Release B: it leads by 6 points, and A alone moves by only 2"
+  - option_id: opt_v7n3b7bk
+    label: "Keep A live, add more tickets about lost data, and run both versions again"
+  - option_id: opt_q2c7f9rg
+    label: "Keep A and drop B: it loses 12 points where a mistake costs the most"
+  - option_id: opt_w2b2m8zs
+    label: "Keep A live, run the same 200 tickets three more times, and compare again"
+server_only:
+  correct_option_ids:
+    - opt_v7n3b7bk
+  per_option_rationales:
+    opt_c2s6w8wj: >-
+      That's true for all tickets together. But B looks worse for lost data, and there a wrong answer
+      costs the most: the customer may lose files forever. The total hides it, because this group has
+      only 14 of 200 tickets.
+    opt_v7n3b7bk: >-
+      B is better overall. For lost data, 14 tickets are too few to tell. One ticket is worth about
+      7 points there, so 12 points are less than two tickets. More tickets of this kind can show if
+      it's a regression or luck.
+    opt_q2c7f9rg: >-
+      Those 12 points are less than two of the 14 tickets, so they can be luck. The company would
+      throw away a clear win on the other 186 tickets for a loss that nobody has proved.
+    opt_w2b2m8zs: >-
+      Then you know these 14 tickets better. But they're still the same 14, and your customers will
+      ask about many other cases of lost data.
+  explanation_summary: >-
+    One test, two verdicts. Overall, B is better. For lost data, the test is too small to tell. So
+    ask the open question first, with more tickets of this kind. And before you release a winner,
+    check it on fresh runs: in one Anthropic test, a new prompt won at first, but lost its lead in
+    three fresh runs. If B cost more, you'd also ask: is A good enough, in total and for each
+    important group? Then the cheaper version can stay.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

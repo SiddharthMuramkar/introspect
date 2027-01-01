@@ -1,0 +1,60 @@
+asset_id: ccarp_compare_versions_quiz_1
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "Question 1: The Garden Center"
+check_id: chk_ccarp_compare_versions_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_second_change
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+tutor_notes: >-
+  The second change is easy to miss: the questions. Each version answered its own 150, so the lead
+  can come from the prompt or from easier questions.
+prompt_markdown: >-
+  A garden center has an app that tells customers how to care for their plants. In May, the live
+  version answered 150 questions from customers. It ran three times and got 74%, 75% and 73%. Then
+  the team wrote a new prompt. In June, the version with this prompt answered 150 new questions. It
+  also ran three times and got 83%, 84% and 82%. The model and the judge were the same. What do the
+  scores say about the new prompt?
+options:
+  - option_id: opt_j3g6z9rh
+    label: "It's better, because both versions had the same model and judge"
+  - option_id: opt_b6h2c4hs
+    label: "It's better, because the lead is bigger than each version's own movement"
+  - option_id: opt_m8z6k5ts
+    label: "We can't tell, because three runs of each version may be too few"
+  - option_id: opt_x5d8d7hd
+    label: "We can't tell, because the second set of questions may be easier"
+server_only:
+  correct_option_ids:
+    - opt_x5d8d7hd
+  per_option_rationales:
+    opt_j3g6z9rh: >-
+      The same model and judge are good. But the questions changed too, and they can move the score
+      as much as a prompt can.
+    opt_b6h2c4hs: >-
+      So the lead isn't luck from run to run. But it can have two causes: the new prompt, or easier
+      questions in June.
+    opt_m8z6k5ts: >-
+      The three runs are close together: each version moves by only 2 points. Ten runs wouldn't
+      change the fact that the questions are different.
+    opt_x5d8d7hd: >-
+      Two things changed: the prompt and the questions. To see what the prompt does, let both
+      versions answer the same questions.
+  explanation_summary: >-
+    A lead has to have one possible cause. Here it has two, because each version got its own
+    questions. The repair is cheap: run the live version on the June questions too, then compare.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/eval-builder"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard

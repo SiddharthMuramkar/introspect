@@ -28,14 +28,14 @@ entries:
     step_number: 4
     doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
-  #compare-two-versions# - id: ccarp-word-baseline
-  #compare-two-versions#   word: "baseline"
-  #compare-two-versions#   plain_sentence: "The version you compare with, usually the one that is live."
-  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
-  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
-  #compare-two-versions#   beat_id: beat_2_old_against_itself
-  #compare-two-versions#   step_number: 2
-  #compare-two-versions#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+  - id: ccarp-word-baseline
+    word: "baseline"
+    plain_sentence: "The version you compare with, usually the one that is live."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_2_old_against_itself
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
 
   - id: ccarp-word-groundedness
     word: "groundedness"
@@ -73,14 +73,14 @@ entries:
     step_number: 2
     doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
 
-  #compare-two-versions# - id: ccarp-word-regression
-  #compare-two-versions#   word: "regression"
-  #compare-two-versions#   plain_sentence: "Something that used to work and now doesn't."
-  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
-  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
-  #compare-two-versions#   beat_id: beat_4_say_what_it_shows
-  #compare-two-versions#   step_number: 4
-  #compare-two-versions#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccarp-word-regression
+    word: "regression"
+    plain_sentence: "Something that used to work and now doesn't."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_4_say_what_it_shows
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   - id: ccarp-word-release-gate
     word: "release gate"
@@ -91,14 +91,14 @@ entries:
     step_number: 2
     doc_url: https://claude.com/resources/articles/the-anatomy-of-effective-commerce-agents
 
-  #compare-two-versions# - id: ccarp-word-run-to-run-variance
-  #compare-two-versions#   word: "run-to-run variance"
-  #compare-two-versions#   plain_sentence: "How much one version's score moves by itself."
-  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
-  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
-  #compare-two-versions#   beat_id: beat_2_old_against_itself
-  #compare-two-versions#   step_number: 2
-  #compare-two-versions#   doc_url: https://code.claude.com/docs/en/eval-builder
+  - id: ccarp-word-run-to-run-variance
+    word: "run-to-run variance"
+    plain_sentence: "How much one version's score moves by itself."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_2_old_against_itself
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
 
   - id: ccarp-word-self-preference
     word: "self-preference"
@@ -118,14 +118,14 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
 
-  #compare-two-versions# - id: ccarp-word-trial
-  #compare-two-versions#   word: "trial"
-  #compare-two-versions#   plain_sentence: "One run of one case."
-  #compare-two-versions#   lesson_id: ccarp-compare-two-versions
-  #compare-two-versions#   lesson_title: "Find out if the new version is really better"
-  #compare-two-versions#   beat_id: beat_3_test_you_can_pay
-  #compare-two-versions#   step_number: 3
-  #compare-two-versions#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+  - id: ccarp-word-trial
+    word: "trial"
+    plain_sentence: "One run of one case."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_3_test_you_can_pay
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
 
   - id: ccarp-word-verbosity-bias
     word: "verbosity bias"
