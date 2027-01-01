@@ -1,0 +1,236 @@
+lesson_id: ccdvp-measure-live-quality
+topic_id: ccdvp-evaluation
+title: "Online evaluation, live-traffic sampling, A/B tests and metrics that fit the task"
+learner_title: "Measure if live answers really got better"
+slug: ccdvp-measure-live-quality
+display_order: 4
+is_lab: false
+learning_goal: >
+  Choose how to measure live answers, grade a sample that can carry the number you report, run an
+  A/B test that can name a cause, and pick the live numbers that fit what the app is for.
+summary: >
+  Covers online evaluation next to saved cases, random, flagged and stratified samples and their
+  weights, A/B tests with a split by customer, enough traffic and a number named in advance, metrics
+  for extraction, open answers and live agents, and the way from a complaint to a saved case.
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_live_quality_method_check
+  - ccdvp_live_quality_sample_walk
+  - ccdvp_live_quality_split_lab
+  - ccdvp_live_quality_job_walk
+
+quiz_asset_ids:
+  - ccdvp_live_quality_quiz_1
+  - ccdvp_live_quality_quiz_2
+  - ccdvp_live_quality_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_pick_the_method
+    title: "Online evaluation and what each method can show"
+    target_concept: >
+      Saved cases show if a version may be released, a graded sample shows how good live answers are,
+      a split test shows if a change helped, and user feedback shows where to look. None of them shows
+      everything. In a live test, real people get the answers first, so few users and a harmful
+      mistake speak for saved cases before the release.
+    exam_traps:
+      - "Running a split test with a few dozen users, where a wrong answer does harm"
+      - "Reading few complaints as proof that the answers are good"
+      - "Trusting saved cases to show what live users meet after the release"
+    check_goal: >
+      Learner picks the first step for a hospital with 40 medicine questions a week. Don't name the
+      right way, or say who carries the risk, before they answer.
+    asset_ids:
+      - ccdvp_live_quality_method_check
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#an-overview-of-approaches-for-understanding-ai-agent-performance"
+      - "anthropic-research/a-postmortem-of-three-recent-issues#why-detection-was-difficult"
+      - "platform/customer-support-chat#establish-success-criteria"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis"
+    learner:
+      title: "Pick a way to measure live answers"
+      explain: |
+        Your saved cases passed, so the new version went live. Are its answers good now? The cases can't tell you. Real customers ask things that nobody thought of.
+
+        Measuring quality on live traffic is called **online evaluation**. There are three common ways:
+
+        - **A graded sample.** People or a judge grade some of the live answers: good or bad. This shows how good the answers are.
+        - **A split test.** Two versions run side by side, and you compare them. This shows if a change helped.
+        - **User feedback**, such as clicks on thumbs-down. This shows where to look.
+
+        Each way misses something, and so do saved cases. A hospital now has to choose.
+      try_it: "Read the hospital's situation. For each way, think through the first week. Then pick one and click **Check answer**."
+      opener: "Take the four ways one at a time. What would the hospital know after one week?"
+      starters:
+        - "Who should grade live answers, people or a judge?"
+        - "Do I need all of these ways from the first day?"
+        - "Can I use live chats as new saved cases?"
+
+  - beat_id: beat_2_grade_a_sample
+    title: "Live-traffic sampling and weighted rates"
+    target_concept: >
+      Reserve a fixed random part of the grading first, then fill the rest with flagged or risky chats.
+      Only the random part stands for all traffic. In a stratified sample, give each kind its own score,
+      and weight the kinds by their real share before you name one number. Grading runs after the reply,
+      so no customer waits.
+    exam_traps:
+      - "Grading flagged chats first and leaving the rest to chance, so that no random part is left"
+      - "Averaging two kinds of chats that have different sizes in live traffic"
+      - "Reporting the overall rate without the weak kind that it hides"
+    check_goal: >
+      Learner decides how to spend 400 places and then works out one rate for two kinds of chats.
+      Don't say which part comes first, and don't name the right rate, before they decide.
+    asset_ids:
+      - ccdvp_live_quality_sample_walk
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#an-overview-of-approaches-for-understanding-ai-agent-performance"
+      - "anthropic-research/a-postmortem-of-three-recent-issues#why-detection-was-difficult"
+      - "platform/customer-support-chat#establish-success-criteria"
+    learner:
+      title: "Know what your sample can tell you"
+      explain: |
+        A bank gets 40,000 help chats a week, and its team can grade 400. It does this after the customer got the answer, so nobody has to wait.
+
+        But which 400? Picking live answers by a rule and grading them is called **live-traffic sampling**. Three rules are common:
+
+        - **By chance.** Each chat has the same chance. So the share of good answers in the sample is close to the real one.
+        - **By a warning sign**, such as a thumbs-down. You find more bad answers with the same work.
+        - **By kind** (stratified sampling). You take a fixed number of each kind, such as 100 chats about payments and 100 about cancellations.
+
+        Each rule gives you a different picture.
+      try_it: "Make two decisions for the bank. Each time, pick one and click **Choose**. Then read what the numbers can and can't say."
+      opener: "For each choice, ask two questions: which chats are in the sample, and which ones are missing?"
+      starters:
+        - "How many chats should I grade each week?"
+        - "Can a judge grade live chats by itself?"
+        - "What do I do if one kind of chat is very rare?"
+
+  - beat_id: beat_3_split_by_chance
+    title: "A/B tests: the split, the traffic and the number that decides"
+    target_concept: >
+      In an A/B test, both versions run on the same days, and each customer gets one of them by chance.
+      So a difference comes from the change, not from the week. It needs enough traffic, and the number
+      that decides is named before the start, with limits for cost and complaints. The verdict is
+      better, worse, or can't tell yet.
+    exam_traps:
+      - "Comparing this week with last week, although the questions were different"
+      - "Changing the version from message to message, so that no case belongs to one version"
+      - "Calling a gap of a few points a win after one day"
+    check_goal: >
+      Learner finds the test after which the bank can say that the new prompt is better. Don't name
+      the winning settings, or say what was wrong with the first week, before they have run it.
+    asset_ids:
+      - ccdvp_live_quality_split_lab
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#an-overview-of-approaches-for-understanding-ai-agent-performance"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis"
+    learner:
+      title: "Find out if a change helped"
+      explain: |
+        The bank has written a new prompt for its chat. Today, 60% of the cases get solved. Does the new prompt solve more?
+
+        The split test from Step 1 can show it. Its usual name is **A/B test**. A is the old version, B is the new one, and chance decides who gets which. Nothing else changes. So if B does better, the new prompt is the likely reason.
+
+        Before you start, name the number that will decide. If you choose it afterwards, you can always find one that looks good.
+
+        At the end, there are three honest answers, not two: B is better, B is worse, or you can't tell yet.
+      try_it: "Pick your guess and click **Run**. Read what the bank can say. Then change one setting at a time, until all rows are right."
+      opener: "Imagine that more cases get solved with the new prompt. What else, besides the prompt, could be the reason?"
+      starters:
+        - "How do I know how long a test has to run?"
+        - "What if both versions do equally well?"
+        - "Can I test two changes at the same time?"
+
+  - beat_id: beat_4_measure_by_job
+    title: "Live metrics that fit the task, and the feedback loop"
+    target_concept: >
+      Check extracted data field by field. Judge open answers with a rubric and with what users do next:
+      edit, ask again, give up. Measure an agent by completed tasks in the system behind it and by the
+      work that people have to repair. Each complaint leads to the saved run, to similar runs, to a fix,
+      to a saved case and to a new look at the live number.
+    exam_traps:
+      - "Scoring an agent by its friendly messages, not by the state of the database"
+      - "Comparing open answers with one right text, or counting their length"
+      - "Closing a complaint after a quick fix, without a saved case and a look at live traffic"
+    check_goal: >
+      Learner chooses the numbers for two apps and decides what happens with one thumbs-down. Don't
+      point to the database or to the saved case before they decide.
+    asset_ids:
+      - ccdvp_live_quality_job_walk
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation"
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    learner:
+      title: "Measure what the app is for"
+      explain: |
+        An app can be polite and useless. So first ask what its job is. Then pick live numbers that show if this job got done. Each kind of job has its own trap:
+
+        - **It reads facts from a text**, such as a name and a date. One wrong field can spoil the result.
+        - **It does something**, such as changing a booking. Its message and the real result can differ.
+        - **It writes an open answer**, such as travel tips. Two very different answers can both be good.
+
+        Customers also tell you when something is wrong. The way from a complaint back to a better app is called a **feedback loop**.
+
+        A bike rental company has two apps.
+      try_it: "Make the three decisions below. Each time, ask what this choice would miss. Pick one, click **Choose** and read what happens."
+      opener: "What would make a customer of this company happy a week later, and where could you see it?"
+      starters:
+        - "Which numbers fit a coding assistant?"
+        - "How do I notice that a customer gave up?"
+        - "What if hardly anybody complains?"
+
+checked_facts:
+  - id: cases_and_clicks_miss_problems
+    wrong_belief: "If the saved cases pass and few users click thumbs-down, the live answers are good."
+    fact: "Saved cases can miss what real users meet, and user feedback is sparse and leans toward severe issues, so you also have to grade a sample of live conversations to know how good the answers are."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#an-overview-of-approaches-for-understanding-ai-agent-performance"
+      - "anthropic-research/a-postmortem-of-three-recent-issues#why-detection-was-difficult"
+      - "platform/customer-support-chat#establish-success-criteria"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_1_pick_the_method
+      - beat_2_grade_a_sample
+  - id: split_test_needs_traffic
+    wrong_belief: "If more cases get solved this week than last week, the new prompt is better."
+    fact: "An A/B test compares two versions with real user traffic and keeps other causes out, but it needs enough traffic and days or weeks before a small difference means something."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#an-overview-of-approaches-for-understanding-ai-agent-performance"
+      - "anthropic-research/statistical-approach-to-model-evals#recommendation-5-use-power-analysis"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_1_pick_the_method
+      - beat_3_split_by_chance
+  - id: check_result_and_save_case
+    wrong_belief: "If the app says that the job is done and the chat sounds friendly, the app did its job."
+    fact: "An agent can say that a job is done although nothing was saved, so check the result in your own system, and turn failures that users report into test cases."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation"
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    steps:
+      - beat_4_measure_by_job

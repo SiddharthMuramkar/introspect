@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -37,20 +37,20 @@ differences: []
   #write-the-release-rule#   doc_slug: anthropic-research/demystifying-evals-for-ai-agents
   #write-the-release-rule#   checked_date: "2027-01-01"
 
-  #measure-live-quality# - id: ccdvp-diff-a-b-test-time
-  #measure-live-quality#   domain_id: ccdvp-d5
-  #measure-live-quality#   exam_objective: ccdvp-online-quality-measurement
-  #measure-live-quality#   situation: "Comparing two versions on live traffic"
-  #measure-live-quality#   exam_guide_says: "A/B testing is one way to measure live quality."
-  #measure-live-quality#   today_says: "An A/B test can take weeks and needs enough traffic. It says little about the reason."
-  #measure-live-quality#   lesson_id: ccdvp-measure-live-quality
-  #measure-live-quality#   lesson_title: "Measure if live answers really got better"
-  #measure-live-quality#   beat_id: beat_3_split_by_chance
-  #measure-live-quality#   step_number: 3
-  #measure-live-quality#   doc_title: "Demystifying evals for AI agents"
-  #measure-live-quality#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
-  #measure-live-quality#   doc_slug: anthropic-research/demystifying-evals-for-ai-agents
-  #measure-live-quality#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-a-b-test-time
+    domain_id: ccdvp-d5
+    exam_objective: ccdvp-online-quality-measurement
+    situation: "Comparing two versions on live traffic"
+    exam_guide_says: "A/B testing is one way to measure live quality."
+    today_says: "An A/B test can take weeks and needs enough traffic. It says little about the reason."
+    lesson_id: ccdvp-measure-live-quality
+    lesson_title: "Measure if live answers really got better"
+    beat_id: beat_3_split_by_chance
+    step_number: 3
+    doc_title: "Demystifying evals for AI agents"
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+    doc_slug: anthropic-research/demystifying-evals-for-ai-agents
+    checked_date: "2027-01-01"
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)

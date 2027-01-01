@@ -1,0 +1,125 @@
+asset_id: ccdvp_live_quality_job_walk
+lesson_id: ccdvp-measure-live-quality
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Two Apps of a Bike Rental Company"
+subtitle: "Three decisions about what to measure, and what to do with a complaint."
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Three decisions. 1: a trip plan has no single right text, so combine a judge with a rubric on a
+  sample and what customers do next: change a lot, ask again, give up. Anthropic's article on its
+  research system also uses a judge with a rubric for free text. Edits, repeated questions and giving
+  up are good practice, not a list from an official page. 2: count bookings that are right in the
+  database, field by field, and bookings that staff repair. The chat shows only what the app said.
+  3: saved run (with prompt version and model), similar runs, repair, saved case, then the live number
+  again. That's the whole feedback loop. Let the Learner choose before you explain.
+stages:
+  - stage_id: stage_trip_planner
+    beat_id: beat_4_measure_by_job
+    title: "Decision 1: The app that plans trips"
+    prompt_markdown: >
+      The first app writes a plan for a day trip by bike. Customers can change the plan and save it.
+      Only 2 of 100 customers click a thumb. Which numbers should the company watch each week?
+    choices:
+      - choice_id: length_and_chat
+        label: "How long the plans are, and how many messages each chat has"
+        consequence_markdown: >
+          Plans and chats get longer. Is that good news? Maybe customers enjoy the planning. Or maybe
+          they ask three times, because the first plan was useless. The number is the same in both
+          cases.
+        tradeoff_note: "A number that fits good and bad answers tells you nothing about quality."
+        risk_level: high
+        next_stage_id: stage_booking_app
+      - choice_id: thumbs_share
+        label: "How many of the clicks are thumbs-up, and how many are thumbs-down"
+        consequence_markdown: >
+          Of 1,000 customers, 20 click, and 17 of them click thumbs-up. So the report says 85%. But 980
+          customers didn't click, and the report says nothing about them.
+        tradeoff_note: "Clicks show you where to look. They don't show what most customers think."
+        risk_level: medium
+        next_stage_id: stage_booking_app
+      - choice_id: rubric_and_behavior
+        label: "Grades for a sample of plans, and how often customers change a plan or give up"
+        consequence_markdown: >
+          A judge grades 100 plans with a **rubric**, a list of fixed questions, such as "Is the distance
+          realistic?" And 30% of the customers change most of their plan. Both numbers point to one
+          fault: the trips are too long.
+        tradeoff_note: "No single right answer? Then let a judge ask fixed questions, and watch what people do next."
+        risk_level: low
+        next_stage_id: stage_booking_app
+
+  - stage_id: stage_booking_app
+    beat_id: beat_4_measure_by_job
+    title: "Decision 2: The app that changes bookings"
+    prompt_markdown: >
+      The second app reads messages such as, "We need the bikes from Friday to Sunday, not from
+      Thursday." Then it changes the booking. In the chats, everything looks fine. But the staff say
+      that they sometimes have to repair a booking. Which numbers show how well this app does its job?
+    choices:
+      - choice_id: polite_messages
+        label: "How many chats end with a clear, friendly message that the booking is changed"
+        consequence_markdown: >
+          98% of the chats end like this, also the one of a family that stood in front of a closed shop.
+          The app had written the wrong day into the booking. The message shows what the app said, not
+          what it did.
+        tradeoff_note: "For an app that does things, a friendly message proves nothing."
+        risk_level: high
+        next_stage_id: stage_one_thumb
+      - choice_id: no_phone_call
+        label: "How many chats end without a phone call to the staff on the same day"
+        consequence_markdown: >
+          91% end without a call, and that sounds good. But some customers notice the wrong day a week
+          later. And when the staff repair a booking without a call, this number doesn't see it.
+        tradeoff_note: "No call can mean that all is well. It can also mean that nobody has noticed yet."
+        risk_level: medium
+        next_stage_id: stage_one_thumb
+      - choice_id: booking_state
+        label: "How many bookings have the right dates in the database, and how many the staff repair"
+        consequence_markdown: >
+          94% of the bookings are right, and the staff repair 5%. The company also checks each date on
+          its own. The first day is nearly always right, but the last day is often wrong. Now it knows
+          what to repair.
+        tradeoff_note: "Look at the result in your own system, field by field, and at the work that people still have."
+        risk_level: low
+        next_stage_id: stage_one_thumb
+
+  - stage_id: stage_one_thumb
+    beat_id: beat_4_measure_by_job
+    title: "Decision 3: One click on thumbs-down"
+    prompt_markdown: >
+      A mother clicks thumbs-down. The first app sent her and two small children on a trip of 90
+      kilometers. What should happen with this click?
+    choices:
+      - choice_id: quick_fix
+        label: "Somebody adds \"Short trips for children\" to the prompt and closes the complaint"
+        consequence_markdown: >
+          Her next plan is fine. But nobody knows how many other families got such a plan, or if the new
+          line makes other plans worse. Two months later, somebody shortens the prompt, and the long
+          trips are back.
+        tradeoff_note: "A repair without a saved case can get lost again, and nobody notices."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: weekly_count
+        label: "It goes into the weekly count, and the team acts when the count goes up"
+        consequence_markdown: >
+          The count stays at 3 a week, so nothing happens. But few people click at all. Most families
+          with a plan like this just close the app and don't come back.
+        tradeoff_note: "Few complaints don't mean few problems. Read each one."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: whole_loop
+        label: "The team opens the saved run, looks for similar runs and turns this chat into a test case"
+        consequence_markdown: >
+          The run shows the prompt version and the model. 40 other runs have the same fault, all since the
+          last release. The team repairs the prompt, and the test case passes. After the release, it looks
+          at live plans again: far fewer families change theirs.
+        tradeoff_note: "Complaint, repair, saved case, and a new look at live traffic: now the loop is closed."
+        risk_level: low
+        next_stage_id: null

@@ -1,0 +1,51 @@
+asset_id: ccdvp_live_quality_quiz_3_twin
+lesson_id: ccdvp-measure-live-quality
+widget_kind: concept_check
+title: "Twin 3: Which Cheese for Dinner?"
+check_id: chk_ccdvp_live_quality_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_measure_by_job
+twin_of_asset_id: ccdvp_live_quality_quiz_3
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: this assistant only gives open answers, so there's no result in a system and no
+  single right answer. A judge with fixed questions fits, after people have checked its grades.
+prompt_markdown: >-
+  A cheese shop's assistant suggests a cheese for a dinner. It can't order anything. Two good
+  answers can name two different cheeses. About 1 in 100 customers clicks a thumb, and hardly
+  anybody asks for a colleague. Which number shows best how good the suggestions are?
+options:
+  - option_id: opt_g5v2h9wq
+    label: "How often the cheese is the one that an expert named first"
+  - option_id: opt_b7k4r6zn
+    label: "How often customers get to the end of the chat without a colleague"
+  - option_id: opt_t9c3m8pf
+    label: "How often customers click thumbs-up at the end of the chat, and how often thumbs-down"
+  - option_id: opt_d2y6x4js
+    label: "How often a judge says yes to fixed questions about the suggestion"
+server_only:
+  correct_option_ids:
+    - opt_d2y6x4js
+  per_option_rationales:
+    opt_g5v2h9wq: "Two good answers can name different cheeses. So this number fails many good suggestions."
+    opt_b7k4r6zn: "Hardly anybody asks for a colleague. So this number is high for good and for bad suggestions."
+    opt_t9c3m8pf: "1 in 100 customers clicks. This number says nothing about what the other 99 think."
+    opt_d2y6x4js: "The judge can ask: does it fit the meal, the allergies and the budget? Different cheeses can all get a yes. Compare the judge with people's grades first."
+  explanation_summary: >-
+    One fact decides: the answer is open, and nothing is saved that you could check. So let a judge
+    ask fixed questions. For an app that changes an order, the judge wouldn't see the result.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard

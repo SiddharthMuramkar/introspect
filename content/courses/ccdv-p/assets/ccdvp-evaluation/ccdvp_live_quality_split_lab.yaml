@@ -1,0 +1,152 @@
+asset_id: ccdvp_live_quality_split_lab
+lesson_id: ccdvp-measure-live-quality
+widget_kind: what_if_lab
+title: "The bank tests its new prompt"
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+tutor_notes: >
+  The opening looks like a clear win: 66% against 55% with 1,400 customers each. But the week with the
+  old prompt had a day on which the bank's app was broken, so the two weeks can't be compared. Only
+  the split by customer, two weeks and solved cases with limits keep all four rows right. Guide the
+  Learner to the first row and ask what else was different. Before they find it, don't name the
+  winning settings. By message: most cases get help from both prompts, so the gap belongs to neither.
+  All numbers are examples. With 100 customers each, 66% against 60% is less than 1 standard error,
+  and with 1,400 each it's more than 3. If asked how long a real test takes: Anthropic's article says
+  days or weeks, and it needs enough traffic. The article also says that an A/B test tells little
+  about the reason, so read some chats as well.
+lab:
+  form: guess_and_run
+  goal: "Find a test after which the bank can say: the new prompt is better. (All numbers are examples.)"
+  controls:
+    - type: options
+      id: who
+      label: "Who gets the new prompt?"
+      start: in_turn
+      options:
+        - { id: in_turn, label: "Everybody: first the old one, then the new one" }
+        - { id: message, label: "Each message gets one of the two by chance" }
+        - { id: customer, label: "Each customer gets one of the two by chance" }
+    - type: options
+      id: days
+      label: "How long does the test run?"
+      start: two_weeks
+      options:
+        - { id: one_day, label: "1 day (200 customers)" }
+        - { id: two_weeks, label: "2 weeks (2,800 customers)" }
+    - type: options
+      id: decides
+      label: "Which number decides?"
+      start: solved
+      options:
+        - { id: thumbs, label: "Clicks on thumbs-up" }
+        - { id: solved, label: "Solved cases" }
+        - { id: solved_limits, label: "Solved cases, with limits for cost and complaints" }
+  guess:
+    label: "What can the bank say after this test?"
+    options:
+      - { id: better, label: "The new prompt is better" }
+      - { id: worse, label: "The new prompt is worse" }
+      - { id: cant_tell, label: "It can't tell yet" }
+  rows:
+    - id: fair
+      title: "Is the comparison fair?"
+      outcomes:
+        - when: { who: in_turn, days: one_day }
+          right: false
+          text: "No. In the morning, people ask other things than in the afternoon."
+        - when: { who: in_turn, days: two_weeks }
+          right: false
+          text: "No. In the first week, the bank's app was broken for a day."
+        - when: { who: message }
+          right: false
+          text: "No. Most cases get help from both prompts."
+        - when: { who: customer }
+          right: true
+          text: "Yes. Both prompts run on the same days, each with its own customers."
+    - id: luck
+      title: "Could the gap be luck?"
+      outcomes:
+        - when: { who: message }
+          right: false
+          text: "You can't tell. Most cases belong to both prompts."
+        - when: { who: [in_turn, customer], days: one_day, decides: thumbs }
+          right: false
+          text: "Yes. It's 3 clicks against 2, from 100 customers each."
+        - when: { who: [in_turn, customer], days: one_day, decides: [solved, solved_limits] }
+          right: false
+          text: "Yes. It's 66 solved cases against 60, from 100 customers each."
+        - when: { who: [in_turn, customer], days: two_weeks, decides: thumbs }
+          right: false
+          text: "Yes. It's 38 clicks against 35, from 1,400 customers each."
+        - when: { who: in_turn, days: two_weeks, decides: [solved, solved_limits] }
+          right: true
+          text: "Hardly. It's 924 solved cases against 770, from 1,400 customers each."
+        - when: { who: customer, days: two_weeks, decides: [solved, solved_limits] }
+          right: true
+          text: "Hardly. It's 924 solved cases against 840, from 1,400 customers each."
+    - id: price
+      title: "Would you notice higher costs or more complaints?"
+      outcomes:
+        - when: { decides: [thumbs, solved] }
+          right: false
+          text: "No. The number that decides doesn't show them."
+        - when: { decides: solved_limits }
+          right: true
+          text: "Yes. Both have a limit, and both stayed below it."
+    - id: verdict
+      title: "What can the bank say?"
+      outcomes:
+        - when: { who: in_turn }
+          right: false
+          text: "Not much. Something else may be the reason for the gap."
+        - when: { who: message }
+          right: false
+          text: "Not much. The gap belongs to both prompts."
+        - when: { who: customer, days: one_day }
+          right: false
+          text: "It can't tell yet. The gap may be luck."
+        - when: { who: customer, days: two_weeks, decides: thumbs }
+          right: false
+          text: "It can't tell yet. Too few customers click."
+        - when: { who: customer, days: two_weeks, decides: solved }
+          right: false
+          text: "More cases get solved. Nobody knows at what price."
+        - when: { who: customer, days: two_weeks, decides: solved_limits }
+          right: true
+          text: "The new prompt is better."
+  results:
+    - when: { who: in_turn, days: one_day }
+      line: "The bank can't tell yet."
+      why: "The old prompt ran in the morning, and the new one in the afternoon. So a gap can come from the questions, not from the prompt. And 100 customers for each prompt are few."
+    - when: { who: in_turn, days: two_weeks, decides: thumbs }
+      line: "The bank can't tell yet."
+      why: "The two weeks were different: in the first one, the bank's app was broken for a day. And only about 3 of 100 customers click thumbs-up. Nobody knows what the others think."
+    - when: { who: in_turn, days: two_weeks, decides: [solved, solved_limits] }
+      line: "The bank can't tell yet, although the gap looks big."
+      why: "It's 66% against 55%. But in the week with the old prompt, the bank's app was broken for a day, and many cases couldn't be solved with any prompt. So how much of the gap comes from the new prompt?"
+    - when: { who: message }
+      line: "The bank can't tell yet."
+      why: "Most customers send several messages for one case, so both prompts work on it. If the case gets solved, which prompt did it? More time doesn't change that."
+    - when: { who: customer, days: one_day, decides: thumbs }
+      line: "The bank can't tell yet."
+      why: "The comparison is fair. But in one day, only 5 of 200 customers click thumbs-up. One more click could turn the result."
+    - when: { who: customer, days: one_day, decides: [solved, solved_limits] }
+      line: "The bank can't tell yet."
+      why: "The comparison is fair. But with 100 customers for each prompt, a gap of 6 cases often comes from luck. You could see it even if both groups had the same prompt."
+    - when: { who: customer, days: two_weeks, decides: thumbs }
+      line: "The bank can't tell yet."
+      why: "The comparison is fair, and 2,800 customers took part. But only about 3 of 100 click thumbs-up, so 3 clicks more can be luck. Nobody knows what the others think."
+    - when: { who: customer, days: two_weeks, decides: solved }
+      line: "More cases get solved, but the bank doesn't know at what price."
+      why: "The gap is real: 66% against 60%. But maybe the new prompt writes answers that cost twice as much, or it makes more people angry. This test doesn't look at that."
+    - when: { who: customer, days: two_weeks, decides: solved_limits }
+      line: "The new prompt is better, and the bank can show it."
+      why: "Both prompts ran on the same days, each customer had one of them, and with 2,800 customers, 66% against 60% is hardly luck. Costs and complaints stayed below their limits."
+      note: "The test doesn't say why the new prompt is better. To find out, read some of the chats."

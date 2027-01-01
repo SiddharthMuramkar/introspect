@@ -1,0 +1,58 @@
+asset_id: ccdvp_live_quality_method_check
+lesson_id: ccdvp-measure-live-quality
+widget_kind: concept_check
+title: "Quick check: Medicine Questions in a Hospital"
+check_id: chk_ccdvp_live_quality_method_check
+check_kind: single_choice
+covers_beat_id: beat_1_pick_the_method
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. The best first step is saved questions with both versions, marked by pharmacists,
+  before a patient sees an answer. 40 questions a week give only 80 per version in four weeks, and a
+  split test would give half of the patients untested instructions. Grading all 40 on the same evening
+  is a complete sample, but it comes after the patient has read the answer. Patients seldom know that
+  an answer is wrong, so few complain. After the release, the hospital still has to grade live
+  answers: saved questions can't show what patients will ask next. Before the Learner answers, ask
+  what the hospital would know after one week. Don't name the right way, and don't say who carries
+  the risk.
+prompt_markdown: >-
+  Claude answers medicine questions from a hospital's patients, about 40 a week. A wrong answer can
+  harm somebody. The team has written new instructions for Claude, and it hopes that they are safer
+  than the old ones. So far, patients only get answers with the old instructions. The hospital's
+  pharmacists have time to grade answers. What should the team do first?
+options:
+  - option_id: opt_k4v8r2mx
+    label: "Let chance give half of the patients the new instructions for four weeks, and compare both halves"
+  - option_id: opt_w7n3c9tb
+    label: "Run both versions on 150 questions from last year, and let the pharmacists grade the answers"
+  - option_id: opt_h2q6z5jd
+    label: "Give all patients the new instructions, and let the pharmacists grade all 40 answers each week"
+  - option_id: opt_p9f4x7gs
+    label: "Give all patients the new instructions, and call each one who clicks thumbs-down"
+server_only:
+  correct_option_ids:
+    - opt_w7n3c9tb
+  per_option_rationales:
+    opt_k4v8r2mx: "Four weeks give only about 80 questions for each half. That's too few to find a rare, dangerous mistake. And half of the patients get instructions that nobody has tested."
+    opt_w7n3c9tb: "The pharmacists see the mistakes of both versions before a patient does. It can't show what patients will ask next month, so grade live answers too, after the release."
+    opt_h2q6z5jd: "All 40 answers get a grade, and that's more than a sample. But the patient reads the answer first. The pharmacist finds a wrong dose when it's too late."
+    opt_p9f4x7gs: "A patient often can't see that a dose is wrong, so nobody clicks. And when somebody does, the harm may be done."
+  explanation_summary: >
+    In every live test, real people get the answers first. Here, few people ask, and one wrong answer
+    does harm. So start with saved questions. After the release, grade live answers, because patients
+    ask new things. No way is enough alone.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard

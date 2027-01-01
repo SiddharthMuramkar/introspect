@@ -244,7 +244,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // Topic 2, position 1
   //#write-the-release-rule# 'ccdvp-write-the-release-rule',
   // Topic 2, position 4
-  //#measure-live-quality# 'ccdvp-measure-live-quality',
+  'ccdvp-measure-live-quality',
   // END Topic 2: ccdvp-evaluation
 
   // BEGIN Topic 3: ccdvp-reliability (#278)

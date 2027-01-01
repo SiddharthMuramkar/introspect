@@ -1,0 +1,52 @@
+asset_id: ccdvp_live_quality_quiz_3
+lesson_id: ccdvp-measure-live-quality
+widget_kind: concept_check
+title: "Quiz 3: Guests at the Theater Door"
+check_id: chk_ccdvp_live_quality_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_measure_by_job
+task_statement_ids:
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >-
+  The assistant changes orders, so the result is in the ticket system. The chats look fine, so a
+  judge that reads the chats can't see the fault. Let the Learner ask where the wrong date would
+  show.
+prompt_markdown: >-
+  A theater's assistant moves tickets to another evening. It reads the new date from the guest's
+  message and changes the order in the ticket system. In the chats, everything looks fine. But on
+  some evenings, guests stand at the door with a ticket for the wrong date. Which number shows best
+  how well the assistant does this job?
+options:
+  - option_id: opt_m8t4c6vx
+    label: "How often guests get to the end of the chat without a colleague"
+  - option_id: opt_w3p7z2kh
+    label: "How often the date in the order is the date that the guest wanted"
+  - option_id: opt_k6n9b5fd
+    label: "How often a judge finds the answers in the chat clear, correct and polite"
+  - option_id: opt_x2s5g8rj
+    label: "How often guests click thumbs-up or say thanks"
+server_only:
+  correct_option_ids:
+    - opt_w3p7z2kh
+  per_option_rationales:
+    opt_m8t4c6vx: "A chat can end without help and leave a wrong date in the order. The guest notices it at the door."
+    opt_w3p7z2kh: "This looks at the order, not at the chat. It finds the wrong tickets before a guest stands at the door."
+    opt_k6n9b5fd: "The judge reads the chat, and there everything looks fine. It doesn't see the order in the ticket system."
+    opt_x2s5g8rj: "Guests say thanks for the message. At that moment, they don't know yet that the order has the wrong date."
+  explanation_summary: >-
+    The assistant's job is a changed order. So look at the order in the ticket system, and check the
+    field that matters. Chats, thanks and clicks only show how the talk went.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
