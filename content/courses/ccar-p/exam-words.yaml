@@ -50,7 +50,7 @@ entries:
     lesson_title: "Choose how Claude reaches another system"
     beat_id: beat_2_pick_the_way_in
     step_number: 2
-    doc_url: https://code.claude.com/docs/en/costs
+    doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
 
   #check-who-is-asking# - id: ccarp-word-credential-exposure
   #check-who-is-asking#   word: "credential exposure"

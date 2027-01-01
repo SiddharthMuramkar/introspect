@@ -26,32 +26,31 @@ prompt_markdown: >-
   donors all day, and its chat must stay short. Who should do the job?
 options:
   - option_id: opt_t3k6w9hb
-    label: "The assistant, with a tool that opens the rules and the projects one page at a time"
+    label: "The assistant, with tools that open the rules and the projects"
   - option_id: opt_c8n4z7xp
     label: "The charity's own code, with a list of important words from the rules"
   - option_id: opt_j5d2v8rm
-    label: "The assistant, with an MCP server that looks up the right rules for each project"
+    label: "A second agent for the rules, and the assistant for the 60 projects"
   - option_id: opt_q9f7b3gs
-    label: "A second agent, with a chat of its own and tools for rules and projects"
+    label: "A second agent, with tools that open the rules and the projects"
 server_only:
   correct_option_ids:
     - opt_q9f7b3gs
   per_option_rationales:
     opt_t3k6w9hb: >-
-      One page at a time doesn't help, because each page stays in the chat after Claude has
-      read it. The chat fills up, and donors can get worse answers.
+      Each page that it opens stays in its chat after Claude has read it. The chat fills up, and
+      donors can get worse answers.
     opt_c8n4z7xp: >-
       Code is fast, but speed isn't the problem here. Whether a project breaks a rule is a
       question of judgment, and a list of words can't answer it.
     opt_j5d2v8rm: >-
-      It sounds lean, but somebody has to decide which rules are the right ones. The
-      assistant would do that in its own chat, 60 times, and each rule that it reads stays
-      there.
+      Then 60 projects go through the assistant's chat, and that one must stay short. And
+      whoever looks for a broken rule needs the rules and the project together.
     opt_q9f7b3gs: >-
       This is a whole job with many steps and a lot of judgment. The second agent can read
       for hours, and only its report comes back to the assistant.
   explanation_summary: >-
-    At the gate, a second agent was far too slow for one fixed step. Here there are three
+    At the gate, each run of Claude was too slow for one fixed step. Here there are three
     days, the steps are open, and the assistant's chat must stay short, so a handoff is the
     right way.
   grading_source_refs:

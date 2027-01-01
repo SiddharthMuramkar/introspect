@@ -53,7 +53,7 @@ server_only:
       the whole job also needs the tools for it, and a second agent can have its own.
     opt_y3k7f2js: >
       This can work, but then 300 pages and the standard lease stay in the chat that the staff use all
-      day. They fill the context window, and the answers to other questions can get worse.
+      day. They take up a lot of the context window, and the answers to other questions can get worse.
   explanation_summary: >
     One result is a tool call. Many steps with judgment are a whole job, and a second agent can do it
     in a chat of its own, with its own tools. You can combine the two.

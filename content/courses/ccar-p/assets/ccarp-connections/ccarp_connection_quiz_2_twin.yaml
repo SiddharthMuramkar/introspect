@@ -13,7 +13,7 @@ source_refs:
     ref_value: "mcp/spec-basic"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "mcp/spec-server-tools"
+    ref_value: "platform/bash-tool"
     scope_constraint: standard
 tutor_notes: >-
   The deciding fact is changed: here it's a command line and not an MCP server. A shell session
@@ -26,13 +26,13 @@ prompt_markdown: >-
   agent's app opens a new shell for each command. Which change solves this?
 options:
   - option_id: opt_v5p8k2xg
-    label: "Save the maps in a shared database, so that each new shell can find them"
+    label: "The maps move to a database that every shell can read"
   - option_id: opt_n4h7w3cb
-    label: "Run all commands for a map in one shell that stays open until it's printed"
+    label: "All commands for one map run in the same open shell"
   - option_id: opt_d9s6r2mt
-    label: "Wait a few seconds after the first command of each map, until the variable is saved"
+    label: "The agent sets the variable again, in a command of its own before the third one"
   - option_id: opt_g2y5j8zq
-    label: "Run the first command twice, before the other commands"
+    label: "Each map gets a variable with a name of its own"
 server_only:
   correct_option_ids:
     - opt_n4h7w3cb
@@ -44,19 +44,16 @@ server_only:
       A shell keeps its folder and its variables while it's open. With one shell for the
       whole map, the third command finds what the first one set.
     opt_d9s6r2mt: >-
-      A variable isn't saved anywhere. It belongs to its shell and ends with it, however
-      long you wait.
-    opt_g2y5j8zq: >-
-      Each run gets a shell of its own, and that shell closes again. The third command
+      This command gets a shell of its own, too, and that shell closes again. The third command
       starts in a new one, without the variable.
+    opt_g2y5j8zq: >-
+      That would help if two maps got mixed up. But here the variable is gone when the third
+      command starts, whatever its name is.
   explanation_summary: >-
     An open connection keeps nothing for you in MCP, but an open shell does keep its folder
     and variables. So here the fix is one session for all commands. When that session ends,
     they are gone.
   grading_source_refs:
     - ref_type: doc_slug
-      ref_value: "mcp/spec-basic"
-      scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "mcp/spec-server-tools"
+      ref_value: "platform/bash-tool"
       scope_constraint: standard

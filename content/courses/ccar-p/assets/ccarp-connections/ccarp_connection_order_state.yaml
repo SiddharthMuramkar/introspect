@@ -12,12 +12,17 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "mcp/spec-server-tools"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/bash-tool"
+    scope_constraint: standard
 tutor_notes: >
   In each decision, ask what the third call brings along and who can look it up. Decision 1: neither
   the memory of one copy nor the open connection is a safe place. A shared database is, and the ID
-  tells the server which order is meant. Decision 2: an ID is a name, not a permission, so the server
-  checks the caller's rights on every call. Decision 3: folder and variables belong to one shell
-  session and end with it, a file stays on the disk. The spec also says to tell Claude in the tool's
+  tells the server which order is meant. Decision 2: each agent signs in here, so the ID is a name, not a
+  permission, and the server checks the caller's rights on every call. Decision 3: folder and variables
+  belong to one shell session and end with it, a file stays on the disk. In this story, all commands run
+  in one open terminal. Claude Code starts a new shell for each command, so there a variable is gone
+  at the next command already. The spec also says to tell Claude in the tool's
   description how long an order is kept, and to answer an expired ID with a clear tool error. Let the
   learner choose before you explain any of this.
 stages:
@@ -76,7 +81,7 @@ stages:
         risk_level: high
         next_stage_id: stage_after_weekend
       - choice_id: id_alone
-        label: "The ID. Whoever knows it can go on with the order"
+        label: "The ID `ord_7f3k`, so that it can name the right order"
         consequence_markdown: >
           **Third call: order found, but refused.** The server sees that this agent has no rights to sales
           orders. It's right to check that on each call, because an ID isn't a secret: it also stands in
@@ -85,7 +90,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_after_weekend
       - choice_id: id_and_rights
-        label: "The ID, and on the server the right to change this order"
+        label: "The ID `ord_7f3k`, and on the server the right to change this order"
         consequence_markdown: >
           **Third call: order found.** The server looks up `ord_7f3k`, checks the rights of the delivery
           agent, and sets the day to Friday. It didn't need the old chat or the old connection for that.
@@ -97,11 +102,12 @@ stages:
     beat_id: beat_3_where_state_lives
     title: "Decision 3: The command line after the weekend"
     prompt_markdown: >
-      A second shop of the same company has no MCP server. Its agent works on a laptop with a CLI program, `tiles`.
-      On Friday it goes to the folder `orders/april`, puts the order ID in the variable `ORDER_ID`, and
-      makes the first two calls. In the evening, somebody closes the terminal. On Monday, the agent
-      starts with a new one. What has to happen on Friday, so that the third call finds the order?
-    context_note: "On Monday, the third call is `tiles set-day $ORDER_ID friday`."
+      At this shop, the agent orders with a CLI program, `tiles`, and all its commands run in one open
+      terminal. On Friday it goes to the folder `orders/april`, puts the order ID in the variable
+      `ORDER_ID`, and makes the first two calls. In the evening, somebody closes the terminal. On Monday,
+      the agent starts with a new one, and the third call is `tiles set-day $ORDER_ID friday`. What has to
+      happen on Friday, so that this call finds the order?
+    context_note: "A second shop of the same company. It has no MCP server, and its agent works on a laptop."
     choices:
       - choice_id: keep_variable
         label: "Nothing more. The ID is already in `ORDER_ID`"
@@ -114,16 +120,17 @@ stages:
       - choice_id: note_folder
         label: "The agent writes down which folder it used, so that it can go back there"
         consequence_markdown: >
-          **Third call: order not found.** The agent is back in `orders/april`, but the folder was only
-          half of it. The variable with the ID is still gone.
-        tradeoff_note: "A new session starts without the folder and without the variables of the old one."
-        risk_level: medium
+          **Third call: order not found.** The agent goes back to `orders/april`, but `ORDER_ID` is empty.
+          The new session has lost the folder and the variable, and the note brings back only one of them.
+        tradeoff_note: "It's a useful note, but it's only half of what the old session knew."
+        risk_level: high
         next_stage_id: null
       - choice_id: write_file
-        label: "The agent writes the ID to a file, and the task for Monday says where this file is"
+        label: "The agent writes the ID to a file in `orders/april`, and the task for Monday says where this file is"
         consequence_markdown: >
-          **Third call: order found.** Folder and variable are gone, but the file is still on the disk. The
-          agent reads the ID from it, sets `ORDER_ID` again and makes the call.
+          **Third call: order found.** The new session starts in another folder and without the variable, but
+          the file is still on the disk. The agent goes to `orders/april`, reads the ID from the file, sets
+          `ORDER_ID` again and makes the call.
         tradeoff_note: "Now the memory of this order is one file on one laptop."
         risk_level: low
         next_stage_id: null

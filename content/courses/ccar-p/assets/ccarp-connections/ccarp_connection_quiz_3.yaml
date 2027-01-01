@@ -19,19 +19,19 @@ tutor_notes: >-
   Ask also what there is to decide in this check. Don't name the answer first.
 prompt_markdown: >-
   At a swimming pool, visitors hold their ticket in front of a gate. For each visitor, the same
-  thing happens: the ticket system says yes or no, and the gate opens or stays closed. The gate
-  has to answer within one second. One run of Claude takes about 1.5 seconds. The company behind
-  the pool has 2,000 employees and uses Claude in many places. How should the gate ask the
-  ticket system?
+  thing happens: the ticket system says yes or no, and the gate opens or stays closed. Tickets
+  are on sale all day, also on the phone. The gate has to answer within one second. One run of
+  Claude takes about 1.5 seconds. The company behind the pool has 2,000 employees and uses
+  Claude in many places. How should the gate check a ticket?
 options:
   - option_id: opt_s8b3f6kw
-    label: "Claude gets one small tool that can check a ticket and do nothing else"
+    label: "Claude checks it with one small tool that can do nothing else"
   - option_id: opt_p2m9v4td
-    label: "Claude asks a remote MCP server, which all parts of the company can share"
+    label: "Claude checks it through a remote MCP server that the whole company shares"
   - option_id: opt_y7g5x3nc
-    label: "The gate's own code asks the ticket system, and it opens the gate when the answer is yes"
+    label: "Code in the gate asks the ticket system about it and opens on a yes"
   - option_id: opt_h4r8q2jz
-    label: "A second agent checks the tickets, in a chat of its own, so that no other job slows it down"
+    label: "Code in the gate compares it with a list from the same morning"
 server_only:
   correct_option_ids:
     - opt_y7g5x3nc
@@ -46,8 +46,8 @@ server_only:
       The check is the same for each visitor, so there's nothing for Claude to decide.
       Without a run of Claude, the answer comes in time.
     opt_h4r8q2jz: >-
-      The second agent is a model too, and it has to run for each ticket. Its own chat
-      doesn't make it faster than one second.
+      It's fast enough, but a ticket that somebody bought an hour ago isn't on the list. The gate
+      stays closed for a visitor who has paid.
   explanation_summary: >-
     The hard limit is one second, and one run of Claude takes longer. A step that is always
     the same belongs in code. The number of employees decides nothing here.

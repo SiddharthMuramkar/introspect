@@ -20,20 +20,20 @@ tutor_notes: >-
   the connection. Ask what the museum gets for the extra work of each way. Don't name the answer
   first.
 prompt_markdown: >-
-  A small museum has an exhibition for three months. Its agent runs in a cloud app without a
-  shell, and it has to ask the ticket system for free seats. No other app will ever need this
-  connection, and the museum switches the agent off after the exhibition. It wants as few parts
-  to build and run as possible, and the agent should not be able to read the key of the ticket
-  system. Which connection fits?
+  A small museum has an exhibition for three months. Its agent runs in a cloud app, where it has
+  no shell and can't open files. It has to ask the ticket system for free seats. No other app
+  will ever need this connection, and the museum switches the agent off after the exhibition. It
+  wants as few parts to build and run as possible, and the agent should not be able to read the
+  key of the ticket system. Which connection fits?
 options:
   - option_id: opt_m8d3x6rk
-    label: "A remote MCP server for the ticket system, which holds the key and can serve more apps later"
+    label: "A remote MCP server for the ticket system, which holds the key on its own side"
   - option_id: opt_z2j7b4vn
-    label: "The ticket system's command line program, started by the agent"
+    label: "The ticket system's command line program, with a gateway that adds the key"
   - option_id: opt_f6k9s3ht
-    label: "The key in the agent's instructions, so that it can build each request by itself"
+    label: "A second agent for ticket questions, which holds the key"
   - option_id: opt_r4w8g5pq
-    label: "A tool in the app's own code, which holds the key and gives Claude the free seats"
+    label: "A direct API call by the app, which holds the key and returns the free seats"
 server_only:
   correct_option_ids:
     - opt_r4w8g5pq
@@ -43,13 +43,14 @@ server_only:
       months. The more apps use a server, the more it pays off, and here there will be no
       second one.
     opt_z2j7b4vn: >-
-      A command line program needs a shell, and this cloud app has none. It can't start.
+      The gateway would hide the key, but the program can't start. It needs a shell, and this
+      cloud app has none.
     opt_f6k9s3ht: >-
-      Then the agent reads the key with every request, and it can end up in an answer or in
-      a log.
+      Then an agent holds the key, and the museum doesn't want that. A second agent is also one
+      more part to build and run.
     opt_r4w8g5pq: >-
-      One agent and one system: a direct API call is enough. The key stays in the app's
-      code, the agent never sees it, and there's no extra server to run.
+      One agent and one system: a direct API call is enough. The app holds the
+      key, none of the agent's tools can reach it, and there's no extra server to run.
   explanation_summary: >-
     For one agent and one system, with no second app to come, a direct API call is the least
     work. In the quiz, the partner shops were the reason for the server. Here this reason is

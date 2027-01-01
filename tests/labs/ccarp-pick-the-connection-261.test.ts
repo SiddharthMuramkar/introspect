@@ -126,7 +126,7 @@ describe('ccarp_connection_way_in_lab', () => {
       if (values.callers !== 'one' || values.gateway !== 'true') continue;
       if (values.connection === 'direct') expect(run.why).toContain('a good choice');
       if (values.connection === 'cli' && values.runtime === 'laptop') {
-        expect(run.why).toContain('quick and safe');
+        expect(run.why).toContain('quick, and the key is out of reach');
       }
     }
   });
@@ -160,7 +160,12 @@ describe('the two walkthroughs', () => {
       for (const choice of stage.choices) {
         const match = shown(choice.consequence_markdown);
         expect(match, choice.choice_id).not.toBeNull();
-        if (match![4] !== 'seconds') continue;
+        if (match![4] !== 'seconds') {
+          // Job 3: one round trip reads ten pages and takes 6 seconds.
+          const trips = Number(match![1]);
+          if (trips > 0) expect(Number(match![2]), choice.choice_id).toBeCloseTo((trips * 6) / 60, 5);
+          continue;
+        }
         // Jobs 1 and 2: one round trip is two runs of 1.5 seconds, a server adds a stop of 0.2.
         const trips = Number(match![1]);
         const viaServer = /_server$/.test(choice.choice_id);

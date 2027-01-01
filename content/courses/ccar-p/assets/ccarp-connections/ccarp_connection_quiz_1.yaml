@@ -37,12 +37,11 @@ server_only:
     - opt_q7n2d9xb
   per_option_rationales:
     opt_h3v8k5mw: >-
-      This works for the company's own agent, and the key is safe. But the code is in one
-      app. Each partner shop would have to write the call again, and it would need the key
-      too.
+      This works for the company's own agent. But the code is in one app. Each partner shop
+      would have to write the call again, and it would need the key too.
     opt_q7n2d9xb: >-
       The cloud app reaches it without a shell, and so does each partner's assistant that
-      speaks MCP. The company builds it once, and the calendar's key never leaves the
+      can use MCP. The company builds it once, and the calendar's key never leaves the
       server.
     opt_c5r4t8jz: >-
       The program needs a shell, and the cloud app has none. Most assistants of the partner
@@ -52,8 +51,8 @@ server_only:
       key, which is what the company doesn't want.
   explanation_summary: >-
     Where the agent runs rules out the command line program. Who else needs the calendar rules
-    out code inside one app. A remote MCP server is built once, and any app that speaks MCP
-    can use it.
+    out code inside one app. A remote MCP server is built once, and any app that can use MCP
+    can connect to it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/building-agents-that-reach-production-systems-with-mcp"

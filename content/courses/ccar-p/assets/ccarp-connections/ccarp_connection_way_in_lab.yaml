@@ -19,12 +19,15 @@ tutor_notes: >
   and what the next app costs. Let the learner find that each setting answers only some of them. The
   first two controls are facts about the shop, the connection and the gateway are decisions. An MCP
   server wins only because a second app is planned. For one agent and one system, a direct call is
-  less work, and on a laptop a CLI program is quick. The phone app has no shell and can speak MCP.
+  less work, and on a laptop a CLI program is quick. The phone app has no shell and can use MCP.
   "It can" in the key line means that the key is within reach: a shell prints environment variables,
-  and a tool that opens files can read a key file. Don't name the winning settings before a run.
+  and this agent can open files where it runs. An agent that can't open files wouldn't see a key that
+  the app holds for a direct call. A REST API of your own would also leave one place to repair, but each
+  app would still need its own tool for Claude in front of it. An MCP server brings its tools along,
+  for every app that can use MCP. Don't name the winning settings before a run.
 lab:
   form: guess_and_run
-  goal: "A bike shop's agent needs the numbers in the stock system. Find settings where all three lines go right."
+  goal: "A bike shop's agent can open files where it runs, and it needs the numbers in the stock system. Find settings where all three lines go right."
   controls:
     - type: options
       id: runtime
@@ -104,15 +107,15 @@ lab:
           text: "It can. The key is in an environment variable, and the command `env` prints it."
         - when: { gateway: false, connection: direct, runtime: cloud }
           right: false
-          text: "It can, even without a shell. The key is stored in the same app, and a tool that opens files is enough."
+          text: "It can, even without a shell. The key is in a file of the same app, and this agent can open files there."
         - when: { gateway: false, connection: cli }
           right: false
-          text: "It can. CLI programs usually keep their key in a file, and a tool that opens files is enough."
+          text: "It can. CLI programs usually keep their key in a file, and this agent can open files."
         - when: { gateway: false, connection: mcp }
           right: false
-          text: "It can. The key of the stock system is on the server now. But the server wants a key too, and the agent has that one."
+          text: "It can. The key of the stock system is on the server now. But the server wants a key too, and that one is in a file beside the agent."
     - id: next_app
-      title: "Next month: a phone app needs the stock too, with little new work"
+      title: "Next month: a phone app's chat needs the stock too, with little new work"
       outcomes:
         - when: { connection: direct, callers: one }
           right: false
@@ -125,7 +128,7 @@ lab:
           text: "The program is no help, because a phone app has no shell. You build a new connection."
         - when: { connection: mcp }
           right: true
-          text: "The phone app speaks MCP and connects to the same server. You write no new call."
+          text: "The phone app can use MCP, so its chat connects to the same server. You write no new call."
   results:
     - when: { connection: cli, runtime: cloud, gateway: false }
       line: "None of the three goes right."
@@ -138,7 +141,7 @@ lab:
       why: "On one laptop, a ready CLI program is the quickest way in. But its key file is beside the agent, and a phone app can't run it."
     - when: { connection: cli, runtime: laptop, callers: one, gateway: true }
       line: "Two of the three go right."
-      why: "For one agent on one laptop, this is quick and safe. But it works only where there's a shell, and a phone app has none."
+      why: "For one agent on one laptop, this is quick, and the key is out of reach. But it works only where there's a shell, and a phone app has none."
     - when: { connection: cli, runtime: laptop, callers: many, gateway: false }
       line: "None of the three goes right."
       why: "A CLI program helps only where there's a shell. The chat app and the phone app have none, and the key file is beside the agents."
@@ -162,5 +165,5 @@ lab:
       why: "An MCP server makes the stock easy to reach from any app. Where the agent's own key is stored is still your decision."
     - when: { connection: mcp, gateway: true }
       line: "All three go right."
-      why: "One server works for every app that speaks MCP, and the gateway keeps the key away from the agent."
+      why: "One server works for every app that can use MCP, and the gateway keeps the key away from the agent."
       note: "You pay for this at the start, because somebody has to build and run the server. With one agent and no second app, a direct call would be less work."

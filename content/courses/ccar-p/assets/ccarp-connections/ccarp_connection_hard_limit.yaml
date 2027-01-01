@@ -25,8 +25,9 @@ tutor_notes: >
   The times are invented. In Jobs 1 and 2: 1.5 seconds each time Claude runs, 0.2 seconds for a
   call from code, 0.2 seconds more for the extra stop at an MCP server. One round trip means that
   Claude runs twice: it asks for the tool, then it reads the result. Job 1 has nothing to decide, so
-  Claude isn't needed. Job 2 is about the number of apps that share one connection. Job 3 needs
-  judgment and has a far deadline, so 40 round trips are fine. The number of employees decides
+  Claude isn't needed. Job 2 is about the number of apps that share one connection. In Job 3, one round trip
+  reads ten pages and takes 6 seconds. That job needs judgment and has a far deadline, so 40 round trips
+  are fine. Its hard limit is the space in the assistant's chat. The number of employees decides
   nothing in any job, and it points to the wrong answer in Job 1 and Job 2. Don't say that before the
   learner has chosen.
 stages:
@@ -38,8 +39,8 @@ stages:
       and the amount must go into the accounting system. These are always the same two fields.
 
 
-      **Hard limit:** the customer is waiting, so the order page has to be ready in 2 seconds. How does
-      the line get into the accounting system?
+      The customer is waiting, so the order page has to be ready in 2 seconds. How does the line get into
+      the accounting system?
     context_note: "In this example, each run of Claude takes 1.5 seconds and a call from your code 0.2 seconds."
     choices:
       - choice_id: own_code
@@ -65,7 +66,7 @@ stages:
           **1 round trip, 3.4 of 2 seconds.** Too slow. Claude still runs twice, and each call makes one
           more stop on the way. 4,000 employees sound like a reason for a shared server, but only one
           app writes this line.
-        tradeoff_note: "Count the apps that need the connection, not the people in the company."
+        tradeoff_note: "Such a server pays off when many apps need the same connection."
         risk_level: high
         next_stage_id: stage_five_apps
 
@@ -77,8 +78,8 @@ stages:
       live paper stock and prices. Customers ask in their own words, so Claude decides what to look up.
 
 
-      **Hard limit:** the price system changes often, and the one developer has time to repair one
-      connection, not more. An answer may take 10 seconds. How do the five get the prices?
+      An answer may take 10 seconds. The price system changes often, and the one developer has time to
+      repair one connection, not more. How do the five get the prices?
     context_note: "Each run of Claude takes 1.5 seconds again, and a call from your code 0.2 seconds."
     choices:
       - choice_id: five_calls
@@ -102,7 +103,7 @@ stages:
         label: "One remote MCP server that looks up the prices, for all five"
         consequence_markdown: >
           **1 round trip, 3.4 of 10 seconds.** That's 0.2 seconds more than a direct call, and nobody
-          notices it. All five speak MCP, so when the price system changes, the developer repairs the server,
+          notices it. All five can use MCP, so when the price system changes, the developer repairs the server,
           and all five work again.
         tradeoff_note: "The server is one more thing to run. If it's down, all five have no prices."
         risk_level: low
@@ -117,33 +118,33 @@ stages:
       down the steps.
 
 
-      **Hard limit:** the staff use the shop's assistant all day, so the contract must not fill its chat.
-      The owner needs the summary tomorrow at 9. Who reads the contract?
-    context_note: "It's 5 in the afternoon, so there are 16 hours left."
+      It's 5 in the afternoon, and the owner needs the summary tomorrow at 9. The staff use the shop's
+      assistant all day, so the contract must not fill its chat. Who reads the contract?
+    context_note: "In this example, Claude reads ten pages per round trip, and each of these takes 6 seconds."
     choices:
       - choice_id: word_search
         label: "The shop's own code: it searches the contract for 50 words such as \"penalty\""
         consequence_markdown: >
           **0 round trips, 2 seconds of 16 hours.** It's very fast, but nobody needs that here. The code
           finds "penalty" 31 times and can't say which one is dangerous.
-        tradeoff_note: "What was right for Job 1 is wrong here: this job is all about judgment."
+        tradeoff_note: "It costs almost nothing, but somebody still has to read and judge all 31 places."
         risk_level: high
         next_stage_id: null
       - choice_id: own_chat
-        label: "The shop's assistant: it opens the contract with a tool, page by page"
+        label: "The shop's assistant: it opens the contract with a tool, ten pages at a time"
         consequence_markdown: >
           **30 round trips, 3 minutes of 16 hours.** The summary is ready in time. But now 300 pages are
-          in the chat that the staff use. They fill the context window, and answers about paper sizes can
-          get worse.
+          in the chat that the staff use. They take up a lot of the context window, and answers
+          about paper sizes can get worse.
         tradeoff_note: "For a contract of three pages, this would be the simplest way."
         risk_level: medium
         next_stage_id: null
       - choice_id: second_agent
         label: "A second agent: it gets the contract, tools to read it, and the whole job"
         consequence_markdown: >
-          **40 round trips, 6 minutes of 16 hours.** This is the slowest way, and it's still early. The
-          agent follows the contract from page to page in its own chat. Only the summary comes back to
-          the assistant.
-        tradeoff_note: "It costs more tokens. And it's no wall for keys: agents in one session can share the same keys."
+          **40 round trips, 4 minutes of 16 hours.** This is the slowest way, and it's still early. The
+          agent reads the contract and goes back to earlier pages ten times, all in its own chat. Only the
+          summary comes back to the assistant.
+        tradeoff_note: "It costs more tokens. And it doesn't hide a key by itself: two agents that work together can share the same keys."
         risk_level: low
         next_stage_id: null

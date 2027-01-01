@@ -15,23 +15,24 @@ source_refs:
     ref_value: "mcp/spec-server-tools"
     scope_constraint: standard
 tutor_notes: >-
-  Ask where the order is after the first call, and who can look there when the third call
-  arrives. Then let the learner test each answer against a restart in the middle of an order.
-  Don't name the answer first.
+  Ask what the third call brings along, and where the copy that gets it can look up the order.
+  The agent already sends the ID, so the place is what's missing. Then let the learner test each
+  answer against a restart in the middle of an order. Don't name the answer first.
 prompt_markdown: >-
-  An agent at a catering company puts an order together in five calls to an MCP server. In the
-  test, with one copy of the server, each order worked. The live server runs in three copies,
-  and a copy can restart at any time, even in the middle of an order. Now the third call often
-  answers `order not found`. Which change solves this?
+  An agent at a catering company puts an order together in five calls to an MCP server. The
+  first call answers with the ID of the order, and the agent sends this ID with each later call.
+  In the test, with one copy of the server, each order worked. At lunch, the live server runs in
+  three copies, and a copy can restart at any time, even in the middle of an order. Then the
+  third call often answers `order not found`. Which change solves this?
 options:
   - option_id: opt_k7c4n9yd
-    label: "Keep one connection open for all five calls, so that they reach the same copy"
+    label: "The agent's app keeps one connection open for all five calls"
   - option_id: opt_x3t8m5wf
-    label: "Tell Claude to start the order again when the server can't find it"
+    label: "The server gives this agent the right to change orders"
   - option_id: opt_b6q2h7vr
-    label: "Save the order in a shared database, and send its ID with each call"
+    label: "All copies of the server keep their orders in one database"
   - option_id: opt_j9z5d3ps
-    label: "Save the order in a shared database, and find it again by the connection that started it"
+    label: "The agent sends the ID of the order with each later call"
 server_only:
   correct_option_ids:
     - opt_b6q2h7vr
@@ -40,18 +41,18 @@ server_only:
       In MCP, a server must not rely on earlier calls, not even on the same connection. And
       when this copy restarts in the middle of an order, the order is gone.
     opt_x3t8m5wf: >-
-      The new order has the same problem: its next call can arrive at another copy. Claude
-      starts again and again, and half-finished orders pile up.
+      A missing right gives another answer: the server finds the order and refuses the change.
+      Here it doesn't find the order at all.
     opt_b6q2h7vr: >-
-      Each copy can look up the order by its ID, whoever got the first call. The order also
+      Each copy can look up the order by its ID, whichever copy got the first call. The order also
       survives the restart of a copy, because it isn't in that copy's memory.
     opt_j9z5d3ps: >-
-      The database survives a restart, but the connection doesn't. After a restart, the
-      agent comes back with a new connection, and the server doesn't know which order is
-      meant.
+      It already does that. The ID says which order is meant, but a copy that never saw this
+      order has no place to look it up.
   explanation_summary: >-
-    MCP is stateless, so nothing connects the five calls by itself. The state needs a place
-    that all copies can read, and an ID that the client sends each time.
+    MCP is stateless, so nothing connects the five calls by itself. They need an ID that the
+    client sends each time, and a place that all copies can read. Here only the place is
+    missing.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "mcp/spec-basic"

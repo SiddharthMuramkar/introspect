@@ -50,6 +50,9 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "mcp/spec-server-tools"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/bash-tool"
+    scope_constraint: standard
 
 out_of_scope_guardrails: []
 
@@ -90,6 +93,7 @@ teaching_beats:
       - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#the-case-for-starting-with-a-single-agent"
       - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#context-protection"
       - "platform/managed-agents-multiagent-orchestration#how-it-works"
+      - "anthropic-research/advanced-tool-use#example-budget-compliance-check"
     learner:
       title: "One result, or a whole job?"
       explain: |
@@ -97,7 +101,7 @@ teaching_beats:
 
         With a **tool call**, Claude asks for one result, such as the status of an order. The result comes back into the same chat, and Claude goes on.
 
-        With a handoff, Claude gives a whole job to a second agent. This agent works in a chat of its own and decides by itself what to do next. Only its report comes back. The exam guide calls this an **agent-to-agent handoff**.
+        With a handoff, Claude gives a whole job to a second agent, such as a subagent. This agent works in a chat of its own and decides by itself what to do next. Only its report comes back. The exam guide calls this an **agent-to-agent handoff**.
 
         A handoff has a price. In Anthropic's tests, several agents typically used 3 to 10 times more tokens than one agent for the same task.
 
@@ -112,13 +116,14 @@ teaching_beats:
   - beat_id: beat_2_pick_the_way_in
     title: "Direct API call, CLI program or MCP server"
     target_concept: >
-      A direct API call fits one agent and one service, but each new pair of agent and service needs its
-      own integration. A CLI program is quick where a shell and a file system exist, adds no list of
-      tools to the context, and usually keeps its key in a file on disk. One remote MCP server reaches
-      any compatible client, in any environment, and costs a little more work at the start. Where the
-      key is stored is a separate decision: an agent with a shell can print its own environment
-      variables, so a proxy (gateway) outside the agent's environment adds the key to calls that leave,
-      or a tool that the app runs holds it.
+      A direct API call (your own code, or code that the agent writes in a sandbox) fits one agent and one
+      service, but each new pair of agent and service needs its own integration. A CLI program is quick
+      where a shell and a file system exist, adds no list of tools to the context, and usually keeps its
+      key in a file on disk. One remote MCP server reaches any compatible client, in any environment, and
+      costs a little more work at the start. Where the key is stored is a separate decision: none of the agent's tools should be able to reach it. An
+      agent with a shell can print its own environment variables, and one that can open files can read a
+      key file. So a proxy (gateway) outside the agent's environment adds the key to calls that leave, or
+      an app that runs apart from the agent holds it and returns only the result.
     exam_traps:
       - "Choosing a CLI program for a cloud app without a shell"
       - "Writing a separate direct call for each of several apps"
@@ -142,15 +147,13 @@ teaching_beats:
 
         - **Direct API call:** your own code calls the system and gives Claude the result.
         - **CLI** (command line interface): Claude runs a command line program, such as `git` or `gh`, in a shell.
-        - **MCP server:** a separate server offers the system's functions. A *remote* one is reached over the network, and it takes more work at the start.
+        - **MCP server:** a separate server offers the system's functions. A *remote* one is reached over the network and takes more work at the start.
 
-        Each way needs a key, and often the key is stored where the agent runs. That's a risk: an agent with a shell can print its own environment variables.
-
-        A **gateway** is a small server outside the agent. It can add the key to calls that go through it.
+        Each way needs a key. An agent with a shell can print its own environment variables, and one that opens files can read key files. So the key belongs in an app that runs apart from the agent, or in a **gateway**, a small server that adds it to outgoing calls.
       try_it: "Pick a guess and run the opening settings. Then change them until all three lines go right."
       opener: "Look at the opening settings for the bike shop. Which of the three lines would you bet on? Pick a guess and run it."
       starters:
-        - "Can one project use all three ways?"
+        - "Why not one REST API of my own for all apps?"
         - "What do I have to build for a remote MCP server?"
         - "How does a gateway know which key to add?"
 
@@ -160,9 +163,10 @@ teaching_beats:
       In its 2026-07-28 version, MCP is stateless: a server must not rely on earlier requests, not
       even on the same connection. State that spans several calls must be named by an explicit ID that
       the client sends each time. The server keeps the contents under that ID in a place that all its
-      copies can read. The ID is a name, not a permission, so the server checks the caller's rights on
-      every call. An expired or unknown ID should give a tool error that says so, and the tool's
-      description should say how long the state is kept. A command line session keeps its folder and its
+      copies can read. On a server with sign-in, the ID is a name, not a permission, so the server checks
+      the caller's rights on every call. Without sign-in, the ID works like a key and must be hard to
+      guess. An expired or unknown ID should give a tool error that says so, and the tool's
+      description should say how long the state is kept. A shell session keeps its folder and its
       variables only while it is open. A file that it wrote stays on the disk.
     exam_traps:
       - "Keeping the half-finished work in the memory of one server copy"
@@ -177,12 +181,13 @@ teaching_beats:
     pinned_source_refs:
       - "mcp/spec-basic#statelessness"
       - "mcp/spec-server-tools#stateful-tools"
+      - "platform/bash-tool#overview"
     learner:
       title: "Know where the half-finished order lives"
       explain: |
         Some jobs take more than one call. At a tile shop, an agent needs four calls for one order: start it, add the tiles, set the delivery day, confirm. Between two calls, the order is only half finished, and somebody has to remember it.
 
-        MCP itself doesn't. Today it is **stateless**: nothing is remembered between two calls. A server must not think "this is the same caller as before", not even when the connection stayed open. Each call has to bring everything that the server needs to know.
+        MCP itself doesn't. Today it is **stateless**: nothing is remembered between two calls. Each call has to bring everything that the server needs to know.
 
         A command line works differently. It remembers some things for you, but not for long.
 
@@ -200,7 +205,7 @@ teaching_beats:
       When limits pull in different directions, find the one that can't be broken, rule out each way that
       breaks it, and choose from the rest. For a time limit, count the round trips: every tool call that
       Claude chooses is at least one more round trip, with a model run that takes hundreds of
-      milliseconds to seconds, and an MCP server adds a network hop. Steps that are always the same
+      milliseconds to seconds, and a remote MCP server adds a network hop. Steps that are always the same
       belong in your own code. A capability that many apps share belongs in one MCP server. Open-ended
       work that needs judgment goes to a second agent, where many round trips are fine because the
       deadline is far away. The size of the company isn't a limit.
@@ -210,7 +215,8 @@ teaching_beats:
       - "Choosing the fastest way for a job that has until tomorrow and needs judgment"
     check_goal: >
       Learner matches three jobs to three connections by their hard limit and reads the round trips and
-      the time of each choice. Don't point out that company size is irrelevant before they choose.
+      the time of each choice. Don't name the hard limit of a job, or point out that company size is
+      irrelevant, before they choose.
     asset_ids:
       - ccarp_connection_hard_limit
     pinned_source_refs:
@@ -218,15 +224,20 @@ teaching_beats:
       - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#the-case-for-starting-with-a-single-agent"
       - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#context-protection"
       - "platform/managed-agents-multiagent-orchestration#how-it-works"
+      - "anthropic-research/advanced-tool-use#example-budget-compliance-check"
+      - "anthropic-articles/building-agents-that-reach-production-systems-with-mcp#direct-api-calls"
+      - "anthropic-articles/building-agents-that-reach-production-systems-with-mcp#command-line-interface-cli"
+      - "anthropic-articles/building-agents-that-reach-production-systems-with-mcp#model-context-protocol-mcp"
+      - "agent-sdk/secure-deployment#the-proxy-pattern"
     learner:
       title: "Let the hard limit decide"
       explain: |
-        Often, more than one way would work. Then look for the **hard limit**, the one thing that you can't change. The exam guide names latency (how long it takes), security and statefulness (what has to be remembered). The number of apps that share a connection can be one, too. Cross out each way that breaks it, and choose from the rest.
+        Often, more than one way would work. Then look for the **hard limit**, the one thing that you can't change. The exam guide names latency (how long it takes), security and statefulness (what has to be remembered). But it can be something else, too. Cross out each way that breaks it, and choose from the rest.
 
-        For latency, count how often Claude has to run. When Claude asks for a tool, it stops. Your program runs the tool and sends the result, and Claude runs again to read it. This is one **round trip**. Its model run takes from some hundred milliseconds to several seconds.
+        For latency, count how often Claude has to run. When Claude asks for a tool, it stops. Your program runs the tool and sends the result, and Claude runs again to read it. So with one **round trip**, Claude runs twice. Each run takes from hundreds of milliseconds to several seconds.
 
         A case can also contain facts that decide nothing.
-      try_it: "Choose a connection for each of three jobs. After each choice, compare the time with the hard limit."
+      try_it: "Find the hard limit in each of three jobs, and choose a connection. Then check if your choice keeps it."
       opener: "Read Job 1 and look for its hard limit first. Then ask for each way: how often does Claude have to run?"
       starters:
         - "How do I measure the time of one round trip?"
@@ -236,12 +247,13 @@ teaching_beats:
 checked_facts:
   - id: tool_call_or_handoff
     wrong_belief: "A second agent is just a stronger tool, so even one lookup can go to it without extra time or cost."
-    fact: "Every tool call is at least one extra round trip through the model, while a second agent works with its own conversation history, can use tools itself and returns only what the first agent needs, and setups with several agents typically use 3 to 10 times more tokens than one agent for the same task."
+    fact: "Every tool call is at least one extra round trip through the model, which takes hundreds of milliseconds to seconds, while a second agent works with its own conversation history, can use tools itself and returns only what the first agent needs, and setups with several agents typically use 3 to 10 times more tokens than one agent for the same task."
     sources:
       - "platform/how-tool-use-works#when-to-use-tools-and-when-not-to"
       - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#the-case-for-starting-with-a-single-agent"
       - "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them#context-protection"
       - "platform/managed-agents-multiagent-orchestration#how-it-works"
+      - "anthropic-research/advanced-tool-use#example-budget-compliance-check"
     official_url: "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works#when-to-use-tools-and-when-not-to"
     steps:
       - beat_1_result_or_whole_job
@@ -257,12 +269,14 @@ checked_facts:
     official_url: "https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp"
     steps:
       - beat_2_pick_the_way_in
+      - beat_4_hard_limit_decides
   - id: mcp_remembers_nothing
     wrong_belief: "An MCP server remembers an agent's earlier calls as long as the connection stays open, and whoever knows an ID may use it."
-    fact: "MCP is stateless in its 2026-07-28 version: a server must not rely on earlier requests, even on the same connection, so work that spans several calls needs an explicit ID that the client sends each time, and a server with sign-in should check the caller's rights to that ID on every call."
+    fact: "MCP is stateless in its 2026-07-28 version: a server must not rely on earlier requests, even on the same connection, so work that spans several calls needs an explicit ID that the client sends each time, and a server with sign-in should check the caller's rights to that ID on every call; a shell session that the app keeps open does keep its folder and its variables, until it ends."
     sources:
       - "mcp/spec-basic#statelessness"
       - "mcp/spec-server-tools#stateful-tools"
+      - "platform/bash-tool#overview"
     official_url: "https://modelcontextprotocol.io/specification/2026-07-28/basic#statelessness"
     steps:
       - beat_3_where_state_lives
