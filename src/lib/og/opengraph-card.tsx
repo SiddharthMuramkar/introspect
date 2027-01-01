@@ -10,9 +10,25 @@ export const OPENGRAPH_IMAGE_ALT = `${PRODUCT_NAME} · ${PRODUCT_TAGLINE}`;
 export const OPENGRAPH_IMAGE_CONTENT_TYPE = 'image/png' as const;
 
 const CARD_BORDER = 'rgba(255, 255, 255, 0.10)';
-const SCOPE_LINE = '5 exam domains · 38 lessons · 4 mock exams';
 
-export function renderOpenGraphImage(): ImageResponse {
+export interface OpenGraphCard {
+  readonly headline: string;
+  readonly line: string;
+}
+
+/** The card while one Course is live. */
+export const SINGLE_COURSE_CARD: OpenGraphCard = {
+  headline: PRODUCT_TAGLINE,
+  line: '5 exam domains · 38 lessons · 4 mock exams',
+};
+
+/** The card once two or more Courses are live, so it names no exam and no counts. */
+export const MULTI_EXAM_CARD: OpenGraphCard = {
+  headline: 'Practice for your Claude certification exam',
+  line: 'Lessons with a live Tutor, Topic Tests, and timed Mock Exams',
+};
+
+export function renderOpenGraphImage(card: OpenGraphCard = SINGLE_COURSE_CARD): ImageResponse {
   return new ImageResponse(
     (
       <div
@@ -109,7 +125,7 @@ export function renderOpenGraphImage(): ImageResponse {
                 lineHeight: 1.18,
               }}
             >
-              {PRODUCT_TAGLINE}
+              {card.headline}
             </div>
             <div
               style={{
@@ -120,7 +136,7 @@ export function renderOpenGraphImage(): ImageResponse {
                 lineHeight: 1.4,
               }}
             >
-              {SCOPE_LINE}
+              {card.line}
             </div>
           </div>
         </div>

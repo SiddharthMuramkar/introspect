@@ -1,47 +1,35 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { loadVisitorLiveExamsSafe } from '@/lib/course/page-metadata';
-import { renderOpenGraphImage } from '@/lib/og/opengraph-card';
+import {
+  MULTI_EXAM_CARD,
+  renderOpenGraphImage,
+  SINGLE_COURSE_CARD,
+  type OpenGraphCard,
+} from '@/lib/og/opengraph-card';
 
 export const dynamic = 'force-dynamic';
 
-const MULTI_EXAM_PNG_PATH = path.join(
-  process.cwd(),
-  'src/lib/og/assets/opengraph-multi-exam.png'
-);
+const renderedCards = new Map<OpenGraphCard, Promise<Buffer>>();
 
-let cachedSingleCoursePng: Promise<Buffer> | null = null;
-let cachedMultiExamPng: Promise<Buffer> | null = null;
-
-function readSingleCoursePng(): Promise<Buffer> {
-  if (!cachedSingleCoursePng) {
-    cachedSingleCoursePng = Promise.resolve()
-      .then(() => renderOpenGraphImage())
+function readCardPng(card: OpenGraphCard): Promise<Buffer> {
+  let png = renderedCards.get(card);
+  if (!png) {
+    png = Promise.resolve()
+      .then(() => renderOpenGraphImage(card))
       .then((res) => res.arrayBuffer())
       .then((buf) => Buffer.from(buf))
       .catch((err) => {
-        cachedSingleCoursePng = null;
+        renderedCards.delete(card);
         throw err;
       });
+    renderedCards.set(card, png);
   }
-  return cachedSingleCoursePng;
-}
-
-function readMultiExamPng(): Promise<Buffer> {
-  if (!cachedMultiExamPng) {
-    cachedMultiExamPng = readFile(MULTI_EXAM_PNG_PATH).catch((err) => {
-      cachedMultiExamPng = null;
-      throw err;
-    });
-  }
-  return cachedMultiExamPng;
+  return png;
 }
 
 export async function GET(): Promise<NextResponse> {
   const liveExams = await loadVisitorLiveExamsSafe();
-  const bytes =
-    liveExams.length >= 2 ? await readMultiExamPng() : await readSingleCoursePng();
+  const bytes = await readCardPng(liveExams.length >= 2 ? MULTI_EXAM_CARD : SINGLE_COURSE_CARD);
 
   return new NextResponse(new Uint8Array(bytes), {
     status: 200,
