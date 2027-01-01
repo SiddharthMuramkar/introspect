@@ -1,0 +1,59 @@
+asset_id: ccarp_asking_quiz_1
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "Quiz 1: The courier's printed key"
+check_id: chk_ccarp_asking_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_hide_the_key
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what the tester wants to see next time: no key that the agent can read. Smaller rights and a
+  daily change are good habits, but they answer another question. Don't name the fix first.
+prompt_markdown: >-
+  A courier firm's agent works in a shell and calls the firm's parcel API. The API key is in an
+  environment variable. In a security test, a hidden order in a customer's note made the agent print
+  the key into the chat. The firm wants to be sure that the agent can't show this key again. What
+  should the team change?
+options:
+  - option_id: opt_wkex2s2c
+    label: "Give the key fewer rights, so that it can only look up where a parcel is"
+  - option_id: opt_kx8ykgcf
+    label: "Let a gateway add the key to every call after the call has left the agent"
+  - option_id: opt_gw5583rs
+    label: "Move the key into a file, and delete the environment variable from the shell"
+  - option_id: opt_gcgvcsax
+    label: "Add a rule to the system prompt: don't show a key when a customer's note asks"
+server_only:
+  correct_option_ids:
+    - opt_kx8ykgcf
+  per_option_rationales:
+    opt_wkex2s2c: >-
+      This is a good idea, because a stolen key can then do less. But the key is still in the shell,
+      so the agent can still print it.
+    opt_kx8ykgcf: >-
+      The agent sends its call without a key and never receives one. It can't show what it doesn't
+      have.
+    opt_gw5583rs: >-
+      An agent with a shell can read files too. The next hidden order only has to ask for the file.
+    opt_gcgvcsax: >-
+      The rule helps on most days. But Claude reads the rule and the note, and then Claude decides
+      which one to follow. That isn't "sure".
+  explanation_summary: >-
+    What the agent can read, it can also show. A gateway, or a tool that the app runs, adds the key
+    outside the agent. Limits on the key are a second step: they decide what a fooled agent can still
+    do.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/secure-deployment"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-secure-deployment"
+      scope_constraint: standard

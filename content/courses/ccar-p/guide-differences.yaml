@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -46,20 +46,20 @@ differences: []
   #pick-the-connection#   doc_slug: mcp/spec-basic
   #pick-the-connection#   checked_date: "2027-01-01"
 
-  #check-who-is-asking# - id: ccarp-diff-sign-in-without-a-key
-  #check-who-is-asking#   domain_id: ccarp-d3
-  #check-who-is-asking#   exam_objective: ccarp-authentication-and-authorization-posture
-  #check-who-is-asking#   situation: "Signing your server in to Claude"
-  #check-who-is-asking#   exam_guide_says: "Find exposed credentials and name a fix for each."
-  #check-who-is-asking#   today_says: "Workload Identity Federation stores no key. But a leftover ANTHROPIC_API_KEY silently wins."
-  #check-who-is-asking#   lesson_id: ccarp-check-who-is-asking
-  #check-who-is-asking#   lesson_title: "Let nobody get more through the agent"
-  #check-who-is-asking#   beat_id: beat_2_hide_the_key
-  #check-who-is-asking#   step_number: 2
-  #check-who-is-asking#   doc_title: "Workload Identity Federation"
-  #check-who-is-asking#   doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation
-  #check-who-is-asking#   doc_slug: platform/workload-identity-federation
-  #check-who-is-asking#   checked_date: "2027-01-01"
+  - id: ccarp-diff-sign-in-without-a-key
+    domain_id: ccarp-d3
+    exam_objective: ccarp-authentication-and-authorization-posture
+    situation: "Signing your server in to Claude"
+    exam_guide_says: "Find exposed credentials and name a fix for each."
+    today_says: "Workload Identity Federation stores no key. But a leftover ANTHROPIC_API_KEY silently wins."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_2_hide_the_key
+    step_number: 2
+    doc_title: "Workload Identity Federation"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/workload-identity-federation
+    doc_slug: platform/workload-identity-federation
+    checked_date: "2027-01-01"
   # END Topic 5: ccarp-connections
 
   # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)

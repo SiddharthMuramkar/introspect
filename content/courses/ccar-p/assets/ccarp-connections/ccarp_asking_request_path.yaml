@@ -1,0 +1,76 @@
+asset_id: ccarp_asking_request_path
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "How did a cashier read the managers' prices?"
+check_id: chk_ccarp_asking_request_path
+check_kind: single_choice
+covers_beat_id: beat_1_follow_one_request
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Have the learner say at each point what is proven, and about whom. The app's key proves the store,
+  not the cashier. The tool and the database work correctly with what they get. Point 3 is the only
+  one that proves nothing: Claude passes on what somebody types. Many learners pick the tool, because
+  the wrong rights show up there. Ask them where its number came from. Don't name the point before
+  they answer.
+prompt_markdown: >-
+  A furniture store's staff ask an assistant about sofas and prices. Only managers may see what the
+  store itself pays. One evening a cashier signs in as herself, and a minute later she reads those
+  prices. Nobody stole a password. Her question went through the five points below, and each of them
+  looks careful. At which point is nothing proven and nothing checked?
+code_language: text
+code_snippet: |
+  1  Sign-in page   checks her password and a code from her phone
+  2  App            calls Claude with the store's API key
+  3  Claude         was told to ask for the staff number, and passes it on
+  4  Tool           looks up what this staff number may see
+  5  Database       lets in only the tool's account, which can only read
+options:
+  - option_id: opt_tamyfehs
+    label: "The sign-in page, with the password and the phone"
+  - option_id: opt_akc8aw54
+    label: "The app, with the store's API key"
+  - option_id: opt_g7s7tmf2
+    label: "Claude, with the question for the staff number"
+  - option_id: opt_gdr588c5
+    label: "The tool, with its list of rights for each number"
+  - option_id: opt_fa9b4qwt
+    label: "The database, with one account that can't write"
+server_only:
+  correct_option_ids:
+    - opt_g7s7tmf2
+  per_option_rationales:
+    opt_tamyfehs: >
+      This proof is real: the password and the phone are hers. The page lets cashiers in on purpose,
+      and what she may see is a later question. The docs put this check in front of the agent, so
+      that Claude never has to judge who somebody is.
+    opt_akc8aw54: >
+      The key proves something, but not about her: it shows that the store is calling Claude. An API
+      key never says which person is asking.
+    opt_g7s7tmf2: >
+      She typed a manager's number, and Claude passed it on. Everyone can type a number, and Claude
+      has no way to check it. It's a claim, not a proof.
+    opt_gdr588c5: >
+      The tool has a real check in code, and its answer was right: this number may see the prices.
+      But it checked a manager, not her, because of the number that it got.
+    opt_fa9b4qwt: >
+      The account proves that the tool is calling. The database can't know that a cashier is behind
+      it. Its limit still helps: even with a wrong number, nobody can change a price here.
+  explanation_summary: >
+    Four points prove something, each about its own caller. In the middle, a typed number took the
+    place of a proof, and every check behind it worked with the wrong person. So ask at each point:
+    what is proven here, and about whom?
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/security-best-practices"
+      scope_constraint: standard

@@ -1,0 +1,60 @@
+asset_id: ccarp_asking_quiz_3_twin
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "Twin 3: The gardener and the water"
+check_id: chk_ccarp_asking_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_token_for_your_server
+twin_of_asset_id: ccarp_asking_quiz_3
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is turned around: in the usher question the address was wrong and the scope was
+  right, and here it's the other way round. Ask the learner to compare the scope with what the call
+  wants to do. Don't name the answer first.
+prompt_markdown: >-
+  A botanical garden has an MCP server for its watering plan. A call wants to change the plan for
+  tonight. The access token was signed by the garden's sign-in service and hasn't expired. `sub` is a
+  gardener, `aud` is the address of this server, and `scope` is `plan:read`. What should the server do?
+options:
+  - option_id: opt_kes64f2v
+    label: "Answer with a 401, because for this change the gardener has to sign in once more"
+  - option_id: opt_xhp4ff7s
+    label: "Answer with a 403, because this token's rights don't reach as far as a change"
+  - option_id: opt_dsybx4vf
+    label: "Change the plan, because the token was made for this server and the gardener is known"
+  - option_id: opt_q82dtvff
+    label: "Change the plan with the server's own key, which may read and write"
+server_only:
+  correct_option_ids:
+    - opt_xhp4ff7s
+  per_option_rationales:
+    opt_kes64f2v: >-
+      The token is valid: it's real, not expired and made for this server. With a 401, the app would
+      get a new token with the same rights, and nothing would be better.
+    opt_xhp4ff7s: >-
+      The server knows who is calling, and the token is for this server. But `plan:read` doesn't allow
+      a change, and a 403 says exactly that.
+    opt_dsybx4vf: >-
+      Who he is and what he may do are two questions. The right `aud` and a known name don't give him
+      the right to change the plan.
+    opt_q82dtvff: >-
+      Then the gardener gets through the server what he couldn't get alone. A key with more rights
+      isn't an answer to a missing right.
+  explanation_summary: >-
+    A 401 says that the token isn't valid here. A 403 says that the token is good and the rights are too
+    few. Then the server stops, and doesn't look for a stronger key.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-authorization"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/security-best-practices"
+      scope_constraint: standard

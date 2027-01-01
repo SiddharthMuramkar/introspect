@@ -1,0 +1,284 @@
+lesson_id: ccarp-check-who-is-asking
+topic_id: ccarp-connections
+title: "Let nobody get more through the agent"
+learner_title: "Let nobody get more through the agent"
+slug: ccarp-check-who-is-asking
+display_order: 4
+is_lab: false
+learning_goal: >
+  Follow a request from the user to the database and find the point that proves nothing, keep a key
+  where the agent can't read it and limit what it opens, tie each record to the person who signed
+  in, and accept only access tokens that were made for your server.
+summary: >
+  Nobody should get more through the agent than he could get without it. Covers who proves what at
+  each point, a key in a tool or a gateway, the user ID from the sign-in, and the three parts of an
+  access token with 401 and 403.
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-p-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/authentication"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-vaults"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-multiagent-orchestration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workload-identity-federation"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_asking_request_path
+  - ccarp_asking_hide_key_lab
+  - ccarp_asking_person_lab
+  - ccarp_asking_own_token
+
+quiz_asset_ids:
+  - ccarp_asking_quiz_1
+  - ccarp_asking_quiz_2
+  - ccarp_asking_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_follow_one_request
+    title: "Who is calling, and what may he do, at each of five points"
+    target_concept: >
+      A request goes from the user to the app, to Claude, to a tool and to a database. At each point
+      ask who is calling and what proves it (authentication), then what he may do and which code
+      checks that (authorization). A sign-in page, an API key and a database account are proofs, each
+      for its own caller. A number that somebody types in the chat is a claim, and Claude can't check
+      it. The docs put the check of the sign-in in front of the agent, so that the agent gets
+      requests from people who are already known. Every check behind a claim works with that claim.
+    exam_traps:
+      - "Taking a line in the prompt such as \"ask for the staff number\" for a check"
+      - "Blaming the point where the wrong rights were used, not the point where the wrong person came in"
+      - "Thinking that an API key says which person is asking"
+    check_goal: >
+      Learner follows one cashier's request through five points and finds the one that proves
+      nothing. Don't point to a number in the list before they answer.
+    asset_ids:
+      - ccarp_asking_request_path
+    pinned_source_refs:
+      - "agent-sdk/hosting#auth-and-secrets"
+      - "mcp/security-best-practices#mitigation-3"
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+    learner:
+      title: "Follow one request from hand to hand"
+      explain: |
+        A question to your assistant goes from hand to hand: from the user to your app, then to Claude, to a tool, and to a database. A mistake at one point travels on to the next.
+
+        So follow one request, and ask two questions at each point:
+
+        - **Who is calling, and what proves it?** The exam says *authentication*. A password is one kind of proof.
+        - **What may this caller do, and which code checks that?** The exam says *authorization*.
+
+        You need both answers. A cashier can prove who she is and still have no right to open the manager's files. And a list of rights doesn't help if you don't know who is asking.
+      try_it: "Follow the cashier's request through the five points below. Ask both questions at each one. Then pick an answer and click **Check answer**."
+      opener: "Go through the five points one by one. What does each of them know for sure about the cashier?"
+      starters:
+        - "Can one check answer both questions?"
+        - "How does a program prove who it is?"
+        - "Does the database have to know the user?"
+
+  - beat_id: beat_2_hide_the_key
+    title: "Where the key is, what it may do, and where calls may go"
+    target_concept: >
+      Whatever is in the agent's prompt or shell environment, the agent can read and repeat. A tool
+      that the app runs, or a gateway (proxy) that adds the key after the request leaves the agent,
+      keeps the key out of its sight. Hiding doesn't limit: a fooled agent can still use the key for
+      everything that the key allows, and if calls may go anywhere, the key travels with them to a
+      stranger's address. So the key also gets only the rights of this job, and calls go only to the
+      address that the job needs. For Claude's own API, Workload Identity Federation stores no key,
+      but a leftover ANTHROPIC_API_KEY is used first, without a warning.
+    exam_traps:
+      - "Hiding the key and leaving it all rights"
+      - "Letting the gateway add the key to calls to any address"
+      - "A prompt line that tells Claude never to show the key"
+      - "Moving to Workload Identity Federation and leaving ANTHROPIC_API_KEY in the environment"
+    check_goal: >
+      Learner chooses a place, the rights and the allowed addresses for one key, and sees that
+      each of the three closes a different hole. Don't name the winning settings before they have
+      run the lab.
+    asset_ids:
+      - ccarp_asking_hide_key_lab
+    pinned_source_refs:
+      - "agent-sdk/secure-deployment#the-proxy-pattern"
+      - "agent-sdk/secure-deployment#custom-tools"
+      - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
+      - "platform/workload-identity-federation#credential-precedence"
+    learner:
+      title: "Keep the key where Claude can't read it"
+      explain: |
+        An agent with a shell can print its environment variables, so Claude can read a key in there. The exam says *credential exposure*: someone who shouldn't can read a key.
+
+        Two places keep a key out of Claude's sight:
+
+        - **A tool that your app runs.** Claude asks for the call, and your app adds the key.
+        - **A gateway** (or *proxy*): a server that all outgoing calls pass through. It adds the key there.
+
+        But is a hidden key also a safe key?
+
+        To call Claude itself, your app may need no stored key. With **Workload Identity Federation**, it proves who it is and gets a pass that soon expires. A leftover `ANTHROPIC_API_KEY` wins over it, without a warning.
+      try_it: "A bowling club's assistant books lanes and reads customers' emails. Two emails hold a hidden order. Guess, click **Run**, then change the settings until all four rows go right."
+      opener: "The key sits in the agent's shell, and it may do everything. Which of the four rows worries you most?"
+      starters:
+        - "What else can Claude read in its shell?"
+        - "When would I need a gateway?"
+        - "How does a server prove who it is without a key?"
+
+  - beat_id: beat_3_person_not_message
+    title: "Whose rights, whose ID, and who checks each record"
+    target_concept: >
+      A person gets more through the agent than alone when the tool uses one powerful account for
+      everybody and nothing outside Claude checks the person. The user ID has to come from the
+      verified sign-in: a number from the chat or an email can belong to anybody, and then even the
+      right rights and a check in code open the wrong person's records. With the right ID, either the
+      person's own rights or a check in the tool's code keeps each record with its owner, and both
+      together are two locks. A read-only account doesn't help, because the leak is a read. A service
+      account, one that belongs to a program, suits jobs that no person starts.
+    exam_traps:
+      - "A read-only account for everybody as the fix for a leak"
+      - "A careful check in code that compares the record with an ID from Claude"
+      - "The person's own rights, with an ID that the person typed"
+      - "A line in the prompt as the only check"
+    check_goal: >
+      Learner combines account, ID and check for a clinic's assistant until nobody gets more
+      through it. Don't say which of the three matters most before they have run the lab.
+    asset_ids:
+      - ccarp_asking_person_lab
+    pinned_source_refs:
+      - "agent-sdk/hosting#auth-and-secrets"
+      - "mcp/security-best-practices#mitigation-3"
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+    learner:
+      title: "Check the person, not the message"
+      explain: |
+        A tool opens a system with some account, and each account has rights. A job that nobody starts by hand, such as a nightly report, uses a **service account**: it belongs to a program, not to a person.
+
+        But now a person asks your assistant. Can she get more through Claude than she could get alone? The exam says *privilege escalation*: getting more rights than you were given.
+
+        Three settings decide it:
+
+        - **The account** that the tool uses.
+        - **The user ID**, which tells the tool who is asking.
+        - **The check** of each record: may this person see it?
+
+        Is one of them enough?
+      try_it: "Lena is a clerk in a clinic, and she asks an assistant about appointments. Guess, click **Run**, then change the settings until all four rows go right."
+      opener: "Lena has done nothing wrong yet. What could she type to see more than her own appointments?"
+      starters:
+        - "When is a service account the right choice?"
+        - "How does a tool get the ID from the sign-in?"
+        - "What can an email do to Claude here?"
+
+  - beat_id: beat_4_token_for_your_server
+    title: "Sub, aud and scope, and what 401 and 403 say"
+    target_concept: >
+      An access token says who is calling (sub), which server it was made for (aud) and what the
+      caller may do there (scope). MCP authorization is optional. Where an MCP server uses it, the
+      server must accept only tokens that were issued for it, and it must not pass them on. For the
+      service behind it, it gets a separate token that was made for that service. 401 means that the
+      token is missing, invalid or expired, and a token for another server counts as invalid. 403
+      means that the token is good but the rights are too few. After a 403, a server stops and says so.
+      It doesn't look for a stronger key.
+    exam_traps:
+      - "Accepting any token with a real signature, whoever it was made for"
+      - "Passing the caller's token on to the next service (token passthrough)"
+      - "Trying again with a powerful shared key after a 403"
+      - "Answering a wrong `aud` with 403, or sending the user to sign in again after a 403"
+    check_goal: >
+      Learner decides for an MCP server in front of a payroll system: a token for another app, a
+      token for the next service, and a 403. Don't name a right choice before they have decided.
+    asset_ids:
+      - ccarp_asking_own_token
+    pinned_source_refs:
+      - "mcp/spec-authorization#token-handling"
+      - "mcp/spec-authorization#runtime-insufficient-scope-errors"
+      - "mcp/security-best-practices#token-passthrough"
+    learner:
+      title: "Accept only a token made for your server"
+      explain: |
+        When a person signs in, a sign-in service can give your app an **access token**: a signed pass that goes along with each call. Inside, it can look like this:
+
+        ```json
+        { "sub": "clerk-14",
+          "aud": "https://payroll-mcp.internal",
+          "scope": "payroll:read" }
+        ```
+
+        - `sub`: who is calling.
+        - `aud` (*audience*): the server that the token was made for.
+        - `scope`: what the caller may do there.
+
+        A server has two ways to refuse a call:
+
+        - **401:** there is no valid token.
+        - **403:** the token is good, but its rights are too few.
+
+        An MCP server on the web can ask for such a token on every call.
+      try_it: "Your MCP server stands in front of a payroll system. Make three decisions. Pick an answer, click **Choose**, and read what happens next."
+      opener: "Read the three lines of the token again. Which of them would you check first when a call arrives?"
+      starters:
+        - "Who writes the `aud` into a token?"
+        - "What should my app do after a 401?"
+        - "Does every MCP server need tokens?"
+
+checked_facts:
+  - id: proven_person_before_rights
+    wrong_belief: "A staff number in the chat, or a line in the prompt that tells Claude to ask for it, proves who is asking."
+    fact: "Check the sign-in in front of the agent, take the user ID from that verified sign-in and not from Claude or the chat, and let code compare each record with this ID, because a typed number is only a claim and a shared account can open more than this person may see."
+    sources:
+      - "agent-sdk/hosting#auth-and-secrets"
+      - "mcp/security-best-practices#mitigation-3"
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/hosting#auth-and-secrets"
+    steps:
+      - beat_1_follow_one_request
+      - beat_3_person_not_message
+  - id: hidden_key_still_works
+    wrong_belief: "A key that Claude can't read is safe, whatever the key may do and wherever calls may go."
+    fact: "A tool that your app runs, or a gateway that adds the key after the request leaves the agent, keeps the key out of Claude's sight, but a fooled agent can still use everything that the key allows, so give the key only the rights of this job and send it only to the addresses that the job needs; for Claude's own API, Workload Identity Federation stores no key, but a leftover `ANTHROPIC_API_KEY` overrides it without a warning."
+    sources:
+      - "agent-sdk/secure-deployment#the-proxy-pattern"
+      - "agent-sdk/secure-deployment#custom-tools"
+      - "platform/managed-agents-secure-deployment#keep-credentials-in-vaults"
+      - "platform/workload-identity-federation#credential-precedence"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/secure-deployment#the-proxy-pattern"
+    steps:
+      - beat_2_hide_the_key
+  - id: token_for_this_server_only
+    wrong_belief: "A server may accept any token with a real signature, and may send it on to the next service."
+    fact: "An MCP server that uses authorization must accept only access tokens that were issued for it and must not pass them on, so the next service gets a separate token; it answers 401 when the token is missing, invalid or expired, and 403 when the token is good but its rights are too few."
+    sources:
+      - "mcp/spec-authorization#token-handling"
+      - "mcp/spec-authorization#runtime-insufficient-scope-errors"
+      - "mcp/security-best-practices#token-passthrough"
+    official_url: "https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling"
+    steps:
+      - beat_4_token_for_your_server

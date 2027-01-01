@@ -1,0 +1,58 @@
+asset_id: ccarp_asking_quiz_3
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "Quiz 3: The usher's token"
+check_id: chk_ccarp_asking_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_token_for_your_server
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  Have the learner go through the token line by line: who, for which server, and what. Only one of the
+  three is wrong here. Then ask what each refusal tells the app to do next. Don't name the line first.
+prompt_markdown: >-
+  A theater has an MCP server for its seating plans. A call wants to read a plan. The access token was
+  signed by the theater's sign-in service and hasn't expired. `sub` is an usher, `scope` is
+  `plans:read`, and `aud` is the address of the theater's cloakroom app. What should the server do?
+options:
+  - option_id: opt_tardst2w
+    label: "Answer with a 403, because this usher's rights don't reach as far as the plans"
+  - option_id: opt_mvdka9w3
+    label: "Open the plan, because the token is real and the usher may read plans"
+  - option_id: opt_tb2yk3pk
+    label: "Send the token on to the plan database, which knows best who may read what"
+  - option_id: opt_x5xzk5cg
+    label: "Answer with a 401, because for this server the token isn't a valid one"
+server_only:
+  correct_option_ids:
+    - opt_x5xzk5cg
+  per_option_rationales:
+    opt_tardst2w: >-
+      The rights are fine: `plans:read` is what this call needs. A 403 would tell the app to ask for
+      more rights, and that doesn't change the address in `aud`.
+    opt_mvdka9w3: >-
+      The token is real, but it was made for the cloakroom app. If the server takes it, then everyone
+      who steals a token from that app can read the plans.
+    opt_tb2yk3pk: >-
+      This is token passthrough. The token wasn't made for the database either, and a server must not
+      send on a token that it received.
+    opt_x5xzk5cg: >-
+      The token was made for the cloakroom app, so it's not valid here. With a 401, an honest app gets a
+      token for this server and calls again.
+  explanation_summary: >-
+    Check `aud` first: was this token made for my server? If not, it isn't valid here, however good the
+    signature and the scope look.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-authorization"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "mcp/security-best-practices"
+      scope_constraint: standard

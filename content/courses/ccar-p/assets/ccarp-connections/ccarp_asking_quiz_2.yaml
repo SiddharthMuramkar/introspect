@@ -1,0 +1,59 @@
+asset_id: ccarp_asking_quiz_2
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "Quiz 2: The neighbor's repair bill"
+check_id: chk_ccarp_asking_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_person_not_message
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+tutor_notes: >-
+  The check in code is there and works. Ask the learner which number it checks, and who chose that
+  number. Don't name the fix first.
+prompt_markdown: >-
+  Tenants sign in to a housing company's site and ask an assistant about their repair bills. Claude
+  asks for the tenant number and gives it to the tool. The tool's code opens a bill only if it belongs
+  to that number. One tenant typed his neighbor's number and read the neighbor's bills. What should
+  the team change?
+options:
+  - option_id: opt_xdfwmphs
+    label: "The tool's code should compare the bill with the tenant number before it shows the bill"
+  - option_id: opt_bzhbxn52
+    label: "The tool should work with an account that can read bills but not change them"
+  - option_id: opt_gms5dk3a
+    label: "The tool should get the tenant number from the sign-in, whatever the chat says"
+  - option_id: opt_rtyawad8
+    label: "Claude should also ask for the tenant's birthday and compare it with the number"
+server_only:
+  correct_option_ids:
+    - opt_gms5dk3a
+  per_option_rationales:
+    opt_xdfwmphs: >-
+      The code does this already, and the bill did belong to the number. The number belonged to the
+      wrong person.
+    opt_bzhbxn52: >-
+      Nobody changed a bill here. The neighbor's data leaked because somebody read it, and this
+      account can still read every bill.
+    opt_gms5dk3a: >-
+      The sign-in has already proven who he is. Then the code compares each bill with the right
+      person, and a typed number changes nothing.
+    opt_rtyawad8: >-
+      A neighbor may know the birthday too. And Claude would do the checking, from words that somebody
+      typed.
+  explanation_summary: >-
+    A check is only as good as the ID that it checks. Take the ID from the sign-in, not from Claude or
+    the chat.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/security-best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard

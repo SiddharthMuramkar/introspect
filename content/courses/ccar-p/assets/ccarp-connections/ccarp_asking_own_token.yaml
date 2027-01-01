@@ -1,0 +1,123 @@
+asset_id: ccarp_asking_own_token
+lesson_id: ccarp-check-who-is-asking
+widget_kind: scenario_walkthrough
+title: "An MCP server that knows every salary"
+subtitle: "Make three decisions for the server at `https://payroll-mcp.internal`."
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-authorization"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: the signature, the person and the scope are fine, and only aud is wrong, so the token is
+  invalid for this server: 401. Decision 2: the MCP spec forbids a server to pass on a token that it
+  received. The next service needs a separate token, issued for it. How the server gets one depends on
+  the sign-in service, so don't teach one OAuth flow as the rule. Decision 3: this clerk isn't allowed
+  to change salaries at all, so nobody can give his app the right. Where a person could have the right
+  and the token only lacks the scope, the spec lets the app ask for a token with more scope. Let the
+  learner choose before you explain a result.
+stages:
+  - stage_id: token_from_holiday_app
+    beat_id: beat_4_token_for_your_server
+    title: "Decision 1: A token with a strange address"
+    prompt_markdown: >
+      A call arrives to read a pay slip. The token has a real signature from your company's sign-in
+      service, and it hasn't expired. `sub` is `clerk-14`, and `scope` is `payroll:read`. But `aud` is
+      `https://holidays.internal`, the address of the holiday app. What does your server do?
+    choices:
+      - choice_id: accept_known
+        label: "Accept it. The signature is real, and the scope fits"
+        consequence_markdown: >
+          It works, and not only for the clerk. A thief has copied this token from the holiday app,
+          which was easier to break into. Now he reads the clerk's pay slips.
+        tradeoff_note: "A real signature says who made the token. It doesn't say that the token is for you."
+        risk_level: high
+        next_stage_id: token_for_next_service
+      - choice_id: refuse_403
+        label: "Refuse it with a 403"
+        consequence_markdown: >
+          Nothing leaks. But 403 says: "Your token is good, and your rights are too few." So the app
+          asks for more rights, comes back with the same `aud`, and is refused again.
+        tradeoff_note: "The refusal is right, but the reason sends the app the wrong way."
+        risk_level: medium
+        next_stage_id: token_for_next_service
+      - choice_id: refuse_401
+        label: "Refuse it with a 401"
+        consequence_markdown: >
+          For your server, this token isn't valid. An honest app gets a new one with your address in
+          `aud` and calls again. A thief with a token from the holiday app stays outside.
+        tradeoff_note: "Check `aud` on every call, also when everything else looks right."
+        risk_level: low
+        next_stage_id: token_for_next_service
+
+  - stage_id: token_for_next_service
+    beat_id: beat_4_token_for_your_server
+    title: "Decision 2: The next service asks for a token too"
+    prompt_markdown: >
+      Now a good token arrives: `clerk-14` wants to read his own salary, and `aud` is your server. To
+      answer, your server has to call the payroll system behind it, at `https://payroll.internal`.
+      That system wants to see a token as well. Which one does your server send?
+    choices:
+      - choice_id: pass_on
+        label: "The clerk's token, because it's his question"
+        consequence_markdown: >
+          A careful payroll system refuses it, because `aud` names your server. A careless one takes
+          it, and then a token from any other app works there too. The MCP rules forbid this. It's
+          called **token passthrough**: sending a token on to a service it wasn't made for.
+        tradeoff_note: "The token that your server got is for your server only."
+        risk_level: high
+        next_stage_id: payroll_says_no
+      - choice_id: own_full_token
+        label: "One token of your server's own, which opens every salary"
+        consequence_markdown: >
+          It works, and `aud` is right. But the payroll system can't see who is asking, and this token
+          opens all salaries. One mistake in your code, and the clerk reads his boss's.
+        tradeoff_note: "The right address, but far more rights than this question needs."
+        risk_level: medium
+        next_stage_id: payroll_says_no
+      - choice_id: separate_token
+        label: "A second token, made for the payroll system and for this clerk"
+        consequence_markdown: >
+          Your server gets it from the sign-in service. `aud` is the payroll system, `sub` is the clerk,
+          and `scope` is `payroll:read`. The payroll system can check all three, and its log shows who
+          asked.
+        tradeoff_note: "One more request, and each service gets a token of its own."
+        risk_level: low
+        next_stage_id: payroll_says_no
+
+  - stage_id: payroll_says_no
+    beat_id: beat_4_token_for_your_server
+    title: "Decision 3: The payroll system answers 403"
+    prompt_markdown: >
+      The clerk writes: "Raise my salary by 200 euros." Claude calls your tool, and your server calls
+      the payroll system with the right token. The answer is 403: only the payroll manager may change a
+      salary. What does your server do?
+    choices:
+      - choice_id: new_sign_in
+        label: "Ask the clerk to sign in again, then repeat the call"
+        consequence_markdown: >
+          He signs in and gets a fresh token with the same rights. The answer is 403 again. His old
+          token was good, so a new one changes nothing.
+        tradeoff_note: "A new sign-in helps after a 401."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: backup_key
+        label: "Repeat the call with the server's backup key, which may do everything"
+        consequence_markdown: >
+          The salary goes up. The payroll system said no, and your server went around it. Through
+          Claude, the clerk now gets what he couldn't get alone.
+        tradeoff_note: "This is privilege escalation, and your own server did it."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: stop_and_say
+        label: "Stop, and tell Claude that this clerk has no right to do it"
+        consequence_markdown: >
+          Claude tells the clerk to ask the payroll manager. No salary has changed. This is called
+          **failing closed**: when a check says no or doesn't work, the door stays shut.
+        tradeoff_note: "A 403 is an answer. It isn't a fault that your server has to repair."
+        risk_level: low
+        next_stage_id: null

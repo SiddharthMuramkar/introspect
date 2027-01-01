@@ -1,0 +1,61 @@
+asset_id: ccarp_asking_quiz_2_twin
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "Twin 2: The wrong boat's invoice"
+check_id: chk_ccarp_asking_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_person_not_message
+twin_of_asset_id: ccarp_asking_quiz_2
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is turned around: in the tenant question the check was there and the ID was wrong,
+  and here the ID is right and the check is missing. Ask what the tool does with the two numbers that
+  it has. Don't name the fix first.
+prompt_markdown: >-
+  Boat owners sign in to a marina's site and ask an assistant about their invoices. The tool gets the
+  owner's number from the sign-in and writes it into a log. Then it opens the invoice number that the
+  owner typed, with an account that can read all invoices. One owner typed 5512 instead of 5521 and
+  read a stranger's invoice. What should the team change?
+options:
+  - option_id: opt_xq58mx9f
+    label: "The tool's code should compare the invoice with the owner's number before it shows anything"
+  - option_id: opt_ed4vd5xk
+    label: "The tool should get the owner's number from the sign-in, whatever he types into the chat"
+  - option_id: opt_yg4pv8bb
+    label: "Claude should read the invoice number back and ask the owner if it's really his"
+  - option_id: opt_zp64b4ks
+    label: "The marina should use long invoice numbers that are hard to guess and hard to mistype"
+server_only:
+  correct_option_ids:
+    - opt_xq58mx9f
+  per_option_rationales:
+    opt_xq58mx9f: >-
+      The tool knows who is asking, but it never uses that. With this check, an invoice opens only for
+      its owner, whatever number somebody types.
+    opt_ed4vd5xk: >-
+      It does this already, and the number is right. But the tool only writes it into a log. Nothing
+      compares it with the invoice.
+    opt_yg4pv8bb: >-
+      This catches some typing mistakes. But an owner who wants to see a stranger's invoice simply says
+      yes.
+    opt_zp64b4ks: >-
+      This makes a mistake rarer. But a number isn't a right: whoever gets a stranger's long number can
+      still open the invoice.
+  explanation_summary: >-
+    Knowing who is asking is only half of the work. The code also has to check, for each record, if
+    this person may see it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-secure-deployment"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/hosting"
+      scope_constraint: standard
