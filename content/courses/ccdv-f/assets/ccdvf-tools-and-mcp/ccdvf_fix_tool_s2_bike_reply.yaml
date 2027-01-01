@@ -139,18 +139,18 @@ lab:
         - { id: second_search_lean, name: "Claude's second request", code: &second_search '{"type":"tool_use","name":"find_bookings","input":{"name":"Meyer","date":"Fri"}}', tokens: 100 }
         - { id: second_reply_lean, name: "Your tool's reply: 1 row", code: &second_reply '{"type":"tool_result","content":"Fri, Jana Meyer, city bike, B-7314"}', tokens: 100 }
       code: *open_right_booking
-      why: "The right booking with the smallest reply. The last line told Claude that rows were missing and how to search again, and each field had a use."
+      why: "The smallest reply. Each field had a use, and the last line told Claude how to find the missing rows."
     - id: hint_with_codes
       when: { readable_name: true, booking_id: true, internal_codes: true, full_history: false, long_list: cut_with_hint }
       adds_parts:
         - { id: second_search_codes, name: "Claude's second request", code: *second_search, tokens: 100 }
         - { id: second_reply_codes, name: "Your tool's reply: 1 row", code: '{"type":"tool_result","content":"Fri, Jana Meyer, city bike, B-7314, WH-88-C…"}', tokens: 200 }
       code: *open_right_booking
-      why: "The right booking. The warehouse codes and UUIDs still come back in each row, and neither Claude nor `open_booking` has a use for them."
+      why: "The right booking. But each row still carries warehouse codes and UUIDs that nobody uses here."
     - id: hint_with_history
       when: { readable_name: true, booking_id: true, full_history: true, long_list: cut_with_hint }
       adds_parts:
         - { id: second_search_history, name: "Claude's second request", code: *second_search, tokens: 100 }
         - { id: second_reply_history, name: "Your tool's reply: 1 row", code: '{"type":"tool_result","content":"Fri, Jana Meyer, city bike, B-7314, 5 years…"}', tokens: 900 }
       code: *open_right_booking
-      why: "The right booking. But five years of rentals still come back in each row, and opening one booking needs none of them."
+      why: "The right booking. But each row still carries five years of rentals that this task doesn't need."
