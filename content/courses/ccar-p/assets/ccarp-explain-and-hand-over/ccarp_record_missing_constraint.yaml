@@ -26,10 +26,10 @@ prompt_markdown: >-
 code_language: text
 code_snippet: |
   WHAT PEOPLE SAID
-  Finance:      We stop this app if it costs more than $2,000 a month.
   Legal:        A person must read each answer before it goes out.
+  Finance:      This app must not cost more than $2,000 a month.
   Head of IT:   We must be able to look up each call later.
-  Developer:    I'd love to work with the newest Opus.
+  Developer:    I'd love to work with the newest Claude model.
 
   DRAFT RECORD
   Decision:     One call to Claude drafts each answer. Modern and simple.
@@ -38,20 +38,20 @@ code_snippet: |
                 We log each call with its price.
 options:
   - option_id: opt_d6m2w9k4
-    label: "The developer, who would love to work with the newest Opus"
+    label: "The developer, because of the model"
   - option_id: opt_s3v8c5r7
-    label: "Legal, who wants a person to read each answer before it goes out"
+    label: "Legal, because of the answers that go out"
   - option_id: opt_f9h4t2q6
-    label: "Finance, who stops the app above $2,000 a month"
+    label: "Finance, because of the monthly cost"
   - option_id: opt_j7b5x3n8
-    label: "The head of IT, who looks up calls later"
+    label: "The head of IT, because of the calls to look up"
 server_only:
   correct_option_ids:
     - opt_f9h4t2q6
   per_option_rationales:
     opt_d6m2w9k4: >
       The draft doesn't answer the developer either. But this is a wish: nobody stops the app
-      because it runs on another model. One line is enough: "Newest Opus: turned down", and why.
+      because it runs on another model. One line is enough: "Newest model: turned down", and why.
     opt_s3v8c5r7: >
       Answered. The draft says that a person reads each draft before it's sent.
     opt_f9h4t2q6: >

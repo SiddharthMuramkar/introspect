@@ -82,7 +82,8 @@ describe('ccarp-write-a-decision-record Step 2 lab (27 combinations)', () => {
       const expected = {
         claims_manager: rule === 'approved',
         finance: rule === 'approved' && price === 'clear_price',
-        legal: risk === 'clear_risk',
+        // The risk line names the claims manager, so legal signs it only when this person signs too.
+        legal: rule === 'approved' && risk === 'clear_risk',
         head_of_it: rule !== 'silent' && risk === 'clear_risk',
       };
       for (const [row, right] of Object.entries(expected)) {
@@ -108,9 +109,9 @@ describe('ccarp-write-a-decision-record Step 2 lab (27 combinations)', () => {
         .line;
     expect(signed({ rule: 'approved' })).toBe('Signed: 1 of 4.');
     expect(signed({ price: 'clear_price' })).toBe('Signed: 0 of 4.');
-    expect(signed({ risk: 'clear_risk' })).toBe('Signed: 1 of 4.');
-    // The tempting half-way point: a log and a good risk line.
-    expect(signed({ rule: 'logged', risk: 'clear_risk' })).toBe('Signed: 2 of 4.');
+    expect(signed({ risk: 'clear_risk' })).toBe('Signed: 0 of 4.');
+    // A log and a good risk line: only IT signs, because nobody has accepted the risk.
+    expect(signed({ rule: 'logged', risk: 'clear_risk' })).toBe('Signed: 1 of 4.');
   });
 
   it('keeps four rows without a detail line, so that the widget stays inside its height budget', () => {

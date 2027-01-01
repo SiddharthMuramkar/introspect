@@ -29,7 +29,7 @@ options:
   - option_id: opt_x8c3m5j7
     label: "Cost: one hour a day. Risk: small amounts go out unread, 9 of 300 were too high, accepted by the head of claims until June."
   - option_id: opt_f4w7b2h9
-    label: "Cost: one hour a day. Risk: none, because a person now checks the amounts, large or small, and stops the 9 of 300 that are too high."
+    label: "Cost: one hour a day. Risk: 9 of 300 were too high, but a person now approves each amount, agreed with the head of claims until June."
   - option_id: opt_q6d9n3s5
     label: "Cost: hardly any. Risk: Claude can be wrong, so each of us keeps an eye on the amounts."
 server_only:
@@ -43,8 +43,8 @@ server_only:
       It names the price, what the control doesn't catch, how often Claude was wrong, who accepts that
       and until when.
     opt_f4w7b2h9: >
-      Nobody reads the small amounts, so a wrong one can go out. And a person can also miss a wrong
-      amount above 200 euros.
+      A person approves only the amounts above 200 euros. The smaller ones go out unread. The head of
+      claims agreed to exactly that, and this line hides it.
     opt_q6d9n3s5: >
       An hour a day is a cost, so name it. "Claude can be wrong" gives no number, and "each of us"
       gives no name.

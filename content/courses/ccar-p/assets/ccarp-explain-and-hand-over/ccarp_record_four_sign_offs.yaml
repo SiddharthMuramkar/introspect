@@ -18,9 +18,10 @@ source_refs:
 tutor_notes: >
   The record opens with three lines that help nobody, so all four people send it back. Ask what each
   person has to do after signing: answer for a wrong payout, plan money and hours, judge the risk,
-  build and test. A log with a good risk line gets two signatures, legal and IT, and that is the
-  tempting half-way point. Finance needs a control that explains the staff hours, so the price alone
-  isn't enough. Don't name the three winning lines before the learner has found them.
+  build and test. The risk line names the claims manager. Legal signs it only when the claims manager
+  signs too, because a record can't say that somebody accepts a risk without this person's yes.
+  Finance needs a control that explains the staff hours, so the price alone isn't enough. Don't name
+  the three winning lines before the learner has found them.
 lab:
   form: guess_and_run
   goal: "Choose three lines for the record, so that all four people sign it."
@@ -33,7 +34,7 @@ lab:
       options:
         - { id: silent, label: "The record says nothing" }
         - { id: logged, label: "The app logs each payout" }
-        - { id: approved, label: "A person approves each payout" }
+        - { id: approved, label: "Each payout waits for a person's yes" }
     - type: options
       id: price
       label: "Drawbacks of the new process"
@@ -49,9 +50,9 @@ lab:
       one_row: true
       start: no_risk
       options:
-        - { id: no_risk, label: "Nothing: people look at each letter, so no mistake gets through" }
+        - { id: no_risk, label: "Nothing: 6 of 400 were misread, but people look at each letter, so none gets through" }
         - { id: vague_risk, label: "Something: AI can make mistakes, so we will all stay careful" }
-        - { id: clear_risk, label: "6 of 400 misread. The claims manager accepts it until the March test" }
+        - { id: clear_risk, label: "6 of 400 misread, and one can still get through. The claims manager accepts it until the March test" }
   guess:
     label: "How many of the four will sign?"
     options:
@@ -85,7 +86,7 @@ lab:
           text: "Sends it back: \"An hour or a week? I can't plan with 'a little longer'.\""
         - when: { price: clear_price, rule: silent }
           right: false
-          text: "Sends it back: \"Two hours a day for what? The record names no work.\""
+          text: "Sends it back: \"Two hours a day for what? The line on wrong payouts is empty.\""
         - when: { price: clear_price, rule: logged }
           right: false
           text: "Sends it back: \"Two hours a day for what? The app writes the log itself.\""
@@ -104,7 +105,10 @@ lab:
         - when: { risk: vague_risk }
           right: false
           text: "Sends it back: \"That is true for each AI. How often does it happen here?\""
-        - when: { risk: clear_risk }
+        - when: { risk: clear_risk, rule: [silent, logged] }
+          right: false
+          text: "Sends it back: \"The claims manager doesn't sign this. So who accepts the risk?\""
+        - when: { risk: clear_risk, rule: approved }
           right: true
           text: "Signs: \"I see how often, who accepts it, and when we look again.\""
     - id: head_of_it
@@ -133,14 +137,14 @@ lab:
       line: "Signed: 0 of 4."
       why: "Each of the four looks for an answer to their own question, and none of them finds it."
     - when: { rule: silent, risk: clear_risk }
-      line: "Signed: 1 of 4."
-      why: "Legal can judge this risk. The others can't decide: the record names no control for wrong payouts."
+      line: "Signed: 0 of 4."
+      why: "The risk line names the claims manager. But nothing stops a wrong payout, so there is no yes behind this name."
     - when: { rule: logged, risk: [no_risk, vague_risk] }
       line: "Signed: 0 of 4."
       why: "A log is a good control for another problem: it helps you find out what happened. It stops nothing."
     - when: { rule: logged, risk: clear_risk }
-      line: "Signed: 2 of 4."
-      why: "Legal and IT can work with this. But a log stops no payout, and finance has no price that makes sense."
+      line: "Signed: 1 of 4."
+      why: "IT can build this. But a log stops no payout. So the claims manager says no, and the risk line names a person who never agreed."
     - when: { rule: approved, price: [no_price, vague_price], risk: [no_risk, vague_risk] }
       line: "Signed: 1 of 4."
       why: "The claims manager gets a stop before the money leaves. The others ask what it costs, and what it can miss."

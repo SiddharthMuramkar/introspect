@@ -13,7 +13,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Match each of the three sentences with a line of the draft. Then ask who can stop the design and
-  who only hopes for something.
+  who only hopes for something. The label is a control for a different problem.
 prompt_markdown: >-
   A theater wants Claude to answer visitors' emails. Three people have said what they need. Read
   their sentences and the draft record. Which missing line could make somebody
@@ -22,11 +22,12 @@ code_language: text
 code_snippet: |
   Box office:   No refund is promised until one of us has said yes.
   Marketing:    It would be nice if the answers sounded more playful.
-  Head of IT:   We have to find each answer again for a year.
+  Head of IT:   For one year, we must be able to look up each answer.
 
   Decision:     One call to Claude writes the answer, and our app sends it.
   Turned down:  An agent, because the steps are always the same.
   Controls:     Each answer stays in our database for a year.
+                Answers about a refund get a label there.
 options:
   - option_id: opt_c4k8v2m6
     label: "How the team will give each answer the playful tone that marketing would like"
@@ -47,7 +48,7 @@ server_only:
       This line isn't missing: the steps are always the same.
     opt_m5t2x6d8: >
       The app sends each answer without asking anybody, so Claude could promise a refund alone. The
-      box office has ruled that out, and the draft says nothing about it.
+      label only helps to find this answer later. It holds nothing back.
     opt_b9r4n7q3: >
       This line isn't missing: each answer stays in the database for a year.
   explanation_summary: >

@@ -24,9 +24,9 @@ options:
   - option_id: opt_g5r9k2w7
     label: "The full setup: each prompt, the model ID, each tool and each setting, with the date of every change"
   - option_id: opt_n4c8t6b3
-    label: "One page: the limits, the choice, two designs that were turned down and why, the weak points"
+    label: "One page from that time: the limits, the choice, two designs that lost and the reasons, the weak points"
   - option_id: opt_v2x7h5m9
-    label: "The chat of the design week: each idea, test and opinion, in the order in which it came up"
+    label: "The chat of the design week: why each person liked or disliked each idea, in the order in which it came up"
   - option_id: opt_q8d3j6p4
     label: "One page for the city council: what people can ask, how many do, at which hours, and how happy they are"
 server_only:

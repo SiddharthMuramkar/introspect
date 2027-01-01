@@ -34,7 +34,13 @@ core_source_refs:
     ref_value: "platform/glossary"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "platform/data-residency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "claude-code/best-practices"
@@ -95,8 +101,8 @@ teaching_beats:
     target_concept: >
       Each stakeholder needs something to decide on: a control that fits the limit, the price of the
       choice in money, waiting time or staff hours, and the residual risk with a measured number, a
-      person who accepts it and a date for the next look. "No drawbacks", "may be slower", "people
-      check it" and "AI can make mistakes" give nobody a reason to sign.
+      person who has agreed to accept it and a date for the next look. "No drawbacks", "may be
+      slower", "people check it" and "AI can make mistakes" give nobody a reason to sign.
     exam_traps:
       - "Picking the revision that lists only benefits or says that there is no trade-off"
       - "Treating a control as the end of the risk"
@@ -132,20 +138,22 @@ teaching_beats:
     target_concept: >
       Say "can't" only for what code enforces. For what Claude does, give a measured rate with the
       number and kind of cases behind it. Search in your own documents doesn't remove made-up
-      answers, and temperature 0 doesn't give identical ones. When a new limit arrives, the
-      decision, the rejected options and the bad sides all need another look.
+      answers, and temperature 0 doesn't give identical ones. Nobody accepts a risk without saying
+      yes: until then it is open, and after a no the design changes or the start waits. When a new
+      limit arrives, the decision, the rejected options and the bad sides all need another look.
     exam_traps:
       - "Promising that a technique removes hallucinations or that answers are always the same"
       - "Replacing a promise that is too strong with a warning that is too vague"
       - "Adding a new limit to the record and leaving a decision that breaks it"
     check_goal: >
-      Learner replaces an overclaim with a measured statement, gives the remaining risk an owner and
-      a date, and revises the whole record when legal adds an EU rule.
+      Learner replaces an overclaim with a measured statement, asks the person who must accept the
+      remaining risk, and revises the whole record when legal adds an EU rule.
     asset_ids:
       - ccarp_record_how_sure_you_are
     pinned_source_refs:
       - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
       - "platform/glossary#temperature"
+      - "platform/thinking-configuration#sampling-parameters"
     learner:
       title: "Say how sure you are"
       explain: |
@@ -192,7 +200,7 @@ teaching_beats:
       try_it: "Read Sara's question and the four documents. Choose the one that answers her. Click **Check answer**."
       opener: "Imagine that you are Sara. What do you need to know before you touch this design?"
       starters:
-        - "Where should a team keep its decision records?"
+        - "What does the exam guide say about these records?"
         - "How long should one record be?"
         - "Do I need a record for every small choice?"
 
@@ -208,7 +216,7 @@ checked_facts:
       - beat_4_short_and_honest
   - id: each_control_leaves_something_over
     wrong_belief: "Once a control is in place, the record can say that there are no drawbacks and no risk is left."
-    fact: "Agentic systems often trade latency and cost for better results, and a control leaves some risk over: the classifier behind Claude Code's auto mode let 17% of the real overeager actions in Anthropic's test set through, and Anthropic asks users to stay aware of this residual risk."
+    fact: "Agentic systems often trade latency and cost for better results, and a control leaves some risk over: the classifier behind Claude Code's auto mode let 17% of the 52 real overeager actions in Anthropic's test set through (March 2026), and Anthropic asks users to stay aware of this residual risk."
     sources:
       - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
       - "anthropic-research/claude-code-auto-mode#results"
@@ -218,10 +226,11 @@ checked_facts:
       - beat_2_four_sign_offs
   - id: less_is_not_none
     wrong_belief: "Answering from your own documents removes hallucinations, and temperature 0 makes each answer the same."
-    fact: "Limiting Claude to your documents, quotes and citations reduce hallucinations significantly but don't eliminate them entirely, and even with `temperature` set to 0 identical inputs can give different outputs."
+    fact: "Limiting Claude to your documents, quotes and citations reduce hallucinations significantly but don't eliminate them entirely, and `temperature` 0 doesn't make identical inputs give identical outputs: Claude 4.7 and later models don't even accept it."
     sources:
       - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
       - "platform/glossary#temperature"
+      - "platform/thinking-configuration#sampling-parameters"
     official_url: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
     steps:
       - beat_3_how_sure_you_are
