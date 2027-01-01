@@ -1,0 +1,71 @@
+asset_id: ccarp_retries_which_limit
+lesson_id: ccarp-stop-retries-piling-up
+widget_kind: concept_check
+title: "Quick check: 429 errors in the recipe app"
+check_id: chk_ccarp_retries_which_limit
+check_kind: single_choice
+covers_beat_id: beat_1_which_limit_is_full
+task_statement_ids:
+  - ccarp-production-reliability-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  Before the learner answers, ask which column has reached its limit and what the error says about
+  its cause. Don't name the option. The requests are at 20 percent of their limit and the output at
+  15 percent. At 09:30, 1,590,000 input tokens went in and no error came, because 1,200,000 of them
+  were read from the cache. New input here means `input_tokens` plus `cache_creation_input_tokens`.
+  A 529 would be something else again: the API is too busy for everybody, whatever your limits say.
+prompt_markdown: >-
+  A recipe app answers cooking questions. This is its log for one morning. At 09:50, the first 429
+  errors come. "Input, new" is everything that wasn't read from the cache. Which limit is full?
+code_language: text
+code_snippet: |
+  Minute   Requests   Input, new   Input, cache    Output   Errors
+  09:10         400      240,000        800,000     7,000        0
+  09:30         600      390,000      1,200,000    11,000        0
+  09:50         800      500,000      1,600,000    15,000       41
+  Limit       4,000      500,000              -   100,000
+
+  The errors at 09:50: status 429, rate_limit_error
+  retry-after: 9       error_code: none
+options:
+  - option_id: opt_q4n8x2v6
+    label: "Requests: 800 in one minute are too many"
+  - option_id: opt_b7t3k9m5
+    label: "Input tokens: too much new text goes in"
+  - option_id: opt_w5c2j8r4
+    label: "Ramp limit: the use grew too fast"
+  - option_id: opt_h9z6p3d7
+    label: "Spend cap: the money for this month is gone"
+server_only:
+  correct_option_ids:
+    - opt_b7t3k9m5
+  per_option_rationales:
+    opt_q4n8x2v6: >
+      The app may send 4,000 requests per minute, and 800 is far below that. What fills a limit here
+      is how much text each request carries.
+    opt_b7t3k9m5: >
+      New input has reached 500,000, which is the whole limit. The text from the cache doesn't
+      count. Look at 09:30: nearly 1,600,000 tokens went in, and there was no error.
+    opt_w5c2j8r4: >
+      The use did grow. But then the error code would be `ramp_limit_exceeded`, and here there is no
+      code. A ramp limit can also stop you while you are still below your limits. This app is not.
+    opt_h9z6p3d7: >
+      Then the error code would be `enforced_spend_limit_reached`, and there would be no
+      `retry-after`. This response says that a new try can work after 9 seconds.
+  explanation_summary: >
+    Compare each column with its own limit, and leave out what came from the cache. Then read the
+    error code. Here one limit is full, and the other two have a lot of room. A 529 would be
+    different: it says that the API is too busy for everybody, not that your limit is full.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/rate-limits"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

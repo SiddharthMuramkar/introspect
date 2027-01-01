@@ -1,0 +1,64 @@
+asset_id: ccarp_retries_quiz_3_twin
+lesson_id: ccarp-stop-retries-piling-up
+widget_kind: concept_check
+title: "Twin 3: A parcel pickup at the bookshop"
+check_id: chk_ccarp_retries_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_no_double_effect
+twin_of_asset_id: ccarp_retries_quiz_3
+task_statement_ids:
+  - ccarp-production-reliability-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/go-sdk"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: this server stores the key with the first result. And its docs
+  say that pickups can't be looked up.
+prompt_markdown: >-
+  A bookshop's agent orders a parcel pickup through the API of a delivery company. The code
+  makes an ID for the pickup, saves it and sends it in the field `pickup_key`. Then the call
+  times out. This is all that the company's docs say about pickups. What should the code do
+  next?
+code_language: text
+code_snippet: |
+  POST /pickups   Needs a pickup_key. If the same key comes again,
+                  you get the first result, and no new pickup.
+  GET  /pickups   Not available.
+options:
+  - option_id: opt_e5n2w8k4
+    label: "Look up what happened to the first pickup"
+  - option_id: opt_u9c7j3f6
+    label: "Make a new key and send the order again"
+  - option_id: opt_a4x6t2d9
+    label: "Send the order again with the same saved key"
+  - option_id: opt_l8v3p5m7
+    label: "Tell the shop that the pickup order has failed"
+server_only:
+  correct_option_ids:
+    - opt_a4x6t2d9
+  per_option_rationales:
+    opt_e5n2w8k4: >
+      The company's API can't show pickups, so there is nothing to look up. And the docs offer a
+      safe way to send the order again.
+    opt_u9c7j3f6: >
+      For the company, a new key is a new order. If the first one worked, two drivers come.
+    opt_a4x6t2d9: >
+      The company stores each key with its first result. If the first order worked, you get that
+      result. If it never arrived, the pickup is ordered now. In both cases, one driver comes.
+    opt_l8v3p5m7: >
+      Nobody knows that yet, and the code can find out safely: the same key brings back the
+      first result.
+  explanation_summary: >
+    This server stores the key with the first result, so the same key makes a second call safe.
+    Use the saved key, not a new one.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/go-sdk"
+      scope_constraint: standard

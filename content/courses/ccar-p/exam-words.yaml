@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -46,14 +46,14 @@ entries: []
   #pick-a-way-to-search#   step_number: 1
   #pick-a-way-to-search#   doc_url: https://www.anthropic.com/research/contextual-retrieval
 
-  #stop-retries-piling-up# - id: ccarp-word-circuit-breaker
-  #stop-retries-piling-up#   word: "circuit breaker"
-  #stop-retries-piling-up#   plain_sentence: "Stopping retries temporarily when a downstream service stays down."
-  #stop-retries-piling-up#   lesson_id: ccarp-stop-retries-piling-up
-  #stop-retries-piling-up#   lesson_title: "Slow down without doing things twice"
-  #stop-retries-piling-up#   beat_id: beat_3_retry_in_one_layer
-  #stop-retries-piling-up#   step_number: 3
-  #stop-retries-piling-up#   doc_url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html
+  - id: ccarp-word-circuit-breaker
+    word: "circuit breaker"
+    plain_sentence: "Stopping retries temporarily when a downstream service stays down."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_3_retry_in_one_layer
+    step_number: 3
+    doc_url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html
 
   #pick-a-way-to-search# - id: ccarp-word-contextual-retrieval
   #pick-a-way-to-search#   word: "contextual retrieval"
@@ -73,14 +73,14 @@ entries: []
   #pick-a-way-to-search#   step_number: 4
   #pick-a-way-to-search#   doc_url: https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide
 
-  #stop-retries-piling-up# - id: ccarp-word-idempotency-key
-  #stop-retries-piling-up#   word: "idempotency key"
-  #stop-retries-piling-up#   plain_sentence: "One saved ID per intended action that the server stores with the original result so repeats replay without acting twice."
-  #stop-retries-piling-up#   lesson_id: ccarp-stop-retries-piling-up
-  #stop-retries-piling-up#   lesson_title: "Slow down without doing things twice"
-  #stop-retries-piling-up#   beat_id: beat_4_no_double_effect
-  #stop-retries-piling-up#   step_number: 4
-  #stop-retries-piling-up#   doc_url: https://platform.claude.com/docs/en/api/claude-code/routines-fire
+  - id: ccarp-word-idempotency-key
+    word: "idempotency key"
+    plain_sentence: "One saved ID per intended action that the server stores with the original result so repeats replay without acting twice."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_4_no_double_effect
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/api/claude-code/routines-fire
 
   #notice-a-hidden-failure# - id: ccarp-word-instrumentation
   #notice-a-hidden-failure#   word: "instrumentation"
@@ -91,14 +91,14 @@ entries: []
   #notice-a-hidden-failure#   step_number: 1
   #notice-a-hidden-failure#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
 
-  #stop-retries-piling-up# - id: ccarp-word-jitter
-  #stop-retries-piling-up#   word: "jitter"
-  #stop-retries-piling-up#   plain_sentence: "Small random spread added to retry delays so clients do not collide in waves."
-  #stop-retries-piling-up#   lesson_id: ccarp-stop-retries-piling-up
-  #stop-retries-piling-up#   lesson_title: "Slow down without doing things twice"
-  #stop-retries-piling-up#   beat_id: beat_3_retry_in_one_layer
-  #stop-retries-piling-up#   step_number: 3
-  #stop-retries-piling-up#   doc_url: https://platform.claude.com/docs/en/managed-agents/webhooks
+  - id: ccarp-word-jitter
+    word: "jitter"
+    plain_sentence: "Small random spread added to retry delays so clients do not collide in waves."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_3_retry_in_one_layer
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/webhooks
 
   #pick-a-way-to-search# - id: ccarp-word-progressive-discovery
   #pick-a-way-to-search#   word: "progressive discovery"
@@ -118,14 +118,14 @@ entries: []
   #pick-a-way-to-search#   step_number: 1
   #pick-a-way-to-search#   doc_url: https://www.anthropic.com/research/contextual-retrieval
 
-  #stop-retries-piling-up# - id: ccarp-word-rate-limit
-  #stop-retries-piling-up#   word: "rate limit"
-  #stop-retries-piling-up#   plain_sentence: "Separate per-minute ceilings on requests (RPM), input tokens (ITPM), and output tokens (OTPM)."
-  #stop-retries-piling-up#   lesson_id: ccarp-stop-retries-piling-up
-  #stop-retries-piling-up#   lesson_title: "Slow down without doing things twice"
-  #stop-retries-piling-up#   beat_id: beat_1_which_limit_is_full
-  #stop-retries-piling-up#   step_number: 1
-  #stop-retries-piling-up#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
+  - id: ccarp-word-rate-limit
+    word: "rate limit"
+    plain_sentence: "Separate per-minute ceilings on requests (RPM), input tokens (ITPM), and output tokens (OTPM)."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_1_which_limit_is_full
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
 
   #pick-a-way-to-search# - id: ccarp-word-reranking
   #pick-a-way-to-search#   word: "reranking"

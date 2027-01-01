@@ -1,0 +1,51 @@
+asset_id: ccarp_retries_quiz_2
+lesson_id: ccarp-stop-retries-piling-up
+widget_kind: concept_check
+title: "Quiz 2: Twelve calls at the pharmacy"
+check_id: chk_ccarp_retries_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_retry_in_one_layer
+task_statement_ids:
+  - ccarp-production-reliability-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >
+  Ask who else repeats a failed call, apart from the loop. 4 tries with up to 3 calls each are
+  12 calls.
+prompt_markdown: >-
+  A pharmacy's app calls Claude with the SDK, inside a loop of its own. The loop stops after 4
+  tries. One request gets a 529 every time, and the log shows 12 calls for it. The team wants 4
+  calls at most. What should it change?
+options:
+  - option_id: opt_n4k7x2c8
+    label: "Turn off the SDK's own retries and keep the loop"
+  - option_id: opt_t6p3w9v5
+    label: "Add a different random time to each wait of the loop"
+  - option_id: opt_f2j8b5m3
+    label: "Make each wait of the loop twice as long"
+  - option_id: opt_d9r4q6h7
+    label: "Use another model after the loop's last try"
+server_only:
+  correct_option_ids:
+    - opt_n4k7x2c8
+  per_option_rationales:
+    opt_n4k7x2c8: >
+      The SDK sends a failed call up to three times, and the loop does that 4 times: 3 × 4 = 12.
+      With one layer left, 4 tries are 4 calls.
+    opt_t6p3w9v5: >
+      Random waits help when many clients come back together. Here one request makes 12 calls,
+      and it still makes 12 with other waits.
+    opt_f2j8b5m3: >
+      The calls then come more slowly, but there are still 12 of them.
+    opt_d9r4q6h7: >
+      Another model can give the answer in the end. But before that, the first model still gets
+      12 calls.
+  explanation_summary: >
+    Retries in two layers multiply. Count what one try of the outer layer really sends. Then let
+    only one layer repeat the call.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard

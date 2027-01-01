@@ -1,0 +1,238 @@
+lesson_id: ccarp-stop-retries-piling-up
+topic_id: ccarp-search-and-uptime
+title: "Rate limits, one retry layer, circuit breakers and idempotency keys"
+learner_title: "Slow down without doing things twice"
+slug: ccarp-stop-retries-piling-up
+display_order: 4
+is_lab: false
+learning_goal: >
+  Find the limit that is full and ease that one, keep retries in one layer with jitter, a cap and a
+  circuit breaker, and never repeat an action that may have happened.
+summary: >
+  Read the failure before you try again: slow down for your own limit, wait for a busy API, and
+  never repeat an action that may have happened.
+task_statement_ids:
+  - ccarp-production-reliability-controls
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/server-side-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/model-config"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-webhooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/custom-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/go-sdk"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-code-routines-fire"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_retries_which_limit
+  - ccarp_retries_ease_limit_lab
+  - ccarp_retries_one_layer
+  - ccarp_retries_side_effect_lab
+
+quiz_asset_ids:
+  - ccarp_retries_quiz_1
+  - ccarp_retries_quiz_2
+  - ccarp_retries_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_which_limit_is_full
+    title: "Pinpoint which rate limit is full"
+    target_concept: >
+      Requests (RPM), input tokens (ITPM) and output tokens (OTPM) per minute are separate limits,
+      and one full limit is enough for a 429. By default, cache reads don't count toward ITPM. A
+      ramp limit (`ramp_limit_exceeded`) and the monthly spend cap (`enforced_spend_limit_reached`,
+      no retry-after) also give a 429, and a spend-cap 429 doesn't clear by retrying.
+    exam_traps:
+      - "Adding cached and new input together and comparing the sum with ITPM"
+      - "Treating every 429 as an error that clears after a short wait"
+    check_goal: >
+      Learner reads one app's log with four columns and a 429, and names the one limit that is full.
+      The other options are a limit with plenty of room, a ramp limit and the monthly spend cap.
+    asset_ids:
+      - ccarp_retries_which_limit
+    pinned_source_refs:
+      - "platform/rate-limits#cache-aware-itpm"
+    learner:
+      title: "Find the limit that is full"
+      explain: |
+        A **rate limit** is really three limits. Each one is counted on its own:
+
+        - **RPM**: requests per minute.
+        - **ITPM**: input tokens per minute. By default, text that Claude reads from the cache doesn't count.
+        - **OTPM**: output tokens per minute, so the text that Claude writes.
+
+        One full limit is enough for a 429.
+
+        A 429 can also come from a **ramp limit**: your use grew too fast. Then the error code is `ramp_limit_exceeded`.
+
+        And you know the monthly spend cap (`enforced_spend_limit_reached`, no `retry-after`). In Architect – Foundations, a 429 was an error that clears soon. This one doesn't: every retry fails until somebody raises the cap or a new month begins.
+      try_it: "Read the log of the recipe app. Pick the limit that is full. Then click **Check answer**."
+      opener: "Read the log of the recipe app from top to bottom. What is different in the minute when the errors begin?"
+      starters:
+        - "Where can I see these numbers for my own app?"
+        - "Do all apps of my company share the same limits?"
+        - "How fast can my use grow before I reach a ramp limit?"
+
+  - beat_id: beat_2_ease_the_full_limit
+    title: "Ease the limit that is actually full"
+    target_concept: >
+      Match the change to the full limit. Caching stable input lowers ITPM but not RPM. Spreading a
+      bulk job lowers all three at the busy hour, and a Message Batch moves it to separate limits. A
+      higher limit takes time and can fill up again.
+    exam_traps:
+      - "Asking for a higher limit before looking at what fills the limit"
+      - "Moving the bulk job away and forgetting that the chat alone is over ITPM"
+      - "Expecting the cache to lower the number of requests"
+    check_goal: >
+      Learner finds the settings that keep both limits free at 9 a.m. tomorrow: the manual from the
+      cache, and the job spread over the night or sent as a batch. One change alone never works, and
+      the higher limit never decides.
+    asset_ids:
+      - ccarp_retries_ease_limit_lab
+    pinned_source_refs:
+      - "platform/rate-limits#cache-aware-itpm"
+    learner:
+      title: "Ease the right limit"
+      explain: |
+        A web shop has a live chat and a big job:
+
+        - **The chat** sends 100 requests per minute at 9 a.m. Each one holds the same manual (5,000 tokens) and about 1,000 new tokens.
+        - **The job** writes 30,000 product texts every morning. It sends 1,500 requests per minute, with 400 tokens each.
+
+        Rate limits belong to the whole company, so the chat and the job share them. At 9 a.m. both run, and the chat gets 429 errors.
+
+        Look at each limit on its own. Which number is too high, and who makes it so high? A change helps only if it touches that number.
+
+        The shop, its limits and all its numbers are invented.
+      try_it: "Pick your guess and click **Run**. Then change the settings until you reach the goal."
+      opener: "Pick your guess and click **Run** with the starting settings. Who fills each of the two limits?"
+      starters:
+        - "How do I find out which app fills our limit?"
+        - "How do I ask for a higher limit?"
+        - "Can I give each app its own share of the limit?"
+
+  - beat_id: beat_3_retry_in_one_layer
+    title: "Retry in one layer with jitter and a circuit breaker"
+    target_concept: >
+      Retries in the SDK, a wrapper and a queue multiply, so one layer owns them, with exponential
+      backoff, jitter and a cap. During a long overload, a circuit breaker stops the calls and the
+      app's own code falls back to another model. The API's server-side fallback doesn't run then.
+    exam_traps:
+      - "Adding the tries of three layers instead of multiplying them"
+      - "Waiting longer without spreading the waits, so that all clients still come back together"
+      - "Expecting the API's own fallback setting to run on an overload"
+    check_goal: >
+      Learner makes three decisions for a newspaper app: how many calls three layers make and what to
+      change, how to break up waves of retries, and what to do when an overload lasts ten minutes.
+    asset_ids:
+      - ccarp_retries_one_layer
+    pinned_source_refs:
+      - "platform/errors#retries"
+    learner:
+      title: "When retries pile up"
+      explain: |
+        Retries can sit in several places. The Claude SDK sends a failed call up to three times. Many teams add a **wrapper**: their own code around the call, with its own loop. And a queue can start the whole job again. Each of these is a **layer**, one around the other.
+
+        Two more ideas for the time when many calls fail together:
+
+        - **Jitter** is a small random extra time in each wait.
+        - A **circuit breaker** is a switch in your code. After several errors in a row, it opens, and all calls stop for a while. Then it lets one call through as a test.
+
+        Below, a newspaper lets Claude write a short summary of every article.
+      try_it: "Read each case and pick what the newspaper should do. Click **Choose** to see what happens."
+      opener: "Start with the first case. How often does Claude's API hear about this one article, and who repeats the call?"
+      starters:
+        - "How do I turn off the SDK's retries in PHP?"
+        - "How long should a circuit breaker stay open?"
+        - "Does Claude Code change to another model by itself?"
+
+  - beat_id: beat_4_no_double_effect
+    title: "Stop retries from repeating a side effect"
+    target_concept: >
+      A call that never ran (429) or only reads can be sent again. A call that changes something and
+      may have run needs one idempotency key per action, made before the first try, and a server that
+      stores it with the result. Without such a server, reconcile the first request: done, surely
+      never ran, or unknown. A prompt rule doesn't help, because the wrapper retries without Claude.
+    exam_traps:
+      - "Sending an idempotency key to a server that ignores it"
+      - "Reading an empty lookup as proof that the first call never ran"
+      - "Fixing a retry in the wrapper with a rule in the system prompt"
+    check_goal: >
+      Learner finds the fact that makes a retry with the same key safe, then changes one fact at a
+      time. The trick: a rule in the system prompt changes nothing, because Claude never sees the
+      timeout.
+    asset_ids:
+      - ccarp_retries_side_effect_lab
+    pinned_source_refs:
+      - "mcp/spec-server-tools#calling-tools"
+      - "platform/go-sdk#retries-for-create-methods"
+    learner:
+      title: "When the first call may have worked"
+      explain: |
+        A timeout says that no answer came. It doesn't say if the work was done. Maybe the other system did everything, and only its answer got lost.
+
+        You know the **idempotency key**: one saved ID for one action. Your code makes it once, before the first try, and sends the same key with every retry. A server that supports keys stores each one with the first result. When a key comes again, this server returns that result and doesn't act a second time.
+
+        You can also **reconcile**: find out what happened to the first call before you send another one.
+
+        Below, a call to a parts system gets no answer. Nobody wants the same parts twice.
+      try_it: "Read the case. Click the sentence that makes B safe. Then change one fact in each round."
+      opener: "The call timed out. What do you know for certain about the 4 brake discs, and what don't you know?"
+      starters:
+        - "Where should my code save the key?"
+        - "What does `idempotentHint` say about a tool?"
+        - "How can a server recognize a repeated request?"
+
+checked_facts:
+  - id: cache_reads_dont_count_toward_itpm
+    wrong_belief: "All input tokens count toward the limit on input tokens per minute, so text from the cache fills it, too."
+    fact: "By default, the limit on input tokens per minute counts only new input and text that is being written to the cache, while text that is read from the cache doesn't count."
+    sources:
+      - "platform/rate-limits#cache-aware-itpm"
+    official_url: "https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm"
+    steps:
+      - beat_1_which_limit_is_full
+      - beat_2_ease_the_full_limit
+  - id: sdk_makes_three_attempts
+    wrong_belief: "A loop with 5 tries around the SDK makes at most 5 calls."
+    fact: "By default, the SDK sends a failed request up to three times in all, so a loop with 5 tries around it can make 15 calls unless you turn off the retries in one of the two places."
+    sources:
+      - "platform/errors#retries"
+    official_url: "https://platform.claude.com/docs/en/api/errors#retries"
+    steps:
+      - beat_3_retry_in_one_layer
+  - id: lost_answer_may_mean_done
+    wrong_belief: "A call that timed out has failed, so it is always safe to send it again."
+    fact: "When the answer to a tool call is lost, the tool may already have run, and a second call can repeat its effects, while a request that the API refused with a 429 was never processed."
+    sources:
+      - "mcp/spec-server-tools#calling-tools"
+      - "platform/go-sdk#retries-for-create-methods"
+    official_url: "https://modelcontextprotocol.io/specification/2026-07-28/server/tools#calling-tools"
+    steps:
+      - beat_4_no_double_effect

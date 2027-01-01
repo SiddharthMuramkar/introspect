@@ -1,0 +1,59 @@
+asset_id: ccarp_retries_quiz_1_twin
+lesson_id: ccarp-stop-retries-piling-up
+widget_kind: concept_check
+title: "Twin 1: Saturdays at the paint shop"
+check_id: chk_ccarp_retries_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_ease_the_full_limit
+twin_of_asset_id: ccarp_retries_quiz_1
+task_statement_ids:
+  - ccarp-production-reliability-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: now the input is full, and every customer is waiting. Ask what
+  each request repeats.
+prompt_markdown: >-
+  A paint shop answers questions in a live chat. Each request begins with the same price list of
+  4,500 tokens. Every Saturday at 11 a.m., the chat gets 429 errors. These are the numbers for
+  that minute. Which change solves the problem?
+code_language: text
+code_snippet: |
+  Per minute               Used       Limit
+  Requests                  400       4,000
+  Input, not cached   2,000,000   2,000,000
+  Output                 60,000     400,000
+options:
+  - option_id: opt_g8t4n2w6
+    label: "Answer the questions in a nightly Message Batch"
+  - option_id: opt_x7d9m3k5
+    label: "Repeat the failed requests after a random wait"
+  - option_id: opt_p2v6c8j4
+    label: "Ask Claude to give much shorter answers in the chat window"
+  - option_id: opt_k5h3r7b9
+    label: "Let Claude read the fixed price list from the cache"
+server_only:
+  correct_option_ids:
+    - opt_k5h3r7b9
+  per_option_rationales:
+    opt_g8t4n2w6: >
+      A batch has its own limits. But these customers are waiting in the chat, and a batch can
+      take up to 24 hours.
+    opt_x7d9m3k5: >
+      Each new try sends the whole price list again. Next Saturday at 11 a.m., the input limit
+      is full again.
+    opt_p2v6c8j4: >
+      Shorter answers mean less output. But output is at 60,000 of 400,000, so it isn't the
+      problem.
+    opt_k5h3r7b9: >
+      Input is full, and 4,500 of about 5,000 tokens in each request are the same list. Text
+      that is read from the cache doesn't count, so about 200,000 tokens are left.
+  explanation_summary: >
+    Here the input tokens are full, and every request repeats the same text. By default, text
+    that Claude reads from the cache doesn't count toward this limit.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/rate-limits"
+      scope_constraint: standard
