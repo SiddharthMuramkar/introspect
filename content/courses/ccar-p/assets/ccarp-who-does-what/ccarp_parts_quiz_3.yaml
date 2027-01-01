@@ -1,0 +1,62 @@
+asset_id: ccarp_parts_quiz_3
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Quiz 3: 300 letters a day"
+check_id: chk_ccarp_parts_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_share_out_new_job
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/measuring-agent-autonomy"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/trustworthy-agents"
+    scope_constraint: standard
+tutor_notes: >
+  One person approves everything and has stopped reading. The option with a second person tempts most,
+  because it sounds careful. Ask how long 300 letters take. Don't say that fewer approvals can be safer
+  before the Learner has answered.
+prompt_markdown: >-
+  Claude writes the letters of a town office: about 290 answers on opening hours, and about 10 that
+  refuse a family money for rent. Mr. Haas knows the rules, and he approves all 300 letters each day.
+  Last week, two wrong refusals went out with his signature. Which change gives each refusal a real
+  check?
+options:
+  - option_id: opt_p7x3n8d5
+    label: "Send the answers on opening hours without him, and give him time for the refusals"
+  - option_id: opt_f2m9k6w4
+    label: "Ask a second person in the office to approve the 300 letters after Mr. Haas"
+  - option_id: opt_y5r4c7b8
+    label: "Let Claude mark the refusals that it isn't sure about, and give him time for those"
+  - option_id: opt_l8v2t5q3
+    label: "Save each refusal with his name and the time, so that the office can find any mistakes"
+server_only:
+  correct_option_ids:
+    - opt_p7x3n8d5
+  per_option_rationales:
+    opt_p7x3n8d5: >
+      A wrong answer on opening hours costs somebody a walk, and a second letter corrects it. A wrong
+      refusal can cost a family its home. With 10 letters in place of 300, Mr. Haas has time to read each
+      refusal and to change it.
+    opt_f2m9k6w4: >
+      The second person gets the same pile of 300 letters and has as little time. Two quick signatures
+      aren't one real check.
+    opt_y5r4c7b8: >
+      Claude can be sure and wrong. A wrong refusal that it is sure about would go out, and nobody would
+      have read it.
+    opt_l8v2t5q3: >
+      That helps the office find a mistake later. But by then, the family has the letter. A saved letter
+      doesn't check anything before it goes out.
+  explanation_summary: >
+    When a person has to approve everything, the important letters get lost in the pile. Anthropic's
+    research says that approving each action causes friction without necessarily making anything safer.
+    Keep the person's time for the parts where a mistake hurts somebody.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/measuring-agent-autonomy#looking-ahead"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/trustworthy-agents#designing-for-human-control"
+      scope_constraint: standard

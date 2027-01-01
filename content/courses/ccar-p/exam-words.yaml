@@ -1,17 +1,17 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
-  #who-does-each-part# - id: ccarp-word-accountability
-  #who-does-each-part#   word: "accountability"
-  #who-does-each-part#   plain_sentence: "A named person can explain the result, change it and answers for it."
-  #who-does-each-part#   lesson_id: ccarp-who-does-each-part
-  #who-does-each-part#   lesson_title: "Decide what Claude does and what a person keeps"
-  #who-does-each-part#   beat_id: beat_3_name_the_person
-  #who-does-each-part#   step_number: 3
-  #who-does-each-part#   doc_url: https://www.anthropic.com/legal/aup
+  - id: ccarp-word-accountability
+    word: "accountability"
+    plain_sentence: "A named person can explain the result, change it and answers for it."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_3_name_the_person
+    step_number: 3
+    doc_url: https://www.anthropic.com/legal/aup
 
   #one-skill-many-teams# - id: ccarp-word-agent-skill
   #one-skill-many-teams#   word: "Agent Skill"
@@ -22,14 +22,14 @@ entries: []
   #one-skill-many-teams#   step_number: 1
   #one-skill-many-teams#   doc_url: https://claude.com/resources/articles/skills-explained
 
-  #who-does-each-part# - id: ccarp-word-delegation
-  #who-does-each-part#   word: "delegation"
-  #who-does-each-part#   plain_sentence: "Deciding who does which part of a job, Claude or a person."
-  #who-does-each-part#   lesson_id: ccarp-who-does-each-part
-  #who-does-each-part#   lesson_title: "Decide what Claude does and what a person keeps"
-  #who-does-each-part#   beat_id: beat_1_split_the_job
-  #who-does-each-part#   step_number: 1
-  #who-does-each-part#   doc_url: https://academy.claude.com/courses/ai-fluency-framework-foundations/a-closer-look-at-delegation
+  - id: ccarp-word-delegation
+    word: "delegation"
+    plain_sentence: "Deciding who does which part of a job, Claude or a person."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_1_split_the_job
+    step_number: 1
+    doc_url: https://academy.claude.com/courses/ai-fluency-framework-foundations/a-closer-look-at-delegation
 
   #one-skill-many-teams# - id: ccarp-word-delegation-boundary
   #one-skill-many-teams#   word: "delegation boundary"
@@ -76,14 +76,14 @@ entries: []
   #check-a-team-of-agents#   step_number: 1
   #check-a-team-of-agents#   doc_url: https://www.anthropic.com/research/building-effective-agents
 
-  #who-does-each-part# - id: ccarp-word-reversibility
-  #who-does-each-part#   word: "reversibility"
-  #who-does-each-part#   plain_sentence: "Whether an effect can be undone, by whom and at what cost."
-  #who-does-each-part#   lesson_id: ccarp-who-does-each-part
-  #who-does-each-part#   lesson_title: "Decide what Claude does and what a person keeps"
-  #who-does-each-part#   beat_id: beat_2_two_questions
-  #who-does-each-part#   step_number: 2
-  #who-does-each-part#   doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+  - id: ccarp-word-reversibility
+    word: "reversibility"
+    plain_sentence: "Whether an effect can be undone, by whom and at what cost."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_2_two_questions
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
 
   #one-skill-many-teams# - id: ccarp-word-skill-version-pinning
   #one-skill-many-teams#   word: "Skill version pinning"
@@ -94,14 +94,14 @@ entries: []
   #one-skill-many-teams#   step_number: 1
   #one-skill-many-teams#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
 
-  #who-does-each-part# - id: ccarp-word-stakes
-  #who-does-each-part#   word: "stakes"
-  #who-does-each-part#   plain_sentence: "How bad a mistake is, and for whom."
-  #who-does-each-part#   lesson_id: ccarp-who-does-each-part
-  #who-does-each-part#   lesson_title: "Decide what Claude does and what a person keeps"
-  #who-does-each-part#   beat_id: beat_2_two_questions
-  #who-does-each-part#   step_number: 2
-  #who-does-each-part#   doc_url: https://www.anthropic.com/legal/aup
+  - id: ccarp-word-stakes
+    word: "stakes"
+    plain_sentence: "How bad a mistake is, and for whom."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_2_two_questions
+    step_number: 2
+    doc_url: https://www.anthropic.com/legal/aup
 
   #check-a-team-of-agents# - id: ccarp-word-task-boundary
   #check-a-team-of-agents#   word: "task boundary"

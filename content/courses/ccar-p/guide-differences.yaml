@@ -1,23 +1,23 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
-  #who-does-each-part# - id: ccarp-diff-qualified-reviewer
-  #who-does-each-part#   domain_id: ccarp-d1
-  #who-does-each-part#   exam_objective: ccarp-delegation-between-claude-and-humans
-  #who-does-each-part#   situation: "Deciding about a person"
-  #who-does-each-part#   exam_guide_says: "Justify the split by reversibility, stakes and accountability."
-  #who-does-each-part#   today_says: "In high-risk areas, a qualified person who can change the recommendation must review it. Tell the affected person AI was used."
-  #who-does-each-part#   lesson_id: ccarp-who-does-each-part
-  #who-does-each-part#   lesson_title: "Decide what Claude does and what a person keeps"
-  #who-does-each-part#   beat_id: beat_3_name_the_person
-  #who-does-each-part#   step_number: 3
-  #who-does-each-part#   doc_title: "Usage Policy"
-  #who-does-each-part#   doc_url: https://www.anthropic.com/legal/aup
-  #who-does-each-part#   doc_slug: anthropic-legal/aup
-  #who-does-each-part#   checked_date: "2027-01-01"
+  - id: ccarp-diff-qualified-reviewer
+    domain_id: ccarp-d1
+    exam_objective: ccarp-delegation-between-claude-and-humans
+    situation: "Deciding about a person"
+    exam_guide_says: "Justify the split by reversibility, stakes and accountability."
+    today_says: "In high-risk areas, with a few exceptions, a qualified person who can change the recommendation must review it. Tell the affected person AI was used."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_3_name_the_person
+    step_number: 3
+    doc_title: "Usage Policy"
+    doc_url: https://www.anthropic.com/legal/aup
+    doc_slug: anthropic-legal/aup
+    checked_date: "2027-01-01"
 
   #one-skill-many-teams# - id: ccarp-diff-skills-combine
   #one-skill-many-teams#   domain_id: ccarp-d1

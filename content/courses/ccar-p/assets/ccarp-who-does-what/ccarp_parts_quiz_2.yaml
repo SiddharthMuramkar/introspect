@@ -1,0 +1,62 @@
+asset_id: ccarp_parts_quiz_2
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Quiz 2: The nurse's morning list"
+check_id: chk_ccarp_parts_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_two_questions
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Two options name the same split with different reasons, so the Learner has to judge the reason. The
+  tempting option says that the list can be corrected at noon. Ask what happened to the patient before
+  noon.
+prompt_markdown: >-
+  A nursing service visits sick people at home. Each morning, somebody decides who gets the first
+  visits. The office can correct the list at noon. Some patients need an injection before breakfast.
+  Claude made a list for each of the last 100 days, and 97 of them had no mistake. Which plan has a
+  good reason?
+options:
+  - option_id: opt_n6w3p8t2
+    label: "Claude decides alone, because the office can correct a wrong list at noon"
+  - option_id: opt_v2j7k4d9
+    label: "Claude decides alone, because 97 of its last 100 lists had no mistake"
+  - option_id: opt_x8r5b3q6
+    label: "Claude prepares the list, and a nurse decides, because Claude sounds less sure today than usual"
+  - option_id: opt_h4z9m2s7
+    label: "Claude prepares the list, and a nurse decides, because some patients need an early injection"
+server_only:
+  correct_option_ids:
+    - opt_h4z9m2s7
+  per_option_rationales:
+    opt_n6w3p8t2: >
+      The list can be corrected at noon. But a patient who needed an injection before breakfast has
+      waited for hours by then. Being able to correct a mistake doesn't make it harmless.
+    opt_v2j7k4d9: >
+      97 good lists are a good sign. They also mean three bad lists in 100 days, and the number doesn't
+      say what happened to the patients on those three mornings.
+    opt_x8r5b3q6: >
+      The plan is fine, but this reason isn't. Tomorrow Claude may sound sure, and a late visit will hurt
+      a patient just as much.
+    opt_h4z9m2s7: >
+      This reason looks at the harm of a mistake. The office can correct the list at noon, but a patient
+      who needs an injection before breakfast suffers until then. So a nurse decides before the first
+      visit.
+  explanation_summary: >
+    Ask both questions: can it be undone, and how bad is it? A good plan needs a reason that talks about
+    the mistake itself. How sure Claude sounds and how often it was right don't tell you what one mistake
+    does.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-legal/aup#high-risk-ai-recommendations"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/claude-prompting-best-practices#balancing-autonomy-and-safety"
+      scope_constraint: standard
