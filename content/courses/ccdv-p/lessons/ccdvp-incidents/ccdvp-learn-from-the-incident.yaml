@@ -136,7 +136,7 @@ teaching_beats:
       explain: |
         For four hours, the assistant named the wrong harbor. All tests were green, because none asked for an island trip. And no alert came. The reason why tests and alerts miss a real failure is the **detection gap**.
 
-        Anthropic had one, too. In April 2026, it added a line to the system prompt of Claude Code, to get shorter answers. Weeks of testing showed no problem, but Claude Code got worse. Later, one test from a broader set showed it: a drop of 3%.
+        Anthropic had one, too. In April 2026, it added a line to the system prompt of Claude Code, to get shorter answers. Weeks of testing had shown no problem, but Claude Code got worse. Later, one test from a broader set showed it: a drop of 3%.
 
         So ask two questions after each incident. Which number moved first? And where did the time go after the alert? The person on duty has a **runbook**: a page with steps for an emergency.
       try_it: "Make two decisions for the ferry company. Each time, look at the times and numbers first. Then pick one and click **Choose**."
