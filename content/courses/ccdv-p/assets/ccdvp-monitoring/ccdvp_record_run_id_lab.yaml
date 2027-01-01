@@ -1,0 +1,113 @@
+asset_id: ccdvp_record_run_id_lab
+lesson_id: ccdvp-record-a-run
+widget_kind: what_if_lab
+title: "One failed run at a moving company"
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-api"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+tutor_notes: >
+  Let the learner run the opening first: just the coordinator writes a record, so no question gets an
+  answer. Each setting brings something of its own. Records for every step answer two questions
+  alone. The link to the starting step answers which worker it was. The passed-on ID brings in the
+  server's part. Don't say which question needs which setting before the learner has seen it fail.
+  The run, the Mill Street move, `book_van` and the 30 seconds are invented. The API passes `traceparent`
+  on in `params._meta` for servers that are connected with the MCP connector. An app that calls an
+  MCP server with its own client has to send it there itself.
+lab:
+  form: guess_and_run
+  goal: "Choose what gets recorded, so that the engineer can answer all four questions about the failed run."
+  controls:
+    - type: options
+      id: recorded
+      label: "Steps that get a record"
+      one_row: true
+      start: coordinator
+      options:
+        - { id: coordinator, label: "The coordinator only" }
+        - { id: every_step, label: "Every worker, model call and tool call" }
+    - type: ticks
+      id: links
+      label: "What ties the records together"
+      ticks:
+        - { id: pass_id, label: "Pass the run's ID on: `traceparent` and `params._meta`", start: false }
+        - { id: names_parent, label: "Each step names the step that started it", start: false }
+  guess:
+    label: "How many of the four questions will the record answer?"
+    options:
+      - { id: none_yet, label: "None" }
+      - { id: two_or_three, label: "Two or three" }
+      - { id: all_four, label: "All four" }
+  rows:
+    - id: which_worker
+      title: "Which worker failed?"
+      outcomes:
+        - when: { recorded: coordinator }
+          right: false
+          text: "Nobody knows: the workers left no record."
+        - when: { recorded: every_step, names_parent: false }
+          right: false
+          text: "Nobody knows: a call failed, but all three workers make such calls."
+        - when: { recorded: every_step, names_parent: true }
+          right: true
+          text: "The worker for the Mill Street move: the failed call names it."
+    - id: which_call
+      title: "Which tool call failed?"
+      outcomes:
+        - when: { recorded: coordinator }
+          right: false
+          text: "Nobody knows: no tool call was recorded."
+        - when: { recorded: every_step }
+          right: true
+          text: "`book_van`: its record ends with an error."
+    - id: how_long
+      title: "How long did this call wait?"
+      outcomes:
+        - when: { recorded: coordinator }
+          right: false
+          text: "Nobody knows: there is one time, for the whole run."
+        - when: { recorded: every_step }
+          right: true
+          text: "30 seconds: its record has a start and an end."
+    - id: was_it_server
+      title: "Was it the MCP server?"
+      outcomes:
+        - when: { recorded: coordinator }
+          right: false
+          text: "Nobody knows: the server's work wasn't recorded."
+        - when: { recorded: every_step, pass_id: false }
+          right: false
+          text: "Nobody knows: the server's part shows up as a run of its own."
+        - when: { recorded: every_step, pass_id: true }
+          right: true
+          text: "Yes: inside the server, the van database didn't answer."
+  results:
+    - when: { recorded: coordinator, pass_id: false, names_parent: false }
+      line: "The record answers none of the 4 questions."
+      why: "The engineer sees one thing: the run ended badly. Nobody wrote down what the workers did."
+    - when:
+        - { recorded: coordinator, pass_id: true }
+        - { recorded: coordinator, pass_id: false, names_parent: true }
+      line: "The record answers none of the 4 questions."
+      why: "IDs and names tie records together. But only the coordinator wrote one, so there is nothing to tie."
+    - when: { recorded: every_step, pass_id: false, names_parent: false }
+      line: "The record answers 2 of 4 questions."
+      why: "You see the failed call and its times. But nothing says who started it, and the server's part looks like somebody else's run."
+    - when: { recorded: every_step, pass_id: true, names_parent: false }
+      line: "The record answers 3 of 4 questions."
+      why: "All steps are in one trace, the server's too. But they are just a list. All three workers book vans, and no call says whose it was."
+    - when: { recorded: every_step, pass_id: false, names_parent: true }
+      line: "The record answers 3 of 4 questions."
+      why: "In your app, you can follow each call back to its worker. But the API and the server never got the run's ID, so their parts are traces of their own."
+    - when: { recorded: every_step, pass_id: true, names_parent: true }
+      line: "The record answers all 4 questions."
+      why: "You can go from the run to the worker, to its tool call and into the server. The engineer knows where to look: the van database."
+      note: "You don't have to write this by hand. OpenTelemetry is a common standard for traces, and its libraries fill in the IDs for you, also in PHP."

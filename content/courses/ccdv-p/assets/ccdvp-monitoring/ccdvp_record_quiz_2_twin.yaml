@@ -1,0 +1,47 @@
+asset_id: ccdvp_record_quiz_2_twin
+lesson_id: ccdvp-record-a-run
+widget_kind: concept_check
+title: "Twin 2: Four Messages from a Florist's Agent"
+check_id: chk_ccdvp_record_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_count_tokens_once
+twin_of_asset_id: ccdvp_record_quiz_2
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/cost-tracking"
+    scope_constraint: standard
+tutor_notes: >-
+  Here the four messages have four different IDs, so they are four replies to four requests. The same
+  number in each one is no sign of a repeat: the ID decides.
+prompt_markdown: >-
+  A florist's agent runs on the Agent SDK. In one hour, four customers ask a short question, and
+  Claude answers each of them with one reply. The log has four messages, each with its own
+  `message.id`. Each message shows 12,000 input tokens in its `usage`. How many input tokens did these
+  replies use together?
+options:
+  - option_id: opt_g8c4n1xt
+    label: "36,000, the sum without the first message"
+  - option_id: opt_v3m9h7kq
+    label: "12,000, the number in one of the messages"
+  - option_id: opt_d6w2r5zb
+    label: "48,000, the sum of the four messages"
+  - option_id: opt_s1j8y4pf
+    label: "3,000, a quarter of the number in one message"
+server_only:
+  correct_option_ids:
+    - opt_d6w2r5zb
+  per_option_rationales:
+    opt_g8c4n1xt: "The first message is a reply of its own too, with its own ID. So it counts like the other three."
+    opt_v3m9h7kq: "This would be right for four messages with the same `message.id`. Here each message has its own ID, so each one is another reply."
+    opt_d6w2r5zb: "Four different IDs mean four replies to four requests. Each one used 12,000 input tokens, so you add them up."
+    opt_s1j8y4pf: "Each message shows the usage of its own reply. There is nothing to split up."
+  explanation_summary: >-
+    The ID decides, not the number. Messages with different IDs are different replies, even if their
+    numbers are equal. Just messages that share one ID repeat the same usage.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/cost-tracking#understand-token-usage"
+      scope_constraint: standard

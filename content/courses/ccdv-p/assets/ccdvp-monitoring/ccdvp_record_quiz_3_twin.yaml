@@ -1,0 +1,53 @@
+asset_id: ccdvp_record_quiz_3_twin
+lesson_id: ccdvp-record-a-run
+widget_kind: concept_check
+title: "Twin 3: Customer Letters at an Insurance Company"
+check_id: chk_ccdvp_record_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_keep_enough_text
+twin_of_asset_id: ccdvp_record_quiz_3
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+tutor_notes: >-
+  Two facts changed: the traces hold no text, and the requests go through Message Batches. Let the
+  Learner check for each place if the text of a letter ever got there.
+prompt_markdown: >-
+  An insurance company has a zero data retention agreement with Anthropic. Each night, it sends the
+  day's customer letters to Claude with Message Batches. Claude answers each letter with one word: its
+  category. The company's traces keep IDs and counts, no text. The next morning, the company deletes
+  the letters on its own servers. Where can an auditor find their text that day?
+options:
+  - option_id: opt_a6n4v8jx
+    label: "In the spans in its own traces"
+  - option_id: opt_l3t7q2gk
+    label: "Nowhere, because the agreement covers them"
+  - option_id: opt_o8y5c1wr
+    label: "In Claude's replies to the company"
+  - option_id: opt_i2f9s6bz
+    label: "At Anthropic, with the stored requests"
+server_only:
+  correct_option_ids:
+    - opt_i2f9s6bz
+  per_option_rationales:
+    opt_a6n4v8jx: "These traces keep IDs and counts. They show that a batch ran, but not what the letters said."
+    opt_l3t7q2gk: "The agreement covers the Messages API, but not Message Batches. A batch runs later, so Anthropic has to store it."
+    opt_o8y5c1wr: "Each reply is one word, the category. The text of the letter isn't in it."
+    opt_i2f9s6bz: "Message Batches are outside the agreement, because they need storage. Anthropic keeps batch data for up to 29 days."
+  explanation_summary: >-
+    Zero data retention covers some features and leaves out others. Message Batches, the Files API and
+    Managed Agents hosted by Anthropic need storage, so they are outside it. Check each feature before
+    you send private text.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/api-and-data-retention#platform-features"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/opentelemetry#content-modes"
+      scope_constraint: standard

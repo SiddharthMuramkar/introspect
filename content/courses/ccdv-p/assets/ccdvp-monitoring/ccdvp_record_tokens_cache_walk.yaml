@@ -1,0 +1,107 @@
+asset_id: ccdvp_record_tokens_cache_walk
+lesson_id: ccdvp-record-a-run
+widget_kind: scenario_walkthrough
+title: "Walkthrough: Tokens and Cache at a Moving Company"
+subtitle: "Make two decisions. After each one, see what the records really say."
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+  - ccdvp-cost-architecture-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/cost-tracking"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cache-diagnostics"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: the run's span is the sum of its model calls (38,000 + 12,000 + 10,000 = 60,000), and
+  the three messages are one reply of the coordinator, so its 9,000 tokens are inside the 38,000.
+  Tries that failed halfway and subagents used tokens too. If asked: counting by message ID works for
+  input and cache tokens, but the output count on these messages is a placeholder, so read output
+  tokens from the result message. Decision 2: `tools_changed` covers tools that were added, removed
+  or reordered, and schemas that were written out differently. `previous_message_not_found` means
+  that nothing was compared. All numbers are invented. Don't say which records overlap, or which
+  diagnosis counts, before the learner chooses.
+stages:
+  - stage_id: stage_real_use
+    beat_id: beat_3_count_tokens_once
+    title: "Decision 1: How Many Tokens?"
+    prompt_markdown: >
+      Last night's run left these numbers. The span of the run: 60,000 tokens. The spans of its model
+      calls: 38,000 from the coordinator, 12,000 from a subagent, and 10,000 from two tries that
+      failed halfway. In one reply, the coordinator called three tools at once, so the SDK sent three
+      messages with the same `message.id` and 9,000 input tokens each. How many tokens did the run really
+      use?
+    choices:
+      - choice_id: both_levels
+        label: "120,000: the span of the run and the spans of its model calls"
+        consequence_markdown: >
+          The span of the run is the sum of the calls below it: 38,000 + 12,000 + 10,000. So this
+          adds the same 60,000 tokens twice.
+        tradeoff_note: "Add up one level of a trace, never a span and the spans below it."
+        risk_level: high
+        next_stage_id: stage_cache_gone
+      - choice_id: without_failed
+        label: "50,000: the model calls, without the two tries that failed"
+        consequence_markdown: >
+          Claude had already worked when the tries failed. Their 10,000 tokens were used, even though
+          nobody got an answer.
+        tradeoff_note: "If you leave failed tries out, you never see what failures cost you."
+        risk_level: medium
+        next_stage_id: stage_cache_gone
+      - choice_id: each_call_once
+        label: "60,000: each model call, with the subagent and the tries that failed"
+        consequence_markdown: >
+          This counts each token once. The span of the run is the sum of the same calls. The three
+          messages are one reply, and its 9,000 tokens are already in the coordinator's 38,000.
+        tradeoff_note: "`total_cost_usd` includes subagents too, and a failed run also reports it. But it's an estimate of the SDK. Anthropic's usage report has the real numbers."
+        risk_level: low
+        next_stage_id: stage_cache_gone
+      - choice_id: extra_messages
+        label: "78,000: the model calls and the two extra messages"
+        consequence_markdown: >
+          There are no extra messages: the same `message.id` means the same reply. The SDK sends it in
+          three parts, and each part repeats the numbers of the whole reply.
+        tradeoff_note: "Count each `message.id` once."
+        risk_level: high
+        next_stage_id: stage_cache_gone
+
+  - stage_id: stage_cache_gone
+    beat_id: beat_3_count_tokens_once
+    title: "Decision 2: Why Is the Cache Not Read?"
+    prompt_markdown: >
+      Yesterday, nearly every request read the tools and the rules from the cache. Today, none does.
+      The team added no tool, removed none and changed none. This morning, you add the field
+      `diagnostics` and send a request each minute. At 08:00, the API answers
+      `previous_message_not_found`. At 08:01 and 08:02, it answers `tools_changed`. What is the cause?
+    choices:
+      - choice_id: text_expired
+        label: "The saved text expired before the next request came"
+        consequence_markdown: >
+          Saved text lives for at least five minutes, and your requests are one minute apart. And
+          after an expiry, two equal requests give no difference: `diagnostics` is `null`. Here, the
+          API names one.
+        tradeoff_note: "No difference and nothing read: then the text expired, or it's too short for the cache."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: another_order
+        label: "The app sends the same tools in another order each time"
+        consequence_markdown: >
+          `tools_changed` also means this: the same tools, in a new order. Tools come first in a
+          request, so Claude can't reuse anything after them. A database query without `ORDER BY` is
+          enough to cause it.
+        tradeoff_note: "Sort the tools before you send them. Cache diagnostics work on the Claude API, and on Google Cloud if Anthropic manages Claude there. Managed Agents don't have them."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: api_lost_it
+        label: "The API lost your earlier requests, so there was nothing to reuse"
+        consequence_markdown: >
+          At 08:00, the API had nothing to compare: the request before it didn't have the field
+          `diagnostics`. That says nothing about your cache. At 08:01 and 08:02, the API did compare,
+          and it found a difference.
+        tradeoff_note: "`previous_message_not_found` is no proof of a change. Look at the next answer."
+        risk_level: medium
+        next_stage_id: null

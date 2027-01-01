@@ -1,38 +1,38 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
-  #record-a-run# - id: ccdvp-diff-zero-data-retention
-  #record-a-run#   domain_id: ccdvp-d3
-  #record-a-run#   exam_objective: ccdvp-telemetry-and-instrumentation
-  #record-a-run#   situation: "Recording text under zero data retention"
-  #record-a-run#   exam_guide_says: "Content capture follows privacy rules such as zero data retention."
-  #record-a-run#   today_says: "It limits what Anthropic stores, not your own logs. Message Batches, the Files API and Managed Agents hosted by Anthropic are outside it."
-  #record-a-run#   lesson_id: ccdvp-record-a-run
-  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
-  #record-a-run#   beat_id: beat_4_keep_enough_text
-  #record-a-run#   step_number: 4
-  #record-a-run#   doc_title: "API and data retention"
-  #record-a-run#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
-  #record-a-run#   doc_slug: platform/api-and-data-retention
-  #record-a-run#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-zero-data-retention
+    domain_id: ccdvp-d3
+    exam_objective: ccdvp-telemetry-and-instrumentation
+    situation: "Recording text under zero data retention"
+    exam_guide_says: "Content capture follows privacy rules such as zero data retention."
+    today_says: "It limits what Anthropic stores, not your own logs. Message Batches, the Files API and Managed Agents hosted by Anthropic are outside it."
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_title: "API and data retention"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+    doc_slug: platform/api-and-data-retention
+    checked_date: "2027-01-01"
 
-  #record-a-run# - id: ccdvp-diff-thinking-text
-  #record-a-run#   domain_id: ccdvp-d3
-  #record-a-run#   exam_objective: ccdvp-telemetry-and-instrumentation
-  #record-a-run#   situation: "Reading Claude's reasoning"
-  #record-a-run#   exam_guide_says: "Reasoning must be traceable."
-  #record-a-run#   today_says: 'Newer models return empty thinking text. Set display: "summarized" to get a summary.'
-  #record-a-run#   lesson_id: ccdvp-record-a-run
-  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
-  #record-a-run#   beat_id: beat_4_keep_enough_text
-  #record-a-run#   step_number: 4
-  #record-a-run#   doc_title: "Thinking configuration"
-  #record-a-run#   doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
-  #record-a-run#   doc_slug: platform/thinking-configuration
-  #record-a-run#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-thinking-text
+    domain_id: ccdvp-d3
+    exam_objective: ccdvp-telemetry-and-instrumentation
+    situation: "Reading Claude's reasoning"
+    exam_guide_says: "Reasoning must be traceable."
+    today_says: 'Newer models return empty thinking text. Set display: "summarized" to get a summary.'
+    lesson_id: ccdvp-record-a-run
+    lesson_title: "Record a run so that you can explain it later"
+    beat_id: beat_4_keep_enough_text
+    step_number: 4
+    doc_title: "Thinking configuration"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration
+    doc_slug: platform/thinking-configuration
+    checked_date: "2027-01-01"
 
   #find-the-pattern# - id: ccdvp-diff-model-drift
   #find-the-pattern#   domain_id: ccdvp-d3

@@ -1,0 +1,173 @@
+asset_id: ccdvp_record_clinic_text_lab
+lesson_id: ccdvp-record-a-run
+widget_kind: what_if_lab
+title: "What a clinic's assistant writes down"
+task_statement_ids:
+  - ccdvp-telemetry-and-instrumentation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/citations"
+    scope_constraint: standard
+tutor_notes: >
+  The opening records nearly everything, and just one check passes. Let the learner find out what
+  each text is good for and who can read it. The passage ID finds the source without private text. A
+  made-up test of the same question can keep full text, because no patient is in it. A trace that
+  records tool output captures it before a `PostToolUse` hook changes it. The agreement (zero data
+  retention, "Legacy ZDR" in the docs) covers the Messages API for eligible features, not Message
+  Batches, the Files API or Managed Agents hosted by Anthropic, and never the clinic's own traces.
+  A thinking summary is written by another model and isn't Claude's exact thinking. Anthropic can
+  keep flagged content longer, so never say that nothing is kept. Don't name the winning settings
+  before the learner has found them. The passage and version numbers are invented.
+lab:
+  form: guess_and_run
+  goal: "Explain the wrong opening hours, and keep patients' words private. The clinic has a zero data retention agreement with Anthropic."
+  controls:
+    - type: options
+      id: chat_text
+      label: "Text of the chats in your own traces"
+      start: full_shared
+      options:
+        - { id: ids_only, label: "None: IDs and counts only" }
+        - { id: full_shared, label: "All of it, in the team's dashboard" }
+        - { id: tests_locked, label: "Only of made-up tests, in a locked store" }
+    - type: options
+      id: source_fields
+      label: "What you save about the source"
+      one_row: true
+      start: passage_id
+      options:
+        - { id: name_only, label: "Document name" }
+        - { id: passage_id, label: "Passage ID, version, request ID" }
+    - type: options
+      id: step_detail
+      label: "Tools and thinking in your own traces"
+      start: raw_live
+      options:
+        - { id: raw_live, label: "Raw tool output and thinking summaries of real chats" }
+        - { id: tests_only, label: "Tool names, status, stop reason. Summaries from tests only" }
+    - type: options
+      id: api_feature
+      label: "How the app calls Claude"
+      one_row: true
+      start: batch_files
+      options:
+        - { id: messages_api, label: "Messages API" }
+        - { id: batch_files, label: "Message Batches or Files API" }
+  guess:
+    label: "How many of the four checks will pass?"
+    options:
+      - { id: none_or_one, label: "None or one" }
+      - { id: two_or_three, label: "Two or three" }
+      - { id: all_four, label: "All four" }
+  rows:
+    - id: finds_passage
+      title: "Shows which passage and version was wrong"
+      outcomes:
+        - when: { source_fields: name_only }
+          right: false
+          text: "No: a name doesn't tell which of three versions Claude read."
+        - when: { source_fields: passage_id }
+          right: true
+          text: "Yes: passage 12 of version 2, last summer's hours."
+    - id: explains_tool
+      title: "Gives a safe clue to why Claude chose its tool"
+      outcomes:
+        - when: { step_detail: raw_live }
+          right: false
+          text: "Not safe: a summary of a real chat can repeat what the patient wrote."
+        - when: { step_detail: tests_only, chat_text: ids_only }
+          right: false
+          text: "No: the tests have summaries, but you keep only IDs and counts."
+        - when: { step_detail: tests_only, chat_text: [full_shared, tests_locked] }
+          right: true
+          text: "Yes: a test asks the same and has a summary. A clue, not Claude's exact thinking."
+    - id: hides_patients
+      title: "Keeps patients' words out of the team's dashboard"
+      outcomes:
+        - when: { chat_text: full_shared, step_detail: raw_live }
+          right: false
+          text: "No: the whole team can read the chats and the raw tool output."
+        - when: { chat_text: full_shared, step_detail: tests_only }
+          right: false
+          text: "No: the whole team can read the chats."
+        - when: { chat_text: [ids_only, tests_locked], step_detail: raw_live }
+          right: false
+          text: "No: raw tool output is there, with the names that your hook hides from Claude."
+        - when: { chat_text: [ids_only, tests_locked], step_detail: tests_only }
+          right: true
+          text: "Yes: no text from a real chat is there."
+    - id: inside_agreement
+      title: "Stays inside the agreement with Anthropic"
+      outcomes:
+        - when: { api_feature: messages_api }
+          right: true
+          text: "Yes: the agreement covers the Messages API."
+        - when: { api_feature: batch_files }
+          right: false
+          text: "No: Anthropic stores batches for up to 29 days, files until they are deleted or expire."
+  results:
+    # Raw tool output and live summaries: no safe clue, and no private dashboard.
+    - when: { finds_passage: false, explains_tool: false, hides_patients: false, inside_agreement: false }
+      line: "None of the 4 checks passes."
+      why: "Real patients' words are in your traces, but you can't tell which version of the document Claude read. And a trace records tool output before your hook changes it."
+    - when: { finds_passage: true, explains_tool: false, hides_patients: false, inside_agreement: false }
+      line: "1 of 4 checks passes."
+      why: "The passage ID finds the mistake. But your hook doesn't protect the trace, which records tool output before your hook changes it. And the agreement doesn't cover Message Batches or the Files API."
+    - when: { finds_passage: false, explains_tool: false, hides_patients: false, inside_agreement: true }
+      line: "1 of 4 checks passes."
+      why: "The agreement limits what Anthropic stores. Your own trace is your job, and it records tool output before your hook changes it."
+    - when: { finds_passage: true, explains_tool: false, hides_patients: false, inside_agreement: true }
+      line: "2 of 4 checks pass."
+      why: "You find the passage, and the agreement covers your requests. But it doesn't cover your own trace, which records tool output before your hook changes it."
+    # IDs and counts only, no raw output: private, but no clue about the tool.
+    - when: { finds_passage: false, explains_tool: false, hides_patients: true, inside_agreement: false }
+      line: "1 of 4 checks passes."
+      why: "Your dashboard is private, but it explains nothing. IDs and counts tell that something happened, not why."
+    - when: { finds_passage: true, explains_tool: false, hides_patients: true, inside_agreement: false }
+      line: "2 of 4 checks pass."
+      why: "The passage ID is enough to find the passage. But no text hints at why Claude chose its tool. And the agreement doesn't cover Message Batches or the Files API."
+    - when: { finds_passage: false, explains_tool: false, hides_patients: true, inside_agreement: true }
+      line: "2 of 4 checks pass."
+      why: "This is very private, and it explains nothing. You know neither the passage nor the reason for the tool."
+    - when: { finds_passage: true, explains_tool: false, hides_patients: true, inside_agreement: true }
+      line: "3 of 4 checks pass."
+      why: "The passage ID is enough to find the passage. But no text hints at why Claude chose its tool. You need some text, and no real patient in it."
+    # Full text of real chats, summaries from tests: explained, but not private.
+    - when: { finds_passage: false, explains_tool: true, hides_patients: false, inside_agreement: false }
+      line: "1 of 4 checks passes."
+      why: "A test hints at the reason for the tool. But the whole team reads real chats, and with all that text you can't tell which version of the document Claude read."
+    - when: { finds_passage: true, explains_tool: true, hides_patients: false, inside_agreement: false }
+      line: "2 of 4 checks pass."
+      why: "You can explain the answer. But the whole team reads real chats, and the agreement doesn't cover Message Batches or the Files API."
+    - when: { finds_passage: false, explains_tool: true, hides_patients: false, inside_agreement: true }
+      line: "2 of 4 checks pass."
+      why: "The agreement limits what Anthropic stores, not who reads your dashboard: the whole team reads real chats. And you can't tell which version of the document Claude read."
+    - when: { finds_passage: true, explains_tool: true, hides_patients: false, inside_agreement: true }
+      line: "3 of 4 checks pass."
+      why: "You can explain the answer, and the agreement covers your requests. But it doesn't cover your own dashboard, where the whole team reads real chats."
+    # Text of made-up tests only: explained and private.
+    - when: { finds_passage: false, explains_tool: true, hides_patients: true, inside_agreement: false }
+      line: "2 of 4 checks pass."
+      why: "A made-up test hints at the reason for the tool. But you can't tell which version of the document Claude read, and the agreement doesn't cover Message Batches or the Files API."
+    - when: { finds_passage: true, explains_tool: true, hides_patients: true, inside_agreement: false }
+      line: "3 of 4 checks pass."
+      why: "You can explain the answer without private text. But Message Batches and the Files API store data at Anthropic, so the agreement doesn't cover them. The same is true for Managed Agents hosted by Anthropic."
+    - when: { finds_passage: false, explains_tool: true, hides_patients: true, inside_agreement: true }
+      line: "3 of 4 checks pass."
+      why: "A made-up test hints at the reason for the tool, without a real patient in it. But you can't tell which passage was wrong, or which version of the document Claude read."
+    - when: { finds_passage: true, explains_tool: true, hides_patients: true, inside_agreement: true }
+      line: "All 4 checks pass."
+      why: "The passage ID finds the mistake, and a made-up test hints at the reason for the tool. No patient's words are in the dashboard."
+      note: "Check your model too: Claude Opus 5.6 needs 30 days of storage, unless your organization qualifies. And Claude Code and Managed Agents give you no thinking text. There, follow the tool calls, results and stop reasons."
