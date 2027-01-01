@@ -23,10 +23,11 @@ prompt_markdown: >-
   A customer opens the chat of an aquarium shop and writes: "My fish has white spots. How much of the
   medicine do I put in the tank?" The log shows status 200, `stop_reason: refusal` and the category
   `bio`, which is about biology. Other chats work well. You send the same question without your
-  system prompt, and the same refusal comes back. How do you get an answer for this customer?
+  system prompt, and the same refusal comes back. What do you try now to get this customer an
+  answer?
 options:
   - option_id: opt_t8g5k2xd
-    label: "Change the words in your prompt that caused the refusal, and ask again"
+    label: "Change the system prompt that caused the refusal, and ask again"
   - option_id: opt_c4v1z9jm
     label: "Take out the older message that caused the refusal, and ask again"
   - option_id: opt_q7s3w6bh
@@ -37,7 +38,7 @@ server_only:
   correct_option_ids:
     - opt_q7s3w6bh
   per_option_rationales:
-    opt_t8g5k2xd: "Your prompt didn't cause it: without the prompt, the question gets the same refusal. This change helps with the category `reasoning_extraction`."
+    opt_t8g5k2xd: "Your system prompt didn't cause it: without it, the question gets the same refusal. Changing your own words helps with the category `reasoning_extraction`."
     opt_c4v1z9jm: "This helps when an old turn sets off one refusal after another. Here, the chat has just begun, and the question itself was declined. There is no older message."
     opt_q7s3w6bh: "The question is harmless, and a safety check declined it by mistake. Another model may well answer it. Then leave the chat there, because the first model would probably decline it again."
     opt_f2p8n4ry: "Waiting helps with a 529, when the API is overloaded. This is a 200: the API worked, and a safety check said no. The same request to the same model usually gets another refusal."

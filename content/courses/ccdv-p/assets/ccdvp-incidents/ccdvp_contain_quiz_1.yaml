@@ -34,7 +34,7 @@ options:
   - option_id: opt_z4h6c1pj
     label: "Bring back the prompt from before the release, and leave the tools as they are"
   - option_id: opt_g8d5w3fy
-    label: "Go on selling flowers in the chat, and leave the day of each delivery open"
+    label: "Go on selling flowers in the chat, and say that the delivery day is still open"
 server_only:
   correct_option_ids:
     - opt_g8d5w3fy

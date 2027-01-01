@@ -295,7 +295,7 @@ describe("Step 4 and the quiz", () => {
   it.each([
     [
       "ccdvp_contain_quiz_1",
-      /leave the day of each delivery open/,
+      /say that the delivery day is still open/,
       /to your second model/,
     ],
     ["ccdvp_contain_quiz_2", /to your second model/, /Bring back the prompt/],
