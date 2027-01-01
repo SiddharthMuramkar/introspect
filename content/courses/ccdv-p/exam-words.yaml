@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -34,23 +34,23 @@ entries: []
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
-  #leave-a-run-alone# - id: ccdvp-word-escalation-design
-  #leave-a-run-alone#   word: "escalation design"
-  #leave-a-run-alone#   plain_sentence: "Who is called next when nobody answers."
-  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
-  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
-  #leave-a-run-alone#   beat_id: beat_4_who_gets_called
-  #leave-a-run-alone#   step_number: 4
-  #leave-a-run-alone#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf#page=8
+  - id: ccdvp-word-escalation-design
+    word: "escalation design"
+    plain_sentence: "Who is called next when nobody answers."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_4_who_gets_called
+    step_number: 4
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf#page=8
 
-  #leave-a-run-alone# - id: ccdvp-word-event-driven-responder
-  #leave-a-run-alone#   word: "event-driven responder"
-  #leave-a-run-alone#   plain_sentence: "A run that is started by something that happened."
-  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
-  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
-  #leave-a-run-alone#   beat_id: beat_1_what_starts_it
-  #leave-a-run-alone#   step_number: 1
-  #leave-a-run-alone#   doc_url: https://code.claude.com/docs/en/routines#configure-triggers
+  - id: ccdvp-word-event-driven-responder
+    word: "event-driven responder"
+    plain_sentence: "A run that is started by something that happened."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_1_what_starts_it
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/routines#configure-triggers
 
   #set-rules-for-the-company# - id: ccdvp-word-gateway-routing
   #set-rules-for-the-company#   word: "gateway routing"
@@ -61,14 +61,14 @@ entries: []
   #set-rules-for-the-company#   step_number: 3
   #set-rules-for-the-company#   doc_url: https://code.claude.com/docs/en/gateways#how-a-gateway-works
 
-  #leave-a-run-alone# - id: ccdvp-word-goal-driven-run
-  #leave-a-run-alone#   word: "goal-driven run"
-  #leave-a-run-alone#   plain_sentence: "The agent works until a stated end is proved."
-  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
-  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
-  #leave-a-run-alone#   beat_id: beat_2_provable_finish
-  #leave-a-run-alone#   step_number: 2
-  #leave-a-run-alone#   doc_url: https://code.claude.com/docs/en/goal#write-an-effective-condition
+  - id: ccdvp-word-goal-driven-run
+    word: "goal-driven run"
+    plain_sentence: "The agent works until a stated end is proved."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_2_provable_finish
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/goal#write-an-effective-condition
 
   #set-rules-for-the-company# - id: ccdvp-word-managed-settings
   #set-rules-for-the-company#   word: "managed settings"
@@ -88,14 +88,14 @@ entries: []
   #set-rules-for-the-company#   step_number: 2
   #set-rules-for-the-company#   doc_url: https://code.claude.com/docs/en/managed-mcp#policy-based-control-with-allowlists-and-denylists
 
-  #leave-a-run-alone# - id: ccdvp-word-notification-design
-  #leave-a-run-alone#   word: "notification design"
-  #leave-a-run-alone#   plain_sentence: "Which ending tells whom, and what stays quiet."
-  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
-  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
-  #leave-a-run-alone#   beat_id: beat_4_who_gets_called
-  #leave-a-run-alone#   step_number: 4
-  #leave-a-run-alone#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf#page=8
+  - id: ccdvp-word-notification-design
+    word: "notification design"
+    plain_sentence: "Which ending tells whom, and what stays quiet."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_4_who_gets_called
+    step_number: 4
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf#page=8
 
   #set-rules-for-the-company# - id: ccdvp-word-quality-and-safety-bar
   #set-rules-for-the-company#   word: "quality and safety bar"
@@ -115,12 +115,12 @@ entries: []
   #set-rules-for-the-company#   step_number: 3
   #set-rules-for-the-company#   doc_url: https://code.claude.com/docs/en/monitoring-usage#administrator-configuration
 
-  #leave-a-run-alone# - id: ccdvp-word-unattended-operation
-  #leave-a-run-alone#   word: "unattended operation"
-  #leave-a-run-alone#   plain_sentence: "An agent works while nobody watches."
-  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
-  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
-  #leave-a-run-alone#   beat_id: beat_1_what_starts_it
-  #leave-a-run-alone#   step_number: 1
-  #leave-a-run-alone#   doc_url: https://code.claude.com/docs/en/best-practices#let-claude-run-without-you
+  - id: ccdvp-word-unattended-operation
+    word: "unattended operation"
+    plain_sentence: "An agent works while nobody watches."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_1_what_starts_it
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/best-practices#let-claude-run-without-you
   # END Topic 11: ccdvp-unattended-and-company

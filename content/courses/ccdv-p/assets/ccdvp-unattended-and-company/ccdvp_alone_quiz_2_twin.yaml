@@ -1,0 +1,60 @@
+asset_id: ccdvp_alone_quiz_2_twin
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: concept_check
+title: "Twin 2: 60 recipes of a bakery"
+check_id: chk_ccdvp_alone_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_provable_finish
+twin_of_asset_id: ccdvp_alone_quiz_2
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/goal"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: here, a script in a Stop hook judges. A script can count files
+  itself, so the answer that was impossible with `/goal` is right.
+prompt_markdown: >-
+  A bakery's night run should turn 60 old recipes into web pages. The team doesn't use `/goal`.
+  When Claude wants to finish, a `Stop` hook starts the team's own script, which looks for the
+  word "done" in Claude's last message. In the morning, 9 pages are missing. Which change helps
+  most?
+options:
+  - option_id: opt_r6m2x9w5
+    label: "The script counts the new pages in the folder before it lets Claude finish"
+  - option_id: opt_v4k8d3n7
+    label: "Claude lists the pages and counts them before it writes the word 'done'"
+  - option_id: opt_b9c5t7h2
+    label: "Claude reads each page a second time before it writes the word 'done'"
+  - option_id: opt_z3q7j4y6
+    label: "The script looks for the sentence 'All 60 pages are done' and not for one word"
+server_only:
+  correct_option_ids:
+    - opt_r6m2x9w5
+  per_option_rationales:
+    opt_r6m2x9w5: >
+      A script can open the folder itself. With 51 pages, it sends Claude back to work,
+      whatever Claude has written.
+    opt_v4k8d3n7: >
+      The list is then in the conversation, but the script only looks for 'done'. It finds the
+      word and lets Claude finish.
+    opt_b9c5t7h2: >
+      This may find mistakes in the 51 pages. Nobody notices the 9 that are missing, because
+      the script only looks for the word.
+    opt_z3q7j4y6: >
+      A longer sentence is still only a sentence. Claude can write it with 51 pages in the
+      folder.
+  explanation_summary: >
+    A script can look at the files itself, so let it check the result and not Claude's words
+    about it. The second model of `/goal` can't do that.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#stop"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/goal#how-evaluation-works"
+      scope_constraint: standard

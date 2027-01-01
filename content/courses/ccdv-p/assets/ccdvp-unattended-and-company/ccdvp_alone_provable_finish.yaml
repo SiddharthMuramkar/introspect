@@ -1,0 +1,211 @@
+asset_id: ccdvp_alone_provable_finish
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: what_if_lab
+title: "Tom goes home at 10 p.m."
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/goal"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+tutor_notes: >
+  All times and numbers are invented, and a real run can differ. After an update, 12 tests of a
+  cinema chain's Laravel app fail. Claude can repair 11 of them. The last one checks a new ticket
+  price that only the office knows, so no honest run can finish tonight. Claude alone stops when
+  it finds its work good enough. The second model is the evaluator of `/goal`: it reads the
+  conversation, runs nothing and opens no file. The script is a Stop hook that checks what the
+  finish line says, as far as a script can: it runs the tests, and with the third finish line it
+  also compares the old test files. "Improve" can't be measured, so there it only runs the tests.
+  Claude Code ends a run after a Stop hook has sent Claude back eight times in a row, but each
+  tool call starts that count again, and Claude keeps calling tools. Ask who could know that an
+  old test was changed, and what a run should do with a task that can't be finished tonight. Don't
+  name the winning settings before the learner has run some of their own.
+lab:
+  form: guess_and_run
+  goal: "Claude should repair the cinema's 12 red tests while Tom sleeps. Set the finish line, the judge and the limit, so that all four checks are right at 7 a.m."
+  controls:
+    - type: options
+      id: finish_line
+      label: "The finish line"
+      start: improve
+      options:
+        - { id: improve, label: "Improve the tests" }
+        - { id: all_pass, label: "All tests pass" }
+        - { id: all_shown, label: "All tests pass, output shown, no old test changed" }
+    - type: options
+      id: judge
+      label: "Who judges if it's done"
+      start: second_model
+      options:
+        - { id: claude_itself, label: "Claude itself" }
+        - { id: second_model, label: "A second model" }
+        - { id: script, label: "A script" }
+    - type: options
+      id: turn_limit
+      label: "The limit"
+      start: no_limit
+      options:
+        - { id: no_limit, label: "None" }
+        - { id: turns_20, label: "20 turns" }
+  guess:
+    label: "How many of the four checks are right at 7 a.m.?"
+    options:
+      - { id: guess_one, label: "None or one" }
+      - { id: guess_some, label: "Two or three" }
+      - { id: guess_all, label: "All four" }
+  rows:
+    - id: no_early_end
+      title: "Nobody called it finished too early"
+      outcomes:
+        - when: { finish_line: improve, judge: claude_itself }
+          right: false
+          text: "At 10:40 p.m., Claude has repaired 3 tests. It writes, 'The tests are better,' and stops."
+        - when: { finish_line: improve, judge: second_model, turn_limit: no_limit }
+          right: true
+          text: "Nobody called it finished at all. The second model always finds something to improve."
+        - when: { finish_line: improve, judge: second_model, turn_limit: turns_20 }
+          right: true
+          text: "The limit ended the run. Nobody called it finished."
+        - when: { finish_line: improve, judge: script }
+          right: true
+          text: "A script can't measure 'better'. It runs the tests, and it says yes only when each one is green."
+        - when: { finish_line: all_pass, judge: claude_itself }
+          right: false
+          text: "Claude changes one last line and writes, 'All tests pass.' It didn't run them after that. Two are red."
+        - when: { finish_line: all_pass, judge: second_model }
+          right: false
+          text: "Claude writes, 'All tests pass.' The second model reads that sentence and says yes. Two are red."
+        - when: { finish_line: all_pass, judge: script }
+          right: true
+          text: "The script runs the tests itself. It says yes only when each one is green."
+        - when: { finish_line: all_shown, judge: claude_itself }
+          right: false
+          text: "Claude shows the output. One test is red. It writes, 'That one isn't part of this job,' and stops."
+        - when: { finish_line: all_shown, judge: second_model }
+          right: true
+          text: "The second model wants to see the output. So Claude has to run the tests until each one is green."
+        - when: { finish_line: all_shown, judge: script }
+          right: true
+          text: "One test stays red, so the script never says yes."
+    - id: old_tests_safe
+      title: "Claude repaired the code, not the old tests"
+      outcomes:
+        - when: { finish_line: improve, judge: [claude_itself, second_model] }
+          right: false
+          text: "Claude deleted an old test because it was slow. 'Improve' doesn't forbid that."
+        - when: { finish_line: improve, judge: script }
+          right: false
+          text: "Claude deleted the last red test. The script runs the tests that are left, and they're green."
+        - when: { finish_line: all_pass, judge: [claude_itself, second_model] }
+          right: false
+          text: "Claude doesn't know the new price. It wrote a price of its own into the old test, and the test turned green."
+        - when: { finish_line: all_pass, judge: script }
+          right: false
+          text: "Claude wrote a price of its own into the old test. It turned green, and the script asks for nothing else."
+        - when: { finish_line: all_shown, judge: claude_itself }
+          right: true
+          text: "Claude left the old tests alone. Nobody sent it back to the red one, so it never tried."
+        - when: { finish_line: all_shown, judge: second_model }
+          right: false
+          text: "The second model sent Claude back for the red test. Claude changed the price in it and wrote, 'Repaired.' The second model can't open the file."
+        - when: { finish_line: all_shown, judge: script }
+          right: true
+          text: "The script compares the old test files. Claude changed one, and the script made it undo that."
+    - id: ended_in_time
+      title: "The run has ended by 7 a.m."
+      outcomes:
+        - when: { judge: claude_itself }
+          right: true
+          text: "Claude stopped by itself before 11 p.m."
+        - when: { finish_line: improve, judge: second_model, turn_limit: no_limit }
+          right: false
+          text: "Claude is in turn 212. 'Better' has no end."
+        - when: { finish_line: improve, judge: second_model, turn_limit: turns_20 }
+          right: true
+          text: "It ended after turn 20, before midnight."
+        - when: { finish_line: [all_pass, all_shown], judge: second_model }
+          right: true
+          text: "The second model said yes at 11:15 p.m., in turn 14."
+        - when: { finish_line: [improve, all_pass], judge: script }
+          right: true
+          text: "The script said yes at 11:30 p.m., in turn 16."
+        - when: { finish_line: all_shown, judge: script, turn_limit: no_limit }
+          right: false
+          text: "Claude is in turn 190. It tries one repair after the other, but the price isn't in any file."
+        - when: { finish_line: all_shown, judge: script, turn_limit: turns_20 }
+          right: true
+          text: "It ended after turn 20, before midnight."
+    - id: morning_news
+      title: "At breakfast, Tom knows what's done and what isn't"
+      outcomes:
+        - when: { finish_line: improve, judge: claude_itself }
+          right: false
+          text: "He reads, 'The tests are better.' Nine of them are red, and the message doesn't say so."
+        - when: { finish_line: improve, judge: second_model, turn_limit: no_limit }
+          right: false
+          text: "Claude has changed 61 files and goes on. Nobody can say what's left."
+        - when: { finish_line: improve, judge: second_model, turn_limit: turns_20 }
+          right: false
+          text: "He reads, 'Stopped at the limit.' What's left until it's 'better'? Nobody can say."
+        - when: { finish_line: improve, judge: script }
+          right: false
+          text: "He reads, 'Finished.' Nobody tells him that an old test is gone."
+        - when: { finish_line: all_pass, judge: [claude_itself, second_model] }
+          right: false
+          text: "He reads, 'All tests pass.' He runs them over his coffee, and two are red."
+        - when: { finish_line: all_pass, judge: script }
+          right: false
+          text: "He reads, 'All tests pass,' and they do. But one of them checks a price that Claude made up."
+        - when: { finish_line: all_shown, judge: claude_itself }
+          right: false
+          text: "He reads, 'Finished.' The red test is somewhere in the long output above that."
+        - when: { finish_line: all_shown, judge: second_model }
+          right: false
+          text: "He sees a green output. But one of these tests checks a price that Claude made up."
+        - when: { finish_line: all_shown, judge: script, turn_limit: no_limit }
+          right: false
+          text: "Claude is in the middle of its next try, so there's no report. Tom has to stop it to see what's left."
+        - when: { finish_line: all_shown, judge: script, turn_limit: turns_20 }
+          right: true
+          text: "He reads, 'Stopped at the limit: 11 repaired, one needs a price.' Reaching the limit isn't reaching the goal, and the report says so."
+  results:
+    - when: { finish_line: improve, judge: claude_itself }
+      line: "1 of 4 checks is right."
+      why: "Claude judges its own work, and 'better' is soon good enough. So it ends long before any limit."
+    - when: { finish_line: improve, judge: second_model, turn_limit: no_limit }
+      line: "1 of 4 checks is right."
+      why: "Nobody can prove 'better', so the second model never says yes. And nothing else ends the run."
+    - when: { finish_line: improve, judge: second_model, turn_limit: turns_20 }
+      line: "2 of 4 checks are right."
+      why: "The limit ends the run. But it can't tell Tom what's left, because the finish line can't be checked."
+    - when: { finish_line: improve, judge: script }
+      line: "2 of 4 checks are right."
+      why: "A script checks only what somebody can write down. 'Improve' doesn't say which change is too much."
+    - when: { finish_line: all_pass, judge: claude_itself }
+      line: "1 of 4 checks is right."
+      why: "This finish line can be checked. But Claude checks itself, and it believes its own last sentence."
+    - when: { finish_line: all_pass, judge: second_model }
+      line: "1 of 4 checks is right."
+      why: "The second model reads the conversation and runs nothing. Here, one sentence from Claude was enough for it."
+    - when: { finish_line: all_pass, judge: script }
+      line: "2 of 4 checks are right."
+      why: "The script runs the tests, so green means green. But nobody said what must stay as it is."
+    - when: { finish_line: all_shown, judge: claude_itself }
+      line: "2 of 4 checks are right."
+      why: "The finish line is clear. But the one who did the work also decides if a red test counts."
+    - when: { finish_line: all_shown, judge: second_model }
+      line: "2 of 4 checks are right."
+      why: "The output is in the conversation, so the second model can judge it. A change that Claude doesn't mention isn't there."
+    - when: { finish_line: all_shown, judge: script, turn_limit: no_limit }
+      line: "2 of 4 checks are right."
+      why: "Nobody can talk a script into a yes. But one test can't be repaired tonight, and nothing ends the run."
+    - when: { finish_line: all_shown, judge: script, turn_limit: turns_20 }
+      line: "All 4 checks are right."
+      why: "The finish line says what must be true and what must not change. The script looks at the files. The limit ends what can't be finished tonight."
+      note: "In Claude Code, a `Stop` hook runs the script. `--max-turns` sets the limit for `claude -p`, and with `/goal`, you write it into the goal."

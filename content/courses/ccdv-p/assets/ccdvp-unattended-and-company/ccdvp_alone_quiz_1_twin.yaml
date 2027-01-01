@@ -1,0 +1,58 @@
+asset_id: ccdvp_alone_quiz_1_twin
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: concept_check
+title: "Twin 1: The music school's forgotten pull requests"
+check_id: chk_ccdvp_alone_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_what_starts_it
+twin_of_asset_id: ccdvp_alone_quiz_1
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/scheduled-tasks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/routines"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the work is about pull requests in which nothing happens, and it
+  has a fixed time. Something that doesn't happen sends no event, so a schedule is right here.
+prompt_markdown: >-
+  A music school has two developers. Each Monday at 7 a.m., before they open their laptops, they
+  want a message with all pull requests that nobody has touched for a week. Which plan fits?
+options:
+  - option_id: opt_f2k7w4n9
+    label: "A task in the cloud that GitHub starts for each change in a pull request"
+  - option_id: opt_t8v3c6m5
+    label: "A session on Kofi's laptop that looks for old pull requests every hour"
+  - option_id: opt_x4r9j2h7
+    label: "A task in the cloud that looks for old pull requests each Monday at seven"
+  - option_id: opt_q5z6d8b3
+    label: "A session on the school's server with the goal that no pull request is a week old"
+server_only:
+  correct_option_ids:
+    - opt_x4r9j2h7
+  per_option_rationales:
+    opt_f2k7w4n9: >
+      A forgotten pull request doesn't change, so GitHub sends no event for it. This plan
+      hears only about the others.
+    opt_t8v3c6m5: >
+      On Monday at 7 a.m., the laptop is closed, and the session with it. The message comes
+      when Kofi is already at work.
+    opt_x4r9j2h7: >
+      The time is known, so a schedule is enough. It runs in the cloud, on Monday at 7 a.m.,
+      with each laptop closed.
+    opt_q5z6d8b3: >
+      The goal is about the pull requests themselves. Claude would work on them until none is
+      old, or stop at once if there is none. The school wants a message every Monday.
+  explanation_summary: >
+    An event is right when something happens and can't wait. When nothing happens, or the time
+    is fixed, use a schedule.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/scheduled-tasks#compare-scheduling-options"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/routines#automate-work-with-scheduled-tasks"
+      scope_constraint: standard

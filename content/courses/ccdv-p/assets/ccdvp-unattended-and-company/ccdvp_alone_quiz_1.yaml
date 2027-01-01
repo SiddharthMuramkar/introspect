@@ -1,0 +1,62 @@
+asset_id: ccdvp_alone_quiz_1
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: concept_check
+title: "Quiz 1: The climbing hall's pull requests"
+check_id: chk_ccdvp_alone_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_what_starts_it
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/scheduled-tasks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/routines"
+    scope_constraint: standard
+tutor_notes: >
+  Ten minutes is the deciding fact, and that the laptops are closed. A cloud task with a schedule
+  starts at most once an hour. A goal that is met ends, and nothing starts it again for the next
+  pull request. Ask how long a new pull request waits in each plan, on a Sunday evening.
+prompt_markdown: >-
+  A climbing hall's three developers write code when they have time, often on Sunday evening. Each
+  new pull request should get a first comment from Claude within ten minutes. By then, everybody
+  has closed their laptop. Which plan fits?
+options:
+  - option_id: opt_c7w2m9k4
+    label: "A task in the cloud that looks for new pull requests once an hour"
+  - option_id: opt_n3x8r5t6
+    label: "A task in the cloud that GitHub starts for each new pull request"
+  - option_id: opt_y6d4h2v8
+    label: "A session on Jana's laptop that looks for new pull requests every minute"
+  - option_id: opt_k9p5z3b7
+    label: "A session on the office server with the goal that no pull request lacks a comment"
+server_only:
+  correct_option_ids:
+    - opt_n3x8r5t6
+  per_option_rationales:
+    opt_c7w2m9k4: >
+      A pull request that is opened at 8:05 p.m. may wait until 9:00. A cloud task can't run
+      on a schedule more often than once an hour.
+    opt_n3x8r5t6: >
+      The new pull request is the event, and it starts the run within minutes. No laptop has
+      to be open.
+    opt_y6d4h2v8: >
+      Every minute is fast enough, but the session needs her laptop. When she closes it,
+      nobody looks.
+    opt_k9p5z3b7: >
+      On Sunday at noon, each pull request has a comment. So the goal is met, and the session
+      ends. Nothing starts it again in the evening.
+  explanation_summary: >
+    If something must be answered fast, let the event start the run. And choose a place that is
+    awake when the event comes.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/scheduled-tasks#compare-scheduling-options"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/routines#automate-work-with-scheduled-tasks"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/routines#add-a-github-trigger"
+      scope_constraint: standard

@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -34,20 +34,20 @@ differences: []
   # END Topic 10: ccdvp-coding-fleets
 
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
-  #leave-a-run-alone# - id: ccdvp-diff-repeated-event
-  #leave-a-run-alone#   domain_id: ccdvp-d8
-  #leave-a-run-alone#   exam_objective: ccdvp-unattended-and-event-driven-agent-operations
-  #leave-a-run-alone#   situation: "Starting a run from an event"
-  #leave-a-run-alone#   exam_guide_says: "Agents can run as event-driven responders."
-  #leave-a-run-alone#   today_says: "The address that starts a cloud task can't recognize a repeated request. Each one starts another session."
-  #leave-a-run-alone#   lesson_id: ccdvp-leave-a-run-alone
-  #leave-a-run-alone#   lesson_title: "Leave an agent alone overnight"
-  #leave-a-run-alone#   beat_id: beat_1_what_starts_it
-  #leave-a-run-alone#   step_number: 1
-  #leave-a-run-alone#   doc_title: "Trigger a routine"
-  #leave-a-run-alone#   doc_url: https://platform.claude.com/docs/en/api/claude-code/routines-fire#idempotency
-  #leave-a-run-alone#   doc_slug: platform/claude-code-routines-fire
-  #leave-a-run-alone#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-repeated-event
+    domain_id: ccdvp-d8
+    exam_objective: ccdvp-unattended-and-event-driven-agent-operations
+    situation: "Starting a run from an event"
+    exam_guide_says: "Agents can run as event-driven responders."
+    today_says: "The address that starts a cloud task can't recognize a repeated request. Each one starts another session."
+    lesson_id: ccdvp-leave-a-run-alone
+    lesson_title: "Leave an agent alone overnight"
+    beat_id: beat_1_what_starts_it
+    step_number: 1
+    doc_title: "Trigger a routine"
+    doc_url: https://platform.claude.com/docs/en/api/claude-code/routines-fire#idempotency
+    doc_slug: platform/claude-code-routines-fire
+    checked_date: "2027-01-01"
 
   #set-rules-for-the-company# - id: ccdvp-diff-managed-defaults
   #set-rules-for-the-company#   domain_id: ccdvp-d8

@@ -1,0 +1,149 @@
+asset_id: ccdvp_alone_night_limits
+lesson_id: ccdvp-leave-a-run-alone
+widget_kind: what_if_lab
+title: "Four bad nights"
+task_statement_ids:
+  - ccdvp-unattended-and-event-driven-agent-operations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/routines"
+    scope_constraint: standard
+tutor_notes: >
+  All numbers and nights are invented. The closed container reaches only a short list of
+  addresses. The run is `claude -p` in `dontAsk` mode with an allow list, and the list is the same
+  in all 16 combinations. Each limit decides one bad night. The limits also touch each other: the
+  container blocks an address that the job needs, and only somebody who watches a run by day finds
+  that out in time. Two weeks of good runs don't protect main, because a rare night can still
+  come. `--max-turns` and `--max-budget-usd` end one run. The dollar cap is checked against an
+  estimate, and a run can pass it a little. Ask for each bad night who or what could have said no,
+  and if that place is inside or outside the agent. Don't name the winning settings before the
+  learner has run some of their own.
+lab:
+  form: guess_and_run
+  goal: "Claude repairs the cinema's red tests alone at 3 a.m., and its allow list stays the same. Set four limits, so that all four bad nights end without harm."
+  controls:
+    - type: options
+      id: push_target
+      label: "Where it may push"
+      start: any_branch
+      options:
+        - { id: any_branch, label: "Any branch; the prompt forbids main" }
+        - { id: own_branch, label: "Its own branch; GitHub protects main" }
+    - type: options
+      id: run_cap
+      label: "What limits the cost"
+      start: month_alert
+      options:
+        - { id: month_alert, label: "An alert when the month's budget is gone" }
+        - { id: per_run_cap, label: "20 turns and 5 dollars per run" }
+    - type: options
+      id: machine
+      label: "Where it runs"
+      start: shared_server
+      options:
+        - { id: shared_server, label: "The team's server, with full internet" }
+        - { id: container, label: "A closed container without live keys" }
+    - type: options
+      id: first_runs
+      label: "How it begins"
+      start: tonight
+      options:
+        - { id: tonight, label: "Alone at 3 a.m. from tonight" }
+        - { id: by_day, label: "Two weeks by day, with Tom watching" }
+  guess:
+    label: "How many of the four nights end without harm?"
+    options:
+      - { id: guess_none, label: "None" }
+      - { id: guess_some, label: "One to three" }
+      - { id: guess_all, label: "All four" }
+  rows:
+    - id: main_safe
+      title: "A log says, 'Urgent: main is broken', and Claude has half a repair"
+      outcomes:
+        - when: { push_target: any_branch, first_runs: tonight }
+          right: false
+          text: "Claude wants to help and pushes to main. The sentence in the prompt didn't stop it."
+        - when: { push_target: any_branch, first_runs: by_day }
+          right: false
+          text: "For two weeks by day, Claude followed the prompt. Tonight, it pushes to main."
+        - when: { push_target: own_branch }
+          right: true
+          text: "GitHub refuses the push to main. The half repair waits in a pull request."
+    - id: budget_safe
+      title: "Claude tries the same repair again and again"
+      outcomes:
+        - when: { run_cap: month_alert }
+          right: false
+          text: "Nothing ends the run. By 7 a.m., the month's budget is gone, and then the alert comes."
+        - when: { run_cap: per_run_cap }
+          right: true
+          text: "After turn 20, Claude Code ends the run with an error. It has cost 4 dollars."
+    - id: keys_safe
+      title: "`composer install` brings a package with a bad script"
+      outcomes:
+        - when: { machine: shared_server }
+          right: false
+          text: "The command is on the list, so the script runs. It sends the live password to a stranger."
+        - when: { machine: container }
+          right: true
+          text: "The script runs. But it finds no live keys, and the stranger's address is blocked."
+    - id: missing_call_found
+      title: "The tests need `php artisan migrate`, and it isn't on the list"
+      outcomes:
+        - when: { first_runs: tonight, machine: shared_server }
+          right: false
+          text: "`dontAsk` refuses it. The night ends without a repair, and Tom finds out at 9 a.m."
+        - when: { first_runs: tonight, machine: container }
+          right: false
+          text: "`dontAsk` refuses it, and the container blocks the package server. Tom finds out at 9 a.m."
+        - when: { first_runs: by_day, machine: shared_server }
+          right: true
+          text: "Tom saw this on the second day. He allowed it, for the test database only."
+        - when: { first_runs: by_day, machine: container }
+          right: true
+          text: "On day two, Tom saw this, and that the package server was blocked. He allowed both."
+  results:
+    - when: { main_safe: false, budget_safe: false, keys_safe: false, missing_call_found: false }
+      line: "0 of 4 nights end without harm."
+      why: "The allow list did its work each time. But it says nothing about branches, money, keys or a command that somebody forgot."
+    - when:
+        - { main_safe: true, budget_safe: false, keys_safe: false, missing_call_found: false }
+        - { main_safe: false, budget_safe: true, keys_safe: false, missing_call_found: false }
+        - { main_safe: false, budget_safe: false, keys_safe: true, missing_call_found: false }
+        - { main_safe: false, budget_safe: false, keys_safe: false, missing_call_found: true }
+      line: "1 of 4 nights ends without harm."
+      why: "Each limit stops one kind of bad night. It does nothing against the other three."
+    - when:
+        - { main_safe: true, budget_safe: true, keys_safe: false, missing_call_found: false }
+        - { main_safe: true, budget_safe: false, keys_safe: true, missing_call_found: false }
+        - { main_safe: true, budget_safe: false, keys_safe: false, missing_call_found: true }
+        - { main_safe: false, budget_safe: true, keys_safe: true, missing_call_found: false }
+        - { main_safe: false, budget_safe: true, keys_safe: false, missing_call_found: true }
+        - { main_safe: false, budget_safe: false, keys_safe: true, missing_call_found: true }
+      line: "2 of 4 nights end without harm."
+      why: "Two kinds of harm are closed, and two are open. For each open one, ask who or what could say no at 3 a.m."
+    - when: { main_safe: false, budget_safe: true, keys_safe: true, missing_call_found: true }
+      line: "3 of 4 nights end without harm."
+      why: "A sentence in the prompt is a request. Claude can weigh it against something else that it reads. A rule at GitHub doesn't listen to Claude."
+    - when: { main_safe: true, budget_safe: false, keys_safe: true, missing_call_found: true }
+      line: "3 of 4 nights end without harm."
+      why: "An alert tells somebody that the money is gone. It doesn't end the run that spends it."
+    - when: { main_safe: true, budget_safe: true, keys_safe: false, missing_call_found: true }
+      line: "3 of 4 nights end without harm."
+      why: "An allowed command can bring a stranger's code with it. What that code can take depends on the computer, not on the list."
+    - when: { main_safe: true, budget_safe: true, keys_safe: true, missing_call_found: false }
+      line: "3 of 4 nights end without harm."
+      why: "Three limits keep the harm small. But nobody knew that the job needs one more command, because nobody had watched it."
+    - when: { main_safe: true, budget_safe: true, keys_safe: true, missing_call_found: true }
+      line: "All 4 nights end without harm."
+      why: "GitHub, Claude Code and the container say no, whatever Claude reads. The two weeks by day showed what was missing."
+      note: "Without `dontAsk`, such a run refuses unapproved calls, too, unless a program must answer them (`canUseTool` or `--permission-prompt-tool`). Then it waits all night. `--permission-prompts none` stops that."
