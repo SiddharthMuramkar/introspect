@@ -16,7 +16,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Two promises, and each one decides on its own. 2 hours don't fit a nightly batch, and the need is
-  firm (the water may not be safe), so the design changes. The docs name no time for a normal request
+  firm (the water may not be safe), so the design changes. The docs promise no time for a normal request
   either, so the new design needs a test. "Every complaint" fails in any design, so the line changes. Both broken:
   both repairs. Neither broken: sign. The model never decides: 97 or 98 of 100 is enough for "95 of 100"
   and never enough for "every". Three days fit the batch in the worst case: one day until the next batch
@@ -58,10 +58,10 @@ lab:
   results:
     - when: { urgent: start, errors: start, model: start }
       best: change_design
-      why: "The 2 hours are a firm need, so the line must stay. When each complaint goes to Claude as it arrives, it doesn't wait for a batch. The docs name no time for a normal request, so measure it first. Line 2 can stay."
+      why: "The 2 hours are a firm need, so the line must stay. When each complaint goes to Claude as it arrives, it doesn't wait for a batch. The docs promise no time for a normal request, so measure it first. Line 2 can stay."
     - when: { urgent: start, errors: start, model: other }
       best: change_design
-      why: "A stronger model sorts better, but it can't start before the batch does. When each complaint goes to Claude as it arrives, it doesn't wait for a batch. The docs name no time for a normal request, so measure it first."
+      why: "A stronger model sorts better, but it can't start before the batch does. When each complaint goes to Claude as it arrives, it doesn't wait for a batch. The docs promise no time for a normal request, so measure it first."
     - when: { urgent: start, errors: other, model: start }
       best: do_both
       why: "For the 2 hours, each complaint has to go to Claude as it arrives. But 97 of 100 isn't every complaint, and no design gets there. So you also ask what the company needs."
