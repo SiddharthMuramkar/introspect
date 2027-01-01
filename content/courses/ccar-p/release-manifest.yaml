@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -36,7 +36,7 @@ lessons: []
   # Position 1: ccarp-keep-each-data-rule
   #keep-each-data-rule# - lessons/ccarp-rules-and-risks/ccarp-keep-each-data-rule.yaml
   # Position 2: ccarp-rank-the-risks
-  #rank-the-risks# - lessons/ccarp-rules-and-risks/ccarp-rank-the-risks.yaml
+  - lessons/ccarp-rules-and-risks/ccarp-rank-the-risks.yaml
   # Position 3: ccarp-find-where-bias-begins
   #find-where-bias-begins# - lessons/ccarp-rules-and-risks/ccarp-find-where-bias-begins.yaml
   # END Topic 9: ccarp-rules-and-risks
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -86,16 +86,16 @@ widget_assets: []
   #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_2_twin.yaml
   #keep-each-data-rule# - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_3_twin.yaml
   # Position 2: ccarp-rank-the-risks
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_unwritten.yaml
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_limit_lab.yaml
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_third_parties.yaml
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_order.yaml
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_1.yaml
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_2.yaml
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_3.yaml
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_1_twin.yaml
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_2_twin.yaml
-  #rank-the-risks# - assets/ccarp-rules-and-risks/ccarp_risks_quiz_3_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_unwritten.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_limit_lab.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_third_parties.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_order.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_1.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_2.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_3.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_1_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_2_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_3_twin.yaml
   # Position 3: ccarp-find-where-bias-begins
   #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_shares.yaml
   #find-where-bias-begins# - assets/ccarp-rules-and-risks/ccarp_bias_same_message.yaml

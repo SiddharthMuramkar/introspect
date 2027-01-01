@@ -1,0 +1,60 @@
+asset_id: ccarp_risks_quiz_1_twin
+lesson_id: ccarp-rank-the-risks
+widget_kind: concept_check
+title: "Twin 1: Practice plans at a music school"
+check_id: chk_ccarp_risks_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_share_one_limit
+twin_of_asset_id: ccarp_risks_quiz_1
+task_statement_ids:
+  - ccarp-assess-and-rank-risks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+tutor_notes: >
+  In the quiz, the monthly cap was used up. Here the 429 comes with a waiting time, only during one
+  hour, and most of the month's money is left. So the big job takes the chat's minutes, and a
+  workspace with a lower rate limit for the job helps.
+prompt_markdown: >-
+  A music school has two apps in one organization: a chat for parents, and a job that writes 4,000
+  practice plans each day from 9 to 10. In that hour, many chat requests get a 429 with the header
+  `retry-after: 20`. At 10, the chat works well. The school has used 30 percent of its monthly spend
+  cap. What keeps the chat working from 9 to 10?
+options:
+  - option_id: opt_n6b4h9sk
+    label: "Ask Anthropic for a higher monthly spend cap for the organization"
+  - option_id: opt_z2v7c8fq
+    label: "Move the plans job to a workspace of its own and give it a lower rate limit"
+  - option_id: opt_m5x3t6jr
+    label: "Create a second API key for the chat, so that it brings a full rate limit of its own"
+  - option_id: opt_w9g4d7pa
+    label: "Send each refused chat request again at once, up to five times"
+server_only:
+  correct_option_ids:
+    - opt_z2v7c8fq
+  per_option_rationales:
+    opt_n6b4h9sk: >
+      70 percent of the cap is left, so the money isn't the problem. A higher spend cap would be
+      right if both apps had stopped for the rest of the month.
+    opt_z2v7c8fq: >
+      The job takes the requests per minute that both apps share. With a lower limit for the job's
+      workspace, the rest stays free for the chat. The job then takes longer than an hour.
+    opt_m5x3t6jr: >
+      Limits belong to the organization and its workspaces, not to a key. Two keys share the same
+      limit.
+    opt_w9g4d7pa: >
+      The header says to wait 20 seconds. Five more requests at once meet the same full limit.
+  explanation_summary: >
+    A 429 with `retry-after` in one busy hour means a full rate limit. Give the big job a workspace
+    with a lower limit, so that it can't take the minutes of the chat.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#setting-lower-limits-for-workspaces"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/workspaces#setting-workspace-limits"
+      scope_constraint: standard

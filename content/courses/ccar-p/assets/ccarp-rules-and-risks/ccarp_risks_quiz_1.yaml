@@ -1,0 +1,56 @@
+asset_id: ccarp_risks_quiz_1
+lesson_id: ccarp-rank-the-risks
+widget_kind: concept_check
+title: "Quiz 1: The 19th at the furniture store"
+check_id: chk_ccarp_risks_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_share_one_limit
+task_statement_ids:
+  - ccarp-assess-and-rank-risks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which limit ran out. Both apps stop at the same moment, the reply names no waiting time, and
+  an hour changes nothing: that is the monthly spend cap of the organization, not a limit per
+  minute.
+prompt_markdown: >-
+  A furniture store has two apps in one organization: a chat for customers, and a job that describes
+  product photos. On the 19th, both stop at the same moment. Each request gets a 429. The reply has
+  no `retry-after` header, and an hour later nothing has changed. What brings the chat back this
+  week?
+options:
+  - option_id: opt_k3w8r5nb
+    label: "Create a new API key that only the chat uses"
+  - option_id: opt_t9m2x6hv
+    label: "Move the photo job to a workspace of its own and give it a lower rate limit"
+  - option_id: opt_c5q7j4ze
+    label: "Ask Anthropic for a higher monthly spend cap for the organization"
+  - option_id: opt_g8d6p3yw
+    label: "Pause the photo job for some minutes, so that the limit can refill"
+server_only:
+  correct_option_ids:
+    - opt_c5q7j4ze
+  per_option_rationales:
+    opt_k3w8r5nb: >
+      The cap belongs to the organization, not to a key. A request with a new key gets the same 429.
+    opt_t9m2x6hv: >
+      This helps when a big job takes the chat's minutes. Here the money for the month is used up,
+      and a new workspace is part of the same organization.
+    opt_c5q7j4ze: >
+      No `retry-after`, both apps at once, and no change after an hour: the organization has reached
+      its monthly spend cap. API use starts again with a higher cap or on the first day of the next
+      month.
+    opt_g8d6p3yw: >
+      A limit per minute would have refilled long ago. The hour of waiting shows that it isn't one.
+  explanation_summary: >
+    Find out which limit ran out. A limit per minute refills all the time. A reached monthly spend
+    cap stops the whole organization until the next month or until the cap is higher.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#reaching-your-spend-cap"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/rate-limits#about-rate-limits"
+      scope_constraint: standard

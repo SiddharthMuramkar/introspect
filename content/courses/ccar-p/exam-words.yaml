@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -28,14 +28,14 @@ entries: []
   # END Topic 8: ccarp-fix-a-live-app
 
   # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
-  #rank-the-risks# - id: ccarp-word-attack-surface
-  #rank-the-risks#   word: "attack surface"
-  #rank-the-risks#   plain_sentence: "All places where an outsider can reach Claude or its tools."
-  #rank-the-risks#   lesson_id: ccarp-rank-the-risks
-  #rank-the-risks#   lesson_title: "Put the worst risk at the top of the list"
-  #rank-the-risks#   beat_id: beat_1_unwritten_risk
-  #rank-the-risks#   step_number: 1
-  #rank-the-risks#   doc_url: https://www.anthropic.com/research/how-we-contain-claude
+  - id: ccarp-word-attack-surface
+    word: "attack surface"
+    plain_sentence: "All places where an outsider can reach Claude or its tools."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_1_unwritten_risk
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude
 
   #keep-each-data-rule# - id: ccarp-word-audit-log
   #keep-each-data-rule#   word: "audit log"
@@ -82,23 +82,23 @@ entries: []
   #keep-each-data-rule#   step_number: 4
   #keep-each-data-rule#   doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
 
-  #rank-the-risks# - id: ccarp-word-exposure
-  #rank-the-risks#   word: "exposure"
-  #rank-the-risks#   plain_sentence: "How likely a harm is and how far it goes."
-  #rank-the-risks#   lesson_id: ccarp-rank-the-risks
-  #rank-the-risks#   lesson_title: "Put the worst risk at the top of the list"
-  #rank-the-risks#   beat_id: beat_4_order_by_exposure
-  #rank-the-risks#   step_number: 4
-  #rank-the-risks#   doc_url: https://www.anthropic.com/research/how-we-contain-claude
+  - id: ccarp-word-exposure
+    word: "exposure"
+    plain_sentence: "How likely a harm is and how far it goes."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_4_order_by_exposure
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude
 
-  #rank-the-risks# - id: ccarp-word-failure-mode
-  #rank-the-risks#   word: "failure mode"
-  #rank-the-risks#   plain_sentence: "A way in which a part can fail."
-  #rank-the-risks#   lesson_id: ccarp-rank-the-risks
-  #rank-the-risks#   lesson_title: "Put the worst risk at the top of the list"
-  #rank-the-risks#   beat_id: beat_1_unwritten_risk
-  #rank-the-risks#   step_number: 1
-  #rank-the-risks#   doc_url: https://platform.claude.com/docs/en/api/errors
+  - id: ccarp-word-failure-mode
+    word: "failure mode"
+    plain_sentence: "A way in which a part can fail."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_1_unwritten_risk
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/errors
 
   #keep-each-data-rule# - id: ccarp-word-pii-redaction
   #keep-each-data-rule#   word: "PII redaction"
@@ -118,14 +118,14 @@ entries: []
   #find-where-bias-begins#   step_number: 3
   #find-where-bias-begins#   doc_url: https://www.anthropic.com/research/political-even-handedness
 
-  #rank-the-risks# - id: ccarp-word-quota-exhaustion
-  #rank-the-risks#   word: "quota exhaustion"
-  #rank-the-risks#   plain_sentence: "A shared limit is used up."
-  #rank-the-risks#   lesson_id: ccarp-rank-the-risks
-  #rank-the-risks#   lesson_title: "Put the worst risk at the top of the list"
-  #rank-the-risks#   beat_id: beat_2_share_one_limit
-  #rank-the-risks#   step_number: 2
-  #rank-the-risks#   doc_url: https://platform.claude.com/docs/en/api/rate-limits
+  - id: ccarp-word-quota-exhaustion
+    word: "quota exhaustion"
+    plain_sentence: "A shared limit is used up."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_2_share_one_limit
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
 
   #keep-each-data-rule# - id: ccarp-word-retention
   #keep-each-data-rule#   word: "retention"
@@ -136,14 +136,14 @@ entries: []
   #keep-each-data-rule#   step_number: 3
   #keep-each-data-rule#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
 
-  #rank-the-risks# - id: ccarp-word-supply-chain-risk
-  #rank-the-risks#   word: "supply-chain risk"
-  #rank-the-risks#   plain_sentence: "Something you borrowed is harmful, changes or disappears."
-  #rank-the-risks#   lesson_id: ccarp-rank-the-risks
-  #rank-the-risks#   lesson_title: "Put the worst risk at the top of the list"
-  #rank-the-risks#   beat_id: beat_3_check_third_parties
-  #rank-the-risks#   step_number: 3
-  #rank-the-risks#   doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security
+  - id: ccarp-word-supply-chain-risk
+    word: "supply-chain risk"
+    plain_sentence: "Something you borrowed is harmful, changes or disappears."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_3_check_third_parties
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security
 
   #keep-each-data-rule# - id: ccarp-word-tenant-isolation
   #keep-each-data-rule#   word: "tenant isolation"

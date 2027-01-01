@@ -1,0 +1,123 @@
+asset_id: ccarp_risks_unwritten
+lesson_id: ccarp-rank-the-risks
+widget_kind: scenario_walkthrough
+title: "Walkthrough: The orchestra's list of risks"
+subtitle: "A tour office checks its draft list before the launch of two apps."
+task_statement_ids:
+  - ccarp-assess-and-rank-risks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment-risks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/ciso-guide-to-agentic-ai"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+tutor_notes: >-
+  Three decisions about one draft list. 1: the list has no line about something borrowed, and the
+  freight company's tool fills that gap. 2: the line about the requests per minute names a cause but
+  no harm. 3: a wrong result with a success report stays hidden, because no error and no missing
+  report gives it away. Before the learner chooses, ask them to sort each line into one of the four
+  kinds. Don't name the empty kind first.
+stages:
+  - stage_id: stage_empty_kind
+    beat_id: beat_1_unwritten_risk
+    title: "Decision 1: The kind without a line"
+    prompt_markdown: >-
+      An orchestra's tour office will launch two apps. A chat answers ticket holders. A night agent
+      reads emails from hotels and changes the tour plan. The draft list has three lines: a fake
+      email moves a hotel booking, the chat mixes up two cities, and the night agent uses up the
+      requests per minute. Which new line fills the kind that is still empty?
+    choices:
+      - choice_id: fake_page
+        label: "A fake hotel page makes the night agent cancel 40 rooms"
+        consequence_markdown: >-
+          A stranger reaches the agent with a text. That is an attack, and the fake email already
+          stands for this kind. Nothing on the list is about borrowed things. The missing line: the
+          freight company changes its truck tool overnight.
+        tradeoff_note: "A second attack is worth a line too. It just doesn't fill the gap."
+        risk_level: medium
+        next_stage_id: stage_no_harm
+      - choice_id: truck_tool
+        label: "The freight company changes the truck tool that we use"
+        consequence_markdown: >-
+          The tool belongs to somebody else, and the night agent depends on it. One changed answer,
+          and the instruments go to the wrong city. All four kinds have a line now.
+        tradeoff_note: "Borrowed things are easy to forget, because nobody in the team wrote them."
+        risk_level: low
+        next_stage_id: stage_no_harm
+      - choice_id: month_budget
+        label: "The budget for the month is used up on the 20th"
+        consequence_markdown: >-
+          A limit runs out, and the requests per minute already stand for this kind. Nothing on the
+          list is about borrowed things. The missing line: the freight company changes its truck tool
+          overnight.
+        tradeoff_note: "A budget and the requests per minute are different limits, so keep both lines."
+        risk_level: medium
+        next_stage_id: stage_no_harm
+  - stage_id: stage_no_harm
+    beat_id: beat_1_unwritten_risk
+    title: "Decision 2: So what?"
+    prompt_markdown: >-
+      The office writes the lines out. One of them names a cause, but it doesn't say who gets hurt.
+      Which one?
+    choices:
+      - choice_id: wrong_hall
+        label: "Ticket holders go to the wrong hall and miss the concert"
+        consequence_markdown: >-
+          This line has the opposite gap: a harm without a cause. Complete, it says: "The chat mixes
+          up two cities, so ticket holders miss the concert." The line without a harm is the one
+          about the requests per minute.
+        tradeoff_note: "Without a cause, nobody knows what to repair."
+        risk_level: medium
+        next_stage_id: stage_hidden
+      - choice_id: beds_gone
+        label: "A fake email cancels 40 rooms, and the musicians have no beds"
+        consequence_markdown: >-
+          This line is complete. The cause is a fake email, and the harm is a night without beds. The
+          line without a harm is the one about the requests per minute.
+        tradeoff_note: "With both parts, you can compare this line with the others."
+        risk_level: medium
+        next_stage_id: stage_hidden
+      - choice_id: requests_gone
+        label: "The night agent uses up the requests per minute before 8 a.m."
+        consequence_markdown: >-
+          So what? The line doesn't say. Complete, it says: "The night agent uses up the requests per
+          minute, so 300 ticket holders get no answer on the morning of the concert."
+        tradeoff_note: "Without a harm, a line looks like a small technical problem, and it gets forgotten."
+        risk_level: low
+        next_stage_id: stage_hidden
+  - stage_id: stage_hidden
+    beat_id: beat_1_unwritten_risk
+    title: "Decision 3: The failure that nobody sees"
+    prompt_markdown: >-
+      Three parts can fail. Which failure stays hidden the longest?
+    context_note: "Each morning at 7, the night agent sends a report to the office."
+    choices:
+      - choice_id: old_list
+        label: "The night agent reads last year's hotel list and reports, \"12 hotels checked\""
+        consequence_markdown: >-
+          The report comes on time and looks normal. The office finds the mistake weeks later, at the
+          front desk of a hotel. This line needs a check of its own: compare the list with the
+          hotels' confirmations.
+        tradeoff_note: "A check costs a few minutes per tour. An error message would have been free."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: chat_error
+        label: "The API is overloaded at noon, and the chat shows an error message"
+        consequence_markdown: >-
+          Ticket holders see it at once, and some of them call the office. The hidden one is the
+          report about last year's hotel list, because it looks like a success.
+        tradeoff_note: "A visible failure still needs a plan, such as a phone number in the message."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: night_crash
+        label: "The night agent crashes at 2 a.m., and no report arrives in the morning"
+        consequence_markdown: >-
+          Somebody misses the report at 7. That is five hours, not five weeks. The hidden one is the
+          report about last year's hotel list, because it looks like a success.
+        tradeoff_note: "This works only if somebody waits for the report."
+        risk_level: medium
+        next_stage_id: null
