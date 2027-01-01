@@ -51,7 +51,7 @@ differences:
     exam_objective: ccarp-cache-breakpoints-and-reusable-packaging
     situation: "Placing cache breakpoints"
     exam_guide_says: "Put stable content before changing content."
-    today_says: "Automatic caching marks the last block. If that block changes each time, mark the last stable block yourself."
+    today_says: "Automatic caching marks the last block, which suits chats. For a fixed start with a new end, mark the end of the start yourself."
     lesson_id: ccarp-cut-what-costs-most
     lesson_title: "Cut the part you pay for most"
     beat_id: beat_3_fix_block_order

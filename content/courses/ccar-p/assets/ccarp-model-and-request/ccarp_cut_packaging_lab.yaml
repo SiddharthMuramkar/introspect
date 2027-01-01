@@ -4,7 +4,6 @@ widget_kind: what_if_lab
 title: "One guide for a museum's assistant"
 task_statement_ids:
   - ccarp-cache-breakpoints-and-reusable-packaging
-  - ccarp-context-composition-and-token-economics
 source_refs:
   - ref_type: doc_slug
     ref_value: "platform/prompt-caching-overview"
@@ -35,7 +34,7 @@ lab:
     - id: length
       text: "The guide has 8,000 tokens."
       other: "The guide has 20,000 tokens."
-      reply: "The length changes the bill, but it rules out nothing. All four places can hold 8,000 tokens."
+      reply: "All four places can hold 8,000 tokens, so this rules out nothing."
     - id: wording
       text: "The guide has been the same for months."
       other: "A program writes a new guide for each request."
@@ -65,7 +64,7 @@ lab:
   results:
     - when: { need: start }
       best: demand
-      why: "Few requests need the guide. In the other three places, every request would pay for all of it. On demand, most requests just carry a short description."
+      why: "Few requests need the guide. In the other three places, every request would pay for it: even from a cache, 100 reads cost as much as 10 full guides. On demand, most requests just carry a short description."
     - when: { need: other, wording: other }
       best: plain
       why: "Almost every request needs the guide, but no two requests have the same one. A saved copy is never read, and saving it costs extra. On demand, almost every request would need one more step."

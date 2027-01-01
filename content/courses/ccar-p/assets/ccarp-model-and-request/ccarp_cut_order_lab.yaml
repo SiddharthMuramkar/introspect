@@ -5,6 +5,7 @@ title: "A long chat with a cinema"
 task_statement_ids:
   - ccarp-cache-breakpoints-and-reusable-packaging
   - ccarp-context-composition-and-token-economics
+  - ccarp-cost-and-latency-optimization
 source_refs:
   - ref_type: doc_slug
     ref_value: "platform/prompt-caching-overview"
@@ -19,11 +20,15 @@ tutor_notes: >
   order, whatever the order in the code, so the three fixed parts can't move. The trap: the last
   place in the system prompt isn't late enough in a chat, because all the old messages come after
   it. Sizes: tools 2,000 tokens, time and seats 20, rules 5,000, old messages 11,000, style
-  reminder 20, new question 30. Hit rates are rounded. The two messages are two minutes apart, so
-  the 5-minute lifetime covers them. In a real chat, each old message keeps the time that it was
-  sent with. Changing the old times would change the start again. The program sets four marks, the
-  most that one request can have. Automatic caching would mark the last block, and the next
-  request would read everything up to there, because the chat only grows at its end.
+  reminder 20, new question 30. Hit rates are rounded to the nearest ten. The two messages are two
+  minutes apart, so the 5-minute lifetime covers them. The screen also shows "Read again" on the
+  new question, which Claude reads for the first time. The first question and its reply belong to
+  the old messages at 14:04, and the lab leaves out their few tokens. A start of 2,000 tokens,
+  such as the tools alone, is too short to be saved on some older models: Claude Haiku 4.5 needs
+  4,096. In a real chat, each old message keeps the time that it was sent with. Changing the old
+  times would change the start again. The program sets four marks, the most that one request can
+  have. Automatic caching would mark the last block, and the next request would read everything up
+  to there, because the chat only grows at its end.
 lab:
   form: order
   goal: "Answer two messages of one long chat, with as little as possible read again."
@@ -80,7 +85,7 @@ lab:
     - orders:
         - [rules, clock, style]
       from_cache: [tools, rules]
-      why: "The tools and the rules were reused. But the old messages come after the system prompt. The time before them has changed, so Claude read all 11,000 tokens of them again. The cache hit rate is about 39%."
+      why: "The tools and the rules were reused. But the old messages come after the system prompt. The time before them has changed, so Claude read all 11,000 tokens of them again. The cache hit rate is about 40%."
     - orders:
         - [style, clock, rules]
       from_cache: [tools, style]
@@ -89,5 +94,5 @@ lab:
         - [rules, style, clock]
         - [style, rules, clock]
       from_cache: [tools, rules, style, history]
-      why: "The tools, the whole system prompt and the old messages were reused. Claude read just the end of the newest message again. The cache hit rate is about 99%."
+      why: "The tools, the whole system prompt and the old messages were reused. Claude read just the newest message in full. The cache hit rate is almost 100%."
       closing: "In a chat, a value that changes with each message goes at the end of the newest message, after the last mark. Old messages keep their old time, exactly as you sent them."

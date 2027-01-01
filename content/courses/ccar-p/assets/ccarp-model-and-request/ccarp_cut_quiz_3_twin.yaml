@@ -17,15 +17,15 @@ source_refs:
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: standard
 tutor_notes: >-
-  The deciding fact has changed: about two hours pass between two calls, so the copy saved for 1
-  hour is gone each time, and each call pays 2 times the input price for the start. In units:
-  12,000 x 2 = 24,000; 3,000 x 2 = 6,000; 2,000 x 1 = 2,000; 300 x 5 = 1,500.
+  The deciding fact has changed: two hours pass between two calls, so the copy saved for 1 hour is
+  gone each time, and each call pays 2 times the input price for the start. In units: 12,000 x 2 =
+  24,000; 3,000 x 2 = 6,000; 2,000 x 1 = 2,000; 300 x 5 = 1,500.
 prompt_markdown: >-
-  A small hotel's assistant gets about one call every two hours. Each call has a fixed start of
-  30,000 tokens: tools, rules and a price list. A mark saves it for 1 hour. A cache read costs a
-  tenth of the input price. Then come 5,000 tokens of new search results at the normal price, and
-  a reply of 600 tokens at 5 times the input price. The answers stay right with each of these
-  cuts. Which one saves the most money?
+  A small hotel's assistant gets one call every two hours. Each call has a fixed start of 30,000
+  tokens: tools, rules and a price list. A mark saves it for 1 hour. A cache read costs a tenth of
+  the input price. Then come 5,000 tokens of new search results at the normal price, and a reply
+  of 600 tokens at 5 times the input price. The answers stay right with each of these cuts. Which
+  one saves the most money?
 options:
   - option_id: opt_mms5vnrn
     label: "Cut 2,000 tokens from the search results"

@@ -17,17 +17,17 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   The deciding fact: the points line changes with each message and stands before the old messages.
-  The students answer within a minute, so the lifetime is not the problem. The 6,000 tokens read
-  are the tools.
+  Less than a minute passes between two messages, so the lifetime is not the problem. The 6,000
+  tokens read are the tools.
 prompt_markdown: >-
-  Students write in long chats on a tutoring site, and each answer comes within a minute. The
-  system prompt ends with the line `Points so far: 40`, and the number changes with each message.
-  One mark stands after the tools and one after the old messages. For a typical request, `usage`
-  shows 6,000 tokens read from the cache, 22,000 saved and 40 other input tokens. A cache read
-  costs a tenth of the input price. Which change makes the bill smaller?
+  Students write in long chats on a tutoring site, and less than a minute passes between two
+  messages. The system prompt ends with the line `Points so far: 40`, and the number changes with
+  each message. One mark stands after the tools and one after the old messages. For a typical
+  request, `usage` shows 6,000 tokens read from the cache, 22,000 saved and 40 other input tokens.
+  A cache read costs a tenth of the input price. Which change makes the bill smaller?
 options:
   - option_id: opt_p5xgfgs4
-    label: "Put the points line at the end of the newest message, after the last mark"
+    label: "Move the points line into each new message, below the student's own text"
   - option_id: opt_mssb3qwm
     label: "Put the points line at the top of the system prompt, before the rules"
   - option_id: opt_r5h3z4r8

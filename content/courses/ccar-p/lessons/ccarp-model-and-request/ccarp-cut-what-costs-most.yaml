@@ -40,6 +40,18 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "platform/skills-guide"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/manage-tool-context"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/define-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
 
 out_of_scope_guardrails: []
 
@@ -89,26 +101,28 @@ teaching_beats:
         - **new input**: 1
         - **saved in the cache**: 1.25 for 5 minutes, 2 for 1 hour
         - **read from the cache**: 0.1 or less
-        - **output**, which means thinking and reply: 5
+        - **output** (thinking, tool calls and the reply): 5
 
         So each part raises two questions. Does it fit? And what does it cost?
       try_it: "Look at message 10 in the table. Add up the whole request. Then work out each line of the bill. Pick an answer and click **Check answer**."
       opener: "The requests of a chat get bigger, and so does the bill. How would you find out which part is behind each of the two?"
       starters:
         - "How do I count the tokens before I send a request?"
-        - "Where can I see how many tokens the thinking took?"
+        - "Where can I see how many tokens came from the cache?"
         - "What happens when a request is too big for the context window?"
 
   - beat_id: beat_2_match_call_frequency
-    title: "Packaging a repeated text: cached start, skill, or neither"
+    title: "The place of a repeated text: cached start, skill, or neither"
     target_concept: >
       A text that few calls need belongs on demand, in a skill or behind a tool: until then, each
       request carries just a short description. A text that nearly every call needs belongs in the
       cached start: with the 5-minute lifetime when calls come within 5 minutes, because each read
       starts the time again, and with the 1-hour lifetime when they come later than that but within
       the hour. A text that is rewritten for every call can't be reused, so saving it just costs
-      extra. Size changes the bill, not the choice. The exam guide calls this modular or skill-based
-      packaging. Caching doesn't free room in the context window, and a skill does.
+      extra. Size changes the bill, not the choice. At a read price of 0.1, the cached start and the
+      skill cost about the same when 1 request in 10 needs the text. Moving parts of a prompt into
+      modules or skills is what the exam guide calls modular or Skill-based packaging. Caching
+      doesn't free room in the context window, and a skill does.
     exam_traps:
       - "Caching a long text just because it is long, although few calls need it"
       - "Buying the 1-hour lifetime for calls that come seconds or minutes apart"
@@ -125,10 +139,10 @@ teaching_beats:
     learner:
       title: "Find the right place for a long text"
       explain: |
-        Many requests may need the same long text, such as a handbook. The exam guide calls the choice of its place *packaging*. You can put it:
+        Many requests may need the same long text, such as a handbook. You can put it:
 
         - **At the start of each request, with a cache.** The **cache lifetime (TTL)** is how long the saved start stays there: 5 minutes or 1 hour. Each read starts this time again. Saving costs 1.25 times the normal price for 5 minutes, and 2 times for 1 hour.
-        - **In a skill or behind a tool.** Each request has just a short description. Claude loads the text when it needs it.
+        - **In a skill or behind a tool.** Each request has just a short description. Claude loads the text when it needs it. The exam guide says *Skill-based packaging*.
         - **In each request, without a cache.** You pay the normal price each time.
 
         The best place depends on your app.
@@ -147,10 +161,12 @@ teaching_beats:
       with each message must not stand anywhere in the system prompt, not even at its end. It goes
       at the end of the newest user turn, after the last breakpoint, and old turns keep their old
       value. A changed tool definition or Skills list, or another order of them, also changes the
-      start. A request allows four breakpoints. Automatic caching marks the last block: good for a
-      growing chat, wrong for one-shot prompts whose last block is always new. A cache entry can be
-      read only after the first response has started, so send one request before many parallel ones.
-      The cache hit rate is cache reads divided by the whole input.
+      start. Another model can't use the saved text at all, and another effort level or
+      `tool_choice` can break the cache for the messages. A request allows four breakpoints.
+      Automatic caching marks the last block: good for a growing chat, wrong for one-shot prompts
+      whose last block is always new. A cache entry can be read only after the first response has
+      started, so send one request before many parallel ones. The cache hit rate is cache reads
+      divided by the whole input.
     exam_traps:
       - "Putting a value that changes with each message at the end of the system prompt of a chat"
       - "Buying a longer lifetime for a start that never matches"
@@ -166,11 +182,11 @@ teaching_beats:
     learner:
       title: "Keep the start of a long chat the same"
       explain: |
-        In a long chat, most of a request is old: the tools, the system prompt and the old messages. The **cache hit rate** is the share of the input that was read from the cache. In a long agent run, look for a fault if it's below about 80%.
+        In a long chat, most of a request is old: tools, system prompt and old messages. The **cache hit rate** is the share of the input that was read from the cache. Below about 80% in a long agent run, look for a fault.
 
-        Some faults come with each message, such as the time of day. Others come with a new app version: a changed tool, or one more skill.
+        Claude reuses a request only up to the first change. One changed tool or one more skill changes the start, and another model can't reuse anything.
 
-        **Automatic caching** marks the last block, which suits a growing chat. If each request ends differently, set the mark yourself, before the changing part.
+        **Automatic caching** marks the last block, which suits a growing chat. For single requests with the same start, mark the end of that start yourself. Four marks are the limit.
 
         And 30 requests at once can't read what isn't saved yet. Send one, and wait until its reply starts.
       try_it: "Click **Send to Claude** twice and see what Claude reads again. Then move the parts with **Up** and **Down**, and send both messages again."
@@ -189,7 +205,8 @@ teaching_beats:
       holds only while the cache works: the lifetime must cover the gaps between calls, and nothing
       before the breakpoint may change. Shorter output and a cheaper model act on high prices but
       can lower quality, so check each cut on a test set and keep the biggest saving that stays
-      above the quality floor. Work that nobody waits for costs half in a batch, cached tokens too.
+      above the quality floor. Compare models by cost per completed task, because you pay for failed
+      attempts too. Work that nobody waits for costs half in a batch, cached tokens too.
     exam_traps:
       - "Cutting the biggest part first, although it is read from the cache"
       - "Picking a lifetime that fits the busy app and not the quiet one"
@@ -207,16 +224,16 @@ teaching_beats:
       explain: |
         Two shoe shops use the same assistant. One sends Claude 20,000 calls a day, the other one call every 20 minutes. The number of calls a day is the **call volume**.
 
-        Each call has these parts:
+        Each call has:
 
-        - a fixed start, 24,000 tokens: rules and a handbook. 3,000 of them are old rules that no longer apply
-        - the order record of one customer, 6,000 tokens
-        - the time of day
+        - a fixed start, 24,000 tokens: a handbook and rules. 3,000 are old rules that no longer apply
+        - one customer's order record, 6,000 tokens
+        - the time, such as 14:02:37
         - a reply, 300 tokens
 
-        To compare two cuts, multiply: tokens × price × calls. Take the prices from Step 1, with 0.1 for a cache read.
+        To compare cuts, multiply tokens × price × calls. New input costs 1, a cache write 1.25 or 2, a cache read 0.1, output 5.
 
-        A cut can remove something that Claude needs, and a cheaper model can make more mistakes. So test the answers after each change.
+        A cut can remove something Claude needs. A cheaper model can fail more often, and you pay for failed attempts too. So test each change.
       try_it: "Make a guess and click **Run**. Look at the three numbers for each shop. Then change one setting at a time until all three checks go right."
       opener: "Both shops send the same request, but not equally often. How could that change what the request costs?"
       starters:
@@ -237,7 +254,7 @@ checked_facts:
       - beat_4_cut_that_pays
   - id: lifetime_counts_from_the_request
     wrong_belief: "The 5 minutes of the cache start when Claude has finished its reply."
-    fact: "The cache lifetime counts from the start of the last request that saved or read the text, not from the end of its reply, so a text that comes back later than 5 minutes but within the hour needs the 1-hour lifetime, which costs 2 times the input price to save instead of 1.25 times."
+    fact: "The cache lifetime counts from the start of the last request that saved or read the text, not from the end of its reply, so a text that comes back later than 5 minutes but within the hour is gone from a 5-minute cache and still there in a 1-hour cache, which costs 2 times the input price to save instead of 1.25 times."
     sources:
       - "platform/prompt-caching-overview#how-prompt-caching-works"
       - "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"

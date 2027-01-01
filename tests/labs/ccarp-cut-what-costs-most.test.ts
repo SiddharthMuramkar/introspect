@@ -274,9 +274,9 @@ describe("Step 3: keep the start of a long chat the same (6 orders)", () => {
       const rest = request.slice(4);
       const rate = (100 * sum(reused)) / (sum(request) + sum(rest));
       const shown = Number(
-        /about (\d+)%/.exec(JSON.stringify(player.screen))![1],
+        /(?:about|almost) (\d+)%/.exec(JSON.stringify(player.screen))![1],
       );
-      expect(Math.abs(shown - rate), `${shown} for ${rate}`).toBeLessThan(2);
+      expect(shown, `${shown} for ${rate}`).toBe(Math.round(rate / 10) * 10);
       expect(player.completed).toBe(last === "clock");
     },
   );
@@ -380,6 +380,24 @@ describe("Step 4: pick the cut that saves most (24 combinations)", () => {
     expect(wins).toEqual(["trim|hour1|after"]);
   });
 
+  it("names the size of each cut, so that it can be multiplied before the first run", () => {
+    const asset = readAsset(SHOPS_LAB) as unknown as {
+      lab: { controls: { options: { id: string; label: string }[] }[] };
+    };
+    const label = (id: Cut) =>
+      asset.lab.controls[0].options.find((option) => option.id === id)!.label;
+    const { nothing } = CUTS;
+    expect(label("skill")).toContain(
+      `${number(nothing.start - CUTS.skill.start)} tokens`,
+    );
+    expect(label("trim")).toContain(
+      `${number(nothing.record - CUTS.trim.record)} tokens`,
+    );
+    expect(label("shorter")).toContain(
+      `${number(nothing.reply - CUTS.shorter.reply)} tokens`,
+    );
+  });
+
   it("gives true numbers in the sentences of the box", () => {
     const units = (
       cut: Cut,
@@ -391,8 +409,9 @@ describe("Step 4: pick the cut that saves most (24 combinations)", () => {
     expect(win.line).toContain(
       `${number(units("trim", "hour1", "after", "busy"))} units`,
     );
-    expect(win.why).toContain("saves 4,000 units");
+    expect(win.why).toContain("saves 4,000 units, and the old rules just 300");
     expect(CUTS.nothing.record - CUTS.trim.record).toBe(4_000);
+    expect((CUTS.nothing.start - CUTS.trim.start) * READ).toBe(300);
     const now = units("nothing", "hour1", "after", "busy");
     expect(now - units("skill", "hour1", "after", "busy")).toBe(600);
     expect(now - units("shorter", "hour1", "after", "busy")).toBe(750);
@@ -403,6 +422,16 @@ describe("Step 4: pick the cut that saves most (24 combinations)", () => {
     expect(win.note).toContain(
       `$${number(day(units("skill", "minutes5", "before", "busy")))}`,
     );
+    const calls = (24 * 60) / SHOPS.quiet;
+    const saved =
+      units("skill", "minutes5", "before", "quiet") -
+      units("trim", "hour1", "after", "quiet");
+    expect(win.note).toContain(`just ${calls} calls a day`);
+    expect((saved * calls * DOLLARS_PER_MILLION) / 1_000_000).toBeCloseTo(
+      3.5,
+      1,
+    );
+    expect(win.note).toContain("about $3.50");
     const times =
       units("trim", "minutes5", "after", "quiet") /
       units("trim", "minutes5", "after", "busy");

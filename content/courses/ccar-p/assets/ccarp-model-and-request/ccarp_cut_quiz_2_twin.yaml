@@ -21,11 +21,11 @@ tutor_notes: >-
   message, and 10 to 30 minutes pass between two messages. Nothing is read, not even the tools, so
   the whole saved copy is gone. A longer lifetime is right here.
 prompt_markdown: >-
-  Students write in long chats in a driving course, with an exercise of 10 to 30 minutes between
-  two messages. The line `Points so far: 40` stands at the end of the newest message. Old messages
-  stay as sent. One mark stands after the tools, one after the old messages. A typical request has
-  0 tokens read from the cache, 28,000 saved and 60 others. A cache read costs a tenth of the
-  input price. Which change makes the bill smaller?
+  In a driving course's long chats, students do 10 to 30 minutes of exercises between two
+  messages. The line `Points so far: 40` changes with each message and stands at the end of the
+  newest one. Old messages stay as sent. Marks stand after the tools and after the old messages. A
+  typical request has 0 tokens read from the cache, 28,000 saved and 60 others. A cache read costs
+  a tenth of the input price. Which change makes the bill smaller?
 options:
   - option_id: opt_ncwktjc5
     label: "Put the points line at the end of the system prompt, before the old messages"

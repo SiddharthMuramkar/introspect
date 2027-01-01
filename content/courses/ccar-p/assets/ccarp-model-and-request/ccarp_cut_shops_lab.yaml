@@ -24,11 +24,12 @@ tutor_notes: >
   of them, and few calls need that half; the old rules are 3,000), the order record 6,000, of
   which 2,000 are needed, and the reply 300. The few tokens of the time, of the skill's
   description and of the rare calls that open the skill are left out of the sums. The busy shop
-  has a call about every 4 seconds. The lab opens with the skill, 5 minutes and the time before
-  the start. Don't name the cut, the lifetime or the place of the time before the learner has run
-  it. Ask which of the three numbers of a shop is the largest and why. If the learner asks about a
-  cheaper model: every line gets cheaper, but the answers need a new test. The same test decides
-  for each cut.
+  has a call about every 4 seconds, and the time has seconds, so it's new in each call. The quiet
+  shop has 72 calls a day: $4.32 a day in the opening setup and $0.81 in the best one. The lab
+  opens with the skill, 5 minutes and the time before the start. Don't name the cut, the lifetime
+  or the place of the time before the learner has run it. Ask which of the three numbers of a shop
+  is the largest and why. If the learner asks about a cheaper model: every line gets cheaper, but
+  the answers need a new test. The same test decides for each cut.
 lab:
   form: guess_and_run
   goal: "Find one setup for both shops: less than 7,000 units a call in each, and at least 185 of 200 test answers right. One unit is the price of one normal input token."
@@ -39,9 +40,9 @@ lab:
       start: skill
       options:
         - { id: nothing, label: "Nothing" }
-        - { id: skill, label: "Half the handbook: it goes into a skill" }
-        - { id: trim, label: "Old rules and unused order fields" }
-        - { id: shorter, label: "Half of each reply" }
+        - { id: skill, label: "Half the handbook, 6,000 tokens: into a skill" }
+        - { id: trim, label: "4,000 tokens of order fields, and old rules" }
+        - { id: shorter, label: "Half of each reply, 150 tokens" }
     - type: options
       id: lifetime
       label: "Cache for the fixed start"
@@ -52,7 +53,7 @@ lab:
         - { id: hour1, label: "1 hour" }
     - type: options
       id: clock
-      label: "Where the time of day stands"
+      label: "Where the time stands"
       start: before
       options:
         - { id: before, label: "Before the fixed start" }
@@ -220,5 +221,5 @@ lab:
       why: "Half the reply saves just 750 units a call, and the answers get worse. Look for a bigger number in each shop."
     - when: { cut: trim, lifetime: hour1, clock: after }
       line: "3 of 3 right. Both shops pay 5,600 units a call."
-      why: "The order record is new in each call, so each token of it costs 10 times as much as a token read from the cache. Cutting 4,000 of them saves 4,000 units. Moving 6,000 tokens of the handbook saves just 600."
-      note: "The busy shop now pays $224 a day, not $1,200 as in the first setup. Work that nobody waits for, such as a report at night, costs half as much in a batch."
+      why: "The order record is new in each call, so each token of it costs 10 times as much as a token read from the cache. Cutting 4,000 of them saves 4,000 units, and the old rules just 300. Moving 6,000 tokens of the handbook saves 600."
+      note: "The busy shop now pays $224 a day, not $1,200 as in the first setup. The quiet shop has just 72 calls a day, so it saves about $3.50. Work that nobody waits for, such as a report at night, costs half as much in a batch."
