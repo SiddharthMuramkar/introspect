@@ -201,7 +201,7 @@ teaching_beats:
         Now a new rule arrives in the middle of a run. The exam asks for a **cache-safe instruction change**: the rule counts from now on, and the saved start stays useful. On newer models, a message in the chat can have the role `system`, too.
 
         **Tool search** lets Claude look for a tool when it needs one. You mark a tool with `"defer_loading": true`, and its definition stays out of the window until Claude finds it.
-      try_it: "The box shows the request of a phone company's agent. Click **Send to Claude**. Then change the settings until you reach the goal."
+      try_it: "A phone company's agent runs on Claude Opus 5, and the box shows its next request. Click **Send to Claude**. Then change the settings until you reach the goal."
       opener: "Send the request with the starting settings. Which parts of the goal does it miss?"
       starters:
         - "Which models take a system message in the chat?"
