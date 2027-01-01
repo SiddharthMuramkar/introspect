@@ -135,7 +135,7 @@ entries:
 
   - id: ccarp-word-time-to-first-token
     word: "time to first token"
-    plain_sentence: "How long it takes until the first words appear."
+    plain_sentence: "How long it takes until Claude's first token arrives."
     lesson_id: ccarp-make-slow-answers-faster
     lesson_title: "Make slow answers faster, not worse"
     beat_id: beat_1_split_the_wait

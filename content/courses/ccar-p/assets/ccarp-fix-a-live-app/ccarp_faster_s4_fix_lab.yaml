@@ -20,6 +20,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/parallel-tool-use"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
 tutor_notes: >
   One of the two limits is always broken, and the other one is kept. A broken time limit makes the
   cause of the wait decide: the long start (A) or the lookups (B). A broken score makes the passage
@@ -27,26 +30,27 @@ tutor_notes: >
   Opening: A is best, and the sentence with today's numbers shows the broken limit. Round 1 (to B)
   needs the wait, round 2 (to C) the numbers, round 3 is the trick (a new cause for a wait that is
   short enough), round 4 (to D) the passage. Don't name the fact to switch before the learner has
-  tried. All numbers are examples.
+  tried. All numbers are examples. Anthropic measured about a quarter of a second for reading
+  100,000 tokens without a cache, so 600,000 tokens take about 1.5 seconds.
 lab:
   form: change_a_fact
-  first_task: "Which fix is best? Click the sentence that shows which limit is broken."
+  first_task: "A is the best fix now. Click the sentence that shows which limit is broken. (All numbers are examples.)"
   sentences:
     - id: limits
       text: "A heating company's chat helps when a heater breaks down. Its limits: the first words within 2 seconds, and at least 95 of 100 test answers right."
       reply: "These are the two limits. They don't say how the chat does today."
     - id: today
       text: "Today, the first words come after 2.9 seconds, and 96 of 100 answers are right."
-      other: "Today, the first words come after 1.2 seconds, and 88 of 100 answers are right."
+      other: "Today, the first words come after 1.8 seconds, and 88 of 100 answers are right."
       decides: true
       reply: "96 right answers are enough, but 2.9 seconds are too long. So the wait is the broken limit, and the fix has to cut the biggest part of the wait."
     - id: wait_cause
-      text: "Most of the wait: Claude reads the same safety manual of 150,000 tokens at the start of each request."
+      text: "Most of the wait: Claude reads the same manual for all heaters, 600,000 tokens, at the start of each request."
       other: "Most of the wait: three lookups run one after another. None of them needs a result of the others."
       reply: "This says where the wait comes from. It doesn't say if the wait is too long."
     - id: passage
       text: "In most of the wrong answers, the passage with the right fact wasn't in the request."
-      other: "In most of the wrong answers, the passage with the right fact was in the request."
+      other: "In most of the wrong answers, the passage with the right fact was in the request, and Claude used it."
       reply: "This says where the wrong answers come from. It doesn't say if there are too many of them."
   answers:
     - id: cache
@@ -64,7 +68,7 @@ lab:
   results:
     - when: { today: start, wait_cause: start }
       best: cache
-      why: "From the cache, Claude gets the manual much faster. In one of Anthropic's tests with about 146,000 tokens, the second answer began after 0.5 seconds instead of 1.7. Claude gets the same manual, so the answers don't get worse."
+      why: "From the cache, Claude gets the manual much faster. In one of Anthropic's tests with about 146,000 tokens, the second answer began after 0.5 seconds instead of 1.7, and a longer start gains more. Claude gets the same manual, so the answers don't get worse."
     - when: { today: start, wait_cause: other }
       best: lookups
       why: "Side by side, the three lookups take only as long as the slowest one. Claude gets the same results, so the answers don't get worse."
@@ -73,7 +77,7 @@ lab:
       why: "Claude can't use a passage that never arrives. Fetch more, sort them again and send the best ones. Then measure both limits again, because the second sorting adds a short wait."
     - when: { today: other, passage: other }
       best: effort
-      why: "Claude has the right fact and draws the wrong conclusion. Raise the effort first and run the test again. If that isn't enough, test a stronger model. Both can make the chat slower, so measure both limits again."
+      why: "Claude has the right fact and draws the wrong conclusion. Raise the effort first and run the test again. If that isn't enough, test a stronger model, or split the task into smaller calls. Each of these can make the chat slower, so measure both limits again."
   rounds:
     - type: switch
       task: "Change one fact so that B becomes the best answer."
@@ -92,7 +96,7 @@ lab:
     - type: trick
       task: "Most of the wait now comes from the long manual. Which fix is best now?"
       switches: wait_cause
-      reply: "The same one as before: C. The first words come after 1.2 seconds, and the limit is 2. A cache would make a fast chat faster, and 12 of 100 answers would still be wrong."
+      reply: "The same one as before: C. The first words come after 1.8 seconds, and the limit is 2. A cache would make a fast chat faster, and 12 of 100 answers would still be wrong."
     - type: switch
       task: "Change one fact so that D becomes the best answer."
       target: effort

@@ -28,7 +28,7 @@ tutor_notes: >
   name it: ask which row fails and which part of the wait is behind it.
 lab:
   form: guess_and_run
-  goal: "An answer takes 26 seconds today. Keep all four limits. (All numbers are examples.)"
+  goal: "An answer takes 26 seconds today. After the first of its three calls, your code runs three lookups, and none needs a result of the others. Keep all four limits. (All numbers are examples.)"
   controls:
     - type: ticks
       id: steps
@@ -67,112 +67,112 @@ lab:
           text: "After 26 seconds, when the whole answer is ready."
         - when: { parallel: false, stream: true, model: same, effort: medium }
           right: false
-          text: "After 18 seconds: 1.5 starts, 4.5 lookups, 12 thinking."
+          text: "After 18 seconds: 1.5 for starts, 4.5 for lookups, 12 for thinking."
         - when: { parallel: false, stream: false, model: same, effort: low }
           right: false
           text: "After 16 seconds, when the whole answer is ready."
         - when: { parallel: false, stream: true, model: same, effort: low }
           right: false
-          text: "After 9 seconds: 1.5 starts, 4.5 lookups, 3 thinking."
+          text: "After 9 seconds: 1.5 for starts, 4.5 for lookups, 3 for thinking."
         - when: { parallel: false, stream: false, model: fast, effort: medium }
           right: false
           text: "After 14 seconds, when the whole answer is ready."
         - when: { parallel: false, stream: true, model: fast, effort: medium }
           right: false
-          text: "After 10.8 seconds: 1.5 starts, 4.5 lookups, 4.8 thinking."
+          text: "After 10.8 seconds: 1.5 for starts, 4.5 for lookups, 4.8 for thinking."
         - when: { parallel: false, stream: false, model: fast, effort: low }
           right: false
           text: "After 10 seconds, when the whole answer is ready."
         - when: { parallel: false, stream: true, model: fast, effort: low }
           right: true
-          text: "After 7.2 seconds: 1.5 starts, 4.5 lookups, 1.2 thinking."
+          text: "After 7.2 seconds: 1.5 for starts, 4.5 for lookups, 1.2 for thinking."
         - when: { parallel: false, stream: false, model: small, effort: medium }
           right: false
           text: "After 19 seconds, when the whole answer is ready."
         - when: { parallel: false, stream: true, model: small, effort: medium }
           right: false
-          text: "After 14 seconds: 1.5 starts, 4.5 lookups, 8 thinking."
+          text: "After 14 seconds: 1.5 for starts, 4.5 for lookups, 8 for thinking."
         - when: { parallel: false, stream: false, model: small, effort: low }
           right: false
           text: "After 12 seconds, when the whole answer is ready."
         - when: { parallel: false, stream: true, model: small, effort: low }
           right: true
-          text: "After 7.5 seconds: 1.5 starts, 4.5 lookups, 1.5 thinking."
+          text: "After 7.5 seconds: 1.5 for starts, 4.5 for lookups, 1.5 for thinking."
         - when: { parallel: true, stream: false, model: same, effort: medium }
           right: false
           text: "After 23 seconds, when the whole answer is ready."
         - when: { parallel: true, stream: true, model: same, effort: medium }
           right: false
-          text: "After 15 seconds: 1.5 starts, 1.5 lookups, 12 thinking."
+          text: "After 15 seconds: 1.5 for starts, 1.5 for lookups, 12 for thinking."
         - when: { parallel: true, stream: false, model: same, effort: low }
           right: false
           text: "After 13 seconds, when the whole answer is ready."
         - when: { parallel: true, stream: true, model: same, effort: low }
           right: true
-          text: "After 6 seconds: 1.5 starts, 1.5 lookups, 3 thinking."
+          text: "After 6 seconds: 1.5 for starts, 1.5 for lookups, 3 for thinking."
         - when: { parallel: true, stream: false, model: fast, effort: medium }
           right: false
           text: "After 11 seconds, when the whole answer is ready."
         - when: { parallel: true, stream: true, model: fast, effort: medium }
           right: true
-          text: "After 7.8 seconds: 1.5 starts, 1.5 lookups, 4.8 thinking."
+          text: "After 7.8 seconds: 1.5 for starts, 1.5 for lookups, 4.8 for thinking."
         - when: { parallel: true, stream: false, model: fast, effort: low }
           right: true
           text: "After 7 seconds, when the whole answer is ready."
         - when: { parallel: true, stream: true, model: fast, effort: low }
           right: true
-          text: "After 4.2 seconds: 1.5 starts, 1.5 lookups, 1.2 thinking."
+          text: "After 4.2 seconds: 1.5 for starts, 1.5 for lookups, 1.2 for thinking."
         - when: { parallel: true, stream: false, model: small, effort: medium }
           right: false
           text: "After 16 seconds, when the whole answer is ready."
         - when: { parallel: true, stream: true, model: small, effort: medium }
           right: false
-          text: "After 11 seconds: 1.5 starts, 1.5 lookups, 8 thinking."
+          text: "After 11 seconds: 1.5 for starts, 1.5 for lookups, 8 for thinking."
         - when: { parallel: true, stream: false, model: small, effort: low }
           right: false
           text: "After 9 seconds, when the whole answer is ready."
         - when: { parallel: true, stream: true, model: small, effort: low }
           right: true
-          text: "After 4.5 seconds: 1.5 starts, 1.5 lookups, 1.5 thinking."
+          text: "After 4.5 seconds: 1.5 for starts, 1.5 for lookups, 1.5 for thinking."
     - id: whole_answer
       title: "Whole answer: within 14 seconds"
       outcomes:
         - when: { parallel: false, model: same, effort: medium }
           right: false
-          text: "26 seconds: 1.5 starts, 4.5 lookups, 20 writing."
+          text: "26 seconds: 1.5 for starts, 4.5 for lookups, 20 for writing."
         - when: { parallel: false, model: same, effort: low }
           right: false
-          text: "16 seconds: 1.5 starts, 4.5 lookups, 10 writing."
+          text: "16 seconds: 1.5 for starts, 4.5 for lookups, 10 for writing."
         - when: { parallel: false, model: fast, effort: medium }
           right: true
-          text: "14 seconds: 1.5 starts, 4.5 lookups, 8 writing. Just in time."
+          text: "14 seconds: 1.5 for starts, 4.5 for lookups, 8 for writing. Just in time."
         - when: { parallel: false, model: fast, effort: low }
           right: true
-          text: "10 seconds: 1.5 starts, 4.5 lookups, 4 writing."
+          text: "10 seconds: 1.5 for starts, 4.5 for lookups, 4 for writing."
         - when: { parallel: false, model: small, effort: medium }
           right: false
-          text: "19 seconds: 1.5 starts, 4.5 lookups, 13 writing."
+          text: "19 seconds: 1.5 for starts, 4.5 for lookups, 13 for writing."
         - when: { parallel: false, model: small, effort: low }
           right: true
-          text: "12 seconds: 1.5 starts, 4.5 lookups, 6 writing."
+          text: "12 seconds: 1.5 for starts, 4.5 for lookups, 6 for writing."
         - when: { parallel: true, model: same, effort: medium }
           right: false
-          text: "23 seconds: 1.5 starts, 1.5 lookups, 20 writing."
+          text: "23 seconds: 1.5 for starts, 1.5 for lookups, 20 for writing."
         - when: { parallel: true, model: same, effort: low }
           right: true
-          text: "13 seconds: 1.5 starts, 1.5 lookups, 10 writing."
+          text: "13 seconds: 1.5 for starts, 1.5 for lookups, 10 for writing."
         - when: { parallel: true, model: fast, effort: medium }
           right: true
-          text: "11 seconds: 1.5 starts, 1.5 lookups, 8 writing."
+          text: "11 seconds: 1.5 for starts, 1.5 for lookups, 8 for writing."
         - when: { parallel: true, model: fast, effort: low }
           right: true
-          text: "7 seconds: 1.5 starts, 1.5 lookups, 4 writing."
+          text: "7 seconds: 1.5 for starts, 1.5 for lookups, 4 for writing."
         - when: { parallel: true, model: small, effort: medium }
           right: false
-          text: "16 seconds: 1.5 starts, 1.5 lookups, 13 writing."
+          text: "16 seconds: 1.5 for starts, 1.5 for lookups, 13 for writing."
         - when: { parallel: true, model: small, effort: low }
           right: true
-          text: "9 seconds: 1.5 starts, 1.5 lookups, 6 writing."
+          text: "9 seconds: 1.5 for starts, 1.5 for lookups, 6 for writing."
     - id: score
       title: "Right answers: at least 95 of 100"
       outcomes:
@@ -254,4 +254,4 @@ lab:
       why: "The whole answer comes in time, for less money. But the first words come too late, and too many answers are wrong."
     - when: { model: small, effort: medium }
       line: "1 of 4 limits holds."
-      why: "The smaller model writes faster, but not fast enough here. It also makes more mistakes. Only the cost is better than today."
+      why: "The smaller model writes faster, but not fast enough here. It also makes more mistakes. Only the cost is within its limit."

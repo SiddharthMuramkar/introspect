@@ -19,11 +19,11 @@ source_refs:
 tutor_notes: >
   1: the right passage never reached Claude, so the search has to change. Ten passages don't help,
   because the right one is in place 27. 2: the right passage was there and the conclusion was wrong,
-  so Claude has to think more. The day count: delivery on Thursday, then Friday 1, Saturday 2,
-  Monday 3, Tuesday 4, Wednesday 5, Thursday 6, Friday 7. 3: too many passages, and a similar one
-  distracted Claude. All scores and seconds are example numbers. Anthropic's article tested 5, 10
-  and 20 passages and found 20 best of these three. It doesn't say that 20 is best for every app.
-  Let the learner choose before you explain.
+  so Claude has to think more. It quotes the rule, so the prompt isn't the cause. The day count:
+  delivery on Thursday, then Friday 1, Saturday 2, Monday 3, Tuesday 4, Wednesday 5, Thursday 6,
+  Friday 7. 3: too many passages, and a similar one distracted Claude. All scores and seconds are
+  example numbers. Anthropic's article tested 5, 10 and 20 passages and found 20 best of these
+  three. It doesn't say that 20 is best for every app. Let the learner choose before you explain.
 stages:
   - stage_id: stage_broken_piano
     beat_id: beat_3_did_the_page_arrive
@@ -64,14 +64,14 @@ stages:
     title: "Decision 2: The Last Day"
     prompt_markdown: >
       By now, your code sends the best 20 passages. A table arrived on Thursday, with a scratch. The
-      rule says, "Report damage within 7 days. Sundays don't count." Claude names the next Thursday as
-      the last day, but it's Friday. The rule was in the request, in place 2. Claude works at `low`
-      effort. Today, 90 of 100 answers are right, in 9 seconds. What do you change?
+      rule says, "Report damage within 7 days. Sundays don't count." It was in the request, in place 2,
+      and Claude quotes it. But Claude names the next Thursday as the last day, and it's Friday. Claude
+      works at `low` effort. Today, 90 of 100 answers are right, in 9.3 seconds. What do you change?
     choices:
       - choice_id: forty_passages
         label: "Send the best 40 passages, so that Claude can read more of the rules"
         consequence_markdown: >
-          **89 of 100 right, 9 seconds.** Claude had the right rule before, and it has it now. It
+          **89 of 100 right, 9.3 seconds.** Claude had the right rule before, and it has it now. It
           counts the Sunday again.
         tradeoff_note: "More text can't repair a wrong count."
         risk_level: medium
@@ -79,15 +79,15 @@ stages:
       - choice_id: more_effort
         label: "Raise the effort level to `high`, and run the 100 test questions again"
         consequence_markdown: >
-          **95 of 100 right, 12 seconds.** Claude thinks longer, leaves out the Sunday and says
+          **95 of 100 right, 12.3 seconds.** Claude thinks longer, leaves out the Sunday and says
           Friday. The answer takes 3 seconds more, so check your time limit, too.
-        tradeoff_note: "If more effort isn't enough, test the next stronger model."
+        tradeoff_note: "Claude used the right rule, so the prompt can stay as it is. If more effort isn't enough, test the next stronger model."
         risk_level: low
         next_stage_id: stage_free_boxes
       - choice_id: better_place
         label: "Sort the passages once more, so that this rule moves up to place 1"
         consequence_markdown: >
-          **90 of 100 right, 9.3 seconds.** The rule is now in place 1, and Claude counts the Sunday
+          **90 of 100 right, 9.6 seconds.** The rule is now in place 1, and Claude counts the Sunday
           again.
         tradeoff_note: "Sorting decides what Claude reads. It doesn't help Claude count."
         risk_level: medium
@@ -97,21 +97,21 @@ stages:
     beat_id: beat_3_did_the_page_arrive
     title: "Decision 3: The Free Boxes"
     prompt_markdown: >
-      Later, a colleague changes the code: now it sends 60 passages with each question. A customer who
-      moves to the next street asks, "How many boxes are free?" The rule for short moves was in the
-      request, and so was the rule for moves abroad. Claude used the second one. Today, 87 of 100
-      answers are right, in 12 seconds. What do you change?
+      The company has added many new documents, so your code now sends 60 passages with each question.
+      Claude works at `high` effort. A customer who moves to the next street asks, "How many boxes are
+      free?" The rule for short moves was in the request, and so was the rule for moves abroad. Claude
+      used the second one. Today, 87 of 100 answers are right, in 12.4 seconds. What do you change?
     choices:
       - choice_id: all_found
         label: "Send all 150 passages that the search finds, so that nothing is missing"
         consequence_markdown: >
-          **84 of 100 right, 12.2 seconds.** Nothing was missing before. Now Claude reads even more
+          **84 of 100 right, 12.6 seconds.** Nothing was missing before. Now Claude reads even more
           rules that look right and don't fit.
         tradeoff_note: "Each extra passage can be the wrong one that Claude picks."
         risk_level: high
         next_stage_id: null
       - choice_id: one_level_up
-        label: "Raise the effort level by one step, and keep the 60 passages"
+        label: "Raise the effort level above `high`, and keep the 60 passages"
         consequence_markdown: >
           **89 of 100 right, 16 seconds.** Claude compares the rules for longer and finds the right
           one a little more often. Both rules are still there to mix up.
@@ -119,9 +119,9 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: best_twenty
-        label: "Go back to fewer passages, and send only the best 20 of them"
+        label: "Send only the best 20 passages, and keep the effort level"
         consequence_markdown: >
-          **95 of 100 right, 12 seconds.** The rule for short moves is among the 20. The rule for
+          **95 of 100 right, 12.3 seconds.** The rule for short moves is among the 20. The rule for
           moves abroad isn't, so Claude can't mix them up.
         tradeoff_note: "Anthropic once tested 5, 10 and 20 passages, and 20 did best. Test which number fits your own documents."
         risk_level: low

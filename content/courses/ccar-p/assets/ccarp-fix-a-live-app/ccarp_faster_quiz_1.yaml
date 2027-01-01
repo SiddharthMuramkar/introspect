@@ -20,18 +20,18 @@ tutor_notes: >
   the 4 writing seconds, and a cache can save only a part of the 3 seconds of starts.
 prompt_markdown: >-
   A travel agency's assistant plans bus trips. The whole plan must be ready within 12 seconds, but
-  it takes 19. Claude needs three calls, and each one starts after 1 second. In between, your code
-  looks up four timetables, one after another, for 3 seconds each. No lookup needs a result of the
-  others. Claude's writing takes 4 seconds, thinking included. Which change keeps the limit?
+  it takes 19. Claude needs three calls, and each one starts after 1 second. After the first call,
+  your code looks up four timetables, one after another, for 3 seconds each. No lookup needs a result
+  of the others. Claude's writing takes 4 seconds, thinking included. Which change keeps the limit?
 options:
   - option_id: opt_p3k8w5nh
-    label: "Keep the long instructions in the cache, so each call starts sooner"
+    label: "Keep the instructions in the cache, so all three calls start sooner"
   - option_id: opt_d9r2v7mc
-    label: "Switch on fast mode, so Claude writes the plan up to 2.5 times as fast"
+    label: "Switch on fast mode, so Claude thinks and writes up to 2.5 times as fast"
   - option_id: opt_x6b4t1qj
-    label: "Run the four lookups at the same time, so all of them share one wait"
+    label: "Run the lookups at the same time, so they share one wait"
   - option_id: opt_g7z5f3ys
-    label: "Show the plan while Claude writes it, so the first words appear sooner"
+    label: "Show the plan while Claude writes it, so the agency can start to read"
 server_only:
   correct_option_ids:
     - opt_x6b4t1qj

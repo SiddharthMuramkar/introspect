@@ -36,7 +36,7 @@ options:
   - option_id: opt_v1t9d5qg
     label: "Move the chat to a stronger model, and run the test again"
   - option_id: opt_r6j2f8ys
-    label: "Keep the first 8 passages in the cache, and run the test again"
+    label: "Keep the passages in the cache, and run the test again"
 server_only:
   correct_option_ids:
     - opt_m8k3z6cw

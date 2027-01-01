@@ -131,12 +131,12 @@ describe('Step 2: all 24 settings of the law firm (#268)', () => {
       expect(rows.first_words.right).toBe(first <= 8);
       expect(rows.first_words.text).toBe(
         settings.stream
-          ? `After ${first} seconds: 1.5 starts, ${lookups} lookups, ${thinking} thinking.`
+          ? `After ${first} seconds: 1.5 for starts, ${lookups} for lookups, ${thinking} for thinking.`
           : `After ${whole} seconds, when the whole answer is ready.`
       );
       expect(rows.whole_answer.right).toBe(whole <= 14);
       expect(rows.whole_answer.text).toBe(
-        `${whole} seconds: 1.5 starts, ${lookups} lookups, ${writing} writing.` +
+        `${whole} seconds: 1.5 for starts, ${lookups} for lookups, ${writing} for writing.` +
           (whole === 14 ? ' Just in time.' : '')
       );
       expect(rows.score.right).toBe(score >= 95);
@@ -188,6 +188,15 @@ describe('Step 3: the three wrong answers (#268)', () => {
       return low[0].choice_id;
     });
     expect(good).toEqual(['sort_again', 'more_effort', 'best_twenty']);
+
+    // Decision 2 starts with the numbers of the good choice in Decision 1.
+    const sorted = asset.stages[0].choices.find((choice) => choice.choice_id === 'sort_again')!;
+    const [, right, seconds] = /(\d+) of 100 right, ([\d.]+) seconds/.exec(
+      sorted.consequence_markdown
+    )!;
+    expect(asset.stages[1].prompt_markdown.replace(/\s+/g, ' ')).toContain(
+      `${right} of 100 answers are right, in ${seconds} seconds`
+    );
   });
 
   it('counts 7 days after a Thursday without the Sunday', () => {

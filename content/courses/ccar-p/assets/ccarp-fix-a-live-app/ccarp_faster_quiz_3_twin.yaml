@@ -20,37 +20,38 @@ tutor_notes: >
   The deciding fact is flipped. In the quiz, the whole text had to be ready. Here people read along,
   and the limit is for the first words. So showing the text early, the tempting wrong answer of the
   quiz, is right here. Low effort takes 9 seconds to the first words, because the app shows nothing
-  before the answer is complete.
+  before the answer is complete. The smaller model is the closest rival: its first words come in
+  time, but 91 is under the quality floor.
 prompt_markdown: >-
-  A sailing club's chat explains the rules of a race. Members read along while the text appears, so
-  the first words must come within 6 seconds. There is no limit for the whole answer. At least 95 of
+  A sailing club's chat explains the rules of a race. Members want to start reading soon, so the
+  first words must come within 6 seconds. There is no limit for the whole answer. At least 95 of
   100 test answers must be right, and the cost must not go up. Your team tested four changes, one at
   a time. Which one should you choose?
 code_language: markdown
 code_snippet: |
-  | Version             | First words | Whole answer | Right | Cost |
-  | ------------------- | ----------- | ------------ | ----- | ---- |
-  | Today               | 16 s        | 16 s         | 97    | $40  |
-  | Show text early     | 4 s         | 16 s         | 97    | $40  |
-  | Low effort          | 9 s         | 9 s          | 96    | $30  |
-  | Smaller model       | 5 s         | 5 s          | 91    | $20  |
-  | Fast mode           | 8 s         | 8 s          | 97    | $80  |
+  | Version             | First words | Whole answer | Right | Cost per 1,000 |
+  | ------------------- | ----------- | ------------ | ----- | -------------- |
+  | Today               | 16 s        | 16 s         | 97    | $40            |
+  | Show text early     | 4 s         | 16 s         | 97    | $40            |
+  | Low effort          | 9 s         | 9 s          | 96    | $30            |
+  | Smaller model       | 5 s         | 5 s          | 91    | $20            |
+  | Fast mode           | 8 s         | 8 s          | 97    | $80            |
 options:
   - option_id: opt_n9d4k7wv
-    label: "Low effort, because the whole answer is ready after 9 seconds"
+    label: "Low effort, because the first words come sooner and the answer costs less"
   - option_id: opt_g2r6x8cb
-    label: "Fast mode, because it halves the wait and 97 answers stay right"
+    label: "Fast mode, because the same model brings the first words in half the time"
   - option_id: opt_z5m1t3hq
-    label: "The smaller model, because it's the fastest one for the whole answer"
+    label: "Smaller model, because the first words come after 5 seconds and it costs less"
   - option_id: opt_j8f7p4ys
-    label: "Show text early, because members start to read after 4 seconds"
+    label: "Show text early, because the first words come after 4 seconds at the same cost"
 server_only:
   correct_option_ids:
     - opt_j8f7p4ys
   per_option_rationales:
     opt_n9d4k7wv: "The limit is for the first words, and here they come after 9 seconds. Members would wait 3 seconds too long."
     opt_g2r6x8cb: "The first words come after 8 seconds, and the limit is 6. The cost also doubles, and it must not go up."
-    opt_z5m1t3hq: "It's fast enough, but only 91 answers are right. That is under the quality floor of 95."
+    opt_z5m1t3hq: "It's in time and cheap, but only 91 answers are right. That is under the quality floor of 95."
     opt_j8f7p4ys: "The first words come after 4 seconds, the answers stay the same and so does the cost. The whole answer takes 16 seconds, but it has no limit, and members read along."
   explanation_summary: >
     Read which wait the limit is for. Here it's the first words, so showing the text early is enough.

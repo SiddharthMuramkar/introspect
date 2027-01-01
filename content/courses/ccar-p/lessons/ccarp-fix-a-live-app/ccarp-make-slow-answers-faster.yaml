@@ -39,6 +39,12 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
 
 out_of_scope_guardrails: []
 
@@ -78,14 +84,14 @@ teaching_beats:
       explain: |
         Your app is live, and people call it slow. First name the limit that isn't met. This is the **binding constraint**: it decides what you fix. Here, it's time.
 
-        Then split the wait for one answer into four parts:
+        Split the wait for one answer into four parts:
 
-        - **Start:** the wait before Claude's first token. The exam calls it *time to first token*.
+        - **Start:** the wait before Claude's first token. The docs call it *time to first token*.
         - **Calls:** each call to Claude has its own start.
-        - **Writing:** each token takes time, also in the thinking that nobody sees.
+        - **Writing:** each token takes time, also in thinking that nobody sees.
         - **Tools:** searches and other lookups.
 
-        Add up each part. A fix helps only the part that it touches. **Fast mode**, for example, lets the same model write faster, for a higher price. It shortens the writing, but hardly the start.
+        Add up all starts, all writing and all tools. A fix helps only the part that it touches. **Fast mode** lets the same model write faster, for a higher price. It shortens the writing, but hardly the start.
       try_it: "Read the times of one slow answer. Add up each part, pick where most of the time went, and click **Check answer**."
       opener: "Look at the nine lines of the ferry chat. Which lines belong together, and why did you sort them that way?"
       starters:
@@ -98,7 +104,8 @@ teaching_beats:
     target_concept: >
       The quality floor is the lowest score you accept. Hold each fix against it. Parallel lookups,
       streaming and fast mode leave the model and its instructions alone. Streaming brings the first
-      words sooner and doesn't finish the answer sooner. Lower effort and a smaller model can lower
+      words sooner and doesn't finish the answer sooner (one exception: in an agent loop, your code
+      can start a tool as soon as its call arrives). Lower effort and a smaller model can lower
       the score, so test them on saved cases. Tuning effort often works better than switching
       models. Fast mode (Claude Opus 5.5 or Fable 5.2 on the Claude API) writes up to 2.5 times as
       fast at twice the token price.
@@ -140,7 +147,8 @@ teaching_beats:
       When answers are wrong, first check if the passage with the right fact was in the request. If
       it wasn't, change the search: fetch more, sort again (rerank), send the best ones. If it was
       and the conclusion is wrong, more passages can't help: raise effort, then test a stronger
-      model. Retrieval depth works in both directions. More passages raise the chance that the
+      model. If Claude used another passage that looks right, send fewer. If it ignored the
+      passages, change the prompt. Retrieval depth works in both directions. More passages raise the chance that the
       right one is there, and too many can distract Claude. Reranking adds a small wait.
     exam_traps:
       - "Moving to a stronger model when the passage never arrived"
@@ -155,12 +163,12 @@ teaching_beats:
     learner:
       title: "Ask if the right page ever arrived"
       explain: |
-        Another app is fast enough, but too many of its answers are wrong. It answers from your documents: a search picks passages (short parts), and your code sends them to Claude.
+        Another app is fast enough, but too many answers are wrong. It answers from your documents: a search picks passages (*chunks*), and your code sends them to Claude.
 
         Take one wrong answer and open its request. Is the passage with the right fact in it?
 
         - **No:** Claude never saw the fact. Work on the search.
-        - **Yes:** Claude saw the fact and drew the wrong conclusion. The search did its job.
+        - **Yes:** the search found it. Did Claude draw the wrong conclusion, or use another passage?
 
         The exam calls the number of passages that the search hands over the **retrieval depth**. With too few, the right one can be missing. With too many, the wrong ones can distract Claude.
 
@@ -180,7 +188,9 @@ teaching_beats:
       answers, ask if the right passage arrived: if not, fetch more, and if so, raise effort or use
       a stronger model. A fix for the limit that is already met changes nothing that matters.
       Caching shortens the wait for the first token on long repeated prompts. It doesn't change the
-      writing time or the quality of the answer.
+      writing time or the quality of the answer. A shorter prompt or a cache that is filled before
+      the first question (pre-warming) also shortens a long start. Splitting a task into smaller
+      calls can raise the score, and each call adds its own wait.
     exam_traps:
       - "Caching a long prompt when the answers are wrong, not slow"
       - "Expecting a cache to shorten the writing or a slow tool"
@@ -195,7 +205,7 @@ teaching_beats:
     learner:
       title: "Pick the fix for the limit that is broken"
       explain: |
-        Now one app has two limits: one for the time and one for the right answers. Compare today's numbers with both. While you fix the broken one, the other one has to stay fine.
+        Now one app has two limits: one for the time and one for the right answers. Compare its numbers with both. While you fix the broken one, the other one has to stay fine.
 
         Only then look for the cause. For the time, find the biggest part of the wait. For the answers, check if the right passage arrived.
 
