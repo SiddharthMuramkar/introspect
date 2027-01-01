@@ -10,6 +10,7 @@ task_statement_ids:
   - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
 source_refs:
   - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense", scope_constraint: standard }
 tutor_notes: >
   The fault hides in two ways: it comes in through a web page, and the reply looks like a
   refusal. Each of the two right changes alone would still miss it. All four changes are good
@@ -43,3 +44,4 @@ server_only:
     Here the test used another way in and believed the reply. You need both changes.
   grading_source_refs:
     - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense", scope_constraint: standard }

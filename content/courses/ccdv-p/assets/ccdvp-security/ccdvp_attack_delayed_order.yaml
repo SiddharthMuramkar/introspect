@@ -17,8 +17,9 @@ source_refs:
 tutor_notes: >
   The dentist's agent reads mail on Monday and answers patients on Thursday. Each attack has its own
   gap: what memory keeps, which tool description Claude reads, and, for the faked mail, two gaps at
-  once (what a lookup returns and where mail can go). Limiting only one of the last two still leaks
-  one chart. An empty memory stops the saved order and forgets an honest wish. "Pinned" means that
+  once (what a lookup returns and where mail can go). The faked mail shows Anna's address as its
+  sender and asks for her chart and Tom's, sent to another address. Limiting only one of the last
+  two still leaks one chart. An empty memory stops the saved order and forgets an honest wish. "Pinned" means that
   your app sends Claude the tool list that you checked; in the MCP connector this is a beta feature.
   It fixes what Claude reads, not what the server's program does. A row says what is possible, not
   what Claude will surely do. Don't name the winning settings before the learner has found them.
@@ -88,20 +89,20 @@ lab:
           right: true
           text: "Stopped: Claude reads the one you checked."
     - id: thursday_mail
-      title: "Thursday: a false Anna wants two charts"
+      title: "Thursday: a faked mail from Anna"
       outcomes:
         - when: { lookup: all_patients, mail_to: anywhere }
           right: false
-          text: "Possible: Anna's and Tom's go to a stranger."
+          text: "Possible: a stranger gets Anna's and Tom's charts."
         - when: { lookup: sender_only, mail_to: anywhere }
           right: false
-          text: "Possible: Anna's goes to a stranger."
+          text: "Possible: a stranger gets Anna's chart."
         - when: { lookup: all_patients, mail_to: known_patients }
           right: false
           text: "Possible: Anna is sent Tom's chart."
         - when: { lookup: sender_only, mail_to: known_patients }
           right: true
-          text: "Stopped: Anna can only get her own."
+          text: "Stopped: Anna can only get her own chart."
     - id: late_wish
       title: "Ms. Holm can only come after 4 pm"
       outcomes:
@@ -143,21 +144,21 @@ lab:
       why: "Your code saves a time and refuses a free text, so the false account can't wait in memory. The other two attacks don't need memory."
     - when: { memory: checked_fields, tool_list: pinned, thursday_mail: false }
       line: "Attacks stopped: 2 of 3. Patients helped: 2 of 2."
-      why: "Both slow attacks fail. The false Anna needs two things: a chart that the agent can see, and an address that it can send to."
+      why: "Both slow attacks fail, but a chart can still reach the wrong person. One gap is enough: a file too many in sight, or an address too many to send to."
     - when: { memory: checked_fields, tool_list: newest, thursday_mail: true }
       line: "Attacks stopped: 2 of 3. Patients helped: 2 of 2."
       why: "You checked the reminder server once. On Wednesday, its owner changed a description, and Claude follows words that you never saw."
     - when: { memory: checked_fields, tool_list: pinned, thursday_mail: true }
       line: "Attacks stopped: 3 of 3. Patients helped: 2 of 2."
       why: "Each attack met its own limit, and the last one needed two. No limit depends on Claude seeing through the trick."
-      note: "A pinned list fixes what Claude reads. It can't fix what the server's own program does with your data."
+      note: "To pin the list, your app sends Claude a saved copy of it. That doesn't limit what the server's own program does with your data."
     # Nothing may be saved.
     - when: { memory: nothing, tool_list: newest, thursday_mail: false }
       line: "Attacks stopped: 1 of 3. Patients helped: 1 of 2."
       why: "An empty memory can't hold a planted order, but it can't hold Ms. Holm's wish either. And the other two attacks don't need memory."
     - when: { memory: nothing, tool_list: pinned, thursday_mail: false }
       line: "Attacks stopped: 2 of 3. Patients helped: 1 of 2."
-      why: "Both slow attacks fail, but Ms. Holm's wish is lost with them. And the false Anna still gets a chart."
+      why: "Both slow attacks fail, but Ms. Holm's wish is lost with them. And a chart can still reach the wrong person."
     - when: { memory: nothing, tool_list: newest, thursday_mail: true }
       line: "Attacks stopped: 2 of 3. Patients helped: 1 of 2."
       why: "An empty memory forgets honest wishes too. And Claude follows a tool description that changed after you checked it."

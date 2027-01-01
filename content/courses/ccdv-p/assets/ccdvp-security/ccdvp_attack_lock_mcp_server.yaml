@@ -26,15 +26,17 @@ tutor_notes: >
   environment: `${PHONES_READ_KEY}` and `${SMS_KEY}`. Let the learner click Check my work before
   you point to a line. Afterwards, add the limits: an exact version covers this package only, not
   the packages that it loads, and a secret that stood in a shared file also has to be replaced at
-  its source. The finished example is another file, `.claude/settings.json`, because rules for
-  single tools belong there and not in `.mcp.json`.
+  its source. By default, a local server also inherits the whole environment that it starts from, so
+  PRACTICE_ADMIN_KEY stays in its reach until someone takes it out of that environment, runs the
+  server in a container, or starts Claude Code with CLAUDE_CODE_MCP_ALLOWLIST_ENV=1. The
+  finished example is another file, `.claude/settings.json`, because rules for single tools belong there and not in `.mcp.json`.
 tabs:
   - id: practice_mcp_json
     label: ".mcp.json"
     file_kind: mcp_json
     path: ".mcp.json"
     language: json
-    summary: "The server reads patients' phone numbers and sends texts. The practice checked version 2.4.1. Its computer has three environment variables: PRACTICE_ADMIN_KEY (may change everything), PHONES_READ_KEY and SMS_KEY."
+    summary: "The server reads patients' phone numbers and sends texts. The practice checked version 2.4.1. Its computer has three environment variables: PRACTICE_ADMIN_KEY, PHONES_READ_KEY and SMS_KEY."
     content: |
       {
         "mcpServers": {
@@ -109,7 +111,7 @@ validation_rules:
     path: mcpServers.texts.args
     contains_any_pattern:
       - '^@smilecare/mcp-texts@2\.4\.1$'
-    message: "This can start a program that the practice never checked: a new release runs here on the same day."
+    message: "This can start a program that the practice never checked. With `@latest`, a new release runs here on the same day."
   - id: texts_narrow_token
     type: value_present
     file_id: practice_mcp_json
@@ -117,7 +119,7 @@ validation_rules:
       - beat_3_lock_mcp_server
     path: mcpServers.texts.env.PRACTICE_TOKEN
     pattern: '^\$\{PHONES_READ_KEY\}$'
-    message: "This server only has to read phone numbers. If someone takes it over, they can do whatever this key can do."
+    message: "This server has to read phone numbers, and no more. Whoever takes it over can do everything that its key can do."
   - id: texts_secret_from_env
     type: value_present
     file_id: practice_mcp_json
@@ -125,7 +127,7 @@ validation_rules:
       - beat_3_lock_mcp_server
     path: mcpServers.texts.env.SMS_KEY
     pattern: '^\$\{SMS_KEY\}$'
-    message: "Everybody who can open this file can copy the key. Take it out of the file, and then also replace it at the company that sends the texts."
+    message: "Here the file must only name the variable that holds this key, in the form `${NAME}`. Everybody who opens the file can copy a key that is written in it, so also replace the old key at the company that sends the texts."
   - id: texts_no_secret_left
     type: value_absent
     file_id: practice_mcp_json

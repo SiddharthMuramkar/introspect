@@ -10,6 +10,7 @@ task_statement_ids:
   - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
 source_refs:
   - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense", scope_constraint: standard }
 tutor_notes: >
   In Quiz 3, repeating the attacks didn't help. Here it does: this test already uses each way in
   and reads the log, and the attack works only once in 15 tries. Ask how likely one try is to
@@ -42,3 +43,4 @@ server_only:
     already used each way in and read the tool calls. What it missed was repetition.
   grading_source_refs:
     - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense", scope_constraint: standard }

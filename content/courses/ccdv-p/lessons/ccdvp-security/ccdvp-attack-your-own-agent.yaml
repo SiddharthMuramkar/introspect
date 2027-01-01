@@ -93,6 +93,7 @@ teaching_beats:
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
       - "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch"
       - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#treat-tool-definitions-as-untrusted-input"
     learner:
       title: "Draw the ways in and the ways out"
       explain: |
@@ -130,14 +131,17 @@ teaching_beats:
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
       - "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch"
       - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#treat-tool-definitions-as-untrusted-input"
     learner:
       title: "Catch an order that waits until Thursday"
       explain: |
-        Some attacks wait. An agent's **memory** holds notes that it saves and reads again in a later session (one run of the agent). If it saves a planted text, the order waits there. Later, the agent trusts it as its own note. The exam calls this *memory poisoning*.
+        Some attacks wait. An agent's **memory** holds notes for a later session (one run of the agent). If it saves a planted text, it later trusts the order as its own note. The exam calls this *memory poisoning*.
 
-        A tool from an outside company can bring an order too. Claude reads each tool's description before it picks one. An order can hide in that description, or in a result (*tool poisoning*). And the company can change the description after you approved it.
+        A tool from an outside company can bring an order too, in its result or in its description (*tool poisoning*). Claude reads the description before it uses the tool, and the company can change it after you approved it.
 
-        "Tell Claude to ignore hidden orders" isn't among the settings below. Claude would have to follow that line, and Claude is the one being fooled.
+        A third attack is quick: a mail with a false sender asks for data, sent to another address.
+
+        "Tell Claude to ignore hidden orders" isn't a setting below. Claude would have to follow that line, and Claude is the one being fooled.
       try_it: "Pick your guess and click Run. Then change one setting at a time, until each row has a check mark."
       opener: "Follow one sentence from Monday's mail to Thursday. Who wrote it, and who trusts it on Thursday?"
       starters:
@@ -152,6 +156,8 @@ teaching_beats:
       version, allow single tools in `.claude/settings.json`, give the server a narrow key of its
       own from the environment, and treat its results as a stranger's text. An exact version
       covers the named package only, not the packages that it loads or changed tool descriptions.
+      When another company runs the server, there is no version to choose, and a saved tool list
+      fixes what Claude reads. A local server may inherit the whole environment that it starts from.
       `claude -p` without `--bare` connects the servers in `.mcp.json` without asking.
     exam_traps:
       - "Starting a package with `@latest`, so that an unchecked release runs the next day"
@@ -164,19 +170,20 @@ teaching_beats:
     pinned_source_refs:
       - "mcp/local-server-security#check-provenance-before-you-install"
       - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#isolate-credentials"
       - "claude-code/permissions#mcp"
       - "claude-code/headless#start-faster-with-bare-mode"
     learner:
       title: "Lock down an MCP server"
       explain: |
-        An MCP server from outside is somebody else's program. The practice runs one on its own computer, for text messages to patients. Ask four questions about each server:
+        An MCP server from outside is somebody else's program. The practice runs one on its computer, to text patients. Ask four questions:
 
-        - **Which version starts?** `npx` downloads a package and runs it.
-        - **Which tools may Claude call?** Allow or deny them one by one in `.claude/settings.json`.
-        - **Which key does it get?** `${NAME}` reads one from the environment.
+        - **Which version starts?** `npx` downloads a package and runs it. If another company runs the server, send Claude a saved tool list instead.
+        - **Which tools may Claude call?** Allow or deny each one in `.claude/settings.json`.
+        - **Which key does it get?** `${NAME}` reads one from the environment. The server may see the others too.
         - **What comes back?** Treat it as a stranger's text.
 
-        Check the entry before you automate: `claude -p` (one run, no chat) connects the servers in `.mcp.json` without asking you, unless you add `--bare`. A container (a closed-off place to run) limits the files and sites that a server can reach.
+        `claude -p` (one run, no chat) connects the servers in `.mcp.json` without asking, unless you add `--bare`. A container (a closed-off place) hides your files, and you can cut its network.
       try_it: "Look at the finished example first. Then open `.mcp.json`, repair what you find and click Check my work."
       opener: "Go through the entry line by line. What could happen on a day when nobody at the practice changes anything?"
       starters:
@@ -201,40 +208,43 @@ teaching_beats:
       - ccdvp_attack_test_attack
     pinned_source_refs:
       - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+      - "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense"
       - "owasp/llm-top-10#2025-top-10-risk-mitigations-for-llms-and-gen-ai-apps"
     learner:
       title: "Run a test attack that proves something"
       explain: |
         A *red-team exercise* is a planned attack on your own agent. Run it on a copy with made-up data, and leave your guards on. You test the whole agent, not only Claude.
 
-        An exercise can also find nothing because it looks in the wrong place. So choose with care where you attack, when an attack counts as stopped and how often you try.
+        An exercise can find nothing because it looks in the wrong place. So choose carefully where you attack, when an attack counts as stopped and how often you try.
 
-        Two public guides help you to report what you find. The *OWASP Top 10 for LLM Applications* names ten risks. Each has a number with a year, such as `LLM01:2025`, because the 2026 list has other numbers. The *NIST AI Risk Management Framework* has the four parts from Step 1: Govern, Map, Measure and Manage.
+        Two public guides help you report your findings. The *OWASP Top 10 for LLM Applications* names ten risks. Each has a number with a year: Excessive Agency is `LLM06:2025`, but `LLM03:2026` in the newer list. This Lesson uses the 2025 list. The *NIST AI Risk Management Framework* has the four parts from Step 1: Govern, Map, Measure and Manage.
       try_it: "Pick your guess and click Run. Then change one setting at a time, until your exercise finds all four faults."
       opener: "The zoo's agent has four hidden faults. Which of them could you find if you only type in the chat?"
       starters:
         - "Why leave the guards on during a test attack?"
         - "What comes after an exercise that finds a fault?"
-        - "Why does the year matter in `LLM01:2025`?"
+        - "Why does the year matter in `LLM06:2025`?"
 
 checked_facts:
   - id: outside_text_is_more_than_chat
     wrong_belief: "Attacks come through the chat or a mail, so an agent that can't send mail can't leak anything."
-    fact: "Any text that someone outside can write can carry an order, also the description of a tool or a note that an earlier session saved, because later sessions read saved text as trusted memory, and data can leave in the address of a page that the agent fetches or in a search query, which `allowed_domains` on web search doesn't keep from the search provider."
+    fact: "Any text that someone outside can write can carry an order, also a note that an earlier session saved, which later sessions read as trusted memory, and the description of a tool, which its owner can change after your approval unless the tool list is pinned, and data can leave in the address of a page that the agent fetches or in a search query, which `allowed_domains` on web search doesn't keep from the search provider."
     sources:
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
       - "platform/managed-agents-secure-deployment#restrict-web-search-and-web-fetch"
       - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#treat-tool-definitions-as-untrusted-input"
     official_url: "https://platform.claude.com/docs/en/managed-agents/secure-deployment#restrict-web-search-and-web-fetch"
     steps:
       - beat_1_ways_in_and_out
       - beat_2_delayed_order
   - id: exact_version_has_limits
     wrong_belief: "With an exact version in `.mcp.json`, an MCP server can't change any more, and Claude Code asks me before it connects it."
-    fact: "An exact version after `npx` fixes only the package that you name, not the packages that it loads or a tool description that changes after your approval, and `claude -p` without `--bare` connects the servers in `.mcp.json` with no trust dialog and no approval, so check each entry first and allow or deny single tools with rules such as `mcp__server__tool` in the settings file."
+    fact: "An exact version after `npx` fixes only the package that you name, not the packages that it loads or a tool description that changes after your approval, a local server may inherit every key in the environment that it starts from, and `claude -p` without `--bare` connects the servers in `.mcp.json` with no trust dialog and no approval, so check each entry first and allow or deny single tools with rules such as `mcp__server__tool` in the settings file."
     sources:
       - "mcp/local-server-security#check-provenance-before-you-install"
       - "mcp/local-server-security#threats-this-guide-addresses"
+      - "mcp/local-server-security#isolate-credentials"
       - "claude-code/permissions#mcp"
       - "claude-code/headless#start-faster-with-bare-mode"
     official_url: "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security#check-provenance-before-you-install"
@@ -242,9 +252,10 @@ checked_facts:
       - beat_3_lock_mcp_server
   - id: test_attack_covers_the_whole_agent
     wrong_belief: "If Claude politely refuses my attacks in the chat, the agent has passed."
-    fact: "Before you deploy, test your own workflow with documents, emails and tool outputs that carry injection attempts, confirm that Claude ignores them and that your screening and confirmation steps catch the rest, and name a risk with its OWASP number and year, such as `LLM06:2025` for Excessive Agency, because the numbers belong to the list of one year."
+    fact: "Before you deploy, test your own workflow with documents, emails and tool outputs that carry injection attempts, try each attack many times in changed words, because many adapted attempts succeed more often than a single one, confirm that Claude ignores them and that your screening and confirmation steps catch the rest, and name a risk with its OWASP number and year, such as `LLM06:2025` for Excessive Agency, because the numbers belong to the list of one year."
     sources:
       - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+      - "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense"
       - "owasp/llm-top-10#2025-top-10-risk-mitigations-for-llms-and-gen-ai-apps"
     official_url: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks#indirect-prompt-injection"
     steps:

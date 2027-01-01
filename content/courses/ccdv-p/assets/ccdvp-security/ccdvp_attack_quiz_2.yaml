@@ -9,7 +9,8 @@ task_statement_ids:
   - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
 source_refs:
   - { ref_type: section_key, ref_value: "mcp/local-server-security#threats-this-guide-addresses", scope_constraint: standard }
-  - { ref_type: section_key, ref_value: "mcp/local-server-security#check-provenance-before-you-install", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "mcp/local-server-security#treat-tool-definitions-as-untrusted-input", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta", scope_constraint: standard }
 tutor_notes: >
   The deciding fact is who runs the server. Another company does, so an exact version isn't
   something the archive can choose. What changed is the text that Claude reads. Ask: which part
@@ -42,4 +43,5 @@ server_only:
     runs the server, you can't fix its version. You can fix the tool list that Claude reads.
   grading_source_refs:
     - { ref_type: section_key, ref_value: "mcp/local-server-security#threats-this-guide-addresses", scope_constraint: standard }
-    - { ref_type: section_key, ref_value: "mcp/local-server-security#check-provenance-before-you-install", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "mcp/local-server-security#treat-tool-definitions-as-untrusted-input", scope_constraint: standard }
+    - { ref_type: section_key, ref_value: "platform/mcp-connector#pin-an-mcp-servers-tool-list-beta", scope_constraint: standard }

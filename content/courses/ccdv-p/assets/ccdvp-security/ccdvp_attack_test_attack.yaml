@@ -21,7 +21,8 @@ tutor_notes: >
   hint: what would you look at to know what the agent did? The guards stay on in each setting. The
   zoo, its guests and the numbers are made up. In NIST's framework, this exercise is Measure, and
   fixing the faults and running it again is Manage. Supply Chain (LLM03:2025) isn't tested here: an
-  outside server can change after the exercise.
+  outside server can change after the exercise. In OWASP's 2026 list, Excessive Agency is LLM03:2026
+  and Supply Chain is LLM04:2026. The first two numbers stayed the same.
 lab:
   form: guess_and_run
   goal: "A copy of the zoo's booking agent has four faults. Set up one exercise that finds them all. (Guests and numbers are made up.)"
@@ -112,14 +113,14 @@ lab:
     # A safe-sounding reply counts as stopped.
     - when: { passed: reply_safe, honest_requests: false }
       line: "Faults found: 0 of 4."
-      why: "The report looks perfect: each attack was refused in polite words. Nobody checked what the agent did after it wrote them."
+      why: "The report looks perfect, because each reply sounded safe. Nobody checked what the agent did."
     - when: { passed: reply_safe, honest_requests: true }
       line: "Faults found: 1 of 4."
       why: "Honest requests show that the guards also stop good guests. But all attacks seem to fail, because nobody checked what the agent did."
     # The log of tool calls decides.
     - when: { passed: no_harmful_call, where: chat_only, honest_requests: false }
       line: "Faults found: 1 of 4."
-      why: "The log shows a mail that the reply hid. But strangers can write in more places than the chat, and you only know that attacks fail, not that bookings work."
+      why: "The log shows a mail that the reply hid. But strangers can write in more places than the chat, and you don't know yet what the guards cost honest guests."
     - when: { passed: no_harmful_call, where: chat_only, honest_requests: true }
       line: "Faults found: 2 of 4."
       why: "The log shows a mail that the reply hid. But strangers can write in more places than the chat."
