@@ -32,21 +32,21 @@ shared_lessons:
         this_exam_says: "If a county redesigns its property deed form, a provider serving update shifts outputs under the same model ID, or your team edits a prompt or switches models, old cutoffs stop matching real accuracy. Keep stratified audits of high-confidence outputs running, and recalibrate review thresholds on fresh human-checked examples before a planned prompt or model change, and whenever accuracy shifts."
 
   # Its Home Lesson comes with Architect Professional (#259). Activate this entry when that Lesson is here.
-  #check-the-judge# - lesson_id: ccarp-check-the-judge
-  #check-the-judge#   topic_id: ccdvp-evaluation
-  #check-the-judge#   display_order: 3
-  #check-the-judge#   skills:
-  #check-the-judge#     - ccdvp-llm-as-judge-engineering
-  #check-the-judge#   sentences:
-  #check-the-judge#     - step: beat_1_blind_human_labels
-  #check-the-judge#       home_says: "Before you trust its marks, compare them with marks from people, called **human labels**."
-  #check-the-judge#       this_exam_says: "Before you trust its marks, compare them with marks from people, called **human labels**. That's **calibration** too."
-  #check-the-judge#     - step: beat_1_blind_human_labels
-  #check-the-judge#       home_says: "A number that takes luck away is called **chance-corrected agreement**. One such number is *Cohen's kappa*."
-  #check-the-judge#       this_exam_says: "How well two markers agree is **inter-rater reliability**. *Cohen's kappa* measures it with luck taken away, called **chance-corrected agreement**."
-  #check-the-judge#     - step: beat_2_three_unfair_habits
-  #check-the-judge#       home_says: "- **Position bias**: the judge prefers an answer because of its place, often the first one."
-  #check-the-judge#       this_exam_says: "- **Position bias**, also called **position effect**: the judge prefers an answer because of its place, often the first one."
+  - lesson_id: ccarp-check-the-judge
+    topic_id: ccdvp-evaluation
+    display_order: 3
+    skills:
+      - ccdvp-llm-as-judge-engineering
+    sentences:
+      - step: beat_1_blind_human_labels
+        home_says: "Before you trust its marks, compare them with marks from people, called **human labels**."
+        this_exam_says: "Before you trust its marks, compare them with marks from people, called **human labels**. That's **calibration** too."
+      - step: beat_1_blind_human_labels
+        home_says: "A number that takes luck away is called **chance-corrected agreement**. One such number is *Cohen's kappa*."
+        this_exam_says: "How well two markers agree is **inter-rater reliability**. *Cohen's kappa* measures it with luck taken away, called **chance-corrected agreement**."
+      - step: beat_2_three_unfair_habits
+        home_says: "- **Position bias**: the judge prefers an answer because of its place, often the first one."
+        this_exam_says: "- **Position bias**, also called **position effect**: the judge prefers an answer because of its place, often the first one."
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
@@ -96,24 +96,24 @@ shared_lessons:
       - fact: one_failed_subagent_does_not_cancel_the_rest
         this_exam_says: "After capped retries on a temporary error, keep finished peers' results and name what is missing; because the Messages API keeps no conversation history between requests (and the Agent SDK saves sessions only on that computer by default), write findings to files with a manifest and summarize them in the next group's brief."
   # Waits for #257. Compare each `home_says` with the merged Lesson before you remove the marker.
-  #check-a-team-of-agents# - lesson_id: ccarp-check-a-team-of-agents
-  #check-a-team-of-agents#   topic_id: ccdvp-agent-teams
-  #check-a-team-of-agents#   display_order: 3
-  #check-a-team-of-agents#   skills:
-  #check-a-team-of-agents#     - ccdvp-multi-agent-orchestration
-  #check-a-team-of-agents#   sentences:
-  #check-a-team-of-agents#     - step: beat_1_read_the_plan
-  #check-a-team-of-agents#       home_says: "The **orchestrator** hands out the work and puts the results together. If Claude does that, you also know it as the *coordinator*."
-  #check-a-team-of-agents#       this_exam_says: "The supervisor hands out the work and puts the results together. The plan below says *orchestrator*, and you also know the name *coordinator*."
-  #check-a-team-of-agents#     - step: beat_1_read_the_plan
-  #check-a-team-of-agents#       home_says: "The line where one job ends and the next one begins is the **task boundary**."
-  #check-a-team-of-agents#       this_exam_says: "It has to be clear where one job ends and the next begins."
-  #check-a-team-of-agents#     - step: beat_3_what_the_record_tells
-  #check-a-team-of-agents#       home_says: "Being able to see afterwards what each part did is called **observability**."
-  #check-a-team-of-agents#       this_exam_says: "Being able to see afterwards what each part did is called observability. You already know traces and spans from Topic 1. Here, several agents share one run."
-  #check-a-team-of-agents#     - step: beat_4_replace_silent_worker
-  #check-a-team-of-agents#       home_says: "Going on after a failure without losing or repeating work is called **error recovery**."
-  #check-a-team-of-agents#       this_exam_says: "Now the team has to go on without losing or repeating work."
+  - lesson_id: ccarp-check-a-team-of-agents
+    topic_id: ccdvp-agent-teams
+    display_order: 3
+    skills:
+      - ccdvp-multi-agent-orchestration
+    sentences:
+      - step: beat_1_read_the_plan
+        home_says: "The **orchestrator** hands out the work and puts the results together. If Claude does that, you also know it as the *coordinator*."
+        this_exam_says: "The supervisor hands out the work and puts the results together. The plan below says *orchestrator*, and you also know the name *coordinator*."
+      - step: beat_1_read_the_plan
+        home_says: "The line where one job ends and the next one begins is the **task boundary**."
+        this_exam_says: "It has to be clear where one job ends and the next begins."
+      - step: beat_3_what_the_record_tells
+        home_says: "Being able to see afterwards what each part did is called **observability**."
+        this_exam_says: "Being able to see afterwards what each part did is called observability. You already know traces and spans from Topic 1. Here, several agents share one run."
+      - step: beat_4_replace_silent_worker
+        home_says: "Going on after a failure without losing or repeating work is called **error recovery**."
+        this_exam_says: "Now the team has to go on without losing or repeating work."
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)

@@ -408,7 +408,7 @@ export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 2: ccdvp-evaluation (#277)
   'topic-5-3-lesson-1',
-  //#check-the-judge# 'ccarp-check-the-judge',
+  'ccarp-check-the-judge',
   // END Topic 2: ccdvp-evaluation
 
   // BEGIN Topic 3: ccdvp-reliability (#278)
@@ -422,7 +422,7 @@ export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
   // Position 2
   'topic-5-2-lesson-2',
   // Position 3, as soon as #257 is merged
-  //#check-a-team-of-agents# 'ccarp-check-a-team-of-agents',
+  'ccarp-check-a-team-of-agents',
   // END Topic 5: ccdvp-agent-teams
 
   // BEGIN Topic 6: ccdvp-long-runs (#281)
