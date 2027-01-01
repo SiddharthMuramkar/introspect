@@ -111,6 +111,13 @@ describe('Ticket #149 Slice 1 — Device state, immediate hydration, cross-devic
 
     clearAttemptLocalState('lrn_1', 'att_1');
     expect(readAttemptLocalState('lrn_1', 'att_1')).toBeNull();
+
+    // Saving only the clock does not claim a position, so the server's last touched one is used
+    writeAttemptLocalState('lrn_1', 'att_1', { serverOffsetMs: 500 });
+    expect(readAttemptLocalState('lrn_1', 'att_1')).toMatchObject({
+      currentPosition: null,
+      serverOffsetMs: 500,
+    });
   });
 
   it('tracks single-use fresh-start markers in sessionStorage under introspect: prefix', () => {

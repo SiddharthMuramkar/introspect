@@ -152,9 +152,11 @@ function formatEarlierAnswerSentence(earlierNumbers: readonly number[]): string 
   return `For questions ${list}, your earlier answers count.`;
 }
 
+/** For a blank question, `unsureNumbers` names those where an earlier pick may have been saved. */
 export function formatBlockedSubmitBody(
   blankNumbers: readonly number[],
-  earlierNumbers: readonly number[]
+  earlierNumbers: readonly number[],
+  unsureNumbers: readonly number[] = []
 ): string {
   const uniqueBlank = Array.from(new Set(blankNumbers.filter((n) => Number.isInteger(n) && n > 0)));
   const parts: string[] = [];
@@ -174,12 +176,23 @@ export function formatBlockedSubmitBody(
     parts.push(earlierSentence);
   }
 
+  if (unsureNumbers.length === 1) {
+    parts.push(
+      `Question ${formatQuestionNumberList(unsureNumbers)} may not be saved yet. If you submit now, it may count as blank, or your earlier answer may count.`
+    );
+  } else if (unsureNumbers.length > 1) {
+    parts.push(
+      `Questions ${formatQuestionNumberList(unsureNumbers)} may not be saved yet. If you submit now, they may count as blank, or your earlier answers may count.`
+    );
+  }
+
   return parts.join(' ');
 }
 
 export function formatTimeUpUnsavedSentence(
   blankNumbers: readonly number[],
-  earlierNumbers: readonly number[]
+  earlierNumbers: readonly number[],
+  unsureNumbers: readonly number[] = []
 ): string {
   const uniqueBlank = Array.from(new Set(blankNumbers.filter((n) => Number.isInteger(n) && n > 0)));
   const parts: string[] = [];
@@ -199,14 +212,25 @@ export function formatTimeUpUnsavedSentence(
     parts.push(earlierSentence);
   }
 
+  if (unsureNumbers.length === 1) {
+    parts.push(
+      `Question ${formatQuestionNumberList(unsureNumbers)} may not have been saved in time. It may count as blank, or your earlier answer may count.`
+    );
+  } else if (unsureNumbers.length > 1) {
+    parts.push(
+      `Questions ${formatQuestionNumberList(unsureNumbers)} may not have been saved in time. They may count as blank, or your earlier answers may count.`
+    );
+  }
+
   return parts.join(' ');
 }
 
 export function formatTimeUpBannerText(
   blankNumbers: readonly number[],
-  earlierNumbers: readonly number[]
+  earlierNumbers: readonly number[],
+  unsureNumbers: readonly number[] = []
 ): string {
-  const sentence = formatTimeUpUnsavedSentence(blankNumbers, earlierNumbers);
+  const sentence = formatTimeUpUnsavedSentence(blankNumbers, earlierNumbers, unsureNumbers);
   if (!sentence) {
     return "Time's up. Your results open when you're online.";
   }
@@ -221,12 +245,18 @@ export function formatTimeUpBannerText(
  * - `'earlier'` when the server has non-empty picks that differ from local (including
  *   swapping one of several picks or unticking all checkboxes offline), or when they
  *   match but an earlier save with an unknown outcome may have replaced the server's.
+ * - `'blank_or_earlier'` when the server had no picks, but an earlier pick whose save got
+ *   no reply may have reached it since.
  */
 export function classifyUnsavedAnswerForPosition(params: {
   localSelection: AnswerSelectionInput;
   serverConfirmedSelection: AnswerSelectionInput;
   hasUncertainSave?: boolean;
-}): 'none' | 'blank' | 'earlier' {
+  earlierAnswerMayBeSaved?: boolean;
+}): 'none' | 'blank' | 'earlier' | 'blank_or_earlier' {
+  if (params.earlierAnswerMayBeSaved && sameAnswer(params.serverConfirmedSelection, null)) {
+    return 'blank_or_earlier';
+  }
   if (sameAnswer(params.localSelection, params.serverConfirmedSelection)) {
     return params.hasUncertainSave ? 'earlier' : 'none';
   }

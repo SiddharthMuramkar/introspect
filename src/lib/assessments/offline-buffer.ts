@@ -25,6 +25,8 @@ export interface AttemptOfflineEntry {
    * `serverConfirmedOptionIds`, so a matching answer is not proof that it is saved.
    */
   uncertainAnswerSentAtMs?: number | null;
+  /** Click time of the oldest such answer: the server may hold it, or any later one. */
+  uncertainAnswerFirstSentAtMs?: number | null;
 }
 
 export type AttemptOfflineBuffer = Record<string, AttemptOfflineEntry>;
@@ -36,7 +38,8 @@ export interface ExpiredUnsavedAnswer {
 }
 
 export interface AttemptLocalState {
-  currentPosition: number;
+  /** `null` while only the clock was saved, because the learner has not moved yet. */
+  currentPosition: number | null;
   mode: 'question' | 'review';
   expiresAtMs: number | null;
   serverOffsetMs: number | null;
@@ -56,6 +59,15 @@ export function getEntryUncertainAnswerSentAtMs(
 ): number | null {
   const sentAtMs = entry?.uncertainAnswerSentAtMs;
   return typeof sentAtMs === 'number' && Number.isFinite(sentAtMs) ? sentAtMs : null;
+}
+
+export function getEntryUncertainAnswerFirstSentAtMs(
+  entry: AttemptOfflineEntry | undefined
+): number | null {
+  const sentAtMs = entry?.uncertainAnswerFirstSentAtMs;
+  return typeof sentAtMs === 'number' && Number.isFinite(sentAtMs)
+    ? sentAtMs
+    : getEntryUncertainAnswerSentAtMs(entry);
 }
 
 export function getEntryServerAnswerMs(entry: AttemptOfflineEntry | undefined): number | null {
@@ -257,11 +269,15 @@ export function writeAttemptOfflineEntry(
     };
   }
 
-  // Only `setAttemptOfflineUncertainAnswer` changes this, so no other write can lose it.
+  // Only `setAttemptOfflineUncertainAnswer` changes these, so no other write can lose them.
   const uncertainAnswerSentAtMs = getEntryUncertainAnswerSentAtMs(existing);
+  const uncertainAnswerFirstSentAtMs = getEntryUncertainAnswerFirstSentAtMs(existing);
   const next: AttemptOfflineBuffer = {
     ...current,
-    [key]: uncertainAnswerSentAtMs === null ? merged : { ...merged, uncertainAnswerSentAtMs },
+    [key]:
+      uncertainAnswerSentAtMs === null
+        ? merged
+        : { ...merged, uncertainAnswerSentAtMs, uncertainAnswerFirstSentAtMs },
   };
 
   if (storage && learnerId && attemptId && !isBrowserDraftStorageLocked()) {
@@ -274,20 +290,23 @@ export function writeAttemptOfflineEntry(
   return next;
 }
 
-/** Records the newest answer sent without a settled outcome, or clears it with `null`. */
+/** Records the oldest and newest answer sent without a settled outcome, or clears both. */
 export function setAttemptOfflineUncertainAnswer(
   learnerId: string,
   attemptId: string,
   itemPosition: number,
-  sentAtMs: number | null
+  sent: { firstAtMs: number; lastAtMs: number } | null
 ): void {
   const storage = getSafeStorage();
   const current = readAttemptOfflineBuffer(learnerId, attemptId);
   const key = String(itemPosition);
   const existing = current[key];
   if (!storage || !existing || isBrowserDraftStorageLocked()) return;
-  const nextEntry: AttemptOfflineEntry = { ...existing, uncertainAnswerSentAtMs: sentAtMs };
-  if (sentAtMs === null) delete nextEntry.uncertainAnswerSentAtMs;
+  const nextEntry: AttemptOfflineEntry = {
+    ...existing,
+    uncertainAnswerSentAtMs: sent?.lastAtMs,
+    uncertainAnswerFirstSentAtMs: sent?.firstAtMs,
+  };
   try {
     storage.setItem(
       getAttemptBufferStorageKey(learnerId, attemptId),
@@ -574,7 +593,7 @@ export function readAttemptLocalState(
       Number.isInteger(rec.currentPosition) &&
       rec.currentPosition >= 0
         ? rec.currentPosition
-        : 0;
+        : null;
     const mode = rec.mode === 'review' ? 'review' : 'question';
     const expiresAtMs =
       typeof rec.expiresAtMs === 'number' && Number.isFinite(rec.expiresAtMs)
@@ -612,7 +631,7 @@ export function writeAttemptLocalState(
       Number.isInteger(patch.currentPosition) &&
       patch.currentPosition >= 0
         ? patch.currentPosition
-        : (existing?.currentPosition ?? 0),
+        : (existing?.currentPosition ?? null),
     mode: patch.mode ?? existing?.mode ?? 'question',
     expiresAtMs:
       patch.expiresAtMs !== undefined ? patch.expiresAtMs : (existing?.expiresAtMs ?? null),

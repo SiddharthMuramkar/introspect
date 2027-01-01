@@ -174,6 +174,14 @@ describe('Ticket #150 Slice 2 — Retry schedule, request timeouts, copy formatt
       "Questions 4 and 9 aren't saved yet. If you submit now, they count as blank. For question 12, your earlier answer counts."
     );
 
+    // An earlier pick may have been saved without a reply, so neither outcome is certain.
+    expect(formatBlockedSubmitBody([4], [], [5, 7])).toBe(
+      "Question 4 isn't saved yet. If you submit now, it counts as blank. Questions 5 and 7 may not be saved yet. If you submit now, they may count as blank, or your earlier answers may count."
+    );
+    expect(formatTimeUpBannerText([], [], [5, 7])).toBe(
+      "Time's up. Questions 5 and 7 may not have been saved in time. They may count as blank, or your earlier answers may count. Your results open when you're online."
+    );
+
     expect(formatTimeUpBannerText([4, 9], [])).toBe(
       "Time's up. Questions 4 and 9 weren't saved in time and count as blank. Your results open when you're online."
     );
