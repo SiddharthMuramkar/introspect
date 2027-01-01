@@ -1,0 +1,60 @@
+asset_id: ccarp_move_quiz_1
+lesson_id: ccarp-move-to-a-new-model
+widget_kind: concept_check
+title: "Quiz 1: The Museum's Audio Guide"
+check_id: chk_ccarp_move_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_read_model_dates
+task_statement_ids:
+  - ccarp-model-version-migration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >
+  Two questions decide: whose page counts, and is the day fixed? On Google Cloud managed by
+  Google, Google's page counts. The twin moves the app to a platform that follows Anthropic's
+  page.
+prompt_markdown: >-
+  Today is 10 January. A museum's audio guide runs on Google Cloud managed by Google. It names the
+  full ID of its model, Oak 4. Anthropic's page lists Oak 4 as deprecated, with 1 March as the
+  last day. Google's page lists it as active, not sooner than 1 September. What is true for this
+  app?
+options:
+  - option_id: opt_c7m2x5rk
+    label: "It works after 1 March, and its real last day isn't announced yet."
+  - option_id: opt_t4w9h3bq
+    label: "Each request fails after 1 March, because the model is retired then."
+  - option_id: opt_z8f6k2vn
+    label: "It works after 1 March, and it stops on 1 September."
+  - option_id: opt_g3p5y7dj
+    label: "After 1 March, its requests go to the newest Oak model by themselves."
+server_only:
+  correct_option_ids:
+    - opt_c7m2x5rk
+  per_option_rationales:
+    opt_c7m2x5rk: >
+      Google sets its own dates here, and on its page the model is active. 1 September is only the
+      earliest possible day. So the museum checks Google's page again from time to time.
+    opt_t4w9h3bq: >
+      That's true where Anthropic's dates apply, for example on the Claude API. This app runs on
+      Google Cloud managed by Google, which sets its own dates.
+    opt_z8f6k2vn: >
+      The first half is right. But 'not sooner than 1 September' is only the earliest possible
+      day. The model can run longer, and no real last day is announced.
+    opt_g3p5y7dj: >
+      The app names a full model ID, and such an ID stays on its model. When the model stops, the
+      requests fail. They don't go to a newer model.
+  explanation_summary: >
+    First find the page that counts for the place where the app runs. Then look at the day: 'not
+    sooner than' gives the earliest possible day, and a deprecated model has an end in sight.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

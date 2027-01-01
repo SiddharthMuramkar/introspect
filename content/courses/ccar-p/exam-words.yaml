@@ -25,14 +25,14 @@ entries:
   # END Topic 7: ccarp-whole-design
 
   # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
-  #move-to-a-new-model# - id: ccarp-word-behavioral-drift
-  #move-to-a-new-model#   word: "behavioral drift"
-  #move-to-a-new-model#   plain_sentence: "The same prompt gets different answers after a change of model."
-  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
-  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
-  #move-to-a-new-model#   beat_id: beat_2_compare_by_group
-  #move-to-a-new-model#   step_number: 2
-  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+  - id: ccarp-word-behavioral-drift
+    word: "behavioral drift"
+    plain_sentence: "The same prompt gets different answers after a change of model."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_2_compare_by_group
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide
 
   - id: ccarp-word-binding-constraint
     word: "binding constraint"
@@ -43,14 +43,14 @@ entries:
     step_number: 1
     doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization
 
-  #move-to-a-new-model# - id: ccarp-word-deprecated
-  #move-to-a-new-model#   word: "deprecated"
-  #move-to-a-new-model#   plain_sentence: "Still running, but with an end in sight."
-  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
-  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
-  #move-to-a-new-model#   beat_id: beat_1_read_model_dates
-  #move-to-a-new-model#   step_number: 1
-  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  - id: ccarp-word-deprecated
+    word: "deprecated"
+    plain_sentence: "Still running, but with an end in sight."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
 
   - id: ccarp-word-hallucination
     word: "hallucination"
@@ -70,14 +70,14 @@ entries:
     step_number: 3
     doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
-  #move-to-a-new-model# - id: ccarp-word-pin
-  #move-to-a-new-model#   word: "pin"
-  #move-to-a-new-model#   plain_sentence: "Name the exact model version, so that the model doesn't change by itself."
-  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
-  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
-  #move-to-a-new-model#   beat_id: beat_1_read_model_dates
-  #move-to-a-new-model#   step_number: 1
-  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+  - id: ccarp-word-pin
+    word: "pin"
+    plain_sentence: "Name the exact model version, so that the model doesn't change by itself."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
 
   - id: ccarp-word-quality-floor
     word: "quality floor"
@@ -88,23 +88,23 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization
 
-  #move-to-a-new-model# - id: ccarp-word-re-baseline
-  #move-to-a-new-model#   word: "re-baseline"
-  #move-to-a-new-model#   plain_sentence: "Measure again and use the new numbers for comparison."
-  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
-  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
-  #move-to-a-new-model#   beat_id: beat_3_repair_each_failure
-  #move-to-a-new-model#   step_number: 3
-  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide
+  - id: ccarp-word-re-baseline
+    word: "re-baseline"
+    plain_sentence: "Measure again and use the new numbers for comparison."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_3_repair_each_failure
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide
 
-  #move-to-a-new-model# - id: ccarp-word-retired
-  #move-to-a-new-model#   word: "retired"
-  #move-to-a-new-model#   plain_sentence: "Switched off: each request fails."
-  #move-to-a-new-model#   lesson_id: ccarp-move-to-a-new-model
-  #move-to-a-new-model#   lesson_title: "Move to a new model before the old one stops"
-  #move-to-a-new-model#   beat_id: beat_1_read_model_dates
-  #move-to-a-new-model#   step_number: 1
-  #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  - id: ccarp-word-retired
+    word: "retired"
+    plain_sentence: "Switched off: each request fails."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
 
   - id: ccarp-word-retrieval-depth
     word: "retrieval depth"
