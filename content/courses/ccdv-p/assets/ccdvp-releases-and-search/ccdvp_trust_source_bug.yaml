@@ -22,7 +22,7 @@ tutor_notes: >
   without any citation, so code has to look for that, too.
 prompt_markdown: >-
   A visitor asks, "How high may my garage be, and what does the permit cost?" Your code sends the two
-  search results below, and the reply cites both of them. Later, a clerk wants to look up the page
+  search results above, and the reply cites both of them. Later, a clerk wants to look up the page
   behind each claim. For one claim, he can't find it. Which line is the reason?
 code_language: php
 code_snippet: |

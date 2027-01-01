@@ -31,7 +31,6 @@ shared_lessons:
         home_says: "If a county redesigns its property deed form, or your team edits a prompt or switches models, old cutoffs stop matching real accuracy. Keep stratified audits of high-confidence outputs running, and recalibrate review thresholds on fresh human-checked examples whenever accuracy shifts."
         this_exam_says: "If a county redesigns its property deed form, a provider serving update shifts outputs under the same model ID, or your team edits a prompt or switches models, old cutoffs stop matching real accuracy. Keep stratified audits of high-confidence outputs running, and recalibrate review thresholds on fresh human-checked examples before a planned prompt or model change, and whenever accuracy shifts."
 
-  # Its Home Lesson comes with Architect Professional (#259). Activate this entry when that Lesson is here.
   - lesson_id: ccarp-check-the-judge
     topic_id: ccdvp-evaluation
     display_order: 3
@@ -82,7 +81,7 @@ shared_lessons:
     sentences:
       - step: beat_2_empty_vs_error
         home_says: "Temporary errors such as **HTTP 503** (service unavailable) and **HTTP 429** (too many requests, a rate limit) can clear shortly, so mark them `isRetryable: true`."
-        this_exam_says: "Temporary errors such as **HTTP 503** (service unavailable), **HTTP 529** (Claude API overloaded), and **HTTP 429** (too many requests, a rate limit or ramp limit) usually clear shortly, so mark them `isRetryable: true`. A 429 because a budget is used up is different: waiting a few seconds does not help."
+        this_exam_says: "Temporary errors such as **HTTP 503**, **529** (overloaded), and **429** (rate or ramp limit) usually clear shortly, so mark them `isRetryable: true`. A 429 from an exhausted budget doesn't."
       - step: beat_3_preserving_partial_successes
         home_says: "The exam guide says subagents keep the window from filling up. Today most models hold 1M tokens, and subagents cost extra."
         this_exam_says: "Subagents keep long search results out of the main window. But most models hold 1M tokens today, and subagents cost extra."
@@ -95,7 +94,6 @@ shared_lessons:
         this_exam_says: "Subagents keep long search results out of the main window, but most models hold 1M tokens today and subagents cost extra."
       - fact: one_failed_subagent_does_not_cancel_the_rest
         this_exam_says: "After capped retries on a temporary error, keep finished peers' results and name what is missing; because the Messages API keeps no conversation history between requests (and the Agent SDK saves sessions only on that computer by default), write findings to files with a manifest and summarize them in the next group's brief."
-  # Waits for #257. Compare each `home_says` with the merged Lesson before you remove the marker.
   - lesson_id: ccarp-check-a-team-of-agents
     topic_id: ccdvp-agent-teams
     display_order: 3
@@ -107,10 +105,10 @@ shared_lessons:
         this_exam_says: "The supervisor hands out the work and puts the results together. The plan below says *orchestrator*, and you also know the name *coordinator*."
       - step: beat_1_read_the_plan
         home_says: "The line where one job ends and the next one begins is the **task boundary**."
-        this_exam_says: "It has to be clear where one job ends and the next begins."
+        this_exam_says: "It has to be clear where one job ends and the next begins: that line is the task boundary."
       - step: beat_3_what_the_record_tells
         home_says: "Being able to see afterwards what each part did is called **observability**."
-        this_exam_says: "Being able to see afterwards what each part did is called observability. You already know traces and spans from Topic 1. Here, several agents share one run."
+        this_exam_says: "You already know traces and spans from Topic 1. Here, several agents share one run. Being able to see afterwards what each part did is called observability."
       - step: beat_4_replace_silent_worker
         home_says: "Going on after a failure without losing or repeating work is called **error recovery**."
         this_exam_says: "Now the team has to go on without losing or repeating work."

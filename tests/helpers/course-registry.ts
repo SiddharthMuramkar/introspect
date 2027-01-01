@@ -421,7 +421,7 @@ export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
   // BEGIN Topic 5: ccdvp-agent-teams (#280)
   // Position 2
   'topic-5-2-lesson-2',
-  // Position 3, as soon as #257 is merged
+  // Position 3
   'ccarp-check-a-team-of-agents',
   // END Topic 5: ccdvp-agent-teams
 

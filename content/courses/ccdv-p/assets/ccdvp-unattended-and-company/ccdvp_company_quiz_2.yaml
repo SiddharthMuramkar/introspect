@@ -20,7 +20,7 @@ tutor_notes: >
   what the flag starts. Don't name the two before the answer, and don't say that the settings already
   have one of the four.
 prompt_markdown: >-
-  A ferry company sends the managed settings below to all developers. Only its own MCP server should
+  A ferry company sends the managed settings above to all developers. Only its own MCP server should
   load, and nobody should be able to switch off Claude's questions. Ada gets around both rules. She
   gives a server from the internet the name `timetable`, and she starts
   `claude --dangerously-skip-permissions`. Choose the **two** changes that the company needs.

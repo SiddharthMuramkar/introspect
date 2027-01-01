@@ -147,7 +147,7 @@ teaching_beats:
   - beat_id: beat_3_place_cache_marks
     title: "Cache checkpoints, lifetime and pre-warming against the wait"
     target_concept: >
-      A cache checkpoint, called a breakpoint in the docs, lets Claude skip the saved start of a
+      Cache checkpointing, using what the docs call a breakpoint, lets Claude skip the saved start of a
       request, so the first token comes sooner. The order is tools, system prompt, messages. The
       mark belongs after the last part that stays the same and before the time and the question. The
       saved start lives five minutes or one hour, counted from the start of the last request that
@@ -174,7 +174,7 @@ teaching_beats:
     learner:
       title: "Save the start before you need it"
       explain: |
-        You know the cache mark (`cache_control`): Claude saves everything before it. That saves money, and time too. Claude doesn't read the saved start again, so the first words come sooner. The exam calls this mark a **cache checkpoint**.
+        You know the cache mark (`cache_control`): Claude saves everything before it. That saves money, and time too. Claude doesn't read the saved start again, so the first words come sooner. The exam calls placing these marks **cache checkpointing**.
 
         A request finds the saved start only if three things are true:
 
@@ -194,7 +194,7 @@ teaching_beats:
     title: "Matching the change to the longest part"
     target_concept: >
       Each change shortens one part of the wait. Side by side helps independent lookups that run one
-      after another. A cache checkpoint helps a long start that is read again and again. Streaming
+      after another. Cache checkpointing helps a long start that is read again and again. Streaming
       helps a person who waits for the first words. Lower effort helps long thinking. The first
       three leave the answer as it is. Lower effort can change it, so it has to pass your tests. A
       new top-level effort can cost you part of the cache, on older models also the system prompt,

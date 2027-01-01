@@ -874,8 +874,8 @@ entries:
     doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
 
   - id: ccdvp-word-cache-checkpoint
-    word: "cache checkpoint"
-    plain_sentence: "The guide's word for the mark up to which a start is saved."
+    word: "cache checkpointing"
+    plain_sentence: "The guide's word for placing marks up to which a start is saved."
     lesson_id: ccdvp-make-it-faster
     lesson_title: "Shorten the wait where people feel it"
     beat_id: beat_3_place_cache_marks
