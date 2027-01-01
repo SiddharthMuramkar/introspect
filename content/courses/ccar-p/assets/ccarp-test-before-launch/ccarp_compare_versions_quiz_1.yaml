@@ -1,7 +1,7 @@
 asset_id: ccarp_compare_versions_quiz_1
 lesson_id: ccarp-compare-two-versions
 widget_kind: concept_check
-title: "Question 1: The Garden Center"
+title: "Quiz 1: The Garden Center"
 check_id: chk_ccarp_compare_versions_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_second_change

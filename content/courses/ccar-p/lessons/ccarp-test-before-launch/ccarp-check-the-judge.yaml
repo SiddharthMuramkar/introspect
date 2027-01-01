@@ -89,7 +89,7 @@ teaching_beats:
       opener: "For each decision, ask two questions: where does this number come from, and what could it hide?"
       starters:
         - "What does Cohen's kappa tell me?"
-        - "How many replies should people mark?"
+        - "How often should the judge agree with people?"
         - "Should the judge explain its marks?"
 
   - beat_id: beat_2_three_unfair_habits
@@ -196,7 +196,7 @@ teaching_beats:
 
         First test a new judge on the same human labels. And don't change it on the same day as the app.
 
-        A gas company's judge gave 88% last month. Today it gives 79%.
+        A cleaning company's judge gave 88% last month. Today it gives 79%.
       try_it: "Answer the first question. Then change one fact at a time, and watch which answer is best."
       opener: "The app and the judge can both move the score. Which fact in this case could only be about one of them?"
       starters:

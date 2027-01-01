@@ -1,7 +1,7 @@
 asset_id: ccarp_test_matters_quiz_1_twin
 lesson_id: ccarp-test-what-matters
 widget_kind: concept_check
-title: "Twin 1: One Line for the Museum"
+title: "Twin 1: One Line for the Chocolate Factory"
 check_id: chk_ccarp_test_matters_quiz_1_twin
 check_kind: single_choice
 covers_beat_id: beat_1_scope_to_change
@@ -19,10 +19,10 @@ tutor_notes: >-
   The deciding fact: the line is in the system prompt, which all skills share. So the change can
   reach each reply, and the full suite runs.
 prompt_markdown: >-
-  A museum's assistant has six skills: tickets, tours, groups, lost things, parking and the
-  shop. They all share one system prompt. The team adds a short line to it: "Answer in at most
-  three sentences." The model stays the same. The full test suite has 500 cases and takes two
-  hours. Which cases should run right after this change?
+  A chocolate factory's assistant helps visitors. It has six skills: tickets, tours, groups, lost
+  things, parking and the shop. They all share one system prompt. The team adds a short line to it:
+  "Answer in at most three sentences." The model stays the same. The full test suite has 500 cases
+  and takes two hours. Which cases should run right after this change?
 options:
   - option_id: opt_z7f3r8wk
     label: "The cases for tours, because their replies are long"
@@ -43,8 +43,8 @@ server_only:
   explanation_summary: >-
     The size of the change doesn't decide, its reach does. One line in the shared system prompt
     reaches each reply, so the full suite runs. For a new text in one skill, its own cases,
-    similar cases of the others and the core set would be enough now, and the full suite would
-    run tonight and before the release.
+    similar cases of the others and the core set would be enough right away. The full suite would
+    then run at night and before the release.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"

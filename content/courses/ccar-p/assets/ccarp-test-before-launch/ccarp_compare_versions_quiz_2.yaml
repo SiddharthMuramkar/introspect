@@ -1,7 +1,7 @@
 asset_id: ccarp_compare_versions_quiz_2
 lesson_id: ccarp-compare-two-versions
 widget_kind: concept_check
-title: "Question 2: The Bike Rental"
+title: "Quiz 2: The Mattress Shop"
 check_id: chk_ccarp_compare_versions_quiz_2
 check_kind: single_choice
 covers_beat_id: beat_3_test_you_can_pay
@@ -18,10 +18,10 @@ tutor_notes: >-
   Work out tickets x trials x 2 versions for each plan: 1,800, 900, 900 and 900 replies. Of the
   three plans that fit, one uses all questions for both versions.
 prompt_markdown: >-
-  A bike rental company has an app that answers customers. The team has collected 150 real
-  questions, and they're all equally important. It wants to compare the live prompt with a new one,
-  and it expects a small lead. It can pay for 900 replies in total. Which plan has the best chance
-  to show this lead?
+  A mattress shop has an app that answers customers. The team has collected 150 real questions, and
+  they're all equally important. It wants to compare the live prompt with a new one, and it expects
+  a small lead. It can pay for 900 replies in total. Which plan has the best chance to show this
+  lead?
 options:
   - option_id: opt_k2p2z7kx
     label: "All 150 questions, 6 trials each, with the same questions for both versions"
@@ -36,7 +36,7 @@ server_only:
     - opt_f6g7v6kt
   per_option_rationales:
     opt_k2p2z7kx: >-
-      That's 150 × 6 × 2 versions = 1,800 replies. The company can pay for 900.
+      That's 150 × 6 × 2 versions = 1,800 replies. The shop can pay for 900.
     opt_f9x2n6kc: >-
       This costs 900 replies, but half of the questions are never asked. More trials of the same 75
       questions don't show how the prompt does on the others.

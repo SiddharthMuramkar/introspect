@@ -25,7 +25,7 @@ lab:
   first_task: "Does the judge mark differently now? Click the sentence that tells you."
   sentences:
     - id: score
-      text: "The judge gave the gas company's chat 88% last month, and 79% today."
+      text: "The judge gave the cleaning company's chat 88% last month, and 79% today."
       reply: "This is what you want to explain. A worse app can cause it, and a stricter judge can too."
     - id: app_version
       text: "The app has had no new version since last month."
