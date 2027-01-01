@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -36,7 +36,7 @@ lessons: []
   # ccdvp-choose-the-guards
   #choose-the-guards# - lessons/ccdvp-security/ccdvp-choose-the-guards.yaml
   # ccdvp-attack-your-own-agent
-  #attack-your-own-agent# - lessons/ccdvp-security/ccdvp-attack-your-own-agent.yaml
+  - lessons/ccdvp-security/ccdvp-attack-your-own-agent.yaml
   # ccdvp-give-agents-an-identity
   #give-agents-an-identity# - lessons/ccdvp-security/ccdvp-give-agents-an-identity.yaml
   # END Topic 9: ccdvp-security
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -86,16 +86,16 @@ widget_assets: []
   #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_quiz_2_twin.yaml
   #choose-the-guards# - assets/ccdvp-security/ccdvp_guards_quiz_3_twin.yaml
   # ccdvp-attack-your-own-agent
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_ways_in_and_out.yaml
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_delayed_order.yaml
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_lock_mcp_server.yaml
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_test_attack.yaml
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_quiz_1.yaml
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_quiz_2.yaml
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_quiz_3.yaml
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_quiz_1_twin.yaml
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_quiz_2_twin.yaml
-  #attack-your-own-agent# - assets/ccdvp-security/ccdvp_attack_quiz_3_twin.yaml
+  - assets/ccdvp-security/ccdvp_attack_ways_in_and_out.yaml
+  - assets/ccdvp-security/ccdvp_attack_delayed_order.yaml
+  - assets/ccdvp-security/ccdvp_attack_lock_mcp_server.yaml
+  - assets/ccdvp-security/ccdvp_attack_test_attack.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_1.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_2.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_3.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_1_twin.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_2_twin.yaml
+  - assets/ccdvp-security/ccdvp_attack_quiz_3_twin.yaml
   # ccdvp-give-agents-an-identity
   #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_who_it_acts_as.yaml
   #give-agents-an-identity# - assets/ccdvp-security/ccdvp_identity_short_lived_pass.yaml

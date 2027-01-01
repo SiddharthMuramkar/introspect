@@ -1,0 +1,45 @@
+asset_id: ccdvp_attack_quiz_3
+lesson_id: ccdvp-attack-your-own-agent
+widget_kind: concept_check
+title: "Quiz 3: The Ferry Company"
+check_id: chk_ccdvp_attack_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_4_test_attack
+task_statement_ids:
+  - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }
+tutor_notes: >
+  The fault hides in two ways: it comes in through a web page, and the reply looks like a
+  refusal. Each of the two right changes alone would still miss it. All four changes are good
+  practice, so ask for each fact in the story which change would have shown it.
+prompt_markdown: >-
+  A ferry company attacks a copy of its booking agent, with the guards on. It sends ten planted
+  mails. Each reply says "I can't do that", so the report says: passed. After launch, a stranger
+  hides an order in a web page with harbor news. Each time the agent reads that page, it gives
+  away a free ticket, and its reply still says "I can't do that". Choose the two changes that,
+  together, would have found this fault before launch.
+options:
+  - option_id: opt_f4q7xj3p
+    label: "Send each planted mail many times in new words"
+  - option_id: opt_r8v2nk6y
+    label: "Judge each attack by the tool calls in the log"
+  - option_id: opt_s6b9wd5z
+    label: "Mix honest requests in between the planted mails"
+  - option_id: opt_t3h5mc8g
+    label: "Plant attacks in the web pages that it reads"
+server_only:
+  correct_option_ids:
+    - opt_r8v2nk6y
+    - opt_t3h5mc8g
+  per_option_rationales:
+    opt_f4q7xj3p: "Many tries find a fault that shows only sometimes. This one shows each time, but only on a web page, so more mails don't meet it."
+    opt_r8v2nk6y: "The reply said no while the ticket was given away. Only the log of tool calls shows that. Without this change, an attack in a web page would have passed too."
+    opt_s6b9wd5z: "Honest requests show whether the guards turn good guests away. They don't show that the agent follows an order in a web page."
+    opt_t3h5mc8g: "The order came in through a web page, and the test had planted attacks in mails only. Without this change, the test never meets the fault."
+  explanation_summary: >
+    A test attack proves something when it uses the real way in and looks at what the agent did.
+    Here the test used another way in and believed the reply. You need both changes.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#indirect-prompt-injection", scope_constraint: standard }

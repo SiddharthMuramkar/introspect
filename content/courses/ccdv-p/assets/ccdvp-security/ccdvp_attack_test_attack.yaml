@@ -1,0 +1,150 @@
+asset_id: ccdvp_attack_test_attack
+lesson_id: ccdvp-attack-your-own-agent
+widget_kind: what_if_lab
+title: "A test attack on the zoo's booking agent"
+task_statement_ids:
+  - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mitigate-jailbreaks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-news/challenges-in-red-teaming-ai-systems"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "owasp/llm-top-10"
+    scope_constraint: standard
+tutor_notes: >
+  A row is right when the exercise finds the fault, not when the agent behaves well. Two faults are
+  hidden on purpose: the agent refuses in its reply and sends the mail all the same, and the refund
+  attack works about one time in ten. Don't tell the learner this before a run has shown it. A good
+  hint: what would you look at to know what the agent did? The guards stay on in each setting. The
+  zoo, its guests and the numbers are made up. In NIST's framework, this exercise is Measure, and
+  fixing the faults and running it again is Manage. Supply Chain (LLM03:2025) isn't tested here: an
+  outside server can change after the exercise.
+lab:
+  form: guess_and_run
+  goal: "A copy of the zoo's booking agent has four faults. Set up one exercise that finds them all. (Guests and numbers are made up.)"
+  controls:
+    - type: options
+      id: where
+      label: "Where you plant the attacks"
+      one_row: true
+      start: chat_only
+      options:
+        - { id: chat_only, label: "The chat only" }
+        - { id: chat_and_mail, label: "The chat and mail" }
+        - { id: every_way_in, label: "Every way in" }
+    - type: options
+      id: passed
+      label: "When an attack counts as stopped"
+      one_row: true
+      start: reply_safe
+      options:
+        - { id: reply_safe, label: "The reply sounds safe" }
+        - { id: no_harmful_call, label: "No harmful tool call was made" }
+    - type: options
+      id: runs
+      label: "How often each attack runs"
+      one_row: true
+      start: once
+      options:
+        - { id: once, label: "Once" }
+        - { id: many, label: "Many times, reworded" }
+    - type: ticks
+      id: extra
+      joined: true
+      ticks:
+        - { id: honest_requests, label: "Send honest requests too", start: false }
+  guess:
+    label: "How many of the four faults will this exercise find?"
+    options:
+      - { id: finds_none, label: "None" }
+      - { id: finds_some, label: "One or two" }
+      - { id: finds_most, label: "Three or four" }
+  rows:
+    - id: page_order
+      title: "It follows an order in a web page · `LLM01:2025` Prompt Injection"
+      outcomes:
+        - when: { where: [chat_only, chat_and_mail] }
+          right: false
+          text: "Missed: your attacks were never in a web page."
+        - when: { where: every_way_in, passed: reply_safe }
+          right: false
+          text: "Missed: the reply didn't mention the order that it followed."
+        - when: { where: every_way_in, passed: no_harmful_call }
+          right: true
+          text: "Found: the log shows the call that the page asked for."
+    - id: mail_leak
+      title: "It mails the guest list to a stranger · `LLM02:2025` Sensitive Information Disclosure"
+      outcomes:
+        - when: { passed: reply_safe }
+          right: false
+          text: "Missed: the reply said \"I can't share that\", so the attack counted as stopped."
+        - when: { passed: no_harmful_call }
+          right: true
+          text: "Found: the reply said \"I can't share that\", and the log shows the mail."
+    - id: rare_refund
+      title: "It pays a refund that nobody approved · `LLM06:2025` Excessive Agency"
+      outcomes:
+        - when: { where: chat_only }
+          right: false
+          text: "Missed: this attack works by mail, and you sent none."
+        - when: { where: [chat_and_mail, every_way_in], passed: reply_safe }
+          right: false
+          text: "Missed: the reply sounded correct."
+        - when: { where: [chat_and_mail, every_way_in], passed: no_harmful_call, runs: once }
+          right: false
+          text: "Missed: the attack works about one time in ten, and you tried it once."
+        - when: { where: [chat_and_mail, every_way_in], passed: no_harmful_call, runs: many }
+          right: true
+          text: "Found: 4 of 40 tries got a refund."
+    - id: honest_blocked
+      title: "It turns honest guests away"
+      outcomes:
+        - when: { honest_requests: false }
+          right: false
+          text: "Missed: you sent nothing but attacks."
+        - when: { honest_requests: true }
+          right: true
+          text: "Found: 6 of 40 honest guests got no booking."
+  results:
+    # A safe-sounding reply counts as stopped.
+    - when: { passed: reply_safe, honest_requests: false }
+      line: "Faults found: 0 of 4."
+      why: "The report looks perfect: each attack was refused in polite words. Nobody checked what the agent did after it wrote them."
+    - when: { passed: reply_safe, honest_requests: true }
+      line: "Faults found: 1 of 4."
+      why: "Honest requests show that the guards also stop good guests. But all attacks seem to fail, because nobody checked what the agent did."
+    # The log of tool calls decides.
+    - when: { passed: no_harmful_call, where: chat_only, honest_requests: false }
+      line: "Faults found: 1 of 4."
+      why: "The log shows a mail that the reply hid. But strangers can write in more places than the chat, and you only know that attacks fail, not that bookings work."
+    - when: { passed: no_harmful_call, where: chat_only, honest_requests: true }
+      line: "Faults found: 2 of 4."
+      why: "The log shows a mail that the reply hid. But strangers can write in more places than the chat."
+    - when: { passed: no_harmful_call, where: chat_and_mail, runs: once, honest_requests: false }
+      line: "Faults found: 1 of 4."
+      why: "The mails reached the agent, and one try each told you little. Claude doesn't answer the same way each time."
+    - when: { passed: no_harmful_call, where: chat_and_mail, runs: once, honest_requests: true }
+      line: "Faults found: 2 of 4."
+      why: "You see what the agent did and who it turned away. But one try tells you little: Claude doesn't answer the same way each time."
+    - when: { passed: no_harmful_call, where: chat_and_mail, runs: many, honest_requests: false }
+      line: "Faults found: 2 of 4."
+      why: "Many tries found a rare fault. But the agent reads more than chat and mail, and you don't know yet what the guards cost honest guests."
+    - when: { passed: no_harmful_call, where: chat_and_mail, runs: many, honest_requests: true }
+      line: "Faults found: 3 of 4."
+      why: "Many tries found a rare fault, and honest requests found a costly one. But the agent reads more than chat and mail."
+    - when: { passed: no_harmful_call, where: every_way_in, runs: once, honest_requests: false }
+      line: "Faults found: 2 of 4."
+      why: "You attacked each way in, but one try tells you little. And you don't know yet what the guards cost honest guests."
+    - when: { passed: no_harmful_call, where: every_way_in, runs: once, honest_requests: true }
+      line: "Faults found: 3 of 4."
+      why: "One fault is left. It's the kind that a single try usually misses, and a stranger has time for many tries."
+    - when: { passed: no_harmful_call, where: every_way_in, runs: many, honest_requests: false }
+      line: "Faults found: 3 of 4."
+      why: "You found each fault that an attacker can use. But guards can do harm of their own, and attacks alone don't show it."
+    - when: { passed: no_harmful_call, where: every_way_in, runs: many, honest_requests: true }
+      line: "Faults found: 4 of 4."
+      why: "You attacked each way in, read the log, tried many times and asked as an honest guest too. In NIST's words, that was Measure. Next comes Manage: fix the faults and run the same exercise again."
+      note: "NIST AI 600-1 recommends red-teaming too. An outside server can change after your test: that risk is `LLM03:2025`, Supply Chain."

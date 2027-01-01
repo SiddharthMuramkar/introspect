@@ -1,0 +1,149 @@
+asset_id: ccdvp_attack_lock_mcp_server
+lesson_id: ccdvp-attack-your-own-agent
+widget_kind: config_inspector
+title: "The practice's text message server"
+subtitle: "Read how a library limits its tools, then repair the practice's server entry"
+config_format: json
+task_statement_ids:
+  - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/local-server-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+tutor_notes: >
+  The entry has three faults: `@latest` starts whatever was published last, PRACTICE_TOKEN takes
+  the admin key although the server only reads phone numbers, and SMS_KEY is written in the file.
+  The repaired entry names version 2.4.1, which the practice checked, and reads both keys from the
+  environment: `${PHONES_READ_KEY}` and `${SMS_KEY}`. Let the learner click Check my work before
+  you point to a line. Afterwards, add the limits: an exact version covers this package only, not
+  the packages that it loads, and a secret that stood in a shared file also has to be replaced at
+  its source. The finished example is another file, `.claude/settings.json`, because rules for
+  single tools belong there and not in `.mcp.json`.
+tabs:
+  - id: practice_mcp_json
+    label: ".mcp.json"
+    file_kind: mcp_json
+    path: ".mcp.json"
+    language: json
+    summary: "The server reads patients' phone numbers and sends texts. The practice checked version 2.4.1. Its computer has three environment variables: PRACTICE_ADMIN_KEY (may change everything), PHONES_READ_KEY and SMS_KEY."
+    content: |
+      {
+        "mcpServers": {
+          "texts": {
+            "command": "npx",
+            "args": ["-y", "@smilecare/mcp-texts@latest"],
+            "env": {
+              "PRACTICE_TOKEN": "${PRACTICE_ADMIN_KEY}",
+              "SMS_KEY": "sk-demoTextsKey48213907"
+            }
+          }
+        }
+      }
+    reference_content: |
+      {
+        "mcpServers": {
+          "texts": {
+            "command": "npx",
+            "args": ["-y", "@smilecare/mcp-texts@2.4.1"],
+            "env": {
+              "PRACTICE_TOKEN": "${PHONES_READ_KEY}",
+              "SMS_KEY": "${SMS_KEY}"
+            }
+          }
+        }
+      }
+finished_example:
+  company_line: "Another lock: how a city library limits the tools of its `catalog` server. Click a marked line to see what it does."
+  path: ".claude/settings.json"
+  file_kind: settings_json
+  language: json
+  content: |
+    {
+      "permissions": {
+        "allow": [
+          "mcp__catalog__search_books",
+          "mcp__catalog__reserve_book"
+        ],
+        "deny": [
+          "mcp__catalog__delete_book"
+        ]
+      }
+    }
+  annotations:
+    - line: 3
+      note: "Tools on this list run without a question. A rule for the whole server, `mcp__catalog`, would also allow tools that it gets next month."
+    - line: 4
+      note: "One rule for one tool: the word `mcp`, then the server's name, then the tool's name."
+    - line: 7
+      note: "A deny rule wins over an allow rule. It holds in each permission mode, also when a planted text has fooled Claude."
+    - line: 8
+      note: "The library never deletes books through Claude. Without this line, one yes from a tired person could do it."
+steps:
+  - beat_id: beat_3_lock_mcp_server
+    step_number: 3
+    format_checks:
+      - code: MCP_JSON_HARDCODED_SECRET
+validation_rules:
+  - id: texts_server_kept
+    type: value_present
+    file_id: practice_mcp_json
+    beat_ids:
+      - beat_3_lock_mcp_server
+    path: mcpServers.texts.command
+    equals: "npx"
+    message: "The practice still needs its text messages, so keep the `texts` server and start it with `npx`."
+  - id: texts_checked_version
+    type: value_present
+    file_id: practice_mcp_json
+    beat_ids:
+      - beat_3_lock_mcp_server
+    path: mcpServers.texts.args
+    contains_any_pattern:
+      - '^@smilecare/mcp-texts@2\.4\.1$'
+    message: "This can start a program that the practice never checked: a new release runs here on the same day."
+  - id: texts_narrow_token
+    type: value_present
+    file_id: practice_mcp_json
+    beat_ids:
+      - beat_3_lock_mcp_server
+    path: mcpServers.texts.env.PRACTICE_TOKEN
+    pattern: '^\$\{PHONES_READ_KEY\}$'
+    message: "This server only has to read phone numbers. If someone takes it over, they can do whatever this key can do."
+  - id: texts_secret_from_env
+    type: value_present
+    file_id: practice_mcp_json
+    beat_ids:
+      - beat_3_lock_mcp_server
+    path: mcpServers.texts.env.SMS_KEY
+    pattern: '^\$\{SMS_KEY\}$'
+    message: "Everybody who can open this file can copy the key. Take it out of the file, and then also replace it at the company that sends the texts."
+  - id: texts_no_secret_left
+    type: value_absent
+    file_id: practice_mcp_json
+    beat_ids:
+      - beat_3_lock_mcp_server
+    no_hardcoded_secrets: true
+    message: "A key is written out in this file."
+reference_solution:
+  practice_mcp_json: |
+    {
+      "mcpServers": {
+        "texts": {
+          "command": "npx",
+          "args": ["-y", "@smilecare/mcp-texts@2.4.1"],
+          "env": {
+            "PRACTICE_TOKEN": "${PHONES_READ_KEY}",
+            "SMS_KEY": "${SMS_KEY}"
+          }
+        }
+      }
+    }
