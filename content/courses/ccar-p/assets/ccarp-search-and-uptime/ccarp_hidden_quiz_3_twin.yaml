@@ -17,31 +17,32 @@ tutor_notes: >-
   option that was the tempting wrong one in the quiz is right here.
 prompt_markdown: >-
   A bike rental takes bookings through an orchestrator, four workers and nine tools. In each chat, the
-  assistant explains who pays for a damaged bike. On Monday, this rule changed. Since then, each call
-  has the status OK, and no more bookings fail than in a normal week. The manager wants to know by
-  tomorrow if customers read the new rule. Where should the team look first?
+  assistant explains who pays for a damaged bike. On Monday, this rule changed. Since then, no more
+  bookings fail than in a normal week. The traces, which hold no text, show the status OK for each
+  call. The manager wants to know by tomorrow if the assistant now gives the new rule. Where should
+  the team look first?
 options:
   - option_id: opt_h8c5v3rw
-    label: "In the traces of some bookings that took longer than on Sunday"
+    label: "In the traces of some bookings that customers made since Monday"
   - option_id: opt_z4n9f6xd
     label: "In the chart of bookings that failed in the last 30 days"
   - option_id: opt_b7t2y8gm
     label: "In 50 random live answers from today, read by a trained person"
   - option_id: opt_k6p3j5qs
-    label: "In the messages of customers who damaged a bike this week"
+    label: "In the complaints of customers who rented a bike this week"
 server_only:
   correct_option_ids:
     - opt_b7t2y8gm
   per_option_rationales:
-    opt_h8c5v3rw: "A trace shows which step was slow. But a wrong rule can come out of a quick run in which each step has the status OK."
+    opt_h8c5v3rw: "These traces hold names, times and the status, but no text. Each step of a booking can have the status OK while the answer still gives the old rule."
     opt_z4n9f6xd: "A wrong explanation doesn't stop a booking. So this chart looks the same with the old rule and with the new one."
     opt_b7t2y8gm: "Only the content can be wrong here, so somebody has to read it. A sample of today's answers shows by tomorrow if the new rule is in them."
-    opt_k6p3j5qs: "By tomorrow, these are only a few people. And most of them can't tell you that the rule they read was wrong."
+    opt_k6p3j5qs: "A customer who reads the old rule can't tell that it's wrong, so a wrong answer brings few complaints or none."
   explanation_summary: >-
     One fact decides: nothing fails, and the question is about the content. No number and no status
     shows that, so a person reads a sample. If bookings failed and the team had to find the step, it
     would open traces.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understand"
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understanding-of-agents"
       scope_constraint: standard

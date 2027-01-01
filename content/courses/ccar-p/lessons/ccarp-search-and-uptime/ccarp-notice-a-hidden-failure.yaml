@@ -124,7 +124,7 @@ teaching_beats:
       explain: |
         The numbers and records that a running system sends out are its **telemetry**. A status page shows only a few of them, often failed requests and response time. Green means that these few look normal, not that the answers are good.
 
-        So a failure can hide. For HTTP, each reply with the status 200 is a success, even when Claude declined the task. The spans of a trace have a status, too, such as OK or ERROR.
+        So a failure can hide. For HTTP, each reply with the status 200 is a success, even when Claude declined the task. In traces of the Claude API, spans have a status, too, such as OK or ERROR.
 
         For a hidden failure, ask two questions:
 
@@ -171,13 +171,13 @@ teaching_beats:
         - How do you count it?
         - Where does it show up, and who reads it?
 
-        Below, a bank's help system runs 12 agents. Its team watches only HTTP errors and response time, and both look fine.
-      try_it: "Pick your guess and click **Run**. Then change the settings until you reach the goal. After each run, read why a row changed."
+        Below, a bank's help system runs 12 agents. Its team has one page, with HTTP errors and response time, and opens it about once a month. Both look fine.
+      try_it: "Pick your guess and click **Run**. Then change one setting at a time until you reach the goal. After each run, read why a row changed."
       opener: "Run the starting settings first. Which of the three failures changes HTTP errors or response time?"
       starters:
-        - "How do I find out what a normal week looks like?"
-        - "Who should get an alert at night?"
-        - "How many answers should a person read each day?"
+        - "What should I set an alert on first?"
+        - "Can Claude Code send an alert by itself?"
+        - "How often should a person read live answers?"
 
   - beat_id: beat_4_match_way_of_watching
     title: "Numbers, traces, live checks, feedback and tests before release"
@@ -234,13 +234,13 @@ checked_facts:
       - "platform/handling-stop-reasons#stop-reasons-versus-errors"
       - "platform/handling-stop-reasons#refusal"
       - "claude-code/monitoring-usage#api-refusal-event"
-    official_url: "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#stop-reasons-versus-errors"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#stop-reasons-vs-errors"
     steps:
       - beat_2_why_it_stayed_green
       - beat_3_signals_and_person
   - id: span_ok_is_not_answer_right
     wrong_belief: "When each span in a trace has the status OK, the answer is right."
-    fact: "A tool span gets the error type `tool_error` when the tool raises an error or returns an error result, and the span of a grader's check is `OK` even when its result is `failed`, so the status tells you if the step ran and not if the answer is right."
+    fact: "In traces of the Claude API and its SDKs, the span of your own tool gets the error type `tool_error` when the tool raises an error or returns an error result, and the span of a grader's check is `OK` even when its result is `failed`, so the status tells you if the step ran and not if the answer is right."
     sources:
       - "platform/opentelemetry-spans#anthropictooluse-anthropicmcptooluse-and-anthropiccustomtooluse"
       - "platform/opentelemetry-spans#anthropicsessionoutcomeevaluation"

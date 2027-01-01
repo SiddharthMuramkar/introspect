@@ -27,9 +27,9 @@ options:
   - option_id: opt_e7w3t9kh
     label: "Count the errors of each tool apart, and not in one total for all 40"
   - option_id: opt_n4x6d2bv
-    label: "Let the tool return a garage that it can't find as an error result"
+    label: "Let the tool return a lookup that failed as an error result"
   - option_id: opt_q5z9j7mc
-    label: "Let the tool try three times before it reports that the lookup failed"
+    label: "Let the tool try three times before it gives up on a lookup"
   - option_id: opt_u8f2r6gy
     label: "Send the alert to the whole team, and not only to the person on duty"
 server_only:

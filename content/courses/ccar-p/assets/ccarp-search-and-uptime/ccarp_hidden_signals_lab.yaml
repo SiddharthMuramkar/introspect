@@ -16,11 +16,12 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Three failures, and each one changes another record: failed tool calls, the stop reason, and the
-  content of the answers. Two of them sit in small agents, so one total for 12 agents hides them. The
-  same total causes false alarms when a big agent has a busy day. A page tells nobody anything until
-  someone opens it. The sample is random over all agents, so it finds the wrong answers (1 in 10),
-  but rarely a reply of a small agent. Ask what each failure changes, and let the Learner run a guess
-  before you say anything about the total or about the page. Don't name the winning settings.
+  content of the answers. Two of them sit in small agents, so one total for 12 agents hides them. All
+  counts are percentages. One agent's normal percentage is higher than the others', so the total rises
+  on its busy days and causes false alarms. A page tells nobody anything until someone opens it. The
+  sample is random over all agents, so it finds the wrong answers (1 in 10), but rarely a reply of a
+  small agent. Ask what each failure changes, and let the Learner run a guess before you say anything
+  about the total or about the page. Don't name the winning settings.
 lab:
   form: guess_and_run
   goal: "See all three failures on the same day, and get no false alarm."
@@ -37,8 +38,8 @@ lab:
       label: "How do you count?"
       start: one_total
       options:
-        - { id: one_total, label: "One total for all 12 agents" }
-        - { id: each_apart, label: "Each agent apart" }
+        - { id: one_total, label: "One total for all 12 agents, in percent" }
+        - { id: each_apart, label: "Each agent apart, in percent" }
     - type: options
       id: shown
       label: "Where does it show up?"
@@ -58,7 +59,7 @@ lab:
       outcomes:
         - when: { failed_tools: false, live_sample: false }
           right: false
-          text: "Never seen: it says \"Please call us\", and your numbers stay normal."
+          text: "Never seen: it says \"Please call us\", a normal reply with the status 200."
         - when: { failed_tools: false, live_sample: true }
           right: false
           text: "Never seen: its \"Please call us\" looks fine to the reader."
@@ -70,7 +71,7 @@ lab:
           text: "Seen after weeks, when someone opens the page."
         - when: { failed_tools: true, counting: each_apart, shown: message }
           right: true
-          text: "Seen the same day: all of this agent's lookups fail."
+          text: "Seen the same day: each of this agent's lookups returns an error."
     - id: cut_off
       title: "In another small agent, replies are cut off"
       outcomes:
@@ -111,17 +112,17 @@ lab:
           text: "None: a page sends no messages."
         - when: { shown: message, stop_reasons: false, failed_tools: false }
           right: true
-          text: "None: no message goes out without a real failure."
+          text: "None: HTTP errors and response time stay normal, also on busy days."
         - when:
             - { shown: message, counting: one_total, stop_reasons: true }
             - { shown: message, counting: one_total, stop_reasons: false, failed_tools: true }
           right: false
-          text: "3: when one agent has a busy day, the total moves."
+          text: "3: one agent's percentage is always high. Its busy days move the total."
         - when:
             - { shown: message, counting: each_apart, stop_reasons: true }
             - { shown: message, counting: each_apart, stop_reasons: false, failed_tools: true }
           right: true
-          text: "None: on a busy day, an agent's own share stays normal."
+          text: "None: on a busy day, each agent's own percentage stays normal."
   results:
     # Nothing else is watched.
     - when: { stop_reasons: false, failed_tools: false, live_sample: false, shown: page }
@@ -149,12 +150,12 @@ lab:
         - { shown: message, counting: one_total, live_sample: false, stop_reasons: true }
         - { shown: message, counting: one_total, live_sample: false, stop_reasons: false, failed_tools: true }
       line: "Seen the same day: 0 of 3. False alarms: 3."
-      why: "One total fails twice here: a small agent's failure gets lost in it, and a busy day of a big agent looks like a failure."
+      why: "One total fails twice here: a small agent's failure gets lost in it, and a busy day of one agent looks like a failure."
     - when:
         - { shown: message, counting: one_total, live_sample: true, stop_reasons: true }
         - { shown: message, counting: one_total, live_sample: true, stop_reasons: false, failed_tools: true }
       line: "Seen the same day: 1 of 3. False alarms: 3."
-      why: "The reader finds the wrong answers. But the total hides the small agents, and a busy day of a big agent looks like a failure."
+      why: "The reader finds the wrong answers. But the total hides the small agents, and a busy day of one agent looks like a failure."
     # A message, one record.
     - when: { shown: message, stop_reasons: false, failed_tools: false, live_sample: true }
       line: "Seen the same day: 1 of 3. False alarms: none."

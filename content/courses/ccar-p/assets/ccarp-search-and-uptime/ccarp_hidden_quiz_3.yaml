@@ -45,7 +45,7 @@ server_only:
     have to read some of them.
   grading_source_refs:
     - ref_type: section_key
-      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understand"
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understanding-of-agents"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/opentelemetry"

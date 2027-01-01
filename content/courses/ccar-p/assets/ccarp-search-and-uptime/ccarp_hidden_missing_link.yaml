@@ -22,12 +22,13 @@ tutor_notes: >
   tool call get_prices and the server's work on it both take 34 seconds. The other server, "halls",
   got the trace ID, so its row hangs under the tool call. Let the Learner compare the two servers
   before you point to a row. The first row of a run never has a parent, and that is no fault. The
-  archive was slow, but its link is fine.
+  archive was slow, but its link is fine. The Lesson keeps one thing simple: the header
+  `traceparent` carries the trace ID and the ID of the calling span, and the second one puts the
+  server's row under the tool call.
 prompt_markdown: >-
   A wedding planner's app gives each job to an orchestrator and three workers. This plan took 41
-  seconds instead of 9. All rows are from the same minute, and the Claude calls are left out. In
-  trace `7c4`, you can see that `get_prices` was slow, but not why. Where was the trace ID not
-  passed on?
+  seconds instead of 9, and its trace, `7c4`, doesn't show why. All rows are from the same minute,
+  and the Claude calls are left out. Where was the trace ID not passed on?
 code_language: text
 code_snippet: |
   trace  span  parent  step                            took
@@ -80,4 +81,10 @@ server_only:
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "agent-sdk/observability#link-traces-to-your-application"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/observability#tag-telemetry-from-your-agent"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/observability#attribute-actions-to-your-end-users"
       scope_constraint: standard

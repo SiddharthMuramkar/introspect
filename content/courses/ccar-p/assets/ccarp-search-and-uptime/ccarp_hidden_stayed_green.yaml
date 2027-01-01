@@ -42,7 +42,7 @@ stages:
         label: "Count the stop reason of each reply, and compare it with a normal week"
         consequence_markdown: >
           On Tuesday, 41 letters stop with `max_tokens`. In a normal week, it's one or two. Each reply
-          said from the start why it ended, but nobody counted it.
+          already said why it ended, but nobody counted it.
         tradeoff_note: "Status 200 only says that the request worked."
         risk_level: low
         next_stage_id: stage_empty_list
@@ -60,8 +60,8 @@ stages:
     title: "Decision 2: An empty list"
     prompt_markdown: >
       A customer asks for her open orders. Example reply: "You have no open orders." She has two. The
-      trace shows the tool call `find_orders`: status OK, 30 seconds, result `[]`. The time limit of the
-      shop's database is 30 seconds, too. What do you add?
+      trace, with tool results switched on, shows the tool call `find_orders`: status OK, 2 seconds,
+      result `[]`. The time limit of the shop's database is 2 seconds, too. What do you add?
     choices:
       - choice_id: count_error_spans
         label: "Count the tool calls whose span has the status ERROR, hour by hour"
@@ -74,7 +74,7 @@ stages:
       - choice_id: search_twice
         label: "Tell Claude to search a second time when the list of orders is empty"
         consequence_markdown: >
-          Claude waits 30 seconds more and gets a second empty list. Customers who really have no orders
+          Claude waits 2 seconds more and gets a second empty list. Customers who really have no orders
           wait longer, too. And nobody learns that the database is too slow.
         tradeoff_note: "Another search is a repair. It doesn't show the failure to anybody."
         risk_level: medium
@@ -99,8 +99,9 @@ stages:
       - choice_id: compare_prices
         label: "Let code compare each price in a reply with the price in the shop's database"
         consequence_markdown: >
-          On Monday at 9:10, the code finds the first difference, and by 10:00 there are 15. A price has
-          one right answer, so code can check it in each live reply.
+          On Monday at 9:10, the code finds the first difference, and by 10:00 there are 15. The team
+          repairs the price tool, and the check stays. A price has one right answer, so code can check it
+          in each live reply.
         tradeoff_note: "Each step worked. Only the answer shows this failure."
         risk_level: low
         next_stage_id: null

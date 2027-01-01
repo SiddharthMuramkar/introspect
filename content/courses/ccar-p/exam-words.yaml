@@ -35,7 +35,7 @@ entries:
     lesson_title: "Notice a failure that nobody reports"
     beat_id: beat_3_signals_and_person
     step_number: 3
-    doc_url: https://code.claude.com/docs/en/monitoring-usage
+    doc_url: https://platform.claude.com/cookbook/observability-opentelemetry-tracing
 
   #pick-a-way-to-search# - id: ccarp-word-bm25
   #pick-a-way-to-search#   word: "BM25"
