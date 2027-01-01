@@ -23,10 +23,10 @@ tutor_notes: >
 prompt_markdown: >
   A newspaper uses Claude for three jobs: it writes headlines, shortens articles and answers
   readers. Each job runs on its own server. All three use the same API key and the same model. They
-  also use the same prompt with the newspaper's style rules, and just the task at the end is different.
-  The app's own log has one line for each request, with the name of the prompt, the name of the
-  server, the time and the tokens. This week, the bill is 40% higher. The team wants to know which job
-  caused it. Where should they look?
+  also use one prompt, named `house-style`, with the newspaper's style rules. Just the task at the end
+  is different for each job. The app's own log has one line for each request, with the name of the
+  prompt, the name of the server, the time and the tokens. This week, the bill is 40% higher. The team
+  wants to know which job caused it. Where should they look?
 options:
   - option_id: opt_w6k9c2
     label: "Anthropic's usage report, split by API key and by day"
@@ -42,7 +42,7 @@ server_only:
   per_option_rationales:
     opt_w6k9c2: "The three jobs share one key, so this report shows one line for all of them. It would help if each job had its own key."
     opt_s3h7v5: "This shows if the rise is input, output or cache. But it mixes the three jobs, so it can't name one."
-    opt_m8d4x6: "All three jobs use the same prompt, so this view has one line for all of them. It would help if each job had its own prompt."
+    opt_m8d4x6: "All three jobs use the prompt `house-style`, so this view has one line for all of them. It would help if each job had its own prompt."
     opt_r5j2n8: "Each job runs on its own server, so this view has one line for each job. Compare each one with last week, in tokens and in requests."
   explanation_summary: >
     Split by something that is different for each job. Anthropic's report knows keys, models and kinds
