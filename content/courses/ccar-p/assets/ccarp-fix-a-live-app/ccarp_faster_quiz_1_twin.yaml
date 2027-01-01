@@ -16,39 +16,39 @@ source_refs:
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact is flipped. In the quiz, the lookups were the biggest part and the starts were
-  small. Here there are no lookups, and the wait is Claude reading the same long book again. So the
-  cache, the tempting wrong answer of the quiz, is right here. The learner has to see that the 2.5
-  seconds come from the book: Anthropic measured about a quarter of a second for each 100,000 tokens
-  without a cache. Questions come every few seconds, so the cached book stays in use. Fast mode and
-  low effort act on the 0.9 seconds of thinking only.
+  The deciding fact is flipped. In the quiz, the writing was the biggest part and the starts were
+  small. Here, most of the wait is Claude reading the same long book again. So the cache, a wrong
+  answer of the quiz, is right here. The learner has to see that the 2.5 seconds come from the book:
+  Anthropic measured about a quarter of a second for each 100,000 tokens without a cache. Questions
+  come every few seconds, so the cached book stays in use. Fast mode and low effort act on the 0.5
+  seconds of thinking only, and lookups side by side save 0.2 seconds.
 prompt_markdown: >-
-  A garden center's chat answers questions about plants. Each request starts with the same plant
-  book of 800,000 tokens, and then comes the question. New questions arrive every few seconds. Each
-  answer needs one call and no lookup, and the chat shows the text while Claude writes it. The first
-  words come after 3.4 seconds: 2.5 until Claude's first token, and 0.9 for thinking. The limit is 2
-  seconds. Which change helps most?
+  A garden center's chat answers plant questions. First, your code looks up stock and price, one
+  after the other, 0.2 seconds each. Then it sends one request: the same plant book of 800,000
+  tokens, the results and the question. New questions arrive every few seconds. The chat shows the
+  text while Claude writes. The first words come after 3.4 seconds: 0.4 for the lookups, 2.5 until
+  Claude's first token, 0.5 for thinking. The limit is 2 seconds. Which change helps most?
 options:
   - option_id: opt_t8m2c6xw
-    label: "Keep the plant book in the cache, so Claude doesn't read all of it anew"
+    label: "Keep the start of the request in the cache, so Claude begins sooner"
   - option_id: opt_k5h9q3vb
     label: "Switch on fast mode, so Claude thinks and writes up to 2.5 times as fast"
   - option_id: opt_z1d7n4rf
     label: "Lower the effort level, so Claude thinks less before the first words"
   - option_id: opt_j6y3g8ps
-    label: "Split each question into two calls, so both halves run side by side"
+    label: "Run the two lookups at the same time, so they share one wait"
 server_only:
   correct_option_ids:
     - opt_t8m2c6xw
   per_option_rationales:
     opt_t8m2c6xw: "The start takes 2.5 of the 3.4 seconds, because Claude reads the same long book for each question. From the cache, this goes much faster. New questions come every few seconds, so the book stays in the cache."
-    opt_k5h9q3vb: "Fast mode speeds up the thinking and the writing. Even at 2.5 times the speed, the thinking takes about 0.4 seconds, and the start stays at about 2.5. That is still over the limit of 2."
-    opt_z1d7n4rf: "Less thinking brings the first words a little sooner. But even without any thinking, they come after 2.5 seconds, because Claude reads the whole book at any effort level."
-    opt_j6y3g8ps: "Both calls would start with the whole plant book, so each one has the same long wait. Side by side helps when the lookups take the time."
+    opt_k5h9q3vb: "Fast mode speeds up the thinking and the writing. Even at 2.5 times the speed, the thinking takes 0.2 seconds, and the rest of the wait stays at 2.9. That is still over the limit of 2."
+    opt_z1d7n4rf: "Less thinking brings the first words a little sooner. But even without any thinking, they come after 2.9 seconds, because Claude reads the whole book at any effort level."
+    opt_j6y3g8ps: "This saves only 0.2 of the 3.4 seconds. Side by side helps when the lookups take most of the wait, and here they take 0.4 seconds."
   explanation_summary: >
     Here, the start is the biggest part of the wait, because the same 800,000 tokens come first in
-    each request. That is what a cache is for. With slow lookups and short starts, it would save
-    very little.
+    each request. That is what a cache is for. With long writing and short starts, it would save very
+    little.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/cookbook-latency-optimization"

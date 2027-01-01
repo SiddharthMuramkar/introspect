@@ -15,23 +15,24 @@ source_refs:
     ref_value: "platform/model-deprecations"
     scope_constraint: standard
 tutor_notes: >
-  The ads are right, and the test looks for an old heading. So the test is out of date. In the
+  The ads are right, and the test looks for an old heading. So the test is out of date. The
+  team has read the ads and knows the reason, so more reading or more runs add nothing. In the
   twin, the ads really lack something, and the test is right to complain.
 prompt_markdown: >-
   A job site's app writes job ads. Its current model stops in three months. The team ran 200 saved
-  cases on the new model, and 30 fail. The team reads the 30 ads. Every fact is right, and
-  nothing is missing. But the test looks for the heading 'Your tasks', and the new model writes
-  'What you will do'. No customer and no other program needs the old heading. What should the team
-  do first?
+  cases on the new model, and 30 fail. The team has read the 30 ads. Every fact is right,
+  and nothing is missing. But the test looks for the heading 'Your tasks', and in all 30 ads the
+  new model writes 'What you will do'. No customer and no other program needs the old heading. What
+  should the team do next?
 options:
   - option_id: opt_y2g7m9wd
     label: "Tell Claude in the prompt what an ad must contain, and run all cases again"
   - option_id: opt_p6t4k3xh
-    label: "Correct what the test looks for, and run all cases again on the new model"
+    label: "Make the test less strict, and run all cases again on the new model"
   - option_id: opt_d8v5r2zc
-    label: "Put the move off, because the ads of the current model still pass this test"
+    label: "Read the 30 failed ads, and look for what they have in common"
   - option_id: opt_s4j9b6qn
-    label: "Try an even newer model, because this one fails 30 of 200 saved cases"
+    label: "Run the 30 failed cases five more times, and count how often each passes"
 server_only:
   correct_option_ids:
     - opt_p6t4k3xh
@@ -40,18 +41,20 @@ server_only:
       Nothing is missing from the ads, so Claude needs no new instructions. Even with the old heading
       in the prompt, the test would still reject the next good ad with other words.
     opt_p6t4k3xh: >
-      The ads are right, and only the mark is wrong. After the correction, the team measures
-      again. Then it has numbers that it can trust for the move.
+      The ads are right, and only the mark is wrong. The test has to accept other headings that say
+      the same, and it goes on checking everything else. Then the team measures again and has numbers
+      that it can trust for the move.
     opt_d8v5r2zc: >
-      The current model stops in three months, and then each request fails. Waiting uses up this
-      time and repairs nothing.
+      This is the right start when a team knows only the score. Here it has already read the 30 ads
+      and found what they have in common: a good new heading. Now it has to act on that.
     opt_s4j9b6qn: >
-      The 30 ads are right, so the new model didn't fail. The same test would reject good ads from
-      a newer model too.
+      More runs show if a result was luck. Here the team knows the reason: all 30 ads have a good
+      new heading, and the test wants the old one.
   explanation_summary: >
     Read the failed replies before you repair anything. If the replies are right and only their
     words are new, the test is out of date. Correct it and re-baseline: measure again and compare
-    with the new numbers.
+    with the new numbers. Don't put it off here: the current model stops in three months, and then
+    each request to it fails.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents"

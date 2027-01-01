@@ -1,7 +1,7 @@
 asset_id: ccarp_run_quiz_3_twin
 lesson_id: ccarp-keep-a-long-run-sharp
 widget_kind: concept_check
-title: "Twin 3: Notes for a whole team"
+title: "Twin 3: The stage moves to the park"
 check_id: chk_ccarp_run_quiz_3_twin
 check_kind: single_choice
 covers_beat_id: beat_4_notes_outlive_chat
@@ -12,40 +12,36 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/memory-tool"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "platform/compaction-on-demand"
-    scope_constraint: standard
 tutor_notes: >-
-  In the school question, one teacher's notes had to stay private. Here, ask who works on the
-  same job, which folder stands behind `/memories` in Ben's chat, and who decides that. Then
-  ask what the app should do with a path that contains `..`.
+  In the school question, the notes about one class had to stay with its teachers. Here, ask who
+  uses the app, who needs Ana's note, and which folder stands behind `/memories` in Ben's chat.
+  Then ask what the app should do with a path such as `/memories/../ana/stage.md`: it must refuse
+  it.
 prompt_markdown: >-
-  Five planners prepare a city festival together. Each has a login and works with Claude in
-  separate chats. The app gives Claude the memory tool and connects `/memories` to a separate
-  folder for each login. Yesterday Claude noted in Ana's chat that the stage moves to the
-  park. Today, in Ben's chat, Claude doesn't know this. What should the team change?
+  Five planners prepare a city festival together, and nobody else uses their app. Each has a login
+  and looks after one part, such as the stage or the food. A change in one part often matters for
+  the others. Claude has the memory tool, and `/memories` is a separate folder for each login.
+  Yesterday Claude noted in Ana's chat that the stage moves to the park. Today, in Ben's chat
+  about the food, Claude doesn't know this. What should `/memories` stand for?
 options:
   - option_id: opt_g4x3z4m5
-    label: "Let Claude ask for `/memories/../ana/stage.md` in Ben's chat, and have the app send that file back"
+    label: "A folder for each chat"
   - option_id: opt_p9q5b3w8
-    label: "Have Ana's chat summarized at the end of each day"
+    label: "A folder for each login"
   - option_id: opt_n7k2x6y8
-    label: "Connect `/memories` to one folder that all logins of this team share"
+    label: "One folder for all users of the app"
   - option_id: opt_y4j3b9z9
-    label: "Tell Claude in the prompt of Ben's chat to read the notes of all five planners first"
+    label: "A folder for each part of the festival"
 server_only:
   correct_option_ids:
     - opt_n7k2x6y8
   per_option_rationales:
-    opt_g4x3z4m5: "That path leads out of Ben's folder. An app that allows this can also send back any other file on the server, so it must refuse such a path."
-    opt_p9q5b3w8: "A summary stands in Ana's chat only. Ben's chat still can't see it."
-    opt_n7k2x6y8: "Your app decides what `/memories` stands for. These five work on one job, so they can share one folder, and people outside the team still can't reach it."
-    opt_y4j3b9z9: "Claude sees only what the app sends back. In Ben's chat that is Ben's folder, whatever the prompt says."
-  explanation_summary: "The app decides whose notes stand behind `/memories`: one person's or one team's. Claude can't widen that with a prompt, and the app must refuse a path that leads out of it."
+    opt_g4x3z4m5: "Then Claude would know even less. Each new chat would start with an empty folder, and not even Ana's next chat would have the note."
+    opt_p9q5b3w8: "That's how the app works now. Ana's note is in her folder, and in Ben's chat Claude sees only his."
+    opt_n7k2x6y8: "These five work on one job, and nobody else uses the app. So they can share one folder, and Claude finds Ana's note in Ben's chat."
+    opt_y4j3b9z9: "Ana's note would be in the folder for the stage. Ben's chat is about the food, so Claude would look into another folder and miss it."
+  explanation_summary: "The app decides whose notes stand behind `/memories`: one person's, one group's or those of all users. Here, all five need the same notes. Claude sees only what the app sends back, and the app must refuse a path that leads out of this place."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/memory-tool"
-      scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "platform/compaction-on-demand"
       scope_constraint: standard

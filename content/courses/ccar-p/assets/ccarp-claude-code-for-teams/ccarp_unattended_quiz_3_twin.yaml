@@ -36,7 +36,7 @@ options:
   - option_id: opt_h2v7f4q9
     label: "Add `--setting-sources user`, so that no setup from the repository gets in"
   - option_id: opt_p6n4d9j3
-    label: "Let each run start a little later, when its plugins are installed"
+    label: "Let each run wait for its plugins, so that its first call comes a bit later"
 server_only:
   correct_option_ids:
     - opt_p6n4d9j3

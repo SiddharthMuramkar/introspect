@@ -12,41 +12,36 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/context-editing"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "platform/compaction-on-demand"
-    scope_constraint: standard
 tutor_notes: >-
-  In the wind park question, the app cleared after every file. Here, let the learner say how
-  often the app cleared, and what the requests after that read and write. Then ask for each
-  answer how often the big write would come.
+  In the wind park question, the app cleared after every file. Here, let the learner say how often
+  the app clears, and what the requests after that write. Then ask for each plan how often the big
+  write would come, and how long the chat would get. Now, it's at most 16 x 10,000 + 30,000 =
+  190,000 tokens.
 prompt_markdown: >-
-  An agent tests the web pages of a city library, one page every 30 seconds. At page 40, the
-  app cleared 35 old tool results at once, and the next request wrote 80,000 tokens to the
-  cache. Since then, each request reads the saved text from the cache and writes only about
-  10,000 tokens. A colleague sees the big write and wants to change something. What do you
-  advise?
+  An agent tests a city library's web pages, one a minute. Each page adds 10,000 tokens, and the
+  six newest results must stay. The rest of the chat has 30,000 tokens, and the whole chat must
+  stay under 200,000. After every ten pages, the app clears ten old results. The next request then
+  writes 60,000 tokens to the cache, and the nine after it write 10,000 each. A colleague sees the
+  big write and wants another plan. Which plan do you advise?
 options:
-  - option_id: opt_q4t2y7x7
-    label: "Change nothing for now, and clear again when many old results have piled up"
   - option_id: opt_z7f4f5t8
-    label: "Clear one old result before each request from now on, and keep every write small"
+    label: "Clear one old result after each page"
+  - option_id: opt_q4t2y7x7
+    label: "Clear ten old results after every ten pages"
   - option_id: opt_g6n4p2m5
-    label: "Stop clearing, and let the chat grow until it reaches its limit"
+    label: "Clear 25 old results after every 25 pages"
   - option_id: opt_k5k4w3b4
-    label: "Have the whole chat summarized now, and go on with a fresh cache"
+    label: "Clear 50 old results after every 50 pages"
 server_only:
   correct_option_ids:
     - opt_q4t2y7x7
   per_option_rationales:
-    opt_q4t2y7x7: "One big write after a clearing is the normal price. Since then, the requests read the saved text again, and that costs much less."
-    opt_z7f4f5t8: "The writes wouldn't be small. Each clearing breaks the cached text after that point, so most of the chat would be written again with every request."
-    opt_g6n4p2m5: "That saves the next big write. But every request then carries all the old results, and at the limit the agent can't go on."
-    opt_k5k4w3b4: "The cache works: each request reads the saved text from it. A summary costs one more request, a new write, and maybe a detail of the tests."
-  explanation_summary: "A clearing costs one big cache write, and after it the requests read the saved text again. That is a fair price when you clear rarely and a lot at once. With one result each time, you would pay a big write with every request."
+    opt_z7f4f5t8: "The writes wouldn't get small. Each clearing breaks the cached text after that point, so each request would write 60,000 tokens, and not just one in ten."
+    opt_q4t2y7x7: "Keep the plan. One big write in ten requests is the normal price of a clearing. The other nine read the saved text, and that costs much less. And the chat stays under 200,000 tokens."
+    opt_g6n4p2m5: "The big write would come less often. But 25 pages add 250,000 tokens, so the chat is too long before the next clearing."
+    opt_k5k4w3b4: "The big write would come only once in 50 pages. But these pages add 500,000 tokens, and the chat must stay under 200,000."
+  explanation_summary: "A clearing costs one big cache write, and after it the requests read the saved text again. That is a fair price when you clear rarely and a lot at once. With one result each time, you would pay a big write with every request. With too many, the chat gets too long."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/context-editing"
-      scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "platform/compaction-on-demand"
       scope_constraint: standard

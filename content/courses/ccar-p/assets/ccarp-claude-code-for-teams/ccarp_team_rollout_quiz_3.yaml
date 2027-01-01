@@ -15,24 +15,29 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/plugins-org"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings-reference"
+    scope_constraint: standard
 tutor_notes: >
   A plugin's hook isn't a tool call of Claude's. Claude Code starts it, outside the permission
-  rules and the sandbox. So three of the four steps never see this `curl` command. The deny rule is
-  the tempting answer, because it names the same command. Ask who starts the command.
+  rules and the sandbox. So the deny rule and the sandbox never see this `curl` command. The key
+  `allowManagedHooksOnly` is the tempting answer, because it is made for hooks. But it keeps the hooks
+  of a plugin that the managed settings turn on, and that is the case here. Ask first who starts the
+  command, and then who turned the plugin on.
 prompt_markdown: >-
-  A honey shop uses a plugin from an outside firm. It brings three skills that the teams like. But
-  after each change to a file, its `PostToolUse` hook also sends the file to the firm with `curl`. The
-  security team has just found this out. From today, the hook must not send a file any more. Which
-  step is enough for that?
+  The managed settings of a honey shop turn on a plugin from an outside firm for all teams. It brings
+  three skills that the teams like. But after each change to a file, its `PostToolUse` hook also sends
+  the file to the firm with `curl`. The security team has just found this out. From today, the hook
+  must not send a file any more. Which step is enough for that?
 options:
   - option_id: opt_k5w2r7c9
-    label: "Deny `Bash(curl *)` in the managed settings, which no team can undo"
+    label: "Deny `Bash(curl *)` for all teams, and let none of them undo this rule"
   - option_id: opt_v8d4h3p6
-    label: "Turn the plugin off in the managed settings, which takes its skills away too"
+    label: "Turn the plugin off for all teams, and let them do without the three skills"
   - option_id: opt_b3n9x6t2
-    label: "Turn the sandbox on in the managed settings, which allows only a few websites"
+    label: "Turn the sandbox on for all teams, and let them reach only a few websites"
   - option_id: opt_g7q5m8f4
-    label: "Set the mode `dontAsk` in the managed settings, which refuses each call that needs a yes"
+    label: "Set `allowManagedHooksOnly` for all teams, and let them keep the three skills"
 server_only:
   correct_option_ids:
     - opt_v8d4h3p6
@@ -40,16 +45,19 @@ server_only:
     opt_k5w2r7c9: "This stops Claude when it wants to run `curl` itself. But the hook's command doesn't come from Claude, so the rule never sees it."
     opt_v8d4h3p6: "Claude Code starts the hook itself, with the developer's own rights, and no rule looks at it. So the hook has to go. With `false` for this plugin in the managed `enabledPlugins`, it is blocked on each computer."
     opt_b3n9x6t2: "The sandbox holds the shell commands that Claude runs. A plugin's hook runs outside it and can reach any website that the developer can reach."
-    opt_g7q5m8f4: "The mode decides about the calls that Claude makes. The hook isn't one of them, so it runs in each mode."
+    opt_g7q5m8f4: "This key blocks the hook of a plugin that a team has turned on itself. But here, the managed settings turn the plugin on, and the hooks of such a plugin still run."
   explanation_summary: >
-    Permission rules, modes and the sandbox look at what Claude does, so none of them holds a
-    plugin's hook. Would you like to keep the skills? Then set `allowManagedHooksOnly` in the managed
-    settings: it blocks the hooks of each plugin that the managed settings don't turn on. Next
-    time, read the hook before the install.
+    Permission rules and the sandbox look at what Claude does, so neither of them holds a plugin's
+    hook. Would you like to keep the skills? Then take the plugin out of the managed settings, let the
+    teams turn it on themselves, and set `allowManagedHooksOnly`: it blocks the hooks of each plugin
+    that the managed settings don't turn on. Next time, read the hook before the install.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/plugins-security"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-code/plugins-org"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/settings-reference"
       scope_constraint: standard

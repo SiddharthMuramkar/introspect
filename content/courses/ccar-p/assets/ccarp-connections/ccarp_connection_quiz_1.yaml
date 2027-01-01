@@ -16,43 +16,45 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   Ask three things in this order: where does the agent run, who else needs the calendar, and who
-  holds the key? Each wrong answer fails at one of them. Don't name the answer first.
+  holds the key? Then ask how many connections the company has built by the end of spring in each
+  answer. Don't name the answer first.
 prompt_markdown: >-
-  A company rents out drills and saws. Its agent runs in a cloud app that has no shell, and it
-  has to read the rental calendar. In spring, four partner shops will connect their own
-  assistants to the same calendar. Other companies built these assistants. The company wants to
-  build the connection once, and no agent should be able to read the calendar's key. Which
-  connection fits?
+  A company rents out drills and saws. Its agent runs in a cloud app that has no shell, and it has
+  to read the rental calendar. In spring, four partner shops will connect their own assistants to
+  the same calendar. Other companies built these assistants. The company wants to build the
+  connection only once. No agent should be able to read the calendar's key, and no shop should get
+  it. What should the company build?
 options:
-  - option_id: opt_h3v8k5mw
-    label: "A call in the app's own code, which holds the key and gives Claude the free days"
   - option_id: opt_q7n2d9xb
-    label: "A remote MCP server for the calendar, which holds the key on its own side"
+    label: "A remote MCP server now, which the app uses alone until spring"
+  - option_id: opt_h3v8k5mw
+    label: "A direct call in the app now, and a remote MCP server in spring"
   - option_id: opt_c5r4t8jz
-    label: "The calendar's own command line program, with its key in a protected file of the cloud app"
+    label: "A command line program now, and a remote MCP server in spring"
   - option_id: opt_w9f6p2gs
-    label: "A second agent for calendar questions, which holds the key"
+    label: "A direct call now, and a copy of its code for each shop in spring"
 server_only:
   correct_option_ids:
     - opt_q7n2d9xb
   per_option_rationales:
-    opt_h3v8k5mw: >-
-      This works for the company's own agent. But the code is in one app. Each partner shop
-      would have to write the call again, and it would need the key too.
     opt_q7n2d9xb: >-
-      The cloud app reaches it without a shell, and so does each partner's assistant that
-      can use MCP. The company builds it once, and the calendar's key never leaves the
-      server.
+      It takes more work at the start, but the company builds it once. The cloud app reaches it
+      without a shell, and so does each shop's assistant that can use MCP. The calendar's key never
+      leaves the server.
+    opt_h3v8k5mw: >-
+      The direct call is quick to build, and it works until spring. But then the company has to
+      build a second connection to the same calendar, and it wants to build only one. This would be
+      a good start if nobody knew yet that the shops will come.
     opt_c5r4t8jz: >-
-      The program needs a shell, and the cloud app has none. Most assistants of the partner
-      shops can't run it either.
+      The program needs a shell, and the cloud app has none. So the company's own agent can't reach
+      the calendar until spring. And then there's a second connection to build.
     opt_w9f6p2gs: >-
-      The partner shops still have no way to reach the calendar. And now an agent holds the
-      key, which is what the company doesn't want.
+      Other companies built the assistants, so the same code has to be built into each of them
+      again. And each copy needs the calendar's key, which no shop should get.
   explanation_summary: >-
-    Where the agent runs rules out the command line program. Who else needs the calendar rules
-    out code inside one app. A remote MCP server is built once, and any app that can use MCP
-    can connect to it.
+    Where the agent runs rules out the command line program. Who else needs the calendar rules out
+    code inside one app, and the company already knows that the shops will come. A remote MCP server
+    is built once, and any app that can use MCP can connect to it.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/building-agents-that-reach-production-systems-with-mcp"

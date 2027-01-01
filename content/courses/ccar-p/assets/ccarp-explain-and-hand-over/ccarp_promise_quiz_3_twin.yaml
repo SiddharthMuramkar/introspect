@@ -17,48 +17,49 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The deciding fact has changed: the line about the model now allows a new one after a test, and another
-  line rests on what the Claude API can take on a busy day. Ask, for each line, who does the work that
-  keeps it: the team, its code, or another company.
+  line rests on what the Claude API can take on a busy day. That line sounds careful, because it asks
+  for only half of the limit. Ask, for each line, who does the work that keeps it: the team, its code,
+  or another company.
 prompt_markdown: >-
-  A ski school wants a chat for its guests. On busy days, many of them write at the same moment. Below is
-  your design, and the draft agreement is for four years. Which line of the draft can't you sign with
-  this design?
+  A ski school wants a chat for its guests. They ask more than 2,000 questions in each month of the
+  season, and on busy days, many of them write at the same moment. Below is your design, and the draft
+  agreement is for four years. Which line of the draft can't you sign with this design?
 code_language: text
 code_snippet: |
   Model      one exact version, a new one only after 300 test questions
   Requests   one normal request for each question
   Limit      the Claude API allows you 1,000 requests per minute
-  Errors     if Claude doesn't answer, code shows the office's number
-  Checks     your staff read 200 answers each month and write a report
+  Errors     no answer after 20 seconds: code shows the office's number
+  Checks     in the season, staff read 200 answers a month and report
 options:
   - option_id: opt_m7x3h9d5
-    label: "Each new Claude model passes our 300 test questions before guests use it"
+    label: "No guest ever gets an answer from a new model that hasn't passed our 300 questions"
   - option_id: opt_z4c8t2w6
-    label: "When Claude doesn't answer, guests see the phone number of the office"
+    label: "After 20 seconds at most, the chat shows each guest an answer or the office's number"
   - option_id: opt_v9k5n7b3
-    label: "On busy days, the chat can answer 1,000 guest questions in each minute"
+    label: "On a busy day, up to 500 guests can get an answer from Claude in the same minute"
   - option_id: opt_r2j6p4f8
-    label: "Every month, the ski school gets a report about 200 checked answers"
+    label: "In every month of the season, the school gets a report about 200 answers we have read"
 server_only:
   correct_option_ids:
     - opt_v9k5n7b3
   per_option_rationales:
     opt_m7x3h9d5: >
-      The team decides when a new version goes live, so it can run the test first. The line doesn't
+      The team decides when a new version goes live, so the test can always come first. The line doesn't
       promise one model for four years.
     opt_z4c8t2w6: >
       This line doesn't promise that Claude always answers. It says what happens if Claude doesn't, and
       your own code does that.
     opt_v9k5n7b3: >
-      1,000 per minute is the most that you may send. Nobody reserves it for you, and normal requests get
-      best effort. So on a busy day, the chat may answer fewer questions.
+      1,000 per minute is the most that you may send. Nobody reserves it for you, not even half of it,
+      and normal requests get best effort. So on a busy day, fewer guests may get an answer.
     opt_r2j6p4f8: >
-      Your own staff do this work, so you can plan it. The line promises a report, not that all 200
-      answers are right.
+      Your own staff do this work, and each month of the season brings far more than 200 answers. So you
+      can plan it. The line promises a report, not that all 200 answers are right.
   explanation_summary: >
-    Ask who does the work behind each line. Three lines rest on your team and your code. The line about
-    busy days rests on a service that another company runs. A rate limit tells you what you may send, not
-    what you will get.
+    Ask who does the work behind each line. Three lines sound strict, but your team and your code can
+    keep them. The line about busy days sounds careful, but it rests on a service that another company
+    runs. A rate limit tells you what you may send, not what you will get.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/rate-limits"

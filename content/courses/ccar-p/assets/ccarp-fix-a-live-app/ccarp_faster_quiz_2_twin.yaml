@@ -21,30 +21,31 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The deciding fact is flipped. In the quiz, the right passage reached Claude. Here it was found in
-  place 10 to 18, and only the first 8 were sent. So more passages, the tempting wrong answer of the
-  quiz, is right here, and more effort can't help.
+  place 12 to 19, and only the first 10 were sent. So more passages, the tempting wrong answer of the
+  quiz, is right here, and more effort can't help. A quote, or the words "I have no rule", would make
+  the chat more honest. But the question asks how customers get the right rule.
 prompt_markdown: >-
   A shop rents out costumes. Its chat often gives wrong rules for late returns. You open 12 wrong
-  answers. In 11 of them, the search found the right rule, but in place 10 to 18. Your code sends
-  only the first 8 passages to Claude. The chat works at `low` effort, and it's well within its time
-  limit. What should you try first?
+  answers. In 11 of them, the search found the right rule, but in place 12 to 19. Your code sends only
+  the first 10 passages to Claude. The chat works at `low` effort, and it's well within its time
+  limit. What should you try first, so that customers get the right rule?
 options:
   - option_id: opt_b4x7p2hn
     label: "Raise the effort level for these questions, and run the test again"
   - option_id: opt_m8k3z6cw
-    label: "Send Claude 20 passages per question, and run the test again"
+    label: "Send Claude twice as many passages per question, and run the test again"
   - option_id: opt_v1t9d5qg
-    label: "Move the chat to a stronger model, and run the test again"
+    label: "Let Claude quote the rule or say that it has none, and run the test again"
   - option_id: opt_r6j2f8ys
-    label: "Keep the passages in the cache, and run the test again"
+    label: "Sort the 10 passages by how well they fit, and run the test again"
 server_only:
   correct_option_ids:
     - opt_m8k3z6cw
   per_option_rationales:
     opt_b4x7p2hn: "More thinking helps when Claude has the right rule. In 11 of 12 cases, the rule never arrived, so Claude would think longer about the wrong passages."
-    opt_m8k3z6cw: "The right rule was in place 10 to 18. With 20 passages, it reaches Claude. The test also shows if the extra passages distract Claude."
-    opt_v1t9d5qg: "A stronger model reads the same 8 passages. The right rule isn't among them, so a stronger model can't find it, either."
-    opt_r6j2f8ys: "A cache can shorten a wait, and the chat is fast enough. The 8 passages in it would be the same ones, without the right rule."
+    opt_m8k3z6cw: "The right rule was in place 12 to 19. With 20 passages, it reaches Claude. The test also shows if the extra passages distract Claude."
+    opt_v1t9d5qg: "In 11 of 12 cases, Claude doesn't have the right rule, so it can't quote it. At best, the chat says that it has none. That's honest, but the customer still doesn't get the right rule."
+    opt_r6j2f8ys: "The right rule isn't among these 10 passages, so no order of them brings it in. It would be different if you sorted all the passages that the search found, and then sent the first 10."
   explanation_summary: >
     First ask if the right passage arrived. Here it didn't, because the code sent too few. Change the
     search, then test again. If the right rule had arrived, more effort would come first.

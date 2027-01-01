@@ -16,40 +16,42 @@ source_refs:
     ref_value: "platform/develop-tests"
     scope_constraint: standard
 tutor_notes: >
-  The deciding fact has changed: nobody knows the need yet, because two people at the museum name two
-  different times. So asking comes before any change of the design.
+  The deciding fact has changed: the nightly batch is fast enough for what the schools need. Only the
+  word "quick" needs a repair. Ask how long a request waits at worst in this design, and hold that
+  against the three days.
 prompt_markdown: >-
   A museum wants Claude to answer schools that ask for a visit. Your design sends all requests in one
-  batch each night, because a batch costs half as much. The draft says, "Schools get a quick answer." The director of the museum thinks of
-  one hour. Her colleague at the visitor desk says that three days are fine. What is the best next step?
+  batch each night, because a batch costs half as much. The draft says, "Schools get a quick answer."
+  You have asked the museum what "quick" means. It says that schools plan a visit weeks ahead, so an
+  answer within three days is fine for all of them. What is the best next step?
 options:
-  - option_id: opt_s6k2p9w3
-    label: "Send each request to Claude as it comes in, and switch off the nightly batch"
-  - option_id: opt_m4r8h5c7
-    label: "Start a small batch each hour, so that a school waits for one hour at most"
   - option_id: opt_v9t3d7x2
-    label: "Ask the museum to sign \"within 24 hours\", and keep the nightly batch"
+    label: "Keep the one batch each night, and write \"within three days\" into the line"
+  - option_id: opt_s6k2p9w3
+    label: "Send each request on its own at once, and write \"within four hours\" into the line"
   - option_id: opt_f7j5n4b8
-    label: "Ask the museum how long a school can wait, and put that time into the line"
+    label: "Ask the museum how long a school can wait, and then put that time into the line"
+  - option_id: opt_m4r8h5c7
+    label: "Start one small batch every hour, and write \"within 24 hours\" into the line"
 server_only:
   correct_option_ids:
-    - opt_f7j5n4b8
+    - opt_v9t3d7x2
   per_option_rationales:
-    opt_s6k2p9w3: >
-      This can be right later, if the museum really needs one hour. Today nobody knows that, and a
-      request outside a batch costs twice as much.
-    opt_m4r8h5c7: >
-      A batch can take up to 24 hours, even a small one. And you don't know yet if the schools need an
-      answer within an hour.
     opt_v9t3d7x2: >
-      Here, you guess a time and don't find out what the museum needs. And your design can't keep this line: a request first waits
-      for the night, and then the batch can take up to 24 hours.
+      At worst, a request waits a day for the batch and up to 24 hours in it. If the batch runs out of
+      time, a day is left to send the request again. Now the line has a number that the museum can check.
+    opt_s6k2p9w3: >
+      This costs twice as much, for a speed that no school needs. And the docs promise no time for a
+      normal request, so you would have to measure the four hours first.
     opt_f7j5n4b8: >
-      "Quick" means one hour to one person and three days to another. Once the museum agrees on a time,
-      you can see if the nightly batch is good enough.
+      You have done that already, and the answer was three days. Now somebody has to write it into the
+      draft.
+    opt_m4r8h5c7: >
+      A request can wait an hour for the next batch, and then the batch can take up to 24 hours. So this
+      line can break, and no school needs it that fast.
   explanation_summary: >
-    When a line is unclear, ask first. The answer also tells you if the design has to change: one hour
-    doesn't fit a nightly batch, and three days do.
+    When a line is unclear, ask first, as you did here. The answer also tells you if the design has to
+    change. One hour wouldn't fit a nightly batch, but three days do, so you only change the line.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"

@@ -20,10 +20,11 @@ tutor_notes: >
   --bare stays. Don't name the deny rule before the learner has answered.
 prompt_markdown: >-
   A jigsaw shop lets Claude write its product texts at night, with one run for each of its 3,000
-  products. A `PreToolUse` hook in the project's `.claude/settings.json` stops each change to a file
-  in the folder `prices/`. The runs took until noon. So yesterday, a colleague changed the command to
-  `claude --bare -p`, and this morning they were done at six. But the hook's log is empty, and two
-  prices have changed. The runs have to stay this fast. What should the shop do?
+  products. In these runs, Claude has only the tools `Read` and `Edit`. A `PreToolUse` hook in the
+  project's `.claude/settings.json` stops each edit of a file in the folder `prices/`. The runs took
+  until noon. So yesterday, a colleague changed the command to `claude --bare -p`, and this morning
+  they were done at six. But the hook's log is empty, and two prices have changed. The runs have to
+  stay this fast. What should the shop do?
 options:
   - option_id: opt_s4h8m3k6
     label: "Take `--bare` out of the command, so that each hook of the project runs again"

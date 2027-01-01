@@ -1879,8 +1879,18 @@ describe('Issue #226 Part B1 — MockExamRunner multiple-response UI, cap, Revie
 
       const snapshot = readAttemptExpiredUnsavedAnswers('lrn_expired_clear', 'att_expired_clear');
       expect(snapshot).toEqual([
-        { itemPosition: 0, selectedOptionId: null, selectedOptionIds: null },
-        { itemPosition: 1, selectedOptionId: 'q1_b', selectedOptionIds: ['q1_b'] },
+        {
+          itemPosition: 0,
+          selectedOptionId: null,
+          selectedOptionIds: null,
+          answerUpdatedAtMs: expect.any(Number),
+        },
+        {
+          itemPosition: 1,
+          selectedOptionId: 'q1_b',
+          selectedOptionIds: ['q1_b'],
+          answerUpdatedAtMs: expect.any(Number),
+        },
       ]);
 
       const banner = findElements(

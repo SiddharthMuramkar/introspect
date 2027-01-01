@@ -15,14 +15,17 @@ source_refs:
     ref_value: "platform/parallel-tool-use"
     scope_constraint: standard
 tutor_notes: >
-  The parts: starts 3 x 1 = 3 seconds, lookups 4 x 3 = 12 seconds, writing 4 seconds, together 19.
-  Side by side, the lookups take 3 seconds, so the answer takes 10. Fast mode saves at most 2.4 of
-  the 4 writing seconds, and a cache can save only a part of the 3 seconds of starts.
+  The parts: starts 3 x 1 = 3 seconds, lookups 4 x 1 = 4 seconds, writing 12 seconds, together 19.
+  At 2 to 2.5 times the speed, the writing takes 6 to 4.8 seconds, so the plan takes 13 to 11.8. Side
+  by side, the lookups save 3 seconds, and a cache can save only a part of the 3 seconds of starts.
+  Each of them alone leaves 16 seconds or more. Fast mode doubles the token price, and the agency can
+  pay that. The tempting answer is to run the lookups at the same time.
 prompt_markdown: >-
-  A travel agency's assistant plans bus trips. The whole plan must be ready within 12 seconds, but
-  it takes 19. Claude needs three calls, and each one starts after 1 second. After the first call,
-  your code looks up four timetables, one after another, for 3 seconds each. No lookup needs a result
-  of the others. Claude's writing takes 4 seconds, thinking included. Which change keeps the limit?
+  A travel agency's assistant plans bus trips with Claude Opus 5.5 on the Claude API. The whole plan
+  must be ready within 15 seconds, but it takes 19. Claude needs three calls, and each one starts
+  after 1 second. After the first call, your code looks up four timetables, one after another, for 1
+  second each. No lookup needs a result of the others. Claude writes for 12 seconds, thinking
+  included. The agency can pay twice as much per plan. Which change keeps the limit?
 options:
   - option_id: opt_p3k8w5nh
     label: "Keep the instructions in the cache, so all three calls start sooner"
@@ -34,15 +37,16 @@ options:
     label: "Show the plan while Claude writes it, so the agency can start to read"
 server_only:
   correct_option_ids:
-    - opt_x6b4t1qj
+    - opt_d9r2v7mc
   per_option_rationales:
-    opt_p3k8w5nh: "All three starts together take 3 seconds. Even without any start, the plan would take 16 seconds, and the limit is 12."
-    opt_d9r2v7mc: "The writing takes only 4 seconds. At 2.5 times the speed it takes 1.6, so the plan needs about 16.6 seconds, at a higher price."
-    opt_x6b4t1qj: "The lookups are the biggest part: 12 of 19 seconds. Side by side, they take about 3, so the plan is ready after about 10 seconds."
+    opt_p3k8w5nh: "All three starts together take 3 seconds. Even without any start, the plan would take 16 seconds, and the limit is 15."
+    opt_d9r2v7mc: "The writing is the biggest part: 12 of 19 seconds. At twice the speed it takes 6, so the plan is ready after 13 seconds. The token price doubles, and the agency can pay that."
+    opt_x6b4t1qj: "Side by side, the four lookups take about 1 second, so this saves 3. The plan would still take 16 seconds, and the limit is 15."
     opt_g7z5f3ys: "The first words appear sooner, but the whole plan still takes 19 seconds. The limit is for the whole plan."
   explanation_summary: >
-    Add up the parts: 3 seconds for the starts, 12 for the lookups and 4 for the writing. Only a fix
-    for the biggest part can bring 19 seconds under 12, and these lookups don't need each other.
+    Add up the parts: 3 seconds for the starts, 4 for the lookups and 12 for the writing. Only a fix
+    for the biggest part can bring 19 seconds under 15. If the lookups took 12 seconds and the writing
+    4, it would be right to run the lookups at the same time.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/cookbook-latency-optimization"

@@ -15,31 +15,33 @@ source_refs:
     ref_value: "platform/develop-tests"
     scope_constraint: standard
 tutor_notes: >
-  Ask what changed between the tests and the bad replies: the users, not the app. The tempting
-  answer is the error alert, but no request failed. Don't name the line before the learner answers.
+  Ask what changed between the tests and the bad replies: the users, not the app and not the number of
+  questions. The tempting answers are the error alert and the triggers for other conditions. Don't
+  name the line before the learner answers.
 prompt_markdown: >-
   A chess club's assistant was tested with questions from trainers, and 95 of 100 replies were
   right. A new team runs it. In spring, the club opens the assistant to parents of beginners. They
-  ask other questions, and many of their replies are wrong. Every request works. The team learns
-  about it weeks later, from angry parents. Which line in the handover would have warned the team
-  earlier?
+  ask other questions, and many of their replies are wrong. Every request works, and nobody has
+  changed the app. Many trainers are away, so it gets no more questions a day than in the tests. The
+  team learns about the wrong replies weeks later, from angry parents. Which line in the handover
+  would have warned the team earlier?
 options:
   - option_id: opt_g3w8k5tn
     label: "A lower limit for the error alert, and the name of the person who gets it"
-  - option_id: opt_y6r2m9vc
-    label: "Who asked the questions in the tests, and which change calls for a new test"
-  - option_id: opt_p4x7h3jd
-    label: "How many replies were right in the tests, and on which day the tests ran"
   - option_id: opt_b8f5q2zs
-    label: "Who is on duty on which day, and how to reach the builders in the evening"
+    label: "Which prompt and model passed the tests, and which new version calls for a new test"
+  - option_id: opt_y6r2m9vc
+    label: "Whose questions the tests used, and which new users call for a new test"
+  - option_id: opt_p4x7h3jd
+    label: "How many questions a day the tests covered, and which number calls for a new test"
 server_only:
   correct_option_ids:
     - opt_y6r2m9vc
   per_option_rationales:
     opt_g3w8k5tn: "An error alert counts requests that fail. Here, every request worked, so even a very low limit would have stayed quiet."
+    opt_b8f5q2zs: "A good line for the next release. But the prompt and the model stayed the same, so nobody would have tested again."
     opt_y6r2m9vc: "The tests covered trainers. With this line, the team knows on the day when parents get access that the 95 of 100 doesn't count for them."
-    opt_p4x7h3jd: "This says how good the replies to trainers were. It doesn't say that only trainers asked, so nobody sees that parents are new."
-    opt_b8f5q2zs: "These people can help only after somebody has noticed the problem. And nothing in this line makes the team look at the parents' replies."
+    opt_p4x7h3jd: "A good line for a busy season. But the app got no more questions than in the tests, so nobody would have tested again."
   explanation_summary: >
     The users were an assumption of the tests, and nobody wrote it down. When the users change, the
     requests still work, but the test results no longer count. So write down who was in the tests

@@ -15,40 +15,42 @@ source_refs:
     ref_value: "mcp/security-best-practices"
     scope_constraint: standard
 tutor_notes: >-
-  Ask what a 401 says and what a 403 says. Then have the learner rule out reasons: the token
-  hasn't expired, and its scope is wide enough. What else can make a token invalid here? Don't
-  name the line of the token first.
+  Ask what a 401 says and what a 403 says. Then have the learner rule out reasons: the token hasn't
+  expired, it names the employee, and its scope is wide enough. What else can make a token invalid
+  here? Don't name the line of the token first.
 prompt_markdown: >-
   A theater has two MCP servers, one for tickets and one for seating plans. An employee signs in,
-  and the theater's app gets an access token and uses it on the ticket server. That works. A
-  minute later, the app sends the same token to the other server to read a plan, and the answer is
-  a 401. The token is good for an hour, and its `scope` lists `tickets:sell` and `plans:read`.
-  What should the app ask the sign-in service for?
+  and the theater's app gets an access token and uses it on the ticket server. That works. A minute
+  later, the app sends the same token to the other server to read a plan, and the answer is a 401.
+  The token is good for an hour. Its `sub` is the employee, and its `scope` lists `tickets:sell` and
+  `plans:read`. What should the app ask the sign-in service for?
 options:
-  - option_id: opt_tardst2w
-    label: "The same token, but with more rights in `scope`"
-  - option_id: opt_mvdka9w3
-    label: "The same token, but with `plans:read` alone in `scope`"
-  - option_id: opt_tb2yk3pk
-    label: "The same token, but with a longer time before it expires"
   - option_id: opt_x5xzk5cg
-    label: "The same token, but with another server in `aud`"
+    label: "A token that names another server in `aud`"
+  - option_id: opt_tardst2w
+    label: "A token that names the user in `sub`"
+  - option_id: opt_mvdka9w3
+    label: "A token that lists a single right in `scope`"
+  - option_id: opt_tb2yk3pk
+    label: "A token that expires after a few minutes"
 server_only:
   correct_option_ids:
     - opt_x5xzk5cg
   per_option_rationales:
-    opt_tardst2w: >-
-      The scope is wide enough: `plans:read` is what this call needs. Too little scope would give
-      a 403, not a 401.
-    opt_mvdka9w3: >-
-      Fewer rights make a stolen token less useful. But this token would still be made for the
-      ticket server, so the answer would be a 401 again.
-    opt_tb2yk3pk: >-
-      An expired token does give a 401. But this one is a minute old, so time isn't the problem.
     opt_x5xzk5cg: >-
-      The token hasn't expired, and its scope fits. But it was made for the ticket server, so
-      `aud` names that server. The server for the plans must refuse it, and it needs a token with
-      its own address in `aud`.
+      The token hasn't expired, and its scope fits. But it was made for the ticket server, so `aud`
+      names that server. The server for the plans must refuse it, and it needs a token with its own
+      address in `aud`.
+    opt_tardst2w: >-
+      This one does that already: `sub` is the employee. The change would help if the token named
+      only the app, and the server had to know the person.
+    opt_mvdka9w3: >-
+      Fewer rights make a stolen token less useful. But the scope isn't the problem: with too little
+      scope, the answer would be a 403, not a 401. And this token would still be made for the ticket
+      server.
+    opt_tb2yk3pk: >-
+      A short life makes a stolen token less useful. An expired token does give a 401, but this one
+      is a minute old and good for an hour. So time isn't the problem.
   explanation_summary: >-
     A 401 says that there is no valid token. A token that works on one server isn't valid on the
     next one: each server needs a token with its own address in `aud`.

@@ -26,7 +26,7 @@ tutor_notes: >
   schedule.
 lab:
   form: guess_and_run
-  goal: "It's 3 a.m. The ferry company's assistant tells guests that lost things are kept for 90 days, but the rule is 30. On Friday, the app got a new prompt and a new model. Jonas is on call. Change his card until all four rows are OK."
+  goal: "Lost items are kept 30 days, not 90, since Friday's prompt and model update. Fix Jonas's on-call card until all rows are OK."
   controls:
     - type: options
       id: stop_line
@@ -40,8 +40,8 @@ lab:
       label: "To go back to the version that worked"
       start: prompt_only
       options:
-        - { id: prompt_only, label: "Bring back the prompt from Thursday" }
-        - { id: prompt_and_model, label: "Bring back prompt and model from Thursday" }
+        - { id: prompt_only, label: "Bring back Thursday's prompt" }
+        - { id: prompt_and_model, label: "Bring back Thursday's prompt and model" }
     - type: options
       id: help_line
       label: "If Jonas is stuck"
@@ -142,4 +142,4 @@ lab:
     - when: { replies_stop: true, old_version: true, help_comes: true, step_found: true }
       line: "All 4 rows are OK."
       why: "Each line works at night, without the builders, and without hoping that Claude follows it."
-      note: "Before guests get the assistant back, Jonas asks it a few questions about lost things and sees 30 days in each reply. The way back works only until the old model retires, so somebody has to change the card before that day."
+      note: "Before reopening, Jonas asks lost-item questions and confirms 30 days in each reply. Rollback works only until the old model retires, so update the card before then."

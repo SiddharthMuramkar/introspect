@@ -15,40 +15,42 @@ source_refs:
     ref_value: "anthropic-research/contextual-retrieval"
     scope_constraint: standard
 tutor_notes: >
-  The search returned last year's price list and not this year's, so this is a retrieval failure.
-  Claude copied the price that it got without a mistake. A quote, a rule or permission to say "I'm not
-  sure" can't bring back a page that isn't there. Ask the learner which text Claude had in front of it.
+  The search works with a copy of the folder, and this copy is older than the new price. So the new
+  price never reached Claude, and this is a retrieval failure. Claude gave the price that it got
+  without a mistake. A quote, a rule or more pages from the old copy can't bring back a price that
+  isn't in it. Ask the learner which text Claude had in front of it, and where the new price is.
 prompt_markdown: >-
-  A locksmith's chat tells a customer a price that is too low. This is the trace. What do you change?
+  A locksmith's chat tells a customer a price that is too low. The search doesn't look into the folder
+  itself. It looks into a copy of the pages. This is the trace. What do you change?
 code_language: text
 code_snippet: |
   System prompt  "Answer from the pages that the search finds."
   Customer       "What does a visit in the evening cost?"
-  In the folder  last year's page: "Evening visit: 90 euros"
-                 this year's page: "Evening visit: 120 euros"
+  In the folder  "Evening visit: 120 euros", changed on 2 January
+  In the search  a copy of the folder from 20 December
   Search result  "Evening visit: 90 euros"
   Claude         "A visit in the evening costs 90 euros."
 options:
   - option_id: opt_t3m9k5wq
-    label: "Make Claude copy the price word for word from a page"
+    label: "Make Claude quote its page word for word in each answer"
   - option_id: opt_a7z2v8jc
-    label: "Let Claude say that it isn't sure about a price"
+    label: "Let the search return more pages, and test it without Claude"
   - option_id: opt_y1n6r4gx
-    label: "Repair the search and test it without Claude first"
+    label: "Load all pages of the folder into the search again"
   - option_id: opt_d8p5f3hb
-    label: "Say in the prompt that this year's price counts when there are two"
+    label: "Say in the prompt which price counts when there are two"
 server_only:
   correct_option_ids:
     - opt_y1n6r4gx
   per_option_rationales:
-    opt_t3m9k5wq: "Claude already gives the price exactly as it stands on its page. A perfect copy of an old page is still an old price."
-    opt_a7z2v8jc: "Claude has a page with a clear price, so it has no reason to be unsure. It would say 90 euros again."
-    opt_y1n6r4gx: "This year's page is in the folder, but it never reached Claude. Once the search returns it, Claude can give the right price."
-    opt_d8p5f3hb: "Only one page reached Claude, so this rule has nothing to choose between. This year's price still isn't in front of it."
+    opt_t3m9k5wq: "Claude already gives the price exactly as it stands on its page. A perfect quote from an old page is still an old price."
+    opt_a7z2v8jc: "It's good to test the search alone. But more pages would come from the same copy of 20 December, and the new price isn't in it."
+    opt_y1n6r4gx: "The new price is in the folder, but the search still uses a copy from 20 December. With a fresh copy, the search can return 120 euros, and Claude can give the right price."
+    opt_d8p5f3hb: "Only one price reached Claude, so this rule has nothing to choose between. The new price still isn't in front of it."
   explanation_summary: >
-    This is a retrieval failure: the text with the answer never reached Claude. So test the search
-    alone with this question, and repair it until this year's page comes back. Take the old page out of
-    the index, too, so that the two prices can't get mixed up.
+    This is a retrieval failure: the text with the answer never reached Claude. So load the pages
+    again, and test the search alone with this question until the new price comes back. Load them after
+    each later change, too, so that the copy doesn't get old again.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/cookbook-retrieval-augmented-generation-guide"

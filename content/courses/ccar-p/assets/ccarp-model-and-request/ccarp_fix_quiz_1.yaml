@@ -18,20 +18,22 @@ source_refs:
     ref_value: "platform/claude-prompting-best-practices"
     scope_constraint: standard
 tutor_notes: >-
-  Two wanted rules clash for one kind of guest. The prompt doesn't say which one goes first, so
-  Claude picks one each time. Both rules stay, and the prompt gets an order.
+  Two wanted rules clash for one kind of class. The prompt doesn't say which one goes first there,
+  so Claude picks one each time. Both rules stay, and the gentle classes get an order of their
+  own. If the Learner puts the second rule first, ask what then happens in a gentle class.
 prompt_markdown: >-
   A yoga studio's assistant follows two rules: "Book each class that a guest asks for" and
-  "Injured guests talk to a teacher before they book." A guest with a bad knee asks for the Monday
-  class. In ten tests, Claude books it six times and sends the guest to a teacher four times. The
-  studio needs both rules. What should it change?
+  "Injured guests talk to a teacher before they book." For the fast classes, Claude always sends
+  injured guests to a teacher, and that's right. In the gentle classes, a second teacher helps
+  them, so they should get a place at once. But in ten tests with a gentle class, Claude books it
+  six times and sends the guest to a teacher four times. What should the studio change?
 options:
   - option_id: opt_prc8vzuk
     label: "Take out the second rule, so that each guest gets a booking"
   - option_id: opt_iw8jjif4
-    label: "Write that the second rule goes first when a guest is injured"
+    label: "Write that the first rule goes first when a class is gentle"
   - option_id: opt_ojuli8an
-    label: "Write both rules in capital letters, so that Claude follows them"
+    label: "Write that the second rule goes first when a guest is injured"
   - option_id: opt_3s668p4e
     label: "Raise the effort for each request that mentions an injury"
 server_only:
@@ -39,20 +41,21 @@ server_only:
     - opt_iw8jjif4
   per_option_rationales:
     opt_prc8vzuk: >-
-      Then Claude books the class ten times out of ten, and an injured guest doesn't talk to a
-      teacher. The studio needs this rule.
+      Then injured guests also get a place in the fast classes at once, without a talk. The studio
+      needs the rule there.
     opt_iw8jjif4: >-
-      Now the prompt says which rule wins for an injured guest. All other guests still get
-      their booking at once.
+      Now the prompt says which rule wins in a gentle class. In the fast classes, injured guests
+      still talk to a teacher first.
     opt_ojuli8an: >-
-      Claude can't book the class now and also wait for the talk. Louder words don't say which
-      rule goes first.
+      That's right for the fast classes. But in a gentle class, Claude would now send each injured
+      guest to a teacher, and the studio wants to give them a place at once.
     opt_3s668p4e: >-
-      The studio has to decide which rule goes first, and this decision isn't in the prompt.
-      Claude can think longer about it, but it's still a guess.
+      The prompt doesn't say that the gentle classes are different. Claude can think longer about
+      it, but it's still a guess.
   explanation_summary: >-
-    Both rules are good, but they clash when a guest is injured. Say where each rule holds and
-    which one goes first. Then you don't have to delete a rule that you need.
+    Both rules are good, but they clash when an injured guest asks for a gentle class. Say where
+    each rule holds and which one goes first there. Then you don't have to delete a rule that you
+    need.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "anthropic-articles/effective-context-engineering"

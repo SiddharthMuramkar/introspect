@@ -3494,17 +3494,6 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: ['ccarp-value-based-architectural-decisions'],
       },
       {
-        id: 'ccarp_q07_cost_per_completed_task',
-        query: 'Why compare models on cost per completed task and not per token?',
-        category: 'ccarp_whole_design',
-        expectedDocSlugs: ['platform/optimizing-for-cost-and-intelligence'],
-        expectedSectionKeys: [
-          'platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task',
-        ],
-        expectedTerm: 'completed task',
-        taskStatements: ['ccarp-value-based-architectural-decisions'],
-      },
-      {
         id: 'ccarp_q07_simplest_design',
         query: 'When does an agent pay for its extra latency and cost?',
         category: 'ccarp_whole_design',
