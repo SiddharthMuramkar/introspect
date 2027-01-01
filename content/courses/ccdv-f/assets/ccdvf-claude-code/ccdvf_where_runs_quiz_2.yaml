@@ -15,8 +15,8 @@ source_refs:
     ref_value: "claude-code/permissions"
     scope_constraint: standard
 tutor_notes: >
-  Two needs decide: any other command runs without a question, and one command is blocked for
-  certain. Check each answer against both.
+  Two needs decide: any other command runs without a question, and one command is blocked by a
+  rule. Check each answer against both.
 prompt_markdown: >-
   Claude works for an hour in a container with a copy of your shop. It may run any command there
   without a question, also commands that you didn't think of. There is one exception. `php artisan
@@ -42,7 +42,8 @@ server_only:
   explanation_summary: >-
     A deny rule blocks in every permission mode, also in `bypassPermissions`. That mode asks almost
     nothing, so use it only in a container or virtual machine. A line in `CLAUDE.md` is guidance and
-    blocks nothing.
+    blocks nothing. A deny rule matches the command as it is written, so the same command in
+    another form can get through.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/permission-modes"
