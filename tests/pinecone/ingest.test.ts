@@ -90,6 +90,24 @@ describe('Pinecone Corpus Ingestion Pipeline & CLI (deterministic transport seam
     );
   });
 
+  it('reads the Bloom post of the alignment blog, which keeps its text in <d-article> (#256, #275)', async () => {
+    const entry = {
+      ...CURATED_CORPUS_MANIFEST[1],
+      kind: 'html_article' as const,
+      sourceUrl: 'https://alignment.anthropic.com/2025/bloom-auto-evals/',
+    };
+    const fetchPage = (html: string) =>
+      createHttpCorpusFetcher(async () => new Response(html)).fetchMarkdown(entry);
+    const html = `
+      <d-title><h1>Post title</h1></d-title>
+      <d-article><h2 id="h.a1">Judge trust</h2><p>Body text</p></d-article>
+      <d-appendix><h3>Citation</h3></d-appendix>
+      <footer>Site footer</footer>`;
+    expect(await fetchPage(html)).toBe('## Judge trust\n\nBody text');
+    await expect(fetchPage(html + html)).rejects.toThrow(/article body/);
+    await expect(fetchPage('<article>Text</article>')).rejects.toThrow(/article body/);
+  });
+
   it('indexes only the official research article body and preserves published heading anchors', async () => {
     const entry = CURATED_CORPUS_MANIFEST.find(
       (doc) => doc.docSlug === 'anthropic-articles/effective-context-engineering'
