@@ -21,9 +21,9 @@ tutor_notes: >
   for only half of the limit. Ask, for each line, who does the work that keeps it: the team, its code,
   or another company.
 prompt_markdown: >-
-  A ski school wants a chat for its guests. On busy days, many of them write at the same moment. Below is
-  your design, and the draft agreement is for four years. Which line of the draft can't you sign with
-  this design?
+  A ski school wants a chat for its guests. They ask more than 2,000 questions in each month of the
+  season, and on busy days, many of them write at the same moment. Below is your design, and the draft
+  agreement is for four years. Which line of the draft can't you sign with this design?
 code_language: text
 code_snippet: |
   Model      one exact version, a new one only after 300 test questions
@@ -54,8 +54,8 @@ server_only:
       1,000 per minute is the most that you may send. Nobody reserves it for you, not even half of it,
       and normal requests get best effort. So on a busy day, fewer guests may get an answer.
     opt_r2j6p4f8: >
-      Your own staff do this work, so you can plan it. The line promises a report, not that all 200
-      answers are right.
+      Your own staff do this work, and each month of the season brings far more than 200 answers. So you
+      can plan it. The line promises a report, not that all 200 answers are right.
   explanation_summary: >
     Ask who does the work behind each line. Three lines sound strict, but your team and your code can
     keep them. The line about busy days sounds careful, but it rests on a service that another company

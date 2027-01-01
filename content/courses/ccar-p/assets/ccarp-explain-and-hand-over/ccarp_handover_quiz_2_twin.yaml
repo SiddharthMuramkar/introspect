@@ -34,8 +34,8 @@ server_only:
   correct_option_ids:
     - opt_x5g8w3tc
   per_option_rationales:
-    opt_k2d6m8rj: "That would be right for Leo's personal key, which would stop when he leaves. This key doesn't belong to him, so the team would do the work about three months too early."
-    opt_x5g8w3tc: "The key of a service account doesn't stop when Leo leaves, so it works until 30 April. The team's own reminder leaves ten days for the new key."
+    opt_k2d6m8rj: "That would be right for Leo's personal key, which would stop when he leaves. He created this key, but it belongs to a service account. So the team would do the work about three months too early."
+    opt_x5g8w3tc: "The key of a service account doesn't stop when a person leaves, not even the one who created it. So it works until 30 April. The team's own reminder leaves ten days for the new key."
     opt_h9n4q7vz: "Then the app depends on one person again: a personal key stops when its owner leaves. And the team does the work now, although it doesn't have to."
     opt_b7y3f5xp: "Nobody can change the last day of a key after it was created. A later day needs a new key."
   explanation_summary: "Whose key is it? This one belongs to a service account, so it works until its last day, also without Leo. And the team's own reminder comes in time. In the quiz, the key belonged to Ana, so it stopped when she left."
