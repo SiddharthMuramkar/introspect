@@ -17,15 +17,15 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The fact that turns the answer: this mobile app can read both formats, so old and new code run
-  side by side. Other facts are different from the first question too: three controllers use the
-  class already, a controller takes an hour, and the deadline is tomorrow. Go through the three
-  questions of the Step. Then compare the hours with the deadline.
+  side by side. Other facts are different from the first question too: each controller has its own
+  test, an agent has moved three controllers already, a controller takes an hour, and the deadline
+  is tomorrow. Go through the three questions of the Step. Then compare the hours with the deadline.
 prompt_markdown: >-
-  A harbor's Laravel app has 50 controllers that should check their input with a new base class.
-  This class is in `main`, and three other controllers use it without problems. It reports errors
-  in a new format. The harbor's mobile app can read both formats. No agent needs to know what
-  another one finds out. One controller takes an agent an hour, and all 50 must be done tomorrow.
-  What do you do?
+  A harbor's Laravel app has 50 controllers that should check their input with a new base class. It
+  is in `main`, and an agent has moved three other controllers to it without problems. Each
+  controller has its own test. The class reports errors in a new format, and the harbor's mobile app
+  can read both formats. No agent needs what another one finds out. One controller takes an agent
+  an hour, and all 50 must be done tomorrow. What do you do?
 options:
   - option_id: opt_p6s2h8nc
     label: "Change one controller first, and then start 10 agents"
@@ -39,10 +39,10 @@ server_only:
   correct_option_ids:
     - opt_g2v7k6je
   per_option_rationales:
-    opt_p6s2h8nc: "Such a trial is a good idea with a new class. But here it is done: three other controllers use the class without problems."
+    opt_p6s2h8nc: "Such a trial is a good idea with a new class. But here it is done: an agent has moved three controllers already, and they work."
     opt_y4f9t3wx: "That comes first when the shared class is missing. Here it is in `main` already, so each new branch has it."
     opt_b8m5q7zr: "That is safe, but it takes 50 hours. The controllers must be done tomorrow, and nothing forces them into one step."
-    opt_g2v7k6je: "The mobile app reads both formats, so each agent can finish and test its five controllers alone. 10 agents need about five hours."
+    opt_g2v7k6je: "The mobile app reads both formats, and each controller has its own test. So each agent can finish and test its five controllers alone. 10 agents need about five hours."
   explanation_summary: >-
     Old and new code can run side by side, the shared class is in `main`, and no agent needs
     another one's findings. So each piece stands alone, and all agents can start at the same time.

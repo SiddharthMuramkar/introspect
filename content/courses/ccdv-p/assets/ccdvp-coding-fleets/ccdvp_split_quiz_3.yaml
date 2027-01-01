@@ -17,14 +17,14 @@ source_refs:
 tutor_notes: >
   Many agents stopped in the same way, so look for what they share. It is one file,
   config/menu.php. Two answers would end the conflicts: one agent for the whole file, or a small
-  file for each page. The rule about the merge decides between them. Ask from which branch a page
-  and its menu line would come.
+  file for each page. The rule about the branches decides between them. Ask which branch would
+  bring the menu line of a page.
 prompt_markdown: >-
   20 agents build pages for a travel guide, one page each. Each agent works in its own worktree.
   By noon, 6 pages are merged, and 14 agents have stopped. All 14 report a conflict after they
   brought in the new `main`. Each page needs a line in the file `config/menu.php`, and each agent
-  adds its own. Every merge goes live at once, so a page and its menu line must come in the same
-  merge. Tomorrow, 40 more pages follow. What do you change first?
+  adds its own. Every merge goes live at once, so each branch must bring its page and the menu
+  line for it together. Tomorrow, 40 more pages follow. What do you change first?
 options:
   - option_id: opt_u5w8c4kd
     label: "Repair the shared setup once and try one agent, then start the rest"
@@ -39,8 +39,8 @@ server_only:
     - opt_e6t2y5gs
   per_option_rationales:
     opt_u5w8c4kd: "The setup has no gap: the agents start, write their pages and stop at the merge. What they share is a file that all of them change."
-    opt_e6t2y5gs: "No two agents change the same file then. And each page still comes with its menu line in one merge. The app needs one small change first, so that it reads all these files."
-    opt_a9p3z7vn: "This ends the conflicts too. But then a page and its menu line come from two branches. So they can't come in the same merge, and here they must."
+    opt_e6t2y5gs: "No two agents change the same file then. And each branch still brings its page and the menu line together. The app needs one small change first, so that it reads all these files."
+    opt_a9p3z7vn: "This ends the conflicts too, and it's often a good cut. But then a page and its menu line come from two branches, and here one branch must bring both."
     opt_l3h7m9bq: "Fewer branches wait, but even five agents add their lines at the same place in one file."
   explanation_summary: >-
     When many agents stop in the same way, look for the one thing that they share. Here it is a

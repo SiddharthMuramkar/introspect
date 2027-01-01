@@ -113,9 +113,10 @@ teaching_beats:
       A git worktree gives each agent its own files and its own branch in the same repository, so
       agents don't overwrite each other. It is a fresh checkout: a file that git ignores, such as
       .env, is missing unless .worktreeinclude lists it, and packages aren't installed. Claude Code
-      starts it from the default branch on the remote unless worktree.baseRef is "head". Folders keep
-      files apart, but they don't make the changes fit together: shared files still need one owner,
-      and each branch is tested again on top of the ones already merged.
+      starts it from the default branch on the remote unless worktree.baseRef is "head". It fetches
+      that branch by itself only if the last fetch is more than 24 hours old. Folders keep files
+      apart, but they don't make the changes fit together: shared files still need one owner, and
+      each branch is tested again on top of the ones already merged.
     exam_traps:
       - "Expecting a new worktree to hold your unpushed commits or your .env file"
       - "Believing that separate folders also prevent conflicts and broken calls after the merge"
@@ -130,7 +131,7 @@ teaching_beats:
     learner:
       title: "Give each agent its own folder"
       explain: |
-        Two agents in one folder can overwrite each other's changes. A **git worktree** is an extra folder for the same repository, with its own files and its own branch. One per agent gives you **isolated worktrees**. This command makes one and starts Claude there:
+        Two agents in one folder can overwrite each other's changes. A **git worktree** is an extra folder for the same repository, with its own files and branch. One per agent gives you **isolated worktrees**. This makes one and starts Claude there:
 
         ```bash
         claude --worktree loyalty
@@ -138,10 +139,10 @@ teaching_beats:
 
         The new folder isn't a copy of yours:
 
-        - It holds only files that git tracks. A file that git ignores, such as `.env`, is missing unless `.worktreeinclude` lists it. Packages aren't installed.
-        - It starts from the default branch on your Git server (the *remote*), usually `main`. With `worktree.baseRef: "head"` in your settings, it starts from your last commit.
+        - It holds only files that git tracks. Ignored files, such as `.env`, are missing unless `.worktreeinclude` lists them. Packages aren't installed.
+        - It starts from the default branch on your Git server (the *remote*), usually `main`. Claude Code fetches it at most once a day. With the setting `worktree.baseRef: "head"`, it starts from your last commit.
 
-        At the end, all branches must become one app again.
+        At the end, all branches must become one app.
       try_it: "Pick a guess and click Run. Then change the settings until all four go right."
       opener: "Follow one agent from its first minute to the merge. Which files does it have, and who else changes them?"
       starters:
