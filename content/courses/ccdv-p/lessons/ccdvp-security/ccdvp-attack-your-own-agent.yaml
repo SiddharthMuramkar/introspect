@@ -183,7 +183,7 @@ teaching_beats:
         - **Which key does it get?** `${NAME}` reads one from the environment. The server may see the others too.
         - **What comes back?** Treat it as a stranger's text.
 
-        `claude -p` (one run, no chat) connects the servers in `.mcp.json` without asking, unless you add `--bare`. A container (a closed-off place) hides your files, and you can cut its network.
+        `claude -p` (one run, no chat) connects the servers in `.mcp.json` without asking, unless you add `--bare`. A container hides your files, and you can cut its network.
       try_it: "Look at the finished example first. Then open `.mcp.json`, repair what you find and click Check my work."
       opener: "Go through the entry line by line. What could happen on a day when nobody at the practice changes anything?"
       starters:

@@ -182,9 +182,9 @@ teaching_beats:
     learner:
       title: "Keep other keys and tools out of reach"
       explain: |
-        Your agent does more than talk to Claude. It also prints, mails or searches, and many of those services accept nothing but a fixed key.
+        Your agent does more than talk to Claude. It also prints, mails or searches, and many of those services accept only a fixed key.
 
-        An agent that runs commands can read environment variables. The command `env` prints them all, and a planted text can ask for exactly that.
+        The last Lesson moved a key from a file to an environment variable. But an agent that runs commands can read those. The command `env` prints them all, and a planted text can ask for that.
 
         **Secrets management** answers three questions: where a key lives, who can read it and when it ends.
 

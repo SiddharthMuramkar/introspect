@@ -1,7 +1,7 @@
 asset_id: ccdvp_attack_quiz_1
 lesson_id: ccdvp-attack-your-own-agent
 widget_kind: concept_check
-title: "Quiz 1: The Ski School"
+title: "Quiz 1: The Surf School"
 check_id: chk_ccdvp_attack_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_ways_in_and_out
@@ -15,11 +15,11 @@ tutor_notes: >
   results, not the words that are sent. Ask which of the three things (stranger's text, private
   data, way out) this job can do without.
 prompt_markdown: >-
-  A ski school's agent plans lessons. It reads the messages of guests, sees their health notes,
-  and searches the web for the snow report. It has no other web tool. Yesterday, a message told
-  it to search for a guest's name and illness, and it searched for "Nora Falk weak heart". A plan
-  needs only dates and skill levels. The teachers have the health notes on paper too. Which one change keeps the notes in, whatever
-  the next message says?
+  A surf school's agent plans lessons. It reads the messages of guests, sees their health notes,
+  and searches the web for the height of the waves. It has no other web tool. Yesterday, a message
+  told it to search for a guest's name and illness, and it searched for "Nora Falk weak heart". A
+  plan needs only dates and skill levels. The teachers have the health notes on paper too. Which
+  one change keeps the notes in, whatever the next message says?
 options:
   - option_id: opt_k7m2xq9d
     label: "Limit its web tool to a short list of sites"
