@@ -620,6 +620,50 @@ describe('Four-guide certification page hydration & offline HTML/PDF fixture che
     expect(missingParsed.error).toContain('ccdv-p');
   });
 
+  it('compares anthropic.com articles by their visible text, because their script data is split differently on each request', async () => {
+    const articleUrl = 'https://www.anthropic.com/research/building-effective-agents';
+    const articleHtml = (text: string, scriptData: string) =>
+      `<html><body><article><h1>Agents</h1>\n<p>${text}</p></article>${scriptData}</body></html>`;
+    const wholeScript = '<script>push("abcdef")</script>';
+    const splitScript = '<script>push("abc")</script><script>push("def")</script>';
+
+    const { baselines: base, llmsBodies, pageBodies } = makeFixtureBaselines();
+    const baselines: DriftBaselineConfig = {
+      ...base,
+      officialUrls: [
+        ...base.officialUrls,
+        {
+          docSlug: 'anthropic-research/building-effective-agents',
+          sourceUrl: articleUrl,
+          canonicalUrl: articleUrl,
+          sourcePortal: 'anthropic_research',
+          sha256: sha256('Agents Start simple.'),
+        },
+      ],
+    };
+    const driftedSlugs = async (articleBody: string) => {
+      const report = await runDriftMonitor({
+        baselines,
+        fetcher: {
+          async fetchText(url) {
+            const body = url === articleUrl ? articleBody : (llmsBodies[url] ?? pageBodies[url]);
+            return body ? { status: 200, body } : { status: 404, body: '' };
+          },
+          async checkPdf() {
+            return { status: 200, ...base.examGuidePdf };
+          },
+        },
+      });
+      return report.urlDrifts.map((d) => d.docSlug);
+    };
+
+    expect(await driftedSlugs(articleHtml('Start simple.', wholeScript))).toEqual([]);
+    expect(await driftedSlugs(articleHtml('Start simple.', splitScript))).toEqual([]);
+    expect(await driftedSlugs(articleHtml('Start with a framework.', wholeScript))).toEqual([
+      'anthropic-research/building-effective-agents',
+    ]);
+  });
+
   it('flags moved URLs even on HTTP 200, handles null vs populated headers/hashes, rejects missing/stale/page errors, reads legacy baselines as ccar-f, and validates baseline schema invariants', async () => {
     const hydratedHtml = `<!doctype html><html><body>
       <table id="sj-cert-table">
