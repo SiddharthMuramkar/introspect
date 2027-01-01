@@ -1,0 +1,57 @@
+asset_id: ccarp_risks_quiz_2_twin
+lesson_id: ccarp-rank-the-risks
+widget_kind: concept_check
+title: "Twin 2: Star charts with a new owner"
+check_id: chk_ccarp_risks_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_check_third_parties
+twin_of_asset_id: ccarp_risks_quiz_2
+task_statement_ids:
+  - ccarp-assess-and-rank-risks
+  - ccarp-prompt-injection-surface-and-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/local-server-security"
+    scope_constraint: standard
+tutor_notes: >
+  In the quiz, the supplier ran the server. Here the observatory installs it, and the start command
+  takes the newest version each time. So a fixed version helps, and a check of the
+  descriptions doesn't: the three tools look the same as before.
+prompt_markdown: >-
+  An observatory's agent draws star charts with an MCP server. The server is an npm package on the
+  observatory's own computer. The start command is `npx star-charts@latest`, so each start loads the
+  newest version. In March, the team read the code of the package. In May, the package gets a new
+  owner. After the next start, the three tools have the same descriptions and work as before, but
+  the code also sends the visitor list away. What would have prevented this?
+options:
+  - option_id: opt_v8d3w6kn
+    label: "A list of the three checked tools as the only ones that Claude gets"
+  - option_id: opt_s5t9b2hz
+    label: "A fixed version number of the chart server in the team's settings"
+  - option_id: opt_x4j7q8mc
+    label: "A line in the system prompt that the visitor list is private"
+  - option_id: opt_e6f2r9yp
+    label: "A check before each run that the three descriptions are unchanged"
+server_only:
+  correct_option_ids:
+    - opt_s5t9b2hz
+  per_option_rationales:
+    opt_v8d3w6kn: >
+      The same three tools are there, and they still work. The harm is in the code behind them. This
+      list helps when somebody adds a new tool to a server.
+    opt_s5t9b2hz: >
+      The package runs on your own computer, so you choose the version. With the number from March in
+      the start command, the code of the new owner doesn't start. Packages that this one uses can still change, so check
+      those too.
+    opt_x4j7q8mc: >
+      Claude didn't send the list. The code of the package did, and code doesn't read the system
+      prompt.
+    opt_e6f2r9yp: >
+      The descriptions didn't change. Only the code behind them did.
+  explanation_summary: >
+    Ask who decides which code runs. For a package that you install, you do: keep the exact version
+    that you checked. For a remote server, its owner does.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "mcp/local-server-security#check-provenance-before-you-install"
+      scope_constraint: standard

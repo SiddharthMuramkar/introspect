@@ -1,0 +1,56 @@
+asset_id: ccarp_guard_quiz_3_twin
+lesson_id: ccarp-put-the-guard-in-the-way
+widget_kind: concept_check
+title: "Twin 3: Comments about wool"
+check_id: chk_ccarp_guard_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_screen_meaning
+twin_of_asset_id: ccarp_guard_quiz_3
+task_statement_ids:
+  - ccarp-guardrail-placement
+source_refs:
+  - { ref_type: section_key, ref_value: "anthropic-research/claude-code-auto-mode#results", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "anthropic-research/constitutional-classifiers#results-from-human-red-teaming", scope_constraint: standard }
+tutor_notes: >
+  The test shows the other mistake: no ad got through, and many honest comments were stopped. A
+  missed ad does little harm, so the looser screen, wrong for the locksmith, is right here. The
+  second half turns around too: he had no time to read, and the editor has some. Compare her 15
+  comments a day with the two piles.
+prompt_markdown: >-
+  On a website about wool, a small model screens readers' comments. It flags every doubt, about 90
+  a day, and code stops those. In a test, that stopped all 20 ads, but also 30 of 80 honest
+  comments. The editor wants to lose no honest comment. An ad does little harm: one click removes
+  it. With only clear cases, about 10 a day would be flagged, one of them honest. She can read 15
+  a day. Which setting should she use?
+options:
+  - option_id: opt_v8d3r6f9
+    label: "Flag every doubt, and let a person read what is flagged"
+  - option_id: opt_k4h7c2x5
+    label: "Flag only clear cases, and let the code stop what is flagged"
+  - option_id: opt_b9t5j8w3
+    label: "Flag only clear cases, and let a person read what is flagged"
+  - option_id: opt_m6q2n4z7
+    label: "Flag every doubt, and let the code stop what is flagged"
+server_only:
+  correct_option_ids:
+    - opt_b9t5j8w3
+  per_option_rationales:
+    opt_v8d3r6f9: >
+      This would save the honest comments if she could read them all. But 90 a day are far more
+      than 15, so most of them would wait in a pile.
+    opt_k4h7c2x5: >
+      Far fewer honest comments are stopped. But about one a day is still lost, and nobody
+      notices. She has the time to prevent that.
+    opt_b9t5j8w3: >
+      Ten a day fit into her time, and she saves the honest one among them. A few ads get through.
+      That costs little, because one click removes an ad.
+    opt_m6q2n4z7: >
+      The website works like this today. It stops all the ads, and 30 of 80 honest comments with
+      them. That is a high price for an ad that one click removes.
+  explanation_summary: >
+    How strict a screen should be depends on the price of each mistake. Here a stopped honest
+    comment costs more than a missed ad, so the looser screen fits. Even a clear case can be a
+    false positive, so let a person look if the pile is small enough. Where one miss does great
+    harm, it is the other way round.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "anthropic-research/claude-code-auto-mode#results", scope_constraint: standard }

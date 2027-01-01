@@ -1,0 +1,79 @@
+asset_id: ccarp_where_operator_check
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: concept_check
+title: "A contract that names one company"
+check_id: chk_ccarp_where_operator_check
+check_kind: single_choice
+covers_beat_id: beat_1_who_runs_each_surface
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-models-on-google-cloud-google-managed"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-microsoft-foundry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+tutor_notes: >
+  The contract asks who processes the data, not who sends the bill. Ask for each option which company
+  runs Claude there. Two options have AWS in them, so let the Learner say what AWS does in each of
+  them. If asked: on Claude Platform on AWS, AWS handles sign-in and the bill, and Claude runs on AWS
+  computers for workspaces made since September 18, 2026, but Anthropic operates it and is the data
+  processor. Foundry has two hosting options, and Anthropic operates both.
+prompt_markdown: >-
+  A hospital sends its letters to an insurer. Their contract says: **"When an AI model reads these
+  letters, AWS is the only company that may process them."** The insurer already has an account with
+  each company below. One name is new: **Claude Platform on AWS** is the full Claude API, but you sign
+  in and pay at AWS. Which surface meets the contract?
+options:
+  - option_id: opt_t6w2k9r4
+    label: "Claude Platform on AWS, paid through AWS Marketplace"
+  - option_id: opt_h3n8c5v7
+    label: "Microsoft Foundry, paid through the Azure Marketplace"
+  - option_id: opt_q9b4x2m6
+    label: "Google Cloud (Google managed), paid to Google"
+  - option_id: opt_d5z7j3p8
+    label: "Amazon Bedrock, paid with the normal bill from AWS"
+server_only:
+  correct_option_ids:
+    - opt_d5z7j3p8
+  per_option_rationales:
+    opt_t6w2k9r4: >
+      You sign in and pay through AWS, and the name says AWS. But Anthropic runs Claude here, so
+      Anthropic is the data processor. The AWS region that you choose doesn't decide where Claude
+      works, either. A setting in the request does: `inference_geo`, which the next Step explains.
+    opt_h3n8c5v7: >
+      You pay through Microsoft, but Anthropic runs Claude here, on Azure's computers or on its own. So
+      Anthropic is the data processor. The type of your deployment sets the place: US Data Zone
+      Standard, for example, keeps the work in the US.
+    opt_q9b4x2m6: >
+      Google runs this version, so Google is the data processor. In the other version, which Anthropic
+      manages, it's Anthropic. Here, the address that you call sets the place: global, a group of
+      regions or one region.
+    opt_d5z7j3p8: >
+      AWS runs Claude here, in its own cloud, so AWS is the data processor and no other company is
+      needed. To keep the work in one place, you call a *regional endpoint*, the address for one region,
+      or use an *inference profile*, which names a group of regions.
+  explanation_summary: >
+    The company that runs Claude processes the data. The bill and the name of the surface don't tell
+    you which company that is, so look it up for each surface before you sign.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-platform-on-aws"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-in-amazon-bedrock"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-in-microsoft-foundry"
+      scope_constraint: standard

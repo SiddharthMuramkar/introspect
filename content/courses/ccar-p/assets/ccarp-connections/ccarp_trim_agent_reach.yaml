@@ -1,0 +1,238 @@
+asset_id: ccarp_trim_agent_reach
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: config_inspector
+title: "Three helpers for a hat shop's website"
+subtitle: "The shop's app loads each file as one `AgentDefinition`. All three helpers can do more than their job."
+config_format: json
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Three definitions, three different reasons for too much reach. The reviewer has no `tools` list,
+  so it gets every tool that is available to subagents. The auditor lists `Bash`, which can change
+  files although `Edit` and `Write` aren't listed. The finder lists a tool that only reads, but it
+  opens private customer data that finding code doesn't need. The main agent names the changed
+  files, so the reviewer needs no git command. Ask about the job first, then about
+  the strongest thing that each tool can do. Don't name the tool to remove, or the missing line,
+  before the learner has clicked Check my work once. The finished example is another company's
+  helper: there `Bash` belongs on the list, because running tests is the job.
+tabs:
+  - id: reviewer_file
+    label: "reviewer.json"
+    file_kind: settings_json
+    path: "agents/reviewer.json"
+    language: json
+    summary: "Its job: read the changed PHP files that the main agent names, and report mistakes."
+    content: |
+      {
+        "description": "Reads changed PHP files and reports mistakes.",
+        "prompt": "Review the files you are given. Never edit a file.",
+        "model": "inherit"
+      }
+    reference_content: |
+      {
+        "description": "Reads changed PHP files and reports mistakes.",
+        "prompt": "Review the files you are given. Never edit a file.",
+        "model": "inherit",
+        "tools": [
+          "Read",
+          "Grep",
+          "Glob"
+        ]
+      }
+  - id: auditor_file
+    label: "auditor.json"
+    file_kind: settings_json
+    path: "agents/auditor.json"
+    language: json
+    summary: "Its job: look through the page templates and list the pages that have no title."
+    content: |
+      {
+        "description": "Lists the pages that have no title.",
+        "prompt": "Look through the templates. Only read. Change nothing.",
+        "model": "inherit",
+        "tools": [
+          "Read",
+          "Grep",
+          "Bash",
+          "Glob"
+        ]
+      }
+    reference_content: |
+      {
+        "description": "Lists the pages that have no title.",
+        "prompt": "Look through the templates. Only read. Change nothing.",
+        "model": "inherit",
+        "tools": [
+          "Read",
+          "Grep",
+          "Glob"
+        ]
+      }
+  - id: finder_file
+    label: "finder.json"
+    file_kind: settings_json
+    path: "agents/finder.json"
+    language: json
+    summary: "Its job: say in which file and line a feature lives. `mcp__customers__get_record` is the tool `get_record` of the MCP server `customers`."
+    content: |
+      {
+        "description": "Finds where a feature lives in the code.",
+        "prompt": "Search the code. Answer with file names and lines.",
+        "model": "inherit",
+        "tools": [
+          "Read",
+          "mcp__customers__get_record",
+          "Grep",
+          "Glob"
+        ]
+      }
+    reference_content: |
+      {
+        "description": "Finds where a feature lives in the code.",
+        "prompt": "Search the code. Answer with file names and lines.",
+        "model": "inherit",
+        "tools": [
+          "Read",
+          "Grep",
+          "Glob"
+        ]
+      }
+finished_example:
+  company_line: "A driving school's test runner, finished. Click a marked line to see what it does."
+  path: "agents/test-runner.json"
+  file_kind: settings_json
+  language: json
+  content: |
+    {
+      "description": "Runs the website's tests and reports what failed.",
+      "prompt": "Run the tests. Report each failed test and its message.",
+      "model": "inherit",
+      "tools": [
+        "Bash",
+        "Read"
+      ]
+    }
+  annotations:
+    - line: 2
+      note: "The main agent reads this line to decide when it starts this subagent."
+    - line: 3
+      note: "Instructions for the subagent. They say what it should do, and they can't stop a tool call."
+    - line: 4
+      note: "The subagent uses the same model as the agent that starts it."
+    - line: 6
+      note: "Tests start with a command, so this job can't be done without `Bash`."
+    - line: 7
+      note: "Opens the file of a failed test, so that the report can name the line."
+steps:
+  - beat_id: beat_1_what_it_can_reach
+    step_number: 1
+validation_rules:
+  - id: reviewer_has_a_list
+    type: value_present
+    file_id: reviewer_file
+    path: tools
+    all_items_match_pattern: '^(?:[A-Z]|mcp__)[^,]*$'
+    message: "`tools` has to be a list in square brackets, with exact names such as `Read`. If it is missing, the reviewer starts with every tool that a subagent can have: also `Edit`, `Write`, `Bash` and the tools of your MCP servers. `disallowedTools` only takes some of them away."
+  - id: reviewer_can_open_files
+    type: value_absent
+    file_id: reviewer_file
+    pattern: '"tools"\s*:\s*\[(?=\s*")(?![^\]]*"Read")'
+    message: "The reviewer has to open the changed files, so it needs `Read`."
+  - id: reviewer_has_nothing_extra
+    type: value_absent
+    file_id: reviewer_file
+    path: tools
+    pattern: '^(?!(?:Read|Grep|Glob)(?:,\s*(?:Read|Grep|Glob))*$)'
+    message: "The main agent names the changed files, so the reviewer can read them and report without this tool."
+  - id: auditor_has_a_list
+    type: value_present
+    file_id: auditor_file
+    path: tools
+    all_items_match_pattern: '^(?:[A-Z]|mcp__)[^,]*$'
+    message: "`tools` has to be a list in square brackets, with exact names such as `Read`. If it is missing, the auditor starts with every tool that a subagent can have. That is more than before, not less."
+  - id: auditor_can_open_files
+    type: value_absent
+    file_id: auditor_file
+    pattern: '"tools"\s*:\s*\[(?=\s*")(?![^\]]*"Read")'
+    message: "The auditor has to open the templates, so it needs `Read`."
+  - id: auditor_can_find_files
+    type: value_absent
+    file_id: auditor_file
+    pattern: '"tools"\s*:\s*\[(?=\s*")(?![^\]]*"(?:Grep|Glob)")'
+    message: "The auditor has to find the templates first, so it needs `Glob` or `Grep`."
+  - id: auditor_runs_no_commands
+    type: value_absent
+    file_id: auditor_file
+    path: tools
+    pattern: '^Bash(?:\(.*\))?$'
+    message: "`Bash` runs commands, and a command can change or delete a file. The prompt only asks the auditor not to do that. Its job doesn't need commands."
+  - id: auditor_has_nothing_extra
+    type: value_absent
+    file_id: auditor_file
+    path: tools
+    pattern: '^(?!(?:Read|Grep|Glob)(?:,\s*(?:Read|Grep|Glob))*$|Bash(?:\(.*\))?$)'
+    message: "The auditor can look through the templates without this tool."
+  - id: finder_has_a_list
+    type: value_present
+    file_id: finder_file
+    path: tools
+    all_items_match_pattern: '^(?:[A-Z]|mcp__)[^,]*$'
+    message: "`tools` has to be a list in square brackets, with exact names such as `Read`. If it is missing, the finder starts with every tool that a subagent can have, the customer tool included."
+  - id: finder_can_search
+    type: value_absent
+    file_id: finder_file
+    pattern: '"tools"\s*:\s*\[(?=\s*")(?![^\]]*"Grep")'
+    message: "The finder has to search inside the files, so it needs `Grep`."
+  - id: finder_opens_no_customer_data
+    type: value_absent
+    file_id: finder_file
+    path: tools
+    pattern: '^mcp__customers'
+    message: "This tool changes nothing, but it opens a customer's private data, and that data can end up in an answer. Finding code doesn't need it."
+  - id: finder_has_nothing_extra
+    type: value_absent
+    file_id: finder_file
+    path: tools
+    pattern: '^(?!(?:Read|Grep|Glob)(?:,\s*(?:Read|Grep|Glob))*$|mcp__customers)'
+    message: "The finder can search the code without this tool."
+reference_solution:
+  reviewer_file: |
+    {
+      "description": "Reads changed PHP files and reports mistakes.",
+      "prompt": "Review the files you are given. Never edit a file.",
+      "model": "inherit",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob"
+      ]
+    }
+  auditor_file: |
+    {
+      "description": "Lists the pages that have no title.",
+      "prompt": "Look through the templates. Only read. Change nothing.",
+      "model": "inherit",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob"
+      ]
+    }
+  finder_file: |
+    {
+      "description": "Finds where a feature lives in the code.",
+      "prompt": "Search the code. Answer with file names and lines.",
+      "model": "inherit",
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob"
+      ]
+    }

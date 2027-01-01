@@ -55,6 +55,11 @@ function renderPrefixedExamRules(contract: RegisteredExamContract): string[] {
     `- **Folder:** \`content/courses/${code}/\`. Put a **Lesson** in \`lessons/<topic_id>/<lesson_id>.yaml\` and its widgets in \`assets/<topic_id>/<asset_id>.yaml\`, then list both files in \`release-manifest.yaml\` under the comment for that **Topic**.`,
     `- **ID prefixes:** every **Exam Domain**, **Task Statement**, **Topic**, **Lesson**, form and question ID starts with \`${contract.idPrefix}\` and uses hyphens. Every widget \`asset_id\` starts with \`${contract.widgetPrefix}\` and uses underscores only. A \`beat_id\` has no prefix.`,
     `- **60-character save keys:** \`stage_<asset_id>\` and \`inline_<asset_id>\` must each be 60 characters or fewer, so an \`asset_id\` has at most 53 characters. Example: \`${widgetExample}\` gives \`stage_${widgetExample}\` and \`inline_${widgetExample}\`.`,
+    ...(contract.topicSources
+      ? [
+          `- **Official pages:** list every page that a **Topic** cites in its own block of \`src/lib/content/${code}-contract.ts\`. The same page may stand in several blocks.`,
+        ]
+      : []),
     '- **Plain labels:** each `learner_label` in the table above lives on this contract. Do not repeat it in `syllabus.yaml`.',
     '- **Study order:** `topic_study_order` in `syllabus.yaml` lists every `topic_id` once, in the order Learners study them. `topics` stays in guide order.',
     '- **Cross-domain Topics:** a **Topic** belongs to one **Exam Domain**, but its `task_statement_ids` may name **Task Statements** of other **Exam Domains**. Each one must be in `syllabus.yaml`. A question counts toward the **Exam Domain** of its own `primary_task_statement_id`.',
@@ -115,7 +120,9 @@ function renderContractSection(contract: RegisteredExamContract): string {
     `- **Off-limits policy:** \`syllabus.yaml\` \`out_of_scope_rules\` ${contract.offLimitsPolicy.requireNonEmptySyllabusOutOfScopeRules ? 'required (non-empty)' : 'optional (may be empty `[]`)'}, \`"Not on the exam"\` disclosure ${contract.offLimitsPolicy.showsNotOnExamSection ? 'shown' : 'hidden'}, \`${contract.offLimitsPolicy.contentScannerPatterns.length}\` content-scanner rules, \`${contract.offLimitsPolicy.excludedUrlSubtreeRules.length}\` exam-scoped URL-subtree rules, \`${contract.offLimitsPolicy.aboutExamExclusions.length}\` **About the exam** exclusion items.`
   );
   lines.push(
-    `- **Grounding & eval:** \`${contract.allowedDocSlugs.length}\` allowed documentation slugs, \`${contract.sampleFingerprintCount}\` sample-question fingerprints (values remain in the private repo), \`${contract.goldenRetrievalQueries.length}\` golden retrieval queries.`
+    contract.topicSources
+      ? `- **Grounding & eval:** the official guide and the pages of each **Topic** below, \`${contract.sampleFingerprintCount}\` sample-question fingerprints (values remain in the private repo), and the golden retrieval queries of each **Topic** that has pages.`
+      : `- **Grounding & eval:** \`${contract.allowedDocSlugs.length}\` allowed documentation slugs, \`${contract.sampleFingerprintCount}\` sample-question fingerprints (values remain in the private repo), \`${contract.goldenRetrievalQueries.length}\` golden retrieval queries.`
   );
   const splitByFormId = contract.mockShape.domainSplitByFormId;
   if (contract.mockShape.minMockItemsPerTaskStatement) {
@@ -222,8 +229,18 @@ function renderContractSection(contract: RegisteredExamContract): string {
     );
   }
 
-  // Allowed doc slugs
-  if (contract.allowedDocSlugs.length > 0) {
+  // Allowed doc slugs. By Topic there is no total and a blank line after each one, so that two
+  // Topic branches never change the same or neighboring lines.
+  if (contract.topicSources) {
+    lines.push('');
+    lines.push('**Allowed documentation slugs by Topic, besides the official guide:**');
+    for (const { topicId, docSlugs } of contract.topicSources) {
+      lines.push('');
+      lines.push(
+        `- \`${topicId}\`: ${docSlugs.length > 0 ? docSlugs.map((slug) => `\`${slug}\``).join(', ') : '*(none yet)*'}`
+      );
+    }
+  } else if (contract.allowedDocSlugs.length > 0) {
     lines.push('');
     lines.push(
       `**Allowed documentation slugs (${contract.allowedDocSlugs.length}):** ${contract.allowedDocSlugs

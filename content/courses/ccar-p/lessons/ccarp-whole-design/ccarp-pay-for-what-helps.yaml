@@ -1,0 +1,256 @@
+lesson_id: ccarp-pay-for-what-helps
+topic_id: ccarp-whole-design
+title: "Topic 7 · Lesson 4: Value Pillars, Ceilings and the Cost of a Finished Case"
+learner_title: "Choose the design that pays off"
+slug: ccarp-pay-for-what-helps
+display_order: 4
+is_lab: false
+learning_goal: >
+  Cross out every design that breaks a fixed limit, then take the one that moves the number the
+  business named, counted for each finished case.
+summary: >
+  Turn the company's wish into a number, use ceilings to rule designs out, and take the design that
+  moves the number. The most powerful design and the cheapest one can both be wrong.
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_pays_goal_check
+  - ccarp_pays_ceiling_walkthrough
+  - ccarp_pays_design_lab
+  - ccarp_pays_feature_check
+
+quiz_asset_ids:
+  - ccarp_pays_quiz_1
+  - ccarp_pays_quiz_2
+  - ccarp_pays_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_wish_to_number
+    title: "Value pillars and business numbers"
+    target_concept: >
+      A value pillar is a goal the business has named. It becomes checkable as one number, counted
+      for each case or each day, with a start that is measured before the build, a target and a
+      date. A test score, a promise without a number and a list of features are not business results.
+    exam_traps:
+      - "Taking a better test score for a business result"
+      - "Accepting a promise without a number, such as more efficient service"
+      - "Counting delivered features as the result of a project"
+      - "Forgetting to measure today's value before the build"
+    check_goal: >
+      Learner picks the one line of a plan that names a business result with a start and a target,
+      and sees why a test score with a start and a target is not one.
+    asset_ids:
+      - ccarp_pays_goal_check
+    pinned_source_refs:
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#02-discover-the-use-case"
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#the-should-this-be-an-agent-checklist"
+    learner:
+      title: "Turn a wish into a business number"
+      explain: |
+        "Our office should work more efficiently" is a wish. A year later, nobody can say if it came true.
+
+        Behind a wish there is often a goal that the business has named, such as less staff time or lower cost. This is a **value pillar**. To check it, turn it into one number with three parts:
+
+        - **What you count**, for example minutes, dollars or mistakes for each case.
+        - **The start**: where you are today. Measure this *baseline* before you build. Afterwards, it's hard to find out.
+        - **The target**: where you want to be, and by when.
+
+        Not every such number will do. So ask: if only this number changes, does the company get what it wanted?
+      try_it: "Read the four lines of the plan. Pick the one that tells the director if the office works more efficiently, and click **Check answer**."
+      opener: "Take the four lines one by one. If this line came true and nothing else changed, what would be different in the office?"
+      starters:
+        - "What if nobody measured the start?"
+        - "Can a project have two value pillars?"
+        - "Can I count happier customers?"
+
+  - beat_id: beat_2_ceiling_or_wish
+    title: "SLA ceilings, cost ceilings and solution cost"
+    target_concept: >
+      A ceiling removes a design, even one that is better in all other ways. If the agreement
+      promises it for each case, it is checked with the slowest one, retries included. An agreement
+      can also name a share, such as 95% of the answers. A wish is weighed, not used to remove a
+      design. What is left is compared by solution cost: Claude's bill with failed tries, plus staff
+      time and other costs of wrong results, divided by the finished cases.
+    exam_traps:
+      - "Checking a ceiling with the usual wait instead of the slowest one"
+      - "Treating an ideal number as a hard limit"
+      - "Comparing designs by Claude's bill alone, without the time staff spend on wrong results"
+    check_goal: >
+      Learner crosses out the agent whose slowest reply breaks 20 seconds, treats "ideally under
+      $500" as a wish, and works out 70 against 48 cents for each finished case.
+    asset_ids:
+      - ccarp_pays_ceiling_walkthrough
+    pinned_source_refs:
+      - "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+    learner:
+      title: "Tell a ceiling from a wish"
+      explain: |
+        A number in a case can be a limit or a wish. First find out which one it is.
+
+        A **ceiling** is a limit. It removes a design, even one that is better in all other ways. The **SLA ceiling** is the longest wait that the agreement allows. (An *SLA* is an agreement with a customer that promises numbers.)
+
+        A wish removes nothing. You weigh it against the other things you want.
+
+        Then compare the designs that are left by **solution cost**: what each finished case costs, staff time included.
+
+        ```text
+        solution cost = (Claude's bill, failed tries included
+                         + staff time and other costs
+                           of wrong results)
+                        ÷ finished cases
+        ```
+      try_it: "Make three decisions for a locksmith. After each one, look at which designs are still on the list."
+      opener: "You stand in front of a locked door at night. Which of the numbers in Decision 1 matters most to you?"
+      starters:
+        - "How do I see that a number is a ceiling?"
+        - "What if every design breaks the ceiling?"
+        - "How do I put a price on staff time?"
+
+  - beat_id: beat_3_design_moves_number
+    title: "The design that moves the named number"
+    target_concept: >
+      Cross out what breaks a ceiling, take the design that moves the named number most, and name
+      the trade-off. More calls and more agents can bring better results, but they cost time and
+      money, and a batch is half the price but has no promised finish time within its 24 hours. A
+      bigger budget doesn't make a slow design fit an SLA ceiling.
+    exam_traps:
+      - "Picking the most powerful design because the budget allows it"
+      - "Picking the design with the smallest Claude bill although staff must fix its mistakes"
+      - "Using a batch while a customer waits"
+    check_goal: >
+      Learner finds the sentence that decides for the fixed calls, sees that a bigger budget changes
+      nothing while a customer waits, then moves the best answer to the team of agents and to the
+      nightly batch.
+    asset_ids:
+      - ccarp_pays_design_lab
+    pinned_source_refs:
+      - "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/multi-agent-research-system#benefits-of-a-multi-agent-system"
+      - "platform/batch-processing#batch-limitations"
+      - "platform/batch-processing#pricing"
+    learner:
+      title: "Pick the design that moves the number"
+      explain: |
+        Now you have the goal, the ceilings and the costs. Choose in three steps:
+
+        1. Cross out each design that breaks a ceiling.
+        2. From the rest, take the one that moves the named number most.
+        3. Say what you give up for what you gain. That is the **trade-off**.
+
+        Designs can be far apart. In Anthropic's own data, an agent uses about 4 times as many tokens as a chat, and a team of agents about 15 times as many. A batch costs half, but it can take up to 24 hours.
+
+        Your boss will also ask about the other designs. So have one reason ready for each: the limit it breaks, or what it costs for nothing.
+      try_it: "Click the sentence that decides. Then follow the task in each round. The four answers hold the numbers you need, and they're made-up examples."
+      opener: "Go through the four answers. Which ones can this company use at all, and which sentence of the case tells you?"
+      starters:
+        - "Why does a team of agents cost so much?"
+        - "Why not use D without the batch?"
+        - "How do I explain a trade-off to my boss?"
+
+  - beat_id: beat_4_drop_goalless_feature
+    title: "Feature proposals in order of value"
+    target_concept: >
+      Rank feature proposals by what they bring to a goal the business has named, at the real
+      volume: cases a month times what one case saves, compared with the cost. A popular feature
+      that moves no named goal comes last, or waits until the business names a goal for it.
+    exam_traps:
+      - "Ranking by what one case saves and forgetting the volume"
+      - "Building the idea first that everybody in the meeting liked"
+      - "Counting how many people see a feature instead of what it changes for a named goal"
+    check_goal: >
+      Learner multiplies savings by volume for four ideas and builds the job sheet first, although
+      another idea saves more for each case and the voice is the favorite.
+    asset_ids:
+      - ccarp_pays_feature_check
+    pinned_source_refs:
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#02-discover-the-use-case"
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#the-should-this-be-an-agent-checklist"
+    learner:
+      title: "Drop the feature that serves no goal"
+      explain: |
+        A project starts with one goal and soon has ten ideas. Each idea costs money to build and to run, so you need an order.
+
+        Ask what each idea brings to a goal that the business has named. Use the real **volume**, which is how often the case comes up:
+
+        ```text
+        gain a month = cases a month × what one case saves
+        ```
+
+        Then compare this gain with the cost.
+
+        Some ideas move no named goal at all. They can still be clever, cheap and popular. Leave them out for now. Or ask the business: is there a goal that nobody has named yet? If there is, it needs a number, too.
+      try_it: "Work out the gain a month for each idea in the table. Pick the one to build first and click **Check answer**."
+      opener: "Before you calculate, guess: which idea wins? Then multiply two columns of the table. Does your guess hold?"
+      starters:
+        - "What if two ideas bring the same gain?"
+        - "How do I say no to a popular idea?"
+        - "How do I count what a new feature saves?"
+
+checked_facts:
+  - id: measure_the_business_before_the_build
+    wrong_belief: "A better test score shows that the project paid off, and the business numbers can wait until the system is live."
+    fact: "Before they build an agent, Anthropic's engineers ask for a measurable outcome that the business cares about, such as cost or cycle time, ask if the volume is high enough to pay for it, and record today's volume, cycle time and error rate as the baseline for its value."
+    sources:
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#02-discover-the-use-case"
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#the-should-this-be-an-agent-checklist"
+    official_url: "https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    steps:
+      - beat_1_wish_to_number
+      - beat_4_drop_goalless_feature
+  - id: failures_belong_in_the_cost
+    wrong_belief: "The design with the cheapest calls is the cheapest solution."
+    fact: "Anthropic compares models on cost per completed task, not per token, because a failed task still bills its tokens, then the retry, and then whatever the failure costs downstream."
+    sources:
+      - "platform/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+    official_url: "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence#compare-models-on-cost-per-task"
+    steps:
+      - beat_2_ceiling_or_wish
+      - beat_3_design_moves_number
+  - id: more_power_costs_time_and_money
+    wrong_belief: "If the budget allows a team of agents, it is the best design."
+    fact: "Agentic systems often trade waiting time and cost for better results: in Anthropic's data, agents use about 4 times and multi-agent systems about 15 times as many tokens as a chat, while a batch costs half but can take up to 24 hours."
+    sources:
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/multi-agent-research-system#benefits-of-a-multi-agent-system"
+      - "platform/batch-processing#batch-limitations"
+      - "platform/batch-processing#pricing"
+    official_url: "https://www.anthropic.com/research/multi-agent-research-system#benefits-of-a-multi-agent-system"
+    steps:
+      - beat_3_design_moves_number

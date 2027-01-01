@@ -1,0 +1,53 @@
+asset_id: ccarp_record_quiz_3_twin
+lesson_id: ccarp-write-a-decision-record
+widget_kind: concept_check
+title: "Twin 3: Two boats at most"
+check_id: chk_ccarp_record_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_how_sure_you_are
+twin_of_asset_id: ccarp_record_quiz_3
+task_statement_ids:
+  - ccarp-architecture-decision-records
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: section_key
+    ref_value: "claude-code/best-practices#enforce-the-rules-that-cant-have-exceptions"
+    scope_constraint: standard
+tutor_notes: >
+  One fact is different from the comedy club: nothing but the system prompt names the limit. So nobody
+  can write "can't" here. The record can say how often the rule failed in a test.
+prompt_markdown: >-
+  A rowing club's assistant books boats. Its system prompt says: "Book two boats at most for one
+  member." Nothing else in the app counts the boats. In 500 test chats, Claude booked a third boat for
+  a member 4 times. Which sentence belongs in the decision record?
+options:
+  - option_id: opt_h6k3z8t2
+    label: "In 4 of 500 test chats, a member got a third boat in spite of the rule."
+  - option_id: opt_c9f5w2m7
+    label: "No member can book a third boat, because the booking function refuses it."
+  - option_id: opt_p4v8j6x3
+    label: "Claude knows the rule from its system prompt, so it won't book a third boat."
+  - option_id: opt_y7d2r5b9
+    label: "A third boat is unlikely, because Claude keeps to the rule in most chats."
+server_only:
+  correct_option_ids:
+    - opt_h6k3z8t2
+  per_option_rationales:
+    opt_h6k3z8t2: >
+      It gives the number and the test behind it, and it promises nothing more. Claude reads the rule and
+      decides, so a measured number is all that you have.
+    opt_c9f5w2m7: >
+      That would be the right sentence for an app whose code counts the boats. Here, nothing in the code
+      does, and a third boat was booked 4 times.
+    opt_p4v8j6x3: >
+      It did book one, 4 times in the test. A rule in the system prompt doesn't force Claude.
+    opt_y7d2r5b9: >
+      True, but nobody can decide with it. Is it 1 chat in 1,000, or 1 in 5? The test gives you a number,
+      so write it down.
+  explanation_summary: >
+    Where only the prompt names a limit, write how often it held, and in which test. If 4 of 500 is too
+    many, move the limit into code. Then the record can say "can't", as it could for the comedy club.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/best-practices#enforce-the-rules-that-cant-have-exceptions"
+      scope_constraint: standard

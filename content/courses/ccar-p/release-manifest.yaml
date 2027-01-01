@@ -1,0 +1,502 @@
+# Architect – Professional (CCAR-P v1.1) release manifest.
+# Add each Topic's files between its own BEGIN and END comments, so that Topic branches merge cleanly.
+# Turn an empty list (`[]`) into a block list with its first entry.
+# The first Topic with a Shared Lesson removes the `# ` in front of `shared_lessons`.
+schema_version: 1
+version_label: ccar-p-v1.1-rc1
+pinecone_namespace: ccar-p-knowledge-v1-1
+syllabus: syllabus.yaml
+lessons:
+
+  # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
+  # Position 1: ccarp-who-does-each-part
+  - lessons/ccarp-who-does-what/ccarp-who-does-each-part.yaml
+  # Position 2: ccdvf-workflow-or-agent, in shared-lessons.yaml
+  # Position 3: ccarp-one-skill-many-teams
+  - lessons/ccarp-who-does-what/ccarp-one-skill-many-teams.yaml
+  # Position 4: ccarp-check-a-team-of-agents
+  - lessons/ccarp-who-does-what/ccarp-check-a-team-of-agents.yaml
+  # END Topic 1: ccarp-who-does-what
+
+  # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
+  # Positions 1 and 2 are Shared Lessons: see shared-lessons.yaml.
+  # Position 3: ccarp-put-the-guard-in-the-way
+  - lessons/ccarp-stop-misuse/ccarp-put-the-guard-in-the-way.yaml
+  # Position 4: ccarp-pause-where-it-counts
+  - lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
+  # END Topic 2: ccarp-stop-misuse
+
+  # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  # Position 2: ccarp-test-what-matters
+  - lessons/ccarp-test-before-launch/ccarp-test-what-matters.yaml
+  # Position 3: ccarp-check-the-judge
+  - lessons/ccarp-test-before-launch/ccarp-check-the-judge.yaml
+  # Position 4: ccarp-compare-two-versions
+  - lessons/ccarp-test-before-launch/ccarp-compare-two-versions.yaml
+  # END Topic 3: ccarp-test-before-launch
+
+  # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
+  # Position 3: ccarp-fix-what-fails
+  - lessons/ccarp-model-and-request/ccarp-fix-what-fails.yaml
+  # Position 5: ccarp-cut-what-costs-most
+  - lessons/ccarp-model-and-request/ccarp-cut-what-costs-most.yaml
+  # Position 6: ccarp-keep-a-long-run-sharp
+  - lessons/ccarp-model-and-request/ccarp-keep-a-long-run-sharp.yaml
+  # END Topic 4: ccarp-model-and-request
+
+  # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  # Position 1: ccarp-pick-the-connection
+  - lessons/ccarp-connections/ccarp-pick-the-connection.yaml
+  # Position 3: ccarp-trim-an-agents-tools
+  - lessons/ccarp-connections/ccarp-trim-an-agents-tools.yaml
+  # Position 4: ccarp-check-who-is-asking
+  - lessons/ccarp-connections/ccarp-check-who-is-asking.yaml
+  # END Topic 5: ccarp-connections
+
+  # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
+  # Position 2: ccarp-pick-a-way-to-search
+  - lessons/ccarp-search-and-uptime/ccarp-pick-a-way-to-search.yaml
+  # Position 4: ccarp-stop-retries-piling-up
+  - lessons/ccarp-search-and-uptime/ccarp-stop-retries-piling-up.yaml
+  # Position 5: ccarp-notice-a-hidden-failure
+  - lessons/ccarp-search-and-uptime/ccarp-notice-a-hidden-failure.yaml
+  # END Topic 6: ccarp-search-and-uptime
+
+  # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  # Position 2: ccarp-pick-where-claude-runs
+  - lessons/ccarp-whole-design/ccarp-pick-where-claude-runs.yaml
+  # Position 3: ccarp-find-what-breaks-first
+  - lessons/ccarp-whole-design/ccarp-find-what-breaks-first.yaml
+  # Position 4: ccarp-pay-for-what-helps
+  - lessons/ccarp-whole-design/ccarp-pay-for-what-helps.yaml
+  # END Topic 7: ccarp-whole-design
+
+  # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
+  # Position 1: ccarp-make-slow-answers-faster
+  - lessons/ccarp-fix-a-live-app/ccarp-make-slow-answers-faster.yaml
+  # Position 2: ccarp-find-the-real-cause
+  - lessons/ccarp-fix-a-live-app/ccarp-find-the-real-cause.yaml
+  # Position 3: ccarp-move-to-a-new-model
+  - lessons/ccarp-fix-a-live-app/ccarp-move-to-a-new-model.yaml
+  # END Topic 8: ccarp-fix-a-live-app
+
+  # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
+  # Position 1: ccarp-keep-each-data-rule
+  - lessons/ccarp-rules-and-risks/ccarp-keep-each-data-rule.yaml
+  # Position 2: ccarp-rank-the-risks
+  - lessons/ccarp-rules-and-risks/ccarp-rank-the-risks.yaml
+  # Position 3: ccarp-find-where-bias-begins
+  - lessons/ccarp-rules-and-risks/ccarp-find-where-bias-begins.yaml
+  # END Topic 9: ccarp-rules-and-risks
+
+  # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
+  # Position 3: ccarp-run-with-nobody-watching
+  - lessons/ccarp-claude-code-for-teams/ccarp-run-with-nobody-watching.yaml
+  # Position 4: ccarp-package-and-lock-claude-code
+  - lessons/ccarp-claude-code-for-teams/ccarp-package-and-lock-claude-code.yaml
+  # Position 5: ccarp-keep-code-owned
+  - lessons/ccarp-claude-code-for-teams/ccarp-keep-code-owned.yaml
+  # END Topic 10: ccarp-claude-code-for-teams
+
+  # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
+  # ccarp-promise-what-holds
+  - lessons/ccarp-explain-and-hand-over/ccarp-promise-what-holds.yaml
+  # ccarp-write-a-decision-record
+  - lessons/ccarp-explain-and-hand-over/ccarp-write-a-decision-record.yaml
+  # ccarp-hand-over-a-live-app
+  - lessons/ccarp-explain-and-hand-over/ccarp-hand-over-a-live-app.yaml
+  # END Topic 11: ccarp-explain-and-hand-over
+
+widget_assets:
+
+  # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
+  # ccarp-who-does-each-part
+  - assets/ccarp-who-does-what/ccarp_parts_complaint_walkthrough.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_grade_lab.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_who_answers.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_halls_lab.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_1.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_1_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_2.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_2_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_3.yaml
+  - assets/ccarp-who-does-what/ccarp_parts_quiz_3_twin.yaml
+  # ccarp-one-skill-many-teams
+  - assets/ccarp-who-does-what/ccarp_skill_where_it_lives.yaml
+  - assets/ccarp-who-does-what/ccarp_skill_hotel_lab.yaml
+  - assets/ccarp-who-does-what/ccarp_skill_care_walkthrough.yaml
+  - assets/ccarp-who-does-what/ccarp_skill_weak_line.yaml
+  - assets/ccarp-who-does-what/ccarp_skill_quiz_1.yaml
+  - assets/ccarp-who-does-what/ccarp_skill_quiz_1_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_skill_quiz_2.yaml
+  - assets/ccarp-who-does-what/ccarp_skill_quiz_2_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_skill_quiz_3.yaml
+  - assets/ccarp-who-does-what/ccarp_skill_quiz_3_twin.yaml
+  # ccarp-check-a-team-of-agents
+  - assets/ccarp-who-does-what/ccarp_team_plan_lab.yaml
+  - assets/ccarp-who-does-what/ccarp_team_limits_lab.yaml
+  - assets/ccarp-who-does-what/ccarp_team_record.yaml
+  - assets/ccarp-who-does-what/ccarp_team_silent_walkthrough.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_1.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_1_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_2.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_2_twin.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_3.yaml
+  - assets/ccarp-who-does-what/ccarp_team_quiz_3_twin.yaml
+  # END Topic 1: ccarp-who-does-what
+
+  # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
+  # ccarp-put-the-guard-in-the-way
+  - assets/ccarp-stop-misuse/ccarp_guard_trace_walk.yaml
+  - assets/ccarp-stop-misuse/ccarp_guard_paths_lab.yaml
+  - assets/ccarp-stop-misuse/ccarp_guard_returns_check.yaml
+  - assets/ccarp-stop-misuse/ccarp_guard_screen_lab.yaml
+  - assets/ccarp-stop-misuse/ccarp_guard_quiz_1.yaml
+  - assets/ccarp-stop-misuse/ccarp_guard_quiz_2.yaml
+  - assets/ccarp-stop-misuse/ccarp_guard_quiz_3.yaml
+  - assets/ccarp-stop-misuse/ccarp_guard_quiz_1_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_guard_quiz_2_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_guard_quiz_3_twin.yaml
+  # ccarp-pause-where-it-counts
+  - assets/ccarp-stop-misuse/ccarp_pause_tool_check.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_place_lab.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_lighter_walk.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_long_wait_lab.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_1.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_2.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_3.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_1_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_2_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_3_twin.yaml
+  # END Topic 2: ccarp-stop-misuse
+
+  # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  # ccarp-test-what-matters
+  - assets/ccarp-test-before-launch/ccarp_test_matters_scope_walk.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_pass_mark_lab.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_dimensions_walk.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_plan_check.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_1.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_2.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_3.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_1_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_2_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_test_matters_quiz_3_twin.yaml
+  # ccarp-check-the-judge
+  - assets/ccarp-test-before-launch/ccarp_check_judge_labels_walk.yaml
+  - assets/ccarp-test-before-launch/ccarp_check_judge_bias_lab.yaml
+  - assets/ccarp-test-before-launch/ccarp_check_judge_fault_check.yaml
+  - assets/ccarp-test-before-launch/ccarp_check_judge_drift_lab.yaml
+  - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_1.yaml
+  - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_2.yaml
+  - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_3.yaml
+  - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_1_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_2_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_check_judge_quiz_3_twin.yaml
+  # ccarp-compare-two-versions
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_second_change_check.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_baseline_walk.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_budget_lab.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_verdict_check.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_1.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_2.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_3.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_1_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_2_twin.yaml
+  - assets/ccarp-test-before-launch/ccarp_compare_versions_quiz_3_twin.yaml
+  # END Topic 3: ccarp-test-before-launch
+
+  # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
+  # ccarp-fix-what-fails
+  - assets/ccarp-model-and-request/ccarp_fix_prompt_walk.yaml
+  - assets/ccarp-model-and-request/ccarp_fix_settle_lab.yaml
+  - assets/ccarp-model-and-request/ccarp_fix_match_lab.yaml
+  - assets/ccarp-model-and-request/ccarp_fix_technique_check.yaml
+  - assets/ccarp-model-and-request/ccarp_fix_quiz_1.yaml
+  - assets/ccarp-model-and-request/ccarp_fix_quiz_2.yaml
+  - assets/ccarp-model-and-request/ccarp_fix_quiz_3.yaml
+  - assets/ccarp-model-and-request/ccarp_fix_quiz_1_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_fix_quiz_2_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_fix_quiz_3_twin.yaml
+  # ccarp-cut-what-costs-most
+  - assets/ccarp-model-and-request/ccarp_cut_parts_check.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_packaging_lab.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_order_lab.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_shops_lab.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_1.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_2.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_3.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_1_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_2_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_cut_quiz_3_twin.yaml
+  # ccarp-keep-a-long-run-sharp
+  - assets/ccarp-model-and-request/ccarp_run_effort_check.yaml
+  - assets/ccarp-model-and-request/ccarp_run_chat_walk.yaml
+  - assets/ccarp-model-and-request/ccarp_run_clearing_check.yaml
+  - assets/ccarp-model-and-request/ccarp_run_notes_check.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_1.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_2.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_3.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_1_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_2_twin.yaml
+  - assets/ccarp-model-and-request/ccarp_run_quiz_3_twin.yaml
+  # END Topic 4: ccarp-model-and-request
+
+  # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  # ccarp-pick-the-connection
+  - assets/ccarp-connections/ccarp_connection_result_or_job.yaml
+  - assets/ccarp-connections/ccarp_connection_way_in_lab.yaml
+  - assets/ccarp-connections/ccarp_connection_order_state.yaml
+  - assets/ccarp-connections/ccarp_connection_hard_limit.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_1.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_2.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_3.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_1_twin.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_2_twin.yaml
+  - assets/ccarp-connections/ccarp_connection_quiz_3_twin.yaml
+  # ccarp-trim-an-agents-tools
+  - assets/ccarp-connections/ccarp_trim_agent_reach.yaml
+  - assets/ccarp-connections/ccarp_trim_two_tests_lab.yaml
+  - assets/ccarp-connections/ccarp_trim_context_fill.yaml
+  - assets/ccarp-connections/ccarp_trim_key_behind_list.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_1.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_2.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_3.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_1_twin.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_2_twin.yaml
+  - assets/ccarp-connections/ccarp_trim_quiz_3_twin.yaml
+  # ccarp-check-who-is-asking
+  - assets/ccarp-connections/ccarp_asking_request_path.yaml
+  - assets/ccarp-connections/ccarp_asking_hide_key_lab.yaml
+  - assets/ccarp-connections/ccarp_asking_person_lab.yaml
+  - assets/ccarp-connections/ccarp_asking_own_token.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_1.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_2.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_3.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_1_twin.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_2_twin.yaml
+  - assets/ccarp-connections/ccarp_asking_quiz_3_twin.yaml
+  # END Topic 5: ccarp-connections
+
+  # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
+  # ccarp-pick-a-way-to-search
+  - assets/ccarp-search-and-uptime/ccarp_search_index_design.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_rank_or_load.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_repair_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_degrade.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_1.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_2.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_3.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_1_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_2_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_search_quiz_3_twin.yaml
+  # ccarp-stop-retries-piling-up
+  - assets/ccarp-search-and-uptime/ccarp_retries_which_limit.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_ease_limit_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_one_layer.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_side_effect_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_1.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_2.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_3.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_1_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_2_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_retries_quiz_3_twin.yaml
+  # ccarp-notice-a-hidden-failure
+  - assets/ccarp-search-and-uptime/ccarp_hidden_missing_link.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_stayed_green.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_signals_lab.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_match_watching.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_1.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_2.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_3.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_1_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_2_twin.yaml
+  - assets/ccarp-search-and-uptime/ccarp_hidden_quiz_3_twin.yaml
+  # END Topic 6: ccarp-search-and-uptime
+
+  # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  # ccarp-pick-where-claude-runs
+  - assets/ccarp-whole-design/ccarp_where_operator_check.yaml
+  - assets/ccarp-whole-design/ccarp_where_rule_lab.yaml
+  - assets/ccarp-whole-design/ccarp_where_features_lab.yaml
+  - assets/ccarp-whole-design/ccarp_where_tradeoffs_walkthrough.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_1.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_2.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_3.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_1_twin.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_2_twin.yaml
+  - assets/ccarp-whole-design/ccarp_where_quiz_3_twin.yaml
+  # ccarp-find-what-breaks-first
+  - assets/ccarp-whole-design/ccarp_breaks_promises_walkthrough.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_sale_lab.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_trust_walkthrough.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_swap_check.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_1.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_2.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_3.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_1_twin.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_2_twin.yaml
+  - assets/ccarp-whole-design/ccarp_breaks_quiz_3_twin.yaml
+  # ccarp-pay-for-what-helps
+  - assets/ccarp-whole-design/ccarp_pays_goal_check.yaml
+  - assets/ccarp-whole-design/ccarp_pays_ceiling_walkthrough.yaml
+  - assets/ccarp-whole-design/ccarp_pays_design_lab.yaml
+  - assets/ccarp-whole-design/ccarp_pays_feature_check.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_1.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_2.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_3.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_1_twin.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_2_twin.yaml
+  - assets/ccarp-whole-design/ccarp_pays_quiz_3_twin.yaml
+  # END Topic 7: ccarp-whole-design
+
+  # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
+  # ccarp-make-slow-answers-faster
+  - assets/ccarp-fix-a-live-app/ccarp_faster_s1_wait_parts.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_s2_limit_lab.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_s3_page_arrived.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_s4_fix_lab.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_1.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_2.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_3.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_1_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_2_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_faster_quiz_3_twin.yaml
+  # ccarp-find-the-real-cause
+  - assets/ccarp-fix-a-live-app/ccarp_cause_s1_first_wrong_step.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_cause_s2_match_the_fix.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_cause_s3_mismatch_lab.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_cause_s4_close_the_case.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_1.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_2.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_3.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_1_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_2_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_cause_quiz_3_twin.yaml
+  # ccarp-move-to-a-new-model
+  - assets/ccarp-fix-a-live-app/ccarp_move_s1_model_dates.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_s2_by_group.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_s3_repair_lab.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_s4_stay_or_move_lab.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_1.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_2.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_3.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_1_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_2_twin.yaml
+  - assets/ccarp-fix-a-live-app/ccarp_move_quiz_3_twin.yaml
+  # END Topic 8: ccarp-fix-a-live-app
+
+  # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
+  # Position 1: ccarp-keep-each-data-rule
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_one_person.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_clause_lab.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_copies_lab.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_smallest_set.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_1.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_2.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_3.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_1_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_2_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_data_rule_quiz_3_twin.yaml
+  # Position 2: ccarp-rank-the-risks
+  - assets/ccarp-rules-and-risks/ccarp_risks_unwritten.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_limit_lab.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_third_parties.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_order.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_1.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_2.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_3.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_1_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_2_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_risks_quiz_3_twin.yaml
+  # Position 3: ccarp-find-where-bias-begins
+  - assets/ccarp-rules-and-risks/ccarp_bias_shares.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_same_message.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_source_lab.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_measure_again.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_1.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_2.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_3.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_1_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_2_twin.yaml
+  - assets/ccarp-rules-and-risks/ccarp_bias_quiz_3_twin.yaml
+  # END Topic 9: ccarp-rules-and-risks
+
+  # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
+  # ccarp-run-with-nobody-watching
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_mode_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_mode_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_helper_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_guard_walk.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_1.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_2.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_3.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_1_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_2_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_unattended_quiz_3_twin.yaml
+  # ccarp-package-and-lock-claude-code
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_package_walk.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_plugin_bug_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_lock_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_update_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_1.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_2.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_3.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_1_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_2_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_team_rollout_quiz_3_twin.yaml
+  # ccarp-keep-code-owned
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_merge_walk.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_owner_check.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_review_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_time_lab.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_1.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_2.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_3.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_1_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_2_twin.yaml
+  - assets/ccarp-claude-code-for-teams/ccarp_code_owner_quiz_3_twin.yaml
+  # END Topic 10: ccarp-claude-code-for-teams
+
+  # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
+  # ccarp-promise-what-holds
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_impossible_line.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_make_fast_checkable.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_parts_you_dont_run.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_ask_or_change_design.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_1.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_2.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_3.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_1_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_2_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_promise_quiz_3_twin.yaml
+  # ccarp-write-a-decision-record
+  - assets/ccarp-explain-and-hand-over/ccarp_record_missing_constraint.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_record_four_sign_offs.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_record_how_sure_you_are.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_record_short_and_honest.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_record_quiz_1.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_record_quiz_2.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_record_quiz_3.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_record_quiz_1_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_record_quiz_2_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_record_quiz_3_twin.yaml
+  # ccarp-hand-over-a-live-app
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_assumption_and_trigger.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_dependency_and_owner.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_one_action_card.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_silent_dry_run.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_1.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_2.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_3.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_1_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_2_twin.yaml
+  - assets/ccarp-explain-and-hand-over/ccarp_handover_quiz_3_twin.yaml
+  # END Topic 11: ccarp-explain-and-hand-over
+
+topic_tests: []
+mock_exams: []
+exam_words: exam-words.yaml
+guide_differences: guide-differences.yaml
+shared_lessons: shared-lessons.yaml
+approvals: private:approvals/ccar-p/approvals.yaml

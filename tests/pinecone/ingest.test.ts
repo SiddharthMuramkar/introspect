@@ -62,6 +62,52 @@ function createMockFetcher(overrides?: Record<string, string>): CorpusFetcher {
 }
 
 describe('Pinecone Corpus Ingestion Pipeline & CLI (deterministic transport seams)', () => {
+  it('reads an approved outside page without an article from its own content element only (#275)', async () => {
+    const url =
+      'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html';
+    const entry = { ...CURATED_CORPUS_MANIFEST[1], kind: 'html_article' as const };
+    const fetchPage = (html: string, sourceUrl: string) =>
+      createHttpCorpusFetcher(async () => new Response(html)).fetchMarkdown({
+        ...entry,
+        sourceUrl,
+      });
+    const html = `
+      <div>Site menu</div>
+      <div class="a" id="main-col-body">
+        <h2 id="intent">Intent</h2>
+        <div><div>Nested text</div></div>
+        <script>const broken = "</div></div></div>";</script>
+        <p>Last line</p>
+      </div>
+      <div>Other pages</div>`;
+    expect(await fetchPage(html, url)).toBe('## Intent {#intent}\n\nNested text\n\nLast line');
+    // Without the element, or with two of them, the page has changed and nobody should trust it.
+    await expect(fetchPage('<article>Text</article>', url)).rejects.toThrow(/article body/);
+    await expect(fetchPage(html + html, url)).rejects.toThrow(/article body/);
+    // Every other page still needs its one article.
+    await expect(fetchPage(html, 'https://www.anthropic.com/research/bloom')).rejects.toThrow(
+      /article body/
+    );
+  });
+
+  it('reads the Bloom post of the alignment blog, which keeps its text in <d-article> (#256, #275)', async () => {
+    const entry = {
+      ...CURATED_CORPUS_MANIFEST[1],
+      kind: 'html_article' as const,
+      sourceUrl: 'https://alignment.anthropic.com/2025/bloom-auto-evals/',
+    };
+    const fetchPage = (html: string) =>
+      createHttpCorpusFetcher(async () => new Response(html)).fetchMarkdown(entry);
+    const html = `
+      <d-title><h1>Post title</h1></d-title>
+      <d-article><h2 id="h.a1">Judge trust</h2><p>Body text</p></d-article>
+      <d-appendix><h3>Citation</h3></d-appendix>
+      <footer>Site footer</footer>`;
+    expect(await fetchPage(html)).toBe('## Judge trust\n\nBody text');
+    await expect(fetchPage(html + html)).rejects.toThrow(/article body/);
+    await expect(fetchPage('<article>Text</article>')).rejects.toThrow(/article body/);
+  });
+
   it('indexes only the official research article body and preserves published heading anchors', async () => {
     const entry = CURATED_CORPUS_MANIFEST.find(
       (doc) => doc.docSlug === 'anthropic-articles/effective-context-engineering'
@@ -101,6 +147,17 @@ describe('Pinecone Corpus Ingestion Pipeline & CLI (deterministic transport seam
     expect(chunks.map((chunk) => chunk.chunk_text).join('\n')).not.toMatch(
       /Global navigation marker|Script payload marker|Global footer marker/
     );
+  });
+
+  it('reads the anchor and the text of a Claude Cookbook heading from the div inside it (#268)', async () => {
+    const fetcher = createHttpCorpusFetcher(async () => new Response(`
+      <article>
+        <h2 class="text-xl"><div class="group" id="measuring-latency"><div><button type="button" aria-label="Copy link"><span aria-hidden="true"></span></button></div><div>Measuring latency</div></div></h2>
+        <p>Time each request.</p>
+      </article>`));
+    expect(
+      await fetcher.fetchMarkdown({ ...CURATED_CORPUS_MANIFEST[1], kind: 'html_article' })
+    ).toBe('## Measuring latency {#measuring-latency}\n\nTime each request.');
   });
 
   it('ensures selective 10-field namespace metadata schema, resets when requested, batches upserts, and returns a complete report', async () => {

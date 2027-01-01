@@ -1,0 +1,68 @@
+asset_id: ccarp_pays_quiz_2_twin
+lesson_id: ccarp-pay-for-what-helps
+widget_kind: concept_check
+title: "Twin 2: The right bottle from the cellar"
+check_id: chk_ccarp_pays_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_ceiling_or_wish
+twin_of_asset_id: ccarp_pays_quiz_2
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: 10 seconds is only a wish here, and the work goes on while Claude looks.
+  The $2,000 is still a ceiling, so the agent with the large model stays out.
+prompt_markdown: >-
+  A wine shop ships old bottles. Claude reads each order and tells staff which bottle to take. They pack
+  another box in the meantime. A wrong bottle comes back and costs $60, so the shop has one goal: as few
+  wrong bottles as possible. The owner writes: "An answer within 10 seconds would be nice. But $2,000 a
+  month for Claude is all we have." Each design uses a large model or a small, cheaper one. Which design do
+  you take?
+code_language: markdown
+code_snippet: |
+  | Design                   | Usual wait | Slowest | Right | Cost a month |
+  | ------------------------ | ---------- | ------- | ----- | ------------ |
+  | One call, large model    | 3 s        | 5 s     | 82%   | $500         |
+  | Five calls, small model  | 6 s        | 9 s     | 90%   | $300         |
+  | One agent, large model   | 14 s       | 35 s    | 98%   | $2,900       |
+  | Five agents, small model | 18 s       | 50 s    | 97%   | $1,700       |
+options:
+  - option_id: opt_m7c6q9fj
+    label: "One agent, large model"
+  - option_id: opt_y8g2n6rz
+    label: "Five calls, small model"
+  - option_id: opt_d5t9x3wk
+    label: "Five agents, small model"
+  - option_id: opt_b3p7h4vc
+    label: "One call, large model"
+server_only:
+  correct_option_ids:
+    - opt_d5t9x3wk
+  per_option_rationales:
+    opt_m7c6q9fj: >
+      It has the fewest wrong bottles, but it costs $2,900. The owner has $2,000, and that is a ceiling.
+    opt_y8g2n6rz: >
+      It's the cheapest design, and it fits into 10 seconds even in the slowest case. But those 10 seconds
+      are only a wish, and staff have other work in the meantime. For that wish, you would take more than
+      three times as many wrong bottles.
+    opt_d5t9x3wk: >
+      It keeps the only ceiling, $2,000, and has the fewest wrong bottles of the designs that are left. It's
+      also the slowest of the four. That's what the shop gives up.
+    opt_b3p7h4vc: >
+      It's the fastest design, and it sends out the most wrong bottles. The shop wants the opposite.
+  explanation_summary: >
+    "Would be nice" is a wish, and "all we have" is a ceiling. The ceiling removes the agent with the large
+    model. From the other three, the goal picks the five agents, and the shop gives up its wish for that.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard

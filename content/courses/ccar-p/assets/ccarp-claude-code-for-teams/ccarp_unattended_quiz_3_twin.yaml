@@ -1,0 +1,68 @@
+asset_id: ccarp_unattended_quiz_3_twin
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: concept_check
+title: "Twin 3: A new machine for the jigsaw shop"
+check_id: chk_ccarp_unattended_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_guards_that_load
+twin_of_asset_id: ccarp_unattended_quiz_3
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts changed since the quiz question: the command has no --bare, so hooks run, and the guard
+  has to look each order up, so a rule can't take its place. Ask what has to happen on a new machine
+  before this hook can stop anything.
+prompt_markdown: >-
+  A jigsaw shop runs `claude -p "Delete the files of finished orders"` each night. The job starts on a
+  new machine each time, with a fresh copy of the repository. The shop's managed settings turn on a
+  plugin. Its hook looks each order up, and stops the deletion if the order is still open. On most
+  nights, this works. But twice, Claude's first command deleted an open order, and the hook's log has
+  no line for it. What should the shop do?
+options:
+  - option_id: opt_c5r9t2w8
+    label: "Take `--bare` out of the command, so that the run loads its hooks"
+  - option_id: opt_m8b3k6x4
+    label: "Turn the guard into a deny rule, so that it is there from the first call"
+  - option_id: opt_h2v7f4q9
+    label: "Add `--setting-sources user`, so that no setup from the repository gets in"
+  - option_id: opt_p6n4d9j3
+    label: "Let each run wait for its plugins, so that its first call comes a bit later"
+server_only:
+  correct_option_ids:
+    - opt_p6n4d9j3
+  per_option_rationales:
+    opt_c5r9t2w8: >
+      This command has no `--bare`, so the run does load hooks. On most nights, the hook works.
+    opt_m8b3k6x4: >
+      The rule would be there in time. But a rule can't look an order up. It would also refuse the
+      deletions that the job is for.
+    opt_h2v7f4q9: >
+      This helps with a stranger's repository. But the hook comes from the shop's own plugin, and the
+      plugin would still arrive late.
+    opt_p6n4d9j3: >
+      With `-p`, a plugin is installed in the background, and Claude doesn't wait for it. Set
+      `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1`, and the hook is there before the first call.
+  explanation_summary: >
+    Files in the repository are there at once. A plugin has to be installed first, and on a new machine
+    that takes a moment. Let the run wait for it, or put the plugin into the image with a seed
+    directory.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/plugins-org#when-each-surface-applies-the-plugin-keys"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/plugins-org#seed-containers-and-ci"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/permissions#what-runs-before-you-trust-a-folder"
+      scope_constraint: standard

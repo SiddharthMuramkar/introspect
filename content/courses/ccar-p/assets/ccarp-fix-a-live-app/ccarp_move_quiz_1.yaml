@@ -1,0 +1,64 @@
+asset_id: ccarp_move_quiz_1
+lesson_id: ccarp-move-to-a-new-model
+widget_kind: concept_check
+title: "Quiz 1: The Museum's Audio Guide"
+check_id: chk_ccarp_move_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_read_model_dates
+task_statement_ids:
+  - ccarp-model-version-migration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >
+  Two questions decide: whose page counts, and is the day fixed? On Google Cloud managed by
+  Google, Google's page counts, so 1 March doesn't matter here. 1 September is the earliest
+  possible last day, so only a move before it is safe. The show rules out each month before July.
+  The twin moves the app to a platform that follows Anthropic's page.
+prompt_markdown: >-
+  Today is 10 January. A museum's audio guide runs on Google Cloud managed by Google. It names the
+  full ID of its model, Oak 4. Anthropic's page lists Oak 4 as deprecated, with 1 March as the last
+  day. Google's page lists it as active, not sooner than 1 September. The museum doesn't want to
+  change the guide before its big show ends on 30 June, and the guide must never stop. Which plan
+  keeps both wishes for sure?
+options:
+  - option_id: opt_c7m2x5rk
+    label: "Test the new model in June, and move the app in July"
+  - option_id: opt_t4w9h3bq
+    label: "Test the new model in January, and move the app in February"
+  - option_id: opt_z8f6k2vn
+    label: "Test the new model in September, and move the app in October"
+  - option_id: opt_g3p5y7dj
+    label: "Test the new model in March, and move the app in April"
+server_only:
+  correct_option_ids:
+    - opt_c7m2x5rk
+  per_option_rationales:
+    opt_c7m2x5rk: >
+      Google's page counts here, and it gives 1 September as the earliest possible last day. July is
+      after the show and before that day. So nothing changes too early, and nothing stops.
+    opt_t4w9h3bq: >
+      That's right where Anthropic's dates apply, for example on the Claude API. There, Oak 4 stops
+      on 1 March. Here it runs on, so the guide would change before the show ends, for no reason.
+    opt_z8f6k2vn: >
+      1 September is only the earliest possible day. The model can run longer, but nobody promises
+      it. In October, the guide could already be silent.
+    opt_g3p5y7dj: >
+      Oak 4 still works here in April, so the guide doesn't stop. But the show runs until 30 June,
+      and the museum wants no change before that.
+  explanation_summary: >
+    First find the page that counts for the place where the app runs. Then look at the day: 'not
+    sooner than' gives the earliest possible day, so only a move before it is safe. The app names a
+    full model ID, so it stays on Oak 4 until the museum moves it. Check Google's page again from time
+    to time, because the real last day isn't announced yet.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

@@ -1,0 +1,75 @@
+asset_id: ccarp_skill_quiz_3_twin
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: concept_check
+title: "Twin 3: Four rules at a library"
+check_id: chk_ccarp_skill_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_rule_without_code
+twin_of_asset_id: ccarp_skill_quiz_3
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/features-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/skills-explained"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  Compare this with the train company. There, the Learner looked for a limit without code. Here, one
+  rule sounds as if code could count it, and it needs judgment. Ask for each rule what code would have
+  to compare. Don't name the answer first.
+prompt_markdown: >-
+  A library has a chat for late fees. Its Skill has the four rules below. The tool `cancel_fee`
+  refuses each sum above 10 euros. For a lost book, it waits until the manager clicks yes. The return
+  box saves the hours when it was full. Readers tell their reasons in their own words. In May, one
+  writes that no bus came, and in June that she couldn't get into town. Which rule has to stay with
+  Claude, with examples in the Skill?
+options:
+  - option_id: opt_r3k9d6vy
+    label: "No canceled fee for a sum above 10 euros"
+  - option_id: opt_z7g4p8fn
+    label: "No second canceled fee for the same reason"
+  - option_id: opt_b5w2x9qt
+    label: "No canceled fee for a lost book without a yes"
+  - option_id: opt_j8c6m3hs
+    label: "No fee for a reader who found the return box full"
+server_only:
+  correct_option_ids:
+    - opt_z7g4p8fn
+  per_option_rationales:
+    opt_r3k9d6vy: >
+      This is a limit, and the code of the tool holds it already. An example in the text would add
+      nothing to that.
+    opt_z7g4p8fn: >
+      Code can count canceled fees. But are "no bus came" and "I couldn't get into town" the same
+      reason? That takes judgment, and it is Claude's part. Examples in the Skill show where the line
+      is: two stories that are the same, and two that aren't.
+    opt_b5w2x9qt: >
+      The manager decides here, and the tool waits for the click. So this rule doesn't depend on
+      Claude.
+    opt_j8c6m3hs: >
+      This sounds like a story that somebody has to believe. But the box saves the hours when it was
+      full, so code can compare them with the reader's day. Then the rule holds each time.
+  explanation_summary: >
+    Not each rule belongs in code. A limit that must hold goes into the tool. Judgment stays with
+    Claude, and you guide it with the text of the Skill.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/features-overview"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/skills-explained"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-best-practices"
+      scope_constraint: standard

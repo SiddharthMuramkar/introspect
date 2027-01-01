@@ -1,0 +1,67 @@
+asset_id: ccarp_data_rule_smallest_set
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: concept_check
+title: "Letters to a museum"
+check_id: chk_ccarp_data_rule_smallest_set
+check_kind: single_choice
+covers_beat_id: beat_4_smallest_full_set
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+tutor_notes: >
+  Go through the three parts for each set: where, how long, who opened it. Then ask what an auditor
+  could read. If a set covers all three parts, ask which of its controls the contract doesn't need.
+  The 30 days fit standard retention, as long as the letters go in normal requests: an uploaded file
+  stays until it is deleted or expires. Flagged messages can stay longer under any arrangement.
+  Don't say which part a set leaves open, or how many sets cover all three, before the learner has
+  answered.
+prompt_markdown: >-
+  A museum lets Claude Sonnet 5.6 sort the letters of its donors, one normal request for each
+  letter. The contract has three parts. Claude runs only in the US. Anthropic keeps a letter for 30
+  days at most. And the museum can show who opened each letter. Which set is the smallest one that
+  covers all three parts, with evidence?
+options:
+  - option_id: opt_d4m8w2k6
+    label: "A US-only line in the prompt, standard retention, and an access log in the museum's app"
+  - option_id: opt_r7c3x9t5
+    label: "`inference_geo: \"us\"` on each request, zero data retention, names swapped for placeholders, and a weekly test of the swap"
+  - option_id: opt_h2v6n8q4
+    label: "`inference_geo: \"us\"` on each request, standard retention, and an access log in the museum's app"
+  - option_id: opt_y5b9g3z7
+    label: "`inference_geo: \"us\"` on each request, zero data retention, names swapped for placeholders, and an access log in the museum's app"
+server_only:
+  correct_option_ids:
+    - opt_h2v6n8q4
+  per_option_rationales:
+    opt_d4m8w2k6: >
+      **Where** stays open. Claude can't choose the place where it runs, so the line changes
+      nothing. And an auditor can't check a wish. The other two parts are fine.
+    opt_r7c3x9t5: >
+      **Who opened it** stays open: nobody writes down who opened a letter. The rest does more than
+      it has to. Zero data retention goes further than the 30 days in the contract, and no part
+      asks about names.
+    opt_h2v6n8q4: >
+      Three parts, three controls, three proofs. **Where:** each reply reports the place in
+      `usage.inference_geo`. **How long:** Anthropic's published policy says that it deletes API text
+      within 30 days. A message can stay longer if it is flagged as misuse or if the law requires it,
+      whichever set you choose. **Who:** the log has a line for each letter that was opened.
+    opt_y5b9g3z7: >
+      All three parts are covered, but a smaller set does that too. Zero data retention goes further
+      than the 30 days in the contract, and it costs the museum batches and uploaded files. And
+      no part asks for the swap.
+  explanation_summary: >
+    Go through a rule part by part. Each part needs one control that answers its question, and
+    evidence that an outsider can read. What doesn't close an open part only adds cost.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/data-residency#response"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      scope_constraint: standard

@@ -1,0 +1,63 @@
+asset_id: ccarp_record_quiz_2
+lesson_id: ccarp-write-a-decision-record
+widget_kind: concept_check
+title: "Quiz 2: Nine wrong amounts"
+check_id: chk_ccarp_record_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_four_sign_offs
+task_statement_ids:
+  - ccarp-architecture-decision-records
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "anthropic-research/claude-code-auto-mode#results"
+    scope_constraint: standard
+tutor_notes: >
+  All four sentences are true. Ask what the person still catches, what goes out unread, and what
+  exactly the head of claims has agreed to.
+prompt_markdown: >-
+  A moving company lets Claude read photos of broken furniture and propose a repayment. In a test
+  with 300 photos, 9 amounts were too high: 4 for glass and 5 for wood. Glass is expensive, so a
+  person now approves each amount for glass. The record already names the price of this check: an hour
+  a day. Amounts for wood go out unread. The head of claims agrees to that for now.
+  The record ends with "The head of claims accepts this risk until the test in June." Which sentence
+  belongs right before it?
+options:
+  - option_id: opt_k2v6r9t4
+    label: "9 of the 300 photos showed glass or wood and got an amount that was too high."
+  - option_id: opt_f4w7b2h9
+    label: "4 of the 300 photos showed glass and got an amount that was too high."
+  - option_id: opt_q6d9n3s5
+    label: "291 of the 300 photos showed glass or wood and got the right amount."
+  - option_id: opt_x8c3m5j7
+    label: "5 of the 300 photos showed wood and got an amount that was too high."
+server_only:
+  correct_option_ids:
+    - opt_x8c3m5j7
+  per_option_rationales:
+    opt_k2v6r9t4: >
+      That's the risk without the check. A person now reads the amounts for glass, and the head of claims
+      agreed only to unread amounts for wood. With this sentence, the record would say that all 9 were
+      accepted.
+    opt_f4w7b2h9: >
+      These are the amounts that a person now reads before they go out. The head of claims didn't agree
+      to anything about them.
+    opt_q6d9n3s5: >
+      That's the good news, and it names no risk. A reader wouldn't know what the head of claims
+      accepts.
+    opt_x8c3m5j7: >
+      Nobody reads the amounts for wood, so this is the risk that is left. Now the record says how often
+      Claude was wrong there, who accepts that and until when.
+  explanation_summary: >
+    A control makes a risk smaller. The record says what is left: what the control misses, how often,
+    who accepts it and when somebody looks again.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/claude-code-auto-mode#results"
+      scope_constraint: standard

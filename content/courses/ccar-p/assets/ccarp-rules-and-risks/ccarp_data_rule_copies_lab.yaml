@@ -1,0 +1,131 @@
+asset_id: ccarp_data_rule_copies_lab
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: what_if_lab
+title: "Copies of a film script"
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  The lab opens with zero data retention, a Message Batch and a log with IDs. It fails, because a
+  batch needs storage (up to 29 days) and isn't covered by the agreement. Deleting it sooner still
+  leaves a copy after the reply. An uploaded file isn't covered
+  either: it stays until it is deleted or expires. The agreement here is the older one that the docs
+  call Legacy ZDR. Under the newer Enterprise Frontier Safeguards, the API refuses new batches. The
+  studio uses Claude Sonnet 5.6, which isn't a Covered Model. Claude Opus 5.6 is one. Let the learner
+  find the way of sending that leaves no copy. Don't name it first.
+lab:
+  form: guess_and_run
+  goal: "Keep no text of a script after the reply, and have proof of it."
+  controls:
+    - type: options
+      id: agreement
+      label: "Agreement with Anthropic"
+      one_row: true
+      start: zero_retention
+      options:
+        - { id: standard, label: "Standard retention" }
+        - { id: zero_retention, label: "Zero data retention" }
+    - type: options
+      id: route
+      label: "How a script gets to Claude"
+      one_row: true
+      start: batch
+      options:
+        - { id: batch, label: "In a Message Batch at night" }
+        - { id: uploaded, label: "As an uploaded file" }
+        - { id: inline, label: "As text in each request" }
+    - type: options
+      id: app_log
+      label: "What your app logs"
+      one_row: true
+      start: ids_only
+      options:
+        - { id: full_text, label: "Each script and its summary" }
+        - { id: ids_only, label: "Only IDs and times" }
+  guess:
+    label: "Where will you find a copy after the reply?"
+    options:
+      - { id: nowhere, label: "Nowhere" }
+      - { id: at_provider, label: "At Anthropic" }
+      - { id: in_own_app, label: "In your own app" }
+  rows:
+    - id: provider_copy
+      title: "At Anthropic"
+      outcomes:
+        - when: { agreement: zero_retention, route: inline }
+          right: true
+          text: "No copy of the script or the summary."
+        - when: { agreement: zero_retention, route: batch }
+          right: false
+          text: "A copy for up to 29 days, unless you delete it sooner. The agreement doesn't cover batches."
+        - when: { agreement: zero_retention, route: uploaded }
+          right: false
+          text: "A copy until you delete the file or it expires. The agreement doesn't cover uploaded files."
+        - when: { agreement: standard, route: inline }
+          right: false
+          text: "Anthropic may keep a copy for up to 30 days."
+        - when: { agreement: standard, route: batch }
+          right: false
+          text: "A copy for up to 29 days, unless you delete it sooner."
+        - when: { agreement: standard, route: uploaded }
+          right: false
+          text: "A copy until you delete the file or it expires."
+    - id: own_copy
+      title: "In your own app"
+      outcomes:
+        - when: { app_log: ids_only }
+          right: true
+          text: "No copy. The log says which script was sent and when, not what is in it."
+        - when: { app_log: full_text }
+          right: false
+          text: "A full copy of each script, in your own log."
+    - id: auditor_proof
+      title: "What you can show an auditor"
+      outcomes:
+        - when: { agreement: standard }
+          right: false
+          text: "No paper that says \"nothing is stored\"."
+        - when: { agreement: zero_retention, route: [batch, uploaded] }
+          right: false
+          text: "An agreement that leaves out this way of sending."
+        - when: { agreement: zero_retention, route: inline, app_log: full_text }
+          right: false
+          text: "A good agreement, and a log that breaks the contract."
+        - when: { agreement: zero_retention, route: inline, app_log: ids_only }
+          right: true
+          text: "An agreement that covers each request, and a log with no script in it."
+  results:
+    - when: { agreement: zero_retention, route: inline, app_log: ids_only }
+      line: "No copy is left."
+      why: "A normal request is covered by the agreement, and your log holds only IDs. A batch is half the price, but it can't work without storage."
+      note: "Check the model as well: Claude Opus 5.6 needs 30-day retention, unless your organization qualifies. With neither, the API refuses the request."
+    - when: { agreement: zero_retention, route: inline, app_log: full_text }
+      line: "One copy is left: in your own app."
+      why: "The agreement binds Anthropic. It says nothing about what you save yourself."
+    - when: { agreement: zero_retention, route: batch, app_log: ids_only }
+      line: "One copy is left: at Anthropic."
+      why: "Anthropic has to store a batch to work on it later. So a batch falls outside the agreement, and no error message tells you."
+    - when: { agreement: zero_retention, route: uploaded, app_log: ids_only }
+      line: "One copy is left: at Anthropic."
+      why: "You upload a file to use it more than once, so it has to be stored. It falls outside the agreement, and no error message tells you."
+    - when: { agreement: zero_retention, route: [batch, uploaded], app_log: full_text }
+      line: "Two copies are left: at Anthropic and in your own app."
+      why: "This way of sending needs storage, so the agreement doesn't cover it. And your log holds the full text."
+    - when: { agreement: standard, route: inline, app_log: ids_only }
+      line: "A copy may be left: at Anthropic."
+      why: "Your own app is clean. But standard retention allows 30 days, and this contract allows none."
+    - when: { agreement: standard, route: [batch, uploaded], app_log: ids_only }
+      line: "One copy is left: at Anthropic."
+      why: "Your own app is clean. But this way of sending needs storage, and there is no agreement about zero either."
+    - when: { agreement: standard, route: inline, app_log: full_text }
+      line: "Copies may be left in two places."
+      why: "Standard retention allows 30 days at Anthropic. And your log holds the full text for as long as you keep it."
+    - when: { agreement: standard, route: [batch, uploaded], app_log: full_text }
+      line: "Two copies are left: at Anthropic and in your own app."
+      why: "This way of sending needs storage at Anthropic. And your log holds the full text for as long as you keep it."

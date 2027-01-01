@@ -1,0 +1,62 @@
+asset_id: ccarp_code_owner_quiz_3
+lesson_id: ccarp-keep-code-owned
+widget_kind: concept_check
+title: "Quiz 3: The circus school's 90 changes"
+check_id: chk_ccarp_code_owner_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_spend_peoples_time
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/our-prs-doubled-every-45-days"
+    scope_constraint: standard
+tutor_notes: >
+  Let the learner count for each answer: how many changes ask for a yes, how many can people read,
+  and do the 8 salary changes reach somebody who knows that code?
+prompt_markdown: >-
+  At a circus school, Claude Code writes 90 changes a week, and a developer reads and opens each one.
+  8 changes touch the teachers' salaries, and 82 fix texts on the website. Tests and Claude's review
+  run on all of them. Each change also needs a yes from one of four colleagues, and gets it within
+  seconds. Together, the four can really read 25 changes a week. Two of them are experts for the
+  salary code. Last week, a teacher was paid twice. Now the team wants safe salaries, and no more yes
+  without reading. What should it change?
+options:
+  - option_id: opt_n8c4r7v2
+    label: "Two of the four read each salary change, and one of them reads each text change"
+  - option_id: opt_g5t9k3x6
+    label: "An expert reads each salary change, and no second person reads the text changes"
+  - option_id: opt_h2w6p4d9
+    label: "The two experts read the salary changes, and the other two read the text changes"
+  - option_id: opt_z7m3j8b5
+    label: "One of the four reads each salary change, and Claude says yes to the text changes"
+server_only:
+  correct_option_ids:
+    - opt_g5t9k3x6
+  per_option_rationales:
+    opt_n8c4r7v2: >
+      This asks for 98 careful looks, and there is time for 25. So the clicks within seconds come
+      back. And the two who read a salary change don't always know that code.
+    opt_g5t9k3x6: >
+      8 changes fit into the week, and the two who read them know the code. A wrong text is easy to
+      repair, so tests and Claude's review are enough there, and its owner still answers for it.
+    opt_h2w6p4d9: >
+      The salary changes are in good hands. But 82 changes are left for two people, and even all four
+      together can read only 25. So those two go on clicking.
+    opt_z7m3j8b5: >
+      8 changes fit into the week, and the texts need no person. But two of the four don't know the
+      salary code, so they can miss a mistake there.
+  explanation_summary: >
+    A yes within seconds shows that people click and don't read. More clicks don't help. Give
+    people's time to the few changes where a mistake is expensive, and let checks look at the many
+    others first.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#set-your-risk-levels"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-dev/our-prs-doubled-every-45-days"
+      scope_constraint: standard

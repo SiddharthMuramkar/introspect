@@ -1,0 +1,61 @@
+asset_id: ccarp_fix_quiz_2_twin
+lesson_id: ccarp-fix-what-fails
+widget_kind: concept_check
+title: "Twin 2: Wrong Advice About Insurance"
+check_id: chk_ccarp_fix_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_settle_enough
+twin_of_asset_id: ccarp_fix_quiz_2
+task_statement_ids:
+  - ccarp-system-prompt-diagnosis-and-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-opus-4-8"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed. In the quiz, the replies about packing and insurance are good and
+  should stay. Here, they need an employee, so the tight text that was wrong in the quiz fits now.
+prompt_markdown: >-
+  A moving company has checked what its assistant tells customers. The replies about prices and
+  dates are right. But questions about packing, insurance and moves abroad need an employee who
+  knows the case. Last week, a customer got wrong advice and lost money. The prompt says, "Help
+  our customers with their move." Which text should the company add?
+options:
+  - option_id: opt_zep5udtv
+    label: "Answer all questions, and put the phone number of our office under each reply."
+  - option_id: opt_sxv6fyda
+    label: "Answer questions about prices and dates. Send all the others to our office."
+  - option_id: opt_v9r0znxi
+    label: "Help with moves in this country. For moves abroad, send people to Atlas."
+  - option_id: opt_wz34szkl
+    label: "You MUST NOT give a customer advice that could be wrong."
+server_only:
+  correct_option_ids:
+    - opt_sxv6fyda
+  per_option_rationales:
+    opt_zep5udtv: >-
+      The customer still gets the wrong advice first. A phone number under it doesn't say that
+      an employee has to answer this question.
+    opt_sxv6fyda: >-
+      Here, the tight text fits. Claude keeps the two kinds of questions that it answers well,
+      and employees get the rest.
+    opt_v9r0znxi: >-
+      This settles just one of the three open cases. Claude would still give advice about
+      packing and insurance.
+    opt_wz34szkl: >-
+      Claude doesn't know which advice is wrong. The text doesn't say which questions belong
+      to an employee.
+  explanation_summary: >-
+    A tight text isn't bad by itself. It's too tight when it breaks replies that you want to
+    keep. Here, the company wants to keep just two kinds, so the border belongs right behind
+    them.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompting-claude-opus-4-8"
+      scope_constraint: standard

@@ -1,0 +1,56 @@
+asset_id: ccarp_cut_quiz_3_twin
+lesson_id: ccarp-cut-what-costs-most
+widget_kind: concept_check
+title: "Twin 3: One cut for a small hotel"
+check_id: chk_ccarp_cut_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_cut_that_pays
+twin_of_asset_id: ccarp_cut_quiz_3
+task_statement_ids:
+  - ccarp-context-composition-and-token-economics
+  - ccarp-cost-and-latency-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: two hours pass between two calls, so the copy saved for 1 hour is
+  gone each time, and each call pays 2 times the input price for the start. In units: 12,000 x 2 =
+  24,000; 3,000 x 2 = 6,000; 2,000 x 1 = 2,000; 300 x 5 = 1,500.
+prompt_markdown: >-
+  A small hotel's assistant gets one call every two hours. Each call has a fixed start of 30,000
+  tokens: tools, rules and a price list. A mark saves it for 1 hour. A cache read costs a tenth of
+  the input price. Then come 5,000 tokens of new search results at the normal price, and a reply
+  of 600 tokens at 5 times the input price. The answers stay right with each of these cuts. Which
+  one saves the most money?
+options:
+  - option_id: opt_mms5vnrn
+    label: "Cut 2,000 tokens from the search results"
+  - option_id: opt_9rvxdhgw
+    label: "Cut 12,000 tokens from the price list"
+  - option_id: opt_fpfxs573
+    label: "Cut 300 tokens from each reply"
+  - option_id: opt_3kckffdp
+    label: "Cut 3,000 tokens from the tool definitions"
+server_only:
+  correct_option_ids:
+    - opt_9rvxdhgw
+  per_option_rationales:
+    opt_mms5vnrn: "They cost the normal price: 2,000 × 1 = 2,000. That would be the best cut if the start came from the cache. Here, it never does."
+    opt_9rvxdhgw: "After two hours, the saved copy is gone. So each call saves the start again, for 2 times the input price: 12,000 × 2 = 24,000."
+    opt_fpfxs573: "Each of them costs 5 times as much as normal input: 300 × 5 = 1,500. But here the start costs much more."
+    opt_3kckffdp: "The tools are saved again in each call too: 3,000 × 2 = 6,000. That's a real saving, but the price list saves four times as much."
+  explanation_summary: >-
+    A start is cheap only when a call reads it from the cache. With two hours between calls, no
+    call ever does, so here the largest part is also the most expensive one. Without the mark, the
+    start would cost half as much.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#when-to-use-the-1-hour-cache"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#pricing"
+      scope_constraint: standard

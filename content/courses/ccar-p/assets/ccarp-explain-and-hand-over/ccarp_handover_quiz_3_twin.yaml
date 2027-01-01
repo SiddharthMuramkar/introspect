@@ -1,0 +1,57 @@
+asset_id: ccarp_handover_quiz_3_twin
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: concept_check
+title: "Twin 3: The Puppet Theater's Card"
+check_id: chk_ccarp_handover_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_one_action_card
+twin_of_asset_id: ccarp_handover_quiz_3
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >-
+  Two facts are flipped. This release changed the prompt alone, so the old prompt is a complete way
+  back. And the card names one person instead of the duty list, so the line for help fails.
+prompt_markdown: >-
+  A puppet theater has an assistant that runs on Sonnet 5.5. With prompt 8, it passed all saved test
+  cases. On Tuesday, the team released prompt 9 and changed nothing else. On Saturday night, the
+  start times in the replies are wrong. The person on call has only this card. Which line can
+  fail tonight?
+code_language: text
+code_snippet: |
+  Sign:      more than 5 of 100 start times don't match the program
+  Check:     ask for three start times, and compare them with the program
+  Stop:      turn off the switch "assistant" on the admin page
+  Way back:  bring back prompt 8
+  Help:      call Petra, who built the assistant
+options:
+  - option_id: opt_c3n8g5tk
+    label: "Way back, because it doesn't say which model the assistant has to use"
+  - option_id: opt_y7m4x9wb
+    label: "Help, because it names the person who built the assistant and nobody else"
+  - option_id: opt_p6v2r8hq
+    label: "Stop, because guests who only want a ticket get no answer from the assistant either"
+  - option_id: opt_d5j9k3zf
+    label: "Sign, because it doesn't say why the start times in the replies are wrong"
+server_only:
+  correct_option_ids:
+    - opt_y7m4x9wb
+  per_option_rationales:
+    opt_c3n8g5tk: "The model didn't change on Tuesday. So prompt 8 on the same model is the version that passed all saved test cases."
+    opt_y7m4x9wb: "Petra sleeps, travels, and may have a new job one day. A duty list always names somebody who has to answer tonight."
+    opt_p6v2r8hq: "That is the price of a stop, and a small one. Guests without an answer can look at the website. Guests with a wrong time miss the show."
+    opt_d5j9k3zf: "A sign only has to show that something is wrong, and code can count this one. People look for the cause after the stop."
+  explanation_summary: "Hold each line against this story. In this one, the release changed the prompt alone, so the old prompt is a complete way back. But help depends on one person. In the quiz, it was the other way round."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-p-v1.1"
+      scope_constraint: standard

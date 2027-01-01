@@ -1,0 +1,63 @@
+asset_id: ccarp_data_rule_quiz_3
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: concept_check
+title: "Quiz 3: 900 song texts a night"
+check_id: chk_ccarp_data_rule_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_every_kept_copy
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  The agreement is real, and the model is covered. A batch isn't: it needs storage, for up to 29
+  days unless somebody deletes it. An uploaded file has the same gap. The contract allows one day.
+  Ask how long a song stays at Anthropic with each answer, and what each answer costs.
+prompt_markdown: >-
+  A music publisher has zero data retention, and it covers the model that the app uses. The contract
+  with its songwriters says that Anthropic can store a song text for one day at most. To save money,
+  the app sends 900 songs each night as one Message Batch, and the work is always done before the
+  morning. Its own log holds only song numbers. The publisher wants to pay as little as it can and
+  still keep the contract. What should the team do?
+options:
+  - option_id: opt_n4h3q8v5
+    label: "Keep the batch, and delete it each morning when the work is done"
+  - option_id: opt_y8c5x3m6
+    label: "Keep the batch, because the agreement covers its requests"
+  - option_id: opt_s2g7k4p9
+    label: "Send each song in a normal request, with the full text inside"
+  - option_id: opt_d9r6w2t4
+    label: "Upload each song as a file, and send only its ID in the request"
+server_only:
+  correct_option_ids:
+    - opt_n4h3q8v5
+  per_option_rationales:
+    opt_n4h3q8v5: >
+      You can delete a batch as soon as its work is done. Then each song is stored for one night, and
+      the contract allows a day. The publisher also keeps the half price.
+    opt_y8c5x3m6: >
+      The agreement doesn't cover batches. If nobody deletes a batch, Anthropic stores it for up to
+      29 days, and this contract allows one.
+    opt_s2g7k4p9: >
+      This keeps the contract, because the agreement covers normal requests. But the publisher would
+      pay twice as much, and it doesn't have to. This would be right if the contract allowed no
+      storage at all.
+    opt_d9r6w2t4: >
+      The ID holds no song text, but the uploaded file does. It is stored until the team deletes it
+      or it expires, and the agreement doesn't cover it.
+  explanation_summary: >
+    An agreement about zero data retention doesn't cover each feature. Batches and uploaded files
+    need storage to work. So ask how long a text stays, and compare that with the contract. A batch
+    stays for up to 29 days, unless you delete it sooner.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/api-and-data-retention#platform-features"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/batch-processing#data-handling"
+      scope_constraint: standard

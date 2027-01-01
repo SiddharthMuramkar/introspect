@@ -1,0 +1,64 @@
+asset_id: ccarp_trim_quiz_1
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "Quiz 1: The corrected pages"
+check_id: chk_ccarp_trim_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_what_it_can_reach
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask which tools this subagent has today, and where its file says so. Then ask what is left after
+  each change, and if the job still works with it. Taking some tools away and naming the tools it
+  gets aren't the same. Don't name the answer first.
+prompt_markdown: >-
+  An art gallery's web team uses a subagent in Claude Code. The main agent gives it the file names
+  of a few pages. Each page has a link to the artist's own website. The subagent reads the pages,
+  compares each artist's name with that website, and reports spelling mistakes. Above its
+  instructions, the file sets `name`, `description` and `model`. Yesterday it wrote its corrections
+  over the original pages. You look up two tools: `WebFetch` reads a web page, and `NotebookEdit`
+  changes a notebook file. Which change makes sure that the subagent can't change or delete a page,
+  and still lets it do its whole job?
+options:
+  - option_id: opt_v3k7r9d2
+    label: "Add the line `disallowedTools: Edit, Write, NotebookEdit`"
+  - option_id: opt_m8q2x5t4
+    label: "Add the line `tools: Read, Grep, Glob`"
+  - option_id: opt_b6n4w8j3
+    label: "Add the line `tools: Read, WebFetch`"
+  - option_id: opt_y5f9c2h6
+    label: "Add the line `disallowedTools: Bash, NotebookEdit`"
+server_only:
+  correct_option_ids:
+    - opt_b6n4w8j3
+  per_option_rationales:
+    opt_v3k7r9d2: >-
+      This takes three tools away, and all the others stay. One of them is `Bash`, and a command
+      can overwrite or delete a page. The tools of your MCP servers stay too.
+    opt_m8q2x5t4: >-
+      With these three, it can't change a page. But it can't open an artist's website either, so
+      half of its job is gone. And it doesn't have to search for the pages, because it gets their
+      names.
+    opt_b6n4w8j3: >-
+      `Read` opens the pages, `WebFetch` looks at the artists' websites, and neither can change a
+      file. Without a `tools` line, the subagent had every tool that is available to subagents.
+    opt_y5f9c2h6: >-
+      Now it can't run commands, but `Edit` and `Write` are still there. The file has no `tools`
+      line, so the subagent keeps everything that you don't take away.
+  explanation_summary: >-
+    Without a `tools` line, a subagent gets every tool that is available to subagents. Ask what
+    the job needs, and name these tools. A list of forbidden tools stops only what you thought of.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#available-tools"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#restrict-which-tools-a-subagent-can-use"
+      scope_constraint: standard

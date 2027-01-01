@@ -1,0 +1,61 @@
+asset_id: ccarp_asking_quiz_1
+lesson_id: ccarp-check-who-is-asking
+widget_kind: concept_check
+title: "Quiz 1: The courier's printed key"
+check_id: chk_ccarp_asking_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_hide_the_key
+task_statement_ids:
+  - ccarp-authentication-and-authorization-posture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask what the tester wants to see next time: no key that the agent can read. Fewer rights, a new
+  key every night and a limit on addresses are good habits, but they answer other questions. Don't
+  name the fix first.
+prompt_markdown: >-
+  A courier firm's agent works in a shell and calls the firm's parcel API. The API key is in an
+  environment variable. In a security test, a hidden order in a customer's note made the agent print
+  the key into the chat. The firm wants to be sure that no hidden order can make the agent show a key
+  again. What should the team change?
+options:
+  - option_id: opt_wkex2s2c
+    label: "Give the key only the rights that this job needs"
+  - option_id: opt_kx8ykgcf
+    label: "Move the key to a gateway that all calls pass through"
+  - option_id: opt_gw5583rs
+    label: "Replace the key with a new one every night"
+  - option_id: opt_gcgvcsax
+    label: "Let calls go only to the one address that this job needs"
+server_only:
+  correct_option_ids:
+    - opt_kx8ykgcf
+  per_option_rationales:
+    opt_wkex2s2c: >-
+      This is a good idea, because a stolen key can then do less. But the key is still in the shell,
+      so the agent can still print it.
+    opt_kx8ykgcf: >-
+      The agent sends its call without a key and never receives one. It can't show what it doesn't
+      have.
+    opt_gw5583rs: >-
+      Then an old key is soon useless. But the new key is in the same shell, and the next hidden order
+      gets that one.
+    opt_gcgvcsax: >-
+      This stops a key on its way to a stranger's site. But here the agent printed the key into the
+      chat, and that needs no call.
+  explanation_summary: >-
+    What the agent can read, it can also show. A gateway, or a tool that the app runs, adds the key
+    outside the agent. Limits on the key are a second step: they decide what a fooled agent can still
+    do.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/secure-deployment"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-secure-deployment"
+      scope_constraint: standard

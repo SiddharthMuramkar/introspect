@@ -1,0 +1,67 @@
+asset_id: ccarp_unattended_quiz_1
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: concept_check
+title: "Quiz 1: The cave park's nightly texts"
+check_id: chk_ccarp_unattended_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_mode_for_the_job
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Each answer names a mode and what comes with it. So go through the four and ask which one this job
+  can live with: may a command run that nobody listed, can this machine be thrown away, what happens
+  when the work stops, and who reads the texts before five?
+prompt_markdown: >-
+  Each night, `claude -p` updates the texts on a cave park's website. It changes files in the folder
+  `texts/` and runs one command, `npm run build`. Claude must not do anything beyond this. The job
+  runs on the build server, which also holds the keys to the ticket shop. At five in the morning, the
+  new texts go live, and nobody is there yet. If the job fails, the old texts stay online for one more
+  day, and nobody minds. Which mode fits, and what comes with it?
+options:
+  - option_id: opt_g3w8k5n2
+    label: "With `auto`, commands that nobody listed can run too, once a second model agrees"
+  - option_id: opt_t7c4r9m6
+    label: "With `bypassPermissions`, nearly every command runs, and a broken machine is thrown away"
+  - option_id: opt_h5x2p8d4
+    label: "With `dontAsk`, one missing rule can stop the work, and then nothing new goes live"
+  - option_id: opt_q9b6j3v7
+    label: "With `acceptEdits`, the files change at once, and a person reads them before they go live"
+server_only:
+  correct_option_ids:
+    - opt_h5x2p8d4
+  per_option_rationales:
+    opt_g3w8k5n2: >
+      That helps when nobody can list the work. Here you can: edits in one folder, and one command.
+      Claude must not do anything beyond that, even if the second model finds it harmless.
+    opt_t7c4r9m6: >
+      You can't throw this machine away. It is the build server, and it holds the keys to the ticket
+      shop. In this mode, Claude could run nearly any command next to them.
+    opt_h5x2p8d4: >
+      You know the work, so you write it down as allow rules, for example with `--allowedTools`.
+      `dontAsk` refuses each other call that would need a yes. If a rule is missing, the old texts
+      stay online for one more day, and nobody minds.
+    opt_q9b6j3v7: >
+      Nobody reads them: the texts go live at five. And this mode says yes to edits in the whole
+      project, not only in `texts/`.
+  explanation_summary: >
+    Each mode has a price, so ask which one the job can pay. `auto` fits work that nobody can list,
+    `bypassPermissions` an isolated machine, and `acceptEdits` changes that a person reads afterwards.
+    Here you know what the job needs, and a lost night is no problem. So write a list, and let
+    `dontAsk` refuse the rest.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/permission-modes#common-setups"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#allow-and-deny-rules"
+      scope_constraint: standard

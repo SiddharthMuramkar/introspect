@@ -1,0 +1,53 @@
+asset_id: ccarp_hidden_quiz_2_twin
+lesson_id: ccarp-notice-a-hidden-failure
+widget_kind: concept_check
+title: "Twin 2: No Free Car Nearby"
+check_id: chk_ccarp_hidden_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_why_it_stayed_green
+twin_of_asset_id: ccarp_hidden_quiz_2
+task_statement_ids:
+  - ccarp-instrumentation-and-monitoring-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-spans"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-observability-opentelemetry-tracing"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the spans do say ERROR, but one small tool is 1% of the total. So the option
+  that was the tempting wrong one in the quiz is right here.
+prompt_markdown: >-
+  A car-sharing firm's assistant uses 40 tools. The person on duty gets an alert when more than 5%
+  of all tool calls fail. For two days, each call of `find_garage` came back as an error result, and
+  its span had the status ERROR. That was 1% of all tool calls, so no alert came. What makes this
+  alert work the next time?
+options:
+  - option_id: opt_e7w3t9kh
+    label: "Count the errors of each tool apart, and not in one total for all 40"
+  - option_id: opt_n4x6d2bv
+    label: "Let the tool return a lookup that failed as an error result"
+  - option_id: opt_q5z9j7mc
+    label: "Let the tool try three times before it gives up on a lookup"
+  - option_id: opt_u8f2r6gy
+    label: "Send the alert to the whole team, and not only to the person on duty"
+server_only:
+  correct_option_ids:
+    - opt_e7w3t9kh
+  per_option_rationales:
+    opt_e7w3t9kh: "Counted apart, this tool had 100% failed calls. In the total of 40 tools, that was 1%, far below the limit of 5%."
+    opt_n4x6d2bv: "The tool already did that: each of its spans had the status ERROR. The failure was visible, but too small in the total."
+    opt_q5z9j7mc: "Each call failed for two days, so three tries fail as well. And the total stays far below 5%."
+    opt_u8f2r6gy: "No alert went out, because 1% is less than 5%. A longer list of people doesn't change that."
+  explanation_summary: >-
+    One fact decides: the spans said ERROR, so the failure was visible, but one small tool got lost in
+    the total. Count each tool apart and compare it with its own normal week. If the spans had said
+    OK, you would first let the tool report its errors.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/opentelemetry-spans#anthropictooluse-anthropicmcptooluse-and-anthropiccustomtooluse"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-observability-opentelemetry-tracing"
+      scope_constraint: standard

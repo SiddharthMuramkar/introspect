@@ -1,0 +1,266 @@
+lesson_id: ccarp-keep-each-data-rule
+topic_id: ccarp-rules-and-risks
+title: "Match each data rule to a control"
+learner_title: "Match each data rule to a control"
+slug: ccarp-keep-each-data-rule
+display_order: 1
+is_lab: false
+learning_goal: >
+  Read a rule about data, name the question that it asks (where, how long, what is sent, who sees
+  it, or who did what), and pick the control that answers this question and leaves proof.
+summary: >
+  Follows one patient's name through an app, matches the clauses of a contract to controls, finds
+  each copy that is kept after a reply, and picks the smallest set of controls with proof for each
+  part of a rule.
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compliance-integration-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compliance-faq"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/code-execution-with-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+
+widget_asset_ids:
+  - ccarp_data_rule_one_person
+  - ccarp_data_rule_clause_lab
+  - ccarp_data_rule_copies_lab
+  - ccarp_data_rule_smallest_set
+
+quiz_asset_ids:
+  - ccarp_data_rule_quiz_1
+  - ccarp_data_rule_quiz_2
+  - ccarp_data_rule_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_follow_one_person
+    title: "Personal data, tenants and the access record"
+    target_concept: >
+      Swap personal data in code at the one point that each request passes, tool results included,
+      and write the log from the swapped text. Check the tenant from the sign-in in each shared
+      place. Keep your own record of IDs, because Anthropic's log doesn't name the app's users, and
+      give text and record their own end dates.
+    exam_traps:
+      - "Masking only what the user types, although tool results bring the same names"
+      - "Filtering the search by tenant and forgetting files, saved chats and other shared places"
+      - "Expecting Anthropic's Compliance API to show who opened a record in your app"
+      - "Keeping full text for years because an audit rule asks for a long record"
+    check_goal: >
+      Learner places the swap, finds the unchecked shared place, picks what the record holds and
+      separates two end dates.
+    asset_ids:
+      - ccarp_data_rule_one_person
+    pinned_source_refs:
+      - "platform/compliance-integration-patterns#delivery-guarantees-and-completeness"
+      - "platform/compliance-integration-patterns#choose-a-feed-consumption-pattern"
+      - "platform/compliance-faq#data-coverage-and-retention"
+    learner:
+      title: "Follow one person through your app"
+      explain: |
+        "No patient's name may leave our app." A rule like this sounds simple. To see if it holds, follow one patient through your app. The name comes in with a message. From there it travels on, often to more places than you planned.
+
+        You need three words for this trip:
+
+        - **PII redaction**: code swaps personal data (PII), such as a name, for a placeholder like `[NAME_1]`.
+        - **Tenant isolation**: each customer company (a *tenant*) can reach only its own data.
+        - **Audit log**: a record of who did what, and when.
+
+        All three are work for your code. A line in the prompt only asks Claude, and Claude can miss it.
+      try_it: "Make the four decisions below. After each choice, read where the name or the record ends up."
+      opener: "Pick one patient's name and follow it. Which part of your app touches it first, and where does it go next?"
+      starters:
+        - "What counts as personal data?"
+        - "Why not let Claude swap the names itself?"
+        - "Who should be able to read an audit log?"
+
+  - beat_id: beat_2_clause_to_control
+    title: "Five questions, and a control for each"
+    target_concept: >
+      Zero data retention answers how long, inference_geo answers where the model runs, code answers
+      which names are sent, the app's own log answers who did what, and billing through a cloud marketplace
+      answers none of these. Where the model runs and where data is stored are two settings.
+    exam_traps:
+      - "Offering zero data retention for a rule about location"
+      - "Treating a bill from a cloud marketplace as a data control"
+      - "Forgetting that where the model runs and where data is stored are two settings"
+    check_goal: >
+      Learner finds a control with proof for each of four clauses, and sees which control answers
+      no clause.
+    asset_ids:
+      - ccarp_data_rule_clause_lab
+    pinned_source_refs:
+      - "platform/data-residency#inference-geo"
+      - "platform/data-residency#response"
+      - "platform/data-residency#workspace-level-restrictions"
+      - "platform/data-residency#workspace-geo"
+      - "platform/data-residency#pricing"
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+    learner:
+      title: "Match each clause to the control that proves it"
+      explain: |
+        A **clause** is one rule in a contract. A clause about data asks one of five questions:
+
+        - **Where** is the data handled?
+        - **How long** is it kept?
+        - **What** is sent?
+        - **Who can see** it?
+        - **Who did what**, and when?
+
+        A control counts only if it answers the same question and leaves proof.
+
+        On the Claude API, "where" has two settings. `inference_geo` says where the model runs: `us` or `global`. Your workspace (a part of your Anthropic account) says where data is stored: today, that's always the US.
+
+        A payroll firm signs a contract with four clauses. They ask four of these questions. The firm already has two controls. Are they enough?
+      try_it: "Pick your guess and click Run. Then read the open clauses, change the controls and run it again."
+      opener: "Take the first clause of the contract. Which of the five questions does it ask?"
+      starters:
+        - "What does a cloud marketplace change for me?"
+        - "Where does Claude run if I set nothing?"
+        - "Can one control answer two questions?"
+
+  - beat_id: beat_3_every_kept_copy
+    title: "Copies that stay after the reply"
+    target_concept: >
+      Anthropic enables zero data retention for each organization, and it doesn't cover features
+      that need storage, such as Message Batches (up to 29 days) and uploaded files. Claude Opus 5.6
+      needs 30-day retention unless the organization qualifies. The app's own log and database are copies
+      too.
+    exam_traps:
+      - "Thinking that a signed agreement covers each feature and each model"
+      - "Forgetting the copy in your own log"
+      - "Treating zero data retention as a setting that the team switches on in code"
+    check_goal: >
+      Learner finds the one combination that leaves no copy of the text at Anthropic or in the app,
+      with proof of both.
+    asset_ids:
+      - ccarp_data_rule_copies_lab
+    pinned_source_refs:
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+      - "platform/api-and-data-retention#platform-features"
+      - "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      - "platform/batch-processing#data-handling"
+    learner:
+      title: "Check every copy that is kept"
+      explain: |
+        **Retention** means how long data is kept after a reply. *Standard retention* means that Anthropic deletes prompts and replies within 30 days. With **zero data retention**, it doesn't store them after the answer, with exceptions such as misuse. You can't switch it on in code: Anthropic does it for one organization at a time.
+
+        Even then, check two things. Claude Opus 5.6 and a few other models need 30-day retention, unless your organization qualifies. And some features can't work without storing your data.
+
+        Your own side counts too: whatever your app saves is one more copy.
+
+        A film studio sends scripts to Claude Sonnet 5.6 for a summary. Its contract says: after the reply, nobody keeps any text.
+      try_it: "Pick your guess and click Run. Then change one setting at a time, until each row has a check mark."
+      opener: "Take one film script. Where is it while Claude works on it, and where could it be an hour later?"
+      starters:
+        - "How does a company get zero data retention?"
+        - "Do my backups count as a copy?"
+        - "What happens when a message is flagged as misuse?"
+
+  - beat_id: beat_4_smallest_full_set
+    title: "The smallest set with proof for each part"
+    target_concept: >
+      Each part of a rule needs a control, each control needs evidence that an outsider can read,
+      and extra controls cost money or features without closing an open part.
+    exam_traps:
+      - "Picking the longest list of controls, although one part stays open"
+      - "Counting a line in the prompt as evidence"
+      - "Buying zero data retention when the rule allows 30 days"
+    check_goal: >
+      Learner picks the set that covers location, retention and access, and names the proof that
+      each control leaves.
+    asset_ids:
+      - ccarp_data_rule_smallest_set
+    pinned_source_refs:
+      - "platform/data-residency#inference-geo"
+      - "platform/data-residency#response"
+      - "platform/data-residency#workspace-level-restrictions"
+      - "platform/data-residency#workspace-geo"
+      - "platform/data-residency#pricing"
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+      - "platform/api-and-data-retention#platform-features"
+      - "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      - "platform/batch-processing#data-handling"
+    learner:
+      title: "Pick the smallest set that covers it all"
+      explain: |
+        You could switch on every control that you know. But each one has a price. Running Claude only in the US costs 1.1 times as much. And if you need zero data retention, you have to give up batches and uploaded files.
+
+        So look for the smallest set that still covers each part of the rule. A long list isn't safer if one part stays open.
+
+        Then ask for the proof. The exam calls it **evidence**: something that a person from outside can read and check, without having to trust you. For each control, ask: what could I show a year from now?
+
+        If you have no answer, the control may work, but you can't prove it.
+      try_it: "Read the contract and the four sets below. Check each set against all three parts, then choose one."
+      opener: "The contract has three parts. Take one set, and go through the parts one by one. Which part has no control?"
+      starters:
+        - "Why is a longer list not always safer?"
+        - "How long should I keep the proof?"
+        - "Who checks these things in real life?"
+
+checked_facts:
+  - id: own_access_log
+    wrong_belief: "Anthropic's Compliance API can show who opened which record in our app, so we don't need our own log."
+    fact: "For an app that calls Claude with an API key, the Compliance API returns no prompts and no replies, except for a flagged message, and its Activity Feed records who did what in the Anthropic organization, is kept for 6 years and starts only when the Compliance API is first switched on, so the app must write its own record of who opened what."
+    sources:
+      - "platform/compliance-integration-patterns#delivery-guarantees-and-completeness"
+      - "platform/compliance-integration-patterns#choose-a-feed-consumption-pattern"
+      - "platform/compliance-faq#data-coverage-and-retention"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/compliance-integration-patterns#delivery-guarantees-and-completeness"
+    steps:
+      - beat_1_follow_one_person
+  - id: where_is_not_how_long
+    wrong_belief: "With zero data retention, a rule that says US only is met too."
+    fact: "Zero data retention is about how long Anthropic keeps text, while `inference_geo: \"us\"`, sent with a request or set as the workspace's default and only allowed place (Claude 4.6 and later, 1.1 times the normal token price), keeps the model run in the US and shows up in the reply's `usage.inference_geo`, and the workspace geo, today only `us`, sets where data is stored."
+    sources:
+      - "platform/data-residency#inference-geo"
+      - "platform/data-residency#response"
+      - "platform/data-residency#workspace-level-restrictions"
+      - "platform/data-residency#workspace-geo"
+      - "platform/data-residency#pricing"
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/data-residency#inference-geo"
+    steps:
+      - beat_2_clause_to_control
+      - beat_4_smallest_full_set
+  - id: what_zero_retention_leaves_out
+    wrong_belief: "Once zero data retention is signed, nothing that we send is kept, whatever feature or model we use."
+    fact: "Anthropic enables zero data retention for each organization, and it doesn't cover Message Batches (stored for up to 29 days, unless you delete them sooner) or files uploaded with the Files API (stored until you delete them or they expire), while Claude Opus 5.6 needs 30-day retention unless the organization qualifies to use it with zero data retention."
+    sources:
+      - "platform/api-and-data-retention#legacy-zero-data-retention-legacy-zdr"
+      - "platform/api-and-data-retention#platform-features"
+      - "platform/api-and-data-retention#model-specific-data-retention-requirements"
+      - "platform/batch-processing#data-handling"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#feature-eligibility"
+    steps:
+      - beat_3_every_kept_copy
+      - beat_4_smallest_full_set

@@ -1,0 +1,97 @@
+asset_id: ccarp_check_judge_drift_lab
+lesson_id: ccarp-check-the-judge
+widget_kind: what_if_lab
+title: "From 88% to 79% in a month"
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >
+  Three facts, three first steps. The order behind them: the judge, then the questions, then the
+  app. If saved replies get lower marks, no score can be compared until the judge is repaired (C).
+  If the questions are new, the two scores don't belong together (B). Otherwise the replies got
+  worse (A). Opening: A is best, and the saved replies show that the judge didn't move. Round 1 (to
+  B) needs the questions, round 2 is the trick (a new version changes nothing), round 3 (to C) needs
+  the saved replies. Don't name the saved replies, the order or the fact to switch before the
+  Learner has tried. Updates to the serving setup can cause minor differences, even under one full
+  model ID. So check the rubric, the model and the alias first.
+lab:
+  form: change_a_fact
+  first_task: "Does the judge mark differently now? Click the sentence that tells you."
+  sentences:
+    - id: score
+      text: "The judge gave the cleaning company's chat 88% last month, and 79% today."
+      reply: "This is what you want to explain. A worse app can cause it, and a stricter judge can too."
+    - id: app_version
+      text: "The app has had no new version since last month."
+      other: "A new version of the app went live last week."
+      reply: "This is about the app. The judge can change without a new version of the app."
+    - id: old_replies
+      text: "Last month's replies were saved. Marked again today, they got 88%, as before."
+      other: "Last month's replies were saved. Marked again today, they got 79%, not 88%."
+      decides: true
+      reply: "Yes. Saved replies can't change. They got the same marks, so the judge marks as it did last month. That's why A is best here: the new replies really are worse."
+    - id: questions
+      text: "Both months used the same test questions."
+      other: "This month's test uses new questions."
+      reply: "True, and it rules out B. But it's about the test, not about the judge."
+  answers:
+    - id: inspect_app
+      text: "Look for what made the app's replies worse"
+      fits: "The saved replies get the same marks as before, and both months used the same questions."
+    - id: same_questions
+      text: "Compare both months on the same questions"
+      fits: "The saved replies get the same marks as before, but this month's questions are new."
+    - id: repair_judge
+      text: "Repair the judge, then let it mark both months again"
+      fits: "The saved replies get lower marks than before. Then the other facts have to wait."
+  results:
+    - when: { old_replies: other, questions: start, app_version: start }
+      best: repair_judge
+      why: "The saved replies didn't change, but their marks fell. That's judge drift. Look for an edited rubric, another model or an alias that moved, and give the judge a full model ID. Test it on new labels from people. Until then, it only advises."
+    - when: { old_replies: other, questions: start, app_version: other }
+      best: repair_judge
+      why: "Today's judge gives the old and the new replies the same 79%. So nothing shows that the new version is worse. The judge moved. Repair it, and test it on new labels from people. Until then, its score can't stop or start a release."
+    - when: { old_replies: other, questions: other, app_version: start }
+      best: repair_judge
+      why: "The saved replies didn't change, but their marks fell, so the judge moved. The new questions have to wait: with this judge, no score tells you much. Repair it, and test it on new labels from people. Until then, it only advises."
+    - when: { old_replies: other, questions: other, app_version: other }
+      best: repair_judge
+      why: "The new version didn't write the saved replies, and their marks fell. So the judge moved. Repair it first, and test it on new labels from people. Until then, it can't tell you anything about the new version or the new questions."
+    - when: { old_replies: start, questions: other, app_version: start }
+      best: same_questions
+      why: "The judge marks as before, and the app is the same. So the new questions may simply be harder. Run the app on last month's questions. If it gets about 88% there, nothing got worse."
+    - when: { old_replies: start, questions: other, app_version: other }
+      best: same_questions
+      why: "The app and the questions changed together, so the two scores can't tell you which one did it. Run the new version on last month's questions first."
+    - when: { old_replies: start, questions: start, app_version: start }
+      best: inspect_app
+      why: "The judge marks as before, and the questions are the same. So the replies really got worse. There is no new version, so look at what the app reads, such as its documents. And check its model name: it may be an alias that moved."
+    - when: { old_replies: start, questions: start, app_version: other }
+      best: inspect_app
+      why: "The judge marks as before, and the questions are the same. So the replies really got worse, and the new version is the first place to look."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: same_questions
+      replies:
+        app_version: "Now you know where to look first. But the next step is the same: find out why the replies got worse. A stays the best answer."
+        old_replies: "Now replies that can't change get lower marks. So the judge moved, and C becomes the best answer."
+        questions: "New questions can be harder or easier, so the two scores can't be compared. B is the best answer: give both months the same questions."
+    - type: trick
+      task: "A new version of the app went live last week, too. Which answer is best now?"
+      switches: app_version
+      reply: "B, as before. The new version may be worse, but the questions are new as well. Give both versions the same questions first. Then the score can say something about the app."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: repair_judge
+      replies:
+        app_version: "Now the app is the same as last month, but the questions are new. B stays the best answer."
+        old_replies: "The app can't change saved replies, and they lost 9 points. So the judge moved: judge drift. Repair it before you compare anything else."
+        questions: "Now both months use the same questions, and the judge marks as before. The new version is the first place to look, so A becomes the best answer."
+  free_task: "Now switch any fact you like."

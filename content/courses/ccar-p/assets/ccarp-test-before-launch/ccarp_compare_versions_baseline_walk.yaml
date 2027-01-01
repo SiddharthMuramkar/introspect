@@ -1,0 +1,93 @@
+asset_id: ccarp_compare_versions_baseline_walk
+lesson_id: ccarp-compare-two-versions
+widget_kind: scenario_walkthrough
+title: "Walkthrough: 78 Against 82"
+subtitle: "Two decisions. The boss wants a clear answer, and you have a few numbers."
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  Two decisions, both about one question: does B win? 1: one run of each version can't say it. A
+  has to run again, and on the same 100 tickets, because other tickets would mix in a second cause.
+  2: A got 78, 81 and 76, so it moves by 5 points when nobody touches it, and B's 82 comes from one
+  run. The verdict is "can't tell", not "no difference". If asked about temperature 0: the glossary
+  says that answers can still differ, and Claude 4.7 and later return an error for a changed value.
+  API version 2026-10-21 refuses the parameter for all models. Let the Learner choose before you
+  explain.
+stages:
+  - stage_id: stage_one_run_each
+    beat_id: beat_2_old_against_itself
+    title: "Decision 1: One run each"
+    prompt_markdown: >
+      The boss is in a hurry, so the company starts small: each version answers the same 100 tickets,
+      and only once. A gets 78 right, and B gets 82. Only the prompt is different. The boss asks,
+      "Does B win?" What do you say?
+    choices:
+      - choice_id: prompt_did_it
+        label: "Yes. Only the prompt is different, so the 4 points come from the prompt"
+        consequence_markdown: >
+          B goes live. Then a colleague asks, "What would A get if you ran it once more?" Nobody
+          knows. One change rules out other causes, but it doesn't rule out luck. Maybe A just had a
+          bad day.
+        tradeoff_note: "One change tells you what can be the cause. It doesn't tell you if the lead is real."
+        risk_level: high
+        next_stage_id: stage_three_scores
+      - choice_id: same_tickets
+        label: "Not yet. First, run A two more times on the same 100 tickets"
+        consequence_markdown: >
+          This costs 200 more replies. For that price, you learn how far A moves when nobody changes
+          anything. Without this number, you can't say if 4 points are much or little.
+        tradeoff_note: "Keep everything the same, the tickets too. Then only chance can move the score."
+        risk_level: low
+        next_stage_id: stage_three_scores
+      - choice_id: other_tickets
+        label: "Not yet. First, run A two more times, with 100 other tickets each time"
+        consequence_markdown: >
+          A gets 88 and 70. But some tickets are easier than others. Did A move, or were the tickets
+          different? You can't say, because two things changed again. So these two scores don't help.
+        tradeoff_note: "Other tickets are useful for a bigger test. They don't show how far A moves by itself."
+        risk_level: medium
+        next_stage_id: stage_three_scores
+
+  - stage_id: stage_three_scores
+    beat_id: beat_2_old_against_itself
+    title: "Decision 2: Three scores for A"
+    prompt_markdown: >
+      The team runs A two more times on the same 100 tickets, and nobody changes anything. A gets 81
+      and 76. So A has three scores now: 78, 81 and 76. B has one score: 82. The boss asks again,
+      "Does B win?" What do you say?
+    choices:
+      - choice_id: above_all_three
+        label: "Yes. B's 82 is higher than each of the three scores of A"
+        consequence_markdown: >
+          B goes live. Later, the team runs B two more times and gets 79 and 75. Now A and B look the
+          same. The 82 was B's lucky run, and nobody could see that from one score.
+        tradeoff_note: "Give both versions the same number of runs, or you compare three tries with one."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: equally_good
+        label: "No. Both are equally good, so we keep A and forget about B"
+        consequence_markdown: >
+          That's more than you know. This test can't see a small difference, but there may be one. If
+          B is really 3 points better, the company throws away a better version.
+        tradeoff_note: "\"We can't see a difference\" doesn't mean \"there is no difference\"."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: cannot_tell
+        label: "We can't tell. A moves by 5 points alone, and B leads by only 4"
+        consequence_markdown: >
+          The boss isn't happy, but it's true. A moved from 76 to 81 without any change, so a lead of
+          4 points can be luck too. The company needs a bigger test, with the same number of runs for
+          A and B.
+        tradeoff_note: "First measure how far the old version moves by itself. Then you know what a real lead looks like."
+        risk_level: low
+        next_stage_id: null

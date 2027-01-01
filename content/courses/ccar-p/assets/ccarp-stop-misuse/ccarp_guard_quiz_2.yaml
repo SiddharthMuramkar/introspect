@@ -1,0 +1,53 @@
+asset_id: ccarp_guard_quiz_2
+lesson_id: ccarp-put-the-guard-in-the-way
+widget_kind: concept_check
+title: "Quiz 2: Five squash courts"
+check_id: chk_ccarp_guard_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_keep_honest_use
+task_statement_ids:
+  - ccarp-guardrail-placement
+source_refs:
+  - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense", scope_constraint: standard }
+tutor_notes: >
+  Compare what the three members do with what the 400 do. Honest members may play every evening, so
+  the number of reservations isn't the difference. Two options are limits in code, and only one of
+  them counts the right thing.
+prompt_markdown: >-
+  A sports center lets an agent reserve its five squash courts. About 400 members reserve a court
+  when they want to play. For some that is once a week, for others every evening. They like that a
+  reservation takes only seconds. Three members reserve all five courts for the same hour and sell
+  them to others. Which change holds the three back and keeps the service as it is for the rest?
+options:
+  - option_id: opt_d8s5g3w9
+    label: "The tool's code refuses a member a second court for the same hour"
+  - option_id: opt_n2v7c4k6
+    label: "The tool's code accepts two reservations a week from each member"
+  - option_id: opt_x6b9t3r5
+    label: "An employee looks at each reservation and says yes before it counts"
+  - option_id: opt_f4q2m8j7
+    label: "The system prompt tells Claude to say no to unfair reservations"
+server_only:
+  correct_option_ids:
+    - opt_d8s5g3w9
+  per_option_rationales:
+    opt_d8s5g3w9: >
+      Somebody who wants to play needs one court, so the 400 members notice nothing. The three get
+      one court an hour in place of five. The limit sits on the number that makes them different.
+    opt_n2v7c4k6: >
+      This is a limit in code too, but it counts the wrong thing. It stops every member who plays
+      more than twice a week. And the three can still take two courts for the same hour.
+    opt_x6b9t3r5: >
+      An employee can stop the three. But all the others wait for a yes too, and the service was
+      good because it takes seconds.
+    opt_f4q2m8j7: >
+      Nobody writes "I want to sell this court" in a reservation. Claude would have to guess what
+      is unfair, and it would be wrong in both directions.
+  explanation_summary: >
+    Find the number in which misuse and honest use differ, and put the limit exactly there. Here it
+    isn't how often somebody plays, but how many courts one member takes for the same hour. A limit
+    on the wrong number, or a yes from a person for everything, makes honest members pay for the
+    three.
+  grading_source_refs:
+    - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }

@@ -1,0 +1,63 @@
+asset_id: ccarp_code_owner_quiz_1
+lesson_id: ccarp-keep-code-owned
+widget_kind: concept_check
+title: "Quiz 1: The last place on the tour"
+check_id: chk_ccarp_code_owner_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_check_or_owner
+task_statement_ids:
+  - ccarp-accountability-for-ai-generated-code
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/code-review"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-dev/champion-kit"
+    scope_constraint: standard
+tutor_notes: >
+  The checks are green, and the change has a name on it. What is missing is that this person
+  understands the code. Ask for each answer: could Ines answer the next question about it?
+prompt_markdown: >-
+  At an observatory, Ines lets Claude Code change the booking site. The tests pass, Code Review has
+  no findings, and she opens the pull request in her own name. A colleague asks: "What happens when
+  two people book the last place at the same moment?" Ines asks Claude, and Claude adds a test for
+  this. It passes. The colleague asks: "And if one of the two payments fails?" Ines says: "I don't
+  know that either. Claude wrote this part, and I haven't worked through it yet." What does the change
+  still need, so that it really has an owner?
+options:
+  - option_id: opt_r6w2k9f4
+    label: "A new test, so that a failed payment can't break a booking"
+  - option_id: opt_t3m8z5c7
+    label: "A second review, so that another Claude looks at both questions"
+  - option_id: opt_j7b4x2n9
+    label: "A second name, so that somebody is on duty when it breaks"
+  - option_id: opt_v9d5h3q6
+    label: "A later merge, so that Ines has one more day with this code"
+server_only:
+  correct_option_ids:
+    - opt_v9d5h3q6
+  per_option_rationales:
+    opt_r6w2k9f4: >
+      This test is worth having. But the last new test answered one question, and then Ines couldn't
+      answer the next one. A test doesn't explain the code to her.
+    opt_t3m8z5c7: >
+      A second look can find this fault. But no findings doesn't mean no errors, and there is still
+      nobody on the team who can explain the code.
+    opt_j7b4x2n9: >
+      This person gets a call when the site is down, and then starts to read from zero. A name alone
+      doesn't make an owner, and the change already has one name.
+    opt_v9d5h3q6: >
+      Ines needs this day to work through the code until she can explain it. Only then is her name
+      worth something. Anthropic's advice is the same: if the author can't walk the team through a pull
+      request, it isn't ready to merge.
+  explanation_summary: >
+    The change had green checks and a name. But an owner understands the change, vouches for it and
+    repairs it later, and the last two are worth little without the first. One more test, review or
+    name doesn't close that gap.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-dev/champion-kit"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/code-review#code-review"
+      scope_constraint: standard

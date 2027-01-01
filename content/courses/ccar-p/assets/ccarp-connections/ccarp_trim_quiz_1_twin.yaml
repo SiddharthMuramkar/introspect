@@ -1,0 +1,64 @@
+asset_id: ccarp_trim_quiz_1_twin
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "Twin 1: The old newsletter"
+check_id: chk_ccarp_trim_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_what_it_can_reach
+twin_of_asset_id: ccarp_trim_quiz_1
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+tutor_notes: >-
+  Here the subagent has a list, and neither Edit nor Write is on it. Ask which of the four tools
+  could delete a file, and which ones the job can't do without. Don't name the answer first.
+prompt_markdown: >-
+  A beekeeping club's subagent looks for old newsletters in a folder with 900 files and lists them
+  for the secretary. Nobody tells it the file names. Its `tools` line names `Read`, `Grep`, `Glob`
+  and `Bash`. Last week it deleted a newsletter that it found too old. Which change makes sure
+  that it can't change or delete a file, and still lets it do its job?
+options:
+  - option_id: opt_t7d3k9s5
+    label: "Take the `tools` line out of the file"
+  - option_id: opt_g4x8m2v6
+    label: "Add the line `disallowedTools: Bash`"
+  - option_id: opt_p2w6h5b9
+    label: "Add the line `disallowedTools: Edit, Write`"
+  - option_id: opt_c9r5j3n8
+    label: "Shorten the `tools` line to `Read` alone"
+server_only:
+  correct_option_ids:
+    - opt_g4x8m2v6
+  per_option_rationales:
+    opt_t7d3k9s5: >-
+      Without the line, the subagent doesn't lose its tools. It gets every tool that is available
+      to subagents, `Edit` and `Write` included.
+    opt_g4x8m2v6: >-
+      A tool that is on both lines is taken away. `Bash` runs commands, and a command can delete a
+      file. The other three only search and read, and that is enough to make a list.
+    opt_p2w6h5b9: >-
+      Neither of them is on the `tools` line, so the subagent doesn't have them. It deleted the
+      newsletter in another way.
+    opt_c9r5j3n8: >-
+      `Read` can't delete anything. But it opens a file only when you give it the path, and here
+      nobody knows the names. The subagent needs `Glob` or `Grep` to find the newsletters.
+  explanation_summary: >-
+    `Edit` and `Write` aren't the only way to change a file. In the quiz, there was no `tools`
+    line, so a ban on `Bash` left too much. Here the line is there, and `Bash` is the only tool on
+    it that can change a file.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#available-tools"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#restrict-which-tools-a-subagent-can-use"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/subagents#tool-restrictions"
+      scope_constraint: standard

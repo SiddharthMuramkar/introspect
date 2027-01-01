@@ -1,0 +1,67 @@
+asset_id: ccarp_pays_quiz_3_twin
+lesson_id: ccarp-pay-for-what-helps
+widget_kind: concept_check
+title: "Twin 3: Bread orders by email"
+check_id: chk_ccarp_pays_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_design_moves_number
+twin_of_asset_id: ccarp_pays_quiz_3
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: a mistake costs $1 and not $90. Totals: one call $200 + 400 × $1 = $600,
+  three calls $600 + 150 × $1 = $750, one agent $1,500 + 60 × $1 = $1,560, team $2,500 + 20 × $1 = $2,520.
+  If the Learner picks one call only because Claude's bill is the smallest, ask for the four totals, too.
+prompt_markdown: >-
+  A bakery gets 5,000 orders a month by email, and Claude types them into the order system at night.
+  Nobody waits, and the budget allows all four designs. Staff read the list each morning anyway. If an order
+  is wrong, they correct it, and that costs $1. The bakery has one goal: the lowest total cost for each
+  finished order. Which design do you take?
+code_language: markdown
+code_snippet: |
+  | Design          | Claude's bill a month | Wrong orders a month |
+  | --------------- | --------------------- | -------------------- |
+  | One call        | $200                  | 400                  |
+  | Three calls     | $600                  | 150                  |
+  | One agent       | $1,500                | 60                   |
+  | Team of agents  | $2,500                | 20                   |
+options:
+  - option_id: opt_v5s2j9wb
+    label: "One agent"
+  - option_id: opt_h4z9p5mf
+    label: "One call"
+  - option_id: opt_c7x3g8tq
+    label: "Three calls"
+  - option_id: opt_r8n4k6yd
+    label: "Team of agents"
+server_only:
+  correct_option_ids:
+    - opt_h4z9p5mf
+  per_option_rationales:
+    opt_v5s2j9wb: >
+      $1,500 + 60 × $1 = $1,560. Compared with one call, the agent saves 340 corrections, or $340, and it
+      costs $1,300 more.
+    opt_h4z9p5mf: >
+      $200 + 400 × $1 = $600, or 12 cents for each finished order. That's the lowest total of the four.
+      Staff correct the most orders here, but each correction costs very little.
+    opt_c7x3g8tq: >
+      $600 + 150 × $1 = $750. That's close. But compared with one call, you pay $400 more for Claude to
+      save $250 of corrections.
+    opt_r8n4k6yd: >
+      It does make the fewest mistakes. But in total, it costs $2,500 + 20 × $1 = $2,520. Compared with one
+      call, you pay $2,300 more for Claude to save $380 of corrections.
+  explanation_summary: >
+    Add the corrections to Claude's bill: $600, $750, $1,560 and $2,520. A mistake costs only $1 here, so
+    no other design saves as much as it costs. If a mistake is expensive, the same sum can pick another
+    design. So the smallest bill isn't always the best one.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard

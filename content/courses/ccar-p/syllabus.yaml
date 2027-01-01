@@ -1,0 +1,470 @@
+# Architect – Professional syllabus (CCAR-P v1.1). Exam Domains, Task Statements and Topics are in guide order.
+# The plain learner_label of each Task Statement lives on the server-only Exam contract, not here.
+syllabus_scope: full
+course_id: ccar-p-v1.1
+title: Claude Certified Architect – Professional
+exam_code: CCAR-P
+exam_guide_version: "1.1"
+summary: Interactive preparation course covering all seven exam areas.
+exam_domains:
+  - domain_id: ccarp-d1
+    title: "Solution Design and Architecture"
+    weight_percent: 18
+    display_order: 1
+  - domain_id: ccarp-d2
+    title: "Claude Models, Prompting, and Context Engineering"
+    weight_percent: 13
+    display_order: 2
+  - domain_id: ccarp-d3
+    title: "Integration"
+    weight_percent: 21
+    display_order: 3
+  - domain_id: ccarp-d4
+    title: "Evaluation, Testing, and Optimization"
+    weight_percent: 17
+    display_order: 4
+  - domain_id: ccarp-d5
+    title: "Governance, Safety, and Risk Management"
+    weight_percent: 16
+    display_order: 5
+  - domain_id: ccarp-d6
+    title: "Stakeholder Communication and Lifecycle Management"
+    weight_percent: 7
+    display_order: 6
+  - domain_id: ccarp-d7
+    title: "Developer Productivity and Operational Enablement"
+    weight_percent: 8
+    display_order: 7
+task_statements:
+  - task_statement_id: ccarp-delegation-between-claude-and-humans
+    domain_id: ccarp-d1
+    title: "Task Delegation Between Claude and Humans"
+    description: >
+      Share the parts of a business process between Claude, people and both together, and defend each choice by what can be undone, what is at stake and who answers for it.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 1
+  - task_statement_id: ccarp-end-to-end-architecture-evaluation
+    domain_id: ccarp-d1
+    title: "End-to-End Architecture Evaluation"
+    description: >
+      Follow a design from its input to its feedback, check it against the needs for growth, upkeep and access, and name the part that gives way first.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 2
+  - task_statement_id: ccarp-architectural-pattern-selection
+    domain_id: ccarp-d1
+    title: "Architectural Pattern Selection"
+    description: >
+      Choose a single call with tools, a fixed workflow, an agent or a shared Skill for a case with stated limits on reuse, control and risk.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 3
+  - task_statement_id: ccarp-orchestrator-and-subagent-decomposition
+    domain_id: ccarp-d1
+    title: "Orchestrator and Subagent Decomposition"
+    description: >
+      Judge how a lead agent hands work to subagents, and find the boundary, step or merge where errors will get lost.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 4
+  - task_statement_id: ccarp-value-based-architectural-decisions
+    domain_id: ccarp-d1
+    title: "Value-Based Architectural Decisions"
+    description: >
+      Compare design options by the business result that you can measure, and pick the best one that stays under the cost or service limit.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 5
+  - task_statement_id: ccarp-deployment-surface-and-agent-runtime-selection
+    domain_id: ccarp-d1
+    title: "Deployment Surface and Agent Runtime Selection"
+    description: >
+      Choose the Claude API or a cloud platform, and your own loop, the Agent SDK or a managed agent, under rules for data, features and operations.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 6
+  - task_statement_id: ccarp-model-tier-selection
+    domain_id: ccarp-d2
+    title: "Model Tier Selection"
+    description: >
+      Pick the Claude model that meets every limit on speed, cost and quality, and say why each other model fails.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 7
+  - task_statement_id: ccarp-system-prompt-diagnosis-and-revision
+    domain_id: ccarp-d2
+    title: "System Prompt Diagnosis and Revision"
+    description: >
+      Find what a system prompt leaves open when answers are weak or uneven, and add the missing rule without blocking valid cases.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 8
+  - task_statement_id: ccarp-prompting-technique-selection
+    domain_id: ccarp-d2
+    title: "Prompting Technique Selection"
+    description: >
+      Match a failure to examples, thinking, structured output or a plain request, and spend no more tokens than the task needs.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 9
+  - task_statement_id: ccarp-context-composition-and-token-economics
+    domain_id: ccarp-d2
+    title: "Context Composition and Token Economics"
+    description: >
+      Measure what fills each request and what the cache saves, and cut tokens without losing facts that the task needs.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 10
+  - task_statement_id: ccarp-cache-breakpoints-and-reusable-packaging
+    domain_id: ccarp-d2
+    title: "Cache Breakpoints and Reusable Packaging"
+    description: >
+      Put stable content before changing content, set the cache marks, and package repeated instructions so that more calls reuse them.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 11
+  - task_statement_id: ccarp-reasoning-effort-and-context-lifecycle
+    domain_id: ccarp-d2
+    title: "Reasoning Effort and Context Lifecycle"
+    description: >
+      Set the thinking effort for a long agent run, and choose context editing, a memory tool or compaction to keep it accurate.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 12
+  - task_statement_id: ccarp-least-privilege-tool-configuration
+    domain_id: ccarp-d3
+    title: "Least-Privilege Tool Configuration"
+    description: >
+      Review the tools of an agent or subagent, and remove, narrow or replace each connection that its job doesn't need.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 13
+  - task_statement_id: ccarp-authentication-and-authorization-posture
+    domain_id: ccarp-d3
+    title: "Authentication and Authorization Posture"
+    description: >
+      Find where a design leaks a credential or lets a caller gain rights, and name the fix for each place.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 14
+  - task_statement_id: ccarp-relieving-the-binding-performance-constraint
+    domain_id: ccarp-d3
+    title: "Relieving the Binding Performance Constraint"
+    description: >
+      Name the one limit that holds a system back, accuracy or speed, and choose the change that helps it and hurts the other least.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 15
+  - task_statement_id: ccarp-instrumentation-and-monitoring-gaps
+    domain_id: ccarp-d3
+    title: "Instrumentation and Monitoring Gaps"
+    description: >
+      Explain why nobody saw a failure in a large agent system, and choose the signal that would have shown it.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 16
+  - task_statement_id: ccarp-retrieval-architecture-selection
+    domain_id: ccarp-d3
+    title: "Retrieval Architecture Selection"
+    description: >
+      Choose a search index, a search by the agent or the whole corpus in context, and set up the index and its fallback within the limits.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 17
+  - task_statement_id: ccarp-connection-mechanism-selection
+    domain_id: ccarp-d3
+    title: "Connection Mechanism Selection"
+    description: >
+      Choose MCP, a direct API or command-line call, or a hand-off to another agent, by the needs for speed, security and state.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 18
+  - task_statement_id: ccarp-progressive-discovery-vs-monolithic-context-loading
+    domain_id: ccarp-d3
+    title: "Progressive Discovery vs. Monolithic Context Loading"
+    description: >
+      Decide if a task should find its context step by step or load everything at the start, by what it needs and how long it may take.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 19
+  - task_statement_id: ccarp-production-reliability-controls
+    domain_id: ccarp-d3
+    title: "Production Reliability Controls"
+    description: >
+      Read errors or traffic from a live integration, and choose the limit handling, retry, idempotency key or fallback that fixes them with no double effect.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 20
+  - task_statement_id: ccarp-evaluation-coverage-gaps
+    domain_id: ccarp-d4
+    title: "Evaluation Coverage Gaps"
+    description: >
+      Look at a test suite that let a failure through, and name the measure or the target that was missing.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 21
+  - task_statement_id: ccarp-deriving-evaluations-from-business-processes
+    domain_id: ccarp-d4
+    title: "Deriving Evaluations from Business Processes"
+    description: >
+      Find the part of a business process that can test a decision, take the pass mark from the business result, and mix methods to match real use.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 22
+  - task_statement_id: ccarp-llm-as-judge-design-and-bias
+    domain_id: ccarp-d4
+    title: "LLM-as-Judge Design and Bias"
+    description: >
+      Find why a model judge disagrees with people, such as answer order, length, its own style or drift, and choose the correction.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 23
+  - task_statement_id: ccarp-experimental-design-for-configuration-comparison
+    domain_id: ccarp-d4
+    title: "Experimental Design for Configuration Comparison"
+    description: >
+      Plan a comparison of two prompts or models within a budget, with enough runs for each case to tell a real difference from chance.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 24
+  - task_statement_id: ccarp-root-cause-isolation-from-logs-and-traces
+    domain_id: ccarp-d4
+    title: "Root-Cause Isolation from Logs and Traces"
+    description: >
+      Read logs and traces to tell a prompt, search, tool, subagent or model fault from an invented answer, and choose the fix.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 25
+  - task_statement_id: ccarp-cost-and-latency-optimization
+    domain_id: ccarp-d4
+    title: "Cost and Latency Optimization"
+    description: >
+      Find where money or time goes, cache hits included, and choose the change that cuts it and keeps the quality floor.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 26
+  - task_statement_id: ccarp-model-version-migration
+    domain_id: ccarp-d4
+    title: "Model Version Migration"
+    description: >
+      Judge from a retirement date and test results if a new model is ready, and pin, tune, measure again or wait.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 27
+  - task_statement_id: ccarp-guardrail-placement
+    domain_id: ccarp-d5
+    title: "Guardrail Placement"
+    description: >
+      Follow a path of misuse through a design, and put the control where it closes the path and keeps good users working.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 28
+  - task_statement_id: ccarp-prompt-injection-surface-and-controls
+    domain_id: ccarp-d5
+    title: "Prompt Injection Surface and Controls"
+    description: >
+      Find each place where outside text reaches the model, such as documents, tool results and Skills, and stop it from acting as an instruction.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 29
+  - task_statement_id: ccarp-assess-and-rank-risks
+    domain_id: ccarp-d5
+    title: "Risk Assessment and Ranking"
+    description: >
+      List the risks of a planned launch, such as attacks, failures, used-up limits and outside parts, and order them by exposure.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 30
+  - task_statement_id: ccarp-human-in-the-loop-checkpoints
+    domain_id: ccarp-d5
+    title: "Human-in-the-Loop Checkpoints"
+    description: >
+      Put a person's approval before the steps that can't be undone or cost a lot, and let low-risk steps run on.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 31
+  - task_statement_id: ccarp-architectural-controls-for-compliance-obligations
+    domain_id: ccarp-d5
+    title: "Architectural Controls for Compliance Obligations"
+    description: >
+      Match a legal or contract duty to controls for region, retention, personal data, logs and tenants that also prove it is met.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 32
+  - task_statement_id: ccarp-bias-source-identification-and-mitigation
+    domain_id: ccarp-d5
+    title: "Bias Source Identification and Mitigation"
+    description: >
+      Read unequal results between groups, tell a data cause from a prompt or test cause, and choose the fix for that cause.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 33
+  - task_statement_id: ccarp-unsupportable-commitments-in-requirements-and-slas
+    domain_id: ccarp-d6
+    title: "Unsupportable Commitments in Requirements and SLAs"
+    description: >
+      Spot a promise in notes or a draft agreement that the design can't keep, and change the promise or the design.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 34
+  - task_statement_id: ccarp-architecture-decision-records
+    domain_id: ccarp-d6
+    title: "Architecture Decision Records"
+    description: >
+      Improve a draft decision record that skips a stakeholder's limit, so that it states the trade-off and the risk that stays.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 35
+  - task_statement_id: ccarp-operational-handoff-completeness
+    domain_id: ccarp-d6
+    title: "Operational Handoff Completeness"
+    description: >
+      Find the assumption, dependency or runbook step that a handover leaves out, and write what the next team needs.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 36
+  - task_statement_id: ccarp-packaging-and-distributing-claude-code-workflows
+    domain_id: ccarp-d7
+    title: "Packaging and Distributing Claude Code Workflows"
+    description: >
+      Share a proven Claude Code workflow as a plugin through a marketplace, and decide which rules the company locks and which each team sets.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 37
+  - task_statement_id: ccarp-agent-sdk-and-claude-code-configuration
+    domain_id: ccarp-d7
+    title: "Agent SDK and Claude Code Configuration"
+    description: >
+      Set permission modes, hooks and subagents for a team's Agent SDK or Claude Code work, also when it runs without a person.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 38
+  - task_statement_id: ccarp-accountability-for-ai-generated-code
+    domain_id: ccarp-d7
+    title: "Accountability for AI-Generated Code"
+    description: >
+      Review how a team checks code written with AI, and choose the control that keeps a person responsible for it.
+    exam_guide_version: "1.1"
+    is_v1_2_addition: false
+    display_order: 39
+topics:
+  - topic_id: ccarp-who-does-what
+    domain_id: ccarp-d1
+    title: "Who does which part"
+    summary: "Share a job out between Claude, code and people, give many teams one Skill, and find the weak spot in a team of agents."
+    task_statement_ids:
+      - ccarp-delegation-between-claude-and-humans
+      - ccarp-architectural-pattern-selection
+      - ccarp-orchestrator-and-subagent-decomposition
+    display_order: 1
+  - topic_id: ccarp-whole-design
+    domain_id: ccarp-d1
+    title: "Choosing the whole design"
+    summary: "Choose where Claude runs, find the part that gives way first and pick the design that pays off."
+    task_statement_ids:
+      - ccarp-end-to-end-architecture-evaluation
+      - ccarp-value-based-architectural-decisions
+      - ccarp-deployment-surface-and-agent-runtime-selection
+    display_order: 2
+  - topic_id: ccarp-model-and-request
+    domain_id: ccarp-d2
+    title: "Models, prompts and long chats"
+    summary: "Defend a model, repair a prompt by its mistakes, cut the part that costs most and keep a long run on track."
+    task_statement_ids:
+      - ccarp-model-tier-selection
+      - ccarp-system-prompt-diagnosis-and-revision
+      - ccarp-prompting-technique-selection
+      - ccarp-context-composition-and-token-economics
+      - ccarp-cache-breakpoints-and-reusable-packaging
+      - ccarp-reasoning-effort-and-context-lifecycle
+    display_order: 3
+  - topic_id: ccarp-connections
+    domain_id: ccarp-d3
+    title: "Connecting Claude to other systems"
+    summary: "Pick the connection, take away tools a job doesn't need, and check who is asking at each point."
+    task_statement_ids:
+      - ccarp-least-privilege-tool-configuration
+      - ccarp-authentication-and-authorization-posture
+      - ccarp-connection-mechanism-selection
+    display_order: 4
+  - topic_id: ccarp-search-and-uptime
+    domain_id: ccarp-d3
+    title: "Searching documents and handling failures"
+    summary: "Choose and repair a search, slow down before rate limits break the app, and notice a failure that nobody reports."
+    task_statement_ids:
+      - ccarp-instrumentation-and-monitoring-gaps
+      - ccarp-retrieval-architecture-selection
+      - ccarp-progressive-discovery-vs-monolithic-context-loading
+      - ccarp-production-reliability-controls
+    display_order: 5
+  - topic_id: ccarp-test-before-launch
+    domain_id: ccarp-d4
+    title: "Testing before launch"
+    summary: "Pick a fair test, take the pass mark from the business, check a judge and say if version B is really better."
+    task_statement_ids:
+      - ccarp-evaluation-coverage-gaps
+      - ccarp-deriving-evaluations-from-business-processes
+      - ccarp-llm-as-judge-design-and-bias
+      - ccarp-experimental-design-for-configuration-comparison
+    display_order: 6
+  - topic_id: ccarp-fix-a-live-app
+    domain_id: ccarp-d4
+    title: "Fixing an app that is already live"
+    summary: "Find what makes an app expensive, slow or wrong, fix that part only, and move to a new model in time."
+    task_statement_ids:
+      - ccarp-relieving-the-binding-performance-constraint
+      - ccarp-root-cause-isolation-from-logs-and-traces
+      - ccarp-cost-and-latency-optimization
+      - ccarp-model-version-migration
+    display_order: 7
+  - topic_id: ccarp-stop-misuse
+    domain_id: ccarp-d5
+    title: "Stopping misuse"
+    summary: "Treat a stranger's text as data, put a guard where misuse must pass, and pause only the step that can't be undone."
+    task_statement_ids:
+      - ccarp-guardrail-placement
+      - ccarp-prompt-injection-surface-and-controls
+      - ccarp-human-in-the-loop-checkpoints
+    display_order: 8
+  - topic_id: ccarp-rules-and-risks
+    domain_id: ccarp-d5
+    title: "Rules, risks and fairness"
+    summary: "Match each data rule to a control with proof, put risks in order, and find where an unfair gap comes from."
+    task_statement_ids:
+      - ccarp-prompt-injection-surface-and-controls
+      - ccarp-assess-and-rank-risks
+      - ccarp-architectural-controls-for-compliance-obligations
+      - ccarp-bias-source-identification-and-mitigation
+    display_order: 9
+  - topic_id: ccarp-explain-and-hand-over
+    domain_id: ccarp-d6
+    title: "Promises, decisions and handover"
+    summary: "Spot a promise the design can't keep, write down a decision, and hand a system over so that it runs without you."
+    task_statement_ids:
+      - ccarp-unsupportable-commitments-in-requirements-and-slas
+      - ccarp-architecture-decision-records
+      - ccarp-operational-handoff-completeness
+    display_order: 10
+  - topic_id: ccarp-claude-code-for-teams
+    domain_id: ccarp-d7
+    title: "Sharing Claude Code and letting it run alone"
+    summary: "Share a setup with many teams, let it run with nobody watching, and keep a person in charge of the code."
+    task_statement_ids:
+      - ccarp-packaging-and-distributing-claude-code-workflows
+      - ccarp-agent-sdk-and-claude-code-configuration
+      - ccarp-accountability-for-ai-generated-code
+    display_order: 11
+topic_study_order:
+  - ccarp-who-does-what
+  - ccarp-stop-misuse
+  - ccarp-test-before-launch
+  - ccarp-model-and-request
+  - ccarp-connections
+  - ccarp-search-and-uptime
+  - ccarp-whole-design
+  - ccarp-fix-a-live-app
+  - ccarp-rules-and-risks
+  - ccarp-claude-code-for-teams
+  - ccarp-explain-and-hand-over
+out_of_scope_rules: []

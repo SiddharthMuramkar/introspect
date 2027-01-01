@@ -1,4 +1,5 @@
 import {
+  defaultGuideVersionForExam,
   getExamContract,
   hasExamContract,
   type ExamContract,
@@ -759,7 +760,7 @@ export type ManifestValidationContractContext = Pick<
 export interface ValidateCorpusManifestOptions {
   /** Canonical exam code or alias (defaults to `'ccar-f'`). */
   examCode?: string;
-  /** Optional guide version for contract lookup (defaults to `'1.2'` for `ccar-f`, `'1.1'` for `ccdv-f`, `'1.0'` for `demo-f`). */
+  /** Optional guide version for contract lookup (defaults to the exam's registered contract). */
   guideVersion?: string;
   /** Optional explicit ExamContract (e.g., synthetic contract for unregistered exams in tests). */
   contract?: ManifestValidationContractContext;
@@ -808,18 +809,10 @@ export function validateCorpusManifest(
   const resolvedExamCode = normalizeExamCode(
     normalizedOptions.examCode ?? normalizedOptions.contract?.examCode ?? 'ccar-f'
   );
-  const defaultGuideVersion =
-    resolvedExamCode === 'ccar-f'
-      ? '1.2'
-      : resolvedExamCode === 'ccdv-f'
-        ? '1.1'
-        : resolvedExamCode === 'demo-f'
-          ? '1.0'
-          : undefined;
   const resolvedGuideVersion =
     normalizedOptions.guideVersion?.trim() ||
     normalizedOptions.contract?.guideVersion ||
-    defaultGuideVersion;
+    defaultGuideVersionForExam(resolvedExamCode);
   const resolvedContract: ManifestValidationContractContext | null =
     normalizedOptions.contract ??
     (resolvedGuideVersion && hasExamContract(resolvedExamCode, resolvedGuideVersion)

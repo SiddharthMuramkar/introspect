@@ -1,0 +1,64 @@
+asset_id: ccarp_connection_quiz_1
+lesson_id: ccarp-pick-the-connection
+widget_kind: concept_check
+title: "Quiz 1: Drills, saws and a calendar"
+check_id: chk_ccarp_connection_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_pick_the_way_in
+task_statement_ids:
+  - ccarp-connection-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-that-reach-production-systems-with-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask three things in this order: where does the agent run, who else needs the calendar, and who
+  holds the key? Then ask how many connections the company has built by the end of spring in each
+  answer. Don't name the answer first.
+prompt_markdown: >-
+  A company rents out drills and saws. Its agent runs in a cloud app that has no shell, and it has
+  to read the rental calendar. In spring, four partner shops will connect their own assistants to
+  the same calendar. Other companies built these assistants. The company wants to build the
+  connection only once. No agent should be able to read the calendar's key, and no shop should get
+  it. What should the company build?
+options:
+  - option_id: opt_q7n2d9xb
+    label: "A remote MCP server now, which the app uses alone until spring"
+  - option_id: opt_h3v8k5mw
+    label: "A direct call in the app now, and a remote MCP server in spring"
+  - option_id: opt_c5r4t8jz
+    label: "A command line program now, and a remote MCP server in spring"
+  - option_id: opt_w9f6p2gs
+    label: "A direct call now, and a copy of its code for each shop in spring"
+server_only:
+  correct_option_ids:
+    - opt_q7n2d9xb
+  per_option_rationales:
+    opt_q7n2d9xb: >-
+      It takes more work at the start, but the company builds it once. The cloud app reaches it
+      without a shell, and so does each shop's assistant that can use MCP. The calendar's key never
+      leaves the server.
+    opt_h3v8k5mw: >-
+      The direct call is quick to build, and it works until spring. But then the company has to
+      build a second connection to the same calendar, and it wants to build only one. This would be
+      a good start if nobody knew yet that the shops will come.
+    opt_c5r4t8jz: >-
+      The program needs a shell, and the cloud app has none. So the company's own agent can't reach
+      the calendar until spring. And then there's a second connection to build.
+    opt_w9f6p2gs: >-
+      Other companies built the assistants, so the same code has to be built into each of them
+      again. And each copy needs the calendar's key, which no shop should get.
+  explanation_summary: >-
+    Where the agent runs rules out the command line program. Who else needs the calendar rules out
+    code inside one app, and the company already knows that the shops will come. A remote MCP server
+    is built once, and any app that can use MCP can connect to it.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-agents-that-reach-production-systems-with-mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/secure-deployment"
+      scope_constraint: standard

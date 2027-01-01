@@ -1,0 +1,53 @@
+asset_id: ccarp_cut_quiz_3
+lesson_id: ccarp-cut-what-costs-most
+widget_kind: concept_check
+title: "Quiz 3: One cut for a travel agency"
+check_id: chk_ccarp_cut_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_cut_that_pays
+task_statement_ids:
+  - ccarp-context-composition-and-token-economics
+  - ccarp-cost-and-latency-optimization
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/pricing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >-
+  In units of one normal input token: 12,000 x 0.1 = 1,200; 2,000 x 1 = 2,000; 300 x 5 = 1,500;
+  3,000 x 0.1 = 300. The largest count and the highest price are both traps.
+prompt_markdown: >-
+  A travel agency's assistant gets 50,000 calls a day. Each call has a fixed start of 30,000
+  tokens with tools, rules and a price list. It is read from the cache at a tenth of the input
+  price. Then come 5,000 tokens of new search results at the normal price, and a reply of 600
+  tokens at 5 times the input price. Tests show that the answers stay right with each of these
+  cuts. Which one saves the most money?
+options:
+  - option_id: opt_h7znrmjz
+    label: "Cut 300 tokens from each reply"
+  - option_id: opt_rbbtmjyw
+    label: "Cut 12,000 tokens from the price list"
+  - option_id: opt_mv953wqv
+    label: "Cut 3,000 tokens from the tool definitions"
+  - option_id: opt_g2tw9kzc
+    label: "Cut 2,000 tokens from the search results"
+server_only:
+  correct_option_ids:
+    - opt_g2tw9kzc
+  per_option_rationales:
+    opt_h7znrmjz: "Each of them costs 5 times as much as normal input: 300 × 5 = 1,500. That's close, but the search results save 2,000."
+    opt_rbbtmjyw: "This is the largest cut, but each of these tokens costs a tenth: 12,000 × 0.1 = 1,200."
+    opt_mv953wqv: "The tools are read from the cache too: 3,000 × 0.1 = 300. This is the smallest saving of the four."
+    opt_g2tw9kzc: "The results are new in each call, so each token costs the normal price: 2,000 × 1 = 2,000. That's the most of the four."
+  explanation_summary: >-
+    Multiply each cut by its price before you compare. The number of calls is the same for all
+    four, so it doesn't change the order here. It only makes the right choice worth more.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/prompt-caching-overview#pricing"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/pricing#model-pricing"
+      scope_constraint: standard

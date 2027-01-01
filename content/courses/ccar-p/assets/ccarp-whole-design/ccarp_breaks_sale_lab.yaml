@@ -1,0 +1,159 @@
+asset_id: ccarp_breaks_sale_lab
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: what_if_lab
+title: "A ticket sale with three times the traffic"
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - ref_type: section_key
+    ref_value: "platform/rate-limits#rate-limits"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "platform/rate-limits#cache-aware-itpm"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "platform/rate-limits#ramp-limits"
+    scope_constraint: standard
+tutor_notes: >
+  All numbers are invented. At the sale: 6 of 8 GB memory, 600 of 1,000 requests, 3.3 of 2 million
+  input tokens (600 times 5,500), and 150 of 100 calls to the seat system. Two parts look overloaded
+  on paper, but the run shows one: Claude takes 2 of 3.3 million tokens, so about 6 of 10 requests get
+  through and the seat system gets about 90 calls. With the cache, 600 times 500 is 0.3 million, and
+  all 150 calls arrive. 90 of these 150 calls are ticket prints, which can wait. Don't say before the
+  first run that one full part hides another one, and don't name the two changes. If the learner is stuck,
+  ask why the seat system gets fewer calls than three times 50.
+lab:
+  form: guess_and_run
+  goal: "Keep all four loads under their limits at the noon sale. There is time for two changes."
+  controls:
+    - type: ticks
+      id: changes
+      label: "What do you change before the sale?"
+      ticks:
+        - { id: cache_rules, label: "Let Claude read the fixed rules from the cache", start: false }
+        - { id: second_server, label: "Add a second app server", start: false }
+        - { id: seat_queue, label: "Put the ticket prints, 6 of 10 calls to the seat system, in a queue", start: false }
+        - { id: night_batch, label: "Send the nightly reports as a batch", start: false }
+  guess:
+    label: "How many of the four loads go over their limits at the sale?"
+    options:
+      - { id: none_over, label: "None" }
+      - { id: one_over, label: "One" }
+      - { id: two_over, label: "Two" }
+  rows:
+    - id: memory
+      title: "Memory of the app server: today 2 of 8 GB"
+      outcomes:
+        - when: { second_server: false }
+          right: true
+          text: "Sale: 6 GB. It has room."
+        - when: { second_server: true }
+          right: true
+          text: "Sale: 3 GB on each server. One server had room too."
+    - id: requests
+      title: "Requests to Claude: today 200 of 1,000 a minute"
+      outcomes:
+        - when: { night_batch: false }
+          right: true
+          text: "Sale: 600. That fits."
+        - when: { night_batch: true }
+          right: true
+          text: "Sale: 600. The reports run at night, so they don't change this."
+    - id: input_tokens
+      title: "Input tokens to Claude: today 1.1 of 2 million a minute"
+      outcomes:
+        - when: { cache_rules: false }
+          right: false
+          text: "Sale: 3.3 million. Claude refuses about 4 of 10 requests."
+        - when: { cache_rules: true }
+          right: true
+          text: "Sale: 0.3 million. By default, tokens read from the cache don't count."
+    - id: seat_system
+      title: "Calls to the seat system: today 50 of 100 a minute"
+      outcomes:
+        - when: { cache_rules: false, seat_queue: false }
+          right: true
+          text: "Sale: about 90, not 150. Refused requests never get here."
+        - when: { cache_rules: false, seat_queue: true }
+          right: true
+          text: "Sale: about 36. Prints wait, and refused requests never get here."
+        - when: { cache_rules: true, seat_queue: false }
+          right: false
+          text: "Sale: 150. Every buyer gets through to it, and that is too many."
+        - when: { cache_rules: true, seat_queue: true }
+          right: true
+          text: "Sale: 60. The ticket prints wait until after the rush."
+    - id: change_count
+      title: "Your changes: two at most"
+      outcomes:
+        - when: { cache_rules: false, second_server: false, seat_queue: false, night_batch: false }
+          right: true
+          text: "None."
+        - when:
+            - { cache_rules: true, second_server: false, seat_queue: false, night_batch: false }
+            - { cache_rules: false, second_server: true, seat_queue: false, night_batch: false }
+            - { cache_rules: false, second_server: false, seat_queue: true, night_batch: false }
+            - { cache_rules: false, second_server: false, seat_queue: false, night_batch: true }
+          right: true
+          text: "One. There is time for it."
+        - when:
+            - { cache_rules: true, second_server: true, seat_queue: false, night_batch: false }
+            - { cache_rules: true, second_server: false, seat_queue: true, night_batch: false }
+            - { cache_rules: true, second_server: false, seat_queue: false, night_batch: true }
+            - { cache_rules: false, second_server: true, seat_queue: true, night_batch: false }
+            - { cache_rules: false, second_server: true, seat_queue: false, night_batch: true }
+            - { cache_rules: false, second_server: false, seat_queue: true, night_batch: true }
+          right: true
+          text: "Two. There is time for both."
+        - when:
+            - { cache_rules: true, second_server: true, seat_queue: true, night_batch: false }
+            - { cache_rules: true, second_server: true, seat_queue: false, night_batch: true }
+            - { cache_rules: true, second_server: false, seat_queue: true, night_batch: true }
+            - { cache_rules: false, second_server: true, seat_queue: true, night_batch: true }
+          right: false
+          text: "Three. That is one too many."
+        - when: { cache_rules: true, second_server: true, seat_queue: true, night_batch: true }
+          right: false
+          text: "Four. That is two too many."
+  results:
+    - when: { cache_rules: false, second_server: false, seat_queue: false, night_batch: false }
+      line: "One load goes over its limit: the input tokens."
+      why: "600 requests with 5,500 tokens each make 3.3 million, and the limit is 2 million. So Claude answers about 4 of 10 requests with error 429, and only the rest reach the seat system. The number of requests alone looks fine."
+    - when: { cache_rules: false, second_server: true, seat_queue: false, night_batch: false }
+      line: "One load goes over its limit: the input tokens."
+      why: "Memory has room with one server. Two servers send Claude the same 3.3 million tokens."
+    - when: { cache_rules: false, second_server: false, seat_queue: false, night_batch: true }
+      line: "One load goes over its limit: the input tokens."
+      why: "A batch has limits of its own, but these reports run at night. At the sale, Claude gets the same 3.3 million tokens."
+    - when: { cache_rules: false, second_server: true, seat_queue: false, night_batch: true }
+      line: "One load goes over its limit: the input tokens."
+      why: "The server helps a part that has room, and the batch helps at night. Claude gets the same 3.3 million tokens at the sale."
+    - when:
+        - { cache_rules: false, seat_queue: true, second_server: false }
+        - { cache_rules: false, seat_queue: true, second_server: true, night_batch: false }
+      line: "One load goes over its limit: the input tokens."
+      why: "The queue takes work away from the seat system. But Claude comes before it, and Claude gets the same 3.3 million tokens."
+    - when: { cache_rules: false, second_server: true, seat_queue: true, night_batch: true }
+      line: "One load goes over its limit, and three changes are too many."
+      why: "None of the three makes the requests to Claude smaller. So Claude gets the same 3.3 million tokens."
+    - when:
+        - { cache_rules: true, seat_queue: false, second_server: false }
+        - { cache_rules: true, seat_queue: false, second_server: true, night_batch: false }
+      line: "One load goes over its limit: the calls to the seat system."
+      why: "Claude has room, so all buyers get past it. Then all 150 calls reach the seat system, which can take 100. Without the cache, Claude's limit hides this problem. That's why you check the whole list after each fix."
+    - when: { cache_rules: true, second_server: true, seat_queue: false, night_batch: true }
+      line: "One load goes over its limit, and three changes are too many."
+      why: "Claude has room, so all 150 calls reach the seat system, which can take 100. The second server and the batch don't help it."
+    - when: { cache_rules: true, second_server: false, seat_queue: true, night_batch: false }
+      line: "All four loads stay under their limits, with two changes."
+      why: "The cache makes room at Claude, and the queue makes room at the part behind it. More memory or a batch at night would change nothing at the sale."
+      note: "One more risk: Claude can also answer a sudden jump in traffic with error 429, even below these limits."
+    - when: { cache_rules: true, second_server: true, seat_queue: true, night_batch: false }
+      line: "All four loads stay under their limits, but three changes are too many."
+      why: "Which one can go? One server has room for the whole sale, so the second one adds nothing."
+    - when: { cache_rules: true, second_server: false, seat_queue: true, night_batch: true }
+      line: "All four loads stay under their limits, but three changes are too many."
+      why: "Which one can go? The reports run at night, so the batch takes no load away from the sale."
+    - when: { cache_rules: true, second_server: true, seat_queue: true, night_batch: true }
+      line: "All four loads stay under their limits, but four changes are too many."
+      why: "Which ones can go? One server has room for the whole sale, and the reports run at night."

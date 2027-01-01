@@ -1,0 +1,168 @@
+asset_id: ccarp_data_rule_clause_lab
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: what_if_lab
+title: "Four clauses in a payroll contract"
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/code-execution-with-mcp"
+    scope_constraint: standard
+tutor_notes: >
+  The lab opens with zero data retention and marketplace billing: one clause of four is met. For
+  each open clause, ask which question it asks (where, how long, what is sent, who did what).
+  Billing through a cloud marketplace answers none of them: on Claude Platform on AWS, AWS handles
+  the bill and Anthropic still handles the data. That is different from Amazon Bedrock, where AWS
+  itself handles the data. On Bedrock, inference_geo doesn't apply: the endpoint sets the region.
+  Signing up through AWS also creates a new Anthropic organization, and zero data retention must be
+  enabled for it again.
+  The firm uses a model that zero data retention covers. Don't name the control for an open clause
+  before the learner has tried one.
+lab:
+  form: guess_and_run
+  goal: "Meet all four clauses of the contract, each with proof."
+  controls:
+    - type: ticks
+      id: firm_controls
+      label: "Controls of the payroll firm"
+      ticks:
+        - { id: us_only, label: "Send `inference_geo: \"us\"` with each request", start: false }
+        - { id: zero_retention, label: "Sign a zero data retention agreement", start: true }
+        - { id: swap_names, label: "Swap names for placeholders in code", start: false }
+        - { id: access_log, label: "Write each file access to a log", start: false }
+        - { id: marketplace, label: "Pay through a cloud marketplace", start: true }
+  guess:
+    label: "How many of the four clauses will be met?"
+    options:
+      - { id: all_four, label: "All four" }
+      - { id: two_or_three, label: "Two or three" }
+      - { id: one_or_none, label: "One or none" }
+  rows:
+    - id: clause_where
+      title: "Clause 1: Claude runs only in the US"
+      outcomes:
+        - when: { us_only: true }
+          right: true
+          text: "Met. Proof: each reply reports `inference_geo: \"us\"`."
+        - when: { us_only: false, zero_retention: true }
+          right: false
+          text: "Open. The agreement says how long, not where."
+        - when: { us_only: false, zero_retention: false, marketplace: true }
+          right: false
+          text: "Open. The marketplace sends the bill. It doesn't pick the place."
+        - when: { us_only: false, zero_retention: false, marketplace: false }
+          right: false
+          text: "Open. With no setting, Claude may run in any region."
+    - id: clause_keep
+      title: "Clause 2: Anthropic stores no text after the reply"
+      outcomes:
+        - when: { zero_retention: true }
+          right: true
+          text: "Met for normal requests. Proof: the signed agreement."
+        - when: { zero_retention: false, us_only: true }
+          right: false
+          text: "Open. The US setting says where, not how long."
+        - when: { zero_retention: false, us_only: false, marketplace: true }
+          right: false
+          text: "Open. A bill says nothing about how long text is kept."
+        - when: { zero_retention: false, us_only: false, marketplace: false }
+          right: false
+          text: "Open. No paper says that text isn't stored."
+    - id: clause_names
+      title: "Clause 3: Claude gets no full names"
+      outcomes:
+        - when: { swap_names: true }
+          right: true
+          text: "Met. Proof: a test shows `[NAME_1]` in each request."
+        - when: { swap_names: false, zero_retention: true }
+          right: false
+          text: "Open. Each name is sent. It just isn't stored."
+        - when: { swap_names: false, zero_retention: false, us_only: true }
+          right: false
+          text: "Open. Each name is sent, to a computer in the US."
+        - when: { swap_names: false, zero_retention: false, us_only: false }
+          right: false
+          text: "Open. Your code sends each file as it is."
+    - id: clause_who
+      title: "Clause 4: The firm can show who opened each file"
+      outcomes:
+        - when: { access_log: true }
+          right: true
+          text: "Met. Proof: one line for each time, with staff ID, file and time."
+        - when: { access_log: false, swap_names: true }
+          right: false
+          text: "Open. Placeholders hide names. They don't show who looked."
+        - when: { access_log: false, swap_names: false }
+          right: false
+          text: "Open. Nobody writes it down, and Anthropic doesn't know your staff."
+  results:
+    # No clause is met.
+    - when: { clause_where: false, clause_keep: false, clause_names: false, clause_who: false, marketplace: true }
+      line: "Clauses met: 0 of 4."
+      why: "A cloud marketplace changes who sends you the bill. None of the four clauses asks about that."
+    - when: { clause_where: false, clause_keep: false, clause_names: false, clause_who: false, marketplace: false }
+      line: "Clauses met: 0 of 4."
+      why: "The firm has no control at all. Take one clause, and name the question that it asks."
+    # One clause is met.
+    - when: { clause_where: false, clause_keep: true, clause_names: false, clause_who: false, marketplace: true }
+      line: "Clauses met: 1 of 4."
+      why: "Two controls, but one answer. The agreement says how long. The marketplace bill answers none of the four questions."
+    - when: { clause_where: false, clause_keep: true, clause_names: false, clause_who: false, marketplace: false }
+      line: "Clauses met: 1 of 4."
+      why: "The agreement answers one question: how long. The other three clauses ask something else."
+    - when:
+        - { clause_where: true, clause_keep: false, clause_names: false, clause_who: false, marketplace: true }
+        - { clause_where: false, clause_keep: false, clause_names: true, clause_who: false, marketplace: true }
+        - { clause_where: false, clause_keep: false, clause_names: false, clause_who: true, marketplace: true }
+      line: "Clauses met: 1 of 4."
+      why: "Two controls, but one answer. The marketplace bill answers none of the four questions."
+    - when:
+        - { clause_where: true, clause_keep: false, clause_names: false, clause_who: false, marketplace: false }
+        - { clause_where: false, clause_keep: false, clause_names: true, clause_who: false, marketplace: false }
+        - { clause_where: false, clause_keep: false, clause_names: false, clause_who: true, marketplace: false }
+      line: "Clauses met: 1 of 4."
+      why: "One control, one answer. The other three clauses ask something else."
+    # Two clauses are met.
+    - when:
+        - { clause_where: true, clause_keep: true, clause_names: false, clause_who: false }
+        - { clause_where: true, clause_keep: false, clause_names: true, clause_who: false }
+        - { clause_where: true, clause_keep: false, clause_names: false, clause_who: true }
+        - { clause_where: false, clause_keep: true, clause_names: true, clause_who: false }
+        - { clause_where: false, clause_keep: true, clause_names: false, clause_who: true }
+        - { clause_where: false, clause_keep: false, clause_names: true, clause_who: true }
+      line: "Clauses met: 2 of 4."
+      why: "Two questions have an answer. Read the two open rows: which question does each one ask?"
+    # Three clauses are met.
+    - when: { clause_where: false, clause_keep: true, clause_names: true, clause_who: true }
+      line: "Clauses met: 3 of 4."
+      why: "You know how long, what is sent and who looked. Nothing here says where Claude runs."
+    - when: { clause_where: true, clause_keep: false, clause_names: true, clause_who: true }
+      line: "Clauses met: 3 of 4."
+      why: "You know where, what is sent and who looked. Nothing here says how long Anthropic stores the text."
+    - when: { clause_where: true, clause_keep: true, clause_names: false, clause_who: true }
+      line: "Clauses met: 3 of 4."
+      why: "You know where, how long and who looked. But the full names are in each request."
+    - when: { clause_where: true, clause_keep: true, clause_names: true, clause_who: false }
+      line: "Clauses met: 3 of 4."
+      why: "You know where, how long and what is sent. But nobody can say who opened a file."
+    # All four clauses are met.
+    - when: { clause_where: true, clause_keep: true, clause_names: true, clause_who: true, marketplace: true }
+      line: "Clauses met: 4 of 4."
+      why: "Four questions, four controls, four proofs. And the marketplace? Take away that tick and run it once more: no row changes."
+      note: "On Amazon Bedrock, it's another matter: AWS runs the service and handles the data, and the endpoint that you call sets the region."
+    - when: { clause_where: true, clause_keep: true, clause_names: true, clause_who: true, marketplace: false }
+      line: "Clauses met: 4 of 4."
+      why: "Four questions, four controls, four proofs. How you pay for Claude answers none of them."
+      note: "On Amazon Bedrock, it's another matter: AWS runs the service and handles the data, and the endpoint that you call sets the region."

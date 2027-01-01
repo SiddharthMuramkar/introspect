@@ -1,0 +1,57 @@
+asset_id: ccarp_pause_quiz_1_twin
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Twin 1: The list that the code sends"
+check_id: chk_ccarp_pause_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_place_the_pause
+twin_of_asset_id: ccarp_pause_quiz_1
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+tutor_notes: >
+  Here Claude can't act at all. The code orders exactly what is on the list, so the list already
+  has the real values. That turns the plan answer, wrong in the furniture shop, into the right one.
+prompt_markdown: >-
+  A garden center's agent looks for old plants. It has no tool that orders anything: it can just
+  write a list with plant numbers. At 11:00 the list is locked. At noon, your code reads it and
+  orders the compost truck for exactly these 40 plants, one order for each plant. The manager has
+  time for one question a day. Where does her yes belong?
+options:
+  - option_id: opt_f3j7p5w8
+    label: "On each order, before your code sends it to the truck company"
+  - option_id: opt_m8v2z6k4
+    label: "On the locked list, before your code reads the numbers in it"
+  - option_id: opt_h6c9r4t2
+    label: "On the agent's task, before it has looked at the first plant"
+  - option_id: opt_x5n3b8d7
+    label: "On the truck company's bill, with the number of each plant in it"
+server_only:
+  correct_option_ids:
+    - opt_m8v2z6k4
+  per_option_rationales:
+    opt_f3j7p5w8: >
+      That would be 40 questions, and she has time for one. The orders have the same numbers as the
+      list, so they tell her nothing new.
+    opt_m8v2z6k4: >
+      The code orders exactly what is on the list, and nobody can change a locked list. So it
+      already shows her the real values, and nothing is ordered before her yes.
+    opt_h6c9r4t2: >
+      At that moment, there are no plant numbers yet. She would say yes to something that she can't
+      see.
+    opt_x5n3b8d7: >
+      When the bill comes, the plants are compost. A check after the step can't stop it.
+  explanation_summary: >
+    What counts is that a person sees the real values, and that nothing can change between the yes
+    and the action. An agent that acts by itself can leave its plan. Code that carries out an
+    approved list can't.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#approvals-hold-one-call"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#put-an-approval-on-the-action-itself"
+      scope_constraint: standard

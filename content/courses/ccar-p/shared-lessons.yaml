@@ -1,0 +1,223 @@
+# Shared Lessons in this Course. Add each Topic's entries between its own comments.
+# The Home files stay untouched. A `step` item without `field` edits `learner.explain`.
+# `release-manifest.yaml` names this file once it has an entry, because the schema rejects an empty list.
+schema_version: 1
+exam: ccar-p
+shared_lessons:
+
+  # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
+  - lesson_id: ccdvf-workflow-or-agent
+    topic_id: ccarp-who-does-what
+    display_order: 2
+    skills:
+      - ccarp-architectural-pattern-selection
+      - ccarp-orchestrator-and-subagent-decomposition
+    sentences:
+      - step: beat_1_who_picks_next
+        id: ccarp-ea-workflow-audit
+        exam_answer: true
+        home_says: "A prompt chain is one kind of workflow."
+        this_exam_says: "A fixed workflow follows a repeatable path for the audit log, whereas an agent’s log has to show which path it actually chose."
+  # END Topic 1: ccarp-who-does-what
+
+  # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
+  # "The last Lesson" in Step 1 of ccdvf-stop-the-damage means ccdvf-outside-text, so keep them together.
+  - lesson_id: ccdvf-outside-text
+    topic_id: ccarp-stop-misuse
+    display_order: 1
+    skills:
+      - ccarp-prompt-injection-surface-and-controls
+      - ccarp-guardrail-placement
+      - ccarp-assess-and-rank-risks
+    sentences:
+      - step: beat_1_who_attacks
+        home_says: "The exam calls this a **jailbreak**."
+        this_exam_says: "This is a **jailbreak**."
+      # True here too: the v1.1 guide also says "prompt injection".
+      - step: beat_1_who_attacks
+        home_says: "The exam calls this **prompt injection**."
+        stays: true
+      - step: beat_4_check_first
+        home_says: "The exam calls this **input sanitization**. The docs say *validation* and *screening*."
+        this_exam_says: "The docs call this *validation* and *screening*."
+  - lesson_id: ccdvf-stop-the-damage
+    topic_id: ccarp-stop-misuse
+    display_order: 2
+    skills:
+      - ccarp-guardrail-placement
+      - ccarp-prompt-injection-surface-and-controls
+      - ccarp-assess-and-rank-risks
+    sentences:
+      - step: beat_1_what_still_holds
+        home_says: "doesn't matter (the exam says *deterministic guardrail*)."
+        this_exam_says: "doesn't matter."
+      # True here too: the v1.1 guide also says "least privilege".
+      - step: beat_2_command_reach
+        home_says: "(the exam says *least privilege*)"
+        stays: true
+      - step: beat_3_close_ways_out
+        home_says: "in many ways (the exam says *data leakage*):"
+        this_exam_says: "in many ways:"
+      - step: beat_4_stack_the_limits
+        home_says: "the next can hold (the exam says *guardrail layering*)."
+        this_exam_says: "the next can hold."
+  # END Topic 2: ccarp-stop-misuse
+
+  # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  # Neither the Home Lesson nor its widgets name an exam, so nothing needs other wording here.
+  - lesson_id: ccdvf-measure-your-app
+    topic_id: ccarp-test-before-launch
+    display_order: 1
+    skills:
+      - ccarp-evaluation-coverage-gaps
+      - ccarp-deriving-evaluations-from-business-processes
+      - ccarp-llm-as-judge-design-and-bias
+    sentences: []
+  # END Topic 3: ccarp-test-before-launch
+
+  # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
+  - lesson_id: ccdvf-effort-and-limits
+    topic_id: ccarp-model-and-request
+    display_order: 1
+    skills:
+      - ccarp-prompting-technique-selection
+      - ccarp-reasoning-effort-and-context-lifecycle
+      - ccarp-model-tier-selection
+    sentences: []
+
+  - lesson_id: ccdvf-choose-a-model
+    topic_id: ccarp-model-and-request
+    display_order: 2
+    skills:
+      - ccarp-model-tier-selection
+    sentences: []
+
+  - lesson_id: ccdvf-place-cache-marks
+    topic_id: ccarp-model-and-request
+    display_order: 4
+    skills:
+      - ccarp-context-composition-and-token-economics
+      - ccarp-cost-and-latency-optimization
+      - ccarp-cache-breakpoints-and-reusable-packaging
+    sentences: []
+  # END Topic 4: ccarp-model-and-request
+
+  # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  - lesson_id: ccdvf-keep-keys-safe
+    topic_id: ccarp-connections
+    display_order: 2
+    skills:
+      - ccarp-authentication-and-authorization-posture
+      # Step 4: the usage report that shows a misused key.
+      - ccarp-instrumentation-and-monitoring-gaps
+    sentences:
+      - step: beat_1_key_off_the_page
+        home_says: "The exam says **server-side proxying**."
+        this_exam_says: "This is called **server-side proxying**."
+      - step: beat_2_one_key_per_place
+        home_says: "The exam says **workspace-scoped key**."
+        this_exam_says: "This is a **workspace-scoped key**."
+      - step: beat_2_one_key_per_place
+        home_says: "the exam says **environment separation**."
+        this_exam_says: "that is **environment separation**."
+      - step: beat_4_watch_key_use
+        home_says: "The exam calls this **access monitoring**."
+        this_exam_says: "This is **access monitoring**."
+  # END Topic 5: ccarp-connections
+
+  # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
+  # Both Home Lessons read the same in this Course, so neither needs a changed sentence.
+  - lesson_id: ccdvf-answer-from-documents
+    topic_id: ccarp-search-and-uptime
+    display_order: 1
+    skills:
+      - ccarp-retrieval-architecture-selection
+      - ccarp-root-cause-isolation-from-logs-and-traces
+    sentences: []
+  - lesson_id: ccdvf-handle-api-errors
+    topic_id: ccarp-search-and-uptime
+    display_order: 3
+    skills:
+      - ccarp-production-reliability-controls
+      - ccarp-instrumentation-and-monitoring-gaps
+    sentences: []
+  # END Topic 6: ccarp-search-and-uptime
+
+  # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  - lesson_id: ccdvf-who-runs-the-agent
+    topic_id: ccarp-whole-design
+    display_order: 1
+    skills:
+      - ccarp-deployment-surface-and-agent-runtime-selection
+    sentences:
+      - step: beat_1_three_parts
+        home_says: "In the first Lessons, your own server ran all three."
+        this_exam_says: "In Architect – Foundations, your own server ran all three."
+      - step: beat_1_three_parts
+        field: starters
+        home_says: "Where was the history in the first Lessons?"
+        this_exam_says: "Where was the history in Architect – Foundations?"
+      - step: beat_2_who_runs_each_part
+        home_says: "The exam calls this a **managed, sandboxed agent runtime**."
+        this_exam_says: "The exam lists it as one kind of **agent runtime**."
+      - step: beat_3_what_leaves_your_servers
+        home_says: "Be careful: in the exam guide, *self-hosted* describes the harness."
+        this_exam_says: "Be careful: the exam guide says *self-hosted* about the Agent SDK."
+  # END Topic 7: ccarp-whole-design
+
+  # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
+  # END Topic 8: ccarp-fix-a-live-app
+
+  # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
+  # END Topic 9: ccarp-rules-and-risks
+
+  # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
+  - lesson_id: ccdvf-share-a-team-setup
+    topic_id: ccarp-claude-code-for-teams
+    display_order: 1
+    skills:
+      - ccarp-packaging-and-distributing-claude-code-workflows
+      - ccarp-agent-sdk-and-claude-code-configuration
+    sentences:
+      - step: beat_1_pick_mechanism
+        home_says: "The exam calls such a form an **extension mechanism**."
+        this_exam_says: "Such a form is an **extension mechanism**."
+      - step: beat_1_pick_mechanism
+        home_says: "**Rule file** (on the exam: Rules file): advice"
+        this_exam_says: "**Rule file**: advice"
+      # ccarp-run-with-nobody-watching, in this same Topic, covers them. --bare keeps permission rules.
+      - step: beat_1_pick_mechanism
+        home_says: "hooks included. A later Topic covers them."
+        this_exam_says: "hooks included. A later Lesson covers them."
+      # True here too: this guide also says "packaging".
+      - step: beat_3_pack_plugin
+        home_says: "The exam calls this **packaging**"
+        stays: true
+      # This guide names no rule files for a plugin.
+      - step: beat_3_pack_plugin
+        home_says: "The exam guide says rule files can be packaged. Today a plugin has no place for them, and its `CLAUDE.md` doesn't load."
+        this_exam_says: "A plugin has no place for rule files, and its `CLAUDE.md` doesn't load."
+
+  - lesson_id: ccdvf-make-a-rule-hold
+    topic_id: ccarp-claude-code-for-teams
+    display_order: 2
+    skills:
+      - ccarp-agent-sdk-and-claude-code-configuration
+    sentences:
+      - step: beat_1_check_what_loads
+        home_says: "and from where (the exam says *hook configuration*)."
+        this_exam_says: "and from where."
+      # True here too: this guide also says "deterministic".
+      - step: beat_2_stop_before_finish
+        home_says: "(the exam says *deterministic*)"
+        stays: true
+      - step: beat_3_clear_guard_answer
+        home_says: "in the system prompt (the exam says *hook as deterministic enforcement*)."
+        this_exam_says: "in the system prompt."
+      - step: beat_4_guard_custom_loop
+        home_says: "(the exam says *approval pattern*)"
+        this_exam_says: "(the exam says *human-in-the-loop checkpoint*)"
+  # END Topic 10: ccarp-claude-code-for-teams
+
+  # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
+  # END Topic 11: ccarp-explain-and-hand-over

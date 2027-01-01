@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
 import {
+  defaultGuideVersionForExam,
   getExamContract,
   hasExamContract,
   type ExamContract,
@@ -193,22 +194,57 @@ const articleMarkdown = new NodeHtmlMarkdown(
   { ignore: ['aside', 'footer', 'nav', 'svg'] },
   {
     'h1,h2,h3,h4': ({ node }) => {
-      const id = node.getAttribute('id');
+      // The Claude Cookbook keeps the ID and the text of a heading in a `div` inside the heading.
+      const wrapper = node.querySelector('div[id]');
+      const id = node.getAttribute('id') ?? wrapper?.getAttribute('id');
       return {
         prefix: `${'#'.repeat(Number(node.tagName[1]))} `,
         postfix: id && /^[a-z][a-z0-9_-]*$/i.test(id) ? ` {#${id}}` : '',
         surroundingNewlines: 2,
+        ...(wrapper && { content: wrapper.textContent.replace(/\s+/g, ' ').trim() }),
       };
     },
   }
 );
 
+/** Approved pages without one `<article>` of their own, and the start tag of the element with their text. */
+const CONTENT_ELEMENT_BY_URL: ReadonlyMap<string, RegExp> = new Map([
+  ['https://alignment.anthropic.com/2025/bloom-auto-evals/', /<(d-article)\b[^>]*>/gi],
+  ['https://genai.owasp.org/llm-top-10/', /<([a-z][a-z0-9-]*)\b[^>]*\sid="content"[^>]*>/gi],
+  [
+    'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html',
+    /<([a-z][a-z0-9-]*)\b[^>]*\sid="main-col-body"[^>]*>/gi,
+  ],
+]);
+
+/** The HTML inside the only element with this start tag, or `null`. */
+function innerHtmlOf(html: string, startTag: RegExp): string | null {
+  // Script text may hold tags that would break the count below.
+  const markup = html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, '');
+  const openings = [...markup.matchAll(startTag)];
+  if (openings.length !== 1) return null;
+  const [opening] = openings;
+  const start = opening.index + opening[0].length;
+  const sameTag = new RegExp(`<(/?)${opening[1]}\\b[^>]*>`, 'gi');
+  sameTag.lastIndex = start;
+  let depth = 1;
+  for (let tag = sameTag.exec(markup); tag; tag = sameTag.exec(markup)) {
+    depth += tag[1] ? -1 : 1;
+    if (depth === 0) return markup.slice(start, tag.index);
+  }
+  return null;
+}
+
 function extractArticleMarkdown(html: string, sourceUrl: string): string {
-  const articles = [...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article\s*>/gi)];
-  if (articles.length !== 1) {
+  const contentElement = CONTENT_ELEMENT_BY_URL.get(sourceUrl);
+  const bodies = contentElement
+    ? [innerHtmlOf(html, contentElement)]
+    : [...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article\s*>/gi)].map((m) => m[1]);
+  const [body] = bodies;
+  if (bodies.length !== 1 || body === null) {
     throw new Error(`Expected one official article body at ${sourceUrl}`);
   }
-  const markdown = articleMarkdown.translate(articles[0][1]).trim();
+  const markdown = articleMarkdown.translate(body).trim();
   if (!markdown) {
     throw new Error(`Official article body is empty at ${sourceUrl}`);
   }
@@ -333,13 +369,6 @@ export async function ensureDocumentIndex(
   await pc.createIndex(createOpts);
 }
 
-function defaultGuideVersionForIngestExam(examCode: ExamCode): string | undefined {
-  if (examCode === 'ccar-f') return '1.2';
-  if (examCode === 'ccdv-f') return '1.1';
-  if (examCode === 'demo-f') return '1.0';
-  return undefined;
-}
-
 /**
  * Fetches, chunks, validates, and (unless dryRun) upserts the curated official exam corpus
  * into a per-exam versioned Pinecone Document Index namespace.
@@ -373,7 +402,7 @@ export async function ingestCorpus(options: IngestCorpusOptions): Promise<Corpus
     options.guideVersion?.trim() ||
     options.contract?.guideVersion ||
     options.guideSpec?.guideVersion ||
-    defaultGuideVersionForIngestExam(examCode);
+    defaultGuideVersionForExam(examCode);
   const contract: ExamContract | null =
     options.contract ??
     (requestedGuideVersion && hasExamContract(examCode, requestedGuideVersion)

@@ -1,0 +1,67 @@
+asset_id: ccarp_move_quiz_1_twin
+lesson_id: ccarp-move-to-a-new-model
+widget_kind: concept_check
+title: "Twin 1: The Ferry Timetable"
+check_id: chk_ccarp_move_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_read_model_dates
+twin_of_asset_id: ccarp_move_quiz_1
+task_statement_ids:
+  - ccarp-model-version-migration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact is flipped: this app runs on Microsoft Foundry, which follows Anthropic's
+  dates. So the earlier day counts, and Google's page says nothing about this app. The company's
+  wish for April can't come true. January is too early, because the tests aren't finished.
+prompt_markdown: >-
+  Today is 10 January. A ferry company's timetable app runs on Microsoft Foundry. It names the
+  full ID of its model, Elm 2. Anthropic's page lists Elm 2 as deprecated, with 1 March as the
+  last day. Google's page lists it as active, not sooner than 1 September. Tests of the new model
+  take until 10 February. The company would like to move the app with its summer timetable on
+  20 April, but the app must never stop. When should it move?
+options:
+  - option_id: opt_n5r8d2wx
+    label: "Move in August, when the busiest weeks of the summer are over"
+  - option_id: opt_h6v3q9tm
+    label: "Move in January, while very few people take the ferry"
+  - option_id: opt_b2k7j4zf
+    label: "Move in February, in the middle of the winter timetable"
+  - option_id: opt_x9y4m6pc
+    label: "Move in April, together with the new summer timetable"
+server_only:
+  correct_option_ids:
+    - opt_b2k7j4zf
+  per_option_rationales:
+    opt_n5r8d2wx: >
+      August is before 1 September, so this would be safe on Google Cloud managed by Google. But this
+      app doesn't run there. On Microsoft Foundry, requests to Elm 2 fail after 1 March.
+    opt_h6v3q9tm: >
+      This would be right if the tests were finished. But they take until 10 February, so in January
+      nobody knows yet how well the new model answers. Elm 2 runs until 1 March, so there is time to
+      finish them.
+    opt_b2k7j4zf: >
+      Microsoft Foundry follows Anthropic's page, and there the last day is 1 March. The tests end on
+      10 February, so the company has more than two weeks left to move. The month doesn't fit its
+      wish, but the app never stops.
+    opt_x9y4m6pc: >
+      This would be right on Google Cloud managed by Google, where Elm 2 runs at least until
+      1 September. Here it stops on 1 March. The full model ID doesn't help then: the requests fail,
+      and they don't go to another model.
+  explanation_summary: >
+    The same model can have two last days. What counts is the place where your app runs: Microsoft
+    Foundry follows Anthropic's page, and Amazon Bedrock and Google Cloud managed by Google set
+    their own dates. Find the day that counts first. Then finish the tests and the move before it,
+    even if another month fits your plans better.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/model-deprecations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

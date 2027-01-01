@@ -1,0 +1,37 @@
+# Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
+course_id: ccdv-p-v1.0
+exam_guide_version: "1.0"
+entries: []
+
+  # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
+  # END Topic 1: ccdvp-monitoring
+
+  # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  # END Topic 2: ccdvp-evaluation
+
+  # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
+  # END Topic 3: ccdvp-reliability
+
+  # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  # END Topic 4: ccdvp-releases-and-search
+
+  # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  # END Topic 5: ccdvp-agent-teams
+
+  # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  # END Topic 6: ccdvp-long-runs
+
+  # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  # END Topic 7: ccdvp-incidents
+
+  # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  # END Topic 8: ccdvp-cost-and-speed
+
+  # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
+  # END Topic 9: ccdvp-security
+
+  # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # END Topic 10: ccdvp-coding-fleets
+
+  # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  # END Topic 11: ccdvp-unattended-and-company

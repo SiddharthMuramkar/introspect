@@ -1,0 +1,54 @@
+asset_id: ccarp_cause_quiz_1_twin
+lesson_id: ccarp-find-the-real-cause
+widget_kind: concept_check
+title: "Twin 1: 50 Curtains for a School"
+check_id: chk_ccarp_cause_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_read_from_the_top
+twin_of_asset_id: ccarp_cause_quiz_1
+task_statement_ids:
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+tutor_notes: >
+  Twin of quiz 1 with the other answer. In the quiz, the main agent lost a fact that it had. Here,
+  the helper does. Its task is complete: 50 curtains, 8 of them dark. The helper had this fact and
+  left it out. So step 4 is the first result that doesn't follow from what the step had.
+prompt_markdown: >-
+  A school gets 50 light curtains, but the film room needs dark ones. The trace shows all prompts and
+  results. Which step is the root cause?
+code_language: text
+code_snippet: |
+  Step 1  School: "Please order 50 curtains, 8 of them dark."
+  Step 2  get_prices returns: light 30 euros, dark 45 euros
+  Step 3  The main agent gives a helper this task:
+          "Write an order for 50 curtains: 42 light, 8 dark."
+  Step 4  The helper returns: "50 light curtains"
+  Step 5  create_order returns: accepted, 50 light curtains
+  Step 6  Claude: "Your 50 curtains are on their way."
+options:
+  - option_id: opt_k6d2y9vm
+    label: "Step 2, when the main agent looked up the two prices"
+  - option_id: opt_g1x8c5tr
+    label: "Step 5, when the order tool accepted light curtains"
+  - option_id: opt_p4h7w3nf
+    label: "Step 3, when the helper got its task from the main agent"
+  - option_id: opt_e9b6q1zs
+    label: "Step 4, when the helper wrote down what it should order"
+server_only:
+  correct_option_ids:
+    - opt_e9b6q1zs
+  per_option_rationales:
+    opt_k6d2y9vm: "The tool returned both prices, and both are right. Nothing was lost in this step."
+    opt_g1x8c5tr: "The tool accepted the order that it got. The dark curtains were already missing in that order."
+    opt_p4h7w3nf: "The main agent passed on everything: 42 light and 8 dark curtains. This step follows from what the school wrote."
+    opt_e9b6q1zs: "The helper's task asks for 8 dark curtains, and its order has none. This is the first result that doesn't follow from what the step was given."
+  explanation_summary: >
+    The task in step 3 is complete, so the mistake can't come from there. The helper got the 8 dark
+    curtains and lost them in step 4. That is the root cause, and step 5 and step 6 only pass it on.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/opentelemetry"
+      scope_constraint: standard

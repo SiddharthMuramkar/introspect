@@ -1,0 +1,58 @@
+asset_id: ccarp_cause_s1_first_wrong_step
+lesson_id: ccarp-find-the-real-cause
+widget_kind: concept_check
+title: "Quick check: A Van for 3,680 Euros"
+check_id: chk_ccarp_cause_s1_first_wrong_step
+check_kind: single_choice
+covers_beat_id: beat_1_read_from_the_top
+task_statement_ids:
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. The tool list promises month/day, but `get_booking` sends 5 March as 05/03, which is
+  day/month. So step 2 is the first result that doesn't follow from what the step had. Claude reads
+  05/03 as May 3, which is right for the tool list. 92 days and 3,680 euros (40 euros a day) are right
+  for these dates. The correct price is 120 euros for three days. Before they answer, let the learner
+  say for each step what it was given. Don't point to the order of day and month.
+prompt_markdown: >-
+  A customer books a van for three days. The assistant of the car rental says that it costs 3,680
+  euros. This trace has full content. Which step went wrong first?
+code_language: text
+code_snippet: |
+  Tool list  get_booking: returns the dates as month/day
+  Step 1     Customer: "What will booking 512 cost?"
+  Step 2     get_booking finds: March 5 to March 8
+             and returns: "05/03 to 08/03"
+  Step 3     Claude calls count_days("May 3", "August 3")
+  Step 4     count_days returns: 92
+  Step 5     get_price(92 days) returns: 3,680 euros
+  Step 6     Claude: "Your rental costs 3,680 euros."
+options:
+  - option_id: opt_m3k8v5tq
+    label: "Step 3, the two dates that Claude passed on"
+  - option_id: opt_z7c2h9wd
+    label: "Step 5, the price that `get_price` worked out"
+  - option_id: opt_r4n6x1jp
+    label: "Step 2, the dates that `get_booking` sent back"
+  - option_id: opt_f8b5y3sg
+    label: "Step 6, the amount that Claude told the customer"
+server_only:
+  correct_option_ids:
+    - opt_r4n6x1jp
+  per_option_rationales:
+    opt_m3k8v5tq: "Claude read 05/03 as May 3, because the tool list says that the month comes first. So this step follows from what it was given."
+    opt_z7c2h9wd: "3,680 euros is the right price for 92 days. The number catches the eye, but this step only worked with the days that it got."
+    opt_r4n6x1jp: "The tool found March 5, and it promises month/day. But it sent 05/03, which is day/month. This result doesn't follow from what the tool had, and every later step builds on it."
+    opt_f8b5y3sg: "Claude repeats the price that it got. The customer sees only this step, but it shows the damage and not the cause."
+  explanation_summary: >
+    The root cause is the date format in step 2. Let `get_booking` send 2027-03-05, which everybody
+    reads in the same way. Then the later steps work without any change: 3 days, 120 euros. No step
+    reported an error here. You found the mistake only because the trace shows the dates, and that
+    needs full content.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/opentelemetry"
+      scope_constraint: standard

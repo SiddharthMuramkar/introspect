@@ -1,0 +1,55 @@
+asset_id: ccarp_pause_quiz_2
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Quiz 2: 80 market stalls"
+check_id: chk_ccarp_pause_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_lighter_than_a_pause
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  A wrong move does no harm until Friday, if somebody can put it back. Ask what the clerk would
+  need for that, and which answer gives it to her. How far a stall moves says nothing about
+  whether the move can be undone.
+prompt_markdown: >-
+  Sellers at a city market write in when they want another place. An agent moves their stalls on a
+  plan, which is printed on Friday. Sellers report a wrong move the same day. Until Friday, nobody
+  else gets the old place, so a wrong move does no harm if it is put right. Last month that took
+  hours, because nobody knew where the stall had stood. So now a clerk says yes to each of 80 moves
+  a week, and sellers wait for days. Which setup should the city use?
+options:
+  - option_id: opt_w6m4c9g3
+    label: "Ask a clerk about long moves, and let the short ones run"
+  - option_id: opt_p3t7h2v9
+    label: "Ask a clerk about every move, and hold it for her answer"
+  - option_id: opt_z8k5n4b6
+    label: "Refuse a taken place in code, and let the other moves run"
+  - option_id: opt_d2r8x5k7
+    label: "Log where each stall stood before, and let every move run"
+server_only:
+  correct_option_ids:
+    - opt_d2r8x5k7
+  per_option_rationales:
+    opt_w6m4c9g3: >
+      A long move can be put right until Friday too, so it doesn't need the clerk. And after a
+      wrong short move, still nobody knows where the stall stood.
+    opt_p3t7h2v9: >
+      It works like this today. She finds mistakes, but 80 moves wait for one clerk. And each of
+      them could be undone if the old place were known.
+    opt_z8k5n4b6: >
+      This stops two stalls on one place. But a stall can also go to a wrong place that is free,
+      and then still nobody knows where it stood.
+    opt_d2r8x5k7: >
+      Now a wrong move can be put right quickly until Friday, and there is a record of it. That
+      makes it a step that may run without a person, and sellers get their answer at once.
+  explanation_summary: >
+    Before you take a pause away, name what makes the step acceptable without a person. Here the
+    way back was missing: log the old place, and the step can be undone.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions"
+      scope_constraint: standard

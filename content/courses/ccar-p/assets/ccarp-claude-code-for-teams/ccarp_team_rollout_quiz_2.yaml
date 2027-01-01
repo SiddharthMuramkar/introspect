@@ -1,0 +1,56 @@
+asset_id: ccarp_team_rollout_quiz_2
+lesson_id: ccarp-package-and-lock-claude-code
+widget_kind: concept_check
+title: "Quiz 2: The cable car's nightly tests"
+check_id: chk_ccarp_team_rollout_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_lock_the_least
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings-reference"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+tutor_notes: >
+  `allowManagedPermissionRulesOnly` drops allow rules from all settings files outside the
+  managed ones and from `--allowedTools`. The lock has to stay, so the rule has to be a managed
+  one, although that gives it to everybody. The flag is the tempting answer, because it works
+  without the lock. Ask which places the lock leaves over.
+prompt_markdown: >-
+  A cable car company wants all permission rules to come from its administrator. So the managed
+  settings now turn on `allowManagedPermissionRulesOnly`, and `permissions.defaultMode` is
+  `dontAsk`. Since then, the nightly job can't run `php artisan test` any more. It starts
+  `claude -p` in a trusted folder, and until yesterday a rule in the repository's
+  `.claude/settings.json` allowed the command. The two managed keys have to stay. What gets the
+  tests running?
+options:
+  - option_id: opt_r9k4t7n2
+    label: "Pass the rule with `--allowedTools`, where it counts for this job alone"
+  - option_id: opt_d3w8f5m6
+    label: "Add the rule to `.claude/settings.local.json`, where it ranks above the team's file"
+  - option_id: opt_x7b2q9j4
+    label: "Add the rule to the managed settings, where it counts for the whole company"
+  - option_id: opt_t5h6c3v8
+    label: "Add the rule to `~/.claude/settings.json` on the build server, where only its jobs use it"
+server_only:
+  correct_option_ids:
+    - opt_x7b2q9j4
+  per_option_rationales:
+    opt_r9k4t7n2: "Without the lock, this would be the smallest place. But `allowManagedPermissionRulesOnly` also drops the allow rules from `--allowedTools`, so the command is refused as before."
+    opt_d3w8f5m6: "That file does rank higher than the repository's settings. But it isn't a managed file, so the lock drops its rules as well."
+    opt_x7b2q9j4: "The lock keeps managed rules and drops the others, so this is the one place that is left. `dontAsk` then lets this one command run, and both keys stay. The price is that everybody gets the rule."
+    opt_t5h6c3v8: "No developer would get the rule. But a user's own settings aren't managed settings, so the lock drops this rule too."
+  explanation_summary: >
+    Before you turn on a lock, look at what each job brings along. With
+    `allowManagedPermissionRulesOnly`, only managed allow rules count. A rule that a job needs
+    has to move there first.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/settings-reference"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/managed-settings"
+      scope_constraint: standard

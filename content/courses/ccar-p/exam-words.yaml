@@ -1,0 +1,1218 @@
+# Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
+course_id: ccar-p-v1.1
+exam_guide_version: "1.1"
+entries:
+
+  # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
+  - id: ccarp-word-accountability
+    word: "accountability"
+    plain_sentence: "A named person can explain the result, change it and answers for it."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_3_name_the_person
+    step_number: 3
+    doc_url: https://www.anthropic.com/legal/aup
+
+  - id: ccarp-word-agent-skill
+    word: "Agent Skill"
+    plain_sentence: "A folder of reusable instructions that an agent loads when a task needs them (in a repo, a plugin, or uploaded via the API)."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_1_where_skills_live
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/skills-explained
+
+  - id: ccarp-word-delegation
+    word: "delegation"
+    plain_sentence: "Deciding who does which part of a job, Claude or a person."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_1_split_the_job
+    step_number: 1
+    doc_url: https://academy.claude.com/courses/ai-fluency-framework-foundations/a-closer-look-at-delegation
+
+  - id: ccarp-word-delegation-boundary
+    word: "delegation boundary"
+    plain_sentence: "The line between what Claude decides, what code enforces, and what a person approves."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_4_rule_without_code
+    step_number: 4
+    doc_url: https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop
+
+  - id: ccarp-word-error-recovery
+    word: "error recovery"
+    plain_sentence: "Going on after a failure without losing or repeating work."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_4_replace_silent_worker
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system
+
+  - id: ccarp-word-governance
+    word: "governance"
+    plain_sentence: "Who may change a Skill, who reviews the change, and which version runs in production."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_3_look_after_a_skill
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
+
+  - id: ccarp-word-observability
+    word: "observability"
+    plain_sentence: "Being able to see afterwards what each part did."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_3_what_the_record_tells
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+
+  - id: ccarp-word-orchestrator
+    word: "orchestrator"
+    plain_sentence: "The part that hands out the work and puts the results together."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_1_read_the_plan
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccarp-word-reversibility
+    word: "reversibility"
+    plain_sentence: "Whether an effect can be undone, by whom and at what cost."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_2_two_questions
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  - id: ccarp-word-skill-version-pinning
+    word: "Skill version pinning"
+    plain_sentence: "Loading a fixed Skill version ID so unreviewed edits cannot reach live traffic."
+    lesson_id: ccarp-one-skill-many-teams
+    lesson_title: "Give every team the same steps with one Skill"
+    beat_id: beat_1_where_skills_live
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/enterprise
+
+  - id: ccarp-word-stakes
+    word: "stakes"
+    plain_sentence: "How bad a mistake is, and for whom."
+    lesson_id: ccarp-who-does-each-part
+    lesson_title: "Decide what Claude does and what a person keeps"
+    beat_id: beat_2_two_questions
+    step_number: 2
+    doc_url: https://www.anthropic.com/legal/aup
+
+  - id: ccarp-word-task-boundary
+    word: "task boundary"
+    plain_sentence: "Where one worker's job ends and the next one begins."
+    lesson_id: ccarp-check-a-team-of-agents
+    lesson_title: "Find the weak spot in a team of agents"
+    beat_id: beat_1_read_the_plan
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/multi-agent-research-system
+  # END Topic 1: ccarp-who-does-what
+
+  # BEGIN Topic 2: ccarp-stop-misuse (Stopping misuse, #258)
+  - id: ccarp-word-acceptable-risk-path
+    word: "acceptable-risk path"
+    plain_sentence: "Steps that may run without a person."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_3_lighter_than_a_pause
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  - id: ccarp-word-checkpoint
+    word: "checkpoint"
+    plain_sentence: "The place where the work stops until a person says yes."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_2_place_the_pause
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccarp-word-false-positive
+    word: "false positive"
+    plain_sentence: "An honest request that a guard wrongly blocks."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_4_screen_meaning
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/claude-code-auto-mode
+
+  - id: ccarp-word-guardrail
+    word: "guardrail"
+    plain_sentence: "A control that stops misuse at one point of the design."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_2_guard_on_the_path
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+
+  - id: ccarp-word-human-in-the-loop
+    word: "human in the loop"
+    plain_sentence: "A person has to say yes before a step runs."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_1_check_on_the_tool
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude
+
+  - id: ccarp-word-irreversible
+    word: "irreversible"
+    plain_sentence: "It can't be undone."
+    lesson_id: ccarp-pause-where-it-counts
+    lesson_title: "Pause only the step you can't take back"
+    beat_id: beat_1_check_on_the_tool
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/measuring-agent-autonomy
+
+  - id: ccarp-word-misuse-path
+    word: "misuse path"
+    plain_sentence: "The path untrusted content or abuse takes from entry to harm."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_1_trace_misuse_path
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment-risks
+
+  - id: ccarp-word-screening
+    word: "screening"
+    plain_sentence: "A separate check of a message before Claude acts on it."
+    lesson_id: ccarp-put-the-guard-in-the-way
+    lesson_title: "Put the guard where the misuse must pass"
+    beat_id: beat_4_screen_meaning
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks
+  # END Topic 2: ccarp-stop-misuse
+
+  # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  - id: ccarp-word-95th-percentile
+    word: "95th percentile"
+    plain_sentence: "95 of 100 replies are at least this fast."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_3_six_dimensions
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  - id: ccarp-word-a-b-test
+    word: "A/B test"
+    plain_sentence: "Two groups of users get two versions, and you compare them."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_4_job_for_each_test
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccarp-word-baseline
+    word: "baseline"
+    plain_sentence: "The version you compare with, usually the one that is live."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_2_old_against_itself
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  - id: ccarp-word-groundedness
+    word: "groundedness"
+    plain_sentence: "How many of the claims are backed by the source Claude was given."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_3_six_dimensions
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccarp-word-judge-drift
+    word: "judge drift"
+    plain_sentence: "The judge's marks move although the answers didn't."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_4_who_moved
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+
+  - id: ccarp-word-llm-as-judge
+    word: "LLM-as-judge"
+    plain_sentence: "Claude marks the answers of another Claude call."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_1_blind_human_labels
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+
+  - id: ccarp-word-position-bias
+    word: "position bias"
+    plain_sentence: "The judge prefers an answer because of its place."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_2_three_unfair_habits
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+
+  - id: ccarp-word-regression
+    word: "regression"
+    plain_sentence: "Something that used to work and now doesn't."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_4_say_what_it_shows
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccarp-word-release-gate
+    word: "release gate"
+    plain_sentence: "A test that a version has to pass before it goes live."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_2_pass_mark_from_cost
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/the-anatomy-of-effective-commerce-agents
+
+  - id: ccarp-word-run-to-run-variance
+    word: "run-to-run variance"
+    plain_sentence: "How much one version's score moves by itself."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_2_old_against_itself
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  - id: ccarp-word-self-preference
+    word: "self-preference"
+    plain_sentence: "The judge prefers text from its own model."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_2_three_unfair_habits
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+
+  - id: ccarp-word-success-criterion
+    word: "success criterion"
+    plain_sentence: "The number a version must reach before it goes live."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_2_pass_mark_from_cost
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  - id: ccarp-word-trial
+    word: "trial"
+    plain_sentence: "One run of one case."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_3_test_you_can_pay
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccarp-word-verbosity-bias
+    word: "verbosity bias"
+    plain_sentence: "The judge prefers the longer answer."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_2_three_unfair_habits
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/building-strong-safety-evaluations
+  # END Topic 3: ccarp-test-before-launch
+
+  # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)
+  # cache hit rate
+  - id: ccarp-word-cache-hit-rate
+    word: "cache hit rate"
+    plain_sentence: "The share of the input that was read from the cache."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_3_fix_block_order
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  # cache lifetime (TTL)
+  - id: ccarp-word-cache-lifetime
+    word: "cache lifetime (TTL)"
+    plain_sentence: "How long a saved start stays in the cache: 5 minutes or 1 hour."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_2_match_call_frequency
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+
+  # call volume
+  - id: ccarp-word-call-volume
+    word: "call volume"
+    plain_sentence: "How many calls you make in a day."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_4_cut_that_pays
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  # compaction
+  - id: ccarp-word-compaction
+    word: "compaction"
+    plain_sentence: "Summarizing the messages sent to a compaction call (in the Messages API, all passed messages unless your app holds recent turns out)."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand
+
+  # context editing
+  - id: ccarp-word-context-editing
+    word: "context editing"
+    plain_sentence: "Removing old tool results from the chat before Claude reads it again."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing
+
+  # few-shot
+  - id: ccarp-word-few-shot
+    word: "few-shot"
+    plain_sentence: "Instructions with a few worked examples to steer tone, layout, or close calls."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_3_match_fix_to_mistake
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  # memory tool
+  - id: ccarp-word-memory-tool
+    word: "memory tool"
+    plain_sentence: "A client-run tool with which Claude keeps notes in files that your app stores and scopes."
+    lesson_id: ccarp-keep-a-long-run-sharp
+    lesson_title: "Keep a long run fast and on track"
+    beat_id: beat_2_what_fills_the_chat
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool
+
+  # native thinking
+  - id: ccarp-word-native-thinking
+    word: "native thinking"
+    plain_sentence: "Built-in model reasoning (adaptive thinking), steered by effort."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive
+
+  # prompted reasoning
+  - id: ccarp-word-prompted-reasoning
+    word: "prompted reasoning"
+    plain_sentence: "Asking Claude to work out steps in scratchpad tags when native thinking is off."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  # token budget
+  - id: ccarp-word-token-budget
+    word: "token budget"
+    plain_sentence: "The number of tokens you allow for one request."
+    lesson_id: ccarp-cut-what-costs-most
+    lesson_title: "Cut the part you pay for most"
+    beat_id: beat_1_what_fills_the_bill
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/token-counting
+
+  # underspecification
+  - id: ccarp-word-underspecification
+    word: "underspecification"
+    plain_sentence: "The prompt leaves something open that Claude has to guess."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_1_open_or_contradicting
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+  # zero-shot
+  - id: ccarp-word-zero-shot
+    word: "zero-shot"
+    plain_sentence: "Clear instructions without examples."
+    lesson_id: ccarp-fix-what-fails
+    lesson_title: "Let the mistakes tell you what to add"
+    beat_id: beat_4_examples_or_thinking
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
+  # END Topic 4: ccarp-model-and-request
+
+  # BEGIN Topic 5: ccarp-connections (Connecting Claude to other systems, #261)
+  - id: ccarp-word-agent-to-agent-handoff
+    word: "agent-to-agent handoff"
+    plain_sentence: "One agent gives a whole job to another agent."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_1_result_or_whole_job
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/multiagent-orchestration
+
+  - id: ccarp-word-authentication
+    word: "authentication"
+    plain_sentence: "Proving who is calling."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_1_follow_one_request
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
+
+  - id: ccarp-word-authorization
+    word: "authorization"
+    plain_sentence: "What that caller may do."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_1_follow_one_request
+    step_number: 1
+    doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+
+  - id: ccarp-word-cli
+    word: "CLI"
+    plain_sentence: "A command line program, such as git or gh."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_2_pick_the_way_in
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
+
+  - id: ccarp-word-credential-exposure
+    word: "credential exposure"
+    plain_sentence: "Someone who shouldn't can read a key."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_2_hide_the_key
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/secure-deployment
+
+  - id: ccarp-word-deferred-tool-loading
+    word: "deferred tool loading"
+    plain_sentence: "Loading a tool's description only when needed: this saves context space, but Claude can still use the tool."
+    lesson_id: ccarp-trim-an-agents-tools
+    lesson_title: "Take away the tools a job doesn't need"
+    beat_id: beat_2_test_each_tool
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
+
+  - id: ccarp-word-direct-api-call
+    word: "direct API call"
+    plain_sentence: "Your own code calls the other system."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_2_pick_the_way_in
+    step_number: 2
+    doc_url: https://claude.com/resources/articles/building-agents-that-reach-production-systems-with-mcp
+
+  - id: ccarp-word-minimal-footprint
+    word: "minimal footprint"
+    plain_sentence: "An agent takes up no more context space and access than its job needs."
+    lesson_id: ccarp-trim-an-agents-tools
+    lesson_title: "Take away the tools a job doesn't need"
+    beat_id: beat_2_test_each_tool
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  - id: ccarp-word-privilege-escalation
+    word: "privilege escalation"
+    plain_sentence: "Getting more rights than you were given."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_3_person_not_message
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+
+  - id: ccarp-word-stateless
+    word: "stateless"
+    plain_sentence: "Nothing is remembered between two calls."
+    lesson_id: ccarp-pick-the-connection
+    lesson_title: "Choose how Claude reaches another system"
+    beat_id: beat_3_where_state_lives
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/specification/2026-07-28/basic
+
+  - id: ccarp-word-token-passthrough
+    word: "token passthrough"
+    plain_sentence: "Sending a token on to a service it wasn't made for."
+    lesson_id: ccarp-check-who-is-asking
+    lesson_title: "Let nobody get more through the agent"
+    beat_id: beat_4_token_for_your_server
+    step_number: 4
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices
+
+  - id: ccarp-word-tool-search
+    word: "tool search"
+    plain_sentence: "Letting Claude search for a tool on demand instead of loading dozens of descriptions up front."
+    lesson_id: ccarp-trim-an-agents-tools
+    lesson_title: "Take away the tools a job doesn't need"
+    beat_id: beat_3_what_fills_context
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
+  # END Topic 5: ccarp-connections
+
+  # BEGIN Topic 6: ccarp-search-and-uptime (Searching documents and handling failures, #262)
+  - id: ccarp-word-agentic-search
+    word: "agentic search"
+    plain_sentence: "Claude calls search tools itself and decides what to look up next."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_2_rank_follow_or_load
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/effective-context-engineering-for-ai-agents
+
+  - id: ccarp-word-alert
+    word: "alert"
+    plain_sentence: "A message to a person when a number leaves its normal range."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_3_signals_and_person
+    step_number: 3
+    doc_url: https://platform.claude.com/cookbook/observability-opentelemetry-tracing
+
+  - id: ccarp-word-bm25
+    word: "BM25"
+    plain_sentence: "Exact-word lexical search that catches part numbers, IDs, and literal terms."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_1_index_meaning_and_words
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  - id: ccarp-word-circuit-breaker
+    word: "circuit breaker"
+    plain_sentence: "Stopping retries temporarily when a downstream service stays down."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_3_retry_in_one_layer
+    step_number: 3
+    doc_url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html
+
+  - id: ccarp-word-contextual-retrieval
+    word: "contextual retrieval"
+    plain_sentence: "Prepending a short source note to each chunk at index time so passages keep their context."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_1_index_meaning_and_words
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  - id: ccarp-word-fallback
+    word: "fallback"
+    plain_sentence: "What the app does when a retrieval stage fails or returns nothing."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_4_degrade_safely
+    step_number: 4
+    doc_url: https://platform.claude.com/cookbook/capabilities-retrieval-augmented-generation-guide
+
+  - id: ccarp-word-idempotency-key
+    word: "idempotency key"
+    plain_sentence: "One saved ID per intended action that the server stores with the original result so repeats replay without acting twice."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_4_no_double_effect
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/api/claude-code/routines-fire
+
+  - id: ccarp-word-instrumentation
+    word: "instrumentation"
+    plain_sentence: "The code that writes down what each step did."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_1_missing_link
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+
+  - id: ccarp-word-jitter
+    word: "jitter"
+    plain_sentence: "Small random spread added to retry delays so clients do not collide in waves."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_3_retry_in_one_layer
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/webhooks
+
+  - id: ccarp-word-progressive-discovery
+    word: "progressive discovery"
+    plain_sentence: "Showing a short index or list first and loading full details only when needed."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_2_rank_follow_or_load
+    step_number: 2
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices
+
+  - id: ccarp-word-rag-pipeline
+    word: "RAG pipeline"
+    plain_sentence: "Code searches an index first and passes the retrieved passages to Claude."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_1_index_meaning_and_words
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  - id: ccarp-word-rate-limit
+    word: "rate limit"
+    plain_sentence: "Separate per-minute ceilings on requests (RPM), input tokens (ITPM), and output tokens (OTPM)."
+    lesson_id: ccarp-stop-retries-piling-up
+    lesson_title: "Slow down without doing things twice"
+    beat_id: beat_1_which_limit_is_full
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+
+  - id: ccarp-word-reranking
+    word: "reranking"
+    plain_sentence: "Fetching a wider candidate pool and using a second model to reorder the best hits."
+    lesson_id: ccarp-pick-a-way-to-search
+    lesson_title: "Choose how Claude finds the right page"
+    beat_id: beat_2_rank_follow_or_load
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  - id: ccarp-word-span
+    word: "span"
+    plain_sentence: "One step in a trace, such as one model call."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_1_missing_link
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+
+  - id: ccarp-word-telemetry
+    word: "telemetry"
+    plain_sentence: "The numbers and records that a running system sends out."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_2_why_it_stayed_green
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+
+  - id: ccarp-word-trace
+    word: "trace"
+    plain_sentence: "The record of all steps of one run, joined together."
+    lesson_id: ccarp-notice-a-hidden-failure
+    lesson_title: "Notice a failure that nobody reports"
+    beat_id: beat_1_missing_link
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+  # END Topic 6: ccarp-search-and-uptime
+
+  # BEGIN Topic 7: ccarp-whole-design (Choosing the whole design, #267)
+  - id: ccarp-word-agent-runtime
+    word: "agent runtime"
+    plain_sentence: "The program that runs the agent's loop."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_4_what_you_give_up
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/agent-sdk/overview
+
+  - id: ccarp-word-data-residency
+    word: "data residency"
+    plain_sentence: "The rule about where data is handled and stored."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_1_who_runs_each_surface
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
+
+  - id: ccarp-word-deployment-surface
+    word: "deployment surface"
+    plain_sentence: "The service through which you reach Claude."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_1_who_runs_each_surface
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
+
+  - id: ccarp-word-feedback
+    word: "feedback"
+    plain_sentence: "The way back from mistakes in use to a better version."
+    lesson_id: ccarp-find-what-breaks-first
+    lesson_title: "Find the part that gives way first"
+    beat_id: beat_1_follow_to_the_end
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+
+  - id: ccarp-word-maintainability
+    word: "maintainability"
+    plain_sentence: "One part can be changed without breaking the others."
+    lesson_id: ccarp-find-what-breaks-first
+    lesson_title: "Find the part that gives way first"
+    beat_id: beat_4_change_one_part
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/managed-agents
+
+  - id: ccarp-word-scalability
+    word: "scalability"
+    plain_sentence: "The design still works when much more traffic comes."
+    lesson_id: ccarp-find-what-breaks-first
+    lesson_title: "Find the part that gives way first"
+    beat_id: beat_2_first_to_overflow
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+
+  - id: ccarp-word-sla-ceiling
+    word: "SLA ceiling"
+    plain_sentence: "The longest wait that the agreement allows."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_2_ceiling_or_wish
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+
+  - id: ccarp-word-solution-cost
+    word: "solution cost"
+    plain_sentence: "What each finished case costs, staff time included."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_2_ceiling_or_wish
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence
+
+  - id: ccarp-word-trade-off
+    word: "trade-off"
+    plain_sentence: "What you give up for what you gain."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_3_design_moves_number
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-effective-agents
+
+  - id: ccarp-word-trust-condition
+    word: "trust condition"
+    plain_sentence: "What the design takes on trust about a caller, a text or a store."
+    lesson_id: ccarp-find-what-breaks-first
+    lesson_title: "Find the part that gives way first"
+    beat_id: beat_3_trusts_too_much
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+
+  - id: ccarp-word-value-pillar
+    word: "value pillar"
+    plain_sentence: "A goal the business has named, such as less staff time or lower cost."
+    lesson_id: ccarp-pay-for-what-helps
+    lesson_title: "Choose the design that pays off"
+    beat_id: beat_1_wish_to_number
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents
+
+  - id: ccarp-word-zero-data-retention
+    word: "zero data retention"
+    plain_sentence: "An agreement that prompts and replies aren't kept once the reply is sent, except for legal or misuse reasons."
+    lesson_id: ccarp-pick-where-claude-runs
+    lesson_title: "Choose where Claude runs when a rule decides"
+    beat_id: beat_2_residency_rule_first
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+  # END Topic 7: ccarp-whole-design
+
+  # BEGIN Topic 8: ccarp-fix-a-live-app (Fixing an app that is already live, #268)
+  - id: ccarp-word-behavioral-drift
+    word: "behavioral drift"
+    plain_sentence: "The same prompt gets different answers after a change of model."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_2_compare_by_group
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/models/opus-5-6/migration-guide
+
+  - id: ccarp-word-binding-constraint
+    word: "binding constraint"
+    plain_sentence: "The limit that isn't met, so it decides what you choose or fix."
+    lesson_id: ccarp-make-slow-answers-faster
+    lesson_title: "Make slow answers faster, not worse"
+    beat_id: beat_1_split_the_wait
+    step_number: 1
+    doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization
+
+  - id: ccarp-word-deprecated
+    word: "deprecated"
+    plain_sentence: "Still running, but with an end in sight."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+  - id: ccarp-word-hallucination
+    word: "hallucination"
+    plain_sentence: "The answer says something that no source supports."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_2_first_wrong_step
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+
+  - id: ccarp-word-model-mismatch
+    word: "model mismatch"
+    plain_sentence: "The task is too hard for the model or the effort in use."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_3_prove_model_mismatch
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+
+  - id: ccarp-word-pin
+    word: "pin"
+    plain_sentence: "Name the exact model version, so that the model doesn't change by itself."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+
+  - id: ccarp-word-quality-floor
+    word: "quality floor"
+    plain_sentence: "The lowest score that you accept."
+    lesson_id: ccarp-make-slow-answers-faster
+    lesson_title: "Make slow answers faster, not worse"
+    beat_id: beat_2_limit_and_quality
+    step_number: 2
+    doc_url: https://platform.claude.com/cookbook/latency-optimization-latency-optimization
+
+  - id: ccarp-word-re-baseline
+    word: "re-baseline"
+    plain_sentence: "Measure again and use the new numbers for comparison."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_3_repair_each_failure
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide
+
+  - id: ccarp-word-retired
+    word: "retired"
+    plain_sentence: "Switched off: each request fails."
+    lesson_id: ccarp-move-to-a-new-model
+    lesson_title: "Move to a new model before the old one stops"
+    beat_id: beat_1_read_model_dates
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
+
+  - id: ccarp-word-retrieval-depth
+    word: "retrieval depth"
+    plain_sentence: "How many passages the search hands over."
+    lesson_id: ccarp-make-slow-answers-faster
+    lesson_title: "Make slow answers faster, not worse"
+    beat_id: beat_3_did_the_page_arrive
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  - id: ccarp-word-retrieval-failure
+    word: "retrieval failure"
+    plain_sentence: "The text with the answer never reached Claude."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_2_first_wrong_step
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
+
+  - id: ccarp-word-root-cause
+    word: "root cause"
+    plain_sentence: "The first thing that went wrong, from which the rest follows."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_1_read_from_the_top
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+
+  - id: ccarp-word-time-to-first-token
+    word: "time to first token"
+    plain_sentence: "How long it takes until Claude's first token arrives."
+    lesson_id: ccarp-make-slow-answers-faster
+    lesson_title: "Make slow answers faster, not worse"
+    beat_id: beat_1_split_the_wait
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency
+  # END Topic 8: ccarp-fix-a-live-app
+
+  # BEGIN Topic 9: ccarp-rules-and-risks (Rules, risks and fairness, #269)
+  - id: ccarp-word-attack-surface
+    word: "attack surface"
+    plain_sentence: "All places where an outsider can reach Claude or its tools."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_1_unwritten_risk
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude
+
+  - id: ccarp-word-audit-log
+    word: "audit log"
+    plain_sentence: "A record of who did what, and when."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_1_follow_one_person
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/compliance-integration-patterns
+
+  - id: ccarp-word-data-bias
+    word: "data bias"
+    plain_sentence: "A group is missing, rare or wrongly marked in the data."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_3_source_of_the_gap
+    step_number: 3
+    doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf#page=40
+
+  - id: ccarp-word-disparate-results
+    word: "disparate results"
+    plain_sentence: "One group gets worse results than another."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_1_shares_not_numbers
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/multilingual-support
+
+  - id: ccarp-word-evaluation-design-bias
+    word: "evaluation-design bias"
+    plain_sentence: "The test itself makes the gap or hides it."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_3_source_of_the_gap
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/evaluating-ai-systems
+
+  - id: ccarp-word-evidence
+    word: "evidence"
+    plain_sentence: "Something that a person from outside can read and check."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_4_smallest_full_set
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/manage-claude/data-residency
+
+  - id: ccarp-word-exposure
+    word: "exposure"
+    plain_sentence: "How likely a harm is and how far it goes."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_4_order_by_exposure
+    step_number: 4
+    doc_url: https://www.anthropic.com/research/how-we-contain-claude
+
+  - id: ccarp-word-failure-mode
+    word: "failure mode"
+    plain_sentence: "A way in which a part can fail."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_1_unwritten_risk
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/ciso-guide-to-agentic-ai
+
+  - id: ccarp-word-pii-redaction
+    word: "PII redaction"
+    plain_sentence: "Code swaps personal data, such as a name, for a placeholder."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_1_follow_one_person
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/code-execution-with-mcp
+
+  - id: ccarp-word-prompt-framing-bias
+    word: "prompt-framing bias"
+    plain_sentence: "The wording of the prompt works against a group."
+    lesson_id: ccarp-find-where-bias-begins
+    lesson_title: "Find out why one group gets worse answers"
+    beat_id: beat_3_source_of_the_gap
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/political-even-handedness
+
+  - id: ccarp-word-quota-exhaustion
+    word: "quota exhaustion"
+    plain_sentence: "A shared limit is used up."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_2_share_one_limit
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/api/rate-limits
+
+  - id: ccarp-word-retention
+    word: "retention"
+    plain_sentence: "How long data is kept after a reply."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_3_every_kept_copy
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+
+  - id: ccarp-word-supply-chain-risk
+    word: "supply-chain risk"
+    plain_sentence: "Something you borrowed is harmful, changes or disappears."
+    lesson_id: ccarp-rank-the-risks
+    lesson_title: "Put the worst risk at the top of the list"
+    beat_id: beat_3_check_third_parties
+    step_number: 3
+    doc_url: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security
+
+  - id: ccarp-word-tenant-isolation
+    word: "tenant isolation"
+    plain_sentence: "Each customer company can reach only its own data."
+    lesson_id: ccarp-keep-each-data-rule
+    lesson_title: "Match each data rule to a control"
+    beat_id: beat_1_follow_one_person
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/agent-sdk/hosting
+  # END Topic 9: ccarp-rules-and-risks
+
+  # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
+  # code ownership
+  - id: ccarp-word-code-ownership
+    word: "code ownership"
+    plain_sentence: "A named developer understands the change, vouches for it, and maintains it."
+    lesson_id: ccarp-keep-code-owned
+    lesson_title: "Keep a person in charge of Claude's code"
+    beat_id: beat_2_check_or_owner
+    step_number: 2
+    doc_url: https://claude.dev/champion-kit/
+  # headless
+  - id: ccarp-word-headless
+    word: "headless"
+    plain_sentence: "Running Claude Code as a single non-interactive command (-p) with nobody watching."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_4_guards_that_load
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/headless
+  # managed settings
+  - id: ccarp-word-managed-settings
+    word: "managed settings"
+    plain_sentence: "Central administrator policies delivered via admin console, MDM, or system file (cloud sessions hosted by Anthropic read admin console only)."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_1_pick_the_package
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/managed-settings
+  # marketplace
+  - id: ccarp-word-marketplace
+    word: "marketplace"
+    plain_sentence: "A catalog file (.claude-plugin/marketplace.json) listing plugins teams can install or receive centrally."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_1_pick_the_package
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
+  # permission mode
+  - id: ccarp-word-permission-mode
+    word: "permission mode"
+    plain_sentence: "What Claude Code may run without asking (default, plan, acceptEdits, auto, dontAsk, bypassPermissions)."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_1_six_permission_modes
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/permission-modes
+  # release channel
+  - id: ccarp-word-release-channel
+    word: "release channel"
+    plain_sentence: "One of two marketplaces, such as stable and latest, that point to different versions of the same plugin."
+    lesson_id: ccarp-package-and-lock-claude-code
+    lesson_title: "Roll out and lock a Claude Code setup across teams"
+    beat_id: beat_4_pin_plugin_updates
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
+  # required review
+  - id: ccarp-word-required-review
+    word: "required review"
+    plain_sentence: "Repository branch protection that blocks a merge without approval; a strict one asks for a fresh yes from a person who isn't an author."
+    lesson_id: ccarp-keep-code-owned
+    lesson_title: "Keep a person in charge of Claude's code"
+    beat_id: beat_3_enforce_required_review
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/approvals-github-rules
+  # subagent definition
+  - id: ccarp-word-subagent-definition
+    word: "subagent definition"
+    plain_sentence: "The file or SDK object defining a helper's instructions and, if you set it, its tools list."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_3_limit_helper_tools
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/sub-agents
+  # END Topic 10: ccarp-claude-code-for-teams
+
+  # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
+  - id: ccarp-word-architecture-decision-record
+    word: "architecture decision record"
+    plain_sentence: "A concise record of one design decision, its constraints, rejected options, and consequences."
+    lesson_id: ccarp-write-a-decision-record
+    lesson_title: "Write down why you chose a design"
+    beat_id: beat_1_missing_constraint
+    step_number: 1
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-availability
+    word: "availability"
+    plain_sentence: "The share of time in which a service works."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_3_parts_you_dont_run
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/api/service-tiers#standard-tier
+
+  - id: ccarp-word-commitment
+    word: "commitment"
+    plain_sentence: "A promise in the agreement that somebody will check."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_1_impossible_line
+    step_number: 1
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-dependency
+    word: "dependency"
+    plain_sentence: "An external key, quota, pinned Skill, or model schedule that the system needs to keep running."
+    lesson_id: ccarp-hand-over-a-live-app
+    lesson_title: "Hand a live app over so it runs without you"
+    beat_id: beat_2_dependency_and_owner
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations#notifications
+
+  - id: ccarp-word-operational-assumption
+    word: "operational assumption"
+    plain_sentence: "A condition (volume, language, staffing) the system was tested under, paired with a break trigger."
+    lesson_id: ccarp-hand-over-a-live-app
+    lesson_title: "Hand a live app over so it runs without you"
+    beat_id: beat_1_assumption_and_trigger
+    step_number: 1
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-requirement-clarification
+    word: "requirement clarification"
+    plain_sentence: "Asking what the stakeholder really needs and writing it down clearly."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_4_ask_or_change_design
+    step_number: 4
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-residual-risk
+    word: "residual risk"
+    plain_sentence: "What can still go wrong after all controls, paired with an owner and review trigger."
+    lesson_id: ccarp-write-a-decision-record
+    lesson_title: "Write down why you chose a design"
+    beat_id: beat_2_four_sign_offs
+    step_number: 2
+    doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf#page=13
+
+  - id: ccarp-word-runbook
+    word: "runbook"
+    plain_sentence: "A concise action page telling the on-call engineer what to check, stop, roll back, and escalate."
+    lesson_id: ccarp-hand-over-a-live-app
+    lesson_title: "Hand a live app over so it runs without you"
+    beat_id: beat_3_one_action_card
+    step_number: 3
+    doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-5-sustain
+
+  - id: ccarp-word-sla
+    word: "SLA"
+    plain_sentence: "A measurable agreement on speed, uptime, or quality."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_2_make_fast_checkable
+    step_number: 2
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+
+  - id: ccarp-word-stakeholder
+    word: "stakeholder"
+    plain_sentence: "A person or group who can block a design or must live with its trade-offs."
+    lesson_id: ccarp-write-a-decision-record
+    lesson_title: "Write down why you chose a design"
+    beat_id: beat_1_missing_constraint
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-4-go-live
+  # END Topic 11: ccarp-explain-and-hand-over

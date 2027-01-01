@@ -27,6 +27,7 @@ import {
   validateSharedLessonExamAnswerCoverage,
 } from '@/lib/content/shared-lessons';
 import {
+  compareExamWords,
   getMockExamItems,
   hasValidAdjudication,
   validateMultipleResponseItemStructure,
@@ -314,10 +315,6 @@ function countQaWords(text: string): number {
   return trimmed.split(/\s+/).length;
 }
 
-export function normalizeExamWordSortKey(word: string): string {
-  return word.replace(/^[^a-zA-Z0-9]+/, '').toLowerCase();
-}
-
 /**
  * Deterministic QA checks for Spec 5 #187 (`guide_differences` + `question_differences`)
  * and #188 (`exam_words`).
@@ -531,9 +528,7 @@ export function runGuideDifferencesAndExamWordsQaCheck(
 
       if (i > 0) {
         const prev = examWords[i - 1];
-        const prevKey = normalizeExamWordSortKey(prev.word);
-        const curKey = normalizeExamWordSortKey(entry.word);
-        if (prevKey.localeCompare(curKey, 'en') > 0) {
+        if (compareExamWords(prev, entry) > 0) {
           findings.push({
             code: 'EXAM_WORD_OUT_OF_ALPHABETICAL_ORDER',
             severity: 'blocker',

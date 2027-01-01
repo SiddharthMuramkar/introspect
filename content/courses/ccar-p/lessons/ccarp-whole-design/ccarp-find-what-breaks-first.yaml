@@ -1,0 +1,243 @@
+lesson_id: ccarp-find-what-breaks-first
+topic_id: ccarp-whole-design
+title: "Find the part that gives way first"
+learner_title: "Find the part that gives way first"
+slug: ccarp-find-what-breaks-first
+display_order: 3
+is_lab: false
+learning_goal: >
+  Follow one request through the whole design, compare each part with what it must carry or whom
+  it must trust, and fix the first part that can't.
+summary: >
+  Checks a plan against its promises from the first email to the corrections after launch, puts
+  each part's load beside its limit before a busy day, closes the places where a part trusts too
+  much, and keeps parts apart so that one can change and change back.
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/managed-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment-risks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "mcp/security-best-practices"
+    scope_constraint: standard
+
+widget_asset_ids:
+  - ccarp_breaks_promises_walkthrough
+  - ccarp_breaks_sale_lab
+  - ccarp_breaks_trust_walkthrough
+  - ccarp_breaks_swap_check
+
+quiz_asset_ids:
+  - ccarp_breaks_quiz_1
+  - ccarp_breaks_quiz_2
+  - ccarp_breaks_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_follow_to_the_end
+    title: "Input, processing, output and feedback"
+    target_concept: >
+      Check a design by following one request through input, processing, output and feedback. A
+      promise breaks in the part where the mistake starts, which is often earlier than the part
+      where it shows. Corrections that nobody saves can't make the next version better.
+    exam_traps:
+      - "Repairing the part where a mistake shows, although an earlier part passed it on"
+      - "Stopping at a count or a star rating, although it doesn't say what went wrong"
+      - "Ending the check at the output and leaving out the way back to the team"
+    check_goal: >
+      Learner names the part that breaks a promise, the part that ties two others to itself, and
+      what has to be saved so that the next version gets better.
+    asset_ids:
+      - ccarp_breaks_promises_walkthrough
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "anthropic-research/managed-agents#dont-adopt-a-pet"
+      - "anthropic-research/managed-agents#decouple-the-brain-from-the-hands"
+    learner:
+      title: "Follow one request to the end"
+      explain: |
+        A **design** is the plan of an app: its parts, and what each part passes on to the next one. You can check it before anyone writes code. Take one request and follow it to the end:
+
+        - **In:** what arrives, and from whom?
+        - **Work:** who does each step?
+        - **Out:** what leaves the app?
+        - **Back:** how do mistakes in daily use lead to a better version?
+
+        That last one is called **feedback**. (The exam says *input, processing, output and feedback*.)
+
+        Now put the plan's promises beside it. A promise is something that must be true for every request, such as "an answer within a day". It holds only if some part of the plan keeps it.
+      try_it: "Make three decisions about a travel desk's plan. After each choice, read what it leads to."
+      opener: "Take one email and follow it through the travel desk's four parts. Where would you look first, and why?"
+      starters:
+        - "Why check a plan before there is any code?"
+        - "How can one part depend on another one?"
+        - "What makes a promise easy to check?"
+
+  - beat_id: beat_2_first_to_overflow
+    title: "Load beside limit, part by part"
+    target_concept: >
+      Compare the busiest load of each part with its own limit, in the unit of that limit. The
+      first part over its limit is the one to fix. A full part turns traffic away and so hides the
+      next weak part, which means that the whole list has to be checked again after each fix.
+    exam_traps:
+      - "Looking at requests per minute alone, although input tokens per minute are full"
+      - "Adding servers because traffic grows, although memory has room"
+      - "Stopping after the first fix, before the next part gets the full traffic"
+    check_goal: >
+      Learner finds the two changes that keep all four loads under their limits at three times the
+      traffic, and sees that the first fix uncovers the second problem.
+    asset_ids:
+      - ccarp_breaks_sale_lab
+    pinned_source_refs:
+      - "platform/rate-limits#rate-limits"
+      - "platform/rate-limits#cache-aware-itpm"
+      - "platform/rate-limits#ramp-limits"
+      - "platform/errors#http-errors"
+    learner:
+      title: "Find the part that overflows first"
+      explain: |
+        Your app works today. Will it still work when much more traffic comes? That is **scalability**.
+
+        Each part has its own limit. A server has so much memory. The Claude API limits requests, input tokens and output tokens per minute.
+
+        So write each load at the busiest time beside its limit. As traffic grows, one part reaches its limit first. The exam calls it *the component that fails first*. Fix it, then check the whole list again.
+
+        Below, a ticket shop's noon sale brings three times today's traffic. Each request has 5,000 tokens of fixed rules and 500 new ones. After Claude's answer, a seat system books seats and prints tickets. Output tokens have room. All numbers are made up.
+      try_it: "Multiply today's numbers by three. Pick your guess and click **Run**. Then change one thing at a time."
+      opener: "Before you run anything, multiply today's load of each part by three. Which parts worry you?"
+      starters:
+        - "Why does Claude count tokens, not only requests?"
+        - "What happens to a request above the limit?"
+        - "Where can I see my own limits?"
+
+  - beat_id: beat_3_trusts_too_much
+    title: "What each part takes on trust"
+    target_concept: >
+      Walk a request from the first click to the last action and ask at each part who is asking,
+      what they may see or change, and which code outside Claude enforces it. The sign-in proves the
+      person, the reader of strangers' text holds no tools that act, the search filter comes from
+      the sign-in, and a limit on an action sits in the code of the tool.
+    exam_traps:
+      - "Writing the access rule into the system prompt and calling it access control"
+      - "Filtering by customer, but letting Claude fill in the customer number"
+      - "Putting a limit on the web page although requests also arrive another way"
+    check_goal: >
+      Learner puts a check in code at each of four parts that believe something nobody has proved.
+    asset_ids:
+      - ccarp_breaks_trust_walkthrough
+    pinned_source_refs:
+      - "platform/managed-agents-secure-deployment-risks#why-this-matters"
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      - "agent-sdk/hosting#auth-and-secrets"
+    learner:
+      title: "Find every point that trusts too much"
+      explain: |
+        A design can also break at a part that believes something nobody has checked. The exam calls this a **trust condition**: what the design takes on trust about a caller, a text or a store (a place that keeps data).
+
+        So walk the same way again, from the first click to the last action. At each part, ask:
+
+        - **Who** is asking, and what proves it?
+        - **What** may they see or change? (The exam says *access control*.)
+        - **What holds** if Claude believes a lie?
+
+        Below, an agency rents out flats for their owners. Its assistant answers the owners and reads the agency's mail. It can also write a **credit note**: a paper that takes money off a bill.
+      try_it: "Go through four parts of the agency's assistant. At each one, choose what closes the gap."
+      opener: "Imagine you want to read another owner's bills. Which part of the assistant would you try first?"
+      starters:
+        - "Why check again at each part?"
+        - "Who can write text that my app reads?"
+        - "What can go wrong in a store that many customers share?"
+
+  - beat_id: beat_4_change_one_part
+    title: "Parts that can change alone"
+    target_concept: >
+      A design is maintainable when one part can be changed, watched and changed back while the
+      others stay as they are. Shared prompts, a name typed into many files and a data format that
+      only one version can read all stand in the way.
+    exam_traps:
+      - "Planning the change but not the way back"
+      - "Forgetting that the data written by the new version must stay readable for the old one"
+      - "Trying a model for one step in a design where all steps share one call"
+    check_goal: >
+      Learner picks the design in which one step can get a new model on Monday and the old one on
+      Tuesday.
+    asset_ids:
+      - ccarp_breaks_swap_check
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "anthropic-research/managed-agents#dont-adopt-a-pet"
+      - "anthropic-research/managed-agents#decouple-the-brain-from-the-hands"
+    learner:
+      title: "Change one part and leave the rest alone"
+      explain: |
+        Models, prompts and prices change often. If you can change one part without breaking the others, the exam says that the design has good **maintainability**.
+
+        Anthropic had to learn this too. In the first version of its Managed Agents, the loop, the sandbox and the history of a chat shared one container. When the container failed, the whole chat was lost, and it was hard to see which part had failed. Later, each of them got its own place. Since then, each one can fail or be replaced alone.
+
+        So for each part, ask two questions. What else must change together with it? And what would stop you from changing it back?
+      try_it: "Read the four designs below. Pick the one that works on both days, and click **Check answer**."
+      opener: "Take one design at a time. What has to change on Monday, and what is in the way on Tuesday?"
+      starters:
+        - "What ties two parts to each other?"
+        - "How do I see which version gave an answer?"
+        - "When is one prompt for all steps fine?"
+
+checked_facts:
+  - id: joined_parts_and_lost_mistakes
+    wrong_belief: "A design is finished when each part works, so how the parts are joined and what happens after launch can wait."
+    fact: "Anthropic's pages describe two things that a design needs beyond working parts: failures that users report are turned into test cases, and parts are kept apart so that each one can fail or be replaced on its own, because in the first version of Managed Agents a failed container took the whole session with it and didn't show which part had failed."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      - "anthropic-research/managed-agents#dont-adopt-a-pet"
+      - "anthropic-research/managed-agents#decouple-the-brain-from-the-hands"
+    official_url: "https://www.anthropic.com/research/managed-agents#decouple-the-brain-from-the-hands"
+    steps:
+      - beat_1_follow_to_the_end
+      - beat_4_change_one_part
+  - id: limits_count_tokens_too
+    wrong_belief: "While the number of requests per minute is under the limit, the API refuses nothing."
+    fact: "The Messages API limits requests, input tokens and output tokens per minute separately, by default counts tokens written to the cache but not tokens read from it toward the input limit, and can also answer a sharp rise in traffic with a 429 error while you are under your token limits."
+    sources:
+      - "platform/rate-limits#rate-limits"
+      - "platform/rate-limits#cache-aware-itpm"
+      - "platform/rate-limits#ramp-limits"
+      - "platform/errors#http-errors"
+    official_url: "https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm"
+    steps:
+      - beat_2_first_to_overflow
+  - id: each_part_checks_in_code
+    wrong_belief: "Once users have signed in and the system prompt names the rules, the parts behind it can trust each other."
+    fact: "Anthropic's pages say that model behavior is not a security control, so put the sign-in in front of the agent, keep an agent that reads untrusted text away from tools that change records unless one narrow tool or a person stands in between, and let your own application check each call's input and whether a record belongs to the person who asks."
+    sources:
+      - "platform/managed-agents-secure-deployment-risks#why-this-matters"
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      - "agent-sdk/hosting#auth-and-secrets"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+    steps:
+      - beat_3_trusts_too_much

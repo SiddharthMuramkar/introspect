@@ -1,0 +1,61 @@
+asset_id: ccarp_check_judge_quiz_2_twin
+lesson_id: ccarp-check-the-judge
+widget_kind: concept_check
+title: "Twin 2: Two Models in an Observatory"
+check_id: chk_ccarp_check_judge_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_three_unfair_habits
+twin_of_asset_id: ccarp_check_judge_quiz_2
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: now the different judge is the change that takes B's lead away. B's texts are
+  longer too, so the stem leaves two suspects, and only the table clears the length.
+prompt_markdown: >-
+  An observatory lets two models write short texts about stars. Model A writes one text for each
+  star, and Model B writes the other, which is often longer. Model B is also the judge. People say
+  that the texts are equally good, but the judge prefers B's. So the team runs the same pairs again
+  and changes one thing each time. Which change to the judge's work repairs this?
+code_language: markdown
+code_snippet: |
+  | What the team changed           | B wins    |
+  | ------------------------------- | --------- |
+  | Nothing                         | 78 of 100 |
+  | A different model is the judge  | 50 of 100 |
+  | B's texts are as short as A's   | 75 of 100 |
+  | The places of A and B           | 77 of 100 |
+options:
+  - option_id: opt_w2r7h4cx
+    label: "Count a win only if it holds in both orders"
+  - option_id: opt_p9m3z6td
+    label: "Write in the rubric that a longer text earns no extra points"
+  - option_id: opt_j6g8n5vq
+    label: "Ask the judge three times about each pair, and take the majority"
+  - option_id: opt_f3s5k8yb
+    label: "Use a judge whose model wrote neither of the two texts"
+server_only:
+  correct_option_ids:
+    - opt_f3s5k8yb
+  per_option_rationales:
+    opt_w2r7h4cx: "B wins 78 times in one order and 77 times in the other. The judge finds its own text in each place."
+    opt_p9m3z6td: "With shorter texts, B still wins 75 times. So length isn't the reason here."
+    opt_j6g8n5vq: "Chance alone would give B about 50 wins. It gets 75 to 78 in three of the four runs, so there is a reason behind them. Votes would only repeat it."
+    opt_f3s5k8yb: "With a different judge, B's lead is gone. Model B preferred its own texts. A judge that wrote neither text has no own text to prefer."
+  explanation_summary: >-
+    Only one line is different from the others: the one with a different judge. That's
+    self-preference. A judge can recognize and prefer text from its own model, even in a fresh
+    call. So let another model be the judge, and compare it with people's labels too.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-strong-safety-evaluations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugin-evals"
+      scope_constraint: standard

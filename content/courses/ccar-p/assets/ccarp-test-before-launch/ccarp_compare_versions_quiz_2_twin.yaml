@@ -1,0 +1,62 @@
+asset_id: ccarp_compare_versions_quiz_2_twin
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "Twin 2: The Swimming Pool"
+check_id: chk_ccarp_compare_versions_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_test_you_can_pay
+twin_of_asset_id: ccarp_compare_versions_quiz_2
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: the comparison is finished, and the open question is about ten known questions
+  that have to be right each time. Each plan costs 300 replies. Only one of them tests all ten and
+  spends nothing on other questions.
+prompt_markdown: >-
+  A swimming pool has an app that answers its guests. A new prompt has already won the comparison
+  with the live one, on 150 questions. Ten of them are about safety, and the app has to get these
+  ten right each time, not just most of the time. That's still open. The team can pay for 300
+  replies from the new version. Each plan takes the questions about safety first. Which plan shows
+  best if the new version can do that?
+options:
+  - option_id: opt_x2c4f9js
+    label: "100 questions, 3 trials each"
+  - option_id: opt_t8c4w7pq
+    label: "10 questions, 30 trials each"
+  - option_id: opt_c4h4q4jx
+    label: "30 questions, 10 trials each"
+  - option_id: opt_z8n5g6sn
+    label: "5 questions, 60 trials each"
+server_only:
+  correct_option_ids:
+    - opt_t8c4w7pq
+  per_option_rationales:
+    opt_x2c4f9js: >-
+      This is a good plan to see how the version does in general. But each question about safety
+      gets only three trials. An answer that is wrong once in ten times would probably stay hidden.
+    opt_t8c4w7pq: >-
+      This tests all ten questions about safety, and nothing else. One right answer can be luck. In
+      30 trials, even a mistake that happens only once in ten times will most likely show up.
+    opt_c4h4q4jx: >-
+      The ten questions about safety are in this test, but 200 of the 300 replies go to 20 other
+      questions. With only 10 trials each, a rare mistake can easily stay hidden.
+    opt_z8n5g6sn: >-
+      This is a very strong test for five questions. But the app has to get ten right each time, and
+      this plan never asks the other five.
+  explanation_summary: >-
+    The open question decides the plan. "Is B better in general?" needs many different questions.
+    "Is this answer right each time?" needs many trials of the same question.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugin-evals"
+      scope_constraint: standard

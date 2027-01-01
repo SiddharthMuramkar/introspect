@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Pool } from 'pg';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { computeLessonBundleSha256 } from '../../src/lib/content/hash';
 import { loadContentRelease, type LoadedLessonBundle } from '../../src/lib/content/loader';
 import { activateRelease, publishRelease } from '../../src/lib/content/release-cli';
@@ -147,16 +147,16 @@ async function signInHeightLearner(page: Page, workosUserId: string): Promise<vo
   expect(status).toBe(200);
 }
 
-async function grantHiddenCoursePreview(workosUserId: string): Promise<void> {
+async function grantHiddenCoursePreviews(workosUserIds: string[]): Promise<void> {
   const pool = new Pool({ connectionString: TEST_DB_URL });
   try {
     const res = await pool.query(
       `UPDATE learners
           SET can_open_hidden_courses = TRUE
-        WHERE workos_user_id = $1`,
-      [workosUserId]
+        WHERE workos_user_id = ANY($1::text[])`,
+      [workosUserIds]
     );
-    expect(res.rowCount).toBe(1);
+    expect(res.rowCount).toBe(workosUserIds.length);
   } finally {
     await pool.end();
   }
@@ -434,25 +434,40 @@ for (const course of coursesToMeasure) {
 
     test(`walks every Step of every ${course.examCode} Lesson in order with fixed option order and records opening widget heights`, async ({
       page,
+      browser,
+      contextOptions,
     }, testInfo) => {
       test.setTimeout(360_000);
       const viewportId = testInfo.project.name as LookLockViewportId;
       const outputDir = resolveOutputDir();
       await fs.mkdir(outputDir, { recursive: true });
 
+      const requestedConcurrency = Number(process.env.WIDGET_HEIGHTS_CONCURRENCY || 3);
+      const workerCount = Math.max(
+        1,
+        Math.min(
+          Number.isFinite(requestedConcurrency) && requestedConcurrency > 0
+            ? Math.floor(requestedConcurrency)
+            : 3,
+          allLessons.length
+        )
+      );
+
       // Clean any prior heights learner rows so each course/viewport run starts completely fresh.
-      const learnerWorkosId = `heights_learner_${course.examCode}_${viewportId}`;
+      const learnerPrefix = `heights_learner_${course.examCode}_${viewportId}`;
+      const workerIds = Array.from({ length: workerCount }, (_, idx) =>
+        idx === 0 ? learnerPrefix : `${learnerPrefix}_w${idx}`
+      );
       const pool = new Pool({ connectionString: TEST_DB_URL });
       try {
-        await pool.query(`DELETE FROM learners WHERE workos_user_id = $1`, [learnerWorkosId]);
+        await pool.query(`DELETE FROM learners WHERE workos_user_id LIKE $1`, [
+          `${learnerPrefix}%`,
+        ]);
       } finally {
         await pool.end();
       }
 
-      await signInHeightLearner(page, learnerWorkosId);
-      if (course.isHidden) {
-        await grantHiddenCoursePreview(learnerWorkosId);
-      }
+      await signInHeightLearner(page, workerIds[0]);
 
       // Configure deterministic shuffle + fixed clock + synthetic Pinecone chunks for all doc slugs
       const uniqueDocSlugs = new Set<string>();
@@ -494,92 +509,155 @@ for (const course of coursesToMeasure) {
       );
       expect(adapterStatus).toBe(200);
 
-      const measuredHeights: Record<string, number> = {};
+      const extraContexts: BrowserContext[] = [];
+      const workerPages: Page[] = [page];
 
-      for (const bundle of allLessons) {
-        const lesson = bundle.lesson;
-        const lessonUrl =
-          course.examCode === 'ccar-f'
-            ? `/lessons/${lesson.lesson_id}`
-            : `/lessons/${lesson.lesson_id}?exam=${encodeURIComponent(course.examCode)}`;
-        await page.goto(lessonUrl, { waitUntil: 'domcontentloaded' });
-
-        const stepTitle = page.getByTestId('step-title');
-        const stepSurface = page
-          .getByTestId('step-widget-region')
-          .locator('[data-testid^="lesson-surface-"]');
-
-        const totalBeats = lesson.teaching_beats.length;
-        for (let beatIdx = 0; beatIdx < totalBeats; beatIdx += 1) {
-          const beat = lesson.teaching_beats[beatIdx];
-          if (beatIdx > 0) {
-            // Wait out #151's 500 ms bottom-bar double-click cooldown before advancing.
-            await page.waitForTimeout(550);
-            await page.getByTestId('step-next-button').click();
-            await expect(page.getByTestId('step-indicator')).toHaveText(
-              `Step ${beatIdx + 1} of ${totalBeats}`,
-              { timeout: 10_000 }
-            );
-          }
-
-          await expect(stepTitle, `${lesson.lesson_id} step ${beatIdx + 1}`).toHaveText(
-            beat.learner.title,
-            { timeout: 15_000 }
-          );
-          await expect(
-            page.getByTestId('step-widget-error'),
-            `${lesson.lesson_id} step ${beatIdx + 1} widget error`
-          ).toHaveCount(0);
-          await expect(stepSurface, `${lesson.lesson_id} step ${beatIdx + 1} widget`).toHaveCount(
-            1,
-            {
-              timeout: 15_000,
-            }
-          );
-          await expect(stepSurface.first()).toBeVisible({ timeout: 15_000 });
-
-          const assetId = beat.asset_ids[0] ?? 'unknown_asset';
-          const assetDoc = bundle.assets.find((a) => a.asset.asset_id === assetId)?.asset;
-          const rootTestId = assetDoc ? WIDGET_ROOT_TESTID[assetDoc.widget_kind] : undefined;
-          if (rootTestId) {
-            await expect(
-              stepSurface.first().getByTestId(rootTestId),
-              `${lesson.lesson_id} step ${beatIdx + 1} hydrated widget (${rootTestId})`
-            ).toBeVisible({ timeout: 15_000 });
-          }
-
-          await page.evaluate(async () => {
-            await document.fonts.ready;
-          });
-
-          const heightPx = await stepSurface.first().evaluate((el) => {
-            return Math.ceil(el.getBoundingClientRect().height);
-          });
-          expect(
-            heightPx,
-            `${lesson.lesson_id}/${beat.beat_id}/${assetId} rendered suspiciously short (${heightPx}px)`
-          ).toBeGreaterThan(80);
-          const key = `${lesson.lesson_id}/${beat.beat_id}/${assetId}`;
-          measuredHeights[key] = heightPx;
-
-          // Perform the Step's interaction before advancing to the next Step
-          await performStepAction({
-            page,
-            bundle,
-            beatIndex: beatIdx,
-            beatId: beat.beat_id,
-            assetId,
-          });
+      try {
+        for (let idx = 1; idx < workerCount; idx += 1) {
+          const extraContext = await browser.newContext(contextOptions);
+          extraContexts.push(extraContext);
+          const extraPage = await extraContext.newPage();
+          workerPages.push(extraPage);
         }
+
+        if (workerCount > 1) {
+          await Promise.all(
+            workerPages.slice(1).map((workerPage, idx) =>
+              signInHeightLearner(workerPage, workerIds[idx + 1])
+            )
+          );
+        }
+
+        if (course.isHidden) {
+          await grantHiddenCoursePreviews(workerIds);
+        }
+
+        const measuredHeightsByKey = new Map<string, number>();
+        let nextLessonIdx = 0;
+
+        const walkLesson = async (workerPage: Page, bundle: LoadedLessonBundle) => {
+          const lesson = bundle.lesson;
+          const lessonUrl =
+            course.examCode === 'ccar-f'
+              ? `/lessons/${lesson.lesson_id}`
+              : `/lessons/${lesson.lesson_id}?exam=${encodeURIComponent(course.examCode)}`;
+          await workerPage.goto(lessonUrl, { waitUntil: 'domcontentloaded' });
+
+          const stepTitle = workerPage.getByTestId('step-title');
+          const stepSurface = workerPage
+            .getByTestId('step-widget-region')
+            .locator('[data-testid^="lesson-surface-"]');
+
+          const totalBeats = lesson.teaching_beats.length;
+          let lastStepAdvanceAt = 0;
+          for (let beatIdx = 0; beatIdx < totalBeats; beatIdx += 1) {
+            const beat = lesson.teaching_beats[beatIdx];
+            if (beatIdx > 0) {
+              // Respect #151's 500 ms bottom-bar double-click cooldown without sleeping past it.
+              if (lastStepAdvanceAt > 0) {
+                const remainingCooldownMs = 620 - (Date.now() - lastStepAdvanceAt);
+                if (remainingCooldownMs > 0) {
+                  await workerPage.waitForTimeout(remainingCooldownMs);
+                }
+              }
+              const expectedIndicator = `Step ${beatIdx + 1} of ${totalBeats}`;
+              const indicator = workerPage.getByTestId('step-indicator');
+              await workerPage.getByTestId('step-next-button').click();
+              lastStepAdvanceAt = Date.now();
+              try {
+                await expect(indicator).toHaveText(expectedIndicator, { timeout: 2_500 });
+              } catch {
+                // Retry once if the browser's 500 ms cooldown clock skewed past our local timer.
+                await workerPage.waitForTimeout(600);
+                await workerPage.getByTestId('step-next-button').click();
+                lastStepAdvanceAt = Date.now();
+                await expect(indicator).toHaveText(expectedIndicator, { timeout: 10_000 });
+              }
+            }
+
+            await expect(stepTitle, `${lesson.lesson_id} step ${beatIdx + 1}`).toHaveText(
+              beat.learner.title,
+              { timeout: 15_000 }
+            );
+            await expect(
+              workerPage.getByTestId('step-widget-error'),
+              `${lesson.lesson_id} step ${beatIdx + 1} widget error`
+            ).toHaveCount(0);
+            await expect(stepSurface, `${lesson.lesson_id} step ${beatIdx + 1} widget`).toHaveCount(
+              1,
+              {
+                timeout: 15_000,
+              }
+            );
+            await expect(stepSurface.first()).toBeVisible({ timeout: 15_000 });
+
+            const assetId = beat.asset_ids[0] ?? 'unknown_asset';
+            const assetDoc = bundle.assets.find((a) => a.asset.asset_id === assetId)?.asset;
+            const rootTestId = assetDoc ? WIDGET_ROOT_TESTID[assetDoc.widget_kind] : undefined;
+            if (rootTestId) {
+              await expect(
+                stepSurface.first().getByTestId(rootTestId),
+                `${lesson.lesson_id} step ${beatIdx + 1} hydrated widget (${rootTestId})`
+              ).toBeVisible({ timeout: 15_000 });
+            }
+
+            await workerPage.evaluate(async () => {
+              await document.fonts.ready;
+            });
+
+            const heightPx = await stepSurface.first().evaluate((el) => {
+              return Math.ceil(el.getBoundingClientRect().height);
+            });
+            expect(
+              heightPx,
+              `${lesson.lesson_id}/${beat.beat_id}/${assetId} rendered suspiciously short (${heightPx}px)`
+            ).toBeGreaterThan(80);
+            const key = `${lesson.lesson_id}/${beat.beat_id}/${assetId}`;
+            measuredHeightsByKey.set(key, heightPx);
+
+            // Perform the Step's interaction before advancing to the next Step
+            await performStepAction({
+              page: workerPage,
+              bundle,
+              beatIndex: beatIdx,
+              beatId: beat.beat_id,
+              assetId,
+            });
+          }
+        };
+
+        await Promise.all(
+          workerPages.map(async (workerPage) => {
+            while (nextLessonIdx < allLessons.length) {
+              const idx = nextLessonIdx;
+              nextLessonIdx += 1;
+              await walkLesson(workerPage, allLessons[idx]);
+            }
+          })
+        );
+
+        const measuredHeights: Record<string, number> = {};
+        for (const bundle of allLessons) {
+          for (const beat of bundle.lesson.teaching_beats) {
+            const assetId = beat.asset_ids[0] ?? 'unknown_asset';
+            const key = `${bundle.lesson.lesson_id}/${beat.beat_id}/${assetId}`;
+            const val = measuredHeightsByKey.get(key);
+            if (val !== undefined) {
+              measuredHeights[key] = val;
+            }
+          }
+        }
+
+        expect(Object.keys(measuredHeights)).toHaveLength(course.expectedStepCount);
+
+        const outPath = path.join(outputDir, widgetHeightsFileName(viewportId, course.examCode));
+        await fs.writeFile(outPath, JSON.stringify(measuredHeights, null, 2) + '\n', 'utf8');
+        console.log(
+          `[widget-heights][${course.examCode}] ${viewportId}: recorded ${Object.keys(measuredHeights).length} step widgets to ${outPath}`
+        );
+      } finally {
+        await Promise.all(extraContexts.map((ctx) => ctx.close().catch(() => {})));
       }
-
-      expect(Object.keys(measuredHeights)).toHaveLength(course.expectedStepCount);
-
-      const outPath = path.join(outputDir, widgetHeightsFileName(viewportId, course.examCode));
-      await fs.writeFile(outPath, JSON.stringify(measuredHeights, null, 2) + '\n', 'utf8');
-      console.log(
-        `[widget-heights][${course.examCode}] ${viewportId}: recorded ${Object.keys(measuredHeights).length} step widgets to ${outPath}`
-      );
     });
   });
 }

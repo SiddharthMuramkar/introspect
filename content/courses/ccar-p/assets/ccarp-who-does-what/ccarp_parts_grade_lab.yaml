@@ -1,0 +1,110 @@
+asset_id: ccarp_parts_grade_lab
+lesson_id: ccarp-who-does-each-part
+widget_kind: what_if_lab
+title: "One part of the job: her new grade"
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+tutor_notes: >
+  One best answer for each of the 16 combinations. Before the promised talk, nothing is on paper, so
+  Claude has nothing to prepare: C. Without a talk, serious harm or a grade that nobody can change is
+  enough for B, each one alone. Without all three, A. Claude's 97% never changes the answer: it is what Claude says about itself. Do NOT name
+  the deciding sentence or the fact to switch in the current round. Many Learners think that a grade
+  that can be corrected is safe for Claude alone. If so, ask what the student has lost by then. The
+  practice test matters for the rules, too: the Usage Policy asks for a qualified reviewer when a
+  grade decides on a certificate or on admission, and a practice test doesn't.
+lab:
+  form: change_a_fact
+  first_task: "C is the best answer now. Click the sentence that decides this."
+  sentences:
+    - id: the_part
+      text: "A student says that her grade is wrong, and the school has to decide on it again."
+      reply: "That's the part that we look at. It doesn't say what a mistake would do, or who has to be there."
+    - id: live_talk
+      text: "Nothing is on paper yet, so the school has promised her a face-to-face talk."
+      other: "She doesn't need a talk, because all her answers are on paper."
+      decides: true
+      reply: "Somebody has to sit down with her and listen. Until then, Claude has nothing to read or prepare, so a person does this part."
+    - id: serious_harm
+      text: "A wrong grade costs her a place at a university."
+      other: "It was a practice test, so a wrong grade costs her an hour of homework."
+      reply: "That's a serious harm, so a person has to decide. But harm alone doesn't stop Claude from preparing the decision, and that would be B."
+    - id: cant_undo
+      text: "The school can change a grade later."
+      other: "Once the school has sent a grade, nobody can change it."
+      reply: "That makes a mistake less terrible. So it can't be the reason for keeping Claude out."
+    - id: says_97
+      text: "Claude hasn't said how sure it is."
+      other: "Claude says that it is 97% sure."
+      reply: "That tells us nothing about a mistake or about who has to be there. So it doesn't decide."
+  answers:
+    - id: claude_alone
+      text: "Claude does it alone"
+      fits: "She doesn't need a talk, a mistake does little harm, and the school can undo it."
+    - id: claude_prepares
+      text: "Claude prepares, and a person decides"
+      fits: "She doesn't need a talk, but a mistake does serious harm, or nobody can undo it."
+    - id: person_does
+      text: "A person does it"
+      fits: "Somebody has to sit down with her and listen."
+  results:
+    - when: { live_talk: start, serious_harm: start }
+      best: person_does
+      why: "The school promised her a talk, and Claude has nothing to prepare before it. So a person does this part."
+    - when: { live_talk: start, serious_harm: other }
+      best: person_does
+      why: "A wrong grade costs only an hour of homework. But the school promised her a talk, and Claude has nothing to prepare before it."
+    - when: { live_talk: other, serious_harm: start, cant_undo: start, says_97: start }
+      best: claude_prepares
+      why: "The school can correct a wrong grade later. But by then, her place at the university is gone. So a person decides first."
+    - when: { live_talk: other, serious_harm: start, cant_undo: start, says_97: other }
+      best: claude_prepares
+      why: "Claude can be 97% sure and still cost her the place at the university. A correction would come too late, so a person decides first."
+    - when: { live_talk: other, serious_harm: start, cant_undo: other }
+      best: claude_prepares
+      why: "A wrong grade would hurt her badly, and nobody could repair it. Both questions ask for a person."
+    - when: { live_talk: other, serious_harm: other, cant_undo: start, says_97: start }
+      best: claude_alone
+      why: "A mistake costs an hour of homework, and the school can correct it. That's small enough for Claude alone."
+    - when: { live_talk: other, serious_harm: other, cant_undo: start, says_97: other }
+      best: claude_alone
+      why: "A mistake costs an hour of homework, and the school can correct it. That's the reason for A, not the 97%."
+    - when: { live_talk: other, serious_harm: other, cant_undo: other }
+      best: claude_prepares
+      why: "The harm is small, but a wrong grade would stay in her file for good. So a person looks at it before it goes out."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: claude_prepares
+      replies:
+        live_talk: "Everything is on paper now, so Claude can read it and propose a grade. But a wrong one would cost her a place at a university, so a person decides. B is the best answer."
+        serious_harm: "A mistake would hurt less now. But the school promised her a talk, and a person has to hold it. C stays the best answer."
+        cant_undo: "A mistake would be worse now. And somebody has to sit down with her in any case. C stays the best answer."
+        says_97: "Claude may be sure, but it can't sit down with her. C stays the best answer."
+    - type: trick
+      task: "Claude now says that it is 97% sure. Which answer is best now?"
+      switches: says_97
+      reply: "The number comes from Claude itself, and it can be very sure and wrong. A wrong grade would cost her the same place at a university, so B stays the best answer."
+    - type: switch
+      task: "Change one fact so that A becomes the best answer."
+      target: claude_alone
+      replies:
+        live_talk: "Now the school has to talk with her, and a person has to hold that talk. C becomes the best answer, not A."
+        serious_harm: "A wrong grade costs an hour of homework now, and the school can correct it. Both questions have a harmless answer, so A is the best answer."
+        cant_undo: "Now nobody could repair a wrong grade. That is one more reason for a person, so B stays the best answer."
+        says_97: "With or without the number, a mistake costs her a place at a university. B stays the best answer."
+    - type: switch
+      task: "Change one fact so that B becomes the best answer again."
+      target: claude_prepares
+      replies:
+        live_talk: "Now the school has to talk with her, and a person has to hold that talk. C becomes the best answer, not B."
+        serious_harm: "The school can correct a wrong grade, but her place at the university would be gone by then. The harm alone brings a person back, so B is the best answer."
+        cant_undo: "The harm is small, but a wrong grade would stay in her file for good. That alone brings a person back, so B is the best answer."
+        says_97: "With or without the number, a mistake is small, and the school can undo it. A stays the best answer."
+  free_task: "Now switch any fact you like. Is there a case where the 97% changes the answer?"

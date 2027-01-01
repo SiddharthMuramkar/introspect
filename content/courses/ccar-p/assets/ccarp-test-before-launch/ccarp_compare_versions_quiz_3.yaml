@@ -1,0 +1,70 @@
+asset_id: ccarp_compare_versions_quiz_3
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "Quiz 3: The Amusement Park"
+check_id: chk_ccarp_compare_versions_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_say_what_it_shows
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+  - ccarp-model-tier-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >-
+  No clear difference overall, none on the hardest questions, and both reach the 85%. The test was
+  big enough to show a lead that the park would pay for. Then the price decides. If the Learner says
+  that 40 hard questions are too few to show a small lead: that's true, but the park pays only for a
+  lead in total.
+prompt_markdown: >-
+  An amusement park's app answers its visitors. At least 85% of the answers must be right, in total
+  and for the 40 hardest questions. Version A is live. Version B has a bigger model and costs four
+  times as much. Both answered the same 300 questions three times: A got 93%, 94% and 92%, B 94%,
+  95% and 93%. On the hardest questions, each got 91%. The park would pay more for a lead of at
+  least 3 points in total, and this test is big enough to show one. What should the park do?
+options:
+  - option_id: opt_t4x7t3dj
+    label: "Use the bigger model for all questions"
+  - option_id: opt_s7c7x4hd
+    label: "Keep the live version for all questions"
+  - option_id: opt_v3f6d5zk
+    label: "Keep the live version and run a bigger test"
+  - option_id: opt_m4h8x7wv
+    label: "Use the bigger model for the hardest questions"
+server_only:
+  correct_option_ids:
+    - opt_s7c7x4hd
+  per_option_rationales:
+    opt_t4x7t3dj: >-
+      B leads by 1 point, and each version moves by 2 points alone. So this lead can be luck, and
+      the park would pay four times as much for it.
+    opt_s7c7x4hd: >-
+      Both versions reach the 85%, in total and for the hardest questions. B shows no lead that the
+      park would pay for, so the cheaper version wins.
+    opt_v3f6d5zk: >-
+      That helps when a test is too small to tell. But this one was big enough to show a lead of 3
+      points in total, and there is none. Most likely, a bigger test would only find a lead that is
+      too small for the park.
+    opt_m4h8x7wv: >-
+      This can be a good plan when the bigger model is better at hard questions. But here it isn't:
+      both versions got 91% of them right.
+  explanation_summary: >-
+    "No clear difference" is a result too. If the test was big enough and both versions are good
+    enough, keep the one that costs less.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard

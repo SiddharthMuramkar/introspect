@@ -1,3 +1,5 @@
+import { buildCcarPContract } from './ccar-p-contract';
+import { buildCcdvPContract } from './ccdv-p-contract';
 import {
   isTestExamEnvironment,
   normalizeExamCode,
@@ -273,6 +275,14 @@ export interface ExamContract {
    * Always present on registered contracts (`RegisteredExamContract`).
    */
   readonly corpusManifest?: readonly CuratedDocEntry[];
+  /**
+   * Which Topic asks for which pages, in study order, for the exams that keep one source list per
+   * Topic (#256). The author guide prints them by Topic.
+   */
+  readonly topicSources?: readonly {
+    readonly topicId: string;
+    readonly docSlugs: readonly string[];
+  }[];
   /**
    * Per-exam word pattern specs enforced by `evaluateLessonExamWords` and learner copy checks (#211).
    * Always present on registered contracts (`RegisteredExamContract`).
@@ -6017,6 +6027,8 @@ function assertContractManifestReconciled(contract: RegisteredExamContract): voi
 interface ContractRegistryState {
   readonly ccarF: RegisteredExamContract;
   readonly ccdvF: RegisteredExamContract;
+  readonly ccarP: RegisteredExamContract;
+  readonly ccdvP: RegisteredExamContract;
   readonly demoF: RegisteredExamContract;
   readonly productionContracts: readonly RegisteredExamContract[];
   readonly allContracts: readonly RegisteredExamContract[];
@@ -6039,9 +6051,13 @@ function getContractState(): ContractRegistryState {
     corpusManifest: CURATED_CORPUS_MANIFEST,
   };
   const ccdvF: RegisteredExamContract = CCDV_F_V1_1_CONTRACT;
+  // Developer – Foundations first: its entry for prompt caching covers the whole page.
+  const foundationsPages = [...ccdvF.corpusManifest, ...ccarF.corpusManifest];
+  const ccarP: RegisteredExamContract = buildCcarPContract(foundationsPages);
+  const ccdvP: RegisteredExamContract = buildCcdvPContract(foundationsPages);
   const demoF: RegisteredExamContract = DEMO_F_V1_0_CONTRACT;
-  const productionContracts: readonly RegisteredExamContract[] = [ccarF, ccdvF] as const;
-  const allContracts: readonly RegisteredExamContract[] = [ccarF, ccdvF, demoF] as const;
+  const productionContracts: readonly RegisteredExamContract[] = [ccarF, ccdvF, ccarP, ccdvP];
+  const allContracts: readonly RegisteredExamContract[] = [...productionContracts, demoF];
   for (const contract of allContracts) {
     assertContractManifestReconciled(contract);
   }
@@ -6054,6 +6070,8 @@ function getContractState(): ContractRegistryState {
   cachedContractState = {
     ccarF,
     ccdvF,
+    ccarP,
+    ccdvP,
     demoF,
     productionContracts,
     allContracts,
@@ -6068,7 +6086,7 @@ function getContractState(): ContractRegistryState {
  * - Normalizes `examCode` via `normalizeExamCode` (accepts canonical codes and aliases;
  *   rejects unknown codes and `demo-f` whenever `isTestExamEnvironment()` is false).
  * - Throws `UnknownExamContractError` if no contract is registered for `(examCode, guideVersion)`
- *   (e.g., unregistered real exams `ccar-p`, `ccdv-p` until their specs add contracts).
+ *   (e.g., another guide version of a registered exam).
  */
 export function getExamContract(examCode: string, guideVersion: string): RegisteredExamContract {
   const normalizedCode = normalizeExamCode(examCode);
@@ -6113,6 +6131,15 @@ export function listProductionExamContracts(): readonly RegisteredExamContract[]
 export function listRegisteredExamContracts(): readonly RegisteredExamContract[] {
   const state = getContractState();
   return isTestExamEnvironment() ? state.allContracts : state.productionContracts;
+}
+
+/**
+ * The guide version of the contract an exam is registered with, for callers that only know the exam
+ * code. Reads the registered contract, so a newly registered exam needs no other list changed.
+ * `undefined` when no contract is registered (including `demo-f` outside test environments).
+ */
+export function defaultGuideVersionForExam(examCode: ExamCode): string | undefined {
+  return listRegisteredExamContracts().find((c) => c.examCode === examCode)?.guideVersion;
 }
 
 /**

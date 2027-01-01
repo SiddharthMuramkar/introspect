@@ -1,0 +1,259 @@
+lesson_id: ccarp-test-what-matters
+topic_id: ccarp-test-before-launch
+title: "Test scope, pass marks from error cost, six dimensions and a mix of methods"
+learner_title: "Test what a mistake really costs"
+slug: ccarp-test-what-matters
+display_order: 2
+is_lab: false
+learning_goal: >
+  Test the part that Claude decides and that people can agree on, run the cases that a change can
+  reach, and take the pass mark from what a mistake costs the business.
+summary: >
+  Covers how the test scope follows the change, fair tests, a release gate worked out from the cost
+  of errors, the six dimensions that one green test can miss, and the job of each test method before
+  and after a launch.
+task_statement_ids:
+  - ccarp-evaluation-coverage-gaps
+  - ccarp-deriving-evaluations-from-business-processes
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/customer-support-chat"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_test_matters_scope_walk
+  - ccarp_test_matters_pass_mark_lab
+  - ccarp_test_matters_dimensions_walk
+  - ccarp_test_matters_plan_check
+
+quiz_asset_ids:
+  - ccarp_test_matters_quiz_1
+  - ccarp_test_matters_quiz_2
+  - ccarp_test_matters_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_scope_to_change
+    title: "Match the test scope to the change"
+    target_concept: >
+      A fair test checks what Claude itself decides, on cases where two experts reach the same answer
+      on their own. Its scope follows the change. A narrow change, such as one skill or one tool,
+      runs the cases that it touches plus a fixed core set: the most common requests and each safety
+      case. A change to the shared system prompt, the model or the code around them runs the full
+      suite, up to the saved result, against a number that was set before the run. The full suite
+      also runs every night and before every release.
+    exam_traps:
+      - "Checking only what the change was meant to improve"
+      - "Running the full suite for each narrow change, until nobody waits for it"
+      - "Testing with cases whose right answer the experts don't agree on, or with late customer ratings"
+      - "Setting the number to reach after seeing the score"
+    check_goal: >
+      Learner picks the test for three plans of a furniture shop: one rewritten skill, a refund rule
+      that the workers read in two ways, and a new model with new database code. Don't name the
+      right test before they choose.
+    asset_ids:
+      - ccarp_test_matters_scope_walk
+    pinned_source_refs:
+      - "anthropic-articles/the-anatomy-of-effective-commerce-agents#shipping-with-a-large-organization"
+    learner:
+      title: "Match the test to the change"
+      explain: |
+        You have cases with agreed answers. All your cases together are your **test suite**. Each time you plan a change, two questions come back:
+
+        - **Which cases should run?** Each case costs time and money. But if you run too few, you can miss new damage. So look at the change first. Which replies can it reach?
+        - **Is the test fair?** It should judge Claude's own work, and there must be a right answer to compare it with.
+
+        At a furniture shop, Claude answers complaints. It decides what the customer gets: a repair, a new part or a refund. The app saves this choice in its database. This month, the shop has three plans.
+      try_it: "Read each plan and pick a test for it. Click **Choose**, and read what happens in the shop."
+      opener: "Take the first plan. Which complaints could get another answer after this change?"
+      starters:
+        - "What if I change one line of the system prompt?"
+        - "What makes a test unfair?"
+        - "How many cases does a test suite need?"
+
+  - beat_id: beat_2_pass_mark_from_cost
+    title: "Work out the pass mark from error cost"
+    target_concept: >
+      Say what a mistake costs the business, work out how many mistakes it can afford, and turn that
+      into a number before the test runs: the success criterion. A release gate keeps out each
+      version below it. A number that is easy to count, such as chats closed without a person, can
+      rise while the business loses money. Targets on a docs page are examples. The cost sets the
+      number, and benchmarks or earlier tests show if a version can reach it. A gate of 100% also
+      keeps out versions that are much better than today's. The support chat page asks for 100% only
+      on narrow facts: basic product information and price quotes.
+    exam_traps:
+      - "Gating on a number that is easy to count but doesn't follow the cost"
+      - "Taking today's level, or a target from a docs page, as the pass mark"
+      - "Demanding 100%, so that an affordable and better version never goes live"
+    check_goal: >
+      Learner finds the gate that lets in only the version that the shop can afford. Don't name the
+      measure or the percentage before they have run it.
+    asset_ids:
+      - ccarp_test_matters_pass_mark_lab
+    pinned_source_refs:
+      - "platform/customer-support-chat#establish-success-criteria"
+      - "platform/develop-tests#define-your-success-criteria"
+    learner:
+      title: "Work out the pass mark"
+      explain: |
+        When is a score good enough? Decide before you test, or any score can look fine. Your **success criterion** says what you count and the number to reach: the *pass mark*. A test that a version has to pass before it goes live is a **release gate**.
+
+        Where does the number come from? Ask the business:
+
+        - What does one mistake cost?
+        - How much can we lose in a month?
+
+        Then count back to a percentage.
+
+        The furniture shop gets 2,000 complaints a month. A wrong choice costs $50 on average: for example, a refund where a new screw was enough. The shop can lose $3,000 a month at most. Today it loses $5,000. Three new versions are ready.
+      try_it: "Pick your guess and click **Run**. Read which versions go live. Then change the gate, until it lets in only what the shop can afford."
+      opener: "Look at the three versions. Which of them can the shop afford, and why?"
+      starters:
+        - "What if I don't know what a mistake costs?"
+        - "Can I have more than one release gate?"
+        - "When does a pass mark of 100% make sense?"
+
+  - beat_id: beat_3_six_dimensions
+    title: "Check all six dimensions a green test can miss"
+    target_concept: >
+      One score speaks only for what it measures. The exam guide names six dimensions: accuracy,
+      groundedness, latency, cost, safety and security. Tell the look-alikes apart. Accuracy asks if
+      the answer is right, groundedness asks if the given source backs each claim, and the retrieved
+      passage needs its own check. Averages hide slow replies, so measure the 95th percentile.
+      Compare the cost of each completed task, not of each call. Read harmful replies next to
+      refusals of fair questions. Security needs planted attacks and the share that succeeds.
+    exam_traps:
+      - "Adding more cases of the same kind when nothing measures the failure"
+      - "Reading a right answer as proof that the source backs it"
+      - "Trusting the average time and the price of a call"
+      - "Counting harmful replies without counting refused fair questions"
+      - "Taking a safety test as a security test"
+    check_goal: >
+      Learner finds the missing check for four failures of a washing machine maker after a green
+      accuracy test. Don't name the missing dimension before they choose.
+    asset_ids:
+      - ccarp_test_matters_dimensions_walk
+    pinned_source_refs:
+      - "anthropic-research/april-23-postmortem#a-system-prompt-change-to-reduce-verbosity"
+      - "anthropic-research/demystifying-evals-for-ai-agents#an-overview-of-approaches-for-understanding-ai-agent-performance"
+    learner:
+      title: "See what a green test can miss"
+      explain: |
+        A test is green, and the app fails anyway. How? One score speaks only for what it measures. The exam names six things to measure:
+
+        - **Accuracy:** is the answer right?
+        - **Groundedness:** is each claim backed by the source that Claude was given?
+        - **Latency:** how long do people wait? You can measure the average, or the **95th percentile**: 95 of 100 replies are at least this fast.
+        - **Cost:** what do you pay for Claude's work?
+        - **Safety:** can a reply hurt someone?
+        - **Security:** can an attacker misuse the app?
+
+        A washing machine maker tested one thing before the launch: 98% of the answers were right. Then four things went wrong.
+      try_it: "Each time, find the check that would have warned the team. Pick one, click **Choose**, and read what it shows."
+      opener: "Read the first failure. What does the old test look at, and what does nobody look at?"
+      starters:
+        - "What is the difference between safety and security?"
+        - "Do the official docs use the same six names?"
+        - "Has a green test ever fooled Anthropic?"
+
+  - beat_id: beat_4_job_for_each_test
+    title: "Give each kind of test its own job"
+    target_concept: >
+      No single method catches everything. Saved cases catch known mistakes before each launch, also
+      the rare and costly ones, which need cases of their own. People who read a sample notice what
+      is hard to count. A small first group with a check of live replies catches what nobody wrote
+      down. An A/B test shows which version does better with real users, but it needs days or weeks
+      and enough users. After the full launch, monitoring catches new kinds of questions and failures
+      that nobody expected. Saved cases must look like real use, and new situations go into the set.
+    exam_traps:
+      - "Expecting a random sample of old chats to hold a rare, critical case"
+      - "Giving a new version to all users at once because the saved cases passed"
+      - "Using an A/B test to find out if a critical mistake still happens"
+    check_goal: >
+      Learner picks the plan that covers both a rare, critical case and a topic that no old chat
+      holds. Don't say what each method can't see before they answer.
+    asset_ids:
+      - ccarp_test_matters_plan_check
+    pinned_source_refs:
+      - "anthropic-research/april-23-postmortem#a-system-prompt-change-to-reduce-verbosity"
+      - "anthropic-research/demystifying-evals-for-ai-agents#an-overview-of-approaches-for-understanding-ai-agent-performance"
+    learner:
+      title: "Give each test its own job"
+      explain: |
+        You know what to measure. But one kind of test is never enough, so teams mix several:
+
+        - **Saved cases** run before each launch. Each one has an agreed answer.
+        - **People** read a sample of the replies.
+        - **A small first group** of users gets the new version before everyone else. It's also called a *canary*.
+        - **An A/B test:** two groups of users get two versions, often for days or weeks, and you compare them.
+        - **Monitoring** goes on after the full launch. You keep watching the live chats.
+
+        Each kind has its own job, and each one is blind to something. So ask about every test in a plan: what can't it see?
+      try_it: "Read the two worries of the energy company. Pick the plan that covers both, and click **Check answer**."
+      opener: "Take the two worries one at a time. Which kind of test could notice each of them?"
+      starters:
+        - "How big should the first group be?"
+        - "What should people look for when they read a sample?"
+        - "What do I do with a surprise from live chats?"
+
+checked_facts:
+  - id: change_decides_the_cases
+    wrong_belief: "The same set of cases fits each change to the app."
+    fact: "The change decides which cases run on top of a core set of the most common requests and every safety case: a skill needs its own cases and its neighbors' boundary cases, a tool needs each case that calls it, and a shared system prompt needs the full suite, which should also run nightly and before every release."
+    sources:
+      - "anthropic-articles/the-anatomy-of-effective-commerce-agents#shipping-with-a-large-organization"
+    official_url: "https://claude.com/resources/articles/the-anatomy-of-effective-commerce-agents"
+    steps:
+      - beat_1_scope_to_change
+  - id: docs_targets_are_examples
+    wrong_belief: "The docs say which score a support chat needs before it goes live."
+    fact: "The support chat page gives general benchmarks, such as 95 percent comprehension or 70 to 80 percent of chats successfully handled without a person, but a good success criterion is specific, measurable, achievable and relevant to your own app's purpose."
+    sources:
+      - "platform/customer-support-chat#establish-success-criteria"
+      - "platform/develop-tests#define-your-success-criteria"
+    official_url: "https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat"
+    steps:
+      - beat_2_pass_mark_from_cost
+  - id: no_single_test_catches_everything
+    wrong_belief: "When all tests are green, the new version is safe to give to everyone."
+    fact: "No single evaluation catches every issue: a prompt change for Claude Code showed no regressions in weeks of testing, and later one evaluation in a broader set showed a 3% drop, so teams combine automated tests, live monitoring and people who read transcripts."
+    sources:
+      - "anthropic-research/april-23-postmortem#a-system-prompt-change-to-reduce-verbosity"
+      - "anthropic-research/demystifying-evals-for-ai-agents#an-overview-of-approaches-for-understanding-ai-agent-performance"
+    official_url: "https://www.anthropic.com/research/april-23-postmortem"
+    steps:
+      - beat_3_six_dimensions
+      - beat_4_job_for_each_test

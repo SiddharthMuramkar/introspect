@@ -526,10 +526,10 @@ describe('Ticket #211 — Graded-source release gate (GRADED_SOURCE_REF_DISALLOW
     expect(demoFindings.map((f) => f.code)).toEqual(['LESSON_FACTS_UNKNOWN_SOURCE']);
     expect(demoFindings[0].message).toContain('claude-code/hooks#exit-code-output');
 
-    // 2. Unregistered exam (ccar-p) with no corpusManifest/allowedDocSlugs does NOT silently inherit ccar-f's manifest
+    // 2. Unregistered guide version (ccar-p 1.0) with no corpusManifest/allowedDocSlugs does NOT silently inherit ccar-f's manifest
     const unregisteredLoaded = structuredClone(demoLoaded);
     unregisteredLoaded.syllabus.exam_code = 'CCAR-P';
-    unregisteredLoaded.syllabus.exam_guide_version = '1.1';
+    unregisteredLoaded.syllabus.exam_guide_version = '1.0';
     unregisteredLoaded.lessons[0].lesson.checked_facts = [
       makeFact(unregisteredLoaded.lessons[0].lesson, 'f1', { sources: ['claude-code/hooks#exit-code-output'] }),
       makeFact(unregisteredLoaded.lessons[0].lesson, 'f2', { sources: ['agent-sdk/hooks#outputs'] }),

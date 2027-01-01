@@ -1,0 +1,61 @@
+asset_id: ccarp_pays_quiz_1
+lesson_id: ccarp-pay-for-what-helps
+widget_kind: concept_check
+title: "Quiz 1: A moving company in spring"
+check_id: chk_ccarp_pays_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_wish_to_number
+task_statement_ids:
+  - ccarp-value-based-architectural-decisions
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >
+  All four lines have a start, a target and a date, so the form doesn't decide. Ask which line is about
+  the problem that the director has named: offers that come after the customer has chosen. The 90% comes
+  from a test, so that line says nothing about the company's result.
+prompt_markdown: >-
+  A moving company writes an offer for each customer who asks. Last spring, about 60 customers asked each
+  day, and each of them got an offer. But it came after three days, and most people choose a company within
+  two. The director says: "An offer may cost what it costs today. But next spring, it must be there before
+  the customer has chosen." Claude will help to write the offers. In a test with old offers, it gets 90% of
+  the prices right. Which goal belongs in the plan?
+options:
+  - option_id: opt_c8w3k5tz
+    label: "From 90% to 97% right prices in Claude's offers by March"
+  - option_id: opt_n4r7y2hb
+    label: "From $9 to $5 of cost for each offer by March"
+  - option_id: opt_f3q5s8gp
+    label: "From 60 to 90 finished offers a day by March"
+  - option_id: opt_x6j9d4vm
+    label: "From 3 days to 1 day of waiting for an offer by March"
+server_only:
+  correct_option_ids:
+    - opt_x6j9d4vm
+  per_option_rationales:
+    opt_c8w3k5tz: >
+      This is a test score, even with a start and a target. Right prices matter. But an offer with the
+      right price can still arrive after three days, when the customer has chosen another company.
+    opt_n4r7y2hb: >
+      This is a real business number, with a start and a target. But it's the number for another goal. The
+      cost can fall to $5 while each offer still takes three days. And the director was fine with $9.
+    opt_f3q5s8gp: >
+      This helps a company that has to send customers away. Here, about 60 customers ask each day, and all
+      of them get an offer. So there aren't 30 more offers to write.
+    opt_x6j9d4vm: >
+      The offers came too late for most customers. This counts exactly that, with a start, a target and a
+      date. And one day is less than the two days in which most people choose.
+  explanation_summary: >
+    First find the goal that the business has named, here an offer that comes in time. Then look for the
+    line that counts it with a start, a target and a date. A good number for another goal doesn't help.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard

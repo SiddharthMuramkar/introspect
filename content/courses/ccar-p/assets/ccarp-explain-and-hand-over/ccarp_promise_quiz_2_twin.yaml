@@ -1,0 +1,60 @@
+asset_id: ccarp_promise_quiz_2_twin
+lesson_id: ccarp-promise-what-holds
+widget_kind: concept_check
+title: "Twin 2: Questions at a campsite"
+check_id: chk_ccarp_promise_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_make_fast_checkable
+twin_of_asset_id: ccarp_promise_quiz_2
+task_statement_ids:
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the code holds each answer back until it's complete. So guests see
+  nothing when the first words arrive, and they wait for the last one.
+prompt_markdown: >-
+  A campsite has a chat for its guests. Your code waits for the whole answer, checks the prices in it
+  and then shows it. The check takes almost no time. In a pilot, guests left when they saw nothing for
+  too long. Of 1,000 answers, 994 started to arrive within 3 seconds, and 961 were complete within 15
+  seconds. The campsite wants a promise about the wait that makes guests leave. Which line can you
+  sign?
+options:
+  - option_id: opt_c7p3f9w5
+    label: "99 of 100 answers are complete within 15 seconds"
+  - option_id: opt_x4k8r2t6
+    label: "95 of 100 answers start to arrive within 3 seconds"
+  - option_id: opt_j9v5m3h7
+    label: "99 of 100 answers start to arrive within 3 seconds"
+  - option_id: opt_d2q6b8n4
+    label: "95 of 100 answers are complete within 15 seconds"
+server_only:
+  correct_option_ids:
+    - opt_d2q6b8n4
+  per_option_rationales:
+    opt_c7p3f9w5: >
+      This is the right wait, but 961 of 1,000 is only about 96 of 100. You would soon break this line.
+    opt_x4k8r2t6: >
+      The pilot kept this line easily, but no guest notices it. The code holds the first words back, so
+      the guest sees nothing yet.
+    opt_j9v5m3h7: >
+      The pilot kept this line too, and it sounds the strongest. But it times a moment that only your
+      code sees.
+    opt_d2q6b8n4: >
+      Guests see nothing until the answer is complete, so that's the time to promise. 961 of 1,000 is
+      about 96 of 100, so the pilot kept this line.
+  explanation_summary: >
+    Here, the code needs the whole answer before it shows anything, so the last word counts. When people
+    read along while Claude writes, promise the time until the first words appear.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-latency"
+      scope_constraint: standard

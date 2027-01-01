@@ -1,0 +1,62 @@
+asset_id: ccarp_pause_quiz_3
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Quiz 3: The press at night"
+check_id: chk_ccarp_pause_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_answer_takes_hours
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+tutor_notes: >
+  The yes came, and there was no question left that it belonged to. Ask what happened at 23:00,
+  and what was saved by then. Two options let the program end, and only one of them does it in
+  time.
+prompt_markdown: >-
+  A printing house's agent asks the foreman before it starts the press, because printed paper
+  can't be used again. If the agent's program ends by itself, the app saves the run with the open
+  question, and his yes can continue it later. Last night the agent asked at 22:00, and the program
+  waited for his answer. At 23:00 the server restarted for an update, as on each night. At 6:00 the
+  foreman clicked yes, and nothing happened. Which setup should the printing house use?
+options:
+  - option_id: opt_q5g8t2h6
+    label: "Let the program wait for his answer for up to 24 hours"
+  - option_id: opt_u3k6y8p2
+    label: "Let the program go on with other jobs until he has answered"
+  - option_id: opt_e7w4r9z3
+    label: "Let the program end at midnight if he hasn't answered"
+  - option_id: opt_c9m2d7s5
+    label: "Let the program end as soon as it has sent the question"
+server_only:
+  correct_option_ids:
+    - opt_c9m2d7s5
+  per_option_rationales:
+    opt_q5g8t2h6: >
+      The time limit wasn't the problem. The restart stops the program at 23:00, however long it
+      is allowed to wait.
+    opt_u3k6y8p2: >
+      It is good when other jobs don't have to wait. But the program still runs at 23:00. The
+      restart stops it, and the open question is lost. So his yes still starts nothing.
+    opt_e7w4r9z3: >
+      If the program got that far, the app would save the question. But the restart stops it at
+      23:00, an hour earlier, and by then nothing is saved.
+    opt_c9m2d7s5: >
+      The program ends at 22:00, and the app saves the run with the question. So the restart at
+      23:00 does no harm. At 6:00, his yes continues the saved run. In the Agent SDK, a hook that
+      returns `defer` ends the run like this, and the call waits in the saved session.
+  explanation_summary: >
+    An answer can take hours, and a server restarts. So keep the open request and the run outside
+    the memory of the program, and leave the action undone until the yes is there.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#defer-a-tool-call-for-later"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/user-input#detect-when-claude-needs-input"
+      scope_constraint: standard

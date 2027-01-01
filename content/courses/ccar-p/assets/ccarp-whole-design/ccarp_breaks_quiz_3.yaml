@@ -1,0 +1,58 @@
+asset_id: ccarp_breaks_quiz_3
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: concept_check
+title: "Quiz 3: The sailmaker's new account"
+check_id: chk_ccarp_breaks_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_trusts_too_much
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - ref_type: section_key
+    ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+    scope_constraint: standard
+tutor_notes: >
+  Two options are good design elsewhere: a person who approves, and a reader that is split from the writer.
+  Ask what each of them sees in this case, and what proves that the email comes from the sailmaker. Then
+  ask where in the story a supplier has to prove who it is.
+prompt_markdown: >-
+  A boatyard's suppliers sign in to its order page to see what it needs. Everything else comes by
+  email, and an agent reads it. When a supplier writes that it has a new bank account, the agent
+  puts the new number into the payment list. The office pays all bills with this list. One day, a
+  stranger writes in the sailmaker's name and sends his own account number. His email looks like all
+  the others. The money for the next sails goes to him. Which change closes the gap?
+options:
+  - option_id: opt_d6r9v3m8
+    label: "An employee reads the email and approves each new number"
+  - option_id: opt_k2x7h5t4
+    label: "One agent reads the emails, and another one changes the payment list"
+  - option_id: opt_y8b4n6w3
+    label: "The list takes new numbers from the order page, not from emails"
+  - option_id: opt_s5q3c9z2
+    label: "The tool changes a number only for a supplier in the list"
+server_only:
+  correct_option_ids:
+    - opt_y8b4n6w3
+  per_option_rationales:
+    opt_d6r9v3m8: >
+      The employee reads the same email, with the sailmaker's name. It looks like all the others, so
+      nothing tells the employee that a stranger wrote it.
+    opt_k2x7h5t4: >
+      The split keeps an agent that reads strangers' text away from the tools. But this lie looks like a
+      normal change: a supplier's name and an account number. The second agent believes both.
+    opt_y8b4n6w3: >
+      On the order page, the sign-in proves who wants the change. An email can carry any name, so it
+      can't change the list any more.
+    opt_s5q3c9z2: >
+      This stops a change for a company that nobody knows. But the sailmaker is in the list, and the
+      stranger uses its name.
+  explanation_summary: >
+    Ask what proves who is asking. In this email, nothing does. So the change has to come in another
+    way, one that proves who wants it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/hosting#auth-and-secrets"
+      scope_constraint: standard

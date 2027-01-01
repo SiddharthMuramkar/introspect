@@ -1,0 +1,51 @@
+asset_id: ccarp_run_quiz_1_twin
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Twin 1: Contracts at the wine shop"
+check_id: chk_ccarp_run_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_effort_per_job
+twin_of_asset_id: ccarp_run_quiz_1
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort-per-message"
+    scope_constraint: standard
+tutor_notes: >-
+  In the port question, the hard work was in the long chat itself. Here, ask in which chat the
+  contracts are checked and what is cached there. Then ask which level the questions in the long
+  chat still need.
+prompt_markdown: >-
+  The staff of a wine shop ask easy questions in one long chat, with `effort: "low"` and 180,000
+  cached tokens. Now Claude gives 12 contracts to helpers. Each helper checks one, and a mistake
+  there is expensive. Each helper starts with an empty chat of its own, and the app sends `low`
+  there too. In the long chat, the easy questions go on. Which levels should the app send?
+options:
+  - option_id: opt_m3y2g3j9
+    label: "Long chat: a message with `high`. Helpers: `low` at the top of their requests."
+  - option_id: opt_t6y8g7f4
+    label: "Long chat: a message with `high`. Helpers: `high` at the top of their requests."
+  - option_id: opt_b2r6d9m8
+    label: "Long chat: no change. Helpers: `low` at the top of their requests."
+  - option_id: opt_y8d4m3m3
+    label: "Long chat: no change. Helpers: `high` at the top of their requests."
+server_only:
+  correct_option_ids:
+    - opt_y8d4m3m3
+  per_option_rationales:
+    opt_m3y2g3j9: "This is the wrong way round. The easy questions get more thought than they need, and the helpers check the contracts at `low`. They never see a message in the long chat."
+    opt_t6y8g7f4: "The helpers get the right level. But the message also gives `high` to the easy questions in the long chat, and these answers can now take longer and cost more."
+    opt_b2r6d9m8: "The long chat is fine. But the helpers still check the contracts at `low`, and a mistake there is expensive."
+    opt_y8d4m3m3: "The hard work happens in the helpers' chats, so the level belongs in their requests. Their chats are empty, so no long saved start can be lost. The easy questions keep `low`."
+  explanation_summary: "A level counts for the chat that it is sent in. Helpers have their own requests, so set the level at the top of those. A message at the end is for a long cached chat that goes on with another level."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/effort"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/effort-per-message"
+      scope_constraint: standard

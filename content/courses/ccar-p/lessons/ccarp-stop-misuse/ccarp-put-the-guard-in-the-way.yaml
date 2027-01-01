@@ -1,0 +1,222 @@
+lesson_id: ccarp-put-the-guard-in-the-way
+topic_id: ccarp-stop-misuse
+title: "Put the guard where the misuse must pass"
+learner_title: "Put the guard where the misuse must pass"
+slug: ccarp-put-the-guard-in-the-way
+display_order: 3
+is_lab: false
+learning_goal: >
+  Follow each kind of misuse through a design, put a guard at a point that it has to pass
+  before the harm is done, and choose the guard so that honest requests still get through.
+summary: >
+  Traces a misuse from its start to its harm, matches four guards to four kinds of misuse,
+  narrows a guard to the exact misuse, and sets up a screen that judges meaning without
+  blocking honest customers.
+task_statement_ids:
+  - ccarp-guardrail-placement
+  - ccarp-prompt-injection-surface-and-controls
+v1_2_flags: []
+
+core_source_refs:
+  - { ref_type: doc_slug, ref_value: "exam-guide/ccar-p-v1.1", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/mitigate-jailbreaks", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "anthropic-research/how-we-contain-claude", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/reduce-prompt-leak", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/mcp-connector", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/managed-agents-secure-deployment", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "anthropic-research/claude-code-auto-mode", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "anthropic-research/constitutional-classifiers", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "anthropic-research/building-effective-agents", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "anthropic-research/trustworthy-agents", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "help-center/api-safeguards-tools", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "agent-sdk/permissions", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "agent-sdk/hooks", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "agent-sdk/secure-deployment", scope_constraint: standard }
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_guard_trace_walk
+  - ccarp_guard_paths_lab
+  - ccarp_guard_returns_check
+  - ccarp_guard_screen_lab
+
+quiz_asset_ids:
+  - ccarp_guard_quiz_1
+  - ccarp_guard_quiz_2
+  - ccarp_guard_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_trace_misuse_path
+    title: "Trace every misuse path through the design"
+    target_concept: >
+      Misuse starts with a user, with outside text or with Claude's own mistake, and takes a
+      path to its harm. Ask who can write each text and whose code touches it before Claude
+      reads it. What a remote MCP server returns through the MCP connector doesn't pass the
+      app's screen. When one agent reads and another one acts, pass only fixed fields that
+      code checks. Misuse made of many harmless requests shows up only in a count per account.
+    exam_traps:
+      - "Screening user messages and believing that every text on its way to Claude is covered"
+      - "Letting the agent that reads pass free text to the agent that acts"
+      - "Answering one account's misuse with a limit for everybody"
+    check_goal: "Learner finds the text that the app can't screen, the hand-over that leaves no room for a hidden instruction, and the count that hits one account only."
+    asset_ids:
+      - ccarp_guard_trace_walk
+    pinned_source_refs:
+      - "platform/mcp-connector#key-features"
+      - "platform/mcp-connector#get-images-from-mcp-tools-beta"
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+    learner:
+      title: "Follow the misuse from start to harm"
+      explain: |
+        Misuse starts with a user, with a stranger's text, or with a mistake that Claude makes itself. From there it goes through your app until it does harm. This route is the **misuse path**.
+
+        To find it, draw your design. For each text, ask two things: who can write it, and whose code touches it before Claude reads it? One part may be new to you: with Anthropic's **MCP connector**, the Claude API calls an MCP server on the internet for you. You name the server in your request.
+
+        You already know one strong design: one agent reads strangers' text, and another one acts. Even then, something passes between the two. So follow the path to its end.
+      try_it: "Make three decisions for a shop that sells cleaning products. Pick an answer, click **Choose**, and read where the misuse goes."
+      opener: "Think of one text that your own app sends to Claude. Who can write in it, and which code sees it first?"
+      starters:
+        - "When would I use the MCP connector?"
+        - "Can misuse start with Claude itself?"
+        - "Why should I draw the design before I choose a guard?"
+
+  - beat_id: beat_2_guard_on_the_path
+    title: "Put each guard where its misuse must pass"
+    target_concept: >
+      A guardrail works at one point: before Claude reads a message, in a tool's code, on the
+      reply before it goes out, or on the number of requests per user. It sees only what passes
+      there. Misuse gets by on another path, or it does its harm before the guard looks. So
+      each path needs its own guard at a point that comes before the harm.
+    exam_traps:
+      - "Making the input screen stricter when the misuse never passes it"
+      - "Checking the reply after a tool has already changed something"
+      - "Trusting a screen of single messages to notice a flood of harmless ones"
+    check_goal: "Learner finds out which of four guards stops which misuse, and sees from the rows why each other guard is in the wrong place or too late."
+    asset_ids:
+      - ccarp_guard_paths_lab
+    pinned_source_refs:
+      - "platform/mcp-connector#key-features"
+      - "platform/mcp-connector#get-images-from-mcp-tools-beta"
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+    learner:
+      title: "Find the point that the misuse can't avoid"
+      explain: |
+        A **guardrail** is a control that stops misuse at one point of the design. Four points are common:
+
+        - on a message, before Claude reads it
+        - in the code of a tool, when Claude calls it
+        - on the reply, before the customer gets it
+        - on the number of requests from one customer
+
+        A guard sees only what passes its own point. So misuse can get past it in two ways. It takes another path, or it does its harm before the guard looks.
+
+        For each kind of misuse, ask: which point must it pass before the harm is done? That is the place for the guard, even if your app has a good guard somewhere else.
+      try_it: "Pick a guess and click **Run**. Then tick one more guard at a time. Before each run, say which row will change. Stop when all four rows are right."
+      opener: "Pick one of the four kinds of misuse below. At which moment is the harm done?"
+      starters:
+        - "What can a check on the reply look for?"
+        - "What can a tool's code check about a call?"
+        - "Is it bad to have two guards for the same misuse?"
+
+  - beat_id: beat_3_keep_honest_use
+    title: "Keep honest use working while blocking abuse"
+    target_concept: >
+      A good guard is narrow: it hits the harmful action, amount or account and lets the honest
+      request beside it through. Removing the feature or asking a person about everything stops
+      honest customers too. A person's yes for each call fits a tool that moves money, or a few
+      requests where a mistake can't be undone. An exact rule goes into the tool's code. Where a
+      model has to judge, an exact limit behind it keeps one wrong answer small.
+    exam_traps:
+      - "Removing the feature, so that the misuse and the honest use both end"
+      - "Sending every request to a person because a few accounts cheat"
+      - "Writing an exact rule into the prompt, where Claude decides each time"
+    check_goal: "Learner compares what honest customers do with what three accounts do, and picks the one fix that touches only the three."
+    asset_ids:
+      - ccarp_guard_returns_check
+    pinned_source_refs:
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      - "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense"
+    learner:
+      title: "Let the honest request through"
+      explain: |
+        A guard has two jobs. It stops the misuse, and it lets the honest request beside it through. If it fails at the second job, honest customers pay for somebody else's misuse.
+
+        So name the misuse first: which action, how much, how often, by whom? Then look at what honest customers do. Where do the two differ?
+
+        Two kinds of guards can use that difference. A limit in code follows the same rule every time (also called *deterministic*). A model that judges each request can answer differently tomorrow (also called *probabilistic*), and it can be wrong.
+
+        Test each guard with both kinds of requests, the bad ones and the honest ones.
+      try_it: "Read the shop's problem below and go through the four fixes one by one. Then choose one and click **Check answer**."
+      opener: "Look at the numbers in the shop's problem. What do most customers do, and what do the three accounts do?"
+      starters:
+        - "How do I find out what honest customers do?"
+        - "What makes a rule exact?"
+        - "What can an honest customer do when a guard stops them?"
+
+  - beat_id: beat_4_screen_meaning
+    title: "Screen meaning without blocking honest questions"
+    target_concept: >
+      When the misuse lies in what the words mean, a list of words can't judge it. A small model
+      in its own call can, and the app's code acts on its answer. Each screen misses some misuse
+      and blocks some honest requests (false positives), and its strictness trades one against
+      the other. How strict it should be depends on what each mistake costs. What happens to a
+      flagged message matters as much: stop it, or send the doubts to a person if there are few
+      enough. Anthropic also runs its own safeguards by default.
+    exam_traps:
+      - "Adding more words to a list that can't see what a message means"
+      - "Setting the screen to its strictest and blocking honest customers without a second look"
+      - "Logging a flagged message and letting it through"
+    check_goal: "Learner finds the combination of screen, strictness and action that lets the honest question through, stops both harmful ones and leaves a person a small pile."
+    asset_ids:
+      - ccarp_guard_screen_lab
+    pinned_source_refs:
+      - "anthropic-research/claude-code-auto-mode#results"
+      - "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection"
+    learner:
+      title: "Screen for meaning, and keep honest people in"
+      explain: |
+        Sometimes no number shows the misuse. It lies in what the words mean. Then you need **screening**: a separate check of a message before Claude acts on it.
+
+        One screen looks for forbidden words. Another asks a small, fast model in its own call. If a message looks bad, the screen *flags* it, and your code decides what happens.
+
+        Every screen makes two kinds of mistakes: it misses a harmful message, or an honest one is flagged and blocked (a **false positive**). A stricter screen (more words, or a model that flags each doubt) misses less but makes more of these. Which mistake costs you more?
+
+        By default, Anthropic also runs its own safety checks on API inputs and outputs.
+      try_it: "Read the three customer messages below. Pick a guess and click **Run**. Then change one setting at a time until all four rows go right."
+      opener: "Which of the three customer messages below is the hardest to judge, and why?"
+      starters:
+        - "Why does the screen run in its own call?"
+        - "How do I test a screen?"
+        - "What should my code do if the small model refuses to answer?"
+
+checked_facts:
+  - id: connector_answers_pass_by_your_screen
+    wrong_belief: "An input screen in the app checks every text before Claude reads it, also what a remote MCP server returns."
+    fact: "With Anthropic's MCP connector, the Claude API calls the remote MCP server and your app runs no MCP client, so what the server returns can reach Claude before your app can check it, while your app can screen the results of tools that it runs itself before it sends them back in a `tool_result`."
+    sources:
+      - "platform/mcp-connector#key-features"
+      - "platform/mcp-connector#get-images-from-mcp-tools-beta"
+      - "platform/mitigate-jailbreaks#indirect-prompt-injection"
+    official_url: "https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#mcp-tool-images"
+    steps:
+      - beat_1_trace_misuse_path
+      - beat_2_guard_on_the_path
+  - id: exact_limit_goes_into_the_tool
+    wrong_belief: "A firm line in the system prompt keeps an agent's tool calls within an exact limit."
+    fact: "Put an exact rule, such as a number per account, into the code of a narrow tool that your app runs, because your app then checks each call whatever Claude believes, while system prompts and screening models shape only what Claude tends to do."
+    sources:
+      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+      - "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/secure-deployment#keep-untrusted-input-away-from-powerful-tools"
+    steps:
+      - beat_3_keep_honest_use
+  - id: strict_screen_blocks_more_honest_requests
+    wrong_belief: "A stricter screening model only makes an app safer and has no price for honest users."
+    fact: "A screen's two kinds of mistakes trade off against each other, as in Anthropic's tests of Claude Code's auto mode, where a strict first check blocked 8.5% of normal actions and missed 6.6% of real overeager ones, while the full two-stage check blocked only 0.4% and missed 17%, so test a screen with honest and harmful requests and don't rest something that can't be undone on it alone."
+    sources:
+      - "anthropic-research/claude-code-auto-mode#results"
+      - "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection"
+    official_url: "https://www.anthropic.com/research/claude-code-auto-mode#results"
+    steps:
+      - beat_4_screen_meaning

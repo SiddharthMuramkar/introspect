@@ -74,9 +74,9 @@ Keep using the five original kinds when the concept does not need a request/repl
 
 #### Per-Exam contracts, scope, and ID conventions
 
-Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`ccar-f`), Developer – Foundations (`ccdv-f`), Architect – Professional (`ccar-p`), and Developer – Professional (`ccdv-p`)—with one **Course** per **Exam**. Exam identity, scope boundaries, allowed documentation sources, and structural identifiers are governed by the central Exam code registry (`src/lib/content/exam-registry.ts`), server-only versioned Exam contracts (`src/lib/content/exam-contracts.ts`), and the content schemas (`src/lib/content/schemas.ts`):
+Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`ccar-f`), Developer – Foundations (`ccdv-f`), Architect – Professional (`ccar-p`), and Developer – Professional (`ccdv-p`)—with one **Course** per **Exam**. Exam identity, scope boundaries, allowed documentation sources, and structural identifiers are governed by the central Exam code registry (`src/lib/content/exam-registry.ts`), server-only versioned Exam contracts (`src/lib/content/exam-contracts.ts`, with one file per Professional exam beside it), and the content schemas (`src/lib/content/schemas.ts`):
 
-- **Central Exam code normalization:** `exam_code` in `syllabus.yaml` is normalized case-insensitively with whitespace trimming (`CCA-F`, `CCAR-F`, and `ccar-f-v1.2` normalize to `ccar-f`; `CCDV-F` and `ccdv-f-v1.1` → `ccdv-f`; `CCAR-P` → `ccar-p`; `CCDV-P` → `ccdv-p`). Unknown codes throw and never fall back to `ccar-f`.
+- **Central Exam code normalization:** `exam_code` in `syllabus.yaml` is normalized case-insensitively with whitespace trimming (`CCA-F`, `CCAR-F`, and `ccar-f-v1.2` normalize to `ccar-f`; `CCDV-F` and `ccdv-f-v1.1` → `ccdv-f`; `CCAR-P` and `ccar-p-v1.1` → `ccar-p`; `CCDV-P` and `ccdv-p-v1.0` → `ccdv-p`). Unknown codes throw and never fall back to `ccar-f`.
 - **Per-Exam scope gating & public-only validation:** Built-in CCAR-F §17 text exclusions (`SECTION_17_EXCLUSION_PATTERNS`) and the 8 exam-scoped URL-subtree rules apply **only** when `syllabus.yaml` normalizes to `ccar-f`. Non-`ccar-f` **Exams** (such as `ccdv-f`, `ccar-p`, and `ccdv-p`) may freely cover topics excluded from Architect Foundations—such as streaming/SSE (`text/event-stream`, `content_block_delta`), OAuth, or `CCAR-P`—and cite `source_refs` such as `exam-guide/ccar-p-v1.1` or `platform/messages-streaming`. Every **Exam** still enforces its own `syllabus.out_of_scope_rules` keywords and the site-wide `authored_content_forbidden` URL-subtree rule across both `source_refs` and URLs in text. Public-only subset validation (`pnpm content:cli validate --public-only --dir <dir>`) succeeds in a normal shell for any registered production **Exam** code from the registry and syllabus alone without requiring a registered contract entry yet (while direct contract lookups still throw on unregistered `(exam_code, guide_version)` pairs).
 - **Course folders and syllabus fields:**
   - Architect Foundations keeps its assets in `content/assets/domain-1` through `content/assets/domain-5`. **Exams** have 5 to 8 **Exam Domains**; non-`ccar-f` **Exams** accept `<p>-d1` through `<p>-d8`.
@@ -117,8 +117,8 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 |---|---:|---|---|---|---|---|---|
 | `ccar-f` | 1 | Architect – Foundations | Claude Certified Architect – Foundations | *(none)* | *(none)* | `CCA-F`, `CCAR-F`, `ccar-f-v1.2` | `CCAR-F v1.2` (`1.2`) |
 | `ccdv-f` | 2 | Developer – Foundations | Claude Certified Developer – Foundations | `ccdvf-` | `ccdvf_` | `CCDV-F`, `ccdv-f-v1.1` | `CCDV-F v1.1` (`1.1`) |
-| `ccar-p` | 3 | Architect – Professional | Claude Certified Architect – Professional | `ccarp-` | `ccarp_` | `CCAR-P` | *(pending later content spec)* |
-| `ccdv-p` | 4 | Developer – Professional | Claude Certified Developer – Professional | `ccdvp-` | `ccdvp_` | `CCDV-P` | *(pending later content spec)* |
+| `ccar-p` | 3 | Architect – Professional | Claude Certified Architect – Professional | `ccarp-` | `ccarp_` | `CCAR-P`, `ccar-p-v1.1` | `CCAR-P v1.1` (`1.1`) |
+| `ccdv-p` | 4 | Developer – Professional | Claude Certified Developer – Professional | `ccdvp-` | `ccdvp_` | `CCDV-P`, `ccdv-p-v1.0` | `CCDV-P v1.0` (`1.0`) |
 
 ##### `ccar-f` — Claude Certified Architect – Foundations (`CCAR-F v1.2`, guide `1.2`)
 
@@ -230,6 +230,216 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 - **Hidden Course:** `--release-profile hidden_course` on `publish` and `activate` skips the full inventory counts and the rule that every **Topic** has a **Lesson**. `full_course` and `open-course` enforce both.
 
 **Allowed documentation slugs (176):** `exam-guide/ccdv-f-v1.1`, `agent-sdk/agent-loop`, `agent-sdk/overview`, `platform/handling-stop-reasons`, `platform/handle-tool-calls`, `platform/how-tool-use-works`, `anthropic-research/building-effective-agents`, `platform/working-with-messages`, `platform/files`, `platform/messages-create`, `platform/server-tools`, `platform/vision`, `platform/pdf-support`, `platform/streaming`, `platform/strict-tool-use`, `platform/handle-streaming-refusals`, `platform/handle-errors`, `platform/errors`, `platform/rate-limits`, `platform/server-side-fallback`, `claude-code/model-config`, `platform/refusals-and-fallback`, `platform/refusals-and-fallback-troubleshooting`, `platform/troubleshooting-tool-use`, `claude-code/debug-your-config`, `claude-code/claude-code-on-the-web`, `claude-code/platforms`, `claude-code/permission-modes`, `claude-code/remote-control`, `claude-code/cloud-environments`, `claude-code/desktop`, `claude-code/mobile`, `claude-code/sessions`, `claude-code/checkpointing`, `claude-code/quickstart`, `claude-code/features-overview`, `claude-code/plugins-overview`, `claude-code/plugins-create`, `claude-code/plugins-components`, `claude-code/plugins-manifest-reference`, `claude-code/plugins-publish`, `claude-code/plugins-create-marketplace`, `claude-code/plugins-install`, `claude-code/memory`, `claude-code/best-practices`, `claude-code/context-window`, `claude-code/settings`, `claude-code/permissions`, `claude-code/hooks`, `claude-code/hooks-guide`, `claude-code/skills`, `claude-code/sub-agents`, `platform/programmatic-tool-calling`, `platform/parallel-tool-use`, `anthropic-research/writing-tools-for-agents`, `platform/tool-use-overview`, `mcp/server-concepts`, `mcp/build-server`, `mcp/inspector`, `mcp/stdio`, `mcp/streamable-http`, `mcp/authorization`, `mcp/security-best-practices`, `platform/mcp-connector`, `platform/tool-reference`, `platform/agent-skills-overview`, `platform/define-tools`, `platform/tool-search-tool`, `claude-code/mcp`, `agent-sdk/mcp`, `claude-code/tools-reference`, `mcp/spec-server-tools`, `mcp/architecture-overview`, `platform/structured-outputs`, `platform/structured-outputs-schema-rules`, `platform/prompt-engineering-be-clear`, `platform/prompt-engineering-xml-tags`, `claude-code/code-review-customize`, `platform/multishot-prompting`, `platform/reduce-hallucinations`, `platform/chain-prompts`, `platform/claude-prompting-best-practices`, `platform/structured-outputs-earlier-models`, `platform/structured-outputs-sdk-helpers`, `platform/fine-grained-tool-streaming`, `platform/structured-outputs-troubleshooting`, `platform/citations`, `platform/prompt-caching-overview`, `platform/search-results`, `platform/customer-support-chat`, `platform/glossary`, `anthropic-research/contextual-retrieval`, `platform/compaction-on-demand`, `platform/context-windows`, `platform/context-editing`, `platform/manage-tool-context`, `platform/preserved-thinking-prefix-checks`, `anthropic-articles/effective-context-engineering`, `agent-sdk/subagents`, `claude-code/common-workflows`, `platform/compaction`, `claude-code/workflows`, `agent-sdk/observability`, `platform/managed-agents-secure-deployment-monitoring`, `platform/managed-agents-multiagent-orchestration`, `agent-sdk/session-storage`, `platform/api-and-data-retention`, `platform/managed-agents-overview`, `agent-sdk/hosting`, `platform/managed-agents-migration`, `platform/managed-agents-choosing-an-environment`, `agent-sdk/secure-deployment`, `anthropic-research/multi-agent-research-system`, `agent-sdk/hooks`, `agent-sdk/sessions`, `platform/tool-runner`, `agent-sdk/claude-code-features`, `agent-sdk/modifying-system-prompts`, `platform/memory-tool`, `anthropic-research/effective-harnesses-for-long-running-agents`, `platform/managed-agents-session-observability`, `platform/managed-agents-memory`, `agent-sdk/user-input`, `agent-sdk/permissions`, `platform/develop-tests`, `anthropic-research/demystifying-evals-for-ai-agents`, `claude-code/eval-builder`, `anthropic-research/statistical-approach-to-model-evals`, `claude-code/plugin-evals`, `platform/increase-consistency`, `platform/prompt-engineering-overview`, `platform/optimizing-for-cost-and-intelligence`, `platform/model-deprecations`, `platform/api-migration-2026-10-21`, `platform/tool-use-with-prompt-caching`, `platform/batch-processing`, `platform/mid-conversation-system-messages`, `platform/system-prompts-release-notes`, `claude-code/headless`, `claude-code/github-actions`, `platform/model-ids-and-versions`, `platform/managed-agents-agent-setup`, `platform/managed-agents-sessions`, `claude-code/plugins-dependencies`, `platform/thinking-configuration`, `platform/thinking-troubleshooting`, `platform/effort`, `platform/thinking`, `platform/thinking-comparing-effort-levels`, `platform/thinking-adaptive`, `platform/thinking-context-and-caching`, `platform/choosing-a-model`, `platform/models-overview`, `platform/reduce-latency`, `platform/pricing`, `platform/usage-cost-analytics-api`, `platform/task-budgets`, `platform/managed-agents-budgets`, `platform/mitigate-jailbreaks`, `platform/managed-agents-secure-deployment`, `platform/managed-agents-secure-deployment-risks`, `platform/web-fetch-tool`, `platform/prompting-claude-sonnet-5-6`, `platform/reduce-prompt-leak`, `claude-code/sandboxing`, `claude-code/sandbox-environments`, `platform/bash-tool`, `platform/usage-cost-api`, `help-center/compromised-api-key`, `help-center/api-key-best-practices`, `platform/authentication`, `platform/api-keys`, `platform/admin-api-keys`, `platform/workspaces`, `platform/typescript-sdk`, `platform/get-api-key`
+
+##### `ccar-p` — Claude Certified Architect – Professional (`CCAR-P v1.1`, guide `1.1`)
+
+- **Identity & guide:** short name *Architect – Professional*, live row `3`, prefixes `ccarp-` (entities), `ccarp_` (widgets), aliases `CCAR-P`, `ccar-p-v1.1`, [official guide](https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf) (doc slug `exam-guide/ccar-p-v1.1`, checked `2027-01-01`), prerequisite **Course**: `ccar-f`, guest **Lesson**: `ccarp-who-does-each-part`.
+- **Course summary:** Interactive preparation course covering all seven exam areas.
+- **Inventory counts:** `7` **Exam Domains**, `39` **Task Statements**, `11` **Topics**, `45` **Lessons**, `11` **Topic Tests** (`92` items), mid/end split **Topics**: *(none)*.
+- **Mock Exam shape:** `2` **Mock Exams** × `70` questions (`60` scored, `120` min, pass mark `720/1000`), flat (140 total mock items; **Scenarios** disabled), **Multiple-Response Questions**: disabled, required **Task Statements** per mock: *(none)*, planned slots: *(published forms only)*, cold-baseline IDs: *(none)*.
+- **Authoring targets & fee:** exam fee `$175`, cognitive mix `20%` foundational / `50%` applied / `30%` architectural, minimum `4` graded items per **Task Statement**, guessing cap: single-answer `30%` rounded up per form and `30%` bank rate.
+- **Off-limits policy:** `syllabus.yaml` `out_of_scope_rules` optional (may be empty `[]`), `"Not on the exam"` disclosure hidden, `0` content-scanner rules, `0` exam-scoped URL-subtree rules, `0` **About the exam** exclusion items.
+- **Grounding & eval:** the official guide and the pages of each **Topic** below, `3` sample-question fingerprints (values remain in the private repo), and the golden retrieval queries of each **Topic** that has pages.
+- **Per-skill Mock Exam floor:** at least `3` active questions per **Task Statement** across all **Mock Exams** combined.
+- **Exam Domain bar labels:** `ccarp-d1` Design, `ccarp-d2` Models, `ccarp-d3` Connect, `ccarp-d4` Testing, `ccarp-d5` Safety, `ccarp-d6` Handover, `ccarp-d7` Teams.
+
+| Domain ID | Code | Weight | Official name | Plain label | Planned topics | Objectives | Mock split |
+|---|---|---:|---|---|---:|---|---:|
+| `ccarp-d1` | `D1` | 18% | Solution Design and Architecture | Choosing the right design | 2 | — | `ccarp-mock-1`: 13, `ccarp-mock-2`: 12 |
+| `ccarp-d2` | `D2` | 13% | Claude Models, Prompting, and Context Engineering | Choosing a model and what to send it | 1 | — | `ccarp-mock-1`: 9, `ccarp-mock-2`: 9 |
+| `ccarp-d3` | `D3` | 21% | Integration | Connecting Claude to your systems | 2 | — | `ccarp-mock-1`: 15, `ccarp-mock-2`: 15 |
+| `ccarp-d4` | `D4` | 17% | Evaluation, Testing, and Optimization | Testing, fixing and speeding up an app | 2 | — | `ccarp-mock-1`: 12, `ccarp-mock-2`: 12 |
+| `ccarp-d5` | `D5` | 16% | Governance, Safety, and Risk Management | Keeping it safe, fair and within the rules | 2 | — | `ccarp-mock-1`: 11, `ccarp-mock-2`: 11 |
+| `ccarp-d6` | `D6` | 7% | Stakeholder Communication and Lifecycle Management | Explaining a design and handing it over | 1 | — | `ccarp-mock-1`: 5, `ccarp-mock-2`: 5 |
+| `ccarp-d7` | `D7` | 8% | Developer Productivity and Operational Enablement | Claude Code for many teams | 1 | — | `ccarp-mock-1`: 5, `ccarp-mock-2`: 6 |
+
+**Task Statements by Exam Domain:**
+
+- `ccarp-d1` (6): `ccarp-delegation-between-claude-and-humans`, `ccarp-end-to-end-architecture-evaluation`, `ccarp-architectural-pattern-selection`, `ccarp-orchestrator-and-subagent-decomposition`, `ccarp-value-based-architectural-decisions`, `ccarp-deployment-surface-and-agent-runtime-selection`
+- `ccarp-d2` (6): `ccarp-model-tier-selection`, `ccarp-system-prompt-diagnosis-and-revision`, `ccarp-prompting-technique-selection`, `ccarp-context-composition-and-token-economics`, `ccarp-cache-breakpoints-and-reusable-packaging`, `ccarp-reasoning-effort-and-context-lifecycle`
+- `ccarp-d3` (8): `ccarp-least-privilege-tool-configuration`, `ccarp-authentication-and-authorization-posture`, `ccarp-relieving-the-binding-performance-constraint`, `ccarp-instrumentation-and-monitoring-gaps`, `ccarp-retrieval-architecture-selection`, `ccarp-connection-mechanism-selection`, `ccarp-progressive-discovery-vs-monolithic-context-loading`, `ccarp-production-reliability-controls`
+- `ccarp-d4` (7): `ccarp-evaluation-coverage-gaps`, `ccarp-deriving-evaluations-from-business-processes`, `ccarp-llm-as-judge-design-and-bias`, `ccarp-experimental-design-for-configuration-comparison`, `ccarp-root-cause-isolation-from-logs-and-traces`, `ccarp-cost-and-latency-optimization`, `ccarp-model-version-migration`
+- `ccarp-d5` (6): `ccarp-guardrail-placement`, `ccarp-prompt-injection-surface-and-controls`, `ccarp-assess-and-rank-risks`, `ccarp-human-in-the-loop-checkpoints`, `ccarp-architectural-controls-for-compliance-obligations`, `ccarp-bias-source-identification-and-mitigation`
+- `ccarp-d6` (3): `ccarp-unsupportable-commitments-in-requirements-and-slas`, `ccarp-architecture-decision-records`, `ccarp-operational-handoff-completeness`
+- `ccarp-d7` (3): `ccarp-packaging-and-distributing-claude-code-workflows`, `ccarp-agent-sdk-and-claude-code-configuration`, `ccarp-accountability-for-ai-generated-code`
+
+| Task Statement ID | Exam Domain | Official guide name | Plain `learner_label` |
+|---|---|---|---|
+| `ccarp-delegation-between-claude-and-humans` | `ccarp-d1` | Task Delegation Between Claude and Humans | Decide which parts Claude handles, which need a person and who answers |
+| `ccarp-end-to-end-architecture-evaluation` | `ccarp-d1` | End-to-End Architecture Evaluation | Check a whole design for scale, upkeep and access, and find what breaks first |
+| `ccarp-architectural-pattern-selection` | `ccarp-d1` | Architectural Pattern Selection | Choose between one call, fixed steps, an agent and a shared Skill |
+| `ccarp-orchestrator-and-subagent-decomposition` | `ccarp-d1` | Orchestrator and Subagent Decomposition | Split work across a lead agent and helpers so you can trace and recover |
+| `ccarp-value-based-architectural-decisions` | `ccarp-d1` | Value-Based Architectural Decisions | Pick the design that pays off within your cost and speed limits |
+| `ccarp-deployment-surface-and-agent-runtime-selection` | `ccarp-d1` | Deployment Surface and Agent Runtime Selection | Choose which cloud and runtime run Claude under your data and ops rules |
+| `ccarp-model-tier-selection` | `ccarp-d2` | Model Tier Selection | Choose the cheapest model that meets every speed, quality and data rule |
+| `ccarp-system-prompt-diagnosis-and-revision` | `ccarp-d2` | System Prompt Diagnosis and Revision | Find what is missing in a system prompt and tighten it without breaking good cases |
+| `ccarp-prompting-technique-selection` | `ccarp-d2` | Prompting Technique Selection | Match the prompting method to the failure without wasting tokens |
+| `ccarp-context-composition-and-token-economics` | `ccarp-d2` | Context Composition and Token Economics | Measure where tokens and cache spend go, and trim what doesn't help |
+| `ccarp-cache-breakpoints-and-reusable-packaging` | `ccarp-d2` | Cache Breakpoints and Reusable Packaging | Put stable text first, place cache marks and reuse shared Skills |
+| `ccarp-reasoning-effort-and-context-lifecycle` | `ccarp-d2` | Reasoning Effort and Context Lifecycle | Tune thinking effort and keep long agent runs sharp without filling up |
+| `ccarp-least-privilege-tool-configuration` | `ccarp-d3` | Least-Privilege Tool Configuration | Give an agent only the tools its job needs and keep the tool list small |
+| `ccarp-authentication-and-authorization-posture` | `ccarp-d3` | Authentication and Authorization Posture | Check who is calling at every hop and keep keys and rights tightly scoped |
+| `ccarp-relieving-the-binding-performance-constraint` | `ccarp-d3` | Relieving the Binding Performance Constraint | Fix the quality or speed limit holding the app back without hurting the other |
+| `ccarp-instrumentation-and-monitoring-gaps` | `ccarp-d3` | Instrumentation and Monitoring Gaps | Add traces, logs and checks so silent failures don't go unnoticed |
+| `ccarp-retrieval-architecture-selection` | `ccarp-d3` | Retrieval Architecture Selection | Choose between full context, a search index and agent search, and handle misses |
+| `ccarp-connection-mechanism-selection` | `ccarp-d3` | Connection Mechanism Selection | Choose between MCP, direct API or CLI calls and agent handoffs |
+| `ccarp-progressive-discovery-vs-monolithic-context-loading` | `ccarp-d3` | Progressive Discovery vs. Monolithic Context Loading | Decide when to send a short list first and when to load everything up front |
+| `ccarp-production-reliability-controls` | `ccarp-d3` | Production Reliability Controls | Handle rate limits, retries, timeouts and outages without doing work twice |
+| `ccarp-evaluation-coverage-gaps` | `ccarp-d4` | Evaluation Coverage Gaps | Spot which quality, speed, cost or safety check a test suite missed |
+| `ccarp-deriving-evaluations-from-business-processes` | `ccarp-d4` | Deriving Evaluations from Business Processes | Turn real business failure costs into clear pass marks before you ship |
+| `ccarp-llm-as-judge-design-and-bias` | `ccarp-d4` | LLM-as-Judge Design and Bias | Test a model grader against human labels and fix bias or drift |
+| `ccarp-experimental-design-for-configuration-comparison` | `ccarp-d4` | Experimental Design for Configuration Comparison | Compare two prompts or models fairly within your sample and cost budget |
+| `ccarp-root-cause-isolation-from-logs-and-traces` | `ccarp-d4` | Root-Cause Isolation from Logs and Traces | Trace a broken answer back to the prompt, search, tool or model that caused it |
+| `ccarp-cost-and-latency-optimization` | `ccarp-d4` | Cost and Latency Optimization | Find what drives the bill or wait time and cut it without losing quality |
+| `ccarp-model-version-migration` | `ccarp-d4` | Model Version Migration | Plan a move to a newer model using retirement dates and regression checks |
+| `ccarp-guardrail-placement` | `ccarp-d5` | Guardrail Placement | Put each safeguard where misuse must pass without blocking honest users |
+| `ccarp-prompt-injection-surface-and-controls` | `ccarp-d5` | Prompt Injection Surface and Controls | Stop untrusted documents, tool outputs or Skills from giving Claude orders |
+| `ccarp-assess-and-rank-risks` | `ccarp-d5` | Risk Assessment and Ranking | List how a system can fail or be abused and rank the biggest risks first |
+| `ccarp-human-in-the-loop-checkpoints` | `ccarp-d5` | Human-in-the-Loop Checkpoints | Pause for a person before actions that can't be undone without stalling routine work |
+| `ccarp-architectural-controls-for-compliance-obligations` | `ccarp-d5` | Architectural Controls for Compliance Obligations | Match data residency, retention, privacy and audit rules to real technical controls |
+| `ccarp-bias-source-identification-and-mitigation` | `ccarp-d5` | Bias Source Identification and Mitigation | Find whether unequal answers come from the data, the prompt or the test, and fix it |
+| `ccarp-unsupportable-commitments-in-requirements-and-slas` | `ccarp-d6` | Unsupportable Commitments in Requirements and SLAs | Spot promises a Claude design cannot keep and change the promise or the design |
+| `ccarp-architecture-decision-records` | `ccarp-d6` | Architecture Decision Records | Write down why you picked a design, what you rejected and what risk remains |
+| `ccarp-operational-handoff-completeness` | `ccarp-d6` | Operational Handoff Completeness | Hand over the assumptions, dependencies and runbook a team needs to run the app |
+| `ccarp-packaging-and-distributing-claude-code-workflows` | `ccarp-d7` | Packaging and Distributing Claude Code Workflows | Package a team's Claude Code setup, roll it out and lock the rules centrally |
+| `ccarp-agent-sdk-and-claude-code-configuration` | `ccarp-d7` | Agent SDK and Claude Code Configuration | Pick permission modes, hooks and helper limits so unattended runs stay safe |
+| `ccarp-accountability-for-ai-generated-code` | `ccarp-d7` | Accountability for AI-Generated Code | Set code-review rules that keep a person responsible for AI-written changes |
+
+**Authoring rules for `ccar-p`:**
+
+- **Folder:** `content/courses/ccar-p/`. Put a **Lesson** in `lessons/<topic_id>/<lesson_id>.yaml` and its widgets in `assets/<topic_id>/<asset_id>.yaml`, then list both files in `release-manifest.yaml` under the comment for that **Topic**.
+- **ID prefixes:** every **Exam Domain**, **Task Statement**, **Topic**, **Lesson**, form and question ID starts with `ccarp-` and uses hyphens. Every widget `asset_id` starts with `ccarp_` and uses underscores only. A `beat_id` has no prefix.
+- **60-character save keys:** `stage_<asset_id>` and `inline_<asset_id>` must each be 60 characters or fewer, so an `asset_id` has at most 53 characters. Example: `ccarp_stream_lab` gives `stage_ccarp_stream_lab` and `inline_ccarp_stream_lab`.
+- **Official pages:** list every page that a **Topic** cites in its own block of `src/lib/content/ccar-p-contract.ts`. The same page may stand in several blocks.
+- **Plain labels:** each `learner_label` in the table above lives on this contract. Do not repeat it in `syllabus.yaml`.
+- **Study order:** `topic_study_order` in `syllabus.yaml` lists every `topic_id` once, in the order Learners study them. `topics` stays in guide order.
+- **Cross-domain Topics:** a **Topic** belongs to one **Exam Domain**, but its `task_statement_ids` may name **Task Statements** of other **Exam Domains**. Each one must be in `syllabus.yaml`. A question counts toward the **Exam Domain** of its own `primary_task_statement_id`.
+- **Earlier-Topic remediation:** the `teaching_steps` of a graded question may point to a Step in the same **Topic** or in an earlier **Topic** of `topic_study_order`. A later **Topic**, an unknown ID, a repeated link or no link blocks the release.
+- **Check your work:** `pnpm content:cli validate --exam ccar-p --public-only` must print `"ok": true`.
+- **Hidden Course:** `--release-profile hidden_course` on `publish` and `activate` skips the full inventory counts and the rule that every **Topic** has a **Lesson**. `full_course` and `open-course` enforce both.
+
+**Allowed documentation slugs by Topic, besides the official guide:**
+
+- `ccarp-who-does-what`: `platform/claude-prompting-best-practices`, `platform/managed-agents-secure-deployment`, `anthropic-legal/aup`, `anthropic-research/trustworthy-agents`, `anthropic-research/measuring-agent-autonomy`, `anthropic-research/building-effective-agents`, `claude-code/workflows`, `claude-code/features-overview`, `claude-code/skills`, `agent-sdk/permissions`, `agent-sdk/hooks`, `platform/managed-agents-secure-deployment-monitoring`, `anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop`, `anthropic-articles/skills-explained`, `platform/agent-skills-enterprise`, `platform/agent-skills-best-practices`, `platform/agent-skills-overview`, `anthropic-research/multi-agent-research-system`, `agent-sdk/subagents`, `agent-sdk/observability`, `claude-code/sub-agents`, `anthropic-articles/effective-context-engineering`, `platform/managed-agents-multiagent-orchestration`, `anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them`, `anthropic-articles/multi-agent-coordination-patterns`, `claude-code/agent-teams`
+
+- `ccarp-stop-misuse`: `platform/mitigate-jailbreaks`, `platform/managed-agents-secure-deployment`, `platform/managed-agents-secure-deployment-risks`, `platform/web-fetch-tool`, `platform/prompting-claude-sonnet-5-6`, `platform/handle-tool-calls`, `platform/refusals-and-fallback`, `platform/mid-conversation-system-messages`, `platform/mcp-connector`, `agent-sdk/secure-deployment`, `claude-code/hooks`, `claude-code/sandboxing`, `claude-code/sandbox-environments`, `claude-code/permissions`, `platform/bash-tool`, `platform/reduce-prompt-leak`, `platform/errors`, `agent-sdk/permissions`, `agent-sdk/hooks`, `agent-sdk/user-input`, `claude-code/permission-modes`, `platform/claude-prompting-best-practices`, `anthropic-research/building-effective-agents`, `anthropic-research/how-we-contain-claude`, `anthropic-research/trustworthy-agents`, `anthropic-research/claude-code-auto-mode`, `anthropic-research/constitutional-classifiers`, `help-center/api-safeguards-tools`, `platform/managed-agents-async-tools-safety`, `anthropic-research/measuring-agent-autonomy`, `anthropic-news/our-framework-for-developing-safe-and-trustworthy-agents`, `anthropic-articles/ciso-guide-to-agentic-ai`
+
+- `ccarp-test-before-launch`: `platform/develop-tests`, `anthropic-research/demystifying-evals-for-ai-agents`, `claude-code/eval-builder`, `anthropic-research/statistical-approach-to-model-evals`, `claude-code/plugin-evals`, `anthropic-research/multi-agent-research-system`, `platform/customer-support-chat`, `platform/reduce-latency`, `platform/optimizing-for-cost-and-intelligence`, `anthropic-articles/the-anatomy-of-effective-commerce-agents`, `anthropic-research/a-postmortem-of-three-recent-issues`, `anthropic-research/april-23-postmortem`, `platform/ticket-routing`, `platform/model-ids-and-versions`, `anthropic-research/building-strong-safety-evaluations`, `platform/managed-agents-define-outcomes`, `anthropic-alignment/bloom-auto-evals`, `platform/choosing-a-model`, `platform/glossary`, `platform/batch-processing`, `anthropic-research/infrastructure-noise`
+
+- `ccarp-model-and-request`: `platform/thinking`, `platform/thinking-adaptive`, `platform/thinking-configuration`, `platform/thinking-context-and-caching`, `platform/thinking-troubleshooting`, `platform/thinking-comparing-effort-levels`, `platform/effort`, `platform/handling-stop-reasons`, `platform/glossary`, `platform/models-overview`, `platform/choosing-a-model`, `platform/reduce-latency`, `platform/develop-tests`, `platform/api-and-data-retention`, `platform/batch-processing`, `platform/pricing`, `platform/optimizing-for-cost-and-intelligence`, `platform/claude-prompting-best-practices`, `anthropic-articles/effective-context-engineering`, `claude-code/memory`, `platform/prompting-claude-sonnet-5-6`, `platform/prompting-claude-opus-4-8`, `platform/prompting-claude-opus-5`, `platform/prompting-claude-fable-5-2`, `anthropic-articles/best-practices-for-prompt-engineering`, `platform/increase-consistency`, `platform/structured-outputs`, `platform/structured-outputs-troubleshooting`, `platform/define-tools`, `platform/thinking-pricing`, `platform/thinking-faq`, `platform/prompt-caching-overview`, `platform/tool-use-with-prompt-caching`, `platform/context-windows`, `platform/manage-tool-context`, `platform/token-counting`, `platform/usage-cost-analytics-api`, `platform/agent-skills-overview`, `platform/agent-skills-best-practices`, `platform/skills-guide`, `platform/effort-per-message`, `platform/context-editing`, `platform/memory-tool`, `platform/compaction`, `platform/compaction-on-demand`, `platform/compaction-background`
+
+- `ccarp-connections`: `platform/managed-agents-multiagent-orchestration`, `anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them`, `anthropic-articles/multi-agent-coordination-patterns`, `anthropic-articles/building-agents-that-reach-production-systems-with-mcp`, `mcp/spec-basic`, `mcp/spec-server-tools`, `platform/bash-tool`, `platform/how-tool-use-works`, `claude-code/costs`, `anthropic-research/advanced-tool-use`, `claude-code/sub-agents`, `agent-sdk/subagents`, `platform/mcp-connector`, `platform/managed-agents-secure-deployment`, `anthropic-articles/effective-context-engineering`, `platform/tool-search-tool`, `platform/manage-tool-context`, `mcp/client-best-practices`, `agent-sdk/hosting`, `agent-sdk/permissions`, `agent-sdk/secure-deployment`, `mcp/security-best-practices`, `mcp/spec-authorization`, `platform/managed-agents-vaults`, `platform/workload-identity-federation`, `platform/authentication`, `platform/api-keys`, `platform/get-api-key`, `platform/admin-api-keys`, `platform/workspaces`, `platform/typescript-sdk`, `platform/usage-cost-api`, `help-center/api-key-best-practices`, `help-center/compromised-api-key`, `claude-code/monitoring-usage`, `anthropic-research/demystifying-evals-for-ai-agents`
+
+- `ccarp-search-and-uptime`: `platform/reduce-hallucinations`, `platform/claude-prompting-best-practices`, `platform/citations`, `platform/search-results`, `platform/handle-tool-calls`, `platform/glossary`, `platform/customer-support-chat`, `anthropic-research/contextual-retrieval`, `anthropic-articles/effective-context-engineering`, `platform/cookbook-contextual-embeddings-guide`, `platform/cookbook-retrieval-augmented-generation-guide`, `platform/context-windows`, `platform/prompt-caching-overview`, `platform/tool-search-tool`, `platform/manage-tool-context`, `agent-sdk/tool-search`, `mcp/client-best-practices`, `platform/errors`, `platform/rate-limits`, `platform/server-side-fallback`, `platform/refusals-and-fallback`, `platform/refusals-and-fallback-troubleshooting`, `platform/files`, `platform/troubleshooting-tool-use`, `claude-code/model-config`, `platform/batch-processing`, `claude-code/errors`, `mcp/spec-server-tools`, `agent-sdk/custom-tools`, `platform/go-sdk`, `platform/managed-agents-webhooks`, `platform/claude-code-routines-fire`, `agent-sdk/observability`, `platform/opentelemetry`, `platform/opentelemetry-spans`, `platform/handling-stop-reasons`, `claude-code/monitoring-usage`, `platform/cookbook-observability-opentelemetry-tracing`, `anthropic-research/demystifying-evals-for-ai-agents`, `platform/managed-agents-session-threads`, `agent-sdk/subagents`
+
+- `ccarp-whole-design`: `platform/claude-platform-on-aws`, `platform/data-residency`, `platform/api-and-data-retention`, `platform/claude-in-amazon-bedrock`, `platform/managed-agents-amazon-bedrock`, `platform/claude-models-on-google-cloud-overview`, `platform/claude-models-on-google-cloud-google-managed`, `platform/claude-in-microsoft-foundry`, `platform/managed-agents-overview`, `platform/managed-agents-choosing-an-environment`, `platform/managed-agents-migration`, `platform/how-tool-use-works`, `agent-sdk/overview`, `agent-sdk/sessions`, `agent-sdk/session-storage`, `agent-sdk/secure-deployment`, `agent-sdk/hosting`, `platform/batch-processing`, `platform/pricing`, `platform/rate-limits`, `platform/errors`, `platform/managed-agents-secure-deployment`, `platform/managed-agents-secure-deployment-risks`, `mcp/security-best-practices`, `anthropic-research/managed-agents`, `anthropic-research/demystifying-evals-for-ai-agents`, `anthropic-research/building-effective-agents`, `anthropic-research/multi-agent-research-system`, `anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents`, `platform/ticket-routing`, `platform/customer-support-chat`, `platform/develop-tests`, `platform/optimizing-for-cost-and-intelligence`, `platform/choosing-a-model`
+
+- `ccarp-fix-a-live-app`: `anthropic-research/building-effective-agents`, `platform/cookbook-latency-optimization`, `platform/reduce-latency`, `platform/optimizing-for-cost-and-intelligence`, `platform/choosing-a-model`, `platform/effort`, `platform/prompt-caching-overview`, `platform/parallel-tool-use`, `platform/usage-cost-analytics-api`, `anthropic-research/contextual-retrieval`, `platform/cookbook-retrieval-augmented-generation-guide`, `platform/opentelemetry`, `agent-sdk/observability`, `agent-sdk/subagents`, `platform/troubleshooting-tool-use`, `platform/handle-tool-calls`, `platform/reduce-hallucinations`, `anthropic-research/writing-tools-for-agents`, `platform/claude-prompting-best-practices`, `anthropic-research/demystifying-evals-for-ai-agents`, `platform/model-deprecations`, `platform/model-ids-and-versions`, `platform/prompting-claude-opus-5-6`, `platform/opus-5-6-migration-guide`, `platform/haiku-5-5-migration-guide`
+
+- `ccarp-rules-and-risks`: `platform/api-and-data-retention`, `platform/batch-processing`, `platform/data-residency`, `platform/compliance-integration-patterns`, `platform/compliance-faq`, `platform/claude-platform-on-aws`, `platform/claude-in-amazon-bedrock`, `agent-sdk/hosting`, `claude-code/hooks`, `anthropic-research/code-execution-with-mcp`, `platform/workspaces`, `platform/managed-agents-secure-deployment-risks`, `platform/managed-agents-secure-deployment`, `platform/errors`, `platform/rate-limits`, `platform/model-deprecations`, `platform/mcp-connector`, `platform/agent-skills-overview`, `platform/agent-skills-enterprise`, `mcp/local-server-security`, `mcp/specification`, `anthropic-research/how-we-contain-claude`, `anthropic-articles/ciso-guide-to-agentic-ai`, `anthropic-legal/aup`, `platform/claude-prompting-best-practices`, `platform/ticket-routing`, `platform/multilingual-support`, `anthropic-research/demystifying-evals-for-ai-agents`, `anthropic-research/evaluating-and-mitigating-discrimination-in-language-model-decisions`, `anthropic-research/political-even-handedness`, `anthropic-research/evaluating-ai-systems`
+
+- `ccarp-claude-code-for-teams`: `claude-code/features-overview`, `claude-code/sub-agents`, `claude-code/hooks`, `claude-code/memory`, `claude-code/skills`, `claude-code/plugins-overview`, `claude-code/plugins-create`, `claude-code/plugins-components`, `claude-code/plugins-publish`, `claude-code/plugins-install`, `agent-sdk/permissions`, `agent-sdk/claude-code-features`, `agent-sdk/agent-loop`, `agent-sdk/hooks`, `claude-code/hooks-guide`, `platform/tool-runner`, `platform/handle-tool-calls`, `claude-code/permission-modes`, `claude-code/permissions`, `claude-code/headless`, `claude-code/best-practices`, `claude-code/plugins-security`, `claude-code/plugins-org`, `claude-code/admin-setup`, `claude-code/settings-reference`, `claude-code/plugins-host-marketplace`, `claude-code/managed-settings`, `claude-code/code-review`, `claude-code/claude-approvals`, `claude-code/approvals-github-rules`, `claude-code/pr-steward-setup`, `claude-code/security`, `claude-dev/our-prs-doubled-every-45-days`, `claude-dev/champion-kit`, `anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start`
+
+- `ccarp-explain-and-hand-over`: `platform/develop-tests`, `platform/batch-processing`, `platform/reduce-latency`, `agent-sdk/hooks`, `platform/structured-outputs`, `platform/reduce-hallucinations`, `platform/glossary`, `platform/service-tiers`, `platform/rate-limits`, `anthropic-legal/commercial-terms`, `platform/api-and-data-retention`, `platform/data-residency`, `anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents`, `anthropic-research/building-effective-agents`, `anthropic-research/claude-code-auto-mode`, `platform/thinking-configuration`, `platform/claude-in-amazon-bedrock`, `platform/web-fetch-tool`, `claude-code/best-practices`, `platform/model-ids-and-versions`, `platform/model-deprecations`, `platform/api-keys`, `platform/managed-agents-secure-deployment`, `platform/errors`, `platform/skills-guide`
+
+##### `ccdv-p` — Claude Certified Developer – Professional (`CCDV-P v1.0`, guide `1.0`)
+
+- **Identity & guide:** short name *Developer – Professional*, live row `4`, prefixes `ccdvp-` (entities), `ccdvp_` (widgets), aliases `CCDV-P`, `ccdv-p-v1.0`, [official guide](https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf) (doc slug `exam-guide/ccdv-p-v1.0`, checked `2027-01-01`), prerequisite **Course**: `ccdv-f`, guest **Lesson**: `ccdvp-record-a-run`.
+- **Course summary:** Interactive preparation course covering all eight exam areas.
+- **Inventory counts:** `8` **Exam Domains**, `25` **Task Statements**, `11` **Topics**, `35` **Lessons**, `11` **Topic Tests** (`100` items), mid/end split **Topics**: *(none)*.
+- **Mock Exam shape:** `2` **Mock Exams** × `70` questions (`60` scored, `120` min, pass mark `720/1000`), flat (140 total mock items; **Scenarios** disabled), **Multiple-Response Questions**: enabled, required **Task Statements** per mock: *(none)*, planned slots: *(published forms only)*, cold-baseline IDs: *(none)*.
+- **Authoring targets & fee:** exam fee `$175`, cognitive mix `20%` foundational / `50%` applied / `30%` architectural, minimum `4` graded items per **Task Statement**, guessing cap: single-answer `30%` rounded up per form and `30%` bank rate; Multiple-Response Question cap `1.2 × average luck` rounded up.
+- **Off-limits policy:** `syllabus.yaml` `out_of_scope_rules` optional (may be empty `[]`), `"Not on the exam"` disclosure hidden, `0` content-scanner rules, `0` exam-scoped URL-subtree rules, `0` **About the exam** exclusion items.
+- **Grounding & eval:** the official guide and the pages of each **Topic** below, `3` sample-question fingerprints (values remain in the private repo), and the golden retrieval queries of each **Topic** that has pages.
+- **Per-skill Mock Exam floor:** at least `3` active questions per **Task Statement** across all **Mock Exams** combined.
+- **Exam Domain bar labels:** `ccdvp-d1` Agents, `ccdvp-d2` Live app, `ccdvp-d3` Watching, `ccdvp-d4` Incidents, `ccdvp-d5` Testing, `ccdvp-d6` Cost, `ccdvp-d7` Security, `ccdvp-d8` Fleets.
+
+| Domain ID | Code | Weight | Official name | Plain label | Planned topics | Objectives | Mock split |
+|---|---|---:|---|---|---:|---|---:|
+| `ccdvp-d1` | `D1` | 17% | Advanced Agent Architecture and Orchestration | Running agents, and teams of agents | 2 | — | `ccdvp-mock-1`: 12, `ccdvp-mock-2`: 12 |
+| `ccdvp-d2` | `D2` | 20% | Production Integration, Reliability, and Knowledge Grounding | Keeping a live app up and its answers sourced | 2 | — | `ccdvp-mock-1`: 14, `ccdvp-mock-2`: 14 |
+| `ccdvp-d3` | `D3` | 12% | Observability and Production Monitoring | Seeing what a live app does | 1 | — | `ccdvp-mock-1`: 8, `ccdvp-mock-2`: 9 |
+| `ccdvp-d4` | `D4` | 10% | Advanced Debugging and Incident Response | Finding the cause and ending an incident | 1 | — | `ccdvp-mock-1`: 7, `ccdvp-mock-2`: 7 |
+| `ccdvp-d5` | `D5` | 12% | Evaluation Engineering and Quality Assurance | Proving that answers are good | 1 | — | `ccdvp-mock-1`: 9, `ccdvp-mock-2`: 8 |
+| `ccdvp-d6` | `D6` | 8% | Cost and Latency Optimization at Scale | Paying less and waiting less, for many customers | 1 | — | `ccdvp-mock-1`: 5, `ccdvp-mock-2`: 6 |
+| `ccdvp-d7` | `D7` | 11% | Runtime Guardrails and Production Security | Defending a live agent | 1 | — | `ccdvp-mock-1`: 8, `ccdvp-mock-2`: 7 |
+| `ccdvp-d8` | `D8` | 10% | Agent Fleet Operations for Software Delivery | Many coding agents in one company | 2 | — | `ccdvp-mock-1`: 7, `ccdvp-mock-2`: 7 |
+
+**Task Statements by Exam Domain:**
+
+- `ccdvp-d1` (4): `ccdvp-multi-agent-orchestration`, `ccdvp-durable-execution-and-state-management`, `ccdvp-architecture-selection-at-scale`, `ccdvp-context-and-memory-architecture`
+- `ccdvp-d2` (4): `ccdvp-reliability-engineering-for-claude-services`, `ccdvp-scale-and-throughput-management`, `ccdvp-production-mcp-and-change-management`, `ccdvp-retrieval-and-knowledge-grounding-at-scale`
+- `ccdvp-d3` (3): `ccdvp-telemetry-and-instrumentation`, `ccdvp-production-monitoring-and-alerting`, `ccdvp-trace-analysis-at-scale`
+- `ccdvp-d4` (2): `ccdvp-complex-failure-diagnosis`, `ccdvp-incident-response-and-learning-loops`
+- `ccdvp-d5` (3): `ccdvp-evaluation-system-design`, `ccdvp-llm-as-judge-engineering`, `ccdvp-online-quality-measurement`
+- `ccdvp-d6` (2): `ccdvp-cost-architecture-at-scale`, `ccdvp-latency-engineering`
+- `ccdvp-d7` (3): `ccdvp-runtime-guardrail-systems`, `ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems`, `ccdvp-identity-secrets-and-audit-at-scale`
+- `ccdvp-d8` (4): `ccdvp-parallel-agent-orchestration-for-engineering-work`, `ccdvp-verification-and-ai-code-review-operations`, `ccdvp-unattended-and-event-driven-agent-operations`, `ccdvp-organization-wide-coding-agent-configuration`
+
+| Task Statement ID | Exam Domain | Official guide name | Plain `learner_label` |
+|---|---|---|---|
+| `ccdvp-multi-agent-orchestration` | `ccdvp-d1` | Multi-Agent Orchestration | Run a team of agents and find the hand-off that failed |
+| `ccdvp-durable-execution-and-state-management` | `ccdvp-d1` | Durable Execution and State Management | Let an agent go on after a crash, a pause or a new model |
+| `ccdvp-architecture-selection-at-scale` | `ccdvp-d1` | Architecture Selection at Scale | Use your own numbers to choose the next design |
+| `ccdvp-context-and-memory-architecture` | `ccdvp-d1` | Context and Memory Architecture | Keep a long run small without losing facts or money |
+| `ccdvp-reliability-engineering-for-claude-services` | `ccdvp-d2` | Reliability Engineering for Claude Services | Keep the app working when Claude or a service is down |
+| `ccdvp-scale-and-throughput-management` | `ccdvp-d2` | Scale and Throughput Management | Find the full limit, and share limits between customers |
+| `ccdvp-production-mcp-and-change-management` | `ccdvp-d2` | Production MCP and Change Management | Change a live tool, prompt or model and be able to go back |
+| `ccdvp-retrieval-and-knowledge-grounding-at-scale` | `ccdvp-d2` | Retrieval and Knowledge Grounding at Scale | Search many documents and show how far an answer can be trusted |
+| `ccdvp-telemetry-and-instrumentation` | `ccdvp-d3` | Telemetry and Instrumentation | Record a run so that it can be explained |
+| `ccdvp-production-monitoring-and-alerting` | `ccdvp-d3` | Production Monitoring and Alerting | Set goals and alerts for what users feel |
+| `ccdvp-trace-analysis-at-scale` | `ccdvp-d3` | Trace Analysis at Scale | Find the pattern behind many runs |
+| `ccdvp-complex-failure-diagnosis` | `ccdvp-d4` | Complex Failure Diagnosis | Find the first step that went wrong |
+| `ccdvp-incident-response-and-learning-loops` | `ccdvp-d4` | Incident Response and Learning Loops | Cut the harm of an incident and learn from it |
+| `ccdvp-evaluation-system-design` | `ccdvp-d5` | Evaluation System Design | Decide what a new version must pass |
+| `ccdvp-llm-as-judge-engineering` | `ccdvp-d5` | LLM-as-Judge Engineering | Test the judge before you trust it |
+| `ccdvp-online-quality-measurement` | `ccdvp-d5` | Online Quality Measurement | Measure if live answers are good and get better |
+| `ccdvp-cost-architecture-at-scale` | `ccdvp-d6` | Cost Architecture at Scale | Forecast the bill and choose what lowers it |
+| `ccdvp-latency-engineering` | `ccdvp-d6` | Latency Engineering | Make the wait shorter where people feel it |
+| `ccdvp-runtime-guardrail-systems` | `ccdvp-d7` | Runtime Guardrail Systems | Choose guards that fit the harm |
+| `ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems` | `ccdvp-d7` | Threat Defense and Adversarial Testing for Agentic Systems | Attack your own agent and close the ways in |
+| `ccdvp-identity-secrets-and-audit-at-scale` | `ccdvp-d7` | Identity, Secrets, and Audit at Scale | Give each agent an identity, few rights and a record |
+| `ccdvp-parallel-agent-orchestration-for-engineering-work` | `ccdvp-d8` | Parallel Agent Orchestration for Engineering Work | Split a big change over many coding agents |
+| `ccdvp-verification-and-ai-code-review-operations` | `ccdvp-d8` | Verification and AI Code Review Operations | Let an AI reviewer check changes, and test the reviewer |
+| `ccdvp-unattended-and-event-driven-agent-operations` | `ccdvp-d8` | Unattended and Event-Driven Agent Operations | Leave an agent alone and plan who is called |
+| `ccdvp-organization-wide-coding-agent-configuration` | `ccdvp-d8` | Organization-Wide Coding Agent Configuration | Set rules and shared tools for every developer |
+
+**Authoring rules for `ccdv-p`:**
+
+- **Folder:** `content/courses/ccdv-p/`. Put a **Lesson** in `lessons/<topic_id>/<lesson_id>.yaml` and its widgets in `assets/<topic_id>/<asset_id>.yaml`, then list both files in `release-manifest.yaml` under the comment for that **Topic**.
+- **ID prefixes:** every **Exam Domain**, **Task Statement**, **Topic**, **Lesson**, form and question ID starts with `ccdvp-` and uses hyphens. Every widget `asset_id` starts with `ccdvp_` and uses underscores only. A `beat_id` has no prefix.
+- **60-character save keys:** `stage_<asset_id>` and `inline_<asset_id>` must each be 60 characters or fewer, so an `asset_id` has at most 53 characters. Example: `ccdvp_stream_lab` gives `stage_ccdvp_stream_lab` and `inline_ccdvp_stream_lab`.
+- **Official pages:** list every page that a **Topic** cites in its own block of `src/lib/content/ccdv-p-contract.ts`. The same page may stand in several blocks.
+- **Plain labels:** each `learner_label` in the table above lives on this contract. Do not repeat it in `syllabus.yaml`.
+- **Study order:** `topic_study_order` in `syllabus.yaml` lists every `topic_id` once, in the order Learners study them. `topics` stays in guide order.
+- **Cross-domain Topics:** a **Topic** belongs to one **Exam Domain**, but its `task_statement_ids` may name **Task Statements** of other **Exam Domains**. Each one must be in `syllabus.yaml`. A question counts toward the **Exam Domain** of its own `primary_task_statement_id`.
+- **Earlier-Topic remediation:** the `teaching_steps` of a graded question may point to a Step in the same **Topic** or in an earlier **Topic** of `topic_study_order`. A later **Topic**, an unknown ID, a repeated link or no link blocks the release.
+- **Check your work:** `pnpm content:cli validate --exam ccdv-p --public-only` must print `"ok": true`.
+- **Hidden Course:** `--release-profile hidden_course` on `publish` and `activate` skips the full inventory counts and the rule that every **Topic** has a **Lesson**. `full_course` and `open-course` enforce both.
+
+**Allowed documentation slugs by Topic, besides the official guide:**
+
+- `ccdvp-monitoring`: *(none yet)*
+
+- `ccdvp-evaluation`: *(none yet)*
+
+- `ccdvp-reliability`: *(none yet)*
+
+- `ccdvp-releases-and-search`: *(none yet)*
+
+- `ccdvp-agent-teams`: *(none yet)*
+
+- `ccdvp-long-runs`: *(none yet)*
+
+- `ccdvp-incidents`: *(none yet)*
+
+- `ccdvp-cost-and-speed`: *(none yet)*
+
+- `ccdvp-security`: *(none yet)*
+
+- `ccdvp-coding-fleets`: *(none yet)*
+
+- `ccdvp-unattended-and-company`: *(none yet)*
 <!-- END:GENERATED_EXAM_CONTRACT_REFERENCE -->
 
 #### Architect Foundations
@@ -247,7 +457,7 @@ Every learner-facing string in a lab asset (the asset `title` and every non-ID s
   - **Lesson, widget, and syllabus YAML (API-economics rule):** Applies to `scanLessonYamlForBannedTerms`, widget-asset YAML (`extractLearnerStringsFromAssetYaml`), syllabus YAML (`extractLearnerStringsFromSyllabusYaml`), `TOKENS_AS_COST_RE`, and the widget-column layout browser check.
     - **Allowed:** Size and context-window units (`"About 52,000 of 200,000 tokens"`, `"most models hold 1,000,000 tokens"`, `"A token is a piece of text"`) and Claude API token-economics terms: `token budget`, `token usage`, `token limit`, `token cost`, `tokens cost`, `tokens used`, `tokens per request`, `tokens per turn`, `completion token`, `completion tokens`, and parenthetical token counts such as `(12,000 tokens)`.
     - **Still rejected:** `$0`, `$0 tokens`, `0 tokens`, `tokens billed`, `tokens spent`, `token burn`, `token quota`, and every internal-jargon rule listed above.
-    - **Exception for an exam that tests API bills (#250):** `teachesApiBilling: true` on the exam contract (only Developer Foundations sets it) also allows bill wording such as `tokens billed` and `tokens spent`, and decimal prices such as `$0.80` and `$0.05`. A complete zero (`$0`, `$0.00`) stays rejected on every exam. `resolveCourseCopyRules` reads the contract.
+    - **Exception for an exam that tests API bills (#250):** `teachesApiBilling: true` on the exam contract (Developer Foundations and both Professional exams set it) also allows bill wording such as `tokens billed` and `tokens spent`, and decimal prices such as `$0.80` and `$0.05`. A complete zero (`$0`, `$0.00`) stays rejected on every exam. `resolveCourseCopyRules` reads the contract.
   - **App UI, learner-facing UI libraries, and Tutor chrome (strict rule unchanged):** `checkLearnerStringForBannedTerms` stays strict by default for UI components (`extractUiStringsFromSource`), learner-facing UI libraries (`extractLearnerLibStringsFromSource`), and **Tutor** chrome—rejecting `token budget`, `token usage`, `token limit`, `token cost`, `tokens cost`, `tokens used`, `tokens per turn`, `completion token`, `completion tokens`, and parenthetical token counts such as `(12,000 tokens)`, as well as `$0`, `$0 tokens`, `0 tokens`, `tokens billed`, `tokens spent`, `token burn`, `token quota`, and all internal jargon.
   - **Architect Foundations domain-specific notes:** Domain 2 content tests still reject `token` in Architect Foundations Domain 2 **Lesson** prose (it is not needed there), and Domains 2 and 5 still reject `harness`, `canonical`, `synced`, and `DAG`.
 - **Exam words (`deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`):**
@@ -1401,6 +1611,24 @@ checked_facts:
 pnpm content:cli validate --exam ccdv-f --public-only
 ```
 
+#### Option E: Adding a Topic to a Professional Course
+
+Several **Topics** are written at the same time. So every shared list has one spot per **Topic**, between a `BEGIN Topic` and an `END Topic` comment. Edit only the spot of your own **Topic**, and leave the comments and blank lines in place. The steps name the files of Architect – Professional. For Developer – Professional, read `ccdv-p` for `ccar-p`, `ccdvp` for `ccarp` and `CCDV_P` for `CCAR_P`.
+
+1. Write each **Lesson**, widget and quiz file as in Option D, under `content/courses/ccar-p/`, with the prefixes `ccarp-` and `ccarp_`.
+2. List the files in `release-manifest.yaml`. If a list is still `[]`, delete the `[]` after its name. Do the same in `exam-words.yaml`, `guide-differences.yaml` and `shared-lessons.yaml`.
+3. For the first **Shared Lesson** of the **Course**, also remove the `# ` in front of `shared_lessons: shared-lessons.yaml` in `release-manifest.yaml`.
+4. In `src/lib/content/ccar-p-contract.ts`, list in `docs` every official page that your **Lessons**, widgets and questions cite, with the **Task Statements** it supports. Add `page` only for a page that no other **Topic** or Foundations exam describes; the error message tells you. The golden queries of your **Topic** start to run with its first page. Developer – Professional needs at least two per **Topic**, so add one.
+5. Put a page that may be linked but not quoted in `CCAR_P_LINK_ONLY_SOURCES` in `src/lib/lesson/official-urls.ts`, not in `docs`. Developer – Professional has no such list: it links only the pages in `APPROVED_EXTERNAL_SOURCES`.
+6. Add your own **Lesson** IDs to `CCAR_P_OWN_LESSON_IDS` and your **Shared Lesson** IDs to `CCAR_P_SHARED_LESSON_IDS` in `tests/helpers/course-registry.ts`.
+7. Update the contract reference above, then check the whole **Course**:
+
+```bash
+pnpm exec tsx scripts/generate-contract-reference.ts --write
+pnpm content:cli validate --exam ccar-p --public-only
+pnpm exec vitest run tests/content/professional-course-setup.test.ts tests/pinecone/professional-guide-and-eval.test.ts tests/helpers/course-registry.test.ts
+```
+
 #### What `pnpm content:cli validate` checks vs what you must run separately
 
 - **Checked by `pnpm content:cli validate`:** YAML syntax (`uniqueKeys`), strict Zod schemas for all six lab forms, complete-table & permutation coverage, `assistant` JSON block arrays, range contiguity, `from_cache` math, `change_a_fact` single-solution & trick-round invariants, prefixed entity IDs & cross-exam clash guards, 60-character widget save-key limits & collision checks, `topic_study_order` & non-`ccar-f` `learner_label` (contract or syllabus), full RPC `dryRun` of every path/order/combination + reset, A2UI compilation + zero-secret serialization checks, per-Exam scope exclusions (built-in CCAR-F §17 text & 8 exam-scoped URL-subtree rules on `ccar-f`; `syllabus.out_of_scope_rules` and site-wide `authored_content_forbidden` on every **Exam**), and Lesson exam-word rules.
@@ -1506,7 +1734,7 @@ Every Multiple-Response Question's `stem_markdown` must explicitly instruct the 
 
 ### 5.5 Exam contract gate and blind-guessing check
 
-- **Fail-closed contract gate:** Loader, QA, and Gate 2 refuse any item with `pick_count` or `answer_key.correct_option_ids` unless the Exam's server-only contract (`src/lib/content/exam-contracts.ts`) explicitly sets `mockShape.allowsMultipleResponse === true`. Validation **fails closed** when `allowsMultipleResponse` is `false` or when no contract is registered (`ccar-f` keeps `false`; `demo-f` sets `true`; `ccdv-p` enables it in its own content spec).
+- **Fail-closed contract gate:** Loader, QA, and Gate 2 refuse any item with `pick_count` or `answer_key.correct_option_ids` unless the Exam's server-only contract (`src/lib/content/exam-contracts.ts`) explicitly sets `mockShape.allowsMultipleResponse === true`. Validation **fails closed** when `allowsMultipleResponse` is `false` or when no contract is registered (`ccar-f` keeps `false`; `demo-f` and `ccdv-p` set `true`).
 - **Luck-adjusted guessing check:** Random luck for a 4-option question is `1 / C(4, k)` (`1/4` for `k = 1`, `1/6` for `k = 2`, `1/4` for `k = 3`). On any **Topic Test** or **Mock Exam** containing a Multiple-Response Question, the blind-guessing cap is `ceil(itemCount * 1.2 * meanLuck)` (where `meanLuck` averages `1 / C(4, k)` across active items); on bank rollups (`all_topic_tests`, `all_mock_exams`), the cap is unrounded `1.2 * meanLuck`. Balance option lengths, joining punctuation, and qualifier words across right and wrong options so no blind heuristic favors the correct set.
 
 ### 5.6 Complete valid pick-2 YAML example
@@ -1619,4 +1847,158 @@ server_only:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"
       scope_constraint: standard
+```
+
+### 5.8 Standalone Developer – Professional example
+
+Developer – Professional is the only **Exam** of the four with **Multiple-Response Questions**. The three files below are a small `ccdv-p` **Course** with one **Topic Test**: one question with two right answers and one with three. The questions are made up. Real ones live in the private repo only, so never copy a real one here.
+
+<!-- BEGIN:CCDV_P_STANDALONE_EXAMPLE -->
+
+`release-manifest.yaml`:
+
+<!-- ccdv-p-example:file=release-manifest.yaml -->
+```yaml
+schema_version: 1
+version_label: local-ccdv-p-check-v1
+pinecone_namespace: ccdv-p-local-v1
+syllabus: syllabus.yaml
+lessons: []
+widget_assets: []
+topic_tests:
+  - topic-tests/ccdvp-tt-reliability.yaml
+mock_exams: []
+approvals: approvals.yaml
+```
+
+`syllabus.yaml`:
+
+<!-- ccdv-p-example:file=syllabus.yaml -->
+```yaml
+syllabus_scope: subset
+course_id: ccdv-p-v1.0
+title: Developer – Professional Local Check
+exam_code: ccdv-p
+exam_guide_version: "1.0"
+summary: One Topic of Developer – Professional with its Topic Test.
+exam_domains:
+  - { domain_id: ccdvp-d2, title: "Production Integration, Reliability, and Knowledge Grounding", weight_percent: 20, display_order: 2 }
+task_statements:
+  - task_statement_id: ccdvp-reliability-engineering-for-claude-services
+    domain_id: ccdvp-d2
+    title: "Reliability Engineering for Claude Services"
+    description: "Keep an app working while Claude or another service is slow or down."
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 5
+topics:
+  - topic_id: ccdvp-reliability
+    domain_id: ccdvp-d2
+    title: "Made-up title for this check"
+    summary: "Keep a live app working when a service fails."
+    task_statement_ids: [ccdvp-reliability-engineering-for-claude-services]
+    display_order: 1
+topic_study_order: [ccdvp-reliability]
+out_of_scope_rules: []
+```
+
+`topic-tests/ccdvp-tt-reliability.yaml`:
+
+<!-- ccdv-p-example:file=topic-tests/ccdvp-tt-reliability.yaml -->
+```yaml
+form_id: ccdvp-tt-reliability
+stable_form_id: ccdvp-tt-reliability
+form_kind: topic_test
+form_role: end_of_topic
+topic_id: ccdvp-reliability
+title: "Topic Test: Made-up Example"
+slug: ccdvp-tt-reliability
+display_order: 1
+description: "Two made-up questions, one with two right answers and one with three."
+items:
+  - item_id: ccdvp-q-example-01
+    content_version: 1
+    slot_id: ccdvp-slot-example-01
+    primary_task_statement_id: ccdvp-reliability-engineering-for-claude-services
+    secondary_task_statement_ids: []
+    difficulty: applied
+    pick_count: 2
+    stem_markdown: >
+      A garden shop answers customers with Claude. On a busy morning the API starts to return rate
+      limit errors, and every worker of the app tries again at once. Which two changes keep the app
+      working without adding to the overload? Choose two.
+    source_refs:
+      - { ref_type: doc_slug, ref_value: "exam-guide/ccdv-p-v1.0", scope_constraint: standard }
+    status: active
+    options:
+      - option_id: opt_t6n2w8k3
+        text_markdown: "Give each worker its own API key, so that it gets a separate rate limit."
+        distractor_flaw_type: invented_or_misnamed_mechanic
+      - option_id: opt_c9r4j7m5
+        text_markdown: "Wait for the time in the `retry-after` header before the next attempt."
+        distractor_flaw_type: null
+      - option_id: opt_x3h8p2v6
+        text_markdown: "Stop after a few attempts and offer the customer a call from the shop."
+        distractor_flaw_type: null
+      - option_id: opt_z5d7q9b4
+        text_markdown: "Repeat the request in a tight loop so that one of the workers gets through soon."
+        distractor_flaw_type: broken_error_or_escalation_handling
+    answer_key:
+      correct_option_id: opt_c9r4j7m5
+      correct_option_ids: [opt_c9r4j7m5, opt_x3h8p2v6]
+      per_option_rationales:
+        opt_t6n2w8k3: "Keys of one organization share its limits, so more keys add no room."
+        opt_c9r4j7m5: "The header says how long to wait, so the next attempt can succeed."
+        opt_x3h8p2v6: "A limit on attempts ends the extra load, and the customer still gets help."
+        opt_z5d7q9b4: "A tight loop sends more requests at the moment when there is no room for them."
+      explanation_summary: "Wait as long as the reply says, and stop after a few attempts with a way out."
+      grading_source_refs:
+        - { ref_type: doc_slug, ref_value: "exam-guide/ccdv-p-v1.0", scope_constraint: standard }
+
+  - item_id: ccdvp-q-example-02
+    content_version: 1
+    slot_id: ccdvp-slot-example-02
+    primary_task_statement_id: ccdvp-reliability-engineering-for-claude-services
+    secondary_task_statement_ids: []
+    difficulty: architectural
+    pick_count: 3
+    stem_markdown: >
+      An agent books repair visits through a tool. The booking service times out, and the app can't
+      tell whether the visit was booked. Which three steps keep a customer from getting two visits?
+      Choose three.
+    source_refs:
+      - { ref_type: doc_slug, ref_value: "exam-guide/ccdv-p-v1.0", scope_constraint: standard }
+    status: active
+    options:
+      - option_id: opt_g2f6s8y3
+        text_markdown: "Send the same idempotency key with the second attempt as with the first."
+        distractor_flaw_type: null
+      - option_id: opt_k4v9n3t7
+        text_markdown: "Tell Claude in the system prompt to book one visit for a customer."
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_w8m5c2r6
+        text_markdown: "Ask the booking service for the customer's visits before trying again."
+        distractor_flaw_type: null
+      - option_id: opt_j7b3x9h4
+        text_markdown: "Save the booked visit where the next worker can read it."
+        distractor_flaw_type: null
+    answer_key:
+      correct_option_id: opt_g2f6s8y3
+      correct_option_ids: [opt_g2f6s8y3, opt_w8m5c2r6, opt_j7b3x9h4]
+      per_option_rationales:
+        opt_g2f6s8y3: "With one key for all attempts, the service can see that it is the same visit."
+        opt_k4v9n3t7: "An instruction makes a double booking less likely, but code has to rule it out."
+        opt_w8m5c2r6: "The list of visits shows whether the lost attempt went through."
+        opt_j7b3x9h4: "A saved result lets a worker that takes over skip the finished booking."
+      explanation_summary: "Make each attempt recognizable, look before a retry, and save what is done."
+      grading_source_refs:
+        - { ref_type: doc_slug, ref_value: "exam-guide/ccdv-p-v1.0", scope_constraint: standard }
+```
+
+<!-- END:CCDV_P_STANDALONE_EXAMPLE -->
+
+Save the files under `/tmp/ccdv-p-check` and look for `"ok": true`. Leave out `--public-only`, because it skips the questions. The warnings are expected: two questions without **Lessons** are too few for some checks.
+
+```bash
+pnpm content:cli validate --exam ccdv-p --dir /tmp/ccdv-p-check
 ```

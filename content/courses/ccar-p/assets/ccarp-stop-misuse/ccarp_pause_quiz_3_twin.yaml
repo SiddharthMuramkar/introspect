@@ -1,0 +1,55 @@
+asset_id: ccarp_pause_quiz_3_twin
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Twin 3: The new poster"
+check_id: chk_ccarp_pause_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_answer_takes_hours
+twin_of_asset_id: ccarp_pause_quiz_3
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+tutor_notes: >
+  The question survived the night, and his yes finds it. What has changed is the file. Ask which
+  poster the boss was asked about, and which one the customer wants now.
+prompt_markdown: >-
+  At 20:00, a copy shop's agent wants to print 5,000 posters. Its call names the customer's file,
+  and the app asks the boss for his yes. The question and the run are saved, so a restart does no
+  harm. At 23:00 the customer sends a corrected file and wants that one. At 6:00 the boss clicks
+  yes on the question from last night. What should the app do now?
+options:
+  - option_id: opt_j5c8w3k9
+    label: "Drop the call despite his yes, and send him a new question"
+  - option_id: opt_b4x6m9t7
+    label: "Run exactly the call that he saw, and log the time of his yes"
+  - option_id: opt_n2z7f4v6
+    label: "Run the call with the newest data, and log his yes with it"
+  - option_id: opt_r8h3q5g2
+    label: "Hold the call despite his yes, and ask a second person about it"
+server_only:
+  correct_option_ids:
+    - opt_j5c8w3k9
+  per_option_rationales:
+    opt_j5c8w3k9: >
+      The call names the old file, and nobody wants that one anymore. So the app refuses it, and
+      the boss gets a new question with the new file. Until he says yes to that, the press stands
+      still.
+    opt_b4x6m9t7: >
+      That is the call that he approved. But it would print 5,000 posters that the customer
+      doesn't want anymore.
+    opt_n2z7f4v6: >
+      The boss has never seen the new file. A yes covers the values of the call that he was asked
+      about, and the file is the value that counts here.
+    opt_r8h3q5g2: >
+      A second person helps when nobody has answered. Here the boss has answered, and the call
+      still names the old file. A second yes doesn't change that.
+  explanation_summary: >
+    An approval belongs to one call with its values. If the file, the price or the bus changes
+    before the yes arrives, show the new values and ask again.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#approvals-hold-one-call"
+      scope_constraint: standard

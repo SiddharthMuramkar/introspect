@@ -1,0 +1,53 @@
+asset_id: ccarp_parts_quiz_1_twin
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Twin 1: The swimming club"
+check_id: chk_ccarp_parts_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_split_the_job
+twin_of_asset_id: ccarp_parts_quiz_1
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+tutor_notes: >
+  In the library question, the letter hid the decision. Here the manager has set the sum already, so
+  the letter only repeats it. The decision hides in the part that sounds like answering an email.
+prompt_markdown: >-
+  A swimming club wants help from Claude when members are sick for a long time. The manager looks at
+  each case and sets the fee for these months. This is the list of parts. Which part has to be split
+  before anybody decides who does it?
+options:
+  - option_id: opt_r8m2w6k4
+    label: "Write the member a letter, and name the fee that the manager has set"
+  - option_id: opt_b5x9d3h7
+    label: "Collect the member's payments of this year, and add them up in a table"
+  - option_id: opt_q4t7j2v9
+    label: "Choose the fee for the sick months, when the summary of the case is ready"
+  - option_id: opt_g6n3z8c5
+    label: "Answer a sick member's email, and tell him if the club keeps his place"
+server_only:
+  correct_option_ids:
+    - opt_g6n3z8c5
+  per_option_rationales:
+    opt_r8m2w6k4: >
+      The manager has already set the fee, and the letter repeats it. A letter hides a decision only if
+      nobody made that decision before.
+    opt_b5x9d3h7: >
+      Collecting and adding up both prepare the case. They don't give the member anything or take
+      anything away.
+    opt_q4t7j2v9: >
+      This is a decision, and the manager makes it. The summary is ready by then, so nothing else is in
+      this part.
+    opt_g6n3z8c5: >
+      It sounds like answering an email. But somebody has to decide if the member keeps his place, and
+      nobody on the list has done that. So this part writes and decides.
+  explanation_summary: >
+    The same kind of part can be clean in one list and hide a decision in another. So don't look at the
+    name of the part. Ask if it gives or refuses something that nobody has decided on yet.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-legal/aup#ai-recommendations"
+      scope_constraint: standard

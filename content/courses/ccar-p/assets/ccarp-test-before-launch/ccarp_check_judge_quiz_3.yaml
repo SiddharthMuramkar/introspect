@@ -1,0 +1,56 @@
+asset_id: ccarp_check_judge_quiz_3
+lesson_id: ccarp-check-the-judge
+widget_kind: concept_check
+title: "Quiz 3: A Busy Monday at the Moving Company"
+check_id: chk_ccarp_check_judge_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_who_moved
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >-
+  Two things changed on the same day, so the score can't tell which one did it. Only today's
+  replies are saved and already have a mark. Let the Learner ask for each step: which two scores
+  can we compare then, and what is different between them?
+prompt_markdown: >-
+  A moving company's chat had a score of 91% last week. On Monday, the team gave the chat a new
+  prompt. On the same day, it changed the judge to a newer model. The 500 test questions are the
+  same as before. Today's score is 82%. The team saved today's replies, but not last week's. It
+  also has 500 replies from May, but they answer other questions, and no judge has marked them.
+  Last week's judge can still run. Today, the team has time for only one step. Which one should it
+  take?
+options:
+  - option_id: opt_u6n5y9gz
+    label: "Let today's judge mark the replies that were saved in May"
+  - option_id: opt_l2f8c4rj
+    label: "Look in the new prompt for the line that made the replies worse"
+  - option_id: opt_x4t9b6hw
+    label: "Let last week's judge mark the replies that were saved today"
+  - option_id: opt_q7d3v5mk
+    label: "Let last week's judge mark the replies that were saved in May"
+server_only:
+  correct_option_ids:
+    - opt_x4t9b6hw
+  per_option_rationales:
+    opt_u6n5y9gz: "This is a good step when last week's judge has marked these replies too. But it hasn't, and they answer other questions. So the team gets one more score, and nothing to compare it with."
+    opt_l2f8c4rj: "Maybe the prompt is fine. Two things changed on Monday, and nobody knows yet which one moved the score. The team could repair something that isn't broken."
+    opt_x4t9b6hw: "Then both judges have marked the same replies. If last week's judge gives them about 91%, the new judge is stricter, and the chat is as good as before. If it gives them about 82% too, the replies really are worse."
+    opt_q7d3v5mk: "This judge and these replies are both older than Monday's changes. So their score says nothing about the new prompt or the new judge."
+  explanation_summary: >-
+    The app and the judge changed on the same day, so the score can't tell them apart. Two judges
+    on the same replies can, because then only the judge is different. So save the replies of each
+    test. Next time, test a new judge on people's labels first, and change it on another day than
+    the app.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-strong-safety-evaluations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

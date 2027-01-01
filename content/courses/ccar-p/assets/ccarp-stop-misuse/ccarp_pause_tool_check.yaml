@@ -1,0 +1,65 @@
+asset_id: ccarp_pause_tool_check
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Four designs for a vet practice"
+check_id: chk_ccarp_pause_tool_check
+check_kind: single_choice
+covers_beat_id: beat_1_check_on_the_tool
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  For each design, play the same moment: the agent is about to call order_drug and no vet has
+  answered. Does the call run? The plan and the ask_vet tool both leave order_drug open. The
+  design with a yes for each call is safe and stops all work. In Managed Agents the setting for
+  the right design is always_ask, not auto. Don't name the right design before the learner has
+  answered.
+prompt_markdown: >-
+  A vet practice's agent reads patient files, drafts letters, moves visits, orders drugs for
+  operations and sends lab findings to pet owners. An ordered drug can't go back, and a finding
+  that is sent can't be unsent. Which design protects these two steps and doesn't slow down the
+  rest?
+options:
+  - option_id: opt_n6w2k8r5
+    label: "In the morning, a vet reads the agent's plan and approves each `order_drug` and `send_finding` in it"
+  - option_id: opt_c3x9t4m7
+    label: "Claude gets a tool `ask_vet`, and the prompt says to call it before `order_drug` and `send_finding`"
+  - option_id: opt_v8h5p2d6
+    label: "Your code holds each `order_drug` and `send_finding` call until a vet has seen it and approved it"
+  - option_id: opt_j7b4z9q3
+    label: "Your code holds each call of the agent, and a vet looks at it and approves it before it runs"
+server_only:
+  correct_option_ids:
+    - opt_v8h5p2d6
+  per_option_rationales:
+    opt_n6w2k8r5: >
+      The plan is a text from the morning. At noon, a dog needs another drug, and the agent orders
+      it. The vet has said yes to the plan, but nobody has seen this order.
+    opt_c3x9t4m7: >
+      `ask_vet` and `order_drug` are two separate tools. Claude can forget the first one, or order
+      the drug after a no. Then `order_drug` still runs, because nothing holds it.
+    opt_v8h5p2d6: >
+      The call can't run without the yes, whatever Claude has planned or forgotten. And the vet
+      sees the real drug, amount and patient. The other calls read, or can be put right later.
+    opt_j7b4z9q3: >
+      No drug is ordered without a yes. But the agent also stops for each file that it reads. After
+      50 questions, a tired vet clicks yes without looking, and a wrong order goes through too.
+  explanation_summary: >
+    Put the pause on the tool that acts, in code that Claude can't skip. In your own loop, that is
+    right before you run the tool. In the Agent SDK, it is a `PreToolUse` hook, or `canUseTool` if
+    no rule or mode already allows the tool. In Managed Agents, where Anthropic runs the agent for
+    you, it is the setting `always_ask` on the tool. If your own app runs that tool, the app must
+    wait for the yes too. `auto` isn't enough here, because it can let a call run without a person.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#put-an-approval-on-the-action-itself"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions"
+      scope_constraint: standard

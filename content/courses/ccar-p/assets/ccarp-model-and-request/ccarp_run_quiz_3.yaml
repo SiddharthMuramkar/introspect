@@ -1,0 +1,47 @@
+asset_id: ccarp_run_quiz_3
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Quiz 3: Going on next Monday"
+check_id: chk_ccarp_run_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_notes_outlive_chat
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask who needs the notes on Monday, in which chat, and who must not see them. Then ask for each
+  answer which folder Claude sees on Monday. A folder for each class is our own advice; the
+  official page only names a folder for each user as an example. The app checks the login before
+  it opens a folder.
+prompt_markdown: >-
+  Teachers at a school plan their lessons with Claude, each with a login and always in new chats.
+  Before each chat, they pick one of the classes that they teach. Most classes have several
+  teachers. Today Claude learns in a chat which pupils of class 7b need help with fractions. On
+  Monday, another teacher of 7b opens a new chat about 7b, and Claude should know this. Teachers
+  who don't teach 7b must not see it. The app gives Claude the memory tool. What should
+  `/memories` stand for?
+options:
+  - option_id: opt_j2p8c5n7
+    label: "A folder for each chat"
+  - option_id: opt_x6q4s7g9
+    label: "A folder for each class"
+  - option_id: opt_m9x6j3p4
+    label: "One folder for all users of the app"
+  - option_id: opt_t4n4n6f2
+    label: "A folder for each login"
+server_only:
+  correct_option_ids:
+    - opt_x6q4s7g9
+  per_option_rationales:
+    opt_j2p8c5n7: "Monday's chat is a new one, so it gets a new, empty folder. The notes stay behind with today's chat."
+    opt_x6q4s7g9: "All teachers of 7b reach the same notes, also from a new chat. The app still checks the login, and it opens this folder only for teachers of 7b."
+    opt_m9x6j3p4: "Claude finds the notes on Monday. But it can also read them in the chat of a teacher who doesn't teach 7b. Claude can't tell who must not see them."
+    opt_t4n4n6f2: "This keeps the notes too private. The other teacher of 7b has a login of her own, so Claude doesn't find today's notes in her chat."
+  explanation_summary: "Facts that a later chat needs must stand outside the chat. With the memory tool, Claude writes them into files, and your app stores them. Your app also decides whose files stand behind `/memories`. So ask first who needs the notes, and who must not see them."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/memory-tool"
+      scope_constraint: standard

@@ -1,0 +1,61 @@
+asset_id: ccarp_search_quiz_1_twin
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: concept_check
+title: "Twin 1: The Sauna Park's Chat"
+check_id: chk_ccarp_search_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_rank_follow_or_load
+twin_of_asset_id: ccarp_search_quiz_1
+task_statement_ids:
+  - ccarp-progressive-discovery-vs-monolithic-context-loading
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/client-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed: only one question in ten needs a guide, so most requests would
+  carry 15 guides for nothing. The set still fits, and the cache still works.
+prompt_markdown: >-
+  A sauna park's chat can use 15 guides about its saunas and treatments. All 15 fit easily in one
+  request, and they rarely change. A question comes every few seconds. 9 in 10 questions are about
+  prices and opening hours, which are in the system prompt. Only the others need a guide, and those
+  visitors can wait a second longer. The bill should stay small. What fits best?
+options:
+  - option_id: opt_t4m9x2k6
+    label: "Search an index of the guides, and send the 20 best chunks"
+  - option_id: opt_b7r3w8h5
+    label: "Send the three guides that visitors ask about most, and leave out the other twelve"
+  - option_id: opt_g2q6n4v9
+    label: "Send all the guides with each question, and read them from the cache"
+  - option_id: opt_y8c5p3d7
+    label: "Send a list of the guides, and let Claude open the one that it needs"
+server_only:
+  correct_option_ids:
+    - opt_y8c5p3d7
+  per_option_rationales:
+    opt_t4m9x2k6: >-
+      Then a question about opening hours also brings 20 chunks that nobody needs. And you build an
+      index for a set that fits in one request.
+    opt_b7r3w8h5: >-
+      9 in 10 questions pay for three guides that they don't need. And a visitor who asks about
+      another treatment gets no answer.
+    opt_g2q6n4v9: >-
+      This is fast, and the cache makes it cheaper. But 9 in 10 questions pay for 15 guides that they
+      don't need, and the few others have time for a second round.
+    opt_y8c5p3d7: >-
+      Most questions pay only for a few lines. One in ten takes a second round to open a guide, and
+      those visitors can wait.
+  explanation_summary: >-
+    Only a few questions need the full text here, so send the short list and load a guide on demand.
+    This is progressive discovery. If most questions needed a guide, sending all 15 from the cache
+    would save most visitors a second round.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/client-best-practices"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard

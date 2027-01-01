@@ -1,0 +1,236 @@
+lesson_id: ccarp-write-a-decision-record
+topic_id: ccarp-explain-and-hand-over
+title: "Write down why you chose a design"
+learner_title: "Write down why you chose a design"
+slug: ccarp-write-a-decision-record
+display_order: 2
+is_lab: false
+learning_goal: >
+  Hold a draft decision record against each stakeholder's limit, and revise it so that it states the
+  price of the choice and the risk that stays, without promising too much about Claude.
+summary: >
+  Finds the hard limit that a draft leaves without an answer, gets four people to sign by naming the
+  price and the remaining risk, fits each sentence to the evidence behind it, and keeps the reasons
+  for the options that were turned down.
+task_statement_ids:
+  - ccarp-architecture-decision-records
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/claude-code-auto-mode"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/thinking-configuration"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+
+widget_asset_ids:
+  - ccarp_record_missing_constraint
+  - ccarp_record_four_sign_offs
+  - ccarp_record_how_sure_you_are
+  - ccarp_record_short_and_honest
+
+quiz_asset_ids:
+  - ccarp_record_quiz_1
+  - ccarp_record_quiz_2
+  - ccarp_record_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_missing_constraint
+    title: "Hold the draft against each stakeholder's limit"
+    target_concept: >
+      An architecture decision record is a short note about one design decision: the limits, the
+      choice, what was turned down and what follows. A stakeholder's hard limit can block the design
+      and needs an answer in the record. A wish can't block it and may be turned down with a reason.
+      A control for a different problem is no answer.
+    exam_traps:
+      - "Judging a draft by how good the design sounds, not by the limits that it answers"
+      - "Taking a control for a different problem, such as a log, as the answer to a limit"
+      - "Treating a wish as if it could block the design"
+    check_goal: >
+      Learner finds the one hard limit without an answer, beside two limits that the draft answers
+      and one wish that it doesn't.
+    asset_ids:
+      - ccarp_record_missing_constraint
+    pinned_source_refs:
+      - "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    learner:
+      title: "Check the draft against each person's limit"
+      explain: |
+        You choose a design for an AI app. A year later, nobody knows why. So write a short note about this one decision: the limits, the choice, what you turned down, and what follows from it (the exam says *architecture decision record*).
+
+        Other people must agree first. A **stakeholder** is a person or group who can block your design, or who has to live with it: finance, legal, or the team that uses the app.
+
+        Not everything they say weighs the same. A **hard limit** can stop the whole design. A **wish** can't: you may turn it down and say why.
+
+        A draft can sound great and still leave a hard limit without an answer.
+      try_it: "Read what four people said, and then the draft. Choose the person who can still stop the design. Click **Check answer**."
+      opener: "Take the four people one at a time. Which line of the draft answers what this person said?"
+      starters:
+        - "What does a decision record look like?"
+        - "Who can stop the design of an AI app?"
+        - "What do I do with a wish that I turn down?"
+
+  - beat_id: beat_2_four_sign_offs
+    title: "A price and a remaining risk that people can decide on"
+    target_concept: >
+      Each stakeholder needs something to decide on: a control that fits the limit, the price of the
+      choice in money, waiting time or staff hours, and the residual risk with a measured number, a
+      person who has agreed to accept it and a date for the next look. "No drawbacks", "may be
+      slower", "people check it" and "AI can make mistakes" give nobody a reason to sign.
+    exam_traps:
+      - "Picking the revision that lists only benefits or says that there is no trade-off"
+      - "Treating a control as the end of the risk"
+      - "Taking a vague warning such as 'AI can make mistakes' for a stated residual risk"
+    check_goal: >
+      Learner finds the one set of three lines that all four people sign, out of 27.
+    asset_ids:
+      - ccarp_record_four_sign_offs
+    pinned_source_refs:
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/claude-code-auto-mode#results"
+      - "anthropic-research/claude-code-auto-mode#whats-next"
+    learner:
+      title: "Get all four people to sign"
+      explain: |
+        The insurance company now wants more: Claude reads each claim letter and prepares the payout. Before launch, four people must sign the decision record. Each one reads it with a different question in mind.
+
+        Two lines get most of the questions:
+
+        - **The trade-off**: what you give up for what you gain. Each design has one.
+        - **What can still go wrong** after all your controls (the exam says *residual risk*). A control is a check or a limit. It makes a risk smaller, but it rarely removes it.
+
+        The team has already tested Claude with 400 old letters. Now the record needs three lines that all four people can sign.
+      try_it: "Pick your guess and click **Run**. Then change one line at a time and run it again, until all four people sign."
+      opener: "Look at the four people first. What does each of them have to decide or do after signing?"
+      starters:
+        - "What is the trade-off of a log?"
+        - "How can a team test Claude with old letters?"
+        - "What happens when one person doesn't sign?"
+
+  - beat_id: beat_3_how_sure_you_are
+    title: "Fit each sentence to the evidence, and revise when a limit changes"
+    target_concept: >
+      Say "can't" only for what code enforces. For what Claude does, give a measured rate with the
+      number and kind of cases behind it. Search in your own documents doesn't remove made-up
+      answers, and temperature 0 doesn't give identical ones. Nobody accepts a risk without saying
+      yes: until then it is open, and after a no the design changes or the start waits. When a new
+      limit arrives, the decision, the rejected options and the bad sides all need another look.
+    exam_traps:
+      - "Promising that a technique removes hallucinations or that answers are always the same"
+      - "Replacing a promise that is too strong with a warning that is too vague"
+      - "Adding a new limit to the record and leaving a decision that breaks it"
+    check_goal: >
+      Learner replaces an overclaim with a measured statement, asks the person who must accept the
+      remaining risk, and revises the whole record when legal adds an EU rule.
+    asset_ids:
+      - ccarp_record_how_sure_you_are
+    pinned_source_refs:
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+      - "platform/glossary#temperature"
+      - "platform/thinking-configuration#sampling-parameters"
+    learner:
+      title: "Say how sure you are"
+      explain: |
+        A record also says how your app will behave. One part of the app is code, such as a check that stops a payout. Code follows its rule each time. The other part is Claude, and its answers vary.
+
+        These two sentences forget that:
+
+        - "We search our own documents first. That removes **hallucinations**" (things that Claude makes up). The search helps, but Claude can still add something.
+        - "We set `temperature` to 0, so each answer is the same." This setting controls how much answers vary. But even at 0, two answers can differ, and newer models don't let you change it.
+
+        A record isn't finished for good, either. A new limit can make a good choice wrong.
+      try_it: "Make the three decisions below. After each choice, read what it does to the record."
+      opener: "Start with the sentence from the draft. What would have to be true for it to hold every day?"
+      starters:
+        - "Why can Claude add things that aren't in the text?"
+        - "What does `temperature` change in an answer?"
+        - "Who should update a decision record later?"
+
+  - beat_id: beat_4_short_and_honest
+    title: "A record that lets others look at the decision again"
+    target_concept: >
+      A useful record is one short page with the limits, the choice, the rejected options with their
+      reasons, the bad sides and the accepted risk. Code, settings and chats show what was built or
+      said, not why. A later reader can test a reason only when it is written down. The guide asks
+      for content, not for a fixed layout.
+    exam_traps:
+      - "Taking a full dump of settings or code for a decision record"
+      - "Leaving out the rejected options because they weren't built"
+      - "Looking for fixed section titles instead of the content"
+    check_goal: >
+      Learner picks the document that tells a new developer if an old reason still holds.
+    asset_ids:
+      - ccarp_record_short_and_honest
+    pinned_source_refs:
+      - "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    learner:
+      title: "Help the person who changes it later"
+      explain: |
+        One day, somebody will want to change your design. Maybe it's you. The code shows that person **what** you built. It rarely shows **why**.
+
+        A good record is short, so that people read it. It's also honest, so that they can trust it: the weak points are in there too. The exam guide doesn't ask for a fixed layout, so don't worry about the titles of the parts.
+
+        Here is a test for your record. Imagine that one fact has changed: more customers, a new law, a cheaper model. Can a stranger find out, from the record alone, if your choice is still right?
+      try_it: "Read Sara's question and the four documents. Choose the one that answers her. Click **Check answer**."
+      opener: "Imagine that you are Sara. What do you need to know before you touch this design?"
+      starters:
+        - "What does the exam guide say about these records?"
+        - "How long should one record be?"
+        - "Do I need a record for every small choice?"
+
+checked_facts:
+  - id: record_answers_limits_without_overclaiming
+    wrong_belief: "A decision record is good when it describes the design well and uses the right section titles."
+    fact: "For a draft decision record, the exam guide asks for two things: find the stakeholder constraint that the draft doesn't address, and pick the revision that makes the trade-off and its residual risk explicit without overstating how certain the model's behavior is."
+    sources:
+      - "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    official_url: "https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9"
+    steps:
+      - beat_1_missing_constraint
+      - beat_4_short_and_honest
+  - id: each_control_leaves_something_over
+    wrong_belief: "Once a control is in place, the record can say that there are no drawbacks and no risk is left."
+    fact: "Agentic systems often trade latency and cost for better results, and a control leaves some risk over: the classifier behind Claude Code's auto mode let 17% of the 52 real overeager actions in Anthropic's test set through (March 2026), and Anthropic asks users to stay aware of this residual risk."
+    sources:
+      - "anthropic-research/building-effective-agents#when-and-when-not-to-use-agents"
+      - "anthropic-research/claude-code-auto-mode#results"
+      - "anthropic-research/claude-code-auto-mode#whats-next"
+    official_url: "https://www.anthropic.com/research/claude-code-auto-mode"
+    steps:
+      - beat_2_four_sign_offs
+  - id: less_is_not_none
+    wrong_belief: "Answering from your own documents removes hallucinations, and temperature 0 makes each answer the same."
+    fact: "Limiting Claude to your documents, quotes and citations reduce hallucinations significantly but don't eliminate them entirely, and `temperature` 0 doesn't make identical inputs give identical outputs: Claude 4.7 and later models don't even accept it."
+    sources:
+      - "platform/reduce-hallucinations#basic-hallucination-minimization-strategies"
+      - "platform/glossary#temperature"
+      - "platform/thinking-configuration#sampling-parameters"
+    official_url: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+    steps:
+      - beat_3_how_sure_you_are

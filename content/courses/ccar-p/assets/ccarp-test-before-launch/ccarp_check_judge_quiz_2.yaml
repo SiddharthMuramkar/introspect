@@ -1,0 +1,60 @@
+asset_id: ccarp_check_judge_quiz_2
+lesson_id: ccarp-check-the-judge
+widget_kind: concept_check
+title: "Quiz 2: Two Prompts in a Lamp Shop"
+check_id: chk_ccarp_check_judge_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_three_unfair_habits
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+tutor_notes: >-
+  Only one change moves B's wins: cutting its texts. Let the Learner compare each line of the
+  table with the first line, and ask what would happen with a fair judge.
+prompt_markdown: >-
+  A lamp shop has two prompts, A and B, for its product texts. A judge compares their texts for
+  100 lamps. People say that the two are equally good, but the judge prefers B. So the team runs
+  the same pairs again and changes one thing each time. Which change to the judge's work repairs
+  this?
+code_language: markdown
+code_snippet: |
+  | What the team changed           | B wins    |
+  | ------------------------------- | --------- |
+  | Nothing                         | 72 of 100 |
+  | The places of A and B           | 71 of 100 |
+  | B's texts are as short as A's   | 50 of 100 |
+  | A different model is the judge  | 70 of 100 |
+options:
+  - option_id: opt_n3v8d5rk
+    label: "Ask the judge three times about each pair, and take the majority"
+  - option_id: opt_c6j2w9fh
+    label: "Write in the rubric that a longer text earns no extra points"
+  - option_id: opt_t8b4q7zm
+    label: "Use a judge whose model wrote neither of the two texts"
+  - option_id: opt_g5k9x3pn
+    label: "Count a win only if it holds in both orders"
+server_only:
+  correct_option_ids:
+    - opt_c6j2w9fh
+  per_option_rationales:
+    opt_n3v8d5rk: "Chance alone would give B about 50 wins. It gets 70 to 72 in three of the four runs, so there is a reason behind them. Votes would only repeat it."
+    opt_c6j2w9fh: "B's lead is gone when its texts are as short as A's. So the judge pays for length. When the rubric says that length earns nothing, this reason is gone."
+    opt_t8b4q7zm: "The team tried a different model. B won 70 times there, nearly as often as before. So the judge's own model isn't the reason."
+    opt_g5k9x3pn: "B wins 72 times from one place and 71 times from the other. So the place isn't the reason, and B would keep its lead."
+  explanation_summary: >-
+    Compare each line with the first one. New places and a new judge change almost nothing.
+    Shorter texts take B's whole lead away. That's verbosity bias, and the repair is a rubric in
+    which length earns nothing. Then compare the judge with people again.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-strong-safety-evaluations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugin-evals"
+      scope_constraint: standard

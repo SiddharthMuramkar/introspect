@@ -1,0 +1,61 @@
+asset_id: ccarp_skill_quiz_1_twin
+lesson_id: ccarp-one-skill-many-teams
+widget_kind: concept_check
+title: "Twin 1: New feeding times at a zoo"
+check_id: chk_ccarp_skill_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_where_skills_live
+twin_of_asset_id: ccarp_skill_quiz_1
+task_statement_ids:
+  - ccarp-architectural-pattern-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-enterprise"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/skills"
+    scope_constraint: standard
+tutor_notes: >
+  Compare this with the museum. One word about the request has changed. What does that mean for the
+  app? Don't name the answer first.
+prompt_markdown: >-
+  A zoo keeps its feeding times in a Skill. The visitor app loads the Skill from the workspace, and
+  each request names the Skill but no version. The zoo's developers have the same Skill in Claude
+  Code, from a plugin. On Monday, a reviewed new version is uploaded to the workspace. What is the
+  least that has to happen so that both follow the new times?
+options:
+  - option_id: opt_q2d8r5vn
+    label: "The visitor app needs the version ID, and the plugin needs an update"
+  - option_id: opt_f7t3k9hc
+    label: "No more work: both ask for the Skill by its name, and so they get the newest upload"
+  - option_id: opt_x5m6b2yg
+    label: "The visitor app needs the version ID, and Claude Code finds the upload by itself"
+  - option_id: opt_s9j4w7pe
+    label: "The plugin needs an update, and the visitor app finds the newest upload by itself"
+server_only:
+  correct_option_ids:
+    - opt_s9j4w7pe
+  per_option_rationales:
+    opt_q2d8r5vn: >
+      The plugin does need an update. But the visitor app gets the newest upload without an ID.
+      To pin one is a good habit, and it isn't needed to get the new times.
+    opt_f7t3k9hc: >
+      This is true for the visitor app. But Claude Code reads the files in the plugin, and nobody
+      has changed them.
+    opt_x5m6b2yg: >
+      It's the other way round. The app gets the newest upload without any change. Claude Code
+      doesn't look into the workspace, in this session or in the next one.
+    opt_s9j4w7pe: >
+      A request without a version loads the newest upload. That's handy today, and it would be the
+      same with a draft that nobody has reviewed. The plugin has its own files, so it needs
+      an update.
+  explanation_summary: >
+    Without a version, each upload is live at once in the apps that list the Skill. That doesn't
+    change anything in Claude Code, where the files in the plugin count.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-enterprise"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/skills"
+      scope_constraint: standard

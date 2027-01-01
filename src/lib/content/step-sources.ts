@@ -7,6 +7,7 @@ import {
   type SourceRef,
 } from '@/lib/pinecone/client';
 import {
+  defaultGuideVersionForExam,
   getExamContract,
   hasExamContract,
   listRegisteredGuideDocSlugs,
@@ -176,15 +177,7 @@ function resolveStepSourceContract(
   options?: SelectStepSourcesOptions
 ): ExamContract | undefined {
   if (options?.contract) return options.contract;
-  const version =
-    options?.guideVersion?.trim() ||
-    (examCode === 'ccar-f'
-      ? '1.2'
-      : examCode === 'ccdv-f'
-        ? '1.1'
-        : examCode === 'demo-f'
-          ? '1.0'
-          : '');
+  const version = options?.guideVersion?.trim() || defaultGuideVersionForExam(examCode);
   if (version && hasExamContract(examCode, version)) {
     return getExamContract(examCode, version);
   }

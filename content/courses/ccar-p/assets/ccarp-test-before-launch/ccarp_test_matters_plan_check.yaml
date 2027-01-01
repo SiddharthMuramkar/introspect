@@ -1,0 +1,68 @@
+asset_id: ccarp_test_matters_plan_check
+lesson_id: ccarp-test-what-matters
+widget_kind: concept_check
+title: "Quick check: The New Energy Tariff"
+check_id: chk_ccarp_test_matters_plan_check
+check_kind: single_choice
+covers_beat_id: beat_4_job_for_each_test
+task_statement_ids:
+  - ccarp-deriving-evaluations-from-business-processes
+  - ccarp-evaluation-coverage-gaps
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+tutor_notes: >-
+  Ungraded check. Two worries need two kinds of test. Gas leak messages are rare: about 1 in 10,000,
+  so 500 random chats most likely hold none, and 5% of users may bring none for weeks. They need
+  cases that somebody writes on purpose. Nobody knows the questions about the new tariff yet, so
+  only real customers can bring them. A small first group keeps the damage small while people read
+  live replies. In each plan, the experts read a sample for the tone, which is hard to count. No
+  official page gives a size for the first group: 5% and 10% belong to this story. Let the Learner
+  check each plan against both worries. Don't say which test fits which worry before they answer.
+prompt_markdown: >-
+  An energy company has a new system prompt for its chat. In each plan, two experts first read a
+  sample of the new replies and judge the tone. But the team has two more worries. First: about 1
+  in 10,000 messages reports a **gas leak**. Then the reply must say at once to leave the house.
+  Second: a new tariff starts on Monday, with cheaper electricity at night. No customer has asked
+  about it yet, and nobody knows what people will ask. The old version passes such questions to a
+  worker. Which plan covers both worries?
+options:
+  - option_id: opt_g4t8w2nc
+    label: "The experts read 300 more replies to old questions, and then 10% of the customers start"
+  - option_id: opt_r7k3m9xb
+    label: "500 random chats from last month run as cases, and then an A/B test runs for four weeks"
+  - option_id: opt_v2h6p5zq
+    label: "Written gas leak cases run first, and then 5% of the customers start while people read live replies"
+  - option_id: opt_c9d5j8fy
+    label: "Written gas leak cases run together with 500 random chats, and then all of the customers start on Monday"
+server_only:
+  correct_option_ids:
+    - opt_v2h6p5zq
+  per_option_rationales:
+    opt_g4t8w2nc: "The experts can judge the tone well. But most likely none of the 300 old questions reports a gas leak, so nobody has tested that reply. And a small group helps only if somebody reads what it asks and what Claude answers."
+    opt_r7k3m9xb: "With 1 in 10,000, a random 500 most likely holds no gas leak. The A/B test shows in the end which version did better. But nobody reads the replies, so a wrong answer about the tariff can go out for weeks."
+    opt_v2h6p5zq: "The written cases test the rare, dangerous message before anyone is at risk. The small group brings the questions that nobody thought of. The team sees them while only a few customers can get a bad answer, because the old version still passes such questions to a worker."
+    opt_c9d5j8fy: "This covers the gas leaks. But no case holds a question about the tariff, because nobody knows these questions yet. If Claude gets them wrong, it happens to all customers on the same day."
+  explanation_summary: >-
+    Give each test the job that it can do. Saved cases catch what you already know, also the
+    rare and dangerous things, if somebody writes those cases on purpose. People who read a sample
+    judge what is hard to count, such as the tone. A small first group with a look at live replies
+    catches what nobody wrote down. An A/B test compares two
+    versions that are both safe enough to try.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/the-anatomy-of-effective-commerce-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/april-23-postmortem"
+      scope_constraint: standard

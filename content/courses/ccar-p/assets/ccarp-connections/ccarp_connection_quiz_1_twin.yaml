@@ -1,0 +1,65 @@
+asset_id: ccarp_connection_quiz_1_twin
+lesson_id: ccarp-pick-the-connection
+widget_kind: concept_check
+title: "Twin 1: Three months at the museum"
+check_id: chk_ccarp_connection_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_pick_the_way_in
+twin_of_asset_id: ccarp_connection_quiz_1
+task_statement_ids:
+  - ccarp-connection-mechanism-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-that-reach-production-systems-with-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/secure-deployment"
+    scope_constraint: standard
+tutor_notes: >-
+  This is the same choice as in the quiz, with one fact changed: here nobody else will ever need the
+  connection. Ask what the museum gets for the extra work of each way. Then ask who could read the
+  key in each answer, and how. Don't name the answer first.
+prompt_markdown: >-
+  A museum has an exhibition for three months. Its agent, which is part of a cloud app, has no
+  shell, can't open files, and sees only what the app gives it. It has to ask the ticket system for
+  free seats, but it should not be able to read the system's key. No other app will ever need this
+  connection, and the agent stops after the exhibition. The museum wants as few parts to build and
+  run as possible. Which connection fits?
+options:
+  - option_id: opt_m8d3x6rk
+    label: "A remote MCP server, with the key in the server's settings"
+  - option_id: opt_f6k9s3ht
+    label: "A direct call in the app, with a gateway that adds the key"
+  - option_id: opt_z2j7b4vn
+    label: "A command line program, with a gateway that adds the key"
+  - option_id: opt_r4w8g5pq
+    label: "A direct call in the app, with the key in the app's settings"
+server_only:
+  correct_option_ids:
+    - opt_r4w8g5pq
+  per_option_rationales:
+    opt_m8d3x6rk: >-
+      It hides the key, but the museum has to build and run a whole server for one agent and three
+      months. The more apps use a server, the more it pays off, and here there will be no second
+      one.
+    opt_f6k9s3ht: >-
+      A gateway is right when the agent could read the key, for example in a shell. But this agent
+      sees only what the app gives it. So the gateway hides nothing more here, and it's one more
+      part to build and run.
+    opt_z2j7b4vn: >-
+      The gateway would hide the key, but the program can't start. It needs a shell, and this agent
+      has none.
+    opt_r4w8g5pq: >-
+      One agent and one system: a direct call is enough. The app's code uses the key and gives the
+      agent only the free seats. The agent can't open the settings, and there's nothing else to run.
+  explanation_summary: >-
+    For one agent and one system, with no second app to come, a direct call is the least work. In
+    the quiz, the partner shops were the reason for the server. Here this reason is missing. And a
+    key in the app's settings is hidden only because this agent has no shell and can't open files.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/building-agents-that-reach-production-systems-with-mcp"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/secure-deployment"
+      scope_constraint: standard

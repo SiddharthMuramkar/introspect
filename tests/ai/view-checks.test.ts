@@ -14,6 +14,7 @@ import {
   loadPublicCourse,
   walkthroughAsTutorInput,
 } from '../helpers/new-view-inputs';
+import { PROFESSIONAL_EXAM_SPECS } from '../helpers/professional-exam-specs';
 
 let assets: WidgetAssetDocument[];
 beforeAll(async () => {
@@ -456,6 +457,24 @@ describe('Exam-aware off-limits scope checks (#212)', () => {
       )
     ).toEqual([]);
   });
+
+  it.each(PROFESSIONAL_EXAM_SPECS)(
+    'never blocks a topic that only Architect Foundations leaves out on $examCode (#256, #275)',
+    ({ examCode, guideVersion }) => {
+      const input = walkthrough();
+      input.stages[1].choices[0].consequenceMarkdown =
+        'The team runs Claude on Amazon Bedrock, streams with SSE, signs in with OAuth, caches its prompt, runs a batch, hosts a remote MCP server and compares pricing.';
+      expect(checkNewView({ kind: 'scenario_walkthrough', input }).map((p) => p.code)).toContain(
+        'out_of_scope'
+      );
+      expect(
+        checkNewView(
+          { kind: 'scenario_walkthrough', input },
+          { contract: getExamContract(examCode, guideVersion) }
+        )
+      ).toEqual([]);
+    }
+  );
 
   it('uses active exam contract off-limits rules (demo-f empty rules allow ccar-f §17 topics while still enforcing syllabus & authored-content rules)', () => {
     const demoContract = getExamContract('demo-f', '1.0');

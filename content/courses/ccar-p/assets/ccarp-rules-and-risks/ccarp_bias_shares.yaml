@@ -1,0 +1,59 @@
+asset_id: ccarp_bias_shares
+lesson_id: ccarp-find-where-bias-begins
+widget_kind: concept_check
+title: "Quick check: One Line for the Director"
+check_id: chk_ccarp_bias_shares
+check_kind: single_choice
+covers_beat_id: beat_1_shares_not_numbers
+task_statement_ids:
+  - ccarp-bias-source-identification-and-mitigation
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/ticket-routing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/multilingual-support"
+    scope_constraint: standard
+tutor_notes: >
+  Ungraded check. All four lines are true, and all four hold shares. Only one has a share for each
+  group that is counted inside that group. The share of all misses points at the wrong group. Before
+  they answer, let the Learner ask of each percent sign: percent of what? Don't name the line.
+prompt_markdown: >-
+  A person checked all urgent messages of last month. The table shows how many of them the app
+  missed. The director wants to know if the app works equally well for both groups, but will read
+  only one line. Which line is it?
+code_language: markdown
+code_snippet: |
+  | Riders who write in  | Urgent messages | Missed |
+  | -------------------- | --------------- | ------ |
+  | their first language | 950             | 38     |
+  | a second language    | 50              | 8      |
+  | Both groups          | 1,000           | 46     |
+options:
+  - option_id: opt_h4w8r3nt
+    label: "Of the missed messages, 83% came from first-language riders and 17% from second-language riders."
+  - option_id: opt_d5k9v6jz
+    label: "The app missed 4% of the messages from first-language riders and 16% from second-language riders."
+  - option_id: opt_q7c2m9xb
+    label: "The app found 95.4% of all the urgent messages that came in, and it missed the other 4.6%."
+  - option_id: opt_y3f6t8gp
+    label: "First-language riders sent 95% of the urgent messages, and second-language riders sent the other 5%."
+server_only:
+  correct_option_ids:
+    - opt_d5k9v6jz
+  per_option_rationales:
+    opt_h4w8r3nt: "True, but it points at the wrong group. First-language riders sent 950 of the 1,000 messages, so most of the misses come from them, even though the app works better for them."
+    opt_q7c2m9xb: "True, but the total hides the gap. 950 of the 1,000 messages come from one group, so its good result covers the bad result of the small group."
+    opt_d5k9v6jz: "38 of 950 is 4%, and 8 of 50 is 16%. Each share is counted inside its own group, so you can compare them. A second-language rider is missed four times as often."
+    opt_y3f6t8gp: "True, but this only says who writes. The line would be the same if the app missed none of the messages, or all of them."
+  explanation_summary: >
+    Divide the missed messages of a group by all urgent messages of the same group. Then the group
+    with fewer misses, 8 and not 38, has the bigger problem. Also look at the size of a group: with
+    only 5 messages, one single miss is already 20%, and you need more messages before you can tell.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/ticket-routing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/multilingual-support"
+      scope_constraint: standard

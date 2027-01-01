@@ -1,0 +1,47 @@
+asset_id: ccarp_handover_quiz_2
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: concept_check
+title: "Quiz 2: The Archery Club's Key"
+check_id: chk_ccarp_handover_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_dependency_and_owner
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+tutor_notes: >
+  First question: whose key is it? A personal key acts as its owner, so it stops when Ana is removed.
+  Second question: which day comes first, her last day or the last day of the key? The tempting answer
+  has a true reason, but its reminder comes too late. Don't name the answer before the learner has both.
+prompt_markdown: >-
+  In December, an archery club hands its booking assistant to a new team. The app uses a personal key
+  that Ana, one of three admins, made for herself. The key ends on 14 February. Ana leaves on 15
+  January, and on that day the club removes her from its organization in the Claude Console. The
+  handover says: "Anthropic sends an email before the key ends." What should the new team do?
+options:
+  - option_id: opt_v8c3t6mw
+    label: "Replace the key before Ana's last day, because it stops working when she leaves the club"
+  - option_id: opt_j4z9r5kq
+    label: "Look at the key once a week, because no email is sent for a key that belongs to a person"
+  - option_id: opt_f7p2x8hd
+    label: "Set a reminder for the team, because the email about the last day of the key goes to Ana"
+  - option_id: opt_m3y6b9gn
+    label: "Move the last day of the key to summer, because an admin can change that day at any time"
+server_only:
+  correct_option_ids:
+    - opt_v8c3t6mw
+  per_option_rationales:
+    opt_v8c3t6mw: "A personal key acts as its owner. When the club removes Ana on 15 January, the key stops, a month before its last day. The key of a service account wouldn't depend on one person."
+    opt_j4z9r5kq: "Anthropic sends this email for personal keys too, if the key lasts at least 3 days. And looking at the key doesn't help: it stops when Ana is removed."
+    opt_f7p2x8hd: "The reason is true: the email goes to the person who created the key. But this key already stops on 15 January, so a reminder for February comes too late."
+    opt_m3y6b9gn: "Nobody can change the last day of a key after it was created, not even an admin. And this key stops with Ana, whatever day it shows."
+  explanation_summary: >
+    Ask two questions about a key: whose is it, and who hears when it ends? This one belongs to Ana, so
+    it stops when she is removed, and then every request fails. Use the key of a service account
+    instead, and set a reminder for the last day of the new key.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/api-keys"
+      scope_constraint: standard

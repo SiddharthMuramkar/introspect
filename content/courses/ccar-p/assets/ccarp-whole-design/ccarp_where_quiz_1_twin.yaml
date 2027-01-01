@@ -1,0 +1,66 @@
+asset_id: ccarp_where_quiz_1_twin
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: concept_check
+title: "Twin 1: The Contract Names a Company"
+check_id: chk_ccarp_where_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_2_residency_rule_first
+twin_of_asset_id: ccarp_where_quiz_1
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-platform-on-aws"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding facts have changed: the contract names the company that may process the data, and it
+  names no country. Ask who runs Claude in each option, and then what the bank would pay more for. The
+  bank keeps its Skills as files on its own server, so it doesn't need them through the API.
+prompt_markdown: >-
+  A bank uses the Agent SDK, and its Skills are files on its own server. A new contract says that
+  only AWS may process the bank's data. It doesn't name a country. On Claude Platform on AWS and on
+  Amazon Bedrock, it costs 10 percent more to keep the work in the US. The bank wants the lowest price
+  that the contract allows. What should it use?
+options:
+  - option_id: opt_y3h8d5k6
+    label: "Amazon Bedrock, with the global endpoint for all regions"
+  - option_id: opt_b7w2s9m4
+    label: "Claude Platform on AWS, with `inference_geo` set to `us`"
+  - option_id: opt_v6q4g3x8
+    label: "Amazon Bedrock, with a regional endpoint in the US"
+  - option_id: opt_n9c5r7t2
+    label: "Claude Platform on AWS, with `inference_geo` set to `global`"
+server_only:
+  correct_option_ids:
+    - opt_y3h8d5k6
+  per_option_rationales:
+    opt_y3h8d5k6: >
+      AWS runs Claude in Bedrock, so the contract is met. The global endpoint can use any available
+      region and costs nothing extra. The Agent SDK reads the Skills from the bank's server, so nothing is
+      lost there.
+    opt_b7w2s9m4: >
+      The bank would pay through AWS, but Anthropic runs Claude here and processes the data. The US
+      setting also costs 1.1 times as much, and the contract doesn't ask for it.
+    opt_v6q4g3x8: >
+      AWS runs Claude here, so the contract is met. But a regional endpoint costs 10 percent more than
+      the global one, and the contract doesn't name a country.
+    opt_n9c5r7t2: >
+      This setting costs nothing extra, and the bill comes through AWS. But Anthropic runs Claude here
+      and processes the data, and the contract allows only AWS.
+  explanation_summary: >
+    A rule that names a company picks the surface that this company runs. This rule names no
+    country, so the bank doesn't have to pay more for an endpoint in one.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/claude-platform-on-aws"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-in-amazon-bedrock"
+      scope_constraint: standard

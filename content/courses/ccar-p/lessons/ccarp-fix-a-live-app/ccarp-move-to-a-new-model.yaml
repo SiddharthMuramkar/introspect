@@ -1,0 +1,266 @@
+lesson_id: ccarp-move-to-a-new-model
+topic_id: ccarp-fix-a-live-app
+title: "Model Version Migration: Retirement Dates, Regression Results, Repairs and a Timed Move"
+learner_title: "Move to a new model before the old one stops"
+slug: ccarp-move-to-a-new-model
+display_order: 3
+is_lab: false
+learning_goal: >
+  Work out from a model's last day how long you may wait, and from the failed test cases what to do
+  before that day.
+summary: >
+  How to read the dates of a model, how to compare two models group by group, how to repair each
+  kind of failure, and when to stay, repair or move.
+task_statement_ids:
+  - ccarp-model-version-migration
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-p-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opus-5-6-migration-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/haiku-5-5-migration-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-opus-5-6"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_move_s1_model_dates
+  - ccarp_move_s2_by_group
+  - ccarp_move_s3_repair_lab
+  - ccarp_move_s4_stay_or_move_lab
+
+quiz_asset_ids:
+  - ccarp_move_quiz_1
+  - ccarp_move_quiz_2
+  - ccarp_move_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_read_model_dates
+    title: "Model States, Last Days and Who Sets Them"
+    target_concept: >
+      A model is active, then deprecated, then retired. (Anthropic's page also defines a state
+      "legacy": no more updates, and perhaps deprecated later.) A deprecated model still answers. It
+      stops on its retirement date, so finish the move before that day. Requests to a retired model
+      fail; on the Claude API the error is 404 `not_found_error`. "Not sooner than" is the earliest possible day, not an announced one, and for publicly released models Anthropic
+      gives at least 60 days' notice. Anthropic's dates apply to the Claude API, Claude Platform on
+      AWS, Microsoft Foundry and Google Cloud managed by Anthropic. Amazon Bedrock and Google Cloud
+      managed by Google set their own dates. Every full model ID is already pinned. Only the short
+      aliases of Claude 4.5 models on the Claude API can move, and only to a newer dated version of the
+      same model. An alias never leads to the next model, and it stops together with its model. If an
+      exam question offers to pin the model, it most likely means: stay on the current exact version.
+    exam_traps:
+      - "Reading 'not sooner than' as an announced last day"
+      - "Thinking that a deprecated model no longer answers"
+      - "Using Anthropic's dates for Amazon Bedrock or for Google Cloud managed by Google"
+      - "Expecting a pinned model to answer after its last day"
+    check_goal: >
+      Learner finds the dates that count for each of four apps, and picks the app that has to move
+      first.
+    asset_ids:
+      - ccarp_move_s1_model_dates
+    pinned_source_refs:
+      - "platform/model-deprecations#overview"
+      - "platform/model-deprecations#model-status"
+      - "platform/model-ids-and-versions#overview"
+    learner:
+      title: "Read the dates of a model"
+      explain: |
+        No model runs forever. Anthropic's page of model dates gives each one a state:
+
+        - **Active:** fully supported. "Not sooner than 1 June" is the earliest possible last day (retirement date). The real one isn't announced yet.
+        - **Deprecated:** still running, but with an end in sight.
+        - **Retired:** switched off. Each request fails.
+
+        The Claude API and Microsoft Foundry follow this page. Amazon Bedrock and Google Cloud managed by Google set their own dates.
+
+        You can **pin** a model: name its exact version (full ID), so that it doesn't change by itself. On the Claude API, only Claude 4.5 models have a second, short name (alias): `claude-haiku-4-5` can move to a newer Haiku 4.5, never to Haiku 5.5.
+      try_it: "Read both tables. Then pick the app that has to move first."
+      opener: "Look at the last column of the first table. Which of these days are fixed?"
+      starters:
+        - "Why do models stop at all?"
+        - "What happens to my app on the last day?"
+        - "What is the difference between an ID and an alias?"
+
+  - beat_id: beat_2_compare_by_group
+    title: "Regression Results: Groups, Small Groups and Shaky Cases"
+    target_concept: >
+      Behavioral drift means that the same prompt gets different answers after a change of model. To
+      see it, run the same saved cases on the old and the new model. Look at each group and not only
+      at the average, because a costly group can get worse while the average rises. A small group
+      gives no exact number, but a very large fall in it is still a warning. Each case has its own
+      success rate, so run it several times on both models. A case that passes equally rarely on
+      both was shaky before, and the new model isn't the cause. Small differences can also appear
+      under the same model ID, because the systems around the model change. Comparing groups is this
+      Course's own advice. The article on evals says to run several trials, without a fixed number, and
+      to read some of the replies before you trust a score.
+    exam_traps:
+      - "Moving because the average went up"
+      - "Ignoring a large fall because the group is small"
+      - "Blaming the new model for a case that the old one fails just as often"
+      - "Taking a case out of the test because it fails now and then"
+    check_goal: >
+      Learner decides three times what the results of a travel insurer say about the new model.
+    asset_ids:
+      - ccarp_move_s2_by_group
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation"
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+    learner:
+      title: "Compare group by group"
+      explain: |
+        You change only the model, and the same prompt gets different answers. This is **behavioral drift**. Some answers get better, and others get worse.
+
+        To see both, run the same saved cases on the old and the new model. Then ask three questions:
+
+        - **What is in the number?** A group is all cases of one kind, such as questions about refunds. How many cases does it have, and what does a mistake there cost?
+        - **How often does a case pass?** Each run can bring another answer. So run a case several times, not once.
+        - **What did the old model do?** Compare each result with the old result, not with 100%.
+      try_it: "Make three decisions for a travel insurer. Read what happens after each one."
+      opener: "The new model scores two points higher than the old one. What would you do next?"
+      starters:
+        - "What is behavioral drift?"
+        - "How many times should I run each case?"
+        - "Can the same model ID start to answer differently?"
+
+  - beat_id: beat_3_repair_each_failure
+    title: "Request, Prompt or Test: One Repair per Failure"
+    target_concept: >
+      Read the failed replies before you repair anything. An error means that the request must
+      change: Claude Opus 5.6 answers a fixed thinking budget, a forced tool call or a prefilled
+      reply with a 400 error. A worse text that instructions can steer means that the prompt must
+      change, and only there. A right answer that is marked wrong means that the test is out of date:
+      correct the grader, then re-baseline. Token numbers need a new measurement too, because the
+      same text counts about 30% more tokens on Claude Haiku 5.5 than on Claude Haiku 4.5. Never
+      re-baseline to hide a real fault. Before the learner has run the lab, don't say which repair
+      fits which group.
+    exam_traps:
+      - "Changing the prompt because requests come back with a 400 error"
+      - "Accepting lower numbers as the new normal although customers get worse replies"
+      - "Rewriting a good prompt until the replies match an old test"
+      - "Keeping token limits and cost estimates that were measured on the old model"
+    check_goal: >
+      Learner tries repairs for three failed groups until each group gets the one that helps its
+      customers.
+    asset_ids:
+      - ccarp_move_s3_repair_lab
+    pinned_source_refs:
+      - "platform/opus-5-6-migration-guide#thinking-budgets-return-an-error"
+      - "platform/haiku-5-5-migration-guide#recount-tokens"
+      - "anthropic-research/demystifying-evals-for-ai-agents#maintain-and-use-the-eval-long-term"
+    learner:
+      title: "Give each failure its own repair"
+      explain: |
+        Some saved cases fail on the new model. Read the failed replies before you repair anything. The cause can be in three places:
+
+        - **The request:** the model ID and the settings that your code sends with the prompt.
+        - **The prompt:** the instructions that Claude reads.
+        - **The test:** the saved answers and the **grader**, the part that marks each reply.
+
+        If the test is out of date, correct it and **re-baseline**: measure again and use the new numbers for comparison.
+
+        Measure token counts again too. The same text counts about 30% more tokens on Claude Haiku 5.5 than on Claude Haiku 4.5, so old cost estimates don't fit any more.
+      try_it: "Guess how many groups will be repaired, and click **Run**. Then change one repair and run again."
+      opener: "Take one group and picture one failed case. Where would you look first: the request, the prompt or the test?"
+      starters:
+        - "What does a 400 error tell me?"
+        - "How does a grader mark a reply?"
+        - "Why does the same text count more tokens?"
+
+  - beat_id: beat_4_stay_repair_or_move
+    title: "Time Left and Test Results Decide Together"
+    target_concept: >
+      Four responses fit a new model: put the move off, change the prompt first, change the test and
+      re-baseline first, or move now in small steps. Putting it off is sound only while no last day forces the
+      move. With a last day set, a real fault in the replies comes before a new baseline, because a
+      baseline that is measured now would count the fault as normal. An even newer model changes
+      nothing until it has passed the same cases. Staying on the exact model buys time, and that time
+      ends on the day the model stops. Going back also works only until that day. The docs push
+      towards an early move to the recommended replacement, and they say that deprecated models are
+      likely to be less reliable than active ones. Sending a few users first is this Course's own
+      advice, and the docs don't say how long a move takes. Don't name the deciding sentence or the
+      order of the facts before the learner has played the rounds.
+    exam_traps:
+      - "Putting the move off although a last day is set"
+      - "Setting a new baseline while a real fault is still in the replies"
+      - "Starting again with an even newer model that nobody has tested"
+      - "Planning to go back to a model that is already retired"
+    check_goal: >
+      Learner finds the fact that lets a toy shop wait, then changes one fact at a time until each of
+      the other three answers becomes the best one.
+    asset_ids:
+      - ccarp_move_s4_stay_or_move_lab
+    pinned_source_refs:
+      - "platform/model-deprecations#overview"
+      - "platform/model-deprecations#model-status"
+      - "platform/model-ids-and-versions#overview"
+    learner:
+      title: "Stay, repair or move"
+      explain: |
+        Your app names the exact model, so it stays on that model while you prepare. This buys time, and the time ends on the model's last day.
+
+        You have four answers:
+
+        - put the move off,
+        - change the prompt first,
+        - change the test and re-baseline first,
+        - move now in small steps.
+
+        **Small steps** means that a few users get the new model first. You watch their replies, and then you send more users. If the replies go wrong, you change back to the old model ID. That works only while the old model still runs.
+      try_it: "Click the sentence that decides. Then change one fact at a time, and watch the best answer."
+      opener: "Read the five sentences. Which one would you check first if this were your shop?"
+      starters:
+        - "How do I send only a few users to the new model?"
+        - "How much time does a move need?"
+        - "Where do I find the last day of my model?"
+
+checked_facts:
+  - id: exact_id_works_until_last_day
+    wrong_belief: "'Not sooner than 1 June' is the day a model stops, all platforms use the same dates, and a pinned model keeps answering after its last day."
+    fact: "A full model ID stays on one fixed model until that model retires, and then every request to it fails; 'not sooner than' gives only the earliest possible day, and Amazon Bedrock and Google Cloud managed by Google set their own dates."
+    sources:
+      - "platform/model-deprecations#overview"
+      - "platform/model-deprecations#model-status"
+      - "platform/model-ids-and-versions#overview"
+    official_url: "https://platform.claude.com/docs/en/about-claude/model-deprecations#overview"
+    steps:
+      - beat_1_read_model_dates
+      - beat_4_stay_repair_or_move
+  - id: one_run_of_a_case_can_be_luck
+    wrong_belief: "One run of each saved case shows if the new model got worse at it."
+    fact: "Each case has its own success rate, so a case that passes in one run can fail in the next one, and it takes several runs on both models to see if the new model really got worse at it."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#the-structure-of-an-evaluation"
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+    steps:
+      - beat_2_compare_by_group
+  - id: prompt_is_not_the_only_cause
+    wrong_belief: "When saved cases fail on a new model, the prompt is the cause, and old token limits still fit."
+    fact: "Claude Opus 5.6 refuses a fixed thinking budget with a 400 error, the same text counts about 30% more tokens on Claude Haiku 5.5 than on Claude Haiku 4.5, and a grader can reject a right answer, so the request and the test can be the cause as well as the prompt."
+    sources:
+      - "platform/opus-5-6-migration-guide#thinking-budgets-return-an-error"
+      - "platform/haiku-5-5-migration-guide#recount-tokens"
+      - "anthropic-research/demystifying-evals-for-ai-agents#maintain-and-use-the-eval-long-term"
+    official_url: "https://platform.claude.com/docs/en/models/opus-5-6/migration-guide#choosing-an-effort-level"
+    steps:
+      - beat_3_repair_each_failure

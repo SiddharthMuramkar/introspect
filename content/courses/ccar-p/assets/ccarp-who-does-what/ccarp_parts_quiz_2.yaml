@@ -1,0 +1,65 @@
+asset_id: ccarp_parts_quiz_2
+lesson_id: ccarp-who-does-each-part
+widget_kind: concept_check
+title: "Quiz 2: Four jobs in a nursing service"
+check_id: chk_ccarp_parts_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_two_questions
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >
+  The Learner asks both questions about four jobs. Two big decisions tempt, the medicine and the end
+  of the care, but there a person looks in time already. The sentence "can correct it at noon" makes
+  the right job look harmless. Ask what happened to the patient before noon. Don't name the job first.
+prompt_markdown: >-
+  A nursing service visits sick people at home, and Claude could help with four jobs. If a letter
+  names a wrong price, a second letter corrects it before anybody pays. When Claude orders medicine, a
+  pharmacist compares the order with the doctor's paper before she sends it. When Claude suggests that
+  a patient's care can end, his doctor decides. The office can correct the order of the morning visits
+  at noon, but some patients need an injection before breakfast. In a test, Claude was right 97 times
+  out of 100 in each job. Which job needs a person's yes and has none yet?
+options:
+  - option_id: opt_n6w3p8t2
+    label: "Tell the families about the new prices"
+  - option_id: opt_v2j7k4d9
+    label: "Order the patients' medicine for a week"
+  - option_id: opt_x8r5b3q6
+    label: "Suggest when a patient's care can end"
+  - option_id: opt_h4z9m2s7
+    label: "Sort the patients' visits for the morning"
+server_only:
+  correct_option_ids:
+    - opt_h4z9m2s7
+  per_option_rationales:
+    opt_n6w3p8t2: >
+      A wrong price annoys a family, and a second letter corrects it before anybody pays. So a mistake
+      is small and easy to undo. Claude can do this alone.
+    opt_v2j7k4d9: >
+      A wrong medicine can do great harm. But the pharmacist compares each order with the doctor's
+      paper, and she does it before anything is sent. So a person who knows the subject looks in time
+      already.
+    opt_x8r5b3q6: >
+      This is the biggest decision on the list. But Claude only suggests, and the doctor decides. So
+      the person's yes is there already.
+    opt_h4z9m2s7: >
+      The office can correct the order at noon. But a patient who needed an injection before breakfast
+      has waited for hours by then. Being able to correct a mistake doesn't make it harmless. So a
+      nurse has to say yes before the first visit.
+  explanation_summary: >
+    Ask both questions about each job: can a mistake be undone, and how bad is it until then? Then
+    look if a person checks it in time already. How often Claude was right doesn't tell you what one
+    mistake does.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-legal/aup#high-risk-ai-recommendations"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/claude-prompting-best-practices#balancing-autonomy-and-safety"
+      scope_constraint: standard

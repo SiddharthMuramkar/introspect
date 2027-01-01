@@ -47,6 +47,7 @@ import {
   SyllabusSchema,
   TopicTestSchema,
   WidgetAssetSchema,
+  compareExamWords,
   validateEntityIdForExam,
   validateWidgetSurfaceKeyLength,
   type BlindSolveRecordDocument,
@@ -1537,7 +1538,8 @@ export async function loadContentRelease(
       ExamWordsDocumentSchema,
       manifest.exam_words
     );
-    examWords = wordsDoc.entries;
+    // Topic branches each add words under their own comment. Learners see one alphabetical list.
+    examWords = [...wordsDoc.entries].sort(compareExamWords);
 
     for (const entry of examWords) {
       checkClosedEntityId('exam_word', entry.id, `Exam word "${entry.id}" id`);

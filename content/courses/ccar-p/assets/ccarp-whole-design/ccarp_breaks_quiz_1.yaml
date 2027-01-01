@@ -1,0 +1,54 @@
+asset_id: ccarp_breaks_quiz_1
+lesson_id: ccarp-find-what-breaks-first
+widget_kind: concept_check
+title: "Quiz 1: Six folders for the mail"
+check_id: chk_ccarp_breaks_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_follow_to_the_end
+task_statement_ids:
+  - ccarp-end-to-end-architecture-evaluation
+source_refs:
+  - ref_type: section_key
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+    scope_constraint: standard
+tutor_notes: >
+  Ask who notices a wrong folder first. The employee who opens the email does, and moves it. That move is
+  a correction, and nobody saves it. Then ask of each option whether an employee has more to do.
+prompt_markdown: >-
+  A city library's assistant puts each email into one of six folders. If an email is in the wrong
+  folder, the employee who opens it moves it to the right one. Every evening, the library saves the
+  number of emails in each folder. The team wants to know what Claude sorts wrong, so that the next
+  version gets better. The employees have no time for an extra task. What should the design add?
+options:
+  - option_id: opt_m6t2w8r4
+    label: "A button with which employees mark an email as wrongly sorted"
+  - option_id: opt_x9b4k7n3
+    label: "A log line for each email that changes its folder later"
+  - option_id: opt_h3v8d5q2
+    label: "A weekly sample of emails that an employee sorts again"
+  - option_id: opt_z7p5c2j9
+    label: "A list of the emails where Claude says that it isn't sure"
+server_only:
+  correct_option_ids:
+    - opt_x9b4k7n3
+  per_option_rationales:
+    opt_m6t2w8r4: >
+      This helps where a mistake leaves no other trace. Here the employee moves the email anyway. The
+      button is one more task, and it doesn't say which folder was right.
+    opt_x9b4k7n3: >
+      Each move is a correction: the first folder was Claude's choice, and the second one is right. The
+      log keeps both, and nobody has more to do. The common moves become test cases for the next
+      version.
+    opt_h3v8d5q2: >
+      This finds mistakes that nobody notices in daily work. But it's an extra task, and here the
+      employees already put each wrong email right once.
+    opt_z7p5c2j9: >
+      Claude can be sure and still be wrong, and such an email never gets on the list. Other emails on
+      it are in the right folder.
+  explanation_summary: >
+    Look for the place where somebody already notices the mistake. Here an employee moves the email,
+    and the move shows what was right. It has to be saved, or it can't make the next version better.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents#collect-tasks-for-the-initial-eval-dataset"
+      scope_constraint: standard

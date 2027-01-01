@@ -1,0 +1,175 @@
+asset_id: ccarp_where_tradeoffs_walkthrough
+lesson_id: ccarp-pick-where-claude-runs
+widget_kind: scenario_walkthrough
+title: "Walkthrough: A hospital group finishes its plan"
+subtitle: "Two assistants, four decisions, and something to give up in each."
+task_statement_ids:
+  - ccarp-deployment-surface-and-agent-runtime-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-in-amazon-bedrock"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-and-data-retention"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-amazon-bedrock"
+    scope_constraint: standard
+tutor_notes: >
+  Four decisions. 1: the time goes into starting the container, so neither the model nor streaming
+  helps. 2: fast mode isn't on Amazon Bedrock. It runs on the Claude API, both Google Cloud versions and
+  Foundry, for some models only. 3: Managed Agents hosted by Anthropic stores its sessions and isn't
+  eligible for zero data retention or HIPAA. Its setting `always_ask` stops for a person's yes before a
+  tool runs, but that is about actions, not storage. A Messages API loop can meet both, with eligible
+  features only. HIPAA use doesn't need zero data retention, too; this group has both agreements. If
+  asked: self-hosted Managed Agents, on request, can use zero data retention but not HIPAA.
+  Managed Agents also runs on Amazon Bedrock in beta, operated by AWS, and AWS's own rules apply
+  there. 4: a plan names its losses. The seconds are made up for this story. Let the Learner choose
+  before you explain any of this.
+stages:
+  - stage_id: stage_slow_start
+    beat_id: beat_4_what_you_give_up
+    title: "Decision 1: How does the chat start in time?"
+    prompt_markdown: >
+      A hospital group in the US plans a chat for its nurses. By contract, only AWS may process these
+      chats, so Claude runs on Amazon Bedrock. The Agent SDK runs the loop, and the plan starts a new
+      container for each chat. In a test, that took 4 seconds, and Claude's first words came half a
+      second later. But the group has promised the nurses the first words in under 1 second. What do you change?
+    choices:
+      - choice_id: smaller_model
+        label: "Use a smaller model, which starts to answer sooner"
+        consequence_markdown: >
+          The smaller model is quick, but it gets the question after 4 seconds. Until then, there is no
+          agent that could send a request. The nurses wait almost as long as before, and the answers are
+          weaker.
+        tradeoff_note: "First find out which part takes the time. Here, it isn't the model."
+        risk_level: medium
+        next_stage_id: stage_fast_mode
+      - choice_id: warm_containers
+        label: "Keep a few containers running, ready for the next chat"
+        consequence_markdown: >
+          A new chat gets a container that is already running, so the first words come in time. Each chat
+          still gets a container of its own, and no nurse sees another nurse's files.
+        tradeoff_note: "You give up money: the waiting containers cost something at night, too, when nobody writes."
+        risk_level: low
+        next_stage_id: stage_fast_mode
+      - choice_id: stream_words
+        label: "Show the answer word by word, as soon as Claude writes it"
+        consequence_markdown: >
+          This helps with long answers, because the nurse can read along. But Claude writes its first word
+          only after the container has started, and that takes 4 seconds.
+        tradeoff_note: "Showing words early helps only once there are words."
+        risk_level: medium
+        next_stage_id: stage_fast_mode
+
+  - stage_id: stage_fast_mode
+    beat_id: beat_4_what_you_give_up
+    title: "Decision 2: What about fast mode?"
+    prompt_markdown: >
+      Long answers in the chat take a while to write. A manager has read about *fast mode*: the same model
+      writes faster, at a higher price. She says, "Money is no problem. Turn it on for the nurses."
+      What do you tell her?
+    choices:
+      - choice_id: turn_it_on
+        label: "\"We turn it on for the chat and add the higher price to the plan.\""
+        consequence_markdown: >
+          The team plans with the faster chat, and the nurses hear about it. Then a developer finds out
+          that Amazon Bedrock doesn't offer fast mode at any price. The team has to take its promise back.
+        tradeoff_note: "The same model doesn't mean the same features. Check the surface first."
+        risk_level: medium
+        next_stage_id: stage_health_data
+      - choice_id: long_to_claude_api
+        label: "\"We send the long questions to the Claude API and the rest to Bedrock.\""
+        consequence_markdown: >
+          The Claude API has fast mode, and the long answers are quick. But now Anthropic processes some of
+          the chats, and the contract allows only AWS. A nicer speed has broken a rule that nobody may
+          break.
+        tradeoff_note: "A missing feature is never a reason to leave the surface that the rule has picked."
+        risk_level: high
+        next_stage_id: stage_health_data
+      - choice_id: look_elsewhere
+        label: "\"We check first what Bedrock offers. Until then, we promise the nurses nothing.\""
+        consequence_markdown: >
+          Amazon Bedrock doesn't offer fast mode. The manager isn't happy, but she hears it before anybody
+          makes a promise. The team tests shorter answers with ten nurses. They like them better, and the
+          chat is quicker.
+        tradeoff_note: "You give up a feature for the contract. Say so early, and look for speed in your own design."
+        risk_level: low
+        next_stage_id: stage_health_data
+
+  - stage_id: stage_health_data
+    beat_id: beat_4_what_you_give_up
+    title: "Decision 3: Which runtime for the patients' letters?"
+    prompt_markdown: >
+      The second assistant sorts letters from patients. Another contract covers it, and that one allows the
+      Claude API. The letters hold health data, so the group has two agreements with Anthropic: one for
+      HIPAA and one for zero data retention. A colleague says, "Let's use Managed Agents, hosted by Anthropic. Then we run no servers,
+      and it can ask a person before each tool call." What do you decide?
+    choices:
+      - choice_id: own_loop
+        label: "Write the loop yourself with the Messages API, and ask a person in your own code"
+        consequence_markdown: >
+          Both agreements cover the Messages API, as long as they also cover each feature in the request.
+          The letters stay in the
+          group's own database, and its code waits for a person's yes.
+        tradeoff_note: "You give up comfort: your team runs the servers, the loop and the approval."
+        risk_level: low
+        next_stage_id: stage_honest_plan
+      - choice_id: ask_each_time
+        label: "Use Managed Agents, and let it ask a person before each tool call"
+        consequence_markdown: >
+          A person now says yes to each action. But the letters are in the session, and Anthropic stores
+          the session. Neither agreement covers Managed Agents hosted by Anthropic, so the group must not
+          send the letters there.
+        tradeoff_note: "An approval controls what the agent does. It doesn't control where data is stored."
+        risk_level: high
+        next_stage_id: stage_honest_plan
+      - choice_id: delete_sessions
+        label: "Use Managed Agents, and delete each session when its letter is sorted"
+        consequence_markdown: >
+          Until the program deletes a session, the letter is stored at Anthropic. And one failed delete
+          leaves it there. Neither agreement covers Managed Agents hosted by Anthropic, and cleaning up
+          later doesn't change that.
+        tradeoff_note: "Deleting soon is not the same as not storing."
+        risk_level: high
+        next_stage_id: stage_honest_plan
+
+  - stage_id: stage_honest_plan
+    beat_id: beat_4_what_you_give_up
+    title: "Decision 4: What does the plan say?"
+    prompt_markdown: >
+      The plan for the nurses' chat is almost done. Under the heading "Why Amazon Bedrock?", your colleague
+      has written, "It meets the contract and has no drawbacks." The directors will read this page before
+      they say yes. What do you write instead?
+    choices:
+      - choice_id: same_model
+        label: "\"It meets the contract, and Claude is as good there as on any other surface.\""
+        consequence_markdown: >
+          The directors expect everything that they have read about Claude. Two months later, they ask why
+          there is no fast mode, and why the containers cost money at night. The plan never said a word
+          about either.
+        tradeoff_note: "The same model is good news. It says nothing about the features around it."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: one_drawback
+        label: "\"It meets the contract. The only drawback is the price of the waiting containers.\""
+        consequence_markdown: >
+          The directors check the price and say yes. A month later, one of them promises the nurses faster
+          answers. Only then does she learn that Amazon Bedrock has no fast mode.
+        tradeoff_note: "A plan that names one loss sounds complete. Check each decision for what it took away."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: name_losses
+        label: "\"It meets the contract. We lose fast mode and pay for waiting containers.\""
+        consequence_markdown: >
+          A director asks what the containers cost each month. You have the number, and she says yes. When
+          somebody asks for fast mode later, the answer is already in the plan.
+        tradeoff_note: "You give up a page without problems. You get directors who knew what they chose."
+        risk_level: low
+        next_stage_id: null

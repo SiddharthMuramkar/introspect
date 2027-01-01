@@ -1,0 +1,57 @@
+asset_id: ccarp_faster_quiz_2
+lesson_id: ccarp-make-slow-answers-faster
+widget_kind: concept_check
+title: "Quiz 2: The Tool Rental"
+check_id: chk_ccarp_faster_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_did_the_page_arrive
+task_statement_ids:
+  - ccarp-relieving-the-binding-performance-constraint
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >
+  The right price list reached Claude in 11 of 12 cases, and Claude quoted it and broke its rule. So
+  the search works, and the conclusion fails. More effort would come first, but it is at `high`
+  already, so a stronger model is next. The tempting answer is to fetch more passages.
+prompt_markdown: >-
+  A shop rents out tools. Its chat often gives a wrong price. You open 12 wrong answers. In 11 of
+  them, the right price list was among the 8 passages that Claude got, and Claude quotes it. But
+  Claude takes off two discounts, although the list says that only one counts. The chat runs on
+  Claude Sonnet 5.6 at `high` effort, and it's well within its time limit. What should you try first?
+options:
+  - option_id: opt_w2v6j9kd
+    label: "Send Claude 20 passages per question, and run the test again"
+  - option_id: opt_f5n8b3xt
+    label: "Sort the 8 passages once more, and run the test again"
+  - option_id: opt_q7c4r1mz
+    label: "Keep the price lists in the cache, and run the test again"
+  - option_id: opt_s9g6h2yp
+    label: "Move the chat to a stronger model, and run the test again"
+server_only:
+  correct_option_ids:
+    - opt_s9g6h2yp
+  per_option_rationales:
+    opt_w2v6j9kd: "The right price list was there in 11 of 12 cases. Twelve more passages can't correct the conclusion, and they can distract Claude."
+    opt_f5n8b3xt: "Claude had the right price list and used it. Its place among the passages isn't the problem, the conclusion is."
+    opt_q7c4r1mz: "A cache can shorten a wait. The chat is fast enough, and the cached list would be the same one that Claude already had."
+    opt_s9g6h2yp: "Claude had the right price list and drew the wrong conclusion. The effort level is `high` already, so a stronger model is the next thing to test. There is time for it, and the test shows if it is enough."
+  explanation_summary: >
+    First ask if the right passage arrived. Here it did, so the search is fine, and the conclusion is
+    wrong. At `low` effort, you would raise the effort first. Here it's `high` already, so test a
+    stronger model.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/contextual-retrieval"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard

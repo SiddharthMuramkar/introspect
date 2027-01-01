@@ -1,0 +1,51 @@
+asset_id: ccarp_handover_quiz_1_twin
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: concept_check
+title: "Twin 1: The Vineyard's Assistant"
+check_id: chk_ccarp_handover_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_assumption_and_trigger
+twin_of_asset_id: ccarp_handover_quiz_1
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: the users are the same as in the tests, and this time requests
+  really fail. So the error alert, which was the tempting wrong answer in the quiz, is right here.
+prompt_markdown: >-
+  A vineyard's assistant was tested with questions from wine shops, and wine shops are still its
+  only users. The handover names them and says when to test again. One evening, 20 of 100 requests
+  end with an error, for three hours. The replies that arrive are right. The error alert starts at
+  50 of 100. The new team hears about that evening from an angry wine shop. Which change to the
+  handover would warn the team next time?
+options:
+  - option_id: opt_n5t9c4wk
+    label: "The number of wine shops in the tests, and the point at which the team has to test again"
+  - option_id: opt_d2m7v8xr
+    label: "An alert for questions from new kinds of users, and the name of the person who gets it"
+  - option_id: opt_q9h3j6yb
+    label: "A second person who reads the doubtful replies each morning"
+  - option_id: opt_s6k4z2fp
+    label: "A lower limit for the error alert, and the name of the person who gets the alert"
+server_only:
+  correct_option_ids:
+    - opt_s6k4z2fp
+  per_option_rationales:
+    opt_n5t9c4wk: "The users and their questions are the same as in the tests, so this condition holds. This line says nothing about requests that fail."
+    opt_d2m7v8xr: "Wine shops are still the only users, so this alert stays quiet. The requests failed, and the questions were the usual ones."
+    opt_q9h3j6yb: "The replies that arrive are right, so this person finds nothing. And a request that ends with an error has no reply to read."
+    opt_s6k4z2fp: "With a limit of 5 of 100, for example, the alert goes off in the first minutes. And because it names a person, somebody reacts."
+  explanation_summary: "Look at what broke. In this story, the condition of the tests holds, and the requests fail. An error alert can see that, if its limit is low enough. In the quiz, every request worked, so no error alert could help."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-p-v1.1"
+      scope_constraint: standard

@@ -1,7 +1,7 @@
 import {
+  defaultGuideVersionForExam,
   getExamContract,
   hasExamContract,
-  listRegisteredExamContracts,
   listRegisteredGuideDocSlugs,
   type ExamContract,
 } from '@/lib/content/exam-contracts';
@@ -51,13 +51,6 @@ export interface TurnCitationFilterOptions {
   env?: GuideUrlGateEnv;
 }
 
-function defaultGuideVersionForCitationFilter(examCode: string): string | null {
-  if (examCode === 'ccar-f') return '1.2';
-  if (examCode === 'demo-f') return '1.0';
-  const match = listRegisteredExamContracts().find((c) => c.examCode === examCode);
-  return match?.guideVersion ?? null;
-}
-
 /**
  * Evaluates whether a citation or Step source belongs to the active exam's Part 2 allowed
  * documents (#211, #212). Used across `resolveTurnSources`, streaming `source-mark-filter`,
@@ -73,7 +66,7 @@ export function isCitationAllowedForTurn(
       ? filter.contract
       : (() => {
           const version =
-            filter.guideVersion?.trim() || defaultGuideVersionForCitationFilter(normalizedExam);
+            filter.guideVersion?.trim() || defaultGuideVersionForExam(normalizedExam);
           if (version && hasExamContract(normalizedExam, version)) {
             return getExamContract(normalizedExam, version);
           }

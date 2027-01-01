@@ -1,0 +1,58 @@
+asset_id: ccarp_unattended_quiz_3
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: concept_check
+title: "Quiz 3: A faster start at the jigsaw shop"
+check_id: chk_ccarp_unattended_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_guards_that_load
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/headless"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  The hook is fine, but a run with --bare doesn't load it. Ask two things: what does a run with --bare
+  still read, and what does this guard have to know about a change? The runs have to stay fast, so
+  --bare stays. Don't name the deny rule before the learner has answered.
+prompt_markdown: >-
+  A jigsaw shop lets Claude write its product texts at night, with one run for each of its 3,000
+  products. In these runs, Claude has only the tools `Read` and `Edit`. A `PreToolUse` hook in the
+  project's `.claude/settings.json` stops each edit of a file in the folder `prices/`. The runs took
+  until noon. So yesterday, a colleague changed the command to `claude --bare -p`, and this morning
+  they were done at six. But the hook's log is empty, and two prices have changed. The runs have to
+  stay this fast. What should the shop do?
+options:
+  - option_id: opt_s4h8m3k6
+    label: "Take `--bare` out of the command, so that each hook of the project runs again"
+  - option_id: opt_f7x2c9t5
+    label: "Turn the guard into a deny rule, which looks only at the path of a file"
+  - option_id: opt_w3p6v8r2
+    label: "Pass the hook with `--settings`, so that it comes with the command itself"
+  - option_id: opt_k9d5j4n7
+    label: "Pack the hook into a plugin, so that each run has the same version of it"
+server_only:
+  correct_option_ids:
+    - opt_f7x2c9t5
+  per_option_rationales:
+    opt_s4h8m3k6: >
+      The hook would run again. But each of the 3,000 runs would start as slowly as before, and the
+      shop can't wait until noon.
+    opt_f7x2c9t5: >
+      With `--bare`, Claude Code still reads the settings files for their permission rules. And this
+      guard needs only the path: the deny rule `Edit(/prices/**)` refuses each edit in the folder.
+    opt_w3p6v8r2: >
+      `--bare` skips hooks, also one that you pass with `--settings`. The log would stay empty.
+    opt_k9d5j4n7: >
+      `--bare` skips the hooks of a plugin too, even when you load the plugin with a flag.
+  explanation_summary: >
+    `--bare` starts faster because it skips a part of the setup: hooks, skills, subagents, MCP servers
+    and CLAUDE.md. Permission rules stay. If a guard has to check more than a rule can see, leave
+    `--bare` out.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/headless#start-faster-with-bare-mode"
+      scope_constraint: standard

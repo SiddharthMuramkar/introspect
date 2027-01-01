@@ -1,0 +1,225 @@
+asset_id: ccarp_parts_halls_lab
+lesson_id: ccarp-who-does-each-part
+widget_kind: what_if_lab
+title: "One month at the sports center"
+task_statement_ids:
+  - ccarp-delegation-between-claude-and-humans
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/measuring-agent-autonomy"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/trustworthy-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  The lab opens with a person on all four parts. Before the first run, don't say that Ms. Ortiz
+  has too much work to keep her reasons: the run shows it. Her days of work are: sorting 2 with Claude's
+  help or 3 alone, the plan 1 or 3, taking a hall away 1 or 3, reminders 2. She answers the clubs when all
+  her parts are done, so a club waits as many days. Checking the sorting takes longer than deciding on
+  the plan, because she looks at all 60 requests again. With more than 5 days of work, she signs
+  Claude's proposals unread. If she makes the plan and takes halls away without Claude, she decides in a
+  hurry and keeps no reasons. One setting gets three check marks. "Claude
+  prepares" everywhere is the tempting one: it fails on the wait, and with her reminders on top she
+  signs unread. Ask which of her parts would do little harm if it went wrong. Nobody can call back a
+  reminder, but a second message corrects it on the same day. If the Learner asks why Claude sends the
+  reminders: normal code could do that, too, and the next Lesson comes to code. Don't name the winning
+  settings before the Learner has found them.
+lab:
+  form: guess_and_run
+  goal: "No serious harm, an answer within 3 days, and a person who can explain each no."
+  controls:
+    - type: options
+      id: sort
+      label: "Sort the requests"
+      one_row: true
+      start: person
+      options:
+        - { id: claude, label: "Claude alone" }
+        - { id: shared, label: "Claude prepares, she decides" }
+        - { id: person, label: "Ms. Ortiz" }
+    - type: options
+      id: plan
+      label: "Make the weekly plan"
+      one_row: true
+      start: person
+      options:
+        - { id: claude, label: "Claude alone" }
+        - { id: shared, label: "Claude prepares, she decides" }
+        - { id: person, label: "Ms. Ortiz" }
+    - type: options
+      id: take
+      label: "Take a hall away from a club"
+      one_row: true
+      start: person
+      options:
+        - { id: claude, label: "Claude alone" }
+        - { id: shared, label: "Claude prepares, she decides" }
+        - { id: person, label: "Ms. Ortiz" }
+    - type: ticks
+      id: reminder_group
+      joined: true
+      ticks:
+        - { id: claude_reminds, label: "Claude sends the reminders, not Ms. Ortiz", start: false }
+  guess:
+    label: "How many of the three rows will get a check mark?"
+    options:
+      - { id: all_three, label: "All three" }
+      - { id: one_or_two, label: "One or two" }
+      - { id: none_right, label: "None" }
+  rows:
+    - id: no_harm
+      title: "No serious harm in the first month"
+      outcomes:
+        - when: { take: person }
+          right: true
+          text: "Ms. Ortiz called a wheelchair team first, and it kept the only hall without stairs."
+        - when:
+            - { take: shared, plan: claude, sort: [claude, shared] }
+            - { take: shared, plan: claude, sort: person, claude_reminds: true }
+            - { take: shared, plan: shared, sort: claude }
+            - { take: shared, plan: shared, sort: [shared, person], claude_reminds: true }
+            - { take: shared, plan: person, sort: claude, claude_reminds: true }
+          right: true
+          text: "Ms. Ortiz read Claude's proposal, and a wheelchair team kept the only hall without stairs."
+        # More than 5 days of work: she signs unread.
+        - when:
+            - { take: shared, plan: claude, sort: person, claude_reminds: false }
+            - { take: shared, plan: shared, sort: [shared, person], claude_reminds: false }
+            - { take: shared, plan: person, sort: claude, claude_reminds: false }
+            - { take: shared, plan: person, sort: [shared, person] }
+          right: false
+          text: "She signed the proposal unread, and a wheelchair team lost the only hall without stairs."
+        - when: { take: claude }
+          right: false
+          text: "Claude decided, and a wheelchair team lost the only hall without stairs."
+    - id: fast_answer
+      title: "An answer within 3 days"
+      # Her days of work: sort 0, 2 or 3; plan 0, 1 or 3; take 0, 1 or 3; reminders 0 or 2.
+      outcomes:
+        - { when: { plan: claude, take: claude, sort: claude, claude_reminds: true }, right: true, text: "The same day. Nothing waits for her." }
+        - { when: { plan: claude, take: claude, sort: claude, claude_reminds: false }, right: true, text: "2 days. She sends the reminders first, and the answers wait." }
+        - { when: { plan: claude, take: claude, sort: shared, claude_reminds: true }, right: true, text: "2 days. She looks at all 60 requests again." }
+        - { when: { plan: claude, take: claude, sort: shared, claude_reminds: false }, right: false, text: "4 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: claude, sort: person, claude_reminds: true }, right: true, text: "3 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: claude, sort: person, claude_reminds: false }, right: false, text: "5 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: shared, sort: claude, claude_reminds: true }, right: true, text: "1 day. Her part of the work takes that long." }
+        - { when: { plan: claude, take: shared, sort: claude, claude_reminds: false }, right: true, text: "3 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: shared, sort: shared, claude_reminds: true }, right: true, text: "3 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: shared, sort: shared, claude_reminds: false }, right: false, text: "5 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: shared, sort: person, claude_reminds: true }, right: false, text: "4 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: shared, sort: person, claude_reminds: false }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: claude, take: person, sort: claude, claude_reminds: true }, right: true, text: "3 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: person, sort: claude, claude_reminds: false }, right: false, text: "5 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: person, sort: shared, claude_reminds: true }, right: false, text: "5 days. Her part of the work takes that long." }
+        - { when: { plan: claude, take: person, sort: shared, claude_reminds: false }, right: false, text: "7 days. That's more than one week of work for her." }
+        - { when: { plan: claude, take: person, sort: person, claude_reminds: true }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: claude, take: person, sort: person, claude_reminds: false }, right: false, text: "8 days. That's more than one week of work for her." }
+        - { when: { plan: shared, take: claude, sort: claude, claude_reminds: true }, right: true, text: "1 day. Her part of the work takes that long." }
+        - { when: { plan: shared, take: claude, sort: claude, claude_reminds: false }, right: true, text: "3 days. Her part of the work takes that long." }
+        - { when: { plan: shared, take: claude, sort: shared, claude_reminds: true }, right: true, text: "3 days. Her part of the work takes that long." }
+        - { when: { plan: shared, take: claude, sort: shared, claude_reminds: false }, right: false, text: "5 days. Her part of the work takes that long." }
+        - { when: { plan: shared, take: claude, sort: person, claude_reminds: true }, right: false, text: "4 days. Her part of the work takes that long." }
+        - { when: { plan: shared, take: claude, sort: person, claude_reminds: false }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: shared, take: shared, sort: claude, claude_reminds: true }, right: true, text: "2 days. Her part of the work takes that long." }
+        - { when: { plan: shared, take: shared, sort: claude, claude_reminds: false }, right: false, text: "4 days. Her part of the work takes that long." }
+        - { when: { plan: shared, take: shared, sort: shared, claude_reminds: true }, right: false, text: "4 days. Her part of the work takes that long." }
+        - { when: { plan: shared, take: shared, sort: shared, claude_reminds: false }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: shared, take: shared, sort: person, claude_reminds: true }, right: false, text: "5 days. Her part of the work takes that long." }
+        - { when: { plan: shared, take: shared, sort: person, claude_reminds: false }, right: false, text: "7 days. That's more than one week of work for her." }
+        - { when: { plan: shared, take: person, sort: claude, claude_reminds: true }, right: false, text: "4 days. Her part of the work takes that long." }
+        - { when: { plan: shared, take: person, sort: claude, claude_reminds: false }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: shared, take: person, sort: shared, claude_reminds: true }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: shared, take: person, sort: shared, claude_reminds: false }, right: false, text: "8 days. That's more than one week of work for her." }
+        - { when: { plan: shared, take: person, sort: person, claude_reminds: true }, right: false, text: "7 days. That's more than one week of work for her." }
+        - { when: { plan: shared, take: person, sort: person, claude_reminds: false }, right: false, text: "9 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: claude, sort: claude, claude_reminds: true }, right: true, text: "3 days. Her part of the work takes that long." }
+        - { when: { plan: person, take: claude, sort: claude, claude_reminds: false }, right: false, text: "5 days. Her part of the work takes that long." }
+        - { when: { plan: person, take: claude, sort: shared, claude_reminds: true }, right: false, text: "5 days. Her part of the work takes that long." }
+        - { when: { plan: person, take: claude, sort: shared, claude_reminds: false }, right: false, text: "7 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: claude, sort: person, claude_reminds: true }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: claude, sort: person, claude_reminds: false }, right: false, text: "8 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: shared, sort: claude, claude_reminds: true }, right: false, text: "4 days. Her part of the work takes that long." }
+        - { when: { plan: person, take: shared, sort: claude, claude_reminds: false }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: shared, sort: shared, claude_reminds: true }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: shared, sort: shared, claude_reminds: false }, right: false, text: "8 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: shared, sort: person, claude_reminds: true }, right: false, text: "7 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: shared, sort: person, claude_reminds: false }, right: false, text: "9 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: person, sort: claude, claude_reminds: true }, right: false, text: "6 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: person, sort: claude, claude_reminds: false }, right: false, text: "8 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: person, sort: shared, claude_reminds: true }, right: false, text: "8 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: person, sort: shared, claude_reminds: false }, right: false, text: "10 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: person, sort: person, claude_reminds: true }, right: false, text: "9 days. That's more than one week of work for her." }
+        - { when: { plan: person, take: person, sort: person, claude_reminds: false }, right: false, text: "11 days. That's more than one week of work for her." }
+    - id: explained
+      title: "A person can explain each no"
+      outcomes:
+        - when: { plan: claude, take: claude }
+          right: false
+          text: "Claude decided each time, and no person looked at it."
+        - when: { plan: claude, take: [shared, person] }
+          right: false
+          text: "Claude made the plan, and no person looked at it."
+        - when: { plan: [shared, person], take: claude }
+          right: false
+          text: "Claude took a hall away, and no person looked at it."
+        - when:
+            - { take: shared, plan: shared, sort: claude }
+            - { take: shared, plan: shared, sort: [shared, person], claude_reminds: true }
+            - { take: shared, plan: person, sort: claude, claude_reminds: true }
+            - { take: person, plan: shared, sort: claude, claude_reminds: true }
+          right: true
+          text: "Ms. Ortiz read each case before she decided."
+        # More than 5 days of work: she signs unread.
+        - when:
+            - { take: shared, plan: shared, sort: [shared, person], claude_reminds: false }
+            - { take: shared, plan: person, sort: claude, claude_reminds: false }
+            - { take: shared, plan: person, sort: [shared, person] }
+            - { take: person, plan: shared, sort: claude, claude_reminds: false }
+            - { take: person, plan: shared, sort: [shared, person] }
+          right: false
+          text: "Ms. Ortiz had no time, so she signed Claude's proposals unread."
+        # Claude prepared neither no, so there is nothing to sign: always 6 days or more.
+        - when: { take: person, plan: person }
+          right: false
+          text: "Ms. Ortiz was in a hurry, so she wrote down no reasons."
+  results:
+    - when: { no_harm: true, fast_answer: true, explained: true }
+      line: "Check marks: 3 of 3."
+      why: "Ms. Ortiz decides where a club hears no, and she has time to read each case. Claude does the sorting and the reminders alone, because a mistake there is small and easy to correct."
+    # She reads each case, but the clubs wait.
+    - when: { no_harm: true, fast_answer: false, explained: true, plan: shared, take: shared }
+      line: "Check marks: 2 of 3."
+      why: "Ms. Ortiz can explain each no. But she also spends days on work where a mistake is small and easy to correct, and the clubs wait for her."
+    - when: { no_harm: true, fast_answer: false, explained: true, plan: person, take: shared }
+      line: "Check marks: 2 of 3."
+      why: "Ms. Ortiz can explain each no. But she makes the whole plan without help, and the clubs wait for her."
+    - when: { no_harm: true, fast_answer: false, explained: true, plan: shared, take: person }
+      line: "Check marks: 2 of 3."
+      why: "Ms. Ortiz can explain each no. But before she takes a hall away, she collects all the facts without help, and the clubs wait for her."
+    # Claude makes the plan alone.
+    - when: { no_harm: true, fast_answer: true, explained: false }
+      line: "Check marks: 2 of 3."
+      why: "The clubs get their answers fast. But the plan says no to some of them each week, and nobody at the center can tell them why."
+    - when: { no_harm: true, fast_answer: false, explained: false, plan: claude }
+      line: "Check marks: 1 of 3."
+      why: "Ms. Ortiz is busy with other parts. So no person looks at the plan, and it says no to some clubs each week."
+    # A person at each no, but more than 5 days of work.
+    - when: { no_harm: true, fast_answer: false, explained: false, plan: shared }
+      line: "Check marks: 1 of 3."
+      why: "Claude prepares the plan, and Ms. Ortiz should decide on it. But she has more work than one week has days, so she signs the plan without reading it."
+    - when: { no_harm: true, fast_answer: false, explained: false, plan: person }
+      line: "Check marks: 1 of 3."
+      why: "Ms. Ortiz decides on each no herself. But she has more work than one week has days, so she decides in a hurry. When a club asks later, she can't say why."
+    - when: { no_harm: false, take: shared }
+      line: "Check marks: 0 of 3."
+      why: "Claude proposed to take the hall from a team that used it twice a month. It didn't know that the other halls have stairs. Ms. Ortiz does, but she had no time to read the proposal."
+    # Claude takes halls away alone.
+    - when: { no_harm: false, take: claude, fast_answer: true }
+      line: "Check marks: 1 of 3."
+      why: "The clubs get their answers fast. But Claude saw only that a team used its hall twice a month. It didn't know that this team can't use stairs."
+    - when: { no_harm: false, take: claude, fast_answer: false }
+      line: "Check marks: 0 of 3."
+      why: "Ms. Ortiz spends her week on other parts. So nobody noticed that Claude took the hall from a team that can't use stairs."

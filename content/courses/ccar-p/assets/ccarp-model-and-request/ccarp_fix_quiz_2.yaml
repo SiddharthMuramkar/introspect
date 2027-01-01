@@ -1,0 +1,62 @@
+asset_id: ccarp_fix_quiz_2
+lesson_id: ccarp-fix-what-fails
+widget_kind: concept_check
+title: "Quiz 2: The Wrong Promise"
+check_id: chk_ccarp_fix_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_settle_enough
+task_statement_ids:
+  - ccarp-system-prompt-diagnosis-and-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompting-claude-opus-4-8"
+    scope_constraint: standard
+tutor_notes: >-
+  One reply is bad, and three kinds of replies are good. The right text puts the border where the
+  company's own work ends, and it leaves the good replies alone. One option is too tight, and two
+  put the border in the wrong place. If the Learner picks the border between countries, ask where
+  the trucks go.
+prompt_markdown: >-
+  A moving company's assistant promised a customer a move across the sea. The company moves people
+  by truck, also to other countries. Its partner Atlas does the moves that need a ship. The prompt
+  says, "Help our customers with their move." The replies about packing, insurance and dates are
+  good, and they should stay that way. Which text should the company add to the prompt?
+options:
+  - option_id: opt_0odzyng3
+    label: "Answer questions about prices and dates. Send all the others to our office."
+  - option_id: opt_aadt6kht
+    label: "Help with moves on short routes. For long routes, send people to Atlas."
+  - option_id: opt_0t2x1blr
+    label: "Help with moves in this country. For moves abroad, send people to Atlas."
+  - option_id: opt_f9lc6il4
+    label: "Help with moves by truck. For moves by ship, send people to Atlas."
+server_only:
+  correct_option_ids:
+    - opt_f9lc6il4
+  per_option_rationales:
+    opt_0odzyng3: >-
+      This stops the wrong promise. But it also stops the good replies about packing and
+      insurance. The rule is too tight for this company.
+    opt_aadt6kht: >-
+      A truck can also take a long route, and a short route can cross the sea. So Claude would
+      send away customers of the company, and it could still promise a move by ship.
+    opt_0t2x1blr: >-
+      This stops the wrong promise, too. But the company's trucks also go to other countries, and
+      Claude would send those customers away.
+    opt_f9lc6il4: >-
+      This says where the job ends and what happens after that. Questions about packing, insurance
+      and dates get the same good replies as before.
+  explanation_summary: >-
+    Settle what was open: which moves the company does, and where it sends the other customers.
+    Put the border where the company's own work ends. A tighter text repairs the same mistake, but
+    it breaks replies that the company wants to keep.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompting-claude-opus-4-8"
+      scope_constraint: standard

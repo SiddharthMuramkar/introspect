@@ -1,0 +1,116 @@
+asset_id: ccarp_move_s2_by_group
+lesson_id: ccarp-move-to-a-new-model
+widget_kind: scenario_walkthrough
+title: "Walkthrough: 400 Travel Claims on Two Models"
+subtitle: "Decide three times what the results say about the new model."
+task_statement_ids:
+  - ccarp-model-version-migration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >
+  All numbers are invented. Old model: 225 of 250, 117 of 138 and 10 of 12, so 352 of 400 (88%). New
+  model: 236, 121 and 3, so 360 of 400 (90%). Decision 1: one average can't say if each kind of claim
+  is fine. Decision 2: 12 cases give no exact number, but a fall from 10 to 3 is very unlikely to be
+  luck. With 10 and 9, "too few to tell" would be right. Decision 3: both models pass the same case 6
+  of 10 times, so the change of model isn't the cause. Let the learner decide before you explain.
+stages:
+  - stage_id: stage_one_average
+    beat_id: beat_2_compare_by_group
+    title: "Decision 1: Two points more"
+    prompt_markdown: >
+      A travel insurer's app reads each new claim and picks the team for it. The insurer ran 400 saved
+      claims on both models. The old model picked the right team 352 times (88%), and the new one 360
+      times (90%). The old model stops in eight months. Is the new model ready?
+    choices:
+      - choice_id: ready_now
+        label: "Yes, it picks the right team more often"
+        consequence_markdown: >
+          The insurer moves. Two weeks later, 1 of 10 claims has gone to the wrong team, and nobody
+          knows which kind. **The average was true, but it counts a lost umbrella as much as a broken
+          leg.**
+        tradeoff_note: "Most customers get the right team sooner. Nobody checked who doesn't."
+        risk_level: high
+        next_stage_id: stage_small_group
+      - choice_id: too_small_gain
+        label: "No, a gain of two points isn't worth a move"
+        consequence_markdown: >
+          The old model stops in eight months, so the insurer has to move anyway. **The size of the
+          gain isn't the question. The question is what hides behind it.**
+        tradeoff_note: "Waiting is safe for now, but it uses up time and answers nothing."
+        risk_level: medium
+        next_stage_id: stage_small_group
+      - choice_id: cannot_tell
+        label: "Nobody can tell from this one number"
+        consequence_markdown: >
+          The insurer sorts the 400 claims by kind: luggage, canceled trips and injuries. Then it
+          counts the right answers in each group. **Now it can see if the average hides something.**
+        tradeoff_note: "Sorting takes an afternoon. It needs no new run."
+        risk_level: low
+        next_stage_id: stage_small_group
+
+  - stage_id: stage_small_group
+    beat_id: beat_2_compare_by_group
+    title: "Decision 2: The smallest group"
+    prompt_markdown: >
+      These are the right answers of the old and the new model. Luggage: 225 and 236 of 250. Canceled
+      trips: 117 and 121 of 138. Injuries: 10 and 3 of 12. What does the injury group say?
+    choices:
+      - choice_id: too_few
+        label: "Nothing yet, because 12 claims are too few"
+        consequence_markdown: >
+          12 claims are too few for an exact number. But a fall from 10 to 3 is very unlikely to be
+          luck. **With 10 and 9, this answer would be right.**
+        tradeoff_note: "More injury claims and more runs make the test better. The warning is already clear."
+        risk_level: medium
+        next_stage_id: stage_shaky_case
+      - choice_id: not_ready
+        label: "The new model isn't ready for live claims"
+        consequence_markdown: >
+          9 of 12 injured people would reach the wrong team, and a mistake costs the most here. **The
+          old model stays live while the insurer repairs this group.** There are eight months for it.
+        tradeoff_note: "Luggage and trip claims wait longer for the better model."
+        risk_level: low
+        next_stage_id: stage_shaky_case
+      - choice_id: big_groups_win
+        label: "Little, because 388 of 400 claims are in the better groups"
+        consequence_markdown: >
+          The 388 claims did get a little better. **But a wrong team for a lost bag costs a phone
+          call, and a wrong team for a broken leg costs much more.**
+        tradeoff_note: "Counting cases is easy. Counting what a mistake costs is the real work."
+        risk_level: high
+        next_stage_id: stage_shaky_case
+
+  - stage_id: stage_shaky_case
+    beat_id: beat_2_compare_by_group
+    title: "Decision 3: The last injury claim"
+    prompt_markdown: >
+      The insurer changes the prompt and runs all 400 claims on the new model. Now 11 of 12 injury
+      claims are right, and the other groups stay better than on the old model. One claim is wrong: a
+      tooth that broke on a ski trip. The insurer runs it 10 times on each model. Both get it right 6
+      times. What does this claim say?
+    choices:
+      - choice_id: blame_new
+        label: "The new model isn't ready, because it fails 4 of 10 times"
+        consequence_markdown: >
+          The old model fails this claim just as often, and it's live today. **Waiting repairs nothing,
+          and all other claims stay on the weaker model.**
+        tradeoff_note: "It feels careful, but the customers with this claim win nothing."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: always_shaky
+        label: "It was shaky before, so it doesn't stop the move"
+        consequence_markdown: >
+          Both models get it right only sometimes, so the change of model isn't the cause. **The claim
+          gets its own repair, for example a clear rule for teeth.** It stays in the test.
+        tradeoff_note: "You move with a known weak spot, and it's the same one as today."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: remove_case
+        label: "Nothing, and it should leave the test"
+        consequence_markdown: >
+          The score goes up, and 4 of 10 such claims go to the wrong team. **Now no number shows it.**
+        tradeoff_note: "A case that fails now and then is a finding, not noise to delete."
+        risk_level: high
+        next_stage_id: null

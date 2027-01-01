@@ -1,0 +1,74 @@
+asset_id: ccarp_team_record
+lesson_id: ccarp-check-a-team-of-agents
+widget_kind: concept_check
+title: "Quick check: A town without museums?"
+check_id: chk_ccarp_team_record
+check_kind: single_choice
+covers_beat_id: beat_3_what_the_record_tells
+task_statement_ids:
+  - ccarp-orchestrator-and-subagent-decomposition
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/subagents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+tutor_notes: >
+  Before the Learner answers, go through the questions one by one and ask which log line answers it.
+  Don't say that "no results" can mean two things. Afterwards, if asked about products: the Agent SDK
+  saves each subagent's transcript in a separate file. Telemetry (records about a run that go to a
+  monitoring system) is off until you enable it and choose where it goes. With
+  traces on, which are in beta, a subagent's model requests and tool calls appear under the tool call
+  that started it. Prompts and tool content stay out of these records until you opt in.
+prompt_markdown: >-
+  A customer writes to a travel firm: "Your plan says that Lyon has no museums. That can't be right!"
+  This is the orchestrator's log of that run. Which question can it **not** answer?
+code_language: text
+code_snippet: |
+  10:00:01  start worker 1   job: find trains to Lyon
+  10:00:01  start worker 2   job: find hotels in Lyon
+  10:00:01  start worker 3   job: find museums in Lyon
+  10:01:10  worker 1 done    4 results
+  10:01:25  worker 2 done    6 results
+  10:01:32  worker 3 done    no results
+  10:01:40  write the plan
+options:
+  - option_id: opt_w4k8n2r6
+    label: "Did worker 3 have to wait until another worker was done?"
+  - option_id: opt_h7c3x9t5
+    label: "Did worker 3 get the wrong town?"
+  - option_id: opt_p2m6v8d4
+    label: "Did one of the searches inside worker 3 fail?"
+  - option_id: opt_z5q9b3j7
+    label: "Did the orchestrator send a second worker to the museums?"
+server_only:
+  correct_option_ids:
+    - opt_p2m6v8d4
+  per_option_rationales:
+    opt_w4k8n2r6: >
+      The log answers this: no. All three workers started in the same second, so nobody waited.
+    opt_h7c3x9t5: >
+      The log answers this: no. The start line of worker 3 says "find museums in Lyon".
+    opt_p2m6v8d4: >
+      "No results" can mean that the search found nothing. It can also mean that the website was down.
+      From outside, both look the same, and the calls inside worker 3 aren't in this log.
+    opt_z5q9b3j7: >
+      The log answers this: no. There is only one start line for the museums. A second try would have
+      been a good idea, though.
+  explanation_summary: >
+    The orchestrator sees each worker from outside: the job, the start, the end and the report. So
+    record what happens inside, too: each worker's brief, its tool calls with their results, and how it
+    ended. Put the same run ID on each line, also on the lines of the workers. Then you can follow one
+    complaint from the plan to the call that failed. The Claude Agent SDK saves the conversation of each
+    subagent in a separate file. But it sends nothing to a monitoring system until you switch that on.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/observability"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "agent-sdk/subagents"
+      scope_constraint: standard

@@ -1,0 +1,59 @@
+asset_id: ccarp_search_degrade
+lesson_id: ccarp-pick-a-way-to-search
+widget_kind: concept_check
+title: "Ten minutes at the tram museum"
+check_id: chk_ccarp_search_degrade
+check_kind: single_choice
+covers_beat_id: beat_4_degrade_safely
+task_statement_ids:
+  - ccarp-retrieval-architecture-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+tutor_notes: >
+  The search still returns its own ranked list, so the app has something good to send. Ask what the
+  reranker did, and how the team learns that it's down. Don't say "send the chunks in their own
+  order" or "write it to the log" before the learner answers. The cookbook's reranking function
+  returns the first results without reranking when it fails, and prints the error.
+prompt_markdown: >-
+  A tram museum's app answers visitors from the museum's archive. The search fetches chunks, a
+  reranker sorts them, and the app sends the best 20 to Claude. At 2 p.m., the reranker goes down
+  for ten minutes. The search still works. What should the app do in these ten minutes?
+options:
+  - option_id: opt_r5t9b3x7
+    label: "Send the search's first 20 chunks to Claude, and log that the reranker is down"
+  - option_id: opt_m8d2k6w4
+    label: "Send the search's first 20 chunks to Claude, and log the answers as on any other day"
+  - option_id: opt_v4q7h2n9
+    label: "Send the question to Claude without any chunks, and log that the reranker is down"
+  - option_id: opt_c6j3z8p5
+    label: "Tell visitors to come back later, and log that the reranker is down"
+server_only:
+  correct_option_ids:
+    - opt_r5t9b3x7
+  per_option_rationales:
+    opt_r5t9b3x7: >-
+      The search has its own order, so most answers stay good, and all of them still come from the
+      archive. The log tells the team what is broken, and since when.
+    opt_m8d2k6w4: >-
+      The visitors get the same help. But the log looks like the log of a good day, so nobody learns
+      that the reranker is down. It could stay down for weeks, while more answers miss the right chunk.
+    opt_v4q7h2n9: >-
+      Without chunks, Claude can use only what it knows about trams in general. It doesn't know this
+      museum's archive, and the visitor can't see the difference.
+    opt_c6j3z8p5: >-
+      The reranker only sorts. The search still finds good chunks, so the visitors wait for nothing.
+  explanation_summary: >-
+    When one part is down, go on with what the other parts deliver, and mark it in the log. The app
+    then runs in *degraded mode*: it works, but not as well as usual. The answers must still come
+    from your own documents. If the other parts can't do the job for a question, the app says that it
+    can't look this up right now. Sending the whole archive isn't a way out either, because it's too
+    big to send with each question.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+      scope_constraint: standard

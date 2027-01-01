@@ -103,7 +103,7 @@ export const PRODUCTION_EXAM_REGISTRY: readonly ExamRegistryEntry[] = [
     widgetPrefix: 'ccarp_',
     shortName: 'Architect – Professional',
     fullName: 'Claude Certified Architect – Professional',
-    acceptedAliases: ['CCAR-P'],
+    acceptedAliases: ['CCAR-P', 'ccar-p-v1.1'],
     testOnly: false,
   },
   {
@@ -114,7 +114,7 @@ export const PRODUCTION_EXAM_REGISTRY: readonly ExamRegistryEntry[] = [
     widgetPrefix: 'ccdvp_',
     shortName: 'Developer – Professional',
     fullName: 'Claude Certified Developer – Professional',
-    acceptedAliases: ['CCDV-P'],
+    acceptedAliases: ['CCDV-P', 'ccdv-p-v1.0'],
     testOnly: false,
   },
 ] as const;
@@ -205,8 +205,8 @@ export function listRegisteredExams(): readonly ExamRegistryEntry[] {
  *
  * - `CCA-F`, `CCAR-F`, `ccar-f-v1.2`, `ccar-f` -> `'ccar-f'`
  * - `CCDV-F`, `ccdv-f-v1.1`, `ccdv-f` -> `'ccdv-f'`
- * - `CCAR-P` / `ccar-p` -> `'ccar-p'`
- * - `CCDV-P` / `ccdv-p` -> `'ccdv-p'`
+ * - `CCAR-P`, `ccar-p-v1.1`, `ccar-p` -> `'ccar-p'`
+ * - `CCDV-P`, `ccdv-p-v1.0`, `ccdv-p` -> `'ccdv-p'`
  * - `DEMO-F` / `demo-f` -> `'demo-f'` (ONLY when `isTestExamEnvironment()` is true; throws otherwise)
  *
  * Always throws `UnknownExamCodeError` on unrecognized inputs and never falls back to `ccar-f`.

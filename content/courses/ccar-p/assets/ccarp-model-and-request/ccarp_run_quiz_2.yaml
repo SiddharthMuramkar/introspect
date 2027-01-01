@@ -1,0 +1,53 @@
+asset_id: ccarp_run_quiz_2
+lesson_id: ccarp-keep-a-long-run-sharp
+widget_kind: concept_check
+title: "Quiz 2: A chat that got more expensive"
+check_id: chk_ccarp_run_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_cost_of_clearing
+task_statement_ids:
+  - ccarp-reasoning-effort-and-context-lifecycle
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask how often the app clears now, and what each clearing does to the cache. Then let the learner
+  work out for each plan how long the chat gets before the next clearing: three results always
+  stay. With five more, that's 8 x 20,000 + 30,000 = 190,000 tokens. With ten more, it's 13 x
+  20,000 + 30,000 = 290,000. If the learner wants a summary, ask what must stay word for word in
+  this chat.
+prompt_markdown: >-
+  An agent checks the log files of a wind park, one file a minute. Each file adds 20,000 tokens,
+  and the three newest results must stay. The rest of the chat has 30,000 tokens, with safety
+  rules that must stay word for word. Now the app clears one old result after each file, and each
+  request writes 60,000 tokens to the cache. The team wants to write less. But the chat must stay
+  under 200,000 tokens. Which plan fits?
+options:
+  - option_id: opt_w7x6j2h6
+    label: "Have the chat summarized after every ten files"
+  - option_id: opt_j2g3b7m7
+    label: "Clear ten old results after every ten files"
+  - option_id: opt_v8w5k2z8
+    label: "Clear five old results after every five files"
+  - option_id: opt_t4m7q7d4
+    label: "Clear one old result after each file"
+server_only:
+  correct_option_ids:
+    - opt_v8w5k2z8
+  per_option_rationales:
+    opt_w7x6j2h6: "Ten files add 200,000 tokens, so the chat is too long before the summary comes. The safety rules would also be rewritten in the summary."
+    opt_j2g3b7m7: "This plan clears rarely, and that's good for the cache. But ten files add 200,000 tokens, so the chat is too long before the next clearing."
+    opt_v8w5k2z8: "Before a clearing, the chat has eight results and 30,000 other tokens, so 190,000. In between, it only grows at the end, and the requests read the rest from the cache. The big write comes once in five files."
+    opt_t4m7q7d4: "That's what the app does now. Each clearing breaks the cached text after that point, so the three newest results are written to the cache again and again."
+  explanation_summary: "Each clearing breaks the cached text after that point, for one result or for five. So clear rarely and many at once, but before the chat gets too long. A summary isn't the way here, because the safety rules must stay word for word."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/context-editing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard

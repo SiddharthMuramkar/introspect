@@ -1,0 +1,62 @@
+asset_id: ccarp_compare_versions_quiz_1_twin
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "Twin 1: The Rail Company"
+check_id: chk_ccarp_compare_versions_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_second_change
+twin_of_asset_id: ccarp_compare_versions_quiz_1
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: here both versions answered the same 150 questions, and one judge marked all
+  replies on one day. So the prompt is the only difference, and the lead of 9 points is much bigger
+  than the movement of 2.
+prompt_markdown: >-
+  A rail company has an app that explains its tickets and refunds. In May, the live version answered
+  150 questions from travelers three times. In June, the team wrote a new prompt. The version with
+  this prompt answered the same 150 questions three times. The model was the same. Then one judge
+  marked all replies on one day. The live version got 74%, 75% and 73%, the new one 83%, 84% and
+  82%. What is the most likely reason for this lead?
+options:
+  - option_id: opt_z6t7s4tk
+    label: "The new prompt gives better answers"
+  - option_id: opt_p5n7j5jv
+    label: "The new version got easier questions"
+  - option_id: opt_q3v2n9dn
+    label: "The new version had a few lucky runs"
+  - option_id: opt_q9n8d2jn
+    label: "The judge became kinder over time"
+server_only:
+  correct_option_ids:
+    - opt_z6t7s4tk
+  per_option_rationales:
+    opt_z6t7s4tk: >-
+      Only the prompt changed: the questions, the model and the judge were the same. And the lead of
+      9 points is much bigger than the 2 points that each version moves by itself.
+    opt_p5n7j5jv: >-
+      That can happen when each version gets its own questions. Here, both versions answered the
+      same 150. The month doesn't matter.
+    opt_q3v2n9dn: >-
+      Luck makes the three runs of one version differ, here by only 2 points. But each run of the
+      new version is at least 7 points above each run of the live one. That's hardly luck.
+    opt_q9n8d2jn: >-
+      That can happen when the judge gets a new model or a new rubric between two tests. Here, one
+      judge marked the replies of both versions on the same day.
+  explanation_summary: >-
+    One change, the same questions, one judge, and a lead that is clearly bigger than the movement
+    from run to run: this comparison answers its question. The new prompt is better.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/eval-builder"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard

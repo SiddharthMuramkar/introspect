@@ -1,0 +1,57 @@
+asset_id: ccarp_team_rollout_quiz_3_twin
+lesson_id: ccarp-package-and-lock-claude-code
+widget_kind: concept_check
+title: "Twin 3: The honey shop's report"
+check_id: chk_ccarp_team_rollout_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_pin_plugin_updates
+twin_of_asset_id: ccarp_team_rollout_quiz_3
+task_statement_ids:
+  - ccarp-packaging-and-distributing-claude-code-workflows
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Flips the deciding fact of Quiz 3: here Claude itself calls a tool of the plugin's MCP server,
+  and permission rules do cover such a call. So a deny rule is right, and turning the plugin off
+  takes away more than it has to. The server's process itself is outside the rules, but the security
+  team has read its code. Ask who starts the sending here.
+prompt_markdown: >-
+  A honey shop uses a plugin from an outside firm. It has no hooks. Its MCP server runs on the
+  developer's computer, with the tools `read_report` and `send_report`. The teams need the first one
+  each day. With the second, Claude can send the firm any text. The security team has read the
+  server's code: it sends nothing by itself. Some developers have an allow rule for both tools. From
+  today, Claude must not send the firm anything this way. Which step fits?
+options:
+  - option_id: opt_y6j3t8n5
+    label: "Deny one tool for all teams, and let the plugin's server run on as before"
+  - option_id: opt_c9f4w2k7
+    label: "Turn the plugin off for all teams, and let the security team check it first"
+  - option_id: opt_r2h8d5x3
+    label: "Turn the sandbox on for all teams, and let them reach only a few websites"
+  - option_id: opt_m7b6q3v9
+    label: "Drop the allow rules of all teams, and let only the managed rules count"
+server_only:
+  correct_option_ids:
+    - opt_y6j3t8n5
+  per_option_rationales:
+    opt_y6j3t8n5: "A call to a tool of the plugin's MCP server is a call from Claude, so permission rules cover it. A deny rule with the full name of `send_report` wins over each allow rule, and `read_report` still works."
+    opt_c9f4w2k7: "That stops the sending. But the teams would lose `read_report` too, and they need it each day. And the security team has already read the server's code."
+    opt_r2h8d5x3: "A plugin's local MCP server runs outside the sandbox, so the list of websites doesn't hold it."
+    opt_m7b6q3v9: "Then `send_report` needs a yes again. But a developer can still give it, and Claude sends the text. With a deny rule, nobody can say yes."
+  explanation_summary: >
+    The deciding fact is who acts. When Claude calls a plugin's tool, your permission rules
+    decide. What the server does by itself is outside the rules. So a deny rule for a tool
+    helps, but it doesn't replace reading the server's code.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/plugins-security"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/permissions"
+      scope_constraint: standard

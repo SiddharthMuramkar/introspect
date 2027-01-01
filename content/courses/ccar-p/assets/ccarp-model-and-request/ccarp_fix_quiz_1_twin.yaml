@@ -1,0 +1,66 @@
+asset_id: ccarp_fix_quiz_1_twin
+lesson_id: ccarp-fix-what-fails
+widget_kind: concept_check
+title: "Twin 1: New Teachers at the Yoga Studio"
+check_id: chk_ccarp_fix_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_open_or_contradicting
+twin_of_asset_id: ccarp_fix_quiz_1
+task_statement_ids:
+  - ccarp-system-prompt-diagnosis-and-revision
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact has changed. In the quiz, the studio needs both rules. Here, the reason for
+  the second rule is gone, so the answer that was wrong in the quiz is right now.
+prompt_markdown: >-
+  A yoga studio's assistant follows two rules: "Book each class that a guest asks for" and
+  "Injured guests talk to a teacher before they book." Since January, a second teacher helps
+  injured guests in each class, and they can book without a talk. But in six of ten tests, Claude
+  still sends a guest with a bad knee to a teacher first. What should the studio change?
+options:
+  - option_id: opt_11rqgwd8
+    label: "Raise the effort for each request that mentions an injury"
+  - option_id: opt_ocu5od3s
+    label: "Write that the second rule goes first when a guest is injured"
+  - option_id: opt_y30oyhwm
+    label: "Write both rules in capital letters, so that Claude follows them"
+  - option_id: opt_rs4q7doe
+    label: "Take out the second rule, so that each guest gets a booking"
+server_only:
+  correct_option_ids:
+    - opt_rs4q7doe
+  per_option_rationales:
+    opt_11rqgwd8: >-
+      Nothing in the prompt says that the second rule is out of date. Claude can't find that
+      out by thinking.
+    opt_ocu5od3s: >-
+      That makes an old rule stronger. Now Claude sends each injured guest to a teacher, and
+      the studio doesn't want that anymore.
+    opt_y30oyhwm: >-
+      One of the two rules is out of date. In capital letters, it's still out of date, and it
+      still clashes with the first one.
+    opt_rs4q7doe: >-
+      The studio changed how it works, and the prompt didn't change with it. Without the old
+      rule, nothing clashes anymore.
+  explanation_summary: >-
+    First ask whether you still want both rules. If you do, give them an order. If one of them
+    is out of date, take it out. A prompt has to change when your business changes.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/effective-context-engineering"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/memory"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-prompting-best-practices"
+      scope_constraint: standard

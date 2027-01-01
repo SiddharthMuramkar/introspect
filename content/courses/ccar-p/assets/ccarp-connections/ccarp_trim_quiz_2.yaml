@@ -1,0 +1,64 @@
+asset_id: ccarp_trim_quiz_2
+lesson_id: ccarp-trim-an-agents-tools
+widget_kind: concept_check
+title: "Quiz 2: The season's refunds"
+check_id: chk_ccarp_trim_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_test_each_tool
+task_statement_ids:
+  - ccarp-least-privilege-tool-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask for each of the two tools which test it fails, harm or room, and if the job needs it. The
+  names don't tell, so look at what each tool does. Then ask of each answer whether Claude could
+  still run the tool afterwards. Don't name the answer first.
+prompt_markdown: >-
+  A diving school's agent moves lessons and answers questions about prices. Tool search is on. Two
+  tools of its MCP server cause trouble. `season_report` writes a report and also pays back every
+  lesson of the season. The agent's job never needs it, but last week a guest's clever message
+  made Claude call it. `price_changes` reads the public list of new prices. Guests ask for it
+  about once a week, and its long description crowds the context window in every chat. Which
+  settings solve both problems and keep the job possible?
+options:
+  - option_id: opt_k5s9p3w7
+    label: "Set `enabled: false` for `price_changes` and `defer_loading: true` for `season_report`"
+  - option_id: opt_x2h6t8q4
+    label: "Set `enabled: false` for `season_report` and `defer_loading: true` for `price_changes`"
+  - option_id: opt_d7v4b9m3
+    label: "Set `enabled: false` for `season_report` and `enabled: false` for `price_changes`"
+  - option_id: opt_n3j8c5f2
+    label: "Set `defer_loading: true` for `season_report` and `defer_loading: true` for `price_changes`"
+server_only:
+  correct_option_ids:
+    - opt_x2h6t8q4
+  per_option_rationales:
+    opt_k5s9p3w7: >-
+      The names are misleading. `price_changes` only reads a public list, and now guests get no
+      answer about prices. Claude can still search for `season_report`, find it and run it.
+    opt_x2h6t8q4: >-
+      No message can make Claude run a tool that the agent doesn't have. The long description
+      stays out of the context window until a guest asks about prices, and then Claude finds the
+      tool.
+    opt_d7v4b9m3: >-
+      This stops the refunds and frees the room. But guests ask about new prices each week, and
+      the agent couldn't answer them anymore.
+    opt_n3j8c5f2: >-
+      Both descriptions are out of the context window at the start. But Claude can search for
+      `season_report`, find it and run it. This saves room and takes no power away.
+  explanation_summary: >-
+    Test each tool twice, and look at what it does, not at its name. A tool that can do harm and
+    that the job doesn't need is switched off. Loading on demand is for tools that may stay and
+    take too much room.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/mcp-connector#tool-configuration-options"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/tool-search-tool#deferred-tool-loading"
+      scope_constraint: standard

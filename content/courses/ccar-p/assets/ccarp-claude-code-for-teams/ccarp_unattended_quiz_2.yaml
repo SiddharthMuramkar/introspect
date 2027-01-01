@@ -1,0 +1,63 @@
+asset_id: ccarp_unattended_quiz_2
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: concept_check
+title: "Quiz 2: The lighthouse page that changed"
+check_id: chk_ccarp_unattended_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_limit_helper_tools
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Let the learner name what the helper has (Read, Grep, Bash) and which mode counts (the main
+  session's). Then ask which of the three tools can change a file, and which ones this job needs.
+prompt_markdown: >-
+  The website of a lighthouse club is checked at night. The main session runs in a container in
+  `bypassPermissions`. It starts a helper that should report links to pages that don't exist. The
+  helper can see this in the files, without opening a link. But this morning, a page was changed, and
+  the log says that the helper did it. This is the top of its file. Which change keeps the helper from
+  changing a page?
+code_language: yaml
+code_snippet: |
+  ---
+  name: link-reporter
+  description: Reports links to pages that don't exist.
+  tools: Read, Grep, Bash
+  ---
+options:
+  - option_id: opt_x5d9f2k8
+    label: "Give it `tools: Read, Grep`, so that it can't open any of the links to test them"
+  - option_id: opt_c3m7t6w4
+    label: "Give it `permissionMode: dontAsk`, so that it runs only what your rules allow"
+  - option_id: opt_r8h4n9j2
+    label: "Give it `disallowedTools: Edit, Write`, so that both tools for a change are gone"
+  - option_id: opt_b6q2v5p7
+    label: "Give it the line \"Report it, but don't repair it\", so that it knows where its job ends"
+server_only:
+  correct_option_ids:
+    - opt_x5d9f2k8
+  per_option_rationales:
+    opt_x5d9f2k8: >
+      This job doesn't need more: the helper finds the links in the files. Neither of the two tools
+      can change a page, and a tool that isn't in the list can't run in any mode.
+    opt_c3m7t6w4: >
+      The main session runs in `bypassPermissions`. Then Claude Code ignores the mode in the helper's
+      file, and the helper can run nearly every command.
+    opt_r8h4n9j2: >
+      The helper has neither of the two tools today. It changed the page with a command.
+    opt_b6q2v5p7: >
+      This is advice. It makes a repair less likely, but the helper can still run a command that
+      changes a page.
+  explanation_summary: >
+    `Edit` and `Write` aren't the only way to change a file. A command can do it too. Under
+    `bypassPermissions`, the helper's own mode doesn't count, so its `tools` list has to do the work.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#permission-modes"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#restrict-which-tools-a-subagent-can-use"
+      scope_constraint: standard

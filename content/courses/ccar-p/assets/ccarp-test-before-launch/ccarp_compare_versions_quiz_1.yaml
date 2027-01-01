@@ -1,0 +1,64 @@
+asset_id: ccarp_compare_versions_quiz_1
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "Quiz 1: The Garden Center"
+check_id: chk_ccarp_compare_versions_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_second_change
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/eval-builder"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+tutor_notes: >-
+  The second change is easy to miss: the questions. Each version answered its own 150, so the lead
+  can come from the prompt or from easier questions. Two of the four runs repair that. Only one of
+  them uses the questions that customers ask now.
+prompt_markdown: >-
+  A garden center has an app that tells customers how to care for their plants. The live version
+  answered 150 questions about garden plants. It ran three times and got 74%, 75% and 73%. Then the
+  team wrote a new prompt. The version with this prompt answered 150 questions about house plants,
+  also three times, and got 83%, 84% and 82%. The model and the judge were the same. It's winter
+  now, and nearly all customers ask about house plants. The team can pay for three more runs. Which
+  runs show best if the new prompt helps these customers?
+options:
+  - option_id: opt_j3g6z9rh
+    label: "The new version on the questions about garden plants"
+  - option_id: opt_b6h2c4hs
+    label: "The live version on the questions about garden plants"
+  - option_id: opt_m8z6k5ts
+    label: "The new version on the questions about house plants"
+  - option_id: opt_x5d8d7hd
+    label: "The live version on the questions about house plants"
+server_only:
+  correct_option_ids:
+    - opt_x5d8d7hd
+  per_option_rationales:
+    opt_j3g6z9rh: >-
+      That's a fair comparison too: both versions then have the same questions. But it shows which
+      prompt is better for garden plants, and hardly anybody asks about them in winter.
+    opt_b6h2c4hs: >-
+      These runs show once more how far the live version moves by itself. You know that already: by
+      2 points. And each version still has its own questions.
+    opt_m8z6k5ts: >-
+      These runs show if the new version gets about 83% again. But nobody knows what the live
+      version gets on these questions. Maybe these questions are just easier.
+    opt_x5d8d7hd: >-
+      Two things changed: the prompt and the questions. After these runs, both versions have
+      answered the same questions, the ones that customers ask now. Then only the prompt is
+      different.
+  explanation_summary: >-
+    A lead has to have one possible cause. Here it has two, because each version got its own
+    questions. The repair is cheap: run the live version on the questions that matter now, then
+    compare.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/eval-builder"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard

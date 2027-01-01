@@ -1,0 +1,72 @@
+asset_id: ccarp_risks_order
+lesson_id: ccarp-rank-the-risks
+widget_kind: concept_check
+title: "Which risk goes to the top?"
+check_id: chk_ccarp_risks_order
+check_kind: single_choice
+covers_beat_id: beat_4_order_by_exposure
+task_statement_ids:
+  - ccarp-assess-and-rank-risks
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/how-we-contain-claude"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/ciso-guide-to-agentic-ai"
+    scope_constraint: standard
+tutor_notes: >
+  The colleague picks a line because of the news. Ask the learner to put the news aside and to ask
+  the four questions about each line: who can start it, how far it goes, can it be undone, what
+  stops it. The hotel line wins because any stranger can send an email, nothing stops the agent and
+  the rooms are gone. Don't say before the answer whether the colleague is right.
+prompt_markdown: >-
+  The orchestra's list has four risks. A colleague says, "Put the end of the model first. Last week,
+  that stopped a shop's app, and it was in all the news." Judge the facts for yourself. Which risk
+  goes to the top?
+code_language: markdown
+code_snippet: |
+  HOTEL ROOMS     The night agent cancels rooms as soon as an email
+                  asks for it. The hotels give them to other guests.
+  TOUR BROCHURE   Claude writes a wrong word in every third draft.
+                  Two people read each draft before it is printed.
+  STAFF LOOKUP    The staff's read-only search can reach its limit
+                  per minute. Busiest hour so far: 15% of that limit.
+  END OF MODEL    The model ends, and both apps stop.
+                  That is in 14 months. The switch is planned in 10.
+options:
+  - option_id: opt_r4k9w2mz
+    label: "Canceled hotel rooms"
+  - option_id: opt_b7x3n6qd
+    label: "Mistakes in the brochure"
+  - option_id: opt_y2h8v5tc
+    label: "The limit of the staff lookup"
+  - option_id: opt_f6p4j9ga
+    label: "The model's end"
+server_only:
+  correct_option_ids:
+    - opt_r4k9w2mz
+  per_option_rationales:
+    opt_r4k9w2mz: >
+      Any stranger can write an email, nothing checks it, and the rooms don't come back. No other
+      line has all three. That is why it's first, whatever was in the news.
+    opt_b7x3n6qd: >
+      This happens most often, but two people read each draft. A mistake that gets through is
+      small, and you can print a correction.
+    opt_y2h8v5tc: >
+      Only the staff can start it, and there is a lot of room left. A full limit per minute also
+      refills by itself.
+    opt_f6p4j9ga: >
+      It sounds worst, because both apps stop, and the news makes it feel close. But it's 14 months
+      away, and the switch is already planned. If nobody had a plan and the date were next month,
+      this line would move up.
+  explanation_summary: >
+    Exposure is how likely a harm is and how far it goes. Ask who can start it, how far it goes,
+    whether you can undo it and what already stops it. News and frightening words don't count. When
+    a fact changes, ask again.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/how-we-contain-claude#how-we-contain-claude-across-products"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-articles/ciso-guide-to-agentic-ai#four-questions-to-assess-agentic-ai-risk"
+      scope_constraint: standard

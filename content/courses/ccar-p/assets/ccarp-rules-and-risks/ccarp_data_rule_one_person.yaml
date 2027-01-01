@@ -1,0 +1,162 @@
+asset_id: ccarp_data_rule_one_person
+lesson_id: ccarp-keep-each-data-rule
+widget_kind: scenario_walkthrough
+title: "One patient, many places"
+subtitle: "Make four decisions for an assistant that three eye clinics share."
+task_statement_ids:
+  - ccarp-architectural-controls-for-compliance-obligations
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/code-execution-with-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/hosting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/workspaces"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compliance-integration-patterns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compliance-faq"
+    scope_constraint: standard
+tutor_notes: >
+  Decision 1: ask through which point all text for Claude passes. Tool results bring names too. In
+  Claude Code and the Agent SDK, a PostToolUse hook can change a tool result with updatedToolOutput.
+  Decision 2: the search is fine, so ask what else the three clinics share: files, saved chats, and
+  on a shared server each agent's folder and settings. Prompt caches are kept apart per workspace.
+  Decision 3: the clinics' staff aren't users of the Anthropic account. Decision 4: text and record
+  are two kinds of data, so they can have two end dates. Don't name the best choice before the
+  learner has tried one.
+stages:
+  - stage_id: stage_where_to_swap
+    beat_id: beat_1_follow_one_person
+    title: "Decision 1: The place for the swap"
+    prompt_markdown: >
+      A receptionist types: "Move Anna Weber to Friday and mail her." Claude calls your calendar
+      tool, and then your mail tool. Where do you put the code that swaps names for placeholders?
+    context_note: "Three eye clinics share one assistant. Claude must never see a patient's name."
+    choices:
+      - choice_id: swap_at_input
+        label: "Where the receptionist's message comes in"
+        consequence_markdown: >
+          Claude reads "Move [NAME_1] to Friday". Then your calendar tool answers "Anna Weber,
+          Tuesday, 10:00", and the next request carries this answer to Claude, name included.
+        tradeoff_note: "Catches what people type, and misses what your tools return."
+        risk_level: high
+        next_stage_id: stage_wrong_letter
+      - choice_id: swap_before_request
+        label: "Right before each request leaves for Claude"
+        consequence_markdown: >
+          The message, the old messages and the tool results all pass this point, so Claude reads
+          `[NAME_1]`. Your code knows who that is, and puts the real name back for the calendar and
+          the mail.
+        tradeoff_note: "A swap can miss a name that it doesn't know, so test it. And write your log from the swapped text too."
+        risk_level: low
+        next_stage_id: stage_wrong_letter
+      - choice_id: swap_before_log
+        label: "Right before your app writes its log"
+        consequence_markdown: >
+          Your log is clean. But the request left before that, with the real name in it, so Claude
+          has already read it.
+        tradeoff_note: "A good second step, and too late as the only one."
+        risk_level: high
+        next_stage_id: stage_wrong_letter
+
+  - stage_id: stage_wrong_letter
+    beat_id: beat_1_follow_one_person
+    title: "Decision 2: A letter from the wrong clinic"
+    prompt_markdown: >
+      The North clinic asks for Anna Weber's last letter, and gets a letter from the South clinic,
+      where another Anna Weber is a patient. Where do you look first?
+    context_note: "The search already shows each clinic only its own records. It takes the clinic's number from the checked sign-in."
+    choices:
+      - choice_id: look_at_letter_tool
+        label: "At the tool that opens uploaded letters"
+        consequence_markdown: >
+          Found it. The tool opens `letter-weber.pdf` by its name, and never checks whose letter it
+          is. The search was only one of the places that the clinics share.
+        tradeoff_note: "In each shared place (search, files, saved chats), check the clinic's number from the sign-in, and never one that Claude passes along. At Anthropic, a workspace (a part of your account) for each clinic keeps files and caches apart too."
+        risk_level: low
+        next_stage_id: stage_what_to_record
+      - choice_id: look_at_memory
+        label: "At what Claude remembers from the South clinic"
+        consequence_markdown: >
+          Nothing there. By default, Claude remembers nothing between two requests. It knows only
+          what your app sends. So your app sent the wrong letter.
+        tradeoff_note: "Costs you an hour, and the letters stay open to the wrong clinic."
+        risk_level: medium
+        next_stage_id: stage_what_to_record
+      - choice_id: look_at_cache
+        label: "At the prompt cache, which all three clinics fill"
+        consequence_markdown: >
+          Nothing there. The cache saves reading work for a start that is exactly the same. It
+          doesn't add another clinic's letter to a chat.
+        tradeoff_note: "Costs you an hour, and the letters stay open to the wrong clinic."
+        risk_level: medium
+        next_stage_id: stage_what_to_record
+
+  - stage_id: stage_what_to_record
+    beat_id: beat_1_follow_one_person
+    title: "Decision 3: Who opened this record?"
+    prompt_markdown: >
+      An auditor (a person who checks if you keep the rules) will ask one day: who opened the record
+      of Anna Weber, patient 4471, on March 3? What does your app write down each time a record is opened?
+    context_note: "Your app calls Claude with an API key. The staff sign in to your app, not to Anthropic."
+    choices:
+      - choice_id: record_full_text
+        label: "The question and Claude's reply, word for word"
+        consequence_markdown: >
+          The answer may be somewhere in there. But your log is one more copy of patient data, and
+          more people can read it.
+        tradeoff_note: "More text isn't more proof."
+        risk_level: medium
+        next_stage_id: stage_two_rules
+      - choice_id: record_nothing
+        label: "Nothing, because Anthropic keeps a log too"
+        consequence_markdown: >
+          Anthropic's log (the Compliance API) shows who did what in your Anthropic account. It
+          can't name your receptionists. And for an app with an API key it returns no prompts and no
+          replies, unless a message was flagged as misuse.
+        tradeoff_note: "It is kept for 6 years, but it starts on the day when you switch it on."
+        risk_level: high
+        next_stage_id: stage_two_rules
+      - choice_id: record_ids
+        label: "The staff ID, the patient's number, the action and the time"
+        consequence_markdown: >
+          One line answers the auditor, and it says nothing about anybody's eyes.
+        tradeoff_note: "Your app has to do this itself. For an app with an API key, Anthropic's log (the Compliance API) returns no prompts and no replies, unless a message was flagged as misuse."
+        risk_level: low
+        next_stage_id: stage_two_rules
+
+  - stage_id: stage_two_rules
+    beat_id: beat_1_follow_one_person
+    title: "Decision 4: Two rules that seem to fight"
+    prompt_markdown: >
+      Rule 1: the text of a chat is deleted after 30 days. Rule 2: for six years, the clinics can
+      show who opened which record. How do you store this?
+    context_note: "Each time, your app saves the text of the chat and the line with the IDs."
+    choices:
+      - choice_id: one_table_short
+        label: "In one table, where each row goes after 30 days"
+        consequence_markdown: >
+          Rule 1 holds. But in year two the auditor asks, and you have nothing to show.
+        tradeoff_note: "The short rule wins, and the long one is broken."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: two_tables
+        label: "In two tables, where each one has its own end date"
+        consequence_markdown: >
+          Both rules hold. The text goes after 30 days. The lines with the IDs stay for six years,
+          and there is no chat text in them.
+        tradeoff_note: "A patient's number still points to a person, so let only a few people read this table."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: one_table_long
+        label: "In one table, where each row stays for six years"
+        consequence_markdown: >
+          Rule 2 holds. But what patients said about their eyes stays for six years as well.
+        tradeoff_note: "The long rule wins, and the short one is broken."
+        risk_level: high
+        next_stage_id: null
