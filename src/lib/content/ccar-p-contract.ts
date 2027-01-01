@@ -656,6 +656,10 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         },
       },
       {
+        docSlug: 'platform/rate-limits',
+        taskStatements: ['ccarp-unsupportable-commitments-in-requirements-and-slas'],
+      },
+      {
         docSlug: 'anthropic-legal/commercial-terms',
         taskStatements: ['ccarp-unsupportable-commitments-in-requirements-and-slas'],
         page: {
@@ -840,6 +844,15 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         expectedDocSlugs: ['platform/service-tiers'],
         expectedSectionKeys: ['platform/service-tiers#overview'],
         expectedTerm: 'best-effort availability',
+        taskStatements: ['ccarp-unsupportable-commitments-in-requirements-and-slas'],
+      },
+      {
+        id: 'ccarp_q11_rate_limit_is_a_maximum',
+        query: 'Are rate limits guaranteed minimums or the maximum allowed usage?',
+        category: 'ccarp_explain_and_hand_over',
+        expectedDocSlugs: ['platform/rate-limits'],
+        expectedSectionKeys: ['platform/rate-limits#about-rate-limits'],
+        expectedTerm: 'maximum allowed usage',
         taskStatements: ['ccarp-unsupportable-commitments-in-requirements-and-slas'],
       },
       {

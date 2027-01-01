@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -34,35 +34,35 @@ differences: []
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
-  #promise-what-holds# - id: ccarp-diff-zero-retention-promise
-  #promise-what-holds#   domain_id: ccarp-d6
-  #promise-what-holds#   exam_objective: ccarp-unsupportable-commitments-in-requirements-and-slas
-  #promise-what-holds#   situation: "Promising that nothing is stored"
-  #promise-what-holds#   exam_guide_says: "Zero data retention is one control to weigh."
-  #promise-what-holds#   today_says: "Claude Opus 5.6 needs 30 days of retention unless your organization qualifies. Flagged content can be kept either way."
-  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
-  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
-  #promise-what-holds#   beat_id: beat_1_impossible_line
-  #promise-what-holds#   step_number: 1
-  #promise-what-holds#   doc_title: "Claude API and data retention"
-  #promise-what-holds#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements
-  #promise-what-holds#   doc_slug: platform/api-and-data-retention
-  #promise-what-holds#   checked_date: "2027-01-01"
+  - id: ccarp-diff-zero-retention-promise
+    domain_id: ccarp-d6
+    exam_objective: ccarp-unsupportable-commitments-in-requirements-and-slas
+    situation: "Promising that nothing is stored"
+    exam_guide_says: "Zero data retention is one control to weigh (Domain 5)."
+    today_says: "Claude Opus 5.6 needs 30 days of retention unless your organization qualifies. Flagged content can be kept either way."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_1_impossible_line
+    step_number: 1
+    doc_title: "API and data retention"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements
+    doc_slug: platform/api-and-data-retention
+    checked_date: "2027-01-01"
 
-  #promise-what-holds# - id: ccarp-diff-uptime-promise
-  #promise-what-holds#   domain_id: ccarp-d6
-  #promise-what-holds#   exam_objective: ccarp-unsupportable-commitments-in-requirements-and-slas
-  #promise-what-holds#   situation: "Promising uptime"
-  #promise-what-holds#   exam_guide_says: "An SLA must be one that the design can meet."
-  #promise-what-holds#   today_says: "The standard tier is best effort. Priority Tier, with its 99.5% target, is no longer sold."
-  #promise-what-holds#   lesson_id: ccarp-promise-what-holds
-  #promise-what-holds#   lesson_title: "Promise only what your design can keep"
-  #promise-what-holds#   beat_id: beat_3_parts_you_dont_run
-  #promise-what-holds#   step_number: 3
-  #promise-what-holds#   doc_title: "Service tiers"
-  #promise-what-holds#   doc_url: https://platform.claude.com/docs/en/api/service-tiers
-  #promise-what-holds#   doc_slug: platform/service-tiers
-  #promise-what-holds#   checked_date: "2027-01-01"
+  - id: ccarp-diff-uptime-promise
+    domain_id: ccarp-d6
+    exam_objective: ccarp-unsupportable-commitments-in-requirements-and-slas
+    situation: "Promising uptime"
+    exam_guide_says: "An SLA must be one that the design can meet."
+    today_says: "The standard tier is best effort. Priority Tier, with its 99.5% target, is no longer sold."
+    lesson_id: ccarp-promise-what-holds
+    lesson_title: "Promise only what your design can keep"
+    beat_id: beat_3_parts_you_dont_run
+    step_number: 3
+    doc_title: "Service tiers"
+    doc_url: https://platform.claude.com/docs/en/api/service-tiers
+    doc_slug: platform/service-tiers
+    checked_date: "2027-01-01"
 
   #hand-over-a-live-app# - id: ccarp-diff-key-of-a-leaver
   #hand-over-a-live-app#   domain_id: ccarp-d6

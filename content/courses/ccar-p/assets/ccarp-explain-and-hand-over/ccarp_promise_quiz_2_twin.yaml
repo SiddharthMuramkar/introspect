@@ -1,0 +1,60 @@
+asset_id: ccarp_promise_quiz_2_twin
+lesson_id: ccarp-promise-what-holds
+widget_kind: concept_check
+title: "Twin 2: Questions at a campsite"
+check_id: chk_ccarp_promise_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_make_fast_checkable
+twin_of_asset_id: ccarp_promise_quiz_2
+task_statement_ids:
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-latency"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: guests read along while the answer is written, so they wait for the
+  first words and not for the last one.
+prompt_markdown: >-
+  A campsite has a chat for its guests. They read each answer while Claude writes it. In a pilot, guests
+  left when the screen stayed empty, and nobody minded a long answer. Of 1,000 answers, 968 started to
+  appear within 3 seconds, and 961 were complete within 15 seconds. The campsite wants a promise about
+  the wait that makes guests leave. Which line can you sign?
+options:
+  - option_id: opt_c7p3f9w5
+    label: "99 of 100 answers are complete within 15 seconds"
+  - option_id: opt_x4k8r2t6
+    label: "95 of 100 answers start to appear within 3 seconds"
+  - option_id: opt_j9v5m3h7
+    label: "99 of 100 answers start to appear within 3 seconds"
+  - option_id: opt_d2q6b8n4
+    label: "95 of 100 answers are complete within 15 seconds"
+server_only:
+  correct_option_ids:
+    - opt_x4k8r2t6
+  per_option_rationales:
+    opt_c7p3f9w5: >
+      961 of 1,000 is only about 96 of 100, so the pilot broke this line. And guests don't leave because
+      an answer is long.
+    opt_x4k8r2t6: >
+      Guests leave when the screen stays empty, and this line times exactly that. 968 of 1,000 is about
+      97 of 100, so the pilot kept it.
+    opt_j9v5m3h7: >
+      This is the right wait, but 968 of 1,000 is only about 97 of 100. You would break this line in the
+      first month.
+    opt_d2q6b8n4: >
+      The pilot kept this line, but it doesn't say how long the screen may stay empty. It could be 14
+      seconds.
+  explanation_summary: >
+    Here, people read along, so the first words end the wait. When your code or a person needs the whole
+    answer before they can go on, promise the time until it's complete.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/develop-tests"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-latency"
+      scope_constraint: standard
