@@ -1,0 +1,52 @@
+asset_id: ccdvp_first_wrong_quiz_3
+lesson_id: ccdvp-find-the-first-wrong-step
+widget_kind: concept_check
+title: "Quiz 3: Praise or Wish?"
+check_id: chk_ccdvp_first_wrong_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_run_twenty_times
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask the Learner to compare the two columns line by line. Does any line set the failed runs apart?
+  Don't say that it is ordinary variation before they answer.
+prompt_markdown: >-
+  A radio station's app gives each mail from a listener one label: `praise` or `wish`. This mail
+  should get `wish`: "I love your show. Could you play less jazz?" In some runs, it gets `praise`. A
+  release is going on, so two versions are live. The team runs the mail 20 times, each time with a
+  clean start. What should it do next?
+code_language: text
+code_snippet: |
+  20 runs          4 failed          16 good
+  version 11       2                 8
+  version 12       2                 8
+  servers 1 to 5   1, 1, 0, 1, 1     3, 3, 4, 3, 3
+  leftover data    none              none
+options:
+  - option_id: opt_x5r9c2wk
+    label: "Go back to version 11, and run the test again"
+  - option_id: opt_h7t4m8vq
+    label: "Give Claude a clearer rule for such mails, and run the test again"
+  - option_id: opt_n3z6d1pf
+    label: "Switch off server 4, and run the test again"
+  - option_id: opt_g8k2b5yj
+    label: "Delete leftover data before each run, and run the test again"
+server_only:
+  correct_option_ids:
+    - opt_h7t4m8vq
+  per_option_rationales:
+    opt_x5r9c2wk: "Each version failed in 2 of its 10 runs, so version 11 makes the same mistake. Going back changes nothing."
+    opt_h7t4m8vq: "No line of the table sets the failed runs apart, so you treat this as ordinary variation. The mail holds praise and a wish, and nothing tells Claude which one wins. A clear rule does, and a new test shows how much it helps."
+    opt_n3z6d1pf: "Server 4 failed in 1 of its 4 runs. So did servers 1, 2 and 5."
+    opt_g8k2b5yj: "Each run had a clean start already, and the table shows no leftover data. You would repeat the same test."
+  explanation_summary: >-
+    Compare the failed runs with the good ones. If you find nothing that sets them apart, no hidden
+    difference leads you to a cause. Then make the choice easier for Claude, or check it in your code.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

@@ -1,0 +1,59 @@
+asset_id: ccdvp_first_wrong_quiz_1_twin
+lesson_id: ccdvp-find-the-first-wrong-step
+widget_kind: concept_check
+title: "Twin 1: The Ice Rink"
+check_id: chk_ccdvp_first_wrong_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_3_follow_child_span
+twin_of_asset_id: ccdvp_first_wrong_quiz_1
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-threads"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: this time the brief itself is too short. The worker did all that it was asked.
+prompt_markdown: >-
+  A town's team of agents writes a weekly list of opening hours for the pools, the libraries and the
+  ice rink. This week, the ice rink isn't on the list. The trace shows the worker's child spans
+  and its tool `get_hours`. Where did the fault begin?
+code_language: text
+code_snippet: |
+  Supervisor   task: "Opening hours of pools, libraries, ice rink"
+               brief: "Find the hours of the pools and libraries"
+    Worker     received: "Find the hours of the pools and libraries"
+               get_hours returned: {"pools": "7-21", "libraries": "9-18"}
+               handed back: "Pools 7-21, libraries 9-18"
+  Supervisor   list: "Pools 7-21, libraries 9-18"
+               status: ok
+options:
+  - option_id: opt_k8d3t6wy
+    label: "In the worker: it got the hours of the rink and didn't report them"
+  - option_id: opt_p1m7c4zj
+    label: "In the brief: the supervisor didn't ask the worker for the ice rink"
+  - option_id: opt_v5h9q2nr
+    label: "In the list: the supervisor got the hours of the rink and left them out"
+  - option_id: opt_s2x6g8fb
+    label: "In the tool: it was asked for the rink and returned nothing"
+server_only:
+  correct_option_ids:
+    - opt_p1m7c4zj
+  per_option_rationales:
+    opt_k8d3t6wy: "The worker never saw hours of the ice rink. It handed back all that the tool returned."
+    opt_p1m7c4zj: "The task names three places, and the brief names two. This is the first output that doesn't fit its input."
+    opt_v5h9q2nr: "The supervisor got hours for two places and listed two. It had lost the third one much earlier, in its own brief."
+    opt_s2x6g8fb: "The worker had never heard of the ice rink, so it had no reason to ask for it. The tool returned the hours of both places in the brief."
+  explanation_summary: >-
+    One fact decides: the brief is shorter than the task. A worker knows only what its brief says, so
+    each later step looks fine. If the brief had named the ice rink, you would go on to the next step.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/multi-agent-research-system"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-session-threads"
+      scope_constraint: standard

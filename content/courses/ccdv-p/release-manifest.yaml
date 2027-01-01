@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -28,7 +28,7 @@ lessons: []
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
   # Position 1: ccdvp-find-the-first-wrong-step
-  #find-the-first-wrong-step# - lessons/ccdvp-incidents/ccdvp-find-the-first-wrong-step.yaml
+  - lessons/ccdvp-incidents/ccdvp-find-the-first-wrong-step.yaml
   # Position 2: ccdvp-contain-and-roll-back
   #contain-and-roll-back# - lessons/ccdvp-incidents/ccdvp-contain-and-roll-back.yaml
   # Position 3: ccdvp-learn-from-the-incident
@@ -47,7 +47,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -69,16 +69,16 @@ widget_assets: []
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
   # ccdvp-find-the-first-wrong-step
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_log_line.yaml
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_refusals.yaml
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_child_span.yaml
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_repeat_lab.yaml
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_1.yaml
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_2.yaml
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_3.yaml
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_1_twin.yaml
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_2_twin.yaml
-  #find-the-first-wrong-step# - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_3_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_log_line.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_refusals.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_child_span.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_repeat_lab.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_1.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_2.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_3.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_1_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_2_twin.yaml
+  - assets/ccdvp-incidents/ccdvp_first_wrong_quiz_3_twin.yaml
   # ccdvp-contain-and-roll-back
   #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_impact.yaml
   #contain-and-roll-back# - assets/ccdvp-incidents/ccdvp_contain_first_move.yaml

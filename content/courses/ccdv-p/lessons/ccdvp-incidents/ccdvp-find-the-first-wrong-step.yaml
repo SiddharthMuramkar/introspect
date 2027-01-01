@@ -1,0 +1,253 @@
+lesson_id: ccdvp-find-the-first-wrong-step
+topic_id: ccdvp-incidents
+title: "Diagnosing problem origin, late failures, agent hand-offs and faults that come and go"
+learner_title: "Find the first step that went wrong"
+slug: ccdvp-find-the-first-wrong-step
+display_order: 1
+is_lab: false
+learning_goal: >
+  Read a failed run from the start and stop at the first step whose output doesn't fit what it was
+  given, also in a long chat, in a team of agents and in a fault that comes and goes.
+summary: >
+  Covers the four places where a fault can begin (data, tool, harness, model), refusals that began
+  many turns earlier or in your own wording, the spans and session threads of a worker, and repeated
+  runs that tell a hidden difference from ordinary variation.
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/multi-agent-research-system"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-threads"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-troubleshooting"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback-responses"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/refusals-and-fallback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-observability"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/troubleshooting-tool-use"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_first_wrong_log_line
+  - ccdvp_first_wrong_refusals
+  - ccdvp_first_wrong_child_span
+  - ccdvp_first_wrong_repeat_lab
+
+quiz_asset_ids:
+  - ccdvp_first_wrong_quiz_1
+  - ccdvp_first_wrong_quiz_2
+  - ccdvp_first_wrong_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_where_it_began
+    title: "Problem origin: data, tool, harness or model"
+    target_concept: >
+      A wrong answer can begin in the data (an old or wrong source), in a tool (it returns less or
+      something else), in the harness (your own code changes or loses the result) or in the model.
+      Read the trace from the top down and stop at the first step whose output doesn't fit its input.
+      Repair that step, run the case again, and go on with the next one. A `tool_result` that is
+      missing next to its `tool_use` is another kind of fault: the API refuses that request.
+    exam_traps:
+      - "Changing the prompt because the last line of the trace is wrong"
+      - "Reading a tool status of `ok` as proof that the result is complete"
+      - "Trying a larger model before checking what the model was given"
+    check_goal: >
+      Learner finds the log line where a wrong price began, then repairs one line per round until only
+      the prompt is left. Don't name the deciding line or the line to repair.
+    asset_ids:
+      - ccdvp_first_wrong_log_line
+    pinned_source_refs:
+      - "anthropic-research/multi-agent-research-system#production-reliability-and-engineering-challenges"
+      - "platform/managed-agents-session-threads#primary-thread-and-session-threads"
+      - "agent-sdk/observability#read-agent-traces"
+    learner:
+      title: "Data, tool, your code or Claude?"
+      explain: |
+        A customer sees only the last answer of your app. But a whole run came before it, and the fault can begin at any step. The exam calls this place the *problem origin*. There are four:
+
+        - **Data**: the source holds an old or wrong fact.
+        - **Tool**: it hands back less than the source holds, or something else.
+        - **Harness**: your own code around Claude changes the result or loses it.
+        - **Model**: Claude gets the right facts and writes something else.
+
+        So open the trace and read from the top down. At each step, ask: does the output fit the input? Stop at the first no. Later lines often only pass an early mistake on.
+      try_it: "Click the line where the fault began. Then follow each task and read why the best answer moves or stays."
+      opener: "Go through the parking app's log line by line. What went into each step, and what came out?"
+      starters:
+        - "How do I tell a data fault from a tool fault?"
+        - "Do I have to repair the later steps too?"
+        - "What if one step left no log line?"
+
+  - beat_id: beat_2_turn_it_began
+    title: "Multi-turn failures and refusals"
+    target_concept: >
+      In a long chat, the damage shows late, so go back to the first bad turn. A safety refusal is
+      HTTP 200 with the stop reason `refusal`. A decline in Claude's own words ends like any other
+      answer, with `end_turn`. A conversation that still holds the declined turn keeps getting refusals
+      from the same model: remove or reword the turn, clear the history, or stay on the model that
+      answered. A `reasoning_extraction` refusal comes from wording that asks for Claude's reasoning,
+      for example in a tool description. Change that wording. Another model isn't the fix.
+    exam_traps:
+      - "Waiting for an HTTP error, although a refusal has status 200"
+      - "Sending the same history again after a longer wait"
+      - "Sending a `reasoning_extraction` refusal to another model and leaving the wording in place"
+    check_goal: >
+      Learner picks the two changes that end two different series of refusals. Don't say which turn or
+      which words set them off before they answer.
+    asset_ids:
+      - ccdvp_first_wrong_refusals
+    pinned_source_refs:
+      - "platform/refusals-and-fallback-responses#continuing-after-a-refusal"
+      - "platform/refusals-and-fallback-troubleshooting#requests-are-declined-with-reasoningextraction"
+    learner:
+      title: "Go back to the turn where it began"
+      explain: |
+        In a long chat, the fault often begins many turns before anyone sees it. The exam calls this a *multi-turn failure*.
+
+        A refusal is easy to miss: the status is 200 and the error log stays empty, but the user gets no full answer. The exam treats a *refusal as a failure class* of its own. The stop reason tells you who declined:
+
+        - `refusal`: a safety check stopped the answer.
+        - `end_turn`: if Claude declined, it did so in its own words.
+
+        Ask what set it off: the new message, an older turn, or your own words in a prompt or a tool description. A harmless message can be declined by mistake. Another Claude model may answer it.
+      try_it: "Read both logs. In each one, look for what set off the first refusal. Then pick two changes and click **Check answer**."
+      opener: "Two logs, and both are full of refusals. What is different about the way they begin?"
+      starters:
+        - "Why would a safety check stop a harmless question?"
+        - "How can I count refusals if the status is 200?"
+        - "What should the user see after a refusal?"
+
+  - beat_id: beat_3_follow_child_span
+    title: "Multi-agent failure: the worker's child spans"
+    target_concept: >
+      In a team of agents, the supervisor's log can look healthy while a hand-off lost something. The
+      worker's own steps stand in its own spans or thread. In the Agent SDK, its spans nest under the
+      tool call that started it, in the same trace. Tracing is in beta there, and you have to turn on
+      the content too. In Managed Agents, each agent has its own session thread, which you open with
+      the session ID and the thread ID, while the primary thread is a condensed view. Compare what the
+      worker received, found and handed back with what the supervisor made of it.
+    exam_traps:
+      - "Trusting a supervisor span with status ok"
+      - "Rewriting the worker's brief before reading what the worker received"
+      - "Starting a new run to explain an old one"
+    check_goal: >
+      Learner makes two decisions about a report that lost one parking zone: what to open first, and
+      which step to repair. Don't say who lost the zone before they choose.
+    asset_ids:
+      - ccdvp_first_wrong_child_span
+    pinned_source_refs:
+      - "anthropic-research/multi-agent-research-system#production-reliability-and-engineering-challenges"
+      - "platform/managed-agents-session-threads#primary-thread-and-session-threads"
+      - "agent-sdk/observability#read-agent-traces"
+    learner:
+      title: "When the supervisor's log looks healthy"
+      explain: |
+        In a team of agents, a supervisor gives the work to workers. The fault can lie with one agent or between two. The exam calls this a *multi-agent failure*. The supervisor's log often looks healthy even then: a worker started, it finished, and a report came back. You find the worker's own steps here:
+
+        - In the Agent SDK, its *child spans* stand below the tool call that started it. They hold the content only if you turn that on.
+        - In Managed Agents, each worker has its own *session thread*. The main view shows only a short version.
+
+        Each hand-off can lose something: the job on its way to the worker, or the result on its way back.
+      try_it: "Make the two decisions below. Each time, pick one answer and click **Choose**. Then read what you find out."
+      opener: "One zone is missing from the report, and each log line says `ok`. Who could have lost it?"
+      starters:
+        - "What should I record for each worker?"
+        - "Can two agents both be at fault?"
+        - "How do I open a session thread?"
+
+  - beat_id: beat_4_run_twenty_times
+    title: "Faults that come and go: hidden difference or ordinary variation"
+    target_concept: >
+      A fault that comes and goes needs many runs of the same case: same input, same version, clean
+      start. Then compare the failed runs with the good ones. A difference that only the failed runs
+      have points to the cause. If you find nothing that they share, treat it as ordinary variation: a
+      clearer rule or a check in code helps. Leftover data can make several runs fail for one reason
+      that has nothing to do with the agent. A real example: in 2025, three bugs in the systems that serve Claude
+      overlapped, and together they looked like random trouble. One of them sent some requests to the
+      wrong servers.
+    exam_traps:
+      - "Closing the ticket after one good run"
+      - "Studying one failed run without any good run beside it"
+      - "Calling a fault random before looking for what the failed runs share"
+    check_goal: >
+      Learner finds the test that shows how often a price is wrong, what the failed runs share, and a
+      repair that holds. Don't name the setting that is missing or the cause.
+    asset_ids:
+      - ccdvp_first_wrong_repeat_lab
+    pinned_source_refs:
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+    learner:
+      title: "When a fault comes and goes"
+      explain: |
+        Some faults come and go. The same case works in the morning and fails in the afternoon. The exam calls this a *non-deterministic failure*: the same input doesn't always give the same result.
+
+        Two very different things can be behind it:
+
+        - **A hidden difference.** The failed runs share something, such as a version or leftover data. That leads you to the cause.
+        - **Ordinary variation.** You find nothing that the failed runs share. Claude picks its words with some chance, so a hard case sometimes goes wrong. A clearer rule or a check in your code helps.
+
+        You need to know which one it is before you repair anything. So plan your test with care.
+      try_it: "Pick your guess and click **Run**. Read all three rows. Then change one setting at a time until each row is right."
+      opener: "A driver complained about a wrong price. You ask the same question once, and the price is right. What do you know now?"
+      starters:
+        - "How many runs are enough?"
+        - "How do I spot a hidden difference?"
+        - "What can a check in my code do here?"
+
+checked_facts:
+  - id: final_status_hides_the_first_fault
+    wrong_belief: "If the supervisor's log ends with status ok, each step of the run went well."
+    fact: "The last status doesn't show where a run went wrong: full tracing shows if an agent used a bad query, a poor source or a failing tool, and a worker's own steps stand in its own spans or session thread, not in the supervisor's view."
+    sources:
+      - "anthropic-research/multi-agent-research-system#production-reliability-and-engineering-challenges"
+      - "platform/managed-agents-session-threads#primary-thread-and-session-threads"
+      - "agent-sdk/observability#read-agent-traces"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/session-threads#primary-thread-and-session-threads"
+    steps:
+      - beat_1_where_it_began
+      - beat_3_follow_child_span
+  - id: refusal_needs_a_changed_turn_or_wording
+    wrong_belief: "Waiting a little and sending the same conversation again ends a refusal."
+    fact: "A conversation that still holds the declined turn usually gets another refusal from the same model, and a `reasoning_extraction` refusal needs changed wording in your prompts or tool descriptions, not another model."
+    sources:
+      - "platform/refusals-and-fallback-responses#continuing-after-a-refusal"
+      - "platform/refusals-and-fallback-troubleshooting#requests-are-declined-with-reasoningextraction"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses#continuing-after-a-refusal"
+    steps:
+      - beat_2_turn_it_began
+  - id: repeat_the_case_from_a_clean_start
+    wrong_belief: "If a case passes once after a complaint, the fault is gone."
+    fact: "A case that passes in one run can fail in the next, so run it many times and start each run from a clean environment, because leftover files or cached data can make several runs fail for the same hidden reason."
+    sources:
+      - "anthropic-research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+      - "anthropic-research/demystifying-evals-for-ai-agents#design-the-eval-harness-and-graders"
+    official_url: "https://www.anthropic.com/research/demystifying-evals-for-ai-agents#how-to-think-about-non-determinism-in-evaluations-for-agents"
+    steps:
+      - beat_4_run_twenty_times

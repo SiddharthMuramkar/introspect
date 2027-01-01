@@ -1,0 +1,119 @@
+asset_id: ccdvp_first_wrong_repeat_lab
+lesson_id: ccdvp-find-the-first-wrong-step
+widget_kind: what_if_lab
+title: "Sometimes $4, mostly $6 (example numbers)"
+task_statement_ids:
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+tutor_notes: >
+  All numbers are invented. The app runs on ten servers, and each new run goes to the next one. Server
+  7 still has the price table of 2024, so this case fails about one time in ten: 2 of 20 runs. The
+  opening run is right, and that is the trap. With changed wording and versions, 5 of 20 runs fail for
+  several reasons. Only 20 equal runs, with the failed ones next to the good ones, show server 7.
+  Don't name the server, or the setting that is missing, before the Learner has found it. If the
+  Learner had found nothing that the failed runs share, it would count as ordinary variation, and a
+  clearer rule or a check in code would help.
+lab:
+  form: guess_and_run
+  goal: "Find out how often the price is wrong and what the failed runs share. Then make a repair that holds."
+  controls:
+    - type: options
+      id: runs
+      label: "How often you run the case"
+      start: once
+      options:
+        - { id: once, label: "Once" }
+        - { id: twenty, label: "20 times" }
+    - type: options
+      id: same
+      label: "What you keep the same"
+      start: nothing
+      options:
+        - { id: nothing, label: "Nothing: wording, version and leftover data may change" }
+        - { id: fixed, label: "Question, version and a clean start (no leftover data)" }
+    - type: options
+      id: compare
+      label: "What you look at"
+      start: one_failed
+      options:
+        - { id: one_failed, label: "One failed run, very closely" }
+        - { id: side_by_side, label: "Failed runs next to good runs" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: cause_found, label: "I find the cause, and the repair holds" }
+      - { id: no_cause, label: "I see wrong prices, but not their cause" }
+      - { id: looks_fine, label: "All looks fine, and the wrong price comes back" }
+  rows:
+    - id: how_often
+      title: "How often is the price wrong?"
+      detail: "The case: \"What do two hours in Zone C cost?\" The right price is $6."
+      outcomes:
+        - when: { runs: once }
+          right: false
+          text: "1 run, and it says $6. It looks as if nothing is wrong."
+        - when: { runs: twenty, same: nothing }
+          right: false
+          text: "5 of 20 prices are wrong. But the wording and the version changed between the runs, so this number mixes several faults."
+        - when: { runs: twenty, same: fixed }
+          right: true
+          text: "2 of 20 runs say $4. So this case fails about one time in ten."
+    - id: what_is_shared
+      title: "What do the failed runs share?"
+      outcomes:
+        - when: { runs: once, compare: one_failed }
+          right: false
+          text: "You have only the driver's failed run. It shows an old phone, 9:14 in the morning and server 7. Each of these could be the cause."
+        - when: { runs: once, compare: side_by_side }
+          right: false
+          text: "The driver's failed run and your good run differ in the phone, the time and the server. Each of these could be the cause."
+        - when: { runs: twenty, same: nothing, compare: one_failed }
+          right: false
+          text: "You pick one of the 5 failed runs. It shows a long question, an old version and server 4. Each of these could be the cause."
+        - when: { runs: twenty, same: nothing, compare: side_by_side }
+          right: false
+          text: "The 5 failed runs differ in wording, version and server. So do the 15 good runs. Nothing stands out."
+        - when: { runs: twenty, same: fixed, compare: one_failed }
+          right: false
+          text: "You pick one of the 2 failed runs. It shows server 7 and a slow answer. You can't tell if good runs show the same."
+        - when: { runs: twenty, same: fixed, compare: side_by_side }
+          right: true
+          text: "Both failed runs went to server 7. None of the 18 good runs did."
+    - id: repair_holds
+      title: "Does your repair hold next week?"
+      outcomes:
+        - when: { runs: once }
+          right: false
+          text: "You repair nothing and close the ticket. Next week, about one driver in ten sees $4."
+        - when: [{ runs: twenty, same: nothing }, { runs: twenty, same: fixed, compare: one_failed }]
+          right: false
+          text: "You don't know the cause, so you try a stricter prompt. Next week, about one driver in ten sees $4."
+        - when: { runs: twenty, same: fixed, compare: side_by_side }
+          right: true
+          text: "You load the new price table on server 7. Next week, no driver in Zone C sees $4."
+  results:
+    - when: { runs: once, compare: one_failed }
+      line: "None of the three rows is right."
+      why: "One good run isn't a repair. A fault that shows up one time in ten stays hidden in nine of ten single runs."
+    - when: { runs: once, compare: side_by_side }
+      line: "None of the three rows is right."
+      why: "You compare, but you have only one run of each kind. Two single runs always differ in many things. That doesn't show which one matters."
+    - when: { runs: twenty, same: nothing, compare: one_failed }
+      line: "None of the three rows is right."
+      why: "You see that something is wrong. But you ran 20 different tests, so the number says little about this case. And in one failed run, each detail looks suspicious."
+    - when: { runs: twenty, same: nothing, compare: side_by_side }
+      line: "None of the three rows is right."
+      why: "You compare many runs, but you ran 20 different tests. With so many differences, the one that matters can't stand out."
+    - when: { runs: twenty, same: fixed, compare: one_failed }
+      line: "One of the three rows is right."
+      why: "You know how often this case fails. But in one failed run, each detail looks suspicious. You can't see what is unusual before you know what is normal."
+    - when: { runs: twenty, same: fixed, compare: side_by_side }
+      line: "All three rows are right."
+      why: "The app runs on ten servers, and each new run goes to the next one. Server 7 still had the price table of 2024. You kept the rest the same, so this one difference stood out."
+      note: "If you had found nothing that the failed runs share, you would treat it as ordinary variation. Then a clearer rule or a check in your code helps. A fault that is rarer than this one needs more than 20 runs."
