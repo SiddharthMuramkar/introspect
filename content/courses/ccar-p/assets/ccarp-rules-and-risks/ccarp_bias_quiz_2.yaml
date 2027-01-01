@@ -26,8 +26,8 @@ prompt_markdown: >-
   test has 400 complaints from each group, and two people agree with its list of right answers.
   Claude also gets its examples from 100 past complaints, and only 3 of those come from villages.
   Then the team takes the line "Complaints from busy areas come first" out of the prompt. In the same
-  test, the gap closes. But the team still needs a rule about what comes first. Which step repairs
-  the source of the gap?
+  test, the gap closes. But Claude still has to choose which complaints come first. Which step
+  repairs the source of the gap?
 options:
   - option_id: opt_v9d3n7kx
     label: "Add past complaints from villages to the examples, with the right marks"

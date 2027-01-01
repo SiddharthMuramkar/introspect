@@ -14,6 +14,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/ticket-routing"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-legal/aup"
+    scope_constraint: standard
 tutor_notes: >-
   A gap of 0 has several possible causes. Let the Learner name two bad ones, and then ask which of
   the four answers would show both of them.
@@ -38,7 +41,7 @@ server_only:
   per_option_rationales:
     opt_k5t8d3wn: "The 500 reports from each group were new, and they are enough for a gap of this size. A second 0 still wouldn't say if both groups are at 94%, or both at 78%."
     opt_m9x4q7jc: "The first number shows if villages got better or cities got worse. The second one shows if the app simply marks too much as urgent. Both would also give a gap of 0."
-    opt_b3h6v8sr: "Then people read all 3,000 reports a day, and the app saves them no work. Anthropic's rules ask for such a review in decisions about a person, such as who gets a job, a home or a loan."
+    opt_b3h6v8sr: "Then people read all 3,000 reports a day, and the app saves them no work. Anthropic's rules ask for such a review in high-risk decisions about a person, such as who gets a job, a home or a loan."
     opt_y7n2g5fz: "This number could show that the app marks too much as urgent. But it is one number for everybody, so it doesn't show if the villages got better or the cities got worse."
   explanation_summary: >-
     A gap of 0 can mean that the villages are better off, that the cities are worse off, or that

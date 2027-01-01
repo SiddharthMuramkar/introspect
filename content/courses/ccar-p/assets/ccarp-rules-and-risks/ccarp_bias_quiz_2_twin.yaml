@@ -25,8 +25,8 @@ prompt_markdown: >-
   A heating company lets Claude decide which faults get a technician today. In a test, faults in
   letters get one less often than the same faults in the web form. The test has 350 faults of
   each kind, and two people agree with its right answers. The team takes the line "Short reports
-  come first" out of the prompt, but the gap stays. Claude gets its examples
-  from 200 past faults, and only 4 are letters. Which step fits this gap?
+  come first" out of the prompt, but the gap stays. Claude gets its examples from 200 past faults,
+  and only 4 are letters. Which step fits this gap?
 options:
   - option_id: opt_e6r9m3td
     label: "Write a line about the danger of the fault, in place of the old one about the length"
