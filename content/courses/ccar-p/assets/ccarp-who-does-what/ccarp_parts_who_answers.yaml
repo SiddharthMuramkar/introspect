@@ -20,8 +20,8 @@ tutor_notes: >
   claim. A partial approval doesn't count as favorable.
 prompt_markdown: >-
   In four language schools, Claude proposes the grades for a written final exam, and the letters go out
-  at five o'clock. Each school checks the grades in its own way. A student calls one of them: "Why did I
-  get a 4?" In which school does somebody answer for her grade?
+  each day at five o'clock. Each school checks the grades in its own way. A student calls one of them:
+  "Why did I get a 4?" In which school does somebody answer for her grade?
 options:
   - option_id: opt_w4k8r2n6
     label: "A clerk in the front office looks at each letter and clicks yes, about 200 times a day"
