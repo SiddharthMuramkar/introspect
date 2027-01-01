@@ -16,23 +16,24 @@ source_refs:
     ref_value: "platform/preserved-thinking-prefix-checks"
     scope_constraint: standard
 tutor_notes: >
-  Flipped fact: here the app saves nothing and sends nothing, and 15 chats are still open. So the
-  tempting wrong answer of the parent, starting the chats again, is right. Letting them end on their
-  release is right only when that release gives good answers.
+  Flipped fact: here the app saves nothing and sends nothing, and 15 chats are still open. So
+  starting the chats again, a wrong answer of the parent, is right. Letting them finish on their
+  release is the most tempting wrong answer. It's right only when that release gives good answers.
 prompt_markdown: >
   An optician's app answers questions about glasses in a chat. It can't send or save anything else.
   On Monday, a new release came with last year's prices. Today, the team went back to the release
   before, and new chats get the right prices. But 15 customers are still in a chat that began on
-  Monday's release, and most of them have read a price there. What should happen with these 15 chats?
+  Monday's release, and most of them have read a price there. What should happen with these 15
+  chats?
 options:
   - option_id: opt_a7n4x2
-    label: "Let them end on the release that they began with, and keep it running until then."
+    label: "Let them finish on the release that they began with, and give the other release only to new chats."
   - option_id: opt_l2v8g6
-    label: "Move them to the other release, and send each chat along just as it is."
+    label: "Move them to the other release, and keep each chat whole, so that no customer repeats anything."
   - option_id: opt_i9d5s3
-    label: "Give them the other release's prompt, and keep the model that they began with."
+    label: "Put the right prices into their prompt, and go on with them after a short test."
   - option_id: opt_o5z3h9
-    label: "Start them again on the other release, and take only checked facts along."
+    label: "Close them, and begin a new chat with each of these customers on the other release."
 server_only:
   correct_option_ids:
     - opt_o5z3h9
@@ -40,7 +41,7 @@ server_only:
     opt_a7n4x2: "That's right when a chat began on a good release. This one has last year's prices, so each new answer can be wrong too."
     opt_l2v8g6: "Then last year's price is still in the chat. The other release reads it there, and can repeat it."
     opt_i9d5s3: "The wrong price stays in the chat. And on newer models, a new system prompt in an open chat can end with error 400."
-    opt_o5z3h9: "The wrong price isn't in the new chat, so no answer can build on it. The customers don't have to begin from zero."
+    opt_o5z3h9: "The wrong price isn't in the new chat, so no answer can build on it. Take along only facts that somebody has checked, so the customers don't begin from zero."
   explanation_summary: >
     The deciding fact is if the release that a chat began with is good. If it is, let the chat end
     there. If it's bad, start a new chat with checked facts.

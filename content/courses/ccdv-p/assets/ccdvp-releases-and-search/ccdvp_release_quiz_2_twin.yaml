@@ -17,34 +17,37 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Flipped fact: here the question is if the answers are right, and one wrong answer can hurt
-  somebody. So the run in the background, the tempting wrong answer of the parent, is right. The
-  saved cases are two years old, so they say little about today's roofs.
+  somebody. So the run in the background, a wrong answer of the parent, is right. But it needs
+  somebody who knows the right answer. The old prompt can't be that judge, because it gives no rope
+  for many of today's roofs. The saved cases are two years old, so they say little about these roofs
+  too.
 prompt_markdown: >
   A roofing company's chat tells its workers which rope and belt a roof needs. A new prompt passed
-  all saved cases, but these are two years old, and the company builds other roofs today. One wrong
-  rope can cost a life. The team wants to know if the new prompt is right for today's roofs. What
-  should it do first?
+  all saved cases, but these are two years old, and the company builds other roofs today. For many
+  of these roofs, the old prompt only says: "Ask the boss. She knows these roofs." One wrong rope
+  can cost a life. The team wants to know if the new prompt is right for today's roofs. What should
+  it do first?
 options:
   - option_id: opt_x3h6p9
-    label: "Give it to 1 in 10 workers for a week, and let experts grade both groups' answers."
+    label: "Give it to 1 in 20 workers first, and stop it if the answers about any one kind of roof get worse."
   - option_id: opt_j9v4c5
-    label: "Give it to the most careful workers for a week, and count what they report."
+    label: "Let it answer in the background first, and compare it with the old prompt for each kind of roof."
   - option_id: opt_g5t8k2
-    label: "Let it answer in the background for a week, and let experts grade its answers."
+    label: "Let it answer in the background first, and let the boss read through the answers each evening."
   - option_id: opt_n7b2d6
-    label: "Run the saved cases for each kind of roof, and let experts grade both prompts."
+    label: "Run the saved cases once more, and compare it with the old prompt for each kind of roof."
 server_only:
   correct_option_ids:
     - opt_g5t8k2
   per_option_rationales:
-    opt_x3h6p9: "These workers read the answers before an expert has graded them. One wrong rope is enough to hurt somebody."
-    opt_j9v4c5: "Careful people notice more, but they also climb with these answers. Nobody has checked them before."
-    opt_g5t8k2: "The workers go on reading the old prompt's answers. The experts get real questions about today's roofs, and a mistake hurts nobody."
+    opt_x3h6p9: "These workers climb with answers that nobody has checked. One wrong rope is enough to hurt somebody, before the rule stops anything."
+    opt_j9v4c5: "This hurts nobody. But for many of today's roofs, the old prompt names no rope, so there's nothing to compare with."
+    opt_g5t8k2: "The workers go on reading the old prompt's answers. The boss sees real questions about today's roofs and knows the right rope, and a mistake hurts nobody."
     opt_n7b2d6: "The prompt has passed these cases already, and they are about older roofs. They can't show how it does on today's."
   explanation_summary: >
     The deciding fact is what one wrong answer can do. A run in the background gives real questions
-    from today, and no worker reads the answers. When they are right, a small share of workers comes
-    next.
+    from today, and no worker reads the answers. But somebody who knows roofs has to check them.
+    When they are right, a small share of workers comes next.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/optimizing-for-cost-and-intelligence#measure-on-your-own-workload"
