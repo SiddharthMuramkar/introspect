@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccdv-p-v1.0-rc1
 pinecone_namespace: ccdv-p-knowledge-v1-0
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -27,7 +27,7 @@ lessons: []
   # ccdvp-survive-a-restart
   #survive-a-restart# - lessons/ccdvp-long-runs/ccdvp-survive-a-restart.yaml
   # ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small# - lessons/ccdvp-long-runs/ccdvp-keep-a-long-run-small.yaml
+  - lessons/ccdvp-long-runs/ccdvp-keep-a-long-run-small.yaml
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
@@ -45,7 +45,7 @@ lessons: []
   # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
   # END Topic 11: ccdvp-unattended-and-company
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -75,16 +75,16 @@ widget_assets: []
   #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_quiz_2_twin.yaml
   #survive-a-restart# - assets/ccdvp-long-runs/ccdvp_restart_quiz_3_twin.yaml
   # ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_clear_the_window.yaml
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_memory_design.yaml
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_add_at_the_end.yaml
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_check_the_summary.yaml
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_1.yaml
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_2.yaml
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_3.yaml
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_1_twin.yaml
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_2_twin.yaml
-  #keep-a-long-run-small# - assets/ccdvp-long-runs/ccdvp_small_quiz_3_twin.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_clear_the_window.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_memory_design.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_add_at_the_end.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_check_the_summary.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_1.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_2.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_3.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_1_twin.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_2_twin.yaml
+  - assets/ccdvp-long-runs/ccdvp_small_quiz_3_twin.yaml
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)

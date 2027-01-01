@@ -1,0 +1,138 @@
+asset_id: ccdvp_small_memory_design
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: scenario_walkthrough
+title: "Walkthrough: What the Agent Remembers"
+subtitle: "An agent gets a memory. Decide what goes in, what it looks like and when it goes out."
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The phone company uses the memory tool on the Messages API, so its own app carries out each file
+  action and can refuse one. Decision 1: steps of today's case stay in the session, a customer's
+  lasting wish goes into that customer's folder, and the shared price table is read-only. Decision
+  2: code refuses a note without fixed fields. This checks the shape and not the truth. Decision 3:
+  delete notes after their end date, and put notes after the rules and tools, because text that
+  differs per customer breaks the cached start for all that follows. Fixed fields and end dates are
+  good engineering practice. The docs say, more generally, to use structured formats for state data
+  and to delete memory files that nobody has used for a long time. Let the Learner choose first.
+stages:
+  - stage_id: stage_place
+    beat_id: beat_2_memory_design
+    title: "Decision 1: Three kinds of facts"
+    prompt_markdown: >
+      The phone company switches on the memory tool, so its app carries out each file action. The
+      agent needs three kinds of facts: the open steps of today's case, a customer's wish ("Call me
+      after 6 pm"), and the price table for all customers. Where should they go?
+    choices:
+      - choice_id: all_in_folder
+        label: "All three into a memory folder for this customer"
+        consequence_markdown: >
+          In March, the prices change, and thousands of folders still hold the old table. Also, the
+          agent starts a new case with open steps that were done long ago.
+        tradeoff_note: "One folder per customer is right for the wish. It's wrong for the other two."
+        risk_level: high
+        next_stage_id: stage_shape
+      - choice_id: shared_read_write
+        label: "Steps in the session, the wish in the customer's folder, prices in a shared folder for reading and writing"
+        consequence_markdown: >
+          It works for weeks. Then a caller says, "My plan costs 9 euros," and the agent corrects
+          the table for him. From now on, every session tells every customer the wrong price.
+        tradeoff_note: "In Managed Agents, a memory store works like this if you don't set `access`."
+        risk_level: high
+        next_stage_id: stage_shape
+      - choice_id: shared_read
+        label: "Steps in the session, the wish in the customer's folder, prices in a shared folder just for reading"
+        consequence_markdown: >
+          The steps end with the case, and the wish is still there next year. When a caller names a
+          wrong price, the app refuses the change. The company's own code updates the table.
+        tradeoff_note: "In Managed Agents, `read_only` does this for a whole memory store."
+        risk_level: low
+        next_stage_id: stage_shape
+      - choice_id: all_in_session
+        label: "All three in the session, so that nothing old stays behind"
+        consequence_markdown: >
+          Next month, the customer gets a call at 9 in the morning. The new session started without
+          the old one, so nobody knew about the wish.
+        tradeoff_note: "A session is a good place for the steps of one case, and for nothing that must last."
+        risk_level: medium
+        next_stage_id: stage_shape
+
+  - stage_id: stage_shape
+    beat_id: beat_2_memory_design
+    title: "Decision 2: Notes that nobody understands"
+    prompt_markdown: >
+      After three months, one customer's folder holds these notes: "prefers evening", "new number??"
+      and "said no, I think". The agent reads them and calls an old number. What should the team
+      change?
+    choices:
+      - choice_id: ask_nicely
+        label: "Write in the system prompt: \"Save clear and complete notes\""
+        consequence_markdown: >
+          Most notes get better. But now and then one still has no date, and nothing stops it. The
+          agent reads it months later and has to guess again.
+        tradeoff_note: "A prompt asks for good notes. It can't refuse a bad one."
+        risk_level: medium
+        next_stage_id: stage_age
+      - choice_id: fixed_fields
+        label: "Let the app refuse a note without the fields `topic`, `value`, `source` and `date`"
+        consequence_markdown: >
+          Claude tries to save "new number??", and the app returns an error that names the missing
+          fields. Claude asks the customer and saves a complete note. Later, the agent sees which
+          number is newer.
+        tradeoff_note: "Code checks the shape of a note, not its truth. The field `source` shows who said it."
+        risk_level: low
+        next_stage_id: stage_age
+      - choice_id: save_all_talk
+        label: "Save the full talk of each case, so that no detail is missing"
+        consequence_markdown: >
+          Now the agent reads months of talk before each case. The window fills up early, and the
+          folder still holds two phone numbers that don't match.
+        tradeoff_note: "More text isn't more order. A note should hold what the next case needs."
+        risk_level: medium
+        next_stage_id: stage_age
+
+  - stage_id: stage_age
+    beat_id: beat_2_memory_design
+    title: "Decision 3: An old offer and a lost cache"
+    prompt_markdown: >
+      A note from last year says, "Offer the summer deal: 30% off." In January, the agent still
+      offers it. Also, the app puts each customer's notes at the top of the system prompt, before
+      the rules, and each new case has to save all the rules to the cache again. What should the
+      team do?
+    choices:
+      - choice_id: expire_keep_top
+        label: "Give notes an end date, and leave them at the top"
+        consequence_markdown: >
+          The old deal is gone. But the notes differ for each customer, and the rules come after
+          them. So Claude has to save the same rules again for each new case.
+        tradeoff_note: "One of the two problems is solved."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: expire_move_down
+        label: "Give notes an end date, and put them after the rules"
+        consequence_markdown: >
+          The app deletes the old deal. Tools and rules are the same for all customers, so each new
+          case reads them from the cache. Claude saves just the few notes that follow.
+        tradeoff_note: "If Claude reads notes with the memory tool, they come as tool results and stand after the rules anyway."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: keep_move_down
+        label: "Keep all notes, and put them after the rules"
+        consequence_markdown: >
+          Now each new case reads the rules from the cache. But the summer deal is still in the
+          notes, and the agent offers it in February, too.
+        tradeoff_note: "A cheap request with a wrong note gives a wrong answer."
+        risk_level: medium
+        next_stage_id: null

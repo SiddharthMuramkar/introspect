@@ -1,0 +1,70 @@
+asset_id: ccdvp_small_check_the_summary
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: concept_check
+title: "A lost rule and a flood of rows"
+check_id: chk_ccdvp_small_check_the_summary
+check_kind: multi_select
+pick_count: 2
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/manage-tool-context"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+tutor_notes: >
+  Each problem needs its own fix, and each fix solves just one problem. Problem 1: the rule was in a
+  `system` message in the chat, and compaction summarized this message like all the others, so the
+  rule stopped applying. Problem 2: the results fill the window, not the five tool definitions. Ask
+  for each option: what does it take out of the window, or what does it bring back? Don't name the
+  two fixes before the Learner has answered. All numbers are invented.
+prompt_markdown: |
+  The phone company now uses Claude for two jobs, and each has a problem:
+
+  1. At 2 pm, your app added a `system` message to a long chat: "No more discounts today." At 3 pm, your code compacted the whole chat. At 4 pm, the agent gives a customer 10% off.
+  2. A report agent has just 5 tools. Each database query returns 50,000 rows, and Claude needs one total from them. After a few queries, the window is full.
+
+  Which two changes solve both problems?
+options:
+  - option_id: opt_k7w3n8d5
+    label: "Set `defer_loading` on the 5 tools so that their results take less room"
+  - option_id: opt_c4t9x2m6
+    label: "Send the rules that still hold as a `system` message again after compaction"
+  - option_id: opt_r8b5j3v7
+    label: "Put a cache mark after the rows so that they take less room in the next request"
+  - option_id: opt_h2q6f9z4
+    label: "Let Claude write a script that runs the queries and returns the totals"
+server_only:
+  correct_option_ids:
+    - opt_c4t9x2m6
+    - opt_h2q6f9z4
+  per_option_rationales:
+    opt_k7w3n8d5: >
+      `defer_loading` keeps tool definitions out of the window. Five definitions are small. The
+      50,000 rows are results, and they'd still come in.
+    opt_c4t9x2m6: >
+      This solves problem 1. Compaction summarized the `system` message like every other message, so
+      its rule stopped applying. Send the rule again after the next user message, and leave it in
+      the chat.
+    opt_r8b5j3v7: >
+      A cached text is cheaper to read, but it's as long as before. The rows would still fill the
+      window.
+    opt_h2q6f9z4: >
+      This solves problem 2. The script gets the 50,000 rows and adds them up outside the chat, so
+      Claude reads just the total. This is programmatic tool calling.
+  explanation_summary: >
+    After compaction, send each rule again that still holds. Then choose the tool that fits what
+    fills the window: tool search for many definitions, a script for large results. Caching lowers
+    the price, not the size.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/manage-tool-context"
+      scope_constraint: standard

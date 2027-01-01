@@ -1,0 +1,60 @@
+asset_id: ccdvp_small_quiz_3
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: concept_check
+title: "Quiz 3: Hall 4 closes at night"
+check_id: chk_ccdvp_small_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_add_at_the_end
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mid-conversation-system-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Ask two questions about each option: what stands after the place that changes, and whose words
+  does Claude see?
+prompt_markdown: >-
+  A museum's agent plans the tours of the night guards. It has worked for five hours in one
+  chat, and each request reads this chat from the cache. At 1 am, Hall 4 closes. From now on, no
+  tour goes through it, whatever a guard writes. The model accepts `system` messages in the
+  chat. What should the app do?
+options:
+  - option_id: opt_c8n4t6w3
+    label: "Compact the chat and write the rule into the new summary"
+  - option_id: opt_s5k9r2f7
+    label: "Write the rule into the system prompt and send it with the next request"
+  - option_id: opt_y3b7h8m5
+    label: "Add a `user` message with the rule from the museum after the newest guard message"
+  - option_id: opt_q6v2j4x9
+    label: "Add a `system` message with the rule after the newest guard message"
+server_only:
+  correct_option_ids:
+    - opt_q6v2j4x9
+  per_option_rationales:
+    opt_c8n4t6w3: >
+      A summary in the place of the chat costs an extra pass and a new cache write, just to add
+      one sentence. And a summary isn't the place for a rule that counts more than a guard's
+      wish.
+    opt_s5k9r2f7: >
+      Claude would follow it. But the system prompt stands before the chat, so Claude would have
+      to save five hours of chat again.
+    opt_y3b7h8m5: >
+      The chat stays in the cache. But Claude takes a `user` message for the words of a guard,
+      so another guard can ask for something else.
+    opt_q6v2j4x9: >
+      Nothing before the message changes, so the chat still comes from the cache. And Claude
+      takes it for the museum's words, which count more than a guard's wish.
+  explanation_summary: >
+    A rule that arrives in the middle of a run goes to the end, as a `system` message. The
+    cached start stays useful, and the rule counts more than what users write.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/mid-conversation-system-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard

@@ -1,0 +1,59 @@
+asset_id: ccdvp_small_quiz_1
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: concept_check
+title: "Quiz 1: The bill of the wine importer"
+check_id: chk_ccdvp_small_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_clear_the_window
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what happens to the cached text behind a cleared place. Then ask how often this app
+  clears, and what would happen to the window without clearing.
+prompt_markdown: >-
+  A wine importer's agent checks delivery papers all day in one chat. Without clearing, old tool
+  results would fill the window by noon. So after each tool call, your app clears the oldest
+  result. Now the window has room, but the bill is higher. The `usage` numbers show that Claude
+  saves most of the chat to the cache again in almost every request. What should the team
+  change?
+options:
+  - option_id: opt_v3m8k5t2
+    label: "Set one more cache mark right after the newest tool result"
+  - option_id: opt_n6c2w9x4
+    label: "Stop clearing and leave the old results in the chat"
+  - option_id: opt_j9r4f7b6
+    label: "Clear many old results at once and do it seldom"
+  - option_id: opt_d5h7z3q8
+    label: "Compact the chat after each tool call instead"
+server_only:
+  correct_option_ids:
+    - opt_j9r4f7b6
+  per_option_rationales:
+    opt_v3m8k5t2: >
+      A mark can't save a start that changes. Each clearing changes an early place in the chat,
+      so the text after it has to be saved again, wherever the marks are.
+    opt_n6c2w9x4: >
+      Then the cache works, but the window is full by noon, and the agent can't finish its day.
+    opt_j9r4f7b6: >
+      Each clearing costs one new cache write, however much you clear. With a few large
+      clearings, the window gets its room, and most requests read the chat from the cache.
+    opt_d5h7z3q8: >
+      A new summary after each call changes the chat each time, too. And each summary costs an
+      extra pass over the chat.
+  explanation_summary: >
+    Clearing makes room, but the text after the first cleared place has to be saved again. If a
+    run needs clearing, do it seldom and take out a lot each time.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/context-editing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard

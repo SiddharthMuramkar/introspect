@@ -1,0 +1,111 @@
+asset_id: ccdvp_small_clear_the_window
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: what_if_lab
+title: "Two hours on one line fault"
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  The best answer depends on three facts, checked in this order. A later session needs a fact that
+  isn't saved: write it to memory first (C). The window has plenty of room: change nothing (D). Old
+  tool results and old thinking make up most of the chat: clear them (A). The talk makes up most of
+  it: compact (B). How the app shows the answer never changes the best answer. All numbers are
+  invented. Don't quote the deciding sentence, don't say which fact to switch, and don't say
+  beforehand that streaming doesn't matter. If asked: clearing keeps the newest results (three by
+  default) and the newest thinking, and each clearing costs a new cache write, so clear seldom and a
+  lot at once.
+lab:
+  form: change_a_fact
+  first_task: "Click the sentence that decides which answer is best."
+  sentences:
+    - id: story
+      text: "A phone company's agent has worked on one line fault for two hours."
+      reply: "True, but a long run doesn't always need a clean-up. Look at what the other facts say."
+    - id: tomorrow
+      text: "Nobody needs this chat after today."
+      other: "Tomorrow, a new session needs the agreed repair date. It isn't saved yet."
+      reply: "True, so there's nothing to save, and C is out. But three answers are left."
+    - id: window
+      text: "The context window is 85% full."
+      other: "The context window is 15% full."
+      reply: "True, so Claude needs room soon, and D is out. But this doesn't tell you what to take away."
+    - id: filling
+      text: "Old tool results and old thinking make up most of the chat."
+      other: "A long talk with the customer makes up most of the chat."
+      decides: true
+      reply: "Claude has already used the old results. Clear them (A), and the talk stays word for word."
+    - id: delivery
+      text: "The app shows each answer when it's complete."
+      other: "The app now streams each answer, word by word."
+      reply: "This tells you how an answer gets to the customer. It doesn't tell you what is in the window."
+  answers:
+    - id: clear_old
+      text: "Clear the old tool results and the old thinking"
+      fits: "Nothing to save, a window that is nearly full, and mostly old tool results and old thinking in it."
+    - id: compact_chat
+      text: "Compact the chat into a summary"
+      fits: "Nothing to save, a window that is nearly full, and mostly talk in it."
+    - id: save_first
+      text: "Write the facts to memory first"
+      fits: "A later session needs a fact that isn't saved yet."
+    - id: change_nothing
+      text: "Change nothing"
+      fits: "Nothing to save, and a window with plenty of room."
+  results:
+    - when: { tomorrow: other, window: start }
+      best: save_first
+      why: "A new session starts without this chat, and a summary can lose the date. So write it to memory first. After that, make room."
+    - when: { tomorrow: other, window: other }
+      best: save_first
+      why: "A new session starts without this chat, so write the date to memory. The window has plenty of room, so nothing else has to change."
+    - when: { tomorrow: start, window: other }
+      best: change_nothing
+      why: "There's plenty of room. Clearing or a summary would break the cached start, and you'd pay for that without a need."
+    - when: { tomorrow: start, window: start, filling: start }
+      best: clear_old
+      why: "Claude has used the old results. Clearing leaves the talk and the newest results as they are. Clear seldom and a lot at once: each time, the text after the first cleared place is saved to the cache again."
+    - when: { tomorrow: start, window: start, filling: other }
+      best: compact_chat
+      why: "There's little to clear, so a summary makes the talk shorter. It covers every message that your code sends with the request. Leave out the newest ones if Claude needs their exact words."
+  rounds:
+    - type: switch
+      task: "Change one fact so that B becomes the best answer."
+      target: compact_chat
+      replies:
+        tomorrow: "Now a fact is missing for tomorrow's session, so C becomes the best answer."
+        window: "Now the window has plenty of room, so D becomes the best answer."
+        filling: "Now there's little to clear, and the talk fills the window, so a summary (B) is best. It covers every message that your code sends with the request. Leave out the newest ones if Claude needs their exact words."
+        delivery: "The old tool results still fill the window, so A stays the best answer."
+    - type: trick
+      task: "The app now streams each answer, word by word. Which answer is best now?"
+      switches: delivery
+      reply: "B stays the best answer. Streaming changes how an answer gets to the customer. The window holds the same long talk as before."
+    - type: switch
+      task: "Change one fact so that D becomes the best answer."
+      target: change_nothing
+      replies:
+        tomorrow: "Now a fact is missing for tomorrow's session, so C becomes the best answer."
+        window: "Now there's plenty of room, so D is best. Clearing or a summary would break the cached start, and you'd pay for that without a need."
+        filling: "Now old tool results fill the window again, so A becomes the best answer. Clear seldom and a lot at once, because each time Claude has to save the text behind them again."
+        delivery: "The long talk still fills the window, so B stays the best answer."
+    - type: switch
+      task: "Change one fact so that C becomes the best answer."
+      target: save_first
+      replies:
+        tomorrow: "Now the repair date would be lost, because a new session starts without this chat. Write it to memory first, so C is best. This comes before any clearing or summary."
+        window: "Now the window is nearly full of talk again, so B becomes the best answer."
+        filling: "The window still has plenty of room, so D stays the best answer."
+        delivery: "The window still has plenty of room, so D stays the best answer."
+  free_task: "Now switch any fact you like."

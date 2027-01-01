@@ -1,0 +1,55 @@
+asset_id: ccdvp_small_quiz_2
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: concept_check
+title: "Quiz 2: Yoga at the wrong time"
+check_id: chk_ccdvp_small_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_memory_design
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+tutor_notes: >
+  Ask who has to write each of the two kinds of notes. Then ask what access a store has if
+  nobody sets it.
+prompt_markdown: >-
+  A gym chain's agent runs in Managed Agents. One memory store holds each member's wishes and
+  the timetable of all gyms. The team attached it without setting `access`. The agent has to
+  save new wishes. The office updates the timetable. Yesterday, a member said that yoga is at 7
+  now, and the agent changed the timetable. Since then, all members have got the wrong time.
+  Which change fits best?
+options:
+  - option_id: opt_g4w9k2s7
+    label: "Move the timetable into a separate store with `read_only` access"
+  - option_id: opt_t8c5n3h6
+    label: "Set `read_only` access on the store that holds both"
+  - option_id: opt_x2v7f9m4
+    label: "Write in the system prompt that members can't change the timetable"
+  - option_id: opt_b6j3q8r5
+    label: "Give each member a store with a timetable copy"
+server_only:
+  correct_option_ids:
+    - opt_g4w9k2s7
+  per_option_rationales:
+    opt_g4w9k2s7: >
+      Now the file system refuses a change to the timetable, whatever a member says. The agent
+      can go on saving wishes in the other store.
+    opt_t8c5n3h6: >
+      This protects the timetable. But the agent can't save a new wish any more, and that's part
+      of its job.
+    opt_x2v7f9m4: >
+      This lowers the risk. But one clever or confusing message can be enough, and the store
+      would accept the change.
+    opt_b6j3q8r5: >
+      Then a wrong time reaches just one member. But the agent can change each copy, and the
+      office has to update thousands of them.
+  explanation_summary: >
+    Notes that the agent writes and facts that it just reads need different access. A memory
+    store is attached with `read_write` unless you set something else, so shared facts get their
+    own store with `read_only`.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-memory"
+      scope_constraint: standard

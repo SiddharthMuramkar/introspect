@@ -1,0 +1,54 @@
+asset_id: ccdvp_small_quiz_2_twin
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: concept_check
+title: "Twin 2: Opening hours and a timetable"
+check_id: chk_ccdvp_small_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_memory_design
+twin_of_asset_id: ccdvp_small_quiz_2
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the agent saves nothing. Ask which notes in this store the
+  agent has to write.
+prompt_markdown: >-
+  A gym chain's agent runs in Managed Agents. One memory store holds the opening hours and the
+  timetable of all gyms. The team attached it without setting `access`. The office updates both,
+  and the agent saves no notes at all. Yesterday, a member said that yoga is at 7 now, and the
+  agent changed the timetable. Since then, all members have got the wrong time. Which change
+  fits best?
+options:
+  - option_id: opt_r5d8w3k6
+    label: "Write in the system prompt that members can't change the timetable"
+  - option_id: opt_m9f2t7c4
+    label: "Give each member a store with a timetable copy"
+  - option_id: opt_h3z6x5n8
+    label: "Set `read_only` access on the store that holds both"
+  - option_id: opt_k7q4b9v2
+    label: "Move the timetable into a separate store with `read_only` access"
+server_only:
+  correct_option_ids:
+    - opt_h3z6x5n8
+  per_option_rationales:
+    opt_r5d8w3k6: >
+      This lowers the risk. But one confusing message can be enough, and the store would accept
+      the change.
+    opt_m9f2t7c4: >
+      The agent could change each copy, and the office would have to update thousands of them.
+    opt_h3z6x5n8: >
+      The agent needs to read both and to write neither. Now the file system refuses each
+      change, and the office can go on updating the store.
+    opt_k7q4b9v2: >
+      The timetable would be safe. But the agent could change the opening hours, because their
+      store is open for writing.
+  explanation_summary: >
+    Give an agent the access that its job needs. This agent writes nothing, so one store with
+    `read_only` protects all shared facts.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-memory"
+      scope_constraint: standard

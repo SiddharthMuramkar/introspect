@@ -1,0 +1,274 @@
+lesson_id: ccdvp-keep-a-long-run-small
+topic_id: ccdvp-long-runs
+title: "Keep a long run small without paying twice"
+learner_title: "Keep a long run small without paying twice"
+slug: ccdvp-keep-a-long-run-small
+display_order: 2
+is_lab: false
+learning_goal: >
+  Choose between clearing, compaction, memory and doing nothing from what a long run needs, design
+  what an agent may remember, add a rule or a tool without losing the cached start, and check what
+  a summary left out.
+summary: >
+  Take out what a long run no longer needs, and add what is new at the end, because Claude has to
+  save everything again that comes after a change. Covers context editing, compaction, memory
+  design, mid-conversation system messages, tool search and programmatic tool calling.
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccdv-p-v1.0"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/context-editing"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-keep-recent-turns"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/memory-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-memory"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-prompting-best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/mid-conversation-system-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/tool-search-tool"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/manage-tool-context"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_small_clear_the_window
+  - ccdvp_small_memory_design
+  - ccdvp_small_add_at_the_end
+  - ccdvp_small_check_the_summary
+
+quiz_asset_ids:
+  - ccdvp_small_quiz_1
+  - ccdvp_small_quiz_2
+  - ccdvp_small_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_clear_the_window
+    title: "Context editing, compaction, memory or nothing"
+    target_concept: >
+      Four answers to a growing chat, checked in this order. If a later session needs a fact that
+      isn't saved yet, write it to memory first. If the window has plenty of room, change nothing:
+      on a short run, clearing costs more than it saves. If old tool results and old thinking fill
+      the chat, clear them with context editing. Otherwise compact. For most long chats, the docs
+      call server-side compaction the primary strategy, and context editing gives finer control.
+      Both are in beta. Clearing makes the cached text after the first cleared place useless, so
+      clear seldom and a lot at once (`clear_at_least` sets a minimum). Context editing keeps the
+      last three tool uses by default. On-demand compaction summarizes every message that is sent
+      with the request. Recent turns stay word for word only if the app leaves them out and sends
+      them after the summary. Compaction at a token threshold runs inside an ordinary request.
+      Don't name the best answer for the current facts before the Learner has clicked.
+    exam_traps:
+      - "Clearing one old result before every request, which breaks the cached start each time"
+      - "Believing that compaction keeps the newest turns word for word by itself"
+      - "Clearing or compacting a short run that has plenty of room"
+    check_goal: >
+      Learner finds the sentence that decides, then changes one fact at a time until each of the
+      four answers has been the best one, with one trick round about streaming.
+    asset_ids:
+      - ccdvp_small_clear_the_window
+    pinned_source_refs:
+      - "platform/compaction-on-demand#limits-and-interactions-with-other-features"
+      - "platform/compaction-keep-recent-turns#choose-which-turns-to-keep"
+    learner:
+      title: "Take away what fills the window"
+      explain: |
+        An agent works on one case for hours. Its context window fills with talk, old tool results and old thinking (what Claude worked out for itself before it answered).
+
+        The API has two ways to make room, both in beta:
+
+        - **Context editing** clears old tool results and old thinking. The talk stays word for word.
+        - **Compaction** puts one summary in the place of many messages.
+
+        Neither is free: the cached text after the first change has to be saved again.
+
+        **Memory** works outside the chat: Claude writes notes into files for a later session.
+
+        Ask in this order: Does a later session need a fact that isn't saved yet? Is the window nearly full? What fills it?
+      try_it: "Click the sentence that decides. Then follow the task above the facts and change one fact at a time."
+      opener: "Ask the three questions from the text about this case. What does each fact tell you?"
+      starters:
+        - "When does the API start to clear old results?"
+        - "How much should I clear at one time?"
+        - "What does Claude write into memory?"
+
+  - beat_id: beat_2_memory_design
+    title: "Memory scopes, checked fields, expiry and position"
+    target_concept: >
+      Persistent memory outlives the session, so a wrong note lives on, too. Steps of the current
+      case stay in the session. Lasting wishes of one customer go into that customer's own folder.
+      Reference notes that all customers share are read-only for the agent. With the memory tool,
+      the app carries out each file action, so its code can refuse a write without the fixed fields
+      (topic, value, source, date). Checked fields prove the shape of a note, not its truth. Delete
+      notes that are out of date. Notes that differ per customer go after the rules and tools, so
+      that the cached start stays the same for everybody. In Managed Agents, a memory store is
+      attached with `read_write` by default, and `read_only` makes the file system refuse writes.
+      Don't say which place, shape or position fits before the Learner has chosen.
+    exam_traps:
+      - "One folder that every session may change, with the shared price table in it"
+      - "Asking for clear notes in the prompt although code could refuse a bad one"
+      - "Putting one customer's notes in front of the rules that all customers share"
+    check_goal: >
+      Learner makes three decisions for a phone company's agent: where three kinds of facts live,
+      what a note must look like, and what happens to old notes and the cached start.
+    asset_ids:
+      - ccdvp_small_memory_design
+    pinned_source_refs:
+      - "platform/managed-agents-memory#attach-a-memory-store-to-a-session"
+    learner:
+      title: "Decide what the agent may remember"
+      explain: |
+        **Persistent memory** means notes that outlive the session. Claude writes one today and reads it in another chat next month. A wrong note lives just as long. So answer four questions before you switch memory on:
+
+        - **Place:** How long does this fact matter, and who else reads it?
+        - **Shape:** What must a note contain?
+        - **Age:** When is a note too old?
+        - **Position:** Where in the request do the notes stand?
+
+        With the memory tool, Claude asks for a file action, and your app carries it out or refuses it.
+
+        In Managed Agents, notes live in a memory store, a folder that you attach to a session. Its `access` is `read_write` or `read_only`.
+      try_it: "Make three decisions for the phone company's agent. After each one, read what happens months later. Try the other choices, too."
+      opener: "Start with the three facts of the first decision. How long does each one matter?"
+      starters:
+        - "What is the default access of a memory store?"
+        - "How does my app refuse a bad note?"
+        - "What should never go into memory?"
+
+  - beat_id: beat_3_add_at_the_end
+    title: "Cache-safe instruction changes and deferred tools"
+    target_concept: >
+      A request is cached in the order tools, system prompt, messages. A changed system prompt makes
+      the saved work on all later messages useless. On newer models, among them Opus 5, a message
+      with role `system` at the end of `messages` adds a rule without touching the start, and it
+      takes precedence over the system prompt and over user messages. It can't be the first message
+      and has to follow a user turn. A `user` message keeps the cache too, but Claude reads it as
+      the customer's words. On models that check earlier thinking, such as Opus 5.6, an edited
+      system prompt or tool list can also end in a 400. With `defer_loading: true`, a tool
+      definition stays out of the window until Claude finds it with tool search. The request still
+      sends all definitions. Keep the 3 to 5 most used tools loaded. A tool that was found once
+      stays usable in that chat. The Messages API loads each tool unless `defer_loading` is set,
+      also through the MCP connector, while Claude Code defers MCP tools by default. Don't name the
+      winning settings before the Learner has sent a request.
+    exam_traps:
+      - "Editing the system prompt in the middle of a long run because that's where rules live"
+      - "Sending your app's rule as a `user` message, so that a customer can argue with it"
+      - "Deferring every tool, also the ones that almost every case needs"
+    check_goal: >
+      Learner finds the one pair of settings in which Claude follows the new rule, two hours of talk
+      come from the cache, the window stays small and an everyday tool needs no search.
+    asset_ids:
+      - ccdvp_small_add_at_the_end
+    pinned_source_refs:
+      - "platform/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message"
+      - "platform/prompt-caching-overview#what-invalidates-the-cache"
+    learner:
+      title: "Add new things at the end"
+      explain: |
+        In a long run, each request sends everything again: the tools, the system prompt and the talk. Claude reads the unchanged start from the cache, and that's cheap. What comes after a change is saved again, at a higher price.
+
+        Now a new rule arrives in the middle of a run. The exam asks for a **cache-safe instruction change**: the rule counts from now on, and the saved start stays useful. On newer models, a message in the chat can have the role `system`, too.
+
+        **Tool search** lets Claude look for a tool when it needs one. You mark a tool with `"defer_loading": true`, and its definition stays out of the window until Claude finds it.
+      try_it: "The box shows the request of a phone company's agent. Click **Send to Claude**. Then change the settings until you reach the goal."
+      opener: "Send the request with the starting settings. Which parts of the goal does it miss?"
+      starters:
+        - "Which models take a system message in the chat?"
+        - "How does Claude search for a tool?"
+        - "What happens to tools from an MCP server?"
+
+  - beat_id: beat_4_check_the_summary
+    title: "What a summary leaves out, and the right tool for the right bloat"
+    target_concept: >
+      On-demand compaction summarizes every message that is sent with the request, `system`
+      messages too, so their instructions stop applying. Send each rule that still holds again as a
+      `system` message, right after the next new user turn. Images and documents in the summarized
+      part are gone, and exact numbers can get lost, so keep exact facts outside the chat.
+      `defer_loading` makes a large tool catalog smaller and needs clear tool descriptions. It does
+      nothing for results. Programmatic tool calling runs many tool calls in one script, so large
+      intermediate results stay outside the window. Prompt caching lowers the price of a text and
+      not its size. Don't say which changes fix the two failures before the Learner has answered.
+    exam_traps:
+      - "Expecting a rule from a mid-conversation system message to hold after compaction"
+      - "Using `defer_loading` against large results, although it keeps only definitions out"
+      - "Expecting prompt caching to make the window emptier"
+    check_goal: >
+      Learner picks the two changes that fix two different failures: a rule that stopped holding
+      after a summary, and a window that fills up with the rows of a database.
+    asset_ids:
+      - ccdvp_small_check_the_summary
+    pinned_source_refs:
+      - "platform/compaction-on-demand#limits-and-interactions-with-other-features"
+      - "platform/compaction-keep-recent-turns#choose-which-turns-to-keep"
+    learner:
+      title: "Check what a summary left out"
+      explain: |
+        After compaction, the agent goes on with a summary. It stands in the place of all the messages that your code sent with the request, whatever their role. The main points are still there. An exact number can get lost, and images don't come along. So keep exact facts outside the chat, in a file or in a database.
+
+        If the window fills up again soon, find out what fills it. In the last Step, you met tool search. Here is another way to save room. With **programmatic tool calling**, Claude writes one script that runs many tool calls. The script works with the results outside the chat, and Claude reads just what the script returns.
+      try_it: "Two things went wrong at the phone company. Choose the two changes that solve both problems. Then click **Check answer**."
+      opener: "Take the two problems one at a time. What did Claude still have in its window at that moment?"
+      starters:
+        - "How can I read what a summary kept?"
+        - "Which jobs fit one script with many tool calls?"
+        - "Where should I keep an exact number?"
+
+checked_facts:
+  - id: compaction_covers_every_message_sent
+    wrong_belief: "Compaction keeps the newest messages and every rule from the chat by itself."
+    fact: "On-demand compaction summarizes every message that you send with the request, `system` messages too, so a rule in one of them stops applying, and recent turns stay word for word only if your code leaves them out of that request and sends them after the summary."
+    sources:
+      - "platform/compaction-on-demand#limits-and-interactions-with-other-features"
+      - "platform/compaction-keep-recent-turns#choose-which-turns-to-keep"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/compaction-on-demand#how-it-fits-with-the-rest-of-the-api"
+    steps:
+      - beat_1_clear_the_window
+      - beat_4_check_the_summary
+  - id: memory_store_is_writable_by_default
+    wrong_belief: "An agent can't change a shared memory store unless you allow it."
+    fact: "In Managed Agents, a memory store is attached with `read_write` access by default, so set `read_only` for shared reference notes that the agent doesn't need to change."
+    sources:
+      - "platform/managed-agents-memory#attach-a-memory-store-to-a-session"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/memory#attach-a-memory-store-to-a-session"
+    steps:
+      - beat_2_memory_design
+  - id: system_message_at_the_end_keeps_the_cache
+    wrong_belief: "A new rule in the middle of a run belongs in the system prompt, because Claude takes it seriously only there."
+    fact: "A changed system prompt makes the cached work on all messages after it useless, while a `system` message at the end leaves the cached start as it was and still takes precedence over what the user writes."
+    sources:
+      - "platform/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message"
+      - "platform/prompt-caching-overview#what-invalidates-the-cache"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages#when-to-use-a-mid-conversation-system-message"
+    steps:
+      - beat_3_add_at_the_end

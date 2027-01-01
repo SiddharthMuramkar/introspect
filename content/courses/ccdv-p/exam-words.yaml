@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -19,14 +19,14 @@ entries: []
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
-  #keep-a-long-run-small# - id: ccdvp-word-cache-safe-instruction-change
-  #keep-a-long-run-small#   word: "cache-safe instruction change"
-  #keep-a-long-run-small#   plain_sentence: "A new rule at the end, so that the start stays saved."
-  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
-  #keep-a-long-run-small#   beat_id: beat_3_add_at_the_end
-  #keep-a-long-run-small#   step_number: 3
-  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages#combining-with-prompt-caching
+  - id: ccdvp-word-cache-safe-instruction-change
+    word: "cache-safe instruction change"
+    plain_sentence: "A new rule at the end, so that the start stays saved."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_3_add_at_the_end
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages#combining-with-prompt-caching
 
   #survive-a-restart# - id: ccdvp-word-checkpointing
   #survive-a-restart#   word: "checkpointing"
@@ -37,23 +37,23 @@ entries: []
   #survive-a-restart#   step_number: 1
   #survive-a-restart#   doc_url: https://www.anthropic.com/research/multi-agent-research-system#production-reliability-and-engineering-challenges
 
-  #keep-a-long-run-small# - id: ccdvp-word-compaction
-  #keep-a-long-run-small#   word: "compaction"
-  #keep-a-long-run-small#   plain_sentence: "The talk so far is replaced by a summary."
-  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
-  #keep-a-long-run-small#   beat_id: beat_1_clear_the_window
-  #keep-a-long-run-small#   step_number: 1
-  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction#choose-how-to-compact
+  - id: ccdvp-word-compaction
+    word: "compaction"
+    plain_sentence: "The talk so far is replaced by a summary."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_1_clear_the_window
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/compaction#choose-how-to-compact
 
-  #keep-a-long-run-small# - id: ccdvp-word-context-editing
-  #keep-a-long-run-small#   word: "context editing"
-  #keep-a-long-run-small#   plain_sentence: "Old tool results and old thinking are cleared, the talk stays."
-  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
-  #keep-a-long-run-small#   beat_id: beat_1_clear_the_window
-  #keep-a-long-run-small#   step_number: 1
-  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing#server-side-strategies
+  - id: ccdvp-word-context-editing
+    word: "context editing"
+    plain_sentence: "Old tool results and old thinking are cleared, the talk stays."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_1_clear_the_window
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/context-editing#server-side-strategies
 
   #survive-a-restart# - id: ccdvp-word-durable-execution
   #survive-a-restart#   word: "durable execution"
@@ -73,23 +73,23 @@ entries: []
   #survive-a-restart#   step_number: 2
   #survive-a-restart#   doc_url: https://code.claude.com/docs/en/agent-sdk/hosting#session-and-state-persistence
 
-  #keep-a-long-run-small# - id: ccdvp-word-persistent-memory
-  #keep-a-long-run-small#   word: "persistent memory"
-  #keep-a-long-run-small#   plain_sentence: "Notes that outlive the session."
-  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
-  #keep-a-long-run-small#   beat_id: beat_2_memory_design
-  #keep-a-long-run-small#   step_number: 2
-  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool#how-it-works
+  - id: ccdvp-word-persistent-memory
+    word: "persistent memory"
+    plain_sentence: "Notes that outlive the session."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_2_memory_design
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool#how-it-works
 
-  #keep-a-long-run-small# - id: ccdvp-word-programmatic-tool-calling
-  #keep-a-long-run-small#   word: "programmatic tool calling"
-  #keep-a-long-run-small#   plain_sentence: "One script runs many tool calls so large intermediate outputs stay outside the context window."
-  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
-  #keep-a-long-run-small#   beat_id: beat_4_check_the_summary
-  #keep-a-long-run-small#   step_number: 4
-  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context#programmatic-tool-calling
+  - id: ccdvp-word-programmatic-tool-calling
+    word: "programmatic tool calling"
+    plain_sentence: "One script runs many tool calls so large intermediate outputs stay outside the context window."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_4_check_the_summary
+    step_number: 4
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/manage-tool-context#programmatic-tool-calling
 
   #survive-a-restart# - id: ccdvp-word-resumability
   #survive-a-restart#   word: "resumability"
@@ -100,14 +100,14 @@ entries: []
   #survive-a-restart#   step_number: 3
   #survive-a-restart#   doc_url: https://code.claude.com/docs/en/agent-sdk/sessions#resume-by-id
 
-  #keep-a-long-run-small# - id: ccdvp-word-tool-search
-  #keep-a-long-run-small#   word: "tool search"
-  #keep-a-long-run-small#   plain_sentence: "Claude looks for a tool when it needs one."
-  #keep-a-long-run-small#   lesson_id: ccdvp-keep-a-long-run-small
-  #keep-a-long-run-small#   lesson_title: "Keep a long run small without paying twice"
-  #keep-a-long-run-small#   beat_id: beat_3_add_at_the_end
-  #keep-a-long-run-small#   step_number: 3
-  #keep-a-long-run-small#   doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#how-tool-search-works
+  - id: ccdvp-word-tool-search
+    word: "tool search"
+    plain_sentence: "Claude looks for a tool when it needs one."
+    lesson_id: ccdvp-keep-a-long-run-small
+    lesson_title: "Keep a long run small without paying twice"
+    beat_id: beat_3_add_at_the_end
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool#how-tool-search-works
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)

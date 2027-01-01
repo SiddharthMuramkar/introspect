@@ -1,0 +1,60 @@
+asset_id: ccdvp_small_quiz_3_twin
+lesson_id: ccdvp-keep-a-long-run-small
+widget_kind: concept_check
+title: "Twin 3: The next night in the museum"
+check_id: chk_ccdvp_small_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_add_at_the_end
+twin_of_asset_id: ccdvp_small_quiz_3
+task_statement_ids:
+  - ccdvp-context-and-memory-architecture
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mid-conversation-system-messages"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/prompt-caching-overview"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: no chat is running, and the rule holds for all new chats. Ask
+  what a change at the start costs now.
+prompt_markdown: >-
+  A museum's agent plans the tours of the night guards. Each evening, it starts a new chat with
+  the same system prompt. Last night's chat is finished. Today, the museum closes Hall 4 for
+  three months. In all new chats, no tour goes through it, whatever a guard writes. The model
+  accepts `system` messages in the chat. What should the app do?
+options:
+  - option_id: opt_p4w7c9k2
+    label: "Write the rule into the system prompt and send it with the next request"
+  - option_id: opt_d8m3x6t5
+    label: "Add a `user` message with the rule from the museum after the newest guard message"
+  - option_id: opt_n2f9v5r7
+    label: "Add a `system` message with the rule after the newest guard message"
+  - option_id: opt_j7h4b3z8
+    label: "Compact the chat and write the rule into the new summary"
+server_only:
+  correct_option_ids:
+    - opt_p4w7c9k2
+  per_option_rationales:
+    opt_p4w7c9k2: >
+      The rule counts from the start of each new chat. No chat is running, so there's no cached
+      talk to lose. Claude saves the new start once, and later requests read it.
+    opt_d8m3x6t5: >
+      Claude takes a `user` message for the words of a guard, so another guard can ask for
+      something else.
+    opt_n2f9v5r7: >
+      Last night's chat is finished, so nobody reads the message there. In new chats, the app
+      would have to add it again each evening, and a rule for the whole chat belongs in the
+      system prompt.
+    opt_j7h4b3z8: >
+      Last night's chat is finished, and the new chats start without it.
+  explanation_summary: >
+    A rule that holds from the start of each chat belongs in the system prompt. A `system`
+    message at the end is for a rule that arrives while a long chat is running.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/mid-conversation-system-messages"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/prompt-caching-overview"
+      scope_constraint: standard
