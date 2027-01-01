@@ -22,9 +22,9 @@ tutor_notes: >-
 prompt_markdown: >-
   A swimming pool has an app that answers its guests. A new prompt has already won the comparison
   with the live one, on 150 questions. Ten of them are about safety, and the app has to get these
-  ten right each time, not just most of the time. That's still open. The team can pay for 300 more
-  replies. Each plan takes the questions about safety first. Which plan shows best if the new
-  version can do that?
+  ten right each time, not just most of the time. That's still open. The team can pay for 300
+  replies from the new version. Each plan takes the questions about safety first. Which plan shows
+  best if the new version can do that?
 options:
   - option_id: opt_x2c4f9js
     label: "100 questions, 3 trials each"

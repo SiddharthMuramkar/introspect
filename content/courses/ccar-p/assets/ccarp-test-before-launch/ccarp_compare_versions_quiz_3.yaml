@@ -20,13 +20,15 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >-
   No clear difference overall, none on the hardest questions, and both reach the 85%. The test was
-  big enough to show a lead that the park would pay for. Then the price decides.
+  big enough to show a lead that the park would pay for. Then the price decides. If the Learner says
+  that 40 hard questions are too few to show a small lead: that's true, but the park pays only for a
+  lead in total.
 prompt_markdown: >-
   An amusement park's app answers its visitors. At least 85% of the answers must be right, in total
   and for the 40 hardest questions. Version A is live. Version B has a bigger model and costs four
   times as much. Both answered the same 300 questions three times: A got 93%, 94% and 92%, B 94%,
   95% and 93%. On the hardest questions, each got 91%. The park would pay more for a lead of at
-  least 3 points, and this test is big enough to show one. What should the park do?
+  least 3 points in total, and this test is big enough to show one. What should the park do?
 options:
   - option_id: opt_t4x7t3dj
     label: "Use the bigger model for all questions"
@@ -48,8 +50,8 @@ server_only:
       park would pay for, so the cheaper version wins.
     opt_v3f6d5zk: >-
       That helps when a test is too small to tell. But this one was big enough to show a lead of 3
-      points, and there is none. Most likely, a bigger test would only find a lead that is too small
-      for the park.
+      points in total, and there is none. Most likely, a bigger test would only find a lead that is
+      too small for the park.
     opt_m4h8x7wv: >-
       This can be a good plan when the bigger model is better at hard questions. But here it isn't:
       both versions got 91% of them right.
