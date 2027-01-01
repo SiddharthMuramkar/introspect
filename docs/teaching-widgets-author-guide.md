@@ -76,7 +76,7 @@ Keep using the five original kinds when the concept does not need a request/repl
 
 Introclaude prepares for four Anthropic **Exams**—Architect – Foundations (`ccar-f`), Developer – Foundations (`ccdv-f`), Architect – Professional (`ccar-p`), and Developer – Professional (`ccdv-p`)—with one **Course** per **Exam**. Exam identity, scope boundaries, allowed documentation sources, and structural identifiers are governed by the central Exam code registry (`src/lib/content/exam-registry.ts`), server-only versioned Exam contracts (`src/lib/content/exam-contracts.ts`, with one file per Professional exam beside it), and the content schemas (`src/lib/content/schemas.ts`):
 
-- **Central Exam code normalization:** `exam_code` in `syllabus.yaml` is normalized case-insensitively with whitespace trimming (`CCA-F`, `CCAR-F`, and `ccar-f-v1.2` normalize to `ccar-f`; `CCDV-F` and `ccdv-f-v1.1` → `ccdv-f`; `CCAR-P` and `ccar-p-v1.1` → `ccar-p`; `CCDV-P` → `ccdv-p`). Unknown codes throw and never fall back to `ccar-f`.
+- **Central Exam code normalization:** `exam_code` in `syllabus.yaml` is normalized case-insensitively with whitespace trimming (`CCA-F`, `CCAR-F`, and `ccar-f-v1.2` normalize to `ccar-f`; `CCDV-F` and `ccdv-f-v1.1` → `ccdv-f`; `CCAR-P` and `ccar-p-v1.1` → `ccar-p`; `CCDV-P` and `ccdv-p-v1.0` → `ccdv-p`). Unknown codes throw and never fall back to `ccar-f`.
 - **Per-Exam scope gating & public-only validation:** Built-in CCAR-F §17 text exclusions (`SECTION_17_EXCLUSION_PATTERNS`) and the 8 exam-scoped URL-subtree rules apply **only** when `syllabus.yaml` normalizes to `ccar-f`. Non-`ccar-f` **Exams** (such as `ccdv-f`, `ccar-p`, and `ccdv-p`) may freely cover topics excluded from Architect Foundations—such as streaming/SSE (`text/event-stream`, `content_block_delta`), OAuth, or `CCAR-P`—and cite `source_refs` such as `exam-guide/ccar-p-v1.1` or `platform/messages-streaming`. Every **Exam** still enforces its own `syllabus.out_of_scope_rules` keywords and the site-wide `authored_content_forbidden` URL-subtree rule across both `source_refs` and URLs in text. Public-only subset validation (`pnpm content:cli validate --public-only --dir <dir>`) succeeds in a normal shell for any registered production **Exam** code from the registry and syllabus alone without requiring a registered contract entry yet (while direct contract lookups still throw on unregistered `(exam_code, guide_version)` pairs).
 - **Course folders and syllabus fields:**
   - Architect Foundations keeps its assets in `content/assets/domain-1` through `content/assets/domain-5`. **Exams** have 5 to 8 **Exam Domains**; non-`ccar-f` **Exams** accept `<p>-d1` through `<p>-d8`.
@@ -118,7 +118,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 | `ccar-f` | 1 | Architect – Foundations | Claude Certified Architect – Foundations | *(none)* | *(none)* | `CCA-F`, `CCAR-F`, `ccar-f-v1.2` | `CCAR-F v1.2` (`1.2`) |
 | `ccdv-f` | 2 | Developer – Foundations | Claude Certified Developer – Foundations | `ccdvf-` | `ccdvf_` | `CCDV-F`, `ccdv-f-v1.1` | `CCDV-F v1.1` (`1.1`) |
 | `ccar-p` | 3 | Architect – Professional | Claude Certified Architect – Professional | `ccarp-` | `ccarp_` | `CCAR-P`, `ccar-p-v1.1` | `CCAR-P v1.1` (`1.1`) |
-| `ccdv-p` | 4 | Developer – Professional | Claude Certified Developer – Professional | `ccdvp-` | `ccdvp_` | `CCDV-P` | *(pending later content spec)* |
+| `ccdv-p` | 4 | Developer – Professional | Claude Certified Developer – Professional | `ccdvp-` | `ccdvp_` | `CCDV-P`, `ccdv-p-v1.0` | `CCDV-P v1.0` (`1.0`) |
 
 ##### `ccar-f` — Claude Certified Architect – Foundations (`CCAR-F v1.2`, guide `1.2`)
 
@@ -341,6 +341,105 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 - `ccarp-claude-code-for-teams`: *(none yet)*
 
 - `ccarp-explain-and-hand-over`: *(none yet)*
+
+##### `ccdv-p` — Claude Certified Developer – Professional (`CCDV-P v1.0`, guide `1.0`)
+
+- **Identity & guide:** short name *Developer – Professional*, live row `4`, prefixes `ccdvp-` (entities), `ccdvp_` (widgets), aliases `CCDV-P`, `ccdv-p-v1.0`, [official guide](https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161300/Claude_Certified_Developer-Professional_Exam_Guide.pdf) (doc slug `exam-guide/ccdv-p-v1.0`, checked `2027-01-01`), prerequisite **Course**: `ccdv-f`, guest **Lesson**: `ccdvp-record-a-run`.
+- **Course summary:** Interactive preparation course covering all eight exam areas.
+- **Inventory counts:** `8` **Exam Domains**, `25` **Task Statements**, `11` **Topics**, `35` **Lessons**, `11` **Topic Tests** (`100` items), mid/end split **Topics**: *(none)*.
+- **Mock Exam shape:** `2` **Mock Exams** × `70` questions (`60` scored, `120` min, pass mark `720/1000`), flat (140 total mock items; **Scenarios** disabled), **Multiple-Response Questions**: enabled, required **Task Statements** per mock: *(none)*, planned slots: *(published forms only)*, cold-baseline IDs: *(none)*.
+- **Authoring targets & fee:** exam fee `$175`, cognitive mix `20%` foundational / `50%` applied / `30%` architectural, minimum `4` graded items per **Task Statement**, guessing cap: single-answer `30%` rounded up per form and `30%` bank rate; Multiple-Response Question cap `1.2 × average luck` rounded up.
+- **Off-limits policy:** `syllabus.yaml` `out_of_scope_rules` optional (may be empty `[]`), `"Not on the exam"` disclosure hidden, `0` content-scanner rules, `0` exam-scoped URL-subtree rules, `0` **About the exam** exclusion items.
+- **Grounding & eval:** the official guide and the pages of each **Topic** below, `3` sample-question fingerprints (values remain in the private repo), and the golden retrieval queries of each **Topic** that has pages.
+- **Per-skill Mock Exam floor:** at least `3` active questions per **Task Statement** across all **Mock Exams** combined.
+- **Exam Domain bar labels:** `ccdvp-d1` Agents, `ccdvp-d2` Live app, `ccdvp-d3` Watching, `ccdvp-d4` Incidents, `ccdvp-d5` Testing, `ccdvp-d6` Cost, `ccdvp-d7` Security, `ccdvp-d8` Fleets.
+
+| Domain ID | Code | Weight | Official name | Plain label | Planned topics | Objectives | Mock split |
+|---|---|---:|---|---|---:|---|---:|
+| `ccdvp-d1` | `D1` | 17% | Advanced Agent Architecture and Orchestration | Running agents, and teams of agents | 2 | — | `ccdvp-mock-1`: 12, `ccdvp-mock-2`: 12 |
+| `ccdvp-d2` | `D2` | 20% | Production Integration, Reliability, and Knowledge Grounding | Keeping a live app up and its answers sourced | 2 | — | `ccdvp-mock-1`: 14, `ccdvp-mock-2`: 14 |
+| `ccdvp-d3` | `D3` | 12% | Observability and Production Monitoring | Seeing what a live app does | 1 | — | `ccdvp-mock-1`: 8, `ccdvp-mock-2`: 9 |
+| `ccdvp-d4` | `D4` | 10% | Advanced Debugging and Incident Response | Finding the cause and ending an incident | 1 | — | `ccdvp-mock-1`: 7, `ccdvp-mock-2`: 7 |
+| `ccdvp-d5` | `D5` | 12% | Evaluation Engineering and Quality Assurance | Proving that answers are good | 1 | — | `ccdvp-mock-1`: 9, `ccdvp-mock-2`: 8 |
+| `ccdvp-d6` | `D6` | 8% | Cost and Latency Optimization at Scale | Paying less and waiting less, for many customers | 1 | — | `ccdvp-mock-1`: 5, `ccdvp-mock-2`: 6 |
+| `ccdvp-d7` | `D7` | 11% | Runtime Guardrails and Production Security | Defending a live agent | 1 | — | `ccdvp-mock-1`: 8, `ccdvp-mock-2`: 7 |
+| `ccdvp-d8` | `D8` | 10% | Agent Fleet Operations for Software Delivery | Many coding agents in one company | 2 | — | `ccdvp-mock-1`: 7, `ccdvp-mock-2`: 7 |
+
+**Task Statements by Exam Domain:**
+
+- `ccdvp-d1` (4): `ccdvp-multi-agent-orchestration`, `ccdvp-durable-execution-and-state-management`, `ccdvp-architecture-selection-at-scale`, `ccdvp-context-and-memory-architecture`
+- `ccdvp-d2` (4): `ccdvp-reliability-engineering-for-claude-services`, `ccdvp-scale-and-throughput-management`, `ccdvp-production-mcp-and-change-management`, `ccdvp-retrieval-and-knowledge-grounding-at-scale`
+- `ccdvp-d3` (3): `ccdvp-telemetry-and-instrumentation`, `ccdvp-production-monitoring-and-alerting`, `ccdvp-trace-analysis-at-scale`
+- `ccdvp-d4` (2): `ccdvp-complex-failure-diagnosis`, `ccdvp-incident-response-and-learning-loops`
+- `ccdvp-d5` (3): `ccdvp-evaluation-system-design`, `ccdvp-llm-as-judge-engineering`, `ccdvp-online-quality-measurement`
+- `ccdvp-d6` (2): `ccdvp-cost-architecture-at-scale`, `ccdvp-latency-engineering`
+- `ccdvp-d7` (3): `ccdvp-runtime-guardrail-systems`, `ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems`, `ccdvp-identity-secrets-and-audit-at-scale`
+- `ccdvp-d8` (4): `ccdvp-parallel-agent-orchestration-for-engineering-work`, `ccdvp-verification-and-ai-code-review-operations`, `ccdvp-unattended-and-event-driven-agent-operations`, `ccdvp-organization-wide-coding-agent-configuration`
+
+| Task Statement ID | Exam Domain | Official guide name | Plain `learner_label` |
+|---|---|---|---|
+| `ccdvp-multi-agent-orchestration` | `ccdvp-d1` | Multi-Agent Orchestration | Run a team of agents and find the hand-off that failed |
+| `ccdvp-durable-execution-and-state-management` | `ccdvp-d1` | Durable Execution and State Management | Let an agent go on after a crash, a pause or a new model |
+| `ccdvp-architecture-selection-at-scale` | `ccdvp-d1` | Architecture Selection at Scale | Use your own numbers to choose the next design |
+| `ccdvp-context-and-memory-architecture` | `ccdvp-d1` | Context and Memory Architecture | Keep a long run small without losing facts or money |
+| `ccdvp-reliability-engineering-for-claude-services` | `ccdvp-d2` | Reliability Engineering for Claude Services | Keep the app working when Claude or a service is down |
+| `ccdvp-scale-and-throughput-management` | `ccdvp-d2` | Scale and Throughput Management | Find the full limit, and share limits between customers |
+| `ccdvp-production-mcp-and-change-management` | `ccdvp-d2` | Production MCP and Change Management | Change a live tool, prompt or model and be able to go back |
+| `ccdvp-retrieval-and-knowledge-grounding-at-scale` | `ccdvp-d2` | Retrieval and Knowledge Grounding at Scale | Search many documents and show how far an answer can be trusted |
+| `ccdvp-telemetry-and-instrumentation` | `ccdvp-d3` | Telemetry and Instrumentation | Record a run so that it can be explained |
+| `ccdvp-production-monitoring-and-alerting` | `ccdvp-d3` | Production Monitoring and Alerting | Set goals and alerts for what users feel |
+| `ccdvp-trace-analysis-at-scale` | `ccdvp-d3` | Trace Analysis at Scale | Find the pattern behind many runs |
+| `ccdvp-complex-failure-diagnosis` | `ccdvp-d4` | Complex Failure Diagnosis | Find the first step that went wrong |
+| `ccdvp-incident-response-and-learning-loops` | `ccdvp-d4` | Incident Response and Learning Loops | Cut the harm of an incident and learn from it |
+| `ccdvp-evaluation-system-design` | `ccdvp-d5` | Evaluation System Design | Decide what a new version must pass |
+| `ccdvp-llm-as-judge-engineering` | `ccdvp-d5` | LLM-as-Judge Engineering | Test the judge before you trust it |
+| `ccdvp-online-quality-measurement` | `ccdvp-d5` | Online Quality Measurement | Measure if live answers are good and get better |
+| `ccdvp-cost-architecture-at-scale` | `ccdvp-d6` | Cost Architecture at Scale | Forecast the bill and choose what lowers it |
+| `ccdvp-latency-engineering` | `ccdvp-d6` | Latency Engineering | Make the wait shorter where people feel it |
+| `ccdvp-runtime-guardrail-systems` | `ccdvp-d7` | Runtime Guardrail Systems | Choose guards that fit the harm |
+| `ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems` | `ccdvp-d7` | Threat Defense and Adversarial Testing for Agentic Systems | Attack your own agent and close the ways in |
+| `ccdvp-identity-secrets-and-audit-at-scale` | `ccdvp-d7` | Identity, Secrets, and Audit at Scale | Give each agent an identity, few rights and a record |
+| `ccdvp-parallel-agent-orchestration-for-engineering-work` | `ccdvp-d8` | Parallel Agent Orchestration for Engineering Work | Split a big change over many coding agents |
+| `ccdvp-verification-and-ai-code-review-operations` | `ccdvp-d8` | Verification and AI Code Review Operations | Let an AI reviewer check changes, and test the reviewer |
+| `ccdvp-unattended-and-event-driven-agent-operations` | `ccdvp-d8` | Unattended and Event-Driven Agent Operations | Leave an agent alone and plan who is called |
+| `ccdvp-organization-wide-coding-agent-configuration` | `ccdvp-d8` | Organization-Wide Coding Agent Configuration | Set rules and shared tools for every developer |
+
+**Authoring rules for `ccdv-p`:**
+
+- **Folder:** `content/courses/ccdv-p/`. Put a **Lesson** in `lessons/<topic_id>/<lesson_id>.yaml` and its widgets in `assets/<topic_id>/<asset_id>.yaml`, then list both files in `release-manifest.yaml` under the comment for that **Topic**.
+- **ID prefixes:** every **Exam Domain**, **Task Statement**, **Topic**, **Lesson**, form and question ID starts with `ccdvp-` and uses hyphens. Every widget `asset_id` starts with `ccdvp_` and uses underscores only. A `beat_id` has no prefix.
+- **60-character save keys:** `stage_<asset_id>` and `inline_<asset_id>` must each be 60 characters or fewer, so an `asset_id` has at most 53 characters. Example: `ccdvp_stream_lab` gives `stage_ccdvp_stream_lab` and `inline_ccdvp_stream_lab`.
+- **Official pages:** list every page that a **Topic** cites in its own block of `src/lib/content/ccdv-p-contract.ts`. The same page may stand in several blocks.
+- **Plain labels:** each `learner_label` in the table above lives on this contract. Do not repeat it in `syllabus.yaml`.
+- **Study order:** `topic_study_order` in `syllabus.yaml` lists every `topic_id` once, in the order Learners study them. `topics` stays in guide order.
+- **Cross-domain Topics:** a **Topic** belongs to one **Exam Domain**, but its `task_statement_ids` may name **Task Statements** of other **Exam Domains**. Each one must be in `syllabus.yaml`. A question counts toward the **Exam Domain** of its own `primary_task_statement_id`.
+- **Earlier-Topic remediation:** the `teaching_steps` of a graded question may point to a Step in the same **Topic** or in an earlier **Topic** of `topic_study_order`. A later **Topic**, an unknown ID, a repeated link or no link blocks the release.
+- **Check your work:** `pnpm content:cli validate --exam ccdv-p --public-only` must print `"ok": true`.
+- **Hidden Course:** `--release-profile hidden_course` on `publish` and `activate` skips the full inventory counts and the rule that every **Topic** has a **Lesson**. `full_course` and `open-course` enforce both.
+
+**Allowed documentation slugs by Topic, besides the official guide:**
+
+- `ccdvp-monitoring`: *(none yet)*
+
+- `ccdvp-evaluation`: *(none yet)*
+
+- `ccdvp-reliability`: *(none yet)*
+
+- `ccdvp-releases-and-search`: *(none yet)*
+
+- `ccdvp-agent-teams`: *(none yet)*
+
+- `ccdvp-long-runs`: *(none yet)*
+
+- `ccdvp-incidents`: *(none yet)*
+
+- `ccdvp-cost-and-speed`: *(none yet)*
+
+- `ccdvp-security`: *(none yet)*
+
+- `ccdvp-coding-fleets`: *(none yet)*
+
+- `ccdvp-unattended-and-company`: *(none yet)*
 <!-- END:GENERATED_EXAM_CONTRACT_REFERENCE -->
 
 #### Architect Foundations
@@ -358,7 +457,7 @@ Every learner-facing string in a lab asset (the asset `title` and every non-ID s
   - **Lesson, widget, and syllabus YAML (API-economics rule):** Applies to `scanLessonYamlForBannedTerms`, widget-asset YAML (`extractLearnerStringsFromAssetYaml`), syllabus YAML (`extractLearnerStringsFromSyllabusYaml`), `TOKENS_AS_COST_RE`, and the widget-column layout browser check.
     - **Allowed:** Size and context-window units (`"About 52,000 of 200,000 tokens"`, `"most models hold 1,000,000 tokens"`, `"A token is a piece of text"`) and Claude API token-economics terms: `token budget`, `token usage`, `token limit`, `token cost`, `tokens cost`, `tokens used`, `tokens per request`, `tokens per turn`, `completion token`, `completion tokens`, and parenthetical token counts such as `(12,000 tokens)`.
     - **Still rejected:** `$0`, `$0 tokens`, `0 tokens`, `tokens billed`, `tokens spent`, `token burn`, `token quota`, and every internal-jargon rule listed above.
-    - **Exception for an exam that tests API bills (#250):** `teachesApiBilling: true` on the exam contract (Developer Foundations and Architect Professional set it) also allows bill wording such as `tokens billed` and `tokens spent`, and decimal prices such as `$0.80` and `$0.05`. A complete zero (`$0`, `$0.00`) stays rejected on every exam. `resolveCourseCopyRules` reads the contract.
+    - **Exception for an exam that tests API bills (#250):** `teachesApiBilling: true` on the exam contract (Developer Foundations and both Professional exams set it) also allows bill wording such as `tokens billed` and `tokens spent`, and decimal prices such as `$0.80` and `$0.05`. A complete zero (`$0`, `$0.00`) stays rejected on every exam. `resolveCourseCopyRules` reads the contract.
   - **App UI, learner-facing UI libraries, and Tutor chrome (strict rule unchanged):** `checkLearnerStringForBannedTerms` stays strict by default for UI components (`extractUiStringsFromSource`), learner-facing UI libraries (`extractLearnerLibStringsFromSource`), and **Tutor** chrome—rejecting `token budget`, `token usage`, `token limit`, `token cost`, `tokens cost`, `tokens used`, `tokens per turn`, `completion token`, `completion tokens`, and parenthetical token counts such as `(12,000 tokens)`, as well as `$0`, `$0 tokens`, `0 tokens`, `tokens billed`, `tokens spent`, `token burn`, `token quota`, and all internal jargon.
   - **Architect Foundations domain-specific notes:** Domain 2 content tests still reject `token` in Architect Foundations Domain 2 **Lesson** prose (it is not needed there), and Domains 2 and 5 still reject `harness`, `canonical`, `synced`, and `DAG`.
 - **Exam words (`deterministic`, `probabilistic`, `orthogonal`, `brittle`, `DAG`):**
@@ -1510,15 +1609,15 @@ checked_facts:
 pnpm content:cli validate --exam ccdv-f --public-only
 ```
 
-#### Option E: Adding a Topic to the Architect – Professional Course
+#### Option E: Adding a Topic to a Professional Course
 
-Several **Topics** are written at the same time. So every shared list has one spot per **Topic**, between a `BEGIN Topic` and an `END Topic` comment. Edit only the spot of your own **Topic**, and leave the comments and blank lines in place.
+Several **Topics** are written at the same time. So every shared list has one spot per **Topic**, between a `BEGIN Topic` and an `END Topic` comment. Edit only the spot of your own **Topic**, and leave the comments and blank lines in place. The steps name the files of Architect – Professional. For Developer – Professional, read `ccdv-p` for `ccar-p`, `ccdvp` for `ccarp` and `CCDV_P` for `CCAR_P`.
 
 1. Write each **Lesson**, widget and quiz file as in Option D, under `content/courses/ccar-p/`, with the prefixes `ccarp-` and `ccarp_`.
 2. List the files in `release-manifest.yaml`. If a list is still `[]`, delete the `[]` after its name. Do the same in `exam-words.yaml`, `guide-differences.yaml` and `shared-lessons.yaml`.
 3. For the first **Shared Lesson** of the **Course**, also remove the `# ` in front of `shared_lessons: shared-lessons.yaml` in `release-manifest.yaml`.
-4. In `src/lib/content/ccar-p-contract.ts`, list in `docs` every official page that your **Lessons**, widgets and questions cite, with the **Task Statements** it supports. Add `page` only for a page that no other **Topic** or Foundations exam describes; the error message tells you. The golden queries of your **Topic** start to run with its first page.
-5. Put a page that may be linked but not quoted in `CCAR_P_LINK_ONLY_SOURCES` in `src/lib/lesson/official-urls.ts`, not in `docs`.
+4. In `src/lib/content/ccar-p-contract.ts`, list in `docs` every official page that your **Lessons**, widgets and questions cite, with the **Task Statements** it supports. Add `page` only for a page that no other **Topic** or Foundations exam describes; the error message tells you. The golden queries of your **Topic** start to run with its first page. Developer – Professional needs at least two per **Topic**, so add one.
+5. Put a page that may be linked but not quoted in `CCAR_P_LINK_ONLY_SOURCES` in `src/lib/lesson/official-urls.ts`, not in `docs`. Developer – Professional has no such list: it links only the pages in `APPROVED_EXTERNAL_SOURCES`.
 6. Add your own **Lesson** IDs to `CCAR_P_OWN_LESSON_IDS` and your **Shared Lesson** IDs to `CCAR_P_SHARED_LESSON_IDS` in `tests/helpers/course-registry.ts`.
 7. Update the contract reference above, then check the whole **Course**:
 
@@ -1633,7 +1732,7 @@ Every Multiple-Response Question's `stem_markdown` must explicitly instruct the 
 
 ### 5.5 Exam contract gate and blind-guessing check
 
-- **Fail-closed contract gate:** Loader, QA, and Gate 2 refuse any item with `pick_count` or `answer_key.correct_option_ids` unless the Exam's server-only contract (`src/lib/content/exam-contracts.ts`) explicitly sets `mockShape.allowsMultipleResponse === true`. Validation **fails closed** when `allowsMultipleResponse` is `false` or when no contract is registered (`ccar-f` keeps `false`; `demo-f` sets `true`; `ccdv-p` enables it in its own content spec).
+- **Fail-closed contract gate:** Loader, QA, and Gate 2 refuse any item with `pick_count` or `answer_key.correct_option_ids` unless the Exam's server-only contract (`src/lib/content/exam-contracts.ts`) explicitly sets `mockShape.allowsMultipleResponse === true`. Validation **fails closed** when `allowsMultipleResponse` is `false` or when no contract is registered (`ccar-f` keeps `false`; `demo-f` and `ccdv-p` set `true`).
 - **Luck-adjusted guessing check:** Random luck for a 4-option question is `1 / C(4, k)` (`1/4` for `k = 1`, `1/6` for `k = 2`, `1/4` for `k = 3`). On any **Topic Test** or **Mock Exam** containing a Multiple-Response Question, the blind-guessing cap is `ceil(itemCount * 1.2 * meanLuck)` (where `meanLuck` averages `1 / C(4, k)` across active items); on bank rollups (`all_topic_tests`, `all_mock_exams`), the cap is unrounded `1.2 * meanLuck`. Balance option lengths, joining punctuation, and qualifier words across right and wrong options so no blind heuristic favors the correct set.
 
 ### 5.6 Complete valid pick-2 YAML example
@@ -1746,4 +1845,158 @@ server_only:
     - ref_type: doc_slug
       ref_value: "platform/batch-processing"
       scope_constraint: standard
+```
+
+### 5.8 Standalone Developer – Professional example
+
+Developer – Professional is the only **Exam** of the four with **Multiple-Response Questions**. The three files below are a small `ccdv-p` **Course** with one **Topic Test**: one question with two right answers and one with three. The questions are made up. Real ones live in the private repo only, so never copy a real one here.
+
+<!-- BEGIN:CCDV_P_STANDALONE_EXAMPLE -->
+
+`release-manifest.yaml`:
+
+<!-- ccdv-p-example:file=release-manifest.yaml -->
+```yaml
+schema_version: 1
+version_label: local-ccdv-p-check-v1
+pinecone_namespace: ccdv-p-local-v1
+syllabus: syllabus.yaml
+lessons: []
+widget_assets: []
+topic_tests:
+  - topic-tests/ccdvp-tt-reliability.yaml
+mock_exams: []
+approvals: approvals.yaml
+```
+
+`syllabus.yaml`:
+
+<!-- ccdv-p-example:file=syllabus.yaml -->
+```yaml
+syllabus_scope: subset
+course_id: ccdv-p-v1.0
+title: Developer – Professional Local Check
+exam_code: ccdv-p
+exam_guide_version: "1.0"
+summary: One Topic of Developer – Professional with its Topic Test.
+exam_domains:
+  - { domain_id: ccdvp-d2, title: "Production Integration, Reliability, and Knowledge Grounding", weight_percent: 20, display_order: 2 }
+task_statements:
+  - task_statement_id: ccdvp-reliability-engineering-for-claude-services
+    domain_id: ccdvp-d2
+    title: "Reliability Engineering for Claude Services"
+    description: "Keep an app working while Claude or another service is slow or down."
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 5
+topics:
+  - topic_id: ccdvp-reliability
+    domain_id: ccdvp-d2
+    title: "Made-up title for this check"
+    summary: "Keep a live app working when a service fails."
+    task_statement_ids: [ccdvp-reliability-engineering-for-claude-services]
+    display_order: 1
+topic_study_order: [ccdvp-reliability]
+out_of_scope_rules: []
+```
+
+`topic-tests/ccdvp-tt-reliability.yaml`:
+
+<!-- ccdv-p-example:file=topic-tests/ccdvp-tt-reliability.yaml -->
+```yaml
+form_id: ccdvp-tt-reliability
+stable_form_id: ccdvp-tt-reliability
+form_kind: topic_test
+form_role: end_of_topic
+topic_id: ccdvp-reliability
+title: "Topic Test: Made-up Example"
+slug: ccdvp-tt-reliability
+display_order: 1
+description: "Two made-up questions, one with two right answers and one with three."
+items:
+  - item_id: ccdvp-q-example-01
+    content_version: 1
+    slot_id: ccdvp-slot-example-01
+    primary_task_statement_id: ccdvp-reliability-engineering-for-claude-services
+    secondary_task_statement_ids: []
+    difficulty: applied
+    pick_count: 2
+    stem_markdown: >
+      A garden shop answers customers with Claude. On a busy morning the API starts to return rate
+      limit errors, and every worker of the app tries again at once. Which two changes keep the app
+      working without adding to the overload? Choose two.
+    source_refs:
+      - { ref_type: doc_slug, ref_value: "exam-guide/ccdv-p-v1.0", scope_constraint: standard }
+    status: active
+    options:
+      - option_id: opt_t6n2w8k3
+        text_markdown: "Give each worker its own API key, so that it gets a separate rate limit."
+        distractor_flaw_type: invented_or_misnamed_mechanic
+      - option_id: opt_c9r4j7m5
+        text_markdown: "Wait for the time in the `retry-after` header before the next attempt."
+        distractor_flaw_type: null
+      - option_id: opt_x3h8p2v6
+        text_markdown: "Stop after a few attempts and offer the customer a call from the shop."
+        distractor_flaw_type: null
+      - option_id: opt_z5d7q9b4
+        text_markdown: "Repeat the request in a tight loop so that one of the workers gets through soon."
+        distractor_flaw_type: broken_error_or_escalation_handling
+    answer_key:
+      correct_option_id: opt_c9r4j7m5
+      correct_option_ids: [opt_c9r4j7m5, opt_x3h8p2v6]
+      per_option_rationales:
+        opt_t6n2w8k3: "Keys of one organization share its limits, so more keys add no room."
+        opt_c9r4j7m5: "The header says how long to wait, so the next attempt can succeed."
+        opt_x3h8p2v6: "A limit on attempts ends the extra load, and the customer still gets help."
+        opt_z5d7q9b4: "A tight loop sends more requests at the moment when there is no room for them."
+      explanation_summary: "Wait as long as the reply says, and stop after a few attempts with a way out."
+      grading_source_refs:
+        - { ref_type: doc_slug, ref_value: "exam-guide/ccdv-p-v1.0", scope_constraint: standard }
+
+  - item_id: ccdvp-q-example-02
+    content_version: 1
+    slot_id: ccdvp-slot-example-02
+    primary_task_statement_id: ccdvp-reliability-engineering-for-claude-services
+    secondary_task_statement_ids: []
+    difficulty: architectural
+    pick_count: 3
+    stem_markdown: >
+      An agent books repair visits through a tool. The booking service times out, and the app can't
+      tell whether the visit was booked. Which three steps keep a customer from getting two visits?
+      Choose three.
+    source_refs:
+      - { ref_type: doc_slug, ref_value: "exam-guide/ccdv-p-v1.0", scope_constraint: standard }
+    status: active
+    options:
+      - option_id: opt_g2f6s8y3
+        text_markdown: "Send the same idempotency key with the second attempt as with the first."
+        distractor_flaw_type: null
+      - option_id: opt_k4v9n3t7
+        text_markdown: "Tell Claude in the system prompt to book one visit for a customer."
+        distractor_flaw_type: probabilistic_vs_deterministic
+      - option_id: opt_w8m5c2r6
+        text_markdown: "Ask the booking service for the customer's visits before trying again."
+        distractor_flaw_type: null
+      - option_id: opt_j7b3x9h4
+        text_markdown: "Save the booked visit where the next worker can read it."
+        distractor_flaw_type: null
+    answer_key:
+      correct_option_id: opt_g2f6s8y3
+      correct_option_ids: [opt_g2f6s8y3, opt_w8m5c2r6, opt_j7b3x9h4]
+      per_option_rationales:
+        opt_g2f6s8y3: "With one key for all attempts, the service can see that it is the same visit."
+        opt_k4v9n3t7: "An instruction makes a double booking less likely, but code has to rule it out."
+        opt_w8m5c2r6: "The list of visits shows whether the lost attempt went through."
+        opt_j7b3x9h4: "A saved result lets a worker that takes over skip the finished booking."
+      explanation_summary: "Make each attempt recognizable, look before a retry, and save what is done."
+      grading_source_refs:
+        - { ref_type: doc_slug, ref_value: "exam-guide/ccdv-p-v1.0", scope_constraint: standard }
+```
+
+<!-- END:CCDV_P_STANDALONE_EXAMPLE -->
+
+Save the files under `/tmp/ccdv-p-check` and look for `"ok": true`. Leave out `--public-only`, because it skips the questions. The warnings are expected: two questions without **Lessons** are too few for some checks.
+
+```bash
+pnpm content:cli validate --exam ccdv-p --dir /tmp/ccdv-p-check
 ```
