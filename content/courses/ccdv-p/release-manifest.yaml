@@ -26,7 +26,7 @@ lessons:
   # Position 2: topic-5-2-lesson-2, in shared-lessons.yaml
   # Position 3: ccarp-check-a-team-of-agents, in shared-lessons.yaml
   # Position 4: ccdvp-hold-a-workers-call
-  #hold-a-workers-call# - lessons/ccdvp-agent-teams/ccdvp-hold-a-workers-call.yaml
+  - lessons/ccdvp-agent-teams/ccdvp-hold-a-workers-call.yaml
   # Position 5: ccdvp-let-the-numbers-decide
   #let-the-numbers-decide# - lessons/ccdvp-agent-teams/ccdvp-let-the-numbers-decide.yaml
   # END Topic 5: ccdvp-agent-teams
@@ -76,16 +76,16 @@ widget_assets:
   - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3.yaml
   - assets/ccdvp-agent-teams/ccdvp_team_shape_quiz_3_twin.yaml
   # ccdvp-hold-a-workers-call
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_place.yaml
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_lab.yaml
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_packet_walkthrough.yaml
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_wait_lab.yaml
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_1.yaml
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_1_twin.yaml
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_2.yaml
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_2_twin.yaml
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_3.yaml
-  #hold-a-workers-call# - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_3_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_place.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_gate_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_packet_walkthrough.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_wait_lab.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_1.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_1_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_2.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_2_twin.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_3.yaml
+  - assets/ccdvp-agent-teams/ccdvp_worker_call_quiz_3_twin.yaml
   # ccdvp-let-the-numbers-decide
   #let-the-numbers-decide# - assets/ccdvp-agent-teams/ccdvp_numbers_cost_check.yaml
   #let-the-numbers-decide# - assets/ccdvp-agent-teams/ccdvp_numbers_direction_lab.yaml

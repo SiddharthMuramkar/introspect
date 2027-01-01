@@ -1,0 +1,67 @@
+asset_id: ccdvp_worker_call_quiz_3_twin
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: concept_check
+title: "Twin 3: A truck for a seal"
+check_id: chk_ccdvp_worker_call_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_survive_the_wait
+twin_of_asset_id: ccdvp_worker_call_quiz_3
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+tutor_notes: >
+  Go through the days one by one. A long wait has four risks: others stand still, a restart wipes
+  out the request, the values change, and nobody answers. Ask which of them this plan has already
+  handled, and then who could have decided between Tuesday and Friday.
+prompt_markdown: >-
+  A zoo moves a seal. One worker books the truck when the director says yes to the price. On Monday,
+  she gets the request, and other workers prepare the papers. At night, all servers restart. On
+  Tuesday, the request is still there, and she says yes to $700. But the truck costs $900 now, so
+  the app asks her again. She's already on a plane. On Friday, the crew comes, and there's no
+  truck. Which change does this plan still need?
+options:
+  - option_id: opt_u5k2x8g4
+    label: "Let the other workers go on while this call waits"
+  - option_id: opt_z8r6f3w7
+    label: "Compare the price with the one that she saw before you book"
+  - option_id: opt_i2p9j5t3
+    label: "Ask a second person when the first one doesn't answer"
+  - option_id: opt_o7c4n6b2
+    label: "Save the open request and its session ID in the database"
+server_only:
+  correct_option_ids:
+    - opt_i2p9j5t3
+  per_option_rationales:
+    opt_u5k2x8g4: >
+      They already go on. On Monday, they prepared the papers while the truck waited for a yes.
+    opt_z8r6f3w7: >
+      The plan already does that. On Tuesday, the app saw the new price, booked nothing and asked
+      her again.
+    opt_i2p9j5t3: >
+      Nothing is booked without a yes, and that's right. But from Tuesday on, only the director had
+      the request, and she didn't answer. A second person could have decided in time.
+    opt_o7c4n6b2: >
+      That's already done. All servers restarted at night, and on Tuesday, the request was still there.
+  explanation_summary: >
+    The plan is safe: it books nothing at a price that nobody approved, and nothing without a yes.
+    But a request that nobody sees is never decided. Say in the plan who gets it when the first
+    person doesn't answer.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#approvals-hold-one-call"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#defer-a-tool-call-for-later"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/user-input#detect-when-claude-needs-input"
+      scope_constraint: standard
