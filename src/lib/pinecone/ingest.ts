@@ -204,20 +204,21 @@ const articleMarkdown = new NodeHtmlMarkdown(
   }
 );
 
-/** Approved outside pages without an `<article>` of their own, and the ID of the element with their text. */
-const CONTENT_ELEMENT_ID_BY_URL: ReadonlyMap<string, string> = new Map([
-  ['https://genai.owasp.org/llm-top-10/', 'content'],
+/** Approved pages without one `<article>` of their own, and the start tag of the element with their text. */
+const CONTENT_ELEMENT_BY_URL: ReadonlyMap<string, RegExp> = new Map([
+  ['https://alignment.anthropic.com/2025/bloom-auto-evals/', /<(d-article)\b[^>]*>/gi],
+  ['https://genai.owasp.org/llm-top-10/', /<([a-z][a-z0-9-]*)\b[^>]*\sid="content"[^>]*>/gi],
   [
     'https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html',
-    'main-col-body',
+    /<([a-z][a-z0-9-]*)\b[^>]*\sid="main-col-body"[^>]*>/gi,
   ],
 ]);
 
-/** The HTML inside the only element with this ID, or `null`. */
-function innerHtmlById(html: string, id: string): string | null {
+/** The HTML inside the only element with this start tag, or `null`. */
+function innerHtmlOf(html: string, startTag: RegExp): string | null {
   // Script text may hold tags that would break the count below.
   const markup = html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, '');
-  const openings = [...markup.matchAll(new RegExp(`<([a-z][a-z0-9-]*)\\b[^>]*\\sid="${id}"[^>]*>`, 'gi'))];
+  const openings = [...markup.matchAll(startTag)];
   if (openings.length !== 1) return null;
   const [opening] = openings;
   const start = opening.index + opening[0].length;
@@ -232,9 +233,9 @@ function innerHtmlById(html: string, id: string): string | null {
 }
 
 function extractArticleMarkdown(html: string, sourceUrl: string): string {
-  const contentId = CONTENT_ELEMENT_ID_BY_URL.get(sourceUrl);
-  const bodies = contentId
-    ? [innerHtmlById(html, contentId)]
+  const contentElement = CONTENT_ELEMENT_BY_URL.get(sourceUrl);
+  const bodies = contentElement
+    ? [innerHtmlOf(html, contentElement)]
     : [...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article\s*>/gi)].map((m) => m[1]);
   const [body] = bodies;
   if (bodies.length !== 1 || body === null) {
