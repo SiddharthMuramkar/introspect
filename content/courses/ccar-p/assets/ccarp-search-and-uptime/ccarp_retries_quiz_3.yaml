@@ -1,0 +1,71 @@
+asset_id: ccarp_retries_quiz_3
+lesson_id: ccarp-stop-retries-piling-up
+widget_kind: concept_check
+title: "Quiz 3: A taxi for a hotel guest"
+check_id: chk_ccarp_retries_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_no_double_effect
+task_statement_ids:
+  - ccarp-production-reliability-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "mcp/spec-server-tools"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/go-sdk"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/claude-code-routines-fire"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what the taxi company does with the key. Its docs say that it ignores unknown fields, and
+  they name no field for a key.
+prompt_markdown: >-
+  A hotel's agent orders a taxi through the API of a taxi company. The code makes an ID for the
+  order, saves it and sends it in the field `order_key`. Then the call times out. This is all
+  that the company's docs say about orders. What should the code do next?
+code_language: text
+code_snippet: |
+  POST /orders   Each accepted request creates a new order.
+                 Unknown fields are ignored.
+  GET  /orders   Lists your orders. Status: pending, done or refused.
+options:
+  - option_id: opt_w4z8g3n6
+    label: "Send the order again with the same saved key"
+  - option_id: opt_y2k6r9c5
+    label: "Tell the guest that the taxi order has failed"
+  - option_id: opt_q7b5v4t8
+    label: "Look up what happened to the first order"
+  - option_id: opt_s3h9m2x7
+    label: "Make a new key and send the order again"
+server_only:
+  correct_option_ids:
+    - opt_q7b5v4t8
+  per_option_rationales:
+    opt_w4z8g3n6: >
+      The docs name no field for a key, so the company ignores it. If the first order worked,
+      two taxis come.
+    opt_y2k6r9c5: >
+      Nobody knows that yet. A timeout only says that no answer came. Maybe the taxi is already
+      on its way.
+    opt_q7b5v4t8: >
+      The first order may have worked, and the company doesn't store the key. If the order is
+      done, use it. If it was refused, order again. If it's pending or isn't in the list, don't
+      order a second taxi: stop and tell a person.
+    opt_s3h9m2x7: >
+      The company ignores every key, old or new. And a new key would mean a new order even at a
+      company that stores keys.
+  explanation_summary: >
+    After a timeout, a call that orders something may have worked. A saved key helps only if the
+    other system stores it. If it doesn't, find out what happened to the first call before you
+    send another one.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "mcp/spec-server-tools"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/go-sdk"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/claude-code-routines-fire"
+      scope_constraint: standard

@@ -1,0 +1,62 @@
+asset_id: ccarp_retries_quiz_1
+lesson_id: ccarp-stop-retries-piling-up
+widget_kind: concept_check
+title: "Quiz 1: Mondays at the travel agency"
+check_id: chk_ccarp_retries_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_2_ease_the_full_limit
+task_statement_ids:
+  - ccarp-production-reliability-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which of the three numbers has reached its limit, and which work of the app makes it so
+  high. Then ask which work can wait.
+prompt_markdown: >-
+  A travel agency's app answers questions in a live chat. Each request holds the same travel guide.
+  The app also writes long travel plans, which customers get by e-mail on the next day. Every Monday
+  at 10 a.m., the chat gets 429 errors. These are the numbers for that minute. Which change solves
+  the problem?
+code_language: text
+code_snippet: |
+  Per minute               Used       Limit
+  Requests                  300       4,000
+  Input, not cached     200,000   2,000,000
+  Output                400,000     400,000
+   - travel plans       360,000
+   - chat                40,000
+options:
+  - option_id: opt_c6m2v9x4
+    label: "Send the questions of several customers in one request"
+  - option_id: opt_j3w8k5t7
+    label: "Let Claude read the fixed travel guide from the cache"
+  - option_id: opt_r9b4h7q2
+    label: "Write the travel plans in a nightly Message Batch"
+  - option_id: opt_z5f3p8d6
+    label: "Repeat the failed requests after a random wait"
+server_only:
+  correct_option_ids:
+    - opt_r9b4h7q2
+  per_option_rationales:
+    opt_c6m2v9x4: >
+      Only 300 of 4,000 requests are used, so fewer requests don't help. The full limit is
+      another one.
+    opt_j3w8k5t7: >
+      The cache makes the counted input smaller. But input is at 200,000 of 2,000,000, and the
+      cache doesn't touch the text that Claude writes.
+    opt_r9b4h7q2: >
+      Output is full, and the plans take 360,000 of its 400,000 tokens. They can wait until the next
+      day, and a batch has limits of its own. So the chat gets its output back.
+    opt_z5f3p8d6: >
+      The random wait gets some answers through, but later. Next Monday at 10 a.m., the plans
+      and the chat fill the same limit.
+  explanation_summary: >
+    First find the full limit, here the output tokens. Then look for the work that fills it and
+    can wait. A Message Batch has its own limits, so that work no longer takes room from the
+    chat.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/rate-limits"
+      scope_constraint: standard

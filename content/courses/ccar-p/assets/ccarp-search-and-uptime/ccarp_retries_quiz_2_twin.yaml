@@ -1,0 +1,60 @@
+asset_id: ccarp_retries_quiz_2_twin
+lesson_id: ccarp-stop-retries-piling-up
+widget_kind: concept_check
+title: "Twin 2: Seven o'clock at the bus company"
+check_id: chk_ccarp_retries_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_retry_in_one_layer
+twin_of_asset_id: ccarp_retries_quiz_2
+task_statement_ids:
+  - ccarp-production-reliability-controls
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-webhooks"
+    scope_constraint: standard
+tutor_notes: >
+  The deciding fact has changed: the number of calls for each bus is fine now, but all buses
+  call in the same seconds. Each loop obeys `retry-after`, and that alone doesn't help. Ask what the
+  600 buses have in common.
+prompt_markdown: >-
+  At 7 a.m., the computers in 600 buses ask Claude for traffic tips. Each one uses the SDK inside a
+  loop of its own. Nearly all get a 429 with `retry-after: 20`, and every loop waits exactly 20
+  seconds. The log shows 4 calls at most for each bus, as planned. But the calls come in short
+  waves, 20 seconds apart. Which change breaks up the later waves?
+options:
+  - option_id: opt_v3c9t7k2
+    label: "Make each wait of the loop twice as long"
+  - option_id: opt_m8x5d4w6
+    label: "Add a different random time to each wait of the loop"
+  - option_id: opt_b6q2j9r4
+    label: "Send the request to another model after the loop's last try"
+  - option_id: opt_h7n3f8p5
+    label: "Turn off the SDK's own retries and keep the loop"
+server_only:
+  correct_option_ids:
+    - opt_m8x5d4w6
+  per_option_rationales:
+    opt_v3c9t7k2: >
+      The waves then come later. But all buses still wait for the same time, so they still come back
+      together.
+    opt_m8x5d4w6: >
+      Now every bus comes back at its own moment, and never before the 20 seconds are over. The
+      calls spread out, and more of them get through. This random time is called jitter.
+    opt_b6q2j9r4: >
+      All buses reach their last try in the same second. So the other model gets a wave, too.
+    opt_h7n3f8p5: >
+      Each bus already makes 4 calls at most, so no second layer adds calls here. The problem is
+      that all calls come together.
+  explanation_summary: >
+    Here the number of calls is right, but their moment isn't. Equal waits keep all clients in
+    step. A random extra time in each wait spreads them out.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/errors"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/managed-agents-webhooks"
+      scope_constraint: standard

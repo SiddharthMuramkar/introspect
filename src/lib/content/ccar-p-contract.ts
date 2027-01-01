@@ -679,6 +679,10 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
       },
       // ccarp-stop-retries-piling-up
       {
+        docSlug: 'platform/batch-processing',
+        taskStatements: ['ccarp-production-reliability-controls'],
+      },
+      {
         docSlug: 'claude-code/errors',
         taskStatements: ['ccarp-production-reliability-controls'],
         page: {
