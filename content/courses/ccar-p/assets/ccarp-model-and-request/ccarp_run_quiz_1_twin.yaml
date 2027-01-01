@@ -16,7 +16,7 @@ source_refs:
     ref_value: "platform/effort-per-message"
     scope_constraint: standard
 tutor_notes: >-
-  In the port question, the easy work was in the long chat itself. Here, ask in which chat the
+  In the port question, all the work was in the long chat itself. Here, ask in which chat the
   lookups happen and what is cached there. Then ask which level the plan still needs.
 prompt_markdown: >-
   A wine shop's agent works on a new price list in one long chat, with `effort: "high"`. The
@@ -27,20 +27,20 @@ options:
   - option_id: opt_m3y2g3j9
     label: "Add a message with `low` to the long chat, and let the agent go on with its plan"
   - option_id: opt_t6y8g7f4
-    label: "Set `output_config` of the long chat to `low` until all the helpers are finished, then back to `high`"
+    label: "Set `low` at the top of the long chat's requests until all the helpers are finished, and then `high` again"
   - option_id: opt_b2r6d9m8
-    label: "Leave them at `high`, because helpers share one level"
+    label: "Ask for a short answer in each helper's task"
   - option_id: opt_y8d4m3m3
-    label: "Set `output_config` to `low` in the requests that the helpers send"
+    label: "Set `low` at the top of the requests that the helpers send"
 server_only:
   correct_option_ids:
     - opt_y8d4m3m3
   per_option_rationales:
     opt_m3y2g3j9: "That message counts for the long chat, so the plan gets `low`. The helpers have chats of their own and never see it."
-    opt_t6y8g7f4: "This changes the wrong chat. The plan loses effort, its cached start may not fit any more, and the helpers' requests stay as they are."
-    opt_b2r6d9m8: "They don't. Each helper sends its own requests, and each request can have its own level."
-    opt_y8d4m3m3: "Each helper has its own requests, so the level belongs there. Their chats are empty, so no long cached start can be lost. The plan keeps `high`."
-  explanation_summary: "A level counts for the chat that it is sent in. Helpers have their own requests, so set their `output_config`. A message at the end is for a long cached chat that goes on with another level."
+    opt_t6y8g7f4: "This changes the wrong chat. The plan loses effort, its saved start may not match any more, and the helpers' requests stay as they are."
+    opt_b2r6d9m8: "That can make the answers shorter, but it doesn't set a level. The helpers still work at the level of their own requests."
+    opt_y8d4m3m3: "Each helper has its own requests, so the level belongs there. Their chats are empty, so no long saved start can be lost. The plan keeps `high`."
+  explanation_summary: "A level counts for the chat that it is sent in. Helpers have their own requests, so set the level at the top of those. A message at the end is for a long cached chat that goes on with another level."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/effort"

@@ -93,23 +93,32 @@ describe('Lesson "Keep a long run fast and on track" (#260)', () => {
     expect(all.consequence_markdown).toContain('summarizes every message');
     const { rightId, label } = readQuestion('ccarp_run_clearing_check');
     expect(rightId).not.toBe(label(/the API keeps the last five turns/));
-    expect(rightId).toBe(label(/^Keep the 420 euros in the system prompt/));
+    expect(rightId).toBe(label(/summarized in the background$/));
+  });
+
+  it('never offers the system prompt of a running chat as the place for a new fact', () => {
+    // A change there can make the newest models refuse the request with status 400.
+    const { asset, rightId } = readQuestion('ccarp_run_clearing_check');
+    for (const option of asset.options) expect(option.label).toContain('420 euros');
+    for (const option of asset.options) expect(option.label).not.toContain('system prompt');
+    const right = asset.options.find((o) => o.option_id === rightId)!;
+    expect(right.label).toContain('add the 420 euros to each new message');
   });
 
   it('the tempting wrong answers of quiz 1 and quiz 3 are right in their twins', () => {
     const quiz1 = readQuestion('ccarp_run_quiz_1');
-    expect(quiz1.rightId).toBe(quiz1.label(/^Add a message/));
-    quiz1.label(/^Set `output_config` to `low`/);
+    expect(quiz1.rightId).toBe(quiz1.label(/^Add a message with `high` .* one with `low` after it$/));
+    quiz1.label(/at the top of the request/);
     const twin1 = readQuestion('ccarp_run_quiz_1_twin');
-    expect(twin1.rightId).toBe(twin1.label(/^Set `output_config` to `low`/));
+    expect(twin1.rightId).toBe(twin1.label(/^Set `low` at the top of the requests that the helpers send$/));
     twin1.label(/^Add a message/);
 
     const quiz3 = readQuestion('ccarp_run_quiz_3');
-    expect(quiz3.rightId).toBe(quiz3.label(/memory tool/));
-    quiz3.label(/summarized/);
+    expect(quiz3.rightId).toBe(quiz3.label(/folder that belongs to her login/));
+    quiz3.label(/shared folder/);
     const twin3 = readQuestion('ccarp_run_quiz_3_twin');
-    expect(twin3.rightId).toBe(twin3.label(/summarized/));
-    twin3.label(/memory tool/);
+    expect(twin3.rightId).toBe(twin3.label(/one folder that all logins of this team share/));
+    twin3.label(/\/memories\/\.\.\//);
   });
 
   it('the log in Step 4 shows one storage path for both clients', () => {

@@ -14,8 +14,8 @@ source_refs:
 tutor_notes: >-
   Ask the learner to read two lines for each client: what Claude asked for, and what the app
   did. Then let them check each answer against the log, also the last two lines. Don't name
-  the cause. After the answer, ask where the app should get the client's ID from: from the
-  login, not from the path that Claude sends.
+  the cause. After the answer, ask where the app should get the client's ID from. Our own advice
+  is the login, not the path that Claude sends.
 prompt_markdown: >-
   A law firm's app gives Claude the memory tool. Today the chat with client B opened with
   details from client A's divorce. A developer looks into the app's log. Where is the fault?

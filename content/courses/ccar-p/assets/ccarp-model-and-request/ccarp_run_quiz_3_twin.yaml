@@ -1,7 +1,7 @@
 asset_id: ccarp_run_quiz_3_twin
 lesson_id: ccarp-keep-a-long-run-sharp
 widget_kind: concept_check
-title: "Twin 3: A chat that is nearly full"
+title: "Twin 3: Notes for a whole team"
 check_id: chk_ccarp_run_quiz_3_twin
 check_kind: single_choice
 covers_beat_id: beat_4_notes_outlive_chat
@@ -15,41 +15,37 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/compaction-on-demand"
     scope_constraint: standard
-  - ref_type: doc_slug
-    ref_value: "platform/context-editing"
-    scope_constraint: standard
 tutor_notes: >-
-  In the school question, a new chat needed the facts. Here, ask which chat goes on, how full
-  it is and what it is full of. Then ask for each option if the chat gets shorter.
+  In the school question, one teacher's notes had to stay private. Here, ask who works on the
+  same job, which folder stands behind `/memories` in Ben's chat, and who decides that. Then
+  ask what the app should do with a path that contains `..`.
 prompt_markdown: >-
-  Claude helps a choir to plan a concert tour, and the app already stores Claude's notes with
-  the memory tool. The same chat has to go on for two more hours, but it is nearly full.
-  Almost all of it is discussion, with very few tool results. What should the app do?
+  Five planners prepare a city festival together. Each has a login and works with Claude in
+  separate chats. The app gives Claude the memory tool and connects `/memories` to a separate
+  folder for each login. Yesterday Claude noted in Ana's chat that the stage moves to the
+  park. Today, in Ben's chat, Claude doesn't know this. What should the team change?
 options:
   - option_id: opt_g4x3z4m5
-    label: "Let Claude write longer notes with the memory tool, so that the chat has room again"
+    label: "Let Claude ask for `/memories/../ana/stage.md` in Ben's chat, and have the app send that file back"
   - option_id: opt_p9q5b3w8
-    label: "Clear all the old tool results"
+    label: "Have Ana's chat summarized at the end of each day"
   - option_id: opt_n7k2x6y8
-    label: "Have the older messages summarized, and keep the newest turns after the summary"
+    label: "Connect `/memories` to one folder that all logins of this team share"
   - option_id: opt_y4j3b9z9
-    label: "Lower the effort level, so that Claude reads fewer of the older messages in each request"
+    label: "Tell Claude in the prompt of Ben's chat to read the notes of all five planners first"
 server_only:
   correct_option_ids:
     - opt_n7k2x6y8
   per_option_rationales:
-    opt_g4x3z4m5: "Notes keep facts for later, but they don't take anything out of the chat. It is still nearly full."
-    opt_p9q5b3w8: "There are very few of them, so the chat hardly gets shorter. The discussion fills it."
-    opt_n7k2x6y8: "The discussion fills this chat, and a summary takes its place. The newest turns stay word for word, because the app leaves them out of that request."
-    opt_y4j3b9z9: "Effort changes how much work Claude does. The request still carries the whole chat, so it stays nearly full."
-  explanation_summary: "Notes help a later chat. A chat that is full of discussion and has to go on needs a summary of its older messages. Clearing helps when old tool results fill the chat."
+    opt_g4x3z4m5: "That path leads out of Ben's folder. An app that allows this can also send back any other file on the server, so it must refuse such a path."
+    opt_p9q5b3w8: "A summary stands in Ana's chat only. Ben's chat still can't see it."
+    opt_n7k2x6y8: "Your app decides what `/memories` stands for. These five work on one job, so they can share one folder, and people outside the team still can't reach it."
+    opt_y4j3b9z9: "Claude sees only what the app sends back. In Ben's chat that is Ben's folder, whatever the prompt says."
+  explanation_summary: "The app decides whose notes stand behind `/memories`: one person's or one team's. Claude can't widen that with a prompt, and the app must refuse a path that leads out of it."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/memory-tool"
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "platform/compaction-on-demand"
-      scope_constraint: standard
-    - ref_type: doc_slug
-      ref_value: "platform/context-editing"
       scope_constraint: standard

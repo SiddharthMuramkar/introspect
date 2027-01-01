@@ -27,11 +27,11 @@ options:
   - option_id: opt_w7x6j2h6
     label: "Have the whole chat summarized after each file instead of clearing a result"
   - option_id: opt_j2g3b7m7
-    label: "Keep clearing after each file, and set the cache lifetime to 1 hour, so that the cached text lasts longer"
+    label: "Keep clearing after each file, and set the cache lifetime to 1 hour instead of 5 minutes"
   - option_id: opt_v8w5k2z8
     label: "Let the old results pile up for a while, then clear many of them at once"
   - option_id: opt_t4m7q7d4
-    label: "Turn off the cache, because it can't be used together with clearing"
+    label: "Turn off the cache, and keep clearing one result after each file"
 server_only:
   correct_option_ids:
     - opt_v8w5k2z8
@@ -39,7 +39,7 @@ server_only:
     opt_w7x6j2h6: "That adds a request after each file, and the chat changes each time too. The safety rules would also be rewritten in the summary."
     opt_j2g3b7m7: "The next request comes after 20 seconds, so the lifetime was never the problem. The text changes, and a longer lifetime doesn't bring it back."
     opt_v8w5k2z8: "Between two clearings the chat only grows at the end, so the requests read it from the cache. You pay for a new cache write rarely."
-    opt_t4m7q7d4: "It can. After a clearing, the new text is cached and the next requests read it. Without a cache, each request pays the full price."
+    opt_t4m7q7d4: "Then each request pays the full price for the whole chat. Clearing and the cache work together: after a clearing, the new text is saved, and the next requests can read it."
   explanation_summary: "Each clearing breaks the cached text after that point, for one result or for fifty. So clear rarely and a lot at once. A summary isn't the way here, because the safety rules must stay word for word."
   grading_source_refs:
     - ref_type: doc_slug

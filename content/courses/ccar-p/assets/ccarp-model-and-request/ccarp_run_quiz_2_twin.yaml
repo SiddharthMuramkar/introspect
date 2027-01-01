@@ -1,7 +1,7 @@
 asset_id: ccarp_run_quiz_2_twin
 lesson_id: ccarp-keep-a-long-run-sharp
 widget_kind: concept_check
-title: "Twin 2: A cache that stopped helping"
+title: "Twin 2: One big cache write"
 check_id: chk_ccarp_run_quiz_2_twin
 check_kind: single_choice
 covers_beat_id: beat_3_cost_of_clearing
@@ -12,34 +12,41 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "platform/context-editing"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/compaction-on-demand"
+    scope_constraint: standard
 tutor_notes: >-
-  The wind park question asked for the fix. This one asks for the cause. Let the learner
-  compare the time between two requests with the cache lifetime, and then ask what the app
-  changes in the chat before each request.
+  In the wind park question, the app cleared after every file. Here, let the learner say how
+  often the app cleared, and what the requests after that read and write. Then ask for each
+  answer how often the big write would come.
 prompt_markdown: >-
-  An agent tests the web pages of a city library, one page every 30 seconds. The cache
-  lifetime is 5 minutes. From page 40 on, the app clears one old tool result before each
-  request. Since then, `cache_read_input_tokens` has gone from 120,000 down to 6,000, and
-  `cache_creation_input_tokens` has gone up to 110,000. Why?
+  An agent tests the web pages of a city library, one page every 30 seconds. At page 40, the
+  app cleared 35 old tool results at once, and the next request wrote 80,000 tokens to the
+  cache. Since then, each request reads the saved text from the cache and writes only about
+  2,000 tokens. A colleague sees the big write and wants to change something. What do you
+  advise?
 options:
   - option_id: opt_q4t2y7x7
-    label: "Each clearing changes an early part of the chat, so the text after it is written again"
+    label: "Change nothing for now, and clear again when many old results have piled up"
   - option_id: opt_z7f4f5t8
-    label: "The saved start was too old, because the cache lifetime had already ended before the next request came"
+    label: "Clear one old result before each request from now on, and keep every write small"
   - option_id: opt_g6n4p2m5
-    label: "The chat became too long for the cache, so the API saves a smaller part of it"
+    label: "Stop clearing, and let the chat grow until it reaches its limit"
   - option_id: opt_k5k4w3b4
-    label: "The cleared results are still sent, and now they are billed as new text"
+    label: "Have the whole chat summarized now, and go on with a fresh cache"
 server_only:
   correct_option_ids:
     - opt_q4t2y7x7
   per_option_rationales:
-    opt_q4t2y7x7: "The cached text fits only up to the cleared result. All that follows counts as new, and this happens before each request."
-    opt_z7f4f5t8: "There are 30 seconds between two requests, and each use starts the 5 minutes again. The saved start was still there."
-    opt_g6n4p2m5: "The app caches 110,000 tokens with each request, so length isn't the problem. It writes them and then can't read them."
-    opt_k5k4w3b4: "Cleared results aren't sent to Claude. The tokens that are written again are the ones that stand after them."
-  explanation_summary: "A cache read needs the same text from the start. Clearing one old result before each request changes that text each time, so most of the chat is written again. Clear rarely, and many results at once."
+    opt_q4t2y7x7: "One big write after a clearing is the normal price. Since then, the requests read the saved text again, and that costs much less."
+    opt_z7f4f5t8: "The writes wouldn't be small. Each clearing breaks the cached text after that point, so most of the chat would be written again with every request."
+    opt_g6n4p2m5: "That saves the next big write. But every request then carries all the old results, and at the limit the agent can't go on."
+    opt_k5k4w3b4: "The cache works: each request reads the saved text from it. A summary costs one more request, a new write, and maybe a detail of the tests."
+  explanation_summary: "A clearing costs one big cache write, and after it the requests read the saved text again. That is a fair price when you clear rarely and a lot at once. With one result each time, you would pay the big write with every request."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/context-editing"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/compaction-on-demand"
       scope_constraint: standard
