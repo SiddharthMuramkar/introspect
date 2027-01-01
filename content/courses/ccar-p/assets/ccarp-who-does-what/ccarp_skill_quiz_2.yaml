@@ -22,12 +22,12 @@ tutor_notes: >
   step? The sick plant tempts, because all nine share that method as well. Don't name the answer
   first.
 prompt_markdown: >-
-  Nine garden centers each have a chat with Claude, with its own prompt. Head office looks at four
-  jobs. A sick plant gets the same four tests everywhere, in a fixed order, and none may be left out.
-  For a gift, all nine should use one method that changes each spring, and the best next question
-  depends on the last answer. For the welcome, each center wants its own words. To find an old order,
-  Claude reads hundreds of pages, and only one line counts. Which job fits best in one Skill for all
-  nine chats?
+  Nine garden centers each have a chat with Claude, with its own prompt. A sick plant gets the same
+  four tests everywhere. The order is fixed, no test may be left out, and a table turns the results
+  into the answer. For a gift, all nine should use one method that changes each spring, and the best
+  next question depends on the last answer. For the welcome, each center wants its own words. To find
+  an old order, Claude reads hundreds of pages, and only one line counts. Which job fits best in one
+  Skill for all nine chats?
 options:
   - option_id: opt_d5w8n3kr
     label: "Find out why a plant is sick"
@@ -42,9 +42,9 @@ server_only:
     - opt_j7c2y6mf
   per_option_rationales:
     opt_d5w8n3kr: >
-      One method for all nine is a good start. But four tests in a fixed order need no judgment. With
-      a Skill, Claude picks the next step by following the text, so one day it can leave a test out. A
-      program in code picks the same next step each time.
+      One method for all nine is a good start. But the order is fixed and a table gives the answer, so
+      nothing here needs judgment. With a Skill, Claude picks the next step by following the text, so
+      one day it can leave a test out. A program in code picks the same next step each time.
     opt_j7c2y6mf: >
       All nine chats need the same method, so one text is enough, and one edit in spring. Claude reads
       the method and still chooses the next question. And each garden center keeps its own prompt.

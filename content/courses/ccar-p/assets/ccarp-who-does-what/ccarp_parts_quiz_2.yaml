@@ -24,7 +24,7 @@ prompt_markdown: >-
   pharmacist compares the order with the doctor's paper before she sends it. When Claude suggests that
   a patient's care can end, his doctor decides. The office can correct the order of the morning visits
   at noon, but some patients need an injection before breakfast. In a test, Claude was right 97 times
-  out of 100 in each job. Which job still needs a person's yes?
+  out of 100 in each job. Which job needs a person's yes and has none yet?
 options:
   - option_id: opt_n6w3p8t2
     label: "Tell the families about the new prices"

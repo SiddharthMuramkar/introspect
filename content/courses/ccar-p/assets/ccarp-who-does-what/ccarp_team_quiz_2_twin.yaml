@@ -18,10 +18,10 @@ tutor_notes: >
   changes in the first second of the run.
 prompt_markdown: >-
   A website for winter sports reads the snow reports of 80 villages each night, with one worker for
-  each village. The orchestrator starts all 80 workers in the same second, and the API refuses most
-  calls. A second later, the failed workers start again, all together. After ten tries, the same 70
-  reports are missing as after the first. A worker needs one minute, and a run costs about $2. The
-  website has all night. Which limit brings in the missing reports?
+  each village. All 80 workers start in the same second, and the API refuses about 60 of them. The
+  failed ones try again each second, all together, and give up after ten tries. The missing villages
+  change each night. A worker needs one minute, and a run costs about $2. The website has all night.
+  Which limit brings in the missing reports?
 options:
   - option_id: opt_d6k2y9p3
     label: "At most 10 workers at the same time"
@@ -36,8 +36,8 @@ server_only:
     - opt_d6k2y9p3
   per_option_rationales:
     opt_d6k2y9p3: >
-      With 10 workers at a time, the 80 villages take less than a quarter of an hour, and the API
-      accepts the calls.
+      The API let about 20 workers through at once, so it accepts 10 at a time. The 80 villages then
+      take less than a quarter of an hour, and the website has all night.
     opt_g4v8n7t5: >
       A run costs about $2, so it never reaches this limit. And money doesn't spread the calls over a
       longer time.
@@ -45,8 +45,8 @@ server_only:
       A worker needs one minute, so this limit changes nothing. The workers fail because the API
       refuses their calls, not because they are slow.
     opt_j3x6b4h7: >
-      Fewer tries save some calls. But the same 70 reports are still missing, because the failed
-      workers come back all together each time.
+      Fewer tries save some calls. But the failed workers still come back all together, and now they
+      give up even earlier. So no missing report comes in.
   explanation_summary: >
     Too many calls at the same moment is a question of width, not of money or time. A limit on how
     many workers run at once protects the API limit that the whole team shares.
