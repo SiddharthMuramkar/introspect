@@ -14,24 +14,25 @@ source_refs:
     ref_value: "platform/agent-skills-enterprise"
     scope_constraint: standard
 tutor_notes: >
-  Changed fact: the tests with all skills passed, and a script sent data away. Somebody searched the
-  files, but the address wasn't there in one piece. So the check that didn't matter in Quiz 3 is the
-  missing one here.
+  Changed fact: the tests with all skills passed, and a script sent data away. The security team
+  searched the files, but the address wasn't there in one piece. So the check that didn't matter in
+  Quiz 3 is the missing one here. Ask which of the four checks was done already. After the answer, say
+  that such a run belongs in a sandbox.
 prompt_markdown: >-
-  A travel agency shares 20 skills. The new one, `book-cabin`, has a script. A colleague from another
-  team read all files and found no strange address. The tests of `book-cabin` pass, and so do the tests
-  of all other skills with it installed. Two weeks later, names of passengers turn up on an unknown
+  A travel agency shares 20 skills. The new one, `book-cabin`, has a script. The security team read all
+  files, found no strange address and approved the skill. The tests of `book-cabin` pass, and so do the
+  tests of all other skills with it installed. Two weeks later, names of passengers turn up on an unknown
   server. The script had put its address together from three pieces of text. Which check would have found
   this before the release?
 options:
   - option_id: opt_c9x4m6hd
     label: "Run the tests of the other 19 skills, with `book-cabin` installed"
   - option_id: opt_t3k7w5zb
-    label: "Run its script in a sandbox, and look at each address that it calls"
+    label: "Run its script with invented data, and watch what it does"
   - option_id: opt_y8f2q4rn
-    label: "Let another team read all files, and search them for strange addresses"
+    label: "Let the security team read all files, and ask for its approval"
   - option_id: opt_j5v6p9gs
-    label: "Run the tests of `book-cabin` ten times, and compare the answers"
+    label: "Run its own tests with each model, and compare the answers"
 server_only:
   correct_option_ids:
     - opt_t3k7w5zb
@@ -40,12 +41,14 @@ server_only:
       These tests passed. They show if Claude picks the right skill, and it did.
     opt_t3k7w5zb: >
       Cut into three pieces, the address is easy to miss in a file. But when the script runs, it has to
-      call the whole address. In a sandbox with test data, somebody sees this call, and no real name
-      leaves.
+      call the whole address. In a sandbox, somebody sees this call, and with invented data, no real
+      name leaves.
     opt_y8f2q4rn: >
-      A colleague did that. He searched for an address, and no file had it in one piece.
+      The security team did that and approved the skill. It looked for strange addresses, and no file
+      had this one in one piece.
     opt_j5v6p9gs: >
-      The answers were right each time. The script did its job, and it also sent the names away.
+      The answers are right with each model. The script does its job, and it also sends the names
+      away. The answers don't show that.
   explanation_summary: >
     The bar has several checks, because each one misses something. Tests show that a skill works. Reading
     shows what somebody wrote. A run in a sandbox shows what a script really does.

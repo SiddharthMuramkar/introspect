@@ -28,7 +28,7 @@ options:
   - option_id: opt_r4n9d2xc
     label: "Let another team read all files, and search them for strange addresses"
   - option_id: opt_h6y5t7vj
-    label: "Run the old tests of the other 13 skills once more"
+    label: "Run the old tests of the other 13 skills next to the new version"
   - option_id: opt_p2g8z4sf
     label: "Run its scripts in a sandbox, and look at each address that they call"
 server_only:

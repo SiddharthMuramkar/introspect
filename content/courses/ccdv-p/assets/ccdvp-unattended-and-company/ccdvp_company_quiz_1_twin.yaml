@@ -17,8 +17,9 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Changed fact: there is one place with rules, not two, and the session uses a key from the Claude
-  Console, not the company's login. So the change that was wrong in Quiz 1 is right here. A token
-  from the company's login is a second way in other jobs, but only if the job gives up its key.
+  Console, not the company's login. So the change that was wrong in Quiz 1 is right here: a file with
+  the rules. A token from the company's login is a second way in other jobs, but only if the job gives
+  up its key. A second copy is more work, so ask which of the four changes reaches this job at all.
 prompt_markdown: >-
   A print shop keeps its Claude Code rules on the admin page on claude.ai, and nowhere else. They
   hold on every laptop. A job on the build server also runs Claude Code, with an API key from the
@@ -27,30 +28,31 @@ prompt_markdown: >-
   makes them hold?
 options:
   - option_id: opt_w6b2n8ft
-    label: "Write a rule for the server on the admin page"
+    label: "Give the job its own set of rules on the admin page"
   - option_id: opt_y9r5h3cm
-    label: "Let the job use a token from the company's own account"
+    label: "Log the job in with the company's own claude.ai account"
   - option_id: opt_k4v7j2xq
-    label: "Write the admin page's rules into a file on the server"
+    label: "Keep a second copy of the rules in a file on the server"
   - option_id: opt_d8p3g6zs
-    label: "Stop Claude Code when it can't fetch the rules"
+    label: "Stop the job when it can't fetch the rules at the start"
 server_only:
   correct_option_ids:
     - opt_k4v7j2xq
   per_option_rationales:
     opt_w6b2n8ft: >
-      The job gets no rules from this admin page, so it doesn't get a new one either. Its key
+      The job gets nothing from this admin page, so it doesn't get its own rules either. Its key
       belongs to another organization.
     opt_y9r5h3cm: >
-      This is right for a job that can give up its key. But this job has to use the key, and
-      then Claude Code takes the key and not the token.
+      This is right for a job that can give up its key: a token from this account brings the
+      rules. But this job has to use the key, and then Claude Code takes the key and not the token.
     opt_k4v7j2xq: >
       A session gets the rules of the organization that owns its key. The Claude Console is a
       separate organization from the company's claude.ai account. So the job needs the rules
-      from a managed settings file on its own computer.
+      from a managed settings file on its own computer. Somebody has to keep both copies the
+      same, but this copy reaches the job.
     opt_d8p3g6zs: >
-      The server reaches Anthropic, so no fetch failed. And this setting can only stop a
-      session. It doesn't bring the rules of another organization.
+      The server reaches Anthropic, so no fetch failed. And this setting can only stop a job.
+      It doesn't bring the rules of another organization.
   explanation_summary: >
     Rules from the admin page follow the company's login. A job with a key from the Claude Console needs
     them from a file on its own computer.

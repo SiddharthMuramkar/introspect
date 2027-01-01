@@ -155,9 +155,9 @@ describe('ccdvp-set-rules-for-the-company (#290)', () => {
   it('each recall twin belongs to its quiz question and Step, and turns a wrong answer into the right one', () => {
     // The right label of the twin, and the same idea among the wrong labels of its quiz question.
     const flipped = [
-      [1, /^Write the admin page's rules into a file/, /^Write the admin page's rules into the file/],
+      [1, /copy of the rules in a file/, /^Write the admin page's rules into the file/],
       [2, /allowManagedPermissionRulesOnly/, /allowManagedPermissionRulesOnly/],
-      [3, /in a sandbox, and look at each address/, /in a sandbox, and look at each address/],
+      [3, /^Run its script .* watch what it does/, /^Run its scripts in a sandbox/],
     ] as const;
     for (const [n, twinRight, quizWrong] of flipped) {
       const quiz = readAsset(`ccdvp_company_quiz_${n}`);

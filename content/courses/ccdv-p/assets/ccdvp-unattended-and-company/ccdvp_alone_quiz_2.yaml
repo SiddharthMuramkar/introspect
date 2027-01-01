@@ -33,7 +33,7 @@ options:
   - option_id: opt_j2b9y6q8
     label: "Claude shows the format check's result after each turn"
   - option_id: opt_g7t4v5m2
-    label: "Claude counts the files in the new folder at the end"
+    label: "Claude shows a count of the new files at the end"
 server_only:
   correct_option_ids:
     - opt_g7t4v5m2
@@ -48,8 +48,8 @@ server_only:
       The check looks at the files that are there, and all 34 are right. It can't find an error
       in a file that is missing, however often Claude shows it.
     opt_g7t4v5m2: >
-      The result of the count is then in the conversation, and that's what the second model
-      reads. With 34 files, it says no.
+      The count is then in the conversation, and that's what the second model reads. With 34
+      files, it says no.
   explanation_summary: >
     With `/goal`, a second model judges what is in the conversation. So say in the goal how
     Claude should show the proof, and check that it proves the whole goal.
