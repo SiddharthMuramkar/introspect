@@ -24,13 +24,14 @@ tutor_notes: >
 prompt_markdown: >-
   Twelve public pools each have a chat with Claude. Each evening, Claude calls four tools that
   measure the water, and writes a short report. The health office demands that the four checks run
-  each evening in the same order, and that no check is ever skipped. Nothing in the checks needs
-  judgment. The list changes each spring, for all pools at once. Which design fits best?
+  each evening in the same order, and that no check is ever skipped. Each check gives a
+  number, and each number has a fixed limit. The list changes each spring, for all pools at once.
+  Which design fits best?
 options:
   - option_id: opt_p6z4k8wd
     label: "All twelve chats load the order of the checks from one Skill with a pinned version"
   - option_id: opt_a2n7t5gj
-    label: "Each pool has an agent that knows its own water and picks the checks that matter today"
+    label: "Each pool has an agent that runs the four checks and knows what is normal for its water"
   - option_id: opt_u9b3f6rm
     label: "One program in code runs the four checks, and Claude writes the report from the results"
   - option_id: opt_c5x8d2hv
@@ -43,8 +44,8 @@ server_only:
       One place and one version: that part is good. But with a Skill, Claude picks the next step by
       following the text, so one evening it can skip a check or change the order.
     opt_a2n7t5gj: >
-      This is the opposite of the demand. An agent that picks the checks can leave one out, and
-      twelve agents would do it in twelve ways.
+      An agent picks its next step itself, so one evening it can leave a check out. And in spring,
+      twelve agents need twelve edits.
     opt_u9b3f6rm: >
       The program picks the next step, so the order is the same each evening. It's also one place to
       edit in spring. Claude does the part that it's good at: it writes the report.

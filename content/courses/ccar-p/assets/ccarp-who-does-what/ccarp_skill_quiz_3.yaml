@@ -29,7 +29,7 @@ options:
   - option_id: opt_t8f5j3nb
     label: "Add two examples to the Skill, so that Claude sees when a rebooking costs money and when it's free"
   - option_id: opt_w4y7c9ka
-    label: "Take `rebook` out of `allowed-tools`, so that Claude can't use this tool any longer"
+    label: "Take `rebook` out of `allowed-tools`, so that it can't run before somebody on the staff says yes"
   - option_id: opt_h6q2v8ze
     label: "Let a second call to Claude check each answer before the passenger can read it"
   - option_id: opt_m9s5g4xp

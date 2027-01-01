@@ -39,7 +39,7 @@ lab:
       start: newest
       options:
         - { id: newest, label: "The newest text" }
-        - { id: fixed, label: "One fixed version" }
+        - { id: fixed, label: "The fixed version from March" }
     - type: options
       id: limit
       label: "Where the limit of 100 euros sits"
@@ -142,4 +142,4 @@ lab:
     - when: { home: one_skill, version: fixed, limit: in_code }
       line: "All 4 checks pass."
       why: "One text for all teams, one version for all chats, and a limit that doesn't depend on Claude."
-      note: "The exam calls this the Skills-based pattern: many teams reuse one set of steps. In Anthropic's comparisons at several companies, one agent with Skills often gave better answers than a design with subagents."
+      note: "The exam guide names a Skills-based pattern, and this is what it looks like here. In Anthropic's comparisons at several companies, one agent with Skills often gave better answers than a design with subagents."

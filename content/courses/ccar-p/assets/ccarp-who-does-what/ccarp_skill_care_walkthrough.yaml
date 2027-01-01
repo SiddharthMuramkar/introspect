@@ -2,7 +2,7 @@ asset_id: ccarp_skill_care_walkthrough
 lesson_id: ccarp-one-skill-many-teams
 widget_kind: scenario_walkthrough
 title: "A new step for the hotel group's Skill"
-subtitle: "Make three decisions: who checks the change, how it goes live, and how it reaches the last team."
+subtitle: "Make three decisions: who may change the Skill, how the change goes live, and how it reaches the last team."
 task_statement_ids:
   - ccarp-architectural-pattern-selection
 source_refs:
@@ -21,15 +21,15 @@ tutor_notes: >
 stages:
   - stage_id: stage_who_checks
     beat_id: beat_3_look_after_a_skill
-    title: "Decision 1: Who checks the change?"
+    title: "Decision 1: Who may change the Skill?"
     prompt_markdown: >
-      Pia owns the complaint Skill of the hotel group. Six guest chats load it from the workspace.
-      She wants a new step: offer a free hour in the spa before you offer money. When may it go
-      live?
+      Six guest chats load the complaint Skill of the hotel group from the workspace. Pia wants a
+      new step: offer a free hour in the spa before you offer money. Who may decide that a change
+      like this goes live?
     context_note: "Pia wrote the old steps too, and nobody knows them better."
     choices:
       - choice_id: author_tests
-        label: "When Pia has tried it on ten old complaints and is happy with the answers"
+        label: "Pia alone, when she has tried it on ten old complaints and is happy with the answers"
         consequence_markdown: >
           **On Monday,** all six chats offer a free hour in the spa, also in two hotels that
           have no spa. Pia took her ten complaints from hotels that she knows. All of them have a spa.
@@ -37,7 +37,7 @@ stages:
         risk_level: high
         next_stage_id: stage_go_live
       - choice_id: all_agree
-        label: "When all six teams have read it and have said yes"
+        label: "All six teams together, when everybody has read the change and said yes"
         consequence_markdown: >
           **On Monday,** nothing has changed: two teams haven't answered yet. In the third week, one
           team puts the new step into its own prompt. Now the teams work in different ways.
@@ -45,7 +45,7 @@ stages:
         risk_level: medium
         next_stage_id: stage_go_live
       - choice_id: other_person
-        label: "When Tom from another team has read it and has tried it on his own complaints"
+        label: "Pia as the owner, when Tom from another team has tried it on his own complaints"
         consequence_markdown: >
           **On Monday,** the chats run the old steps for one more day. Tom's hotel has no spa, so he
           saw the problem in the first minute. Pia adds "if the hotel has one". **On Tuesday,** the
@@ -59,7 +59,7 @@ stages:
     title: "Decision 2: How does it go live?"
     prompt_markdown: >
       The step is reviewed now, and it's uploaded. The upload has its own version ID. The six chats
-      name the ID from March in their requests. How do they get the new version?
+      name the version ID from March in their requests. How do they get the new version?
     context_note: "All tests have passed. But no test is as strange as a real guest."
     choices:
       - choice_id: each_team
@@ -72,12 +72,12 @@ stages:
         risk_level: medium
         next_stage_id: stage_last_team
       - choice_id: no_id
-        label: "Take the ID out of the requests, so that reviewed updates arrive without extra work"
+        label: "Take the version ID out of the requests, so that reviewed updates arrive without extra work"
         consequence_markdown: >
           **On Monday,** all six chats run the new steps. On Wednesday, a colleague uploads an
-          experiment to the same workspace, and all six chats run that too, in the middle of
-          breakfast.
-        tradeoff_note: "A request without an ID can't know which upload was reviewed."
+          experiment as a new version of this Skill, and all six chats run that too, in the middle
+          of breakfast.
+        tradeoff_note: "A request without a version ID can't know which upload was reviewed."
         risk_level: high
         next_stage_id: stage_last_team
       - choice_id: one_setting
@@ -95,8 +95,8 @@ stages:
     prompt_markdown: >
       The chats are fine. But the team in Porto also writes letters to guests, and it does that with
       Claude Code in its own repository. A week after the upload, the letters follow the steps from
-      March. How should Porto get this change and the next ones?
-    context_note: "The next change is planned for May."
+      March. How should Porto get the new step?
+    context_note: "Porto's next letters go out on Monday."
     choices:
       - choice_id: upload_again
         label: "Upload the Skill once more, and give the Porto team the new version ID"

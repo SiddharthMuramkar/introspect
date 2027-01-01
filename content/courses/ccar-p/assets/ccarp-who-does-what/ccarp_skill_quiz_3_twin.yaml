@@ -18,6 +18,9 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "anthropic-articles/skills-explained"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-best-practices"
+    scope_constraint: standard
 tutor_notes: >
   Compare this with the ferry. Which part of the problem is a limit, and does it hold already? Which
   part needs judgment? Don't name the answer first.
@@ -32,9 +35,9 @@ options:
   - option_id: opt_z7g4p8fn
     label: "Describe in the Skill what a good reason is, with an example of a yes and an example of a no"
   - option_id: opt_b5w2x9qt
-    label: "Lower the limit in the tool from 10 euros to 5, so that a wrong yes costs less"
+    label: "Move the sentence about good reasons to the top of the Skill in capital letters, so that Claude can't miss it"
   - option_id: opt_j8c6m3hs
-    label: "Take `cancel_fee` out of `allowed-tools`, so that Claude thinks longer before it says yes"
+    label: "Take `cancel_fee` out of `allowed-tools`, so that a librarian can look at each yes before it counts"
 server_only:
   correct_option_ids:
     - opt_z7g4p8fn
@@ -46,10 +49,11 @@ server_only:
       The limit holds already. What goes wrong is judgment, and that is Claude's part. Clear
       criteria and examples in the text show it where the line is.
     opt_b5w2x9qt: >
-      A wrong yes gets cheaper, and it's still wrong. The readers from the hospital still hear no.
+      Claude doesn't miss the sentence. It doesn't know what the library calls a good reason, and
+      capital letters don't tell it.
     opt_j8c6m3hs: >
-      This line only says which tools run without a question. It doesn't change how Claude judges a
-      reason.
+      At best, a librarian now sees each wrong yes. But when Claude says no, it doesn't call the
+      tool, so nobody sees the readers who were in hospital.
   explanation_summary: >
     Not each rule belongs in code. A limit that must hold goes into the tool. Judgment stays with
     Claude, and you guide it with the text of the Skill.
@@ -62,4 +66,7 @@ server_only:
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "anthropic-articles/skills-explained"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/agent-skills-best-practices"
       scope_constraint: standard

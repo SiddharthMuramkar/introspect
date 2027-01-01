@@ -14,17 +14,20 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/skills"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
 tutor_notes: >
   Two things have to be explained: why the draft went live in all six chats, and why Claude Code
   didn't change. Ask for each app where it gets its Skill. Then ask what the request says about the
   Skill and what it leaves out. Don't name the missing line or the best option before the learner
   has answered.
 prompt_markdown: >-
-  A hotel group has six teams. Each team has a guest chat that calls Claude's API, and each request
-  contains the part below. The developers of all six teams also have this refund Skill in Claude
-  Code, in `.claude/skills/` of their repositories. On Monday at 9, one team uploads a draft with
-  new refund steps to the workspace. At 10, guests in all six chats get answers from the draft,
-  which nobody has reviewed. Claude Code follows the old steps. What explains both?
+  A hotel group has six teams. Each team has a guest chat that calls Claude's API. In each request,
+  the part below lists the Skills for the chat. The developers of all six teams also have this
+  refund Skill in Claude Code, in `.claude/skills/` of their repositories. On Monday at 9, one team
+  uploads a new draft of this Skill to the workspace. At 10, guests in all six chats get answers
+  from the draft, which nobody has reviewed. Claude Code follows the old steps. What explains both?
 code_language: json
 code_snippet: |
   "container": {
@@ -52,9 +55,9 @@ server_only:
       A new session wouldn't help. Claude Code doesn't read the API workspace, today or tomorrow.
       And this says nothing about the draft in the chats.
     opt_r5j2p7hd: >
-      Without a version ID, a request loads the newest upload, reviewed or not. That's why the
-      draft was live in all six chats at once. In Claude Code, nothing changes until somebody
-      changes the files there.
+      The `skill_id` says which Skill, not which version. Without a version ID, a request loads the
+      newest upload, reviewed or not. That's why the draft was live in all six chats at once. In
+      Claude Code, nothing changes until somebody changes the files there.
     opt_z8f6b3qe: >
       The first half is true: one upload reaches all six chats. But Claude Code has no version ID
       to keep, because it doesn't load this Skill from the workspace.

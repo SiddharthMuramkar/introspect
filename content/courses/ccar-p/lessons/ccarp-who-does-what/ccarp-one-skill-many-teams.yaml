@@ -46,6 +46,9 @@ core_source_refs:
   - ref_type: doc_slug
     ref_value: "platform/agent-skills-best-practices"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-overview"
+    scope_constraint: standard
 
 out_of_scope_guardrails: []
 
@@ -65,12 +68,14 @@ teaching_beats:
     title: "Homes of an Agent Skill and Skill Version Pinning"
     target_concept: >
       A Skill can live in a repository, in a home folder, in a plugin or, uploaded through the API,
-      in a workspace. Each home has its own readers: Claude Code reads folders and plugins, and an
-      app on the Messages API loads the Skills that its request lists in `container.skills`. An
-      upload to the workspace never reaches Claude Code. If a request names no version, it loads the
-      newest upload, so an unreviewed draft is live at once. A pinned version ID stops that. The exam
-      guide lists Skills-based as a pattern of its own, and today a Skill combines with one call, a
-      workflow or an agent.
+      in a workspace. Claude Code knows more homes, such as the managed settings of a company. Each
+      home has its own readers: Claude Code reads folders and plugins, and an app on the Messages
+      API loads the Skills that its request lists in `container.skills`. Such a request also needs
+      the code execution tool, because the Skill runs in its container. An upload to the workspace
+      never reaches Claude Code. The `skill_id` says which Skill, and the version ID says which
+      upload of it. If a request names no version, it loads the newest upload, so an unreviewed draft
+      is live at once. A pinned version ID stops that. The exam guide lists Skills-based as a pattern
+      of its own, and today a Skill combines with one call, a workflow or an agent.
     exam_traps:
       - "Thinking that a Skill can live in only two places, the project and the home folder"
       - "Expecting an upload to the API to update Claude Code as well"
@@ -85,20 +90,20 @@ teaching_beats:
       - "platform/agent-skills-enterprise#versioning-strategy"
       - "platform/agent-skills-enterprise#cross-surface-considerations"
     learner:
-      title: "Know where a Skill can live"
+      title: "Know where a Skill can live and how versions work"
       explain: |
-        An **Agent Skill** is a folder of instructions that an agent loads when a task needs them. The exam guide lists "Skills-based" as one of four patterns, beside one call, a workflow and an agent. Today a Skill combines with the other three: each can load one.
+        An **Agent Skill** is a folder of instructions that Claude loads when a task needs them. The exam guide lists "Skills-based" as one of four app patterns, beside one call (an augmented LLM), a workflow and an agent. Today each of the others can load a Skill.
 
-        Claude Code finds Skills in your project and home folder. Companies often use two more homes:
+        Claude Code finds Skills in your project and home folder. Examples of other homes:
 
-        - **A plugin:** a package of Skills and hooks that you install in Claude Code.
-        - **A workspace:** a space that your API keys share. You upload the Skill there, and your app lists it in each API request.
+        - **A plugin:** a package for Claude Code, with its own copy of the Skill.
+        - **A workspace:** a space that your API keys share. You upload the Skill there, and each request lists it.
 
-        Each upload gets its own version ID. Naming one fixed ID in the request is **Skill version pinning**.
+        A Skill keeps its `skill_id`, and each upload gets a version ID. Naming a version ID in the request is **Skill version pinning**.
       try_it: "Read the request and what happened on Monday. Pick the explanation that covers both surprises and click **Check answer**."
       opener: "Take the two surprises one at a time. Where does each app look for its Skill?"
       starters:
-        - "Can a single API call load a Skill too?"
+        - "What else does a request need to run a Skill?"
         - "Which home fits a team with one repository?"
         - "Who can use a Skill that I upload to a workspace?"
 
@@ -129,7 +134,7 @@ teaching_beats:
       explain: |
         Six teams of a hotel group answer complaints from guests. Each team has its own chat with Claude. The group wants one way of working for all: say sorry, check the booking, then offer a credit (money off the bill) of up to 100 euros.
 
-        These steps have to be written down somewhere. They could be part of each team's prompt. Each team could build an agent of its own. Or all six chats could load one Skill.
+        These steps have to be written down somewhere. Each team could copy them into its prompt. Each team could build an agent of its own, with its own text and tools. Or all six chats could load one Skill.
 
         On the first day, all three can answer a guest. The difference shows later: the steps change, somebody edits them in a hurry, or Claude offers too much. So judge a design by its bad days.
       try_it: "Pick a guess and click **Run**. Then change the settings until all four checks pass."
@@ -153,8 +158,8 @@ teaching_beats:
       - "Deleting the version ID so that updates arrive by themselves"
       - "Editing the copy in a repository by hand after each upload"
     check_goal: >
-      Learner makes three decisions for the hotel group's Skill: who checks a change, how it goes
-      live, and how it reaches a team that works in Claude Code.
+      Learner makes three decisions for the hotel group's Skill: who may change it and who checks
+      that, how a change goes live, and how it reaches a team that works in Claude Code.
     asset_ids:
       - ccarp_skill_care_walkthrough
     pinned_source_refs:
@@ -164,7 +169,7 @@ teaching_beats:
     learner:
       title: "Look after a Skill like software"
       explain: |
-        With one Skill for six teams, one edit changes how all of them work. That saves time, and it also spreads each mistake. (A separate helper agent still fits some jobs, such as a lot of reading that must not fill the main chat.)
+        With one Skill for six teams, one edit changes how all of them work. That saves time, and it also spreads each mistake.
 
         You know this from a shared PHP package. Other teams depend on it, so nobody edits it on the live server. Treat a Skill in the same way, and answer three questions before the first edit:
 
@@ -173,6 +178,8 @@ teaching_beats:
         3. Which version runs in production, in front of real guests?
 
         Your answers together are the **governance** of the Skill.
+
+        (Not each job needs a shared Skill. A separate helper agent still fits a lot of reading that must not fill the main chat.)
       try_it: "Make all three decisions for the hotel group. After each one, read what the teams do on Monday."
       opener: "Look at the first decision. For each choice, what could go wrong with real guests on Monday?"
       starters:
@@ -185,15 +192,17 @@ teaching_beats:
     target_concept: >
       The text of a Skill is a request, and `allowed-tools` only lets the listed tools run without a
       question. Neither stops anything. A limit that must hold sits in the code of the tool, in a
-      hook that blocks the call or in a deny rule. The delegation boundary sorts the lines: Claude
-      judges the complaint, code enforces the 100 euros, and a person approves the exceptions.
+      hook that blocks the call or, for a whole tool or a fixed value, in a deny rule. The delegation
+      boundary sorts the lines: Claude judges the complaint, guided by clear criteria and examples in
+      the text, code enforces the 100 euros, and a person approves the exceptions.
     exam_traps:
       - "Taking capital letters and the word NEVER in a Skill for enforcement"
       - "Reading `allowed-tools` as a list of everything that Claude may do"
       - "Moving judgment into code too, where it can't be written as a rule"
     check_goal: >
       Learner reads a real SKILL.md, finds the line that the hotel trusted too much, and picks the
-      change that makes the limit hold without a question for small credits.
+      change that makes the limit hold, without a question for small credits and with a way for the
+      manager to approve an exception.
     asset_ids:
       - ccarp_skill_weak_line
     pinned_source_refs:
@@ -205,14 +214,14 @@ teaching_beats:
       explain: |
         A Skill often mixes three kinds of lines:
 
-        - **Claude decides.** Is the guest right? What would be a fair offer? That takes judgment.
+        - **Claude decides.** Is the guest right? What would be a fair offer? That takes judgment, and clear examples in the text help.
         - **Code enforces.** Some limits must hold each time, also at 3 a.m. and with a pushy guest.
         - **A person approves.** Some exceptions need a name behind them: somebody who answers for the result.
 
-        The line between these three is the **delegation boundary**. In the file, you don't see it. All the lines stand next to each other and look equally strong.
+        The border between these three is the **delegation boundary**. In the file, you don't see it. All the lines stand next to each other and look equally strong.
 
         So read a Skill line by line and ask two questions. What happens if Claude gets this one wrong? And who or what would stop it?
-      try_it: "Read the night desk's Skill. Pick the change that makes the limit hold, and click **Check answer**."
+      try_it: "Read the night desk's Skill. Pick the line that they trusted too much, with the change that it needs, and click **Check answer**."
       opener: "Go through the file from the top. For each line, who or what makes sure that it happens?"
       starters:
         - "Is a hook as good as code in the tool?"
@@ -222,7 +231,7 @@ teaching_beats:
 checked_facts:
   - id: upload_changes_the_api_app_only
     wrong_belief: "An upload to the API updates the Skill everywhere, and a live app stays on its old version until somebody releases a new one."
-    fact: "An API request that names no `version` loads the newest version of an uploaded Skill, so an upload by anyone in the workspace changes the live app at once, while Claude Code doesn't get that upload and needs its own copy."
+    fact: "An API request that names no `version` loads the newest version of an uploaded Skill, so a new version uploaded by anyone in the workspace changes the live app at once, while Claude Code doesn't get that upload and needs its own copy."
     sources:
       - "platform/agent-skills-enterprise#versioning-strategy"
       - "platform/agent-skills-enterprise#cross-surface-considerations"
@@ -241,7 +250,7 @@ checked_facts:
       - beat_3_look_after_a_skill
   - id: skill_text_is_a_request
     wrong_belief: "A limit in the text of a Skill, or a tool in its `allowed-tools` line, stops Claude from going further."
-    fact: "A rule in the text of a Skill is a request that Claude can miss, and `allowed-tools` only lets the listed tools run without a question, so a limit that must hold every time belongs in the code of the tool, in a hook that blocks the call or in a deny rule."
+    fact: "A rule in the text of a Skill is a request that Claude can miss, and `allowed-tools` only lets the listed tools run without a question, so a limit that must hold every time belongs in the code of the tool, in a hook that blocks the call or, for a whole tool or a fixed value, in a deny rule."
     sources:
       - "claude-code/features-overview#compare-similar-features"
       - "claude-code/skills#pre-approve-tools-for-a-skill"

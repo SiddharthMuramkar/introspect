@@ -50,7 +50,7 @@ server_only:
       the plugin, and the plugin still has the old text.
   explanation_summary: >
     An upload makes a new version, and nothing more. An app with a pinned version ID needs the new
-    ID. Claude Code needs new files in its own home: the repository, the home folder or the plugin.
+    ID. Claude Code needs new files in its own home, here the plugin.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/agent-skills-enterprise"
