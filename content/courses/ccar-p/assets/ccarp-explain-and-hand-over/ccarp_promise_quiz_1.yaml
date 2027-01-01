@@ -21,9 +21,9 @@ prompt_markdown: >-
   line must stay. What is the best next step?
 options:
   - option_id: opt_h3n7w2k9
-    label: "Start a small batch each hour, so that a wish waits for one hour at most"
+    label: "Start a small batch for exam wishes each hour, and keep Friday for the others"
   - option_id: opt_q8d4v6m2
-    label: "Send exam wishes to Claude as they come in, and keep the batch for the others"
+    label: "Send each exam wish to Claude in a request of its own, as soon as it comes in"
   - option_id: opt_b5x9t3r7
     label: "Ask the library how long a student can wait, and put that time into the line"
   - option_id: opt_y2c6j8f4
@@ -33,8 +33,8 @@ server_only:
     - opt_q8d4v6m2
   per_option_rationales:
     opt_h3n7w2k9: >
-      Most batches are done within an hour, but each of them can take up to 24 hours. So some exam
-      wishes would miss the day.
+      Most batches are done within an hour, but each of them can take up to 24 hours, even a small one.
+      So some exam wishes would miss the day.
     opt_q8d4v6m2: >
       An exam wish goes to Claude in a request of its own and doesn't wait for a batch. The docs promise
       no time for a normal request either, so measure it in a test. The other wishes have time, so they

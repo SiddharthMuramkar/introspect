@@ -86,6 +86,8 @@ describe('ccarp_promise_make_fast_checkable: 2 × 3 × 3 = 18 combinations', () 
     // "1 in 10 visitors waited longer than 2 seconds", "1 in 10 answers took longer than 12 seconds"
     expect(200 - within(PILOT.first, 2)).toBe(20);
     expect(200 - within(PILOT.whole, 12)).toBe(20);
+    // "More than half of the answers took longer than 5 seconds"
+    expect(200 - within(PILOT.whole, 5)).toBe(110);
     expect(Math.max(...PILOT.first)).toBe(19);
     expect(Math.max(...PILOT.whole)).toBe(41);
   });

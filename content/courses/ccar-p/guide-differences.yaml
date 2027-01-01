@@ -38,13 +38,13 @@ differences:
     domain_id: ccarp-d6
     exam_objective: ccarp-unsupportable-commitments-in-requirements-and-slas
     situation: "Promising that nothing is stored"
-    exam_guide_says: "Zero data retention is one control to weigh."
+    exam_guide_says: "Zero data retention is one control to weigh (Domain 5)."
     today_says: "Claude Opus 5.6 needs 30 days of retention unless your organization qualifies. Flagged content can be kept either way."
     lesson_id: ccarp-promise-what-holds
     lesson_title: "Promise only what your design can keep"
     beat_id: beat_1_impossible_line
     step_number: 1
-    doc_title: "Claude API and data retention"
+    doc_title: "API and data retention"
     doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements
     doc_slug: platform/api-and-data-retention
     checked_date: "2027-01-01"

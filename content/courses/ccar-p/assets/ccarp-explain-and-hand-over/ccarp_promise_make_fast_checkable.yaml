@@ -19,12 +19,12 @@ tutor_notes: >
   seconds, 192 within 5, 198 within 15, slowest 19. Whole answer: 7 seconds on average, 4 within 2
   seconds, 90 within 5, 180 within 12, 192 within 15, slowest 41. Each setting decides something else:
   "every" fails at any time because of the slowest reply, the average hides the slow ones, and the
-  moment plus the seconds decide if the line is about the empty screen. Exactly one of the 18 promises
+  moment plus the seconds decide if visitors could still wait too long at an empty screen. Exactly one of the 18 promises
   passes all three rows. Don't name it before the Learner has found it. Ask which row failed, and which
   setting this row depends on.
 lab:
   form: guess_and_run
-  goal: "Change the promise until all three rows are OK: you can keep it, the shop can check it, and it's about the wait that matters."
+  goal: "Change the promise until all three rows are OK: you can keep it, the shop can check it, and visitors don't wait too long."
   controls:
     - type: options
       id: moment
@@ -97,10 +97,10 @@ lab:
       outcomes:
         - when: { moment: first, share: average }
           right: false
-          text: "No. 1 in 10 visitors waited longer than 2 seconds, and one waited 19. The average hides them."
+          text: "No. The average is 1.6 seconds. It hides that 1 in 10 visitors waited longer than 2, and one waited 19."
         - when: { moment: whole, share: average }
           right: false
-          text: "No. 1 in 10 answers took longer than 12 seconds, and one took 41. The average hides them."
+          text: "No. The average is 7 seconds. It hides that 1 in 10 answers took longer than 12, and one took 41."
         - when: { share: most }
           right: true
           text: "Yes. It counts the slow ones. More than 5 in 100, and the promise is broken."
@@ -108,14 +108,14 @@ lab:
           right: true
           text: "Yes. One slow reply is enough, and the promise is broken."
     - id: wait_that_matters
-      title: "Is it about the wait that makes visitors leave?"
+      title: "Is the promised time short enough that visitors stay?"
       outcomes:
         - when: { moment: first, seconds: s2 }
           right: true
           text: "Yes. It times the empty screen, and 2 seconds is short."
         - when: { moment: first, seconds: s5 }
           right: true
-          text: "Yes. It times the empty screen, and visitors wait 5 seconds."
+          text: "Yes. It times the empty screen, and visitors don't leave after 5 seconds."
         - when: { moment: first, seconds: s15 }
           right: false
           text: "No. It times the empty screen, but visitors leave after about 10 seconds."
@@ -131,7 +131,7 @@ lab:
       why: "One reply out of 200 started after 19 seconds, and that's enough to break this promise. In a busy month, you'll have more than one."
     - when: { share: each_one, moment: whole, seconds: [s2, s5] }
       line: "2 of 3 are OK."
-      why: "One answer out of 200 took 41 seconds, and that's enough to break this promise. In a busy month, you'll have more than one."
+      why: "More than half of the answers took longer than 5 seconds, and one took 41. And a promise about every reply is broken by a single slow one."
     - when: { share: each_one, moment: first, seconds: s15 }
       line: "1 of 3 is OK."
       why: "15 seconds is a long time, but the slowest reply needed 19. And visitors don't wait 15 seconds in front of an empty screen."
@@ -156,13 +156,13 @@ lab:
     - when: { share: most, moment: first, seconds: s5 }
       line: "All 3 are OK."
       why: "It times what visitors wait for, it leaves room for a few slow replies, and the pilot shows that you can keep it."
-      note: "The docs call this moment *time to first token*. The whole answer is a second promise: in the pilot, 96 of 100 were complete within 15 seconds."
+      note: "The docs have a similar measure, the *time to first token*. If Claude thinks before it answers, visitors see the first words later than that. The whole answer would be a second promise."
     - when: { share: most, moment: first, seconds: s15 }
       line: "2 of 3 are OK."
       why: "You can keep this promise easily. But it allows 15 seconds, and visitors leave after about 10."
     - when: { share: most, moment: whole, seconds: [s2, s5] }
       line: "2 of 3 are OK."
-      why: "A whole answer needs more time than that: 7 seconds on average. You would break this promise on the first day."
+      why: "Most whole answers need more time than that: only 45 of 100 were complete within 5 seconds. You would break this promise on the first day."
     - when: { share: most, moment: whole, seconds: s15 }
       line: "2 of 3 are OK."
-      why: "You can keep this promise, and the shop can check it. But it's about the last word, and visitors leave before the first one."
+      why: "You can keep this promise, and the shop can check it. But it's about the last word, and visitors could leave before the first one."

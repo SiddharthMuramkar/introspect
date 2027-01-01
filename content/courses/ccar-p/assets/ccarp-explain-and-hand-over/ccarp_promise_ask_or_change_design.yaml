@@ -16,7 +16,8 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Two promises, and each one decides on its own. 2 hours don't fit a nightly batch, and the need is
-  firm, so the design changes. "Every complaint" fails in any design, so the line changes. Both broken:
+  firm (the water may not be safe), so the design changes. The docs name no time for a normal request
+  either, so the new design needs a test. "Every complaint" fails in any design, so the line changes. Both broken:
   both repairs. Neither broken: sign. The model never decides: 97 or 98 of 100 is enough for "95 of 100"
   and never enough for "every". Three days fit the batch in the worst case: one day until the next batch
   starts and up to 24 hours in it, and a day is left for requests that expired. Do NOT name the sentence
@@ -29,10 +30,10 @@ lab:
       text: "Your design: one batch each night sorts all complaints of the day."
       reply: "That's your design, not a promise. Which line of the draft doesn't fit it?"
     - id: urgent
-      text: "Draft, line 1: \"An urgent complaint reaches a person within 2 hours.\""
+      text: "Draft, line 1: \"An urgent complaint reaches a person within 2 hours.\" The company needs that, because the water may not be safe."
       other: "Draft, line 1: \"An urgent complaint reaches a person within 3 days.\""
       decides: true
-      reply: "A complaint from 8 in the morning waits until night. Then the batch can take up to 24 hours. So nobody reads it within 2 hours."
+      reply: "A complaint from 8 in the morning waits until night. Then the batch can take up to 24 hours, even a small one. So nobody reads it within 2 hours."
     - id: errors
       text: "Draft, line 2: \"At least 95 of 100 complaints are sorted correctly, checked each month.\""
       other: "Draft, line 2: \"Every complaint is sorted correctly.\""
@@ -44,23 +45,23 @@ lab:
   answers:
     - id: sign
       text: "Sign the draft as it is"
-      fits: "Urgent complaints have 3 days, and 95 of 100 have to be right."
+      fits: "Urgent complaints have 3 days, and 95 of 100 complaints have to be sorted correctly."
     - id: change_design
       text: "Change the design: send each complaint to Claude when it arrives"
-      fits: "Urgent complaints have 2 hours, and 95 of 100 have to be right."
+      fits: "Urgent complaints have 2 hours, and 95 of 100 complaints have to be sorted correctly."
     - id: ask
       text: "Ask the company what it needs, and reword a line"
-      fits: "Urgent complaints have 3 days, but every complaint has to be right."
+      fits: "Urgent complaints have 3 days, but every complaint has to be sorted correctly."
     - id: do_both
       text: "Do both: change the design, and ask and reword"
-      fits: "Urgent complaints have 2 hours, and every complaint has to be right."
+      fits: "Urgent complaints have 2 hours, and every complaint has to be sorted correctly."
   results:
     - when: { urgent: start, errors: start, model: start }
       best: change_design
-      why: "An urgent complaint can mean brown water, so the 2 hours are a firm need. When each complaint goes to Claude as it arrives, you can meet it. Line 2 can stay."
+      why: "The 2 hours are a firm need, so the line must stay. When each complaint goes to Claude as it arrives, it doesn't wait for a batch. The docs name no time for a normal request, so measure it first. Line 2 can stay."
     - when: { urgent: start, errors: start, model: other }
       best: change_design
-      why: "A stronger model sorts better, but it can't start before the batch does. When each complaint goes to Claude as it arrives, you can keep the 2 hours."
+      why: "A stronger model sorts better, but it can't start before the batch does. When each complaint goes to Claude as it arrives, it doesn't wait for a batch. The docs name no time for a normal request, so measure it first."
     - when: { urgent: start, errors: other, model: start }
       best: do_both
       why: "For the 2 hours, each complaint has to go to Claude as it arrives. But 97 of 100 isn't every complaint, and no design gets there. So you also ask what the company needs."
@@ -69,16 +70,16 @@ lab:
       why: "For the 2 hours, each complaint has to go to Claude as it arrives. But 98 of 100 isn't every complaint, and no design gets there. So you also ask what the company needs."
     - when: { urgent: other, errors: start, model: start }
       best: sign
-      why: "At worst, a complaint waits a day for the batch and a day in it. That leaves a day to send it again. And 97 of 100 is more than the draft asks for."
+      why: "At worst, a complaint waits a day for the batch and a day in it. If the batch runs out of time, a day is left to send the complaint again. And 97 of 100 is more than the draft asks for."
     - when: { urgent: other, errors: start, model: other }
       best: sign
-      why: "At worst, a complaint waits a day for the batch and a day in it. That leaves a day to send it again. And 98 of 100 is more than the draft asks for."
+      why: "At worst, a complaint waits a day for the batch and a day in it. If the batch runs out of time, a day is left to send the complaint again. And 98 of 100 is more than the draft asks for."
     - when: { urgent: other, errors: other, model: start }
       best: ask
-      why: "The batch has enough time. But 97 of 100 isn't every complaint. Ask what the company needs, for example 95 of 100, and each mistake that is found gets corrected within a day."
+      why: "The batch has enough time. But 97 of 100 isn't every complaint. Ask what the company needs. Maybe 95 of 100 is enough if each mistake that is found gets corrected within a day."
     - when: { urgent: other, errors: other, model: other }
       best: ask
-      why: "The batch has enough time. But 98 of 100 isn't every complaint. Ask what the company needs, for example 95 of 100, and each mistake that is found gets corrected within a day."
+      why: "The batch has enough time. But 98 of 100 isn't every complaint. Ask what the company needs. Maybe 95 of 100 is enough if each mistake that is found gets corrected within a day."
   rounds:
     - type: switch
       task: "Change one fact so that D becomes the best answer."
@@ -97,7 +98,7 @@ lab:
     - type: trick
       task: "You switch to a stronger Claude model, and 98 of 100 complaints are sorted correctly. Which answer is best now?"
       switches: model
-      reply: "98 of 100 still isn't every complaint. A stronger model makes fewer mistakes, but some are left, so this line can't be signed. C stays the best answer."
+      reply: "98 of 100 still isn't every complaint. A stronger model makes fewer mistakes, but some are left, so this line can't be signed. The batch has enough time for the 3 days, so your design can stay. C stays the best answer."
     - type: switch
       task: "Change one fact so that A becomes the best answer."
       target: sign

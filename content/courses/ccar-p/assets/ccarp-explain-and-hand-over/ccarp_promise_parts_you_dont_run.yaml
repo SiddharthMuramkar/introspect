@@ -12,6 +12,9 @@ source_refs:
     ref_value: "platform/service-tiers"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-legal/commercial-terms"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -27,8 +30,8 @@ tutor_notes: >
 prompt_markdown: >-
   A cinema wants a chat that answers questions about its films. Without the AI service, the chat can't
   answer. Last year, your own servers worked 99.9 percent of the time, and the AI service worked 99.8
-  percent. Both numbers are invented. The next year may be a little worse. Which number can you write
-  into line 4.1?
+  percent (invented numbers). The next year may be a little worse. Which number can you write into
+  line 4.1?
 code_language: text
 code_snippet: |
   4.1  The chat works ____ percent of the time.
@@ -39,7 +42,7 @@ options:
   - option_id: opt_w7c3t9h5
     label: "99.8 percent, because the weaker part sets the limit"
   - option_id: opt_d5m2x8q4
-    label: "99.5 percent, because the breaks of both parts add up"
+    label: "99.5 percent, because both parts stop and you leave room"
   - option_id: opt_z9f6b3j7
     label: "99.9 percent, once a second AI service can take over"
 server_only:
@@ -50,7 +53,7 @@ server_only:
       Your servers can run while the AI service is down. Then the chat doesn't answer, and for the guest
       it doesn't work.
     opt_w7c3t9h5: >
-      That would be right if both parts always broke at the same moment. But your servers can stop on
+      That would be right if both parts always stopped at the same moment. But your servers can stop on
       Monday and the AI service on Thursday. Guests feel both.
     opt_d5m2x8q4: >
       0.1 percent and 0.2 percent make 0.3 percent without service. So the chat worked about 99.7
@@ -60,8 +63,8 @@ server_only:
       your own servers are just as often down as before, so 99.9 percent leaves no room. And you have to
       test your prompts on the second service, too.
   explanation_summary: >
-    Add up the breaks of each part that the app can't work without, and then leave some room. For normal
-    requests, the Claude API promises best effort and no number. If you need guaranteed capacity, ask
+    For each part that the app needs, take the time in which it doesn't work. Add these times up, and
+    then leave some room. For normal requests, the Claude API promises best effort and no number. If you need guaranteed capacity, ask
     Anthropic's sales team. Line 4.2 can't stay either, because each model is switched off one day. This
     line would hold: "A new model goes live after it has passed the agreed test."
   grading_source_refs:

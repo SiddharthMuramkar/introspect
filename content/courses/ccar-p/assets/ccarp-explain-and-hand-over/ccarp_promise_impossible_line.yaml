@@ -16,13 +16,20 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/data-residency"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/glossary"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "agent-sdk/hooks"
     scope_constraint: standard
 tutor_notes: >
-  Three lines, three kinds of problem. 1: no design gives answers that are never wrong, so the line
+  Three lines, three kinds of problem. 1: no design gives answers that are never wrong (or always the
+  same, even at temperature 0), so the line
   becomes a measured share plus what happens to a wrong answer. 2: a batch has to store text (up to 29
   days, not covered by zero data retention), so the design changes. The words after "except" stay true
-  with any arrangement: flagged content can be kept for up to 2 years. A fixed region says where, not
+  under such an agreement: content that Anthropic's safety systems flag can be kept for up to 2 years. A fixed region says where, not
   how long, and the Claude API has a setting for the US only, none for the EU. Claude Opus 5.6 needs 30-day retention unless the organization qualifies. 3: the rule stands
   only in the system prompt, and code can enforce it, so a lower promise would give away something that
   the design can do. Let the Learner choose before you explain any of this.
@@ -57,13 +64,13 @@ stages:
           First, staff check 400 answers, and 394 are right. So the new line says, "At least 97 of 100
           answers are right. Staff check 400 each month, and a wrong answer is corrected within a day."
           The zoo can check that, and you can keep it.
-        tradeoff_note: "No design can keep the old line. The new one also says what happens to a wrong answer."
+        tradeoff_note: "No design can keep \"never wrong\" or \"always the same answer\". The new line also says what happens to a wrong answer."
         risk_level: low
         next_stage_id: stage_keeps_no_email
 
   - stage_id: stage_keeps_no_email
     beat_id: beat_1_impossible_line
-    title: "Line 2: \"The AI provider keeps none of our emails.\""
+    title: "Line 2: \"The AI provider keeps none of our emails, except ...\""
     prompt_markdown: >
       The full line is, "The AI provider keeps none of our emails, except for legal or misuse reasons."
       The zoo promised the same to its visitors, so the line must stay. Your design sends all emails of
@@ -83,7 +90,7 @@ stages:
           Anthropic doesn't store these emails after the reply. The agreement doesn't cover a batch,
           because a batch has to be stored. You pay more: a batch costs half as much. And check the model.
           Claude Opus 5.6 needs 30 days of storage, unless your organization qualifies.
-        tradeoff_note: "The words after \"except\" have to stay. Flagged text can be kept for up to 2 years, with any agreement."
+        tradeoff_note: "The words after \"except\" have to stay. Text that Anthropic's safety systems flag can be kept for up to 2 years, also under this agreement."
         risk_level: low
         next_stage_id: stage_yes_before_refund
       - choice_id: sign_and_delete

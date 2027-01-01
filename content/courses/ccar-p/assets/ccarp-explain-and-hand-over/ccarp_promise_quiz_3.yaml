@@ -4,7 +4,7 @@ widget_kind: concept_check
 title: "Quiz 3: Four lines for a hotel"
 check_id: chk_ccarp_promise_quiz_3
 check_kind: single_choice
-covers_beat_id: beat_1_impossible_line
+covers_beat_id: beat_3_parts_you_dont_run
 task_statement_ids:
   - ccarp-unsupportable-commitments-in-requirements-and-slas
 source_refs:
@@ -29,14 +29,14 @@ code_snippet: |
   Requests   one normal request for each question
   Storage    zero data retention agreement, confirmed for this model
   Refunds    code looks for the manager's yes, then pays
-  Pilot      400 chats, 388 of them started within 3 seconds
+  Pilot      400 answers, 388 of them right
 options:
   - option_id: opt_p6t2v8k4
-    label: "Before a refund is paid, the manager of the hotel has said yes"
+    label: "No refund is ever paid before the manager of the hotel has said yes"
   - option_id: opt_w3h9c5m7
-    label: "The chat works with this Claude model until the agreement ends"
+    label: "The chat keeps the Claude model that the hotel tested in the pilot"
   - option_id: opt_b8n4r6x2
-    label: "In 95 of 100 chats, guests see the first words within 3 seconds"
+    label: "At least 95 of 100 answers are right, and staff check 400 a month"
   - option_id: opt_k5d7j3q9
     label: "The AI provider keeps no chats, except for legal or misuse reasons"
 server_only:
@@ -50,7 +50,8 @@ server_only:
       Your code can name one version, but Anthropic decides how long this version runs. You get at least
       60 days' notice, and after the last day, each request fails. So four years can't be promised.
     opt_b8n4r6x2: >
-      388 of 400 is 97 of 100. The pilot did better than this line asks for.
+      388 of 400 is 97 of 100, so the pilot did better than this line asks for. And the hotel can check
+      it each month.
     opt_k5d7j3q9: >
       The agreement covers normal requests, and it's confirmed for this model. The line also names the
       two reasons for which text can still be kept.

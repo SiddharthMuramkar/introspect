@@ -20,7 +20,7 @@ tutor_notes: >
   different times. So asking comes before any change of the design.
 prompt_markdown: >-
   A museum wants Claude to answer schools that ask for a visit. Your design sends all requests in one
-  batch each night. The draft says, "Schools get a quick answer." The director of the museum thinks of
+  batch each night, because a batch costs half as much. The draft says, "Schools get a quick answer." The director of the museum thinks of
   one hour. Her colleague at the visitor desk says that three days are fine. What is the best next step?
 options:
   - option_id: opt_s6k2p9w3
@@ -28,7 +28,7 @@ options:
   - option_id: opt_m4r8h5c7
     label: "Start a small batch each hour, so that a school waits for one hour at most"
   - option_id: opt_v9t3d7x2
-    label: "Keep the nightly batch, and write \"within 24 hours\" into the line yourself"
+    label: "Ask the museum to sign \"within 24 hours\", and keep the nightly batch"
   - option_id: opt_f7j5n4b8
     label: "Ask the museum how long a school can wait, and put that time into the line"
 server_only:
@@ -42,7 +42,7 @@ server_only:
       A batch can take up to 24 hours, even a small one. And you don't know yet if the schools need an
       answer within an hour.
     opt_v9t3d7x2: >
-      You would guess what the museum needs. And your design can't keep this line: a request first waits
+      Here, you guess a time and don't find out what the museum needs. And your design can't keep this line: a request first waits
       for the night, and then the batch can take up to 24 hours.
     opt_f7j5n4b8: >
       "Quick" means one hour to one person and three days to another. Once the museum agrees on a time,

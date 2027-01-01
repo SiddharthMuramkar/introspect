@@ -38,6 +38,9 @@ core_source_refs:
     ref_value: "platform/service-tiers"
     scope_constraint: standard
   - ref_type: doc_slug
+    ref_value: "platform/rate-limits"
+    scope_constraint: standard
+  - ref_type: doc_slug
     ref_value: "anthropic-legal/commercial-terms"
     scope_constraint: standard
   - ref_type: doc_slug
@@ -75,8 +78,8 @@ teaching_beats:
     target_concept: >
       A commitment is a promise that somebody will check. Hold it against the part of the design that
       must keep it. Some lines fail because of one part (a batch stores text, a rule stands only in the
-      prompt), and another design can keep them. Others, such as answers that are never wrong, fail in
-      any design and need a measured rate.
+      prompt), and another design can keep them. Others, such as answers that are never wrong or always
+      the same, fail in any design and need a measured rate.
     exam_traps:
       - "Choosing a stronger model so that answers are never wrong"
       - "Answering a rule about storage with a region for the model"
@@ -122,7 +125,7 @@ teaching_beats:
       - "Promising the whole answer when people only mind the empty screen"
     check_goal: >
       Learner rewrites "replies must be fast" until the pilot kept the line, the customer can see slow
-      replies, and the line is about the wait that makes visitors leave.
+      replies, and the promised time is short enough that visitors stay.
     asset_ids:
       - ccarp_promise_make_fast_checkable
     pinned_source_refs:
@@ -150,8 +153,8 @@ teaching_beats:
   - beat_id: beat_3_parts_you_dont_run
     title: "Availability, rate limits and model retirement as outside limits"
     target_concept: >
-      An app can't be available more often than a part that it can't work without, and the breaks of both
-      add up. Normal Claude API requests get best effort, a rate limit is a ceiling and not reserved
+      An app can't be available more often than a part that it can't work without, and the time without
+      service of both adds up. Normal Claude API requests get best effort, a rate limit is a ceiling and not reserved
       capacity, and every model is retired one day.
     exam_traps:
       - "Promising the uptime of your own servers and forgetting the service behind them"
@@ -159,25 +162,27 @@ teaching_beats:
       - "Promising one fixed model version for years"
       - "Buying Priority Tier for its 99.5 percent target, although it's no longer sold"
     check_goal: >
-      Learner adds the breaks of an app and the service it needs, and picks a number that leaves room.
+      Learner adds the time without service of an app and of the service it needs, and picks a number that
+      leaves room.
       The reasons also rule out one fixed model for three years.
     asset_ids:
       - ccarp_promise_parts_you_dont_run
     pinned_source_refs:
       - "platform/service-tiers#overview"
       - "platform/service-tiers#existing-priority-tier-commitments"
+      - "platform/rate-limits#about-rate-limits"
       - "platform/model-deprecations#notifications"
     learner:
       title: "Count the parts you don't run"
       explain: |
-        **Availability** is the share of time in which a service works. 99 percent sounds good, but it allows more than seven hours without service each month.
+        **Availability** is the share of time in which a service works. 99 percent sounds good, but it allows about seven hours without service each month.
 
         Your app also needs parts that other companies run, such as the Claude API. When such a part stops, your users don't see whose fault it is.
 
         For the Claude API, three facts matter:
 
         - Normal requests get *best effort*: Anthropic tries to answer them, but the docs name no number.
-        - A rate limit, such as 50 requests per minute, is the most that you may send. Nobody reserves this number for you.
+        - A rate limit, for example on requests per minute, is the most that you may send. Nobody reserves that much for you.
         - Anthropic switches off older models. It tells you at least 60 days before.
       try_it: "Read both lines of the draft. Pick a number for line 4.1 and click **Check answer**."
       opener: "Who notices it when the AI service stops for ten minutes, and what do they see?"
@@ -216,7 +221,7 @@ teaching_beats:
 
         To choose, look at the need behind the line. Is it clear and firm? Could any design meet it? One draft can need both repairs, for two different lines.
 
-        Then read the whole draft again, because a repair for one line can break another one.
+        Then read the whole draft again, because a repair for one line can break another one, such as the line about the price.
 
         Here, you build a system for a water company. It sorts complaints with the Batch API, which takes many requests as one job.
       try_it: "Find the promise that this design can't keep, and click it. Then change one fact in each round."
@@ -240,7 +245,7 @@ checked_facts:
       - beat_4_ask_or_change_design
   - id: batch_time_and_storage
     wrong_belief: "A small batch is safely done within an hour, and under zero data retention Anthropic stores none of its text."
-    fact: "Most Message Batches finish within 1 hour, but a batch can take up to 24 hours and then expire unfinished, and it is stored for up to 29 days because zero data retention doesn't cover the Batch API."
+    fact: "Most Message Batches finish within 1 hour, but a batch can take up to 24 hours and then expire unfinished, and its text is stored for up to 29 days, also under a zero data retention agreement, which doesn't cover the Batch API."
     sources:
       - "platform/batch-processing#batch-limitations"
       - "platform/api-and-data-retention#platform-features"
@@ -250,10 +255,11 @@ checked_facts:
       - beat_4_ask_or_change_design
   - id: best_effort_and_retired_models
     wrong_belief: "The Claude API comes with an uptime number that you can pass on to your customer, and a pinned model can be promised for years."
-    fact: "Normal Claude API requests get best-effort availability, Priority Tier with its 99.5 percent uptime target is no longer sold, and Anthropic retires publicly released models after at least 60 days' notice."
+    fact: "Normal Claude API requests get best-effort availability, a rate limit is a maximum and not reserved capacity, Priority Tier with its 99.5 percent uptime target is no longer sold, and Anthropic retires publicly released models after at least 60 days' notice."
     sources:
       - "platform/service-tiers#overview"
       - "platform/service-tiers#existing-priority-tier-commitments"
+      - "platform/rate-limits#about-rate-limits"
       - "platform/model-deprecations#notifications"
     official_url: "https://platform.claude.com/docs/en/api/service-tiers"
     steps:
