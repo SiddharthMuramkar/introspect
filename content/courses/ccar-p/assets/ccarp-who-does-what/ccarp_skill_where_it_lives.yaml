@@ -24,7 +24,7 @@ tutor_notes: >
   has answered.
 prompt_markdown: >-
   A hotel group has six teams. Each team has a guest chat that calls Claude's API. In each request,
-  the part below lists the Skills for the chat. The developers of all six teams also have this
+  the part above lists the Skills for the chat. The developers of all six teams also have this
   refund Skill in Claude Code, in `.claude/skills/` of their repositories. On Monday at 9, one team
   uploads a new draft of this Skill to the workspace. At 10, guests in all six chats get answers
   from the draft, which nobody has reviewed. Claude Code follows the old steps. What explains both?

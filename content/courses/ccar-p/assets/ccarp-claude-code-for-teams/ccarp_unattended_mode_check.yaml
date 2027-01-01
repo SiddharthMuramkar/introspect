@@ -21,7 +21,7 @@ tutor_notes: >
   Claude could even change .claude/settings.json. The mode is meant for isolated containers and
   VMs only. Don't name the point that stops call 4 before the learner has answered.
 prompt_markdown: |
-  A build server starts the command below. During the night, Claude makes four calls:
+  A build server starts the command above. During the night, Claude makes four calls:
 
   1. `Read` on `app/Report.php`
   2. `Edit` on `app/Report.php`

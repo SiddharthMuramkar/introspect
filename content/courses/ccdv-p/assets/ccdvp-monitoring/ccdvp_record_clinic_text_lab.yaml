@@ -176,5 +176,5 @@ lab:
       why: "A made-up test hints at why Claude searched the documents, without a real patient in it. But you can't tell which passage was wrong, or which version of the document Claude read."
     - when: { finds_passage: true, explains_tool: true, hides_patients: true, inside_agreement: true }
       line: "All 4 checks pass."
-      why: "Passage ID finds the text, a test hints why, and no patient words reach the dashboard."
-      note: "Traps: traces capture tool output before your hook changes it; ZDR doesn't cover Message Batches, Files API or Managed Agents (Opus 5.6 needs 30-day storage unless eligible). Claude Code and Managed Agents omit thinking; follow tools and stop reasons."
+      why: "Passage ID finds it; a test hints why; no patient text on the dashboard."
+      note: "Traces record tool output before your hook changes it; ZDR doesn't cover Message Batches, Files API or Managed Agents hosted by Anthropic (Opus 5.6 needs 30-day storage unless eligible). Claude Code and Managed Agents omit thinking; follow tools and stop reasons."

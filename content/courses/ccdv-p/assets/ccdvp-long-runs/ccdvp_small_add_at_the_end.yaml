@@ -109,18 +109,18 @@ lab:
           { "type": "text", "text": "No discount today. Checking your plan." },
           { "type": "tool_use", "name": "get_contract", "input": { "customer": 4711 } }
         ] }
-      why: "Claude follows the rule, but editing the prompt saves it again for over 12x the cache read cost (Opus 5.6 can return 400 with earlier thinking). All 60 loaded tools take 42,000 tokens."
+      why: "Claude follows the rule, but editing the prompt breaks the cache for the talk and saves it again at over 12x read cost (Opus 5.6 can return 400 with earlier thinking). All 60 loaded tools take 42,000 tokens."
     - id: edit_defer_all
       when: { new_rule: edit_prompt, tool_setting: defer_all }
       adds_parts:
         - { id: search_edit, name: "Tool search", code: &search_code '{ "type": "server_tool_use", … "query": "contract price" }', tokens: 100 }
         - { id: found_edit, name: "API loads 5 tools", code: &found_code '{ "type": "tool_search_tool_result", … "get_contract" … }', tokens: 3600 }
       code: *no_discount
-      why: "Small window and no discount, but Claude had to search first for `get_contract`. Editing the prompt also saves it again at over 12x read cost (and can trigger a 400 on Opus 5.6 with thinking)."
+      why: "Small window and no discount, but Claude had to search first for `get_contract`. Editing the prompt also breaks the cache for the talk and saves it again at over 12x read cost (can trigger 400 on Opus 5.6 with thinking)."
     - id: edit_load_four
       when: { new_rule: edit_prompt, tool_setting: load_four }
       code: *no_discount
-      why: "No discount, `get_contract` ready, and a small window. Still, editing the prompt breaks the cache and saves it again at over 12x read cost (and can cause a 400 on Opus 5.6 with thinking)."
+      why: "No discount, `get_contract` ready, and a small window. Still, editing the prompt breaks the cache for the talk and saves it again at over 12x read cost (can cause 400 on Opus 5.6 with thinking)."
     - id: user_load_all
       when: { new_rule: user_message, tool_setting: load_all }
       code: &discount |
