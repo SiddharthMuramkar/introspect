@@ -1,0 +1,131 @@
+asset_id: ccarp_pause_lighter_walk
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: scenario_walkthrough
+title: "Which pauses can go?"
+subtitle: "Make three decisions for the coach company."
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  For each choice, ask what keeps the damage small on a bad day. Decision 1: code fills in the
+  values, so a mix-up can't reach a parent. A limit on the number doesn't help, because the danger
+  is where the letters go. Decision 2: the saved old amount makes the change undoable. A
+  confidence number and a written reason prove nothing. Decision 3: judgment about a step that
+  can't be undone stays with a named person, and a second model is still a model. Don't name the
+  best choice before the learner has tried one.
+stages:
+  - stage_id: stage_letters
+    beat_id: beat_3_lighter_than_a_pause
+    title: "Decision 1: The letters to the parents"
+    prompt_markdown: >
+      A letter can't be unsent, so the manager reads each one before it goes out. The text is the
+      same each time, except for the day, the bus and the address. She looks for one mistake:
+      letters to the wrong class. What lets the letters go out without her?
+    context_note: "Ask of each choice: on the day when Claude mixes up two classes, who gets a letter?"
+    choices:
+      - choice_id: daily_limit
+        label: "A limit in code: the agent can send at most 200 letters a day"
+        consequence_markdown: >
+          Claude mixes up two classes. 25 families get a letter about a trip that isn't theirs. 25
+          is far below 200, so the code lets each of them out.
+        tradeoff_note: "It is a limit, but not on the thing that goes wrong."
+        risk_level: high
+        next_stage_id: stage_bill
+      - choice_id: code_fills_in
+        label: "A tool without an address field: code fills in the day, the bus and the addresses"
+        consequence_markdown: >
+          Claude can only start the letters for this trip. Your code takes the day, the bus and the
+          addresses from the booking that the school has confirmed. Claude can still mix up two
+          classes, but no family notices.
+        tradeoff_note: "Code limits what the step can do, so it can run alone."
+        risk_level: low
+        next_stage_id: stage_bill
+      - choice_id: letter_log
+        label: "A log: each letter is saved with its address, and she reads the log in the evening"
+        consequence_markdown: >
+          In the evening, she finds 25 letters to the wrong families. The log is complete, and the
+          letters have been read since noon.
+        tradeoff_note: "A record helps if you can still undo the step. Here you can't."
+        risk_level: medium
+        next_stage_id: stage_bill
+
+  - stage_id: stage_bill
+    beat_id: beat_3_lighter_than_a_pause
+    title: "Decision 2: The bill"
+    prompt_markdown: >
+      The agent changes the bill when a trip moves. In the last Step, a wrong amount could be put
+      right the next day. The manager wants to drop her pause for all bills. What must be in place
+      first?
+    context_note: "Imagine that a wrong amount gets through tonight."
+    choices:
+      - choice_id: confidence_number
+        label: "Claude says how sure it is, and a change below 95% waits for her"
+        consequence_markdown: >
+          Claude writes 97% beside a wrong amount, and the change runs. The number says how sure
+          Claude sounds. It doesn't say that the amount is right.
+        tradeoff_note: "Claude's own word can't replace a check."
+        risk_level: high
+        next_stage_id: stage_old_bus
+      - choice_id: written_reason
+        label: "Claude writes a short reason on the bill for each change that it makes"
+        consequence_markdown: >
+          The school complains. The reason on the bill sounds good, but nobody knows what the
+          amount was before. The office searches old mails for an hour.
+        tradeoff_note: "A reason explains a change. It doesn't bring the old amount back."
+        risk_level: medium
+        next_stage_id: stage_old_bus
+      - choice_id: old_amount_saved
+        label: "Each change saves the old amount, with the time and the trip it belongs to"
+        consequence_markdown: >
+          The school complains. The office sees the old amount and when it was changed, and puts it
+          back in a minute. The manager wasn't needed.
+        tradeoff_note: "It can be undone, and the change is recorded."
+        risk_level: low
+        next_stage_id: stage_old_bus
+
+  - stage_id: stage_old_bus
+    beat_id: beat_3_lighter_than_a_pause
+    title: "Decision 3: The old bus"
+    prompt_markdown: >
+      Once the old bus is given back, another school can take it within a minute. Code already
+      checks that it is the bus of this trip. But is the new bus good enough to let the old one go?
+      That needs judgment. Who may give the yes?
+    context_note: "On a bad day, 50 children stand at the school gate without a bus."
+    choices:
+      - choice_id: named_person
+        label: "The manager or the person who stands in for her, with the call and both buses in view"
+        consequence_markdown: >
+          The school waits a little longer. But someone who knows the school has compared the buses,
+          and the company knows who said yes. The pause sits in code: in your own loop before the
+          tool runs, in the Agent SDK in a hook or `canUseTool`, or in Managed Agents (Anthropic
+          runs the agent for you) as `always_ask` on this tool.
+        tradeoff_note: "Nothing lighter will do here, so this pause stays."
+        risk_level: low
+        next_stage_id: null
+      - choice_id: second_model
+        label: "A second model that reads the booking and the call, and answers yes or no"
+        consequence_markdown: >
+          It catches many mistakes. Then both models overlook that the new bus has no place for a
+          wheelchair, and the old bus is gone. Managed Agents (Anthropic runs the agent for you)
+          has an automatic check too, the setting `auto`. Its docs say that it "is not a human
+          checkpoint".
+        tradeoff_note: "Fine in front of a step that can be undone. Too weak for this one."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: extra_careful
+        label: "Claude itself, after the prompt tells it to be extra careful with old buses"
+        consequence_markdown: >
+          Claude is careful, and on most days it's right. One day it isn't, and nothing stands
+          between its mistake and the bus.
+        tradeoff_note: "A prompt makes mistakes rarer. It doesn't stop one."
+        risk_level: high
+        next_stage_id: null

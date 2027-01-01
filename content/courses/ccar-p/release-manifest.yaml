@@ -6,7 +6,7 @@ schema_version: 1
 version_label: ccar-p-v1.1-rc1
 pinecone_namespace: ccar-p-knowledge-v1-1
 syllabus: syllabus.yaml
-lessons: []
+lessons:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -16,7 +16,7 @@ lessons: []
   # Position 3: ccarp-put-the-guard-in-the-way
   #put-the-guard-in-the-way# - lessons/ccarp-stop-misuse/ccarp-put-the-guard-in-the-way.yaml
   # Position 4: ccarp-pause-where-it-counts
-  #pause-where-it-counts# - lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
+  - lessons/ccarp-stop-misuse/ccarp-pause-where-it-counts.yaml
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
@@ -46,7 +46,7 @@ lessons: []
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
   # END Topic 11: ccarp-explain-and-hand-over
 
-widget_assets: []
+widget_assets:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -64,16 +64,16 @@ widget_assets: []
   #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_quiz_2_twin.yaml
   #put-the-guard-in-the-way# - assets/ccarp-stop-misuse/ccarp_guard_quiz_3_twin.yaml
   # ccarp-pause-where-it-counts
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_tool_check.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_place_lab.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_lighter_walk.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_long_wait_lab.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_1.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_2.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_3.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_1_twin.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_2_twin.yaml
-  #pause-where-it-counts# - assets/ccarp-stop-misuse/ccarp_pause_quiz_3_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_tool_check.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_place_lab.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_lighter_walk.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_long_wait_lab.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_1.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_2.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_3.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_1_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_2_twin.yaml
+  - assets/ccarp-stop-misuse/ccarp_pause_quiz_3_twin.yaml
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)

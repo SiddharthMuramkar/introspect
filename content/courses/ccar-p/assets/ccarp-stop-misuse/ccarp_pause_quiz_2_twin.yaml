@@ -1,0 +1,54 @@
+asset_id: ccarp_pause_quiz_2_twin
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Twin 2: The waiting list"
+check_id: chk_ccarp_pause_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_lighter_than_a_pause
+twin_of_asset_id: ccarp_pause_quiz_2
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  One fact is different: the free place is gone within a minute, for the whole summer. So knowing
+  the old place doesn't help anymore. That turns the clerk's yes, wrong at the city market, into
+  the right answer.
+prompt_markdown: >-
+  At a beach market, an agent moves stalls too. As soon as a place is free, the next seller on the
+  waiting list gets it, with a contract for the whole summer. The moves run without a person, and
+  the old place is saved with each one. Last week, three sellers lost their place by mistake. What
+  should the market change?
+options:
+  - option_id: opt_t4b9f6m2
+    label: "Save the reason for each move beside the old place"
+  - option_id: opt_g7x3k8c5
+    label: "Tell each seller about a move in the same minute"
+  - option_id: opt_s5v2j9r8
+    label: "Ask a clerk before each move, with both places in view"
+  - option_id: opt_a9p6d3w4
+    label: "Ask a second model before each move, with both places in view"
+server_only:
+  correct_option_ids:
+    - opt_s5v2j9r8
+  per_option_rationales:
+    opt_t4b9f6m2: >
+      The record gets longer, and the place is still gone. Someone else has a contract for it, so
+      knowing the old place doesn't bring it back.
+    opt_g7x3k8c5: >
+      The seller learns about it quickly, and can't do anything. The place already has a contract.
+    opt_s5v2j9r8: >
+      This move can't be undone, so a person has to see it before it runs. The wait is worth it
+      here: a mistake costs a seller the whole summer.
+    opt_a9p6d3w4: >
+      It would catch some mistakes. But a model can miss one, and here a single miss costs a seller
+      the summer. For a step that can't be undone, a person decides.
+  explanation_summary: >
+    A saved old value makes a step acceptable if somebody can go back to it. When the old state is
+    gone at once, the step is irreversible, and a person belongs before it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions"
+      scope_constraint: standard

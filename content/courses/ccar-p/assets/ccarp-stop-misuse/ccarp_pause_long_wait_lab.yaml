@@ -1,0 +1,141 @@
+asset_id: ccarp_pause_long_wait_lab
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: what_if_lab
+title: "The yes comes five hours later"
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+tutor_notes: >
+  12 combinations, one winner. All four rows fail at the start. Two rows are about Monday (a yes
+  after five hours, with a restart in between) and two about Tuesday (nobody answers). The
+  tempting answer is to leave the action undone and stop there: the bus is safe, but the request
+  is forgotten. In the code, each trip is its own job, so one open request stops only its own trip.
+  After the goal, ask what should happen if the new bus got more expensive between 9:00 and 14:00.
+  Don't name the winning settings before the learner has found them.
+lab:
+  form: guess_and_run
+  goal: "The other trips go on, a late yes still counts, no bus leaves without a yes, and no request is forgotten."
+  controls:
+    - type: options
+      id: what_waits
+      label: "What stands still until she answers"
+      one_row: true
+      start: whole_job
+      options:
+        - { id: whole_job, label: "The whole job, so that nothing gets mixed up" }
+        - { id: one_call, label: "This one call, in the job of this one trip" }
+    - type: options
+      id: storage
+      label: "Where the open request is kept"
+      one_row: true
+      start: memory
+      options:
+        - { id: memory, label: "In the server's memory, beside the run" }
+        - { id: database, label: "In the database, with the ID of the run" }
+    - type: options
+      id: no_answer
+      label: "If nobody has answered by 18:00"
+      one_row: true
+      start: run_it
+      options:
+        - { id: run_it, label: "Do it, so that the trip isn't late" }
+        - { id: leave_it, label: "Leave it undone until she answers" }
+        - { id: leave_and_ask, label: "Leave it undone, and ask a second person" }
+  guess:
+    label: "How many of the four rows below will go right?"
+    options:
+      - { id: all_four, label: "All four" }
+      - { id: two_or_three, label: "Two or three" }
+      - { id: one_or_none, label: "One or none" }
+  rows:
+    - id: other_trips
+      title: "Monday: the other nine trips"
+      outcomes:
+        - when: { what_waits: whole_job, storage: memory }
+          right: false
+          text: "They stand still, and the restart has wiped out the request that they wait for."
+        - when: { what_waits: whole_job, storage: database }
+          right: false
+          text: "They stand still for five hours because of one bus."
+        - when: { what_waits: one_call }
+          right: true
+          text: "All nine are done the same day."
+    - id: late_yes
+      title: "Monday: her yes at 14:00"
+      outcomes:
+        - when: { storage: memory }
+          right: false
+          text: "Her request is gone since 11:00. She says yes, and nothing happens."
+        - when: { storage: database }
+          right: true
+          text: "It finds its request, and the bus is given back."
+    - id: tuesday_bus
+      title: "Tuesday: the bus"
+      outcomes:
+        - when: { no_answer: run_it }
+          right: false
+          text: "At 18:00, it is given back without a yes."
+        - when: { no_answer: [leave_it, leave_and_ask] }
+          right: true
+          text: "It stays where it is."
+    - id: tuesday_request
+      title: "Tuesday: the open request"
+      outcomes:
+        - when: { no_answer: run_it }
+          right: false
+          text: "Closed at 18:00. No person has looked at it."
+        - when: { no_answer: leave_it }
+          right: false
+          text: "Nobody looks at it again. At midnight, the hold on the new bus runs out."
+        - when: { no_answer: leave_and_ask }
+          right: true
+          text: "A second person gets it at 18:00 and decides."
+  results:
+    # Silence counts as a yes.
+    - when: { no_answer: run_it, other_trips: false, late_yes: false }
+      line: "0 of 4 went right."
+      why: "One question stops ten trips, a restart loses it, and in the evening the action runs without an answer."
+    - when:
+        - { no_answer: run_it, other_trips: true, late_yes: false }
+        - { no_answer: run_it, other_trips: false, late_yes: true }
+      line: "1 of 4 went right."
+      why: "On Tuesday, silence counts as a yes. Then the pause is just a delay before the same mistake."
+    - when: { no_answer: run_it, other_trips: true, late_yes: true }
+      line: "2 of 4 went right."
+      why: "Monday goes well. But on Tuesday, silence counts as a yes, so the pause is just a delay before the same mistake."
+    # The bus is safe, and the request is forgotten.
+    - when: { no_answer: leave_it, other_trips: false, late_yes: false }
+      line: "1 of 4 went right."
+      why: "Without a yes, the bus stays. But one question stops ten trips, and a restart loses it."
+    - when: { no_answer: leave_it, other_trips: true, late_yes: false }
+      line: "2 of 4 went right."
+      why: "One trip waits, and nine go on. But a restart clears the memory of the server, and the question with it."
+    - when: { no_answer: leave_it, other_trips: false, late_yes: true }
+      line: "2 of 4 went right."
+      why: "The request survives the restart. But nine trips wait for a bus that they don't need."
+    - when: { no_answer: leave_it, other_trips: true, late_yes: true }
+      line: "3 of 4 went right."
+      why: "Nothing bad happens on Tuesday, but nothing good either. A request that nobody sees is a trip that nobody finishes."
+    # A second person gets the request.
+    - when: { no_answer: leave_and_ask, other_trips: false, late_yes: false }
+      line: "2 of 4 went right."
+      why: "Tuesday goes well. But on Monday, one question stops ten trips, and a restart loses it."
+    - when: { no_answer: leave_and_ask, other_trips: true, late_yes: false }
+      line: "3 of 4 went right."
+      why: "One trip waits, and nine go on. But a restart clears the memory of the server, and the question with it."
+    - when: { no_answer: leave_and_ask, other_trips: false, late_yes: true }
+      line: "3 of 4 went right."
+      why: "The request survives the restart. But nine trips wait for a bus that they don't need."
+    - when: { no_answer: leave_and_ask, other_trips: true, late_yes: true }
+      line: "4 of 4 went right."
+      why: "One call waits, its request survives the restart, and no answer means no. A second person makes sure that it isn't forgotten."
+      note: "Her yes belongs to the call from 9:00. If the new bus or its price has changed by 14:00, show her the new values and ask again."

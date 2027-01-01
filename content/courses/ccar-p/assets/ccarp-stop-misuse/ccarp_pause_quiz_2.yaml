@@ -1,0 +1,52 @@
+asset_id: ccarp_pause_quiz_2
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Quiz 2: 80 market stalls"
+check_id: chk_ccarp_pause_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_lighter_than_a_pause
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+tutor_notes: >
+  A wrong move does no harm until Friday, if somebody can put it back. Ask what the clerk would
+  need for that. Then ask which answer gives it to her.
+prompt_markdown: >-
+  Sellers at a city market write in when they want another place. An agent moves their stalls on a
+  plan, which is printed on Friday. Until then a wrong move does no harm, if somebody can put the
+  stall back. But nobody writes down where a stall stood before. So one clerk approves each of 80
+  moves, and sellers wait for days. What should the city change?
+options:
+  - option_id: opt_d2r8x5k7
+    label: "Save the old place with each move, and let the moves run"
+  - option_id: opt_w6m4c9g3
+    label: "Let a second model read each move, and run the good ones"
+  - option_id: opt_p3t7h2v9
+    label: "Show the clerk both places on a map, and wait for her yes"
+  - option_id: opt_z8k5n4b6
+    label: "Let Claude say how sure it is, and run the sure ones"
+server_only:
+  correct_option_ids:
+    - opt_d2r8x5k7
+  per_option_rationales:
+    opt_d2r8x5k7: >
+      Now a wrong move can be undone until Friday, and there is a record of it. That makes it a step
+      that may run without a person, and sellers get their answer at once.
+    opt_w6m4c9g3: >
+      A second model finds some mistakes. When it misses one, still nobody knows where the stall
+      stood before, so nobody can put it back.
+    opt_p3t7h2v9: >
+      Each single yes gets better. But 80 moves still wait for one clerk, and this is a step that
+      could be undone.
+    opt_z8k5n4b6: >
+      Claude can sound very sure and still be wrong. And then nobody knows the old place.
+  explanation_summary: >
+    Before you take a pause away, name what makes the step acceptable without a person. Here the
+    way back was missing: save the old value, and the step can be undone.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-secure-deployment#approve-risky-actions"
+      scope_constraint: standard

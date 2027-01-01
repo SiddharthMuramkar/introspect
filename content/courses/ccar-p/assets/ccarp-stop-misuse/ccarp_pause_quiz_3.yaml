@@ -1,0 +1,58 @@
+asset_id: ccarp_pause_quiz_3
+lesson_id: ccarp-pause-where-it-counts
+widget_kind: concept_check
+title: "Quiz 3: The press at night"
+check_id: chk_ccarp_pause_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_answer_takes_hours
+task_statement_ids:
+  - ccarp-human-in-the-loop-checkpoints
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+tutor_notes: >
+  The yes came, and there was no question left that it belonged to. Ask what happened at 23:00, and
+  which answer would still know the question afterwards.
+prompt_markdown: >-
+  A printing house's agent asks the foreman before it starts the press, because printed paper can't
+  be used again. Last night it asked at 22:00, and the program waited with the question in its
+  memory. At 23:00 the server restarted for an update, as on each night. At 6:00 the foreman clicked
+  yes, and nothing happened. What should the printing house change?
+options:
+  - option_id: opt_q5g8t2h6
+    label: "Let the program wait for his answer for up to 24 hours"
+  - option_id: opt_e7w4r9z3
+    label: "Ask a second person if he is silent until midnight"
+  - option_id: opt_c9m2d7s5
+    label: "Keep the question in the database until he answers"
+  - option_id: opt_u3k6y8p2
+    label: "Show him the number of sheets in the question"
+server_only:
+  correct_option_ids:
+    - opt_c9m2d7s5
+  per_option_rationales:
+    opt_q5g8t2h6: >
+      The time limit wasn't the problem. The restart ends the program at 23:00, however long it was
+      allowed to wait.
+    opt_e7w4r9z3: >
+      That is a good rule for a night without an answer. But here the question is gone at 23:00, so
+      at midnight there is nothing left to ask.
+    opt_c9m2d7s5: >
+      The database is still there after the restart. His yes finds its question, and the app can go
+      on with the saved run. In the Agent SDK, a hook that returns `defer` stops a run in this way.
+    opt_u3k6y8p2: >
+      That helps him to decide. But he did decide, and his yes found no question.
+  explanation_summary: >
+    An answer can take hours, and a server restarts. So keep the open request and the run outside
+    the memory of the program, and leave the action undone until the yes is there.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#defer-a-tool-call-for-later"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/user-input#detect-when-claude-needs-input"
+      scope_constraint: standard
