@@ -423,7 +423,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccdvp-evaluation`: *(none yet)*
 
-- `ccdvp-reliability`: *(none yet)*
+- `ccdvp-reliability`: `platform/errors`, `platform/handling-stop-reasons`, `platform/refusals-and-fallback`, `platform/refusals-and-fallback-responses`, `platform/handle-streaming-refusals`, `platform/refusals-and-fallback-troubleshooting`, `aws/circuit-breaker`, `platform/server-side-fallback`, `platform/refusals-and-fallback-fallback-models`, `platform/client-side-fallback`, `claude-code/model-config`, `platform/claude-in-amazon-bedrock`, `platform/claude-platform-on-aws`, `platform/claude-models-on-google-cloud-google-managed`, `platform/claude-in-microsoft-foundry`, `platform/opus-5-6-migration-guide`, `claude-code/claude-apps-gateway-config`, `claude-code/llm-gateway-protocol`, `platform/rate-limits`, `platform/batch-processing`
 
 - `ccdvp-releases-and-search`: *(none yet)*
 

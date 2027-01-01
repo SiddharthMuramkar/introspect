@@ -10,6 +10,131 @@ entries: []
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
+  #find-the-full-limit# - id: ccdvp-word-batch-economics
+  #find-the-full-limit#   word: "batch economics"
+  #find-the-full-limit#   plain_sentence: "What a batch saves and what holds it back."
+  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
+  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
+  #find-the-full-limit#   beat_id: beat_3_batch_limits
+  #find-the-full-limit#   step_number: 3
+  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#pricing
+
+  #find-the-full-limit# - id: ccdvp-word-batch-pipeline
+  #find-the-full-limit#   word: "batch pipeline"
+  #find-the-full-limit#   plain_sentence: "From the list of rows to a checked result for each one."
+  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
+  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
+  #find-the-full-limit#   beat_id: beat_4_read_every_row
+  #find-the-full-limit#   step_number: 4
+  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/build-with-claude/batch-processing#retrieving-batch-results
+
+  #find-the-full-limit# - id: ccdvp-word-binding-constraint
+  #find-the-full-limit#   word: "binding constraint"
+  #find-the-full-limit#   plain_sentence: "The limit that fills up first."
+  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
+  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
+  #find-the-full-limit#   beat_id: beat_1_read_the_limit
+  #find-the-full-limit#   step_number: 1
+  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#rate-limits
+
+  #stop-calling-a-dead-service# - id: ccdvp-word-circuit-breaker
+  #stop-calling-a-dead-service#   word: "circuit breaker"
+  #stop-calling-a-dead-service#   plain_sentence: "A switch that stops calls to a service that keeps failing."
+  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
+  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
+  #stop-calling-a-dead-service#   beat_id: beat_3_circuit_breaker
+  #stop-calling-a-dead-service#   step_number: 3
+  #stop-calling-a-dead-service#   doc_url: https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html
+
+  #stop-calling-a-dead-service# - id: ccdvp-word-context-window-stop
+  #stop-calling-a-dead-service#   word: "context-window stop"
+  #stop-calling-a-dead-service#   plain_sentence: "Claude stopped because the window was full."
+  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
+  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
+  #stop-calling-a-dead-service#   beat_id: beat_1_path_per_cause
+  #stop-calling-a-dead-service#   step_number: 1
+  #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#model-context-window-exceeded
+
+  #pick-a-fallback# - id: ccdvp-word-cross-model-fallback
+  #pick-a-fallback#   word: "cross-model fallback"
+  #pick-a-fallback#   plain_sentence: "Another Claude model answers when the first one can't."
+  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
+  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
+  #pick-a-fallback#   beat_id: beat_1_which_fallback_runs
+  #pick-a-fallback#   step_number: 1
+  #pick-a-fallback#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
+
+  #pick-a-fallback# - id: ccdvp-word-cross-platform-fallback
+  #pick-a-fallback#   word: "cross-platform fallback"
+  #pick-a-fallback#   plain_sentence: "The request goes to Claude through another provider."
+  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
+  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
+  #pick-a-fallback#   beat_id: beat_2_what_they_share
+  #pick-a-fallback#   step_number: 2
+  #pick-a-fallback#   doc_url: https://code.claude.com/docs/en/claude-apps-gateway-config#multiple-upstreams
+
+  #pick-a-fallback# - id: ccdvp-word-cross-region-fallback
+  #pick-a-fallback#   word: "cross-region fallback"
+  #pick-a-fallback#   plain_sentence: "The request runs in another part of the world."
+  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
+  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
+  #pick-a-fallback#   beat_id: beat_2_what_they_share
+  #pick-a-fallback#   step_number: 2
+  #pick-a-fallback#   doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed#global-multi-region-and-regional-endpoints
+
+  #stop-calling-a-dead-service# - id: ccdvp-word-exponential-backoff
+  #stop-calling-a-dead-service#   word: "exponential backoff"
+  #stop-calling-a-dead-service#   plain_sentence: "Each wait is longer than the last, with a little chance in it."
+  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
+  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
+  #stop-calling-a-dead-service#   beat_id: beat_2_count_real_calls
+  #stop-calling-a-dead-service#   step_number: 2
+  #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/api/errors#retries
+
+  #pick-a-fallback# - id: ccdvp-word-feature-parity
+  #pick-a-fallback#   word: "feature parity"
+  #pick-a-fallback#   plain_sentence: "The same features work in both places."
+  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
+  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
+  #pick-a-fallback#   beat_id: beat_3_check_features
+  #pick-a-fallback#   step_number: 3
+  #pick-a-fallback#   doc_url: https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock#features-not-supported
+
+  #pick-a-fallback# - id: ccdvp-word-gateway
+  #pick-a-fallback#   word: "gateway"
+  #pick-a-fallback#   plain_sentence: "One address that passes your requests on."
+  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
+  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
+  #pick-a-fallback#   beat_id: beat_4_gateway_drops
+  #pick-a-fallback#   step_number: 4
+  #pick-a-fallback#   doc_url: https://code.claude.com/docs/en/claude-apps-gateway-config#upstreams
+
+  #stop-calling-a-dead-service# - id: ccdvp-word-graceful-degradation
+  #stop-calling-a-dead-service#   word: "graceful degradation"
+  #stop-calling-a-dead-service#   plain_sentence: "The app does less, says so, and keeps its main job going."
+  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
+  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
+  #stop-calling-a-dead-service#   beat_id: beat_4_give_less
+  #stop-calling-a-dead-service#   step_number: 4
+  #stop-calling-a-dead-service#   doc_url: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+
+  #stop-calling-a-dead-service# - id: ccdvp-word-refusal-handling
+  #stop-calling-a-dead-service#   word: "refusal handling"
+  #stop-calling-a-dead-service#   plain_sentence: "A path of its own for a request that Claude declined."
+  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
+  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
+  #stop-calling-a-dead-service#   beat_id: beat_1_path_per_cause
+  #stop-calling-a-dead-service#   step_number: 1
+  #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
+
+  #find-the-full-limit# - id: ccdvp-word-token-throughput
+  #find-the-full-limit#   word: "token throughput"
+  #find-the-full-limit#   plain_sentence: "How many tokens go in and out per minute."
+  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
+  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
+  #find-the-full-limit#   beat_id: beat_2_cure_that_fits
+  #find-the-full-limit#   step_number: 2
+  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)

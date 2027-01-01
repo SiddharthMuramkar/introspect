@@ -10,6 +10,50 @@ differences: []
   # END Topic 2: ccdvp-evaluation
 
   # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
+  #stop-calling-a-dead-service# - id: ccdvp-diff-spend-cap-429
+  #stop-calling-a-dead-service#   domain_id: ccdvp-d2
+  #stop-calling-a-dead-service#   exam_objective: ccdvp-reliability-engineering-for-claude-services
+  #stop-calling-a-dead-service#   situation: "Retrying a 429"
+  #stop-calling-a-dead-service#   exam_guide_says: "Design retries with backoff."
+  #stop-calling-a-dead-service#   today_says: "Your tier's monthly spend cap also returns a 429. Retries fail until access resumes."
+  #stop-calling-a-dead-service#   lesson_id: ccdvp-stop-calling-a-dead-service
+  #stop-calling-a-dead-service#   lesson_title: "Stop calling a service that is down"
+  #stop-calling-a-dead-service#   beat_id: beat_1_path_per_cause
+  #stop-calling-a-dead-service#   step_number: 1
+  #stop-calling-a-dead-service#   doc_title: "Rate limits"
+  #stop-calling-a-dead-service#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#reaching-your-spend-cap
+  #stop-calling-a-dead-service#   doc_slug: platform/rate-limits
+  #stop-calling-a-dead-service#   checked_date: "2027-01-01"
+
+  #pick-a-fallback# - id: ccdvp-diff-overload-fallback
+  #pick-a-fallback#   domain_id: ccdvp-d2
+  #pick-a-fallback#   exam_objective: ccdvp-reliability-engineering-for-claude-services
+  #pick-a-fallback#   situation: "Switching models during an overload"
+  #pick-a-fallback#   exam_guide_says: "Use a cross-model fallback."
+  #pick-a-fallback#   today_says: "The API's fallbacks setting runs only after a refusal. For an overload, your own code must switch."
+  #pick-a-fallback#   lesson_id: ccdvp-pick-a-fallback
+  #pick-a-fallback#   lesson_title: "Send the call elsewhere and know that it works"
+  #pick-a-fallback#   beat_id: beat_1_which_fallback_runs
+  #pick-a-fallback#   step_number: 1
+  #pick-a-fallback#   doc_title: "Server-side fallback"
+  #pick-a-fallback#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback
+  #pick-a-fallback#   doc_slug: platform/server-side-fallback
+  #pick-a-fallback#   checked_date: "2027-01-01"
+
+  #find-the-full-limit# - id: ccdvp-diff-ramp-limit
+  #find-the-full-limit#   domain_id: ccdvp-d2
+  #find-the-full-limit#   exam_objective: ccdvp-scale-and-throughput-management
+  #find-the-full-limit#   situation: "Finding the full limit"
+  #find-the-full-limit#   exam_guide_says: "It is rate limits, token throughput, or batch economics."
+  #find-the-full-limit#   today_says: "A sharp rise in usage can return a 429 below your rate limits."
+  #find-the-full-limit#   lesson_id: ccdvp-find-the-full-limit
+  #find-the-full-limit#   lesson_title: "Find the limit that holds you back"
+  #find-the-full-limit#   beat_id: beat_1_read_the_limit
+  #find-the-full-limit#   step_number: 1
+  #find-the-full-limit#   doc_title: "Rate limits"
+  #find-the-full-limit#   doc_url: https://platform.claude.com/docs/en/api/rate-limits#ramp-limits
+  #find-the-full-limit#   doc_slug: platform/rate-limits
+  #find-the-full-limit#   checked_date: "2027-01-01"
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
