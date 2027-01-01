@@ -1,0 +1,84 @@
+# Developer – Professional (CCDV-P v1.0) release manifest.
+# Add each Topic's files between its own BEGIN and END comments, so that Topic branches merge cleanly.
+# Turn an empty list (`[]`) into a block list with its first entry.
+# The first Topic with a Shared Lesson removes the `# ` in front of `shared_lessons`.
+schema_version: 1
+version_label: ccdv-p-v1.0-rc1
+pinecone_namespace: ccdv-p-knowledge-v1-0
+syllabus: syllabus.yaml
+lessons: []
+
+  # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
+  # END Topic 1: ccdvp-monitoring
+
+  # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  # END Topic 2: ccdvp-evaluation
+
+  # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
+  # END Topic 3: ccdvp-reliability
+
+  # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  # END Topic 4: ccdvp-releases-and-search
+
+  # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  # END Topic 5: ccdvp-agent-teams
+
+  # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  # END Topic 6: ccdvp-long-runs
+
+  # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  # END Topic 7: ccdvp-incidents
+
+  # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  # END Topic 8: ccdvp-cost-and-speed
+
+  # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
+  # END Topic 9: ccdvp-security
+
+  # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # END Topic 10: ccdvp-coding-fleets
+
+  # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  # END Topic 11: ccdvp-unattended-and-company
+
+widget_assets: []
+
+  # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
+  # END Topic 1: ccdvp-monitoring
+
+  # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
+  # END Topic 2: ccdvp-evaluation
+
+  # BEGIN Topic 3: ccdvp-reliability (Staying up when something breaks, #278)
+  # END Topic 3: ccdvp-reliability
+
+  # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  # END Topic 4: ccdvp-releases-and-search
+
+  # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
+  # END Topic 5: ccdvp-agent-teams
+
+  # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
+  # END Topic 6: ccdvp-long-runs
+
+  # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  # END Topic 7: ccdvp-incidents
+
+  # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
+  # END Topic 8: ccdvp-cost-and-speed
+
+  # BEGIN Topic 9: ccdvp-security (Defending a live agent, #288)
+  # END Topic 9: ccdvp-security
+
+  # BEGIN Topic 10: ccdvp-coding-fleets (Many coding agents, one codebase, #289)
+  # END Topic 10: ccdvp-coding-fleets
+
+  # BEGIN Topic 11: ccdvp-unattended-and-company (Agents alone at night, rules for everybody, #290)
+  # END Topic 11: ccdvp-unattended-and-company
+
+topic_tests: []
+mock_exams: []
+exam_words: exam-words.yaml
+guide_differences: guide-differences.yaml
+# shared_lessons: shared-lessons.yaml
+approvals: private:approvals/ccdv-p/approvals.yaml

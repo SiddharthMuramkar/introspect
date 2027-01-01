@@ -1,0 +1,352 @@
+# Developer – Professional syllabus (CCDV-P v1.0). Exam Domains, Task Statements and Topics are in guide order.
+# The plain learner_label of each Task Statement lives on the server-only Exam contract, not here.
+syllabus_scope: full
+course_id: ccdv-p-v1.0
+title: Claude Certified Developer – Professional
+exam_code: CCDV-P
+exam_guide_version: "1.0"
+summary: Interactive preparation course covering all eight exam areas.
+exam_domains:
+  - domain_id: ccdvp-d1
+    title: "Advanced Agent Architecture and Orchestration"
+    weight_percent: 17
+    display_order: 1
+  - domain_id: ccdvp-d2
+    title: "Production Integration, Reliability, and Knowledge Grounding"
+    weight_percent: 20
+    display_order: 2
+  - domain_id: ccdvp-d3
+    title: "Observability and Production Monitoring"
+    weight_percent: 12
+    display_order: 3
+  - domain_id: ccdvp-d4
+    title: "Advanced Debugging and Incident Response"
+    weight_percent: 10
+    display_order: 4
+  - domain_id: ccdvp-d5
+    title: "Evaluation Engineering and Quality Assurance"
+    weight_percent: 12
+    display_order: 5
+  - domain_id: ccdvp-d6
+    title: "Cost and Latency Optimization at Scale"
+    weight_percent: 8
+    display_order: 6
+  - domain_id: ccdvp-d7
+    title: "Runtime Guardrails and Production Security"
+    weight_percent: 11
+    display_order: 7
+  - domain_id: ccdvp-d8
+    title: "Agent Fleet Operations for Software Delivery"
+    weight_percent: 10
+    display_order: 8
+task_statements:
+  - task_statement_id: ccdvp-multi-agent-orchestration
+    domain_id: ccdvp-d1
+    title: "Multi-Agent Orchestration"
+    description: >
+      Choose how a lead agent and its workers share tasks, context and messages, put approvals in the right place, and find the hand-off that failed.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 1
+  - task_statement_id: ccdvp-durable-execution-and-state-management
+    domain_id: ccdvp-d1
+    title: "Durable Execution and State Management"
+    description: >
+      Save sessions, checkpoints and memory so that a long agent run continues after an interruption, a restart or a new model version.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 2
+  - task_statement_id: ccdvp-architecture-selection-at-scale
+    domain_id: ccdvp-d1
+    title: "Architecture Selection at Scale"
+    description: >
+      Use cost, reliability and quality numbers from a live system to decide if it should change pattern, harness or framework.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 3
+  - task_statement_id: ccdvp-context-and-memory-architecture
+    domain_id: ccdvp-d1
+    title: "Context and Memory Architecture"
+    description: >
+      Keep a long run under its context and cost limits with compaction, context editing, memory, cache-safe instructions and tools that load on demand.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 4
+  - task_statement_id: ccdvp-reliability-engineering-for-claude-services
+    domain_id: ccdvp-d2
+    title: "Reliability Engineering for Claude Services"
+    description: >
+      Give each failure class its own answer: retry with backoff, a circuit breaker, a smaller service or a fallback that supports the same features.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 5
+  - task_statement_id: ccdvp-scale-and-throughput-management
+    domain_id: ccdvp-d2
+    title: "Scale and Throughput Management"
+    description: >
+      Tell if request limits, tokens or batch economics hold a workload back, and plan queues, batches and a fair share for each customer.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 6
+  - task_statement_id: ccdvp-production-mcp-and-change-management
+    domain_id: ccdvp-d2
+    title: "Production MCP and Change Management"
+    description: >
+      Run remote MCP servers, version tools and prompts, test a new model before the move, and roll out in steps with a way back.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 7
+  - task_statement_id: ccdvp-retrieval-and-knowledge-grounding-at-scale
+    domain_id: ccdvp-d2
+    title: "Retrieval and Knowledge Grounding at Scale"
+    description: >
+      Choose how an app searches a large set of documents, show sources and doubt in its answers, and find the stage that lost a passage.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 8
+  - task_statement_id: ccdvp-telemetry-and-instrumentation
+    domain_id: ccdvp-d3
+    title: "Telemetry and Instrumentation"
+    description: >
+      Record traces, tokens, cost, cache use and events for agent loops and tool calls, and capture content only as the privacy rules allow.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 9
+  - task_statement_id: ccdvp-production-monitoring-and-alerting
+    domain_id: ccdvp-d3
+    title: "Production Monitoring and Alerting"
+    description: >
+      Define service goals from live signals, build alerts and dashboards on them, and notice quality drift or unusual use, also after a model update.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 10
+  - task_statement_id: ccdvp-trace-analysis-at-scale
+    domain_id: ccdvp-d3
+    title: "Trace Analysis at Scale"
+    description: >
+      Sample and group many traces to find and count a problem that no single trace shows.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 11
+  - task_statement_id: ccdvp-complex-failure-diagnosis
+    domain_id: ccdvp-d4
+    title: "Complex Failure Diagnosis"
+    description: >
+      Use evidence from long, multi-agent or changing failures to place the cause in the model, the harness, a tool or the data.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 12
+  - task_statement_id: ccdvp-incident-response-and-learning-loops
+    domain_id: ccdvp-d4
+    title: "Incident Response and Learning Loops"
+    description: >
+      Choose how to limit an outage or a drop in quality, tell people about it, and turn it into tests, alerts and lessons.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 13
+  - task_statement_id: ccdvp-evaluation-system-design
+    domain_id: ccdvp-d5
+    title: "Evaluation System Design"
+    description: >
+      Build offline tests with golden sets, regression checks and release rules for prompts, models and agents, and keep the set valid over time.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 14
+  - task_statement_id: ccdvp-llm-as-judge-engineering
+    domain_id: ccdvp-d5
+    title: "LLM-as-Judge Engineering"
+    description: >
+      Compare a model judge with human labels, and correct its rubric, its bias and its drift between model versions.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 15
+  - task_statement_id: ccdvp-online-quality-measurement
+    domain_id: ccdvp-d5
+    title: "Online Quality Measurement"
+    description: >
+      Measure quality on live traffic with samples, A/B tests and user feedback, and pick the measure that fits the task.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 16
+  - task_statement_id: ccdvp-cost-architecture-at-scale
+    domain_id: ccdvp-d6
+    title: "Cost Architecture at Scale"
+    description: >
+      Forecast the bill from usage data, and lower it with model routing, caching, batches and a budget for each customer.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 17
+  - task_statement_id: ccdvp-latency-engineering
+    domain_id: ccdvp-d6
+    title: "Latency Engineering"
+    description: >
+      Measure the wait for the first token and for the full answer, and cut it with streaming, parallel tools, caching and effort settings.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 18
+  - task_statement_id: ccdvp-runtime-guardrail-systems
+    domain_id: ccdvp-d7
+    title: "Runtime Guardrail Systems"
+    description: >
+      Layer filters, hooks, sandboxes, approvals and refusal handling to fit an agent's risk, and balance missed harm against false alarms.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 19
+  - task_statement_id: ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+    domain_id: ccdvp-d7
+    title: "Threat Defense and Adversarial Testing for Agentic Systems"
+    description: >
+      Map how an attacker could reach a tool-using agent, such as by injected text, poisoned memory or a path for leaking data, then defend it in layers and test it.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 20
+  - task_statement_id: ccdvp-identity-secrets-and-audit-at-scale
+    domain_id: ccdvp-d7
+    title: "Identity, Secrets, and Audit at Scale"
+    description: >
+      Give each agent its own short-lived identity instead of a fixed key, few tool rights, and a log of every security-relevant action.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 21
+  - task_statement_id: ccdvp-parallel-agent-orchestration-for-engineering-work
+    domain_id: ccdvp-d8
+    title: "Parallel Agent Orchestration for Engineering Work"
+    description: >
+      Split a large code change between agents in separate worktrees, merge their branches, and read fleet signals when work fails.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 22
+  - task_statement_id: ccdvp-verification-and-ai-code-review-operations
+    domain_id: ccdvp-d8
+    title: "Verification and AI Code Review Operations"
+    description: >
+      Add an AI reviewer that first only comments, compare it with people's reviews, and let it block merges when it has proved itself.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 23
+  - task_statement_id: ccdvp-unattended-and-event-driven-agent-operations
+    domain_id: ccdvp-d8
+    title: "Unattended and Event-Driven Agent Operations"
+    description: >
+      Run agents toward a goal, on a schedule or after an event, with checkpoints, messages and a person to call.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 24
+  - task_statement_id: ccdvp-organization-wide-coding-agent-configuration
+    domain_id: ccdvp-d8
+    title: "Organization-Wide Coding Agent Configuration"
+    description: >
+      Set managed settings, allowed MCP servers, telemetry and gateways for every developer, and a quality bar for shared prompts, Skills and servers.
+    exam_guide_version: "1.0"
+    is_v1_2_addition: false
+    display_order: 25
+topics:
+  - topic_id: ccdvp-agent-teams
+    domain_id: ccdvp-d1
+    title: "Running a team of agents"
+    summary: "Choose who holds the plan, find the hand-off that failed, hold a risky call for a person, and let numbers decide when to change the design."
+    task_statement_ids:
+      - ccdvp-multi-agent-orchestration
+      - ccdvp-architecture-selection-at-scale
+    display_order: 1
+  - topic_id: ccdvp-long-runs
+    domain_id: ccdvp-d1
+    title: "Agents that run for days"
+    summary: "Let an agent go on after a restart or a model change, and keep its window small without paying for its start again."
+    task_statement_ids:
+      - ccdvp-durable-execution-and-state-management
+      - ccdvp-context-and-memory-architecture
+    display_order: 2
+  - topic_id: ccdvp-reliability
+    domain_id: ccdvp-d2
+    title: "Staying up when something breaks"
+    summary: "Give each failure its own path, stop calling a dead service, choose a fallback that works, and find the limit that holds a job back."
+    task_statement_ids:
+      - ccdvp-reliability-engineering-for-claude-services
+      - ccdvp-scale-and-throughput-management
+      - ccdvp-production-mcp-and-change-management
+    display_order: 3
+  - topic_id: ccdvp-releases-and-search
+    domain_id: ccdvp-d2
+    title: "New versions and answers from your documents"
+    summary: "Release a new model, prompt or tool step by step and go back, find where a search lost the right passage, and show how far an answer can be trusted."
+    task_statement_ids:
+      - ccdvp-production-mcp-and-change-management
+      - ccdvp-retrieval-and-knowledge-grounding-at-scale
+      - ccdvp-evaluation-system-design
+      - ccdvp-online-quality-measurement
+    display_order: 4
+  - topic_id: ccdvp-monitoring
+    domain_id: ccdvp-d3
+    title: "Watching a live app"
+    summary: "Record what an agent did, set alerts on what users feel, and find the pattern behind many failed runs."
+    task_statement_ids:
+      - ccdvp-telemetry-and-instrumentation
+      - ccdvp-production-monitoring-and-alerting
+      - ccdvp-trace-analysis-at-scale
+    display_order: 5
+  - topic_id: ccdvp-incidents
+    domain_id: ccdvp-d4
+    title: "Finding the cause and ending an incident"
+    summary: "Find the first step that went wrong, contain an incident and roll back safely when rollback can help, and turn real failures into verified regression tests and a blameless postmortem."
+    task_statement_ids:
+      - ccdvp-complex-failure-diagnosis
+      - ccdvp-incident-response-and-learning-loops
+    display_order: 6
+  - topic_id: ccdvp-evaluation
+    domain_id: ccdvp-d5
+    title: "Proving that answers are good"
+    summary: "Write a release rule before you see the scores, test the judge that gives them, and measure answers on live traffic."
+    task_statement_ids:
+      - ccdvp-evaluation-system-design
+      - ccdvp-llm-as-judge-engineering
+      - ccdvp-online-quality-measurement
+    display_order: 7
+  - topic_id: ccdvp-cost-and-speed
+    domain_id: ccdvp-d6
+    title: "Cost and speed for many customers"
+    summary: "Forecast a bill, choose the design that lowers it, share limits between customers, and shorten the wait that people feel."
+    task_statement_ids:
+      - ccdvp-scale-and-throughput-management
+      - ccdvp-cost-architecture-at-scale
+      - ccdvp-latency-engineering
+    display_order: 8
+  - topic_id: ccdvp-security
+    domain_id: ccdvp-d7
+    title: "Defending a live agent"
+    summary: "Choose guards that fit the harm, attack your own agent before a stranger does, and give each agent an identity with few rights and a record."
+    task_statement_ids:
+      - ccdvp-runtime-guardrail-systems
+      - ccdvp-threat-defense-and-adversarial-testing-for-agentic-systems
+      - ccdvp-identity-secrets-and-audit-at-scale
+    display_order: 9
+  - topic_id: ccdvp-coding-fleets
+    domain_id: ccdvp-d8
+    title: "Many coding agents, one codebase"
+    summary: "Split a big change over several agents, bring their branches together, and let an AI reviewer block a merge once it has earned it."
+    task_statement_ids:
+      - ccdvp-parallel-agent-orchestration-for-engineering-work
+      - ccdvp-verification-and-ai-code-review-operations
+    display_order: 10
+  - topic_id: ccdvp-unattended-and-company
+    domain_id: ccdvp-d8
+    title: "Agents alone at night, rules for everybody"
+    summary: "Leave an agent alone with a finish line and limits, plan who is called when it fails, and set rules that reach every developer of a company."
+    task_statement_ids:
+      - ccdvp-architecture-selection-at-scale
+      - ccdvp-unattended-and-event-driven-agent-operations
+      - ccdvp-organization-wide-coding-agent-configuration
+    display_order: 11
+topic_study_order:
+  - ccdvp-monitoring
+  - ccdvp-evaluation
+  - ccdvp-reliability
+  - ccdvp-releases-and-search
+  - ccdvp-agent-teams
+  - ccdvp-long-runs
+  - ccdvp-incidents
+  - ccdvp-cost-and-speed
+  - ccdvp-security
+  - ccdvp-coding-fleets
+  - ccdvp-unattended-and-company
+out_of_scope_rules: []
