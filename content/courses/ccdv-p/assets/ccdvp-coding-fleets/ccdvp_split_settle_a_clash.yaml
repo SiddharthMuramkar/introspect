@@ -23,8 +23,7 @@ prompt_markdown: >-
   Two agents work on the prices of a bike shop, each in its own worktree. One gives regular
   customers a discount. The other adds a tax for each region. Both change the method `total()`.
   The discount is in `main` already. You bring `main` into the tax branch, and git reports a
-  conflict in `total()`. Each branch has tests for its own rule, and no test uses both rules. What
-  do you do?
+  conflict in `total()`. Each branch has tests for its own rule. What do you do?
 options:
   - option_id: opt_n4v8c2xk
     label: "Keep the tax version with `--ours`, and run the tests of both branches"
@@ -44,8 +43,8 @@ server_only:
     opt_d9k4f8ps: "The order is different, but the clash is the same. Both branches change the same lines, so git stops at the second merge."
   explanation_summary: >-
     A conflict is settled when both changes do what they were meant to do, and a test shows it.
-    Taking one side drops the other agent's work. Keeping all lines isn't enough, because no test
-    uses both rules together.
+    Taking one side drops the other agent's work. Keeping all lines isn't enough, because each
+    branch's tests know only one rule.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-articles/multi-agent-coordination-patterns#where-it-struggles-2"

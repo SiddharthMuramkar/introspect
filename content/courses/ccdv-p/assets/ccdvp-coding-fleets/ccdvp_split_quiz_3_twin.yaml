@@ -13,39 +13,43 @@ source_refs:
     ref_value: "claude-code/claude-projects"
     scope_constraint: standard
   - ref_type: doc_slug
-    ref_value: "anthropic-articles/multi-agent-coordination-patterns"
+    ref_value: "agent-sdk/subagents"
     scope_constraint: standard
 tutor_notes: >
-  One fact is different from the first question: no file is shared, and the same setting is
-  missing for all 14. Ask how many repairs each answer needs, and what happens to the next agent
-  that starts.
+  The agents share something else than in the first question: no file, but the connections of one
+  test database. 20 agents need up to 200, and there are 50. Ask what happens after one agent has
+  run well and all the others start again.
 prompt_markdown: >-
   20 agents build pages for a city map, one page each. Each agent works in its own worktree and in
-  files of its own. By noon, 6 pages are merged, and 14 agents have stopped. All 14 report that
-  the setting `MAP_KEY` is missing. A colleague took it out of the settings that all agents start
-  with. Tomorrow, 40 more pages follow. What do you do?
+  files of its own. By noon, 6 pages are merged, and 14 agents have stopped. All 14 report that the
+  test database has no free connection. All agents must use this one database. It takes 50
+  connections, one agent needs up to 10, and you can't raise the limit. Tomorrow, 40 more pages
+  follow. What do you do?
 options:
   - option_id: opt_d4x9f2wj
-    label: "Let each agent add the missing key in its own folder, and then go on"
-  - option_id: opt_o7b5k8ty
-    label: "Run five agents at the same time, and start the next five later"
+    label: "Cut the work again, so that no two agents change the same file"
   - option_id: opt_i2r6n4hv
     label: "Repair the shared setup once and try one agent, then start the rest"
+  - option_id: opt_o7b5k8ty
+    label: "Run five agents at the same time, and start the next five later"
   - option_id: opt_w8q3s5zc
-    label: "Let one agent write the files of all pages that share something"
+    label: "Let each agent bring in the new `main` after every merge"
 server_only:
   correct_option_ids:
-    - opt_i2r6n4hv
+    - opt_o7b5k8ty
   per_option_rationales:
-    opt_d4x9f2wj: "That is 14 repairs for one gap. And tomorrow's 40 agents start without the key too."
-    opt_o7b5k8ty: "The number of agents isn't the problem. Each of the five would miss the same key."
-    opt_i2r6n4hv: "All 14 have the same gap, so one repair is enough. One agent shows that it works, and then the others can start."
-    opt_w8q3s5zc: "The pages share no file, so the work was cut well. The agents stopped because of a setting."
+    opt_d4x9f2wj: "Each agent has its own files already, so the work was cut well. The agents stopped because of the database."
+    opt_i2r6n4hv: "The setup has no gap. One agent alone runs well, but when the rest start, the 50 connections are full again."
+    opt_o7b5k8ty: "Five agents need at most 50 connections, and the database has 50. All agents share this limit, so fewer may run at the same time."
+    opt_w8q3s5zc: "That helps when branches drift apart. Here no branch has a conflict, and a newer `main` doesn't bring more connections."
   explanation_summary: >-
-    The same stop in many runs usually has one shared cause. Here it is a gap in the setup, not
-    the cut of the work and not the number of agents. Repair it once, try one agent, then start
-    the rest.
+    When many agents stop in the same way, look for the one thing that they share. Here it is a
+    limit that you can't raise, not a file and not a gap in the setup. So run only as many agents
+    at the same time as the limit allows.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "claude-code/claude-projects#threads-guessed-or-stalled-instead-of-asking"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/subagents#cap-subagent-depth-concurrency-and-spend"
       scope_constraint: standard

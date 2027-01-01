@@ -1,12 +1,15 @@
 asset_id: ccdvp_split_pieces_stand_alone
 lesson_id: ccdvp-split-work-across-agents
 widget_kind: what_if_lab
-title: "A new date helper for a library"
+title: "A new date helper for a city library"
 task_statement_ids:
   - ccdvp-parallel-agent-orchestration-for-engineering-work
 source_refs:
   - ref_type: doc_slug
     ref_value: "claude-code/agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/agent-teams"
     scope_constraint: standard
   - ref_type: doc_slug
     ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
@@ -19,12 +22,14 @@ tutor_notes: >
   name the deciding sentence of the current task or the fact to switch in the current round. In
   Claude Code, teammates of an agent team write to each other directly. Agent teams are experimental
   and off by default, and they give teammates no worktrees, so each teammate needs its own files.
+  Anthropic's article on coordination patterns uses the same name for a general pattern whose
+  teammates can't easily share findings. Answer D means the feature of Claude Code.
 lab:
   form: change_a_fact
   first_task: "What do you do first? Click the sentence that decides."
   sentences:
     - id: the_app
-      text: "In a library's Laravel app, each screen has its own files and its own test."
+      text: "In a city library's Laravel app, each screen has its own files and its own test."
       reply: "That makes good pieces for many agents. But it doesn't say what has to come first."
     - id: screens
       text: "60 screens must change to a new date helper, a class that formats dates."
@@ -71,7 +76,7 @@ lab:
       why: "The shared part is in `main`. Each screen has its own files and its own test, and no agent waits for another one. All of them can start."
     - when: { side_by_side: start, helper: other, findings: other }
       best: talking_team
-      why: "The shared part is in `main`, but one agent's discovery changes the work of the others. So they need a way to tell each other. In Claude Code this is an agent team. It is experimental and off by default."
+      why: "The shared part is in `main`, but one agent's discovery changes the work of the others. So they need a way to tell each other. In Claude Code, an agent team can do this. It is experimental and off by default."
   rounds:
     - type: switch
       task: "Change one fact so that C becomes the best answer."

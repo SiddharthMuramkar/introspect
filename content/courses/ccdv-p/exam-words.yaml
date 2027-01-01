@@ -93,7 +93,7 @@ entries:
     lesson_title: "Split one big change over several agents"
     beat_id: beat_1_pieces_stand_alone
     step_number: 1
-    doc_url: https://code.claude.com/docs/en/agents#choose-an-approach
+    doc_url: https://code.claude.com/docs/en/workflows#audit-many-files-for-the-same-issue
   # shadow mode: ccdvp-let-a-reviewer-earn-the-gate
   #let-a-reviewer-earn-the-gate# - id: ccdvp-word-shadow-mode
   #let-a-reviewer-earn-the-gate#   word: "shadow mode"

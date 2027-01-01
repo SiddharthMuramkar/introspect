@@ -32,11 +32,11 @@ lab:
       reply: "That says where they run. It doesn't say what stopped them."
     - id: stopped
       text: "18 of them stopped in the same way."
-      other: "Only 1 of them stopped."
+      other: "Only 1 of them stopped. The other 23 are finished."
       reply: "That is important: it isn't just one bad run. But it doesn't say yet what to change."
     - id: one_file
       text: "Each agent works in files of its own."
-      other: "The stopped work is all in one file, `routes/web.php`."
+      other: "The stopped work is all in one file, `layouts/app.blade.php`."
       reply: "So the work was cut well. But the agents share something else. Another sentence shows it."
     - id: error
       text: "The last line of the log is a 429 from the Claude API: the limit per minute is full."
@@ -59,7 +59,7 @@ lab:
   results:
     - when: { stopped: other }
       best: repair_run
-      why: "The other 23 agents had the same setup and the same limit, and they are done. So look at this one run. And 23 finished branches wait for somebody who reads them. That jam needs no repair of agents."
+      why: "The other 23 agents had the same setup and the same limit, and they finished. So look at this one run. And their 23 branches wait for somebody who reads them. That jam needs no repair of agents."
     - when: { stopped: start, one_file: other }
       best: cut_again
       why: "18 branches change one file, so they clash at the merge, whatever stopped the agents today. Give this file to one agent, and cut the rest into pieces with their own files."

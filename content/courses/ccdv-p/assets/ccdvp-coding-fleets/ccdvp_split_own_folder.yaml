@@ -19,12 +19,14 @@ tutor_notes: >
   the last commit but overwrite each other. The move to worktrees repairs the first row and breaks
   the second one, because Claude Code starts a worktree from the default branch on the remote. Ask
   what the new folders changed for the better and for the worse. A renamed method shows that
-  branches can break each other without a git conflict. Approvals saved in
-  .claude/settings.local.json apply in each worktree of the repository too, so they are not missing.
+  branches can break each other without a git conflict. The agent that writes the shared files goes
+  first, as in Step 1: what all pieces share has to be there before the others start. Approvals saved in
+  .claude/settings.local.json usually apply in each worktree of the repository too, so they are not
+  missing. On Windows and in a few other cases, a rule stays with the worktree where it was saved.
   Don't name the winning settings before the learner has run some of their own.
 lab:
   form: guess_and_run
-  goal: "Three Claude Code agents each add a feature to a bike shop's Laravel app. They need your last commit, and you haven't pushed it. Bring the three features together in one app that works."
+  goal: "Three Claude Code agents each add a feature to a bike shop's Laravel app. They should build on your last commit, and you haven't pushed it. Bring the three features together in one app that works."
   controls:
     - type: options
       id: place
@@ -45,7 +47,7 @@ lab:
       label: "Who changes the route file and the database migrations"
       start: every
       options:
-        - { id: one, label: "One agent, for all three features" }
+        - { id: one, label: "One agent, before the others start" }
         - { id: every, label: "Each agent, for its own feature" }
     - type: options
       id: landing
@@ -87,7 +89,7 @@ lab:
       outcomes:
         - when: { shared: one }
           right: true
-          text: "Only one agent changes them."
+          text: "One agent writes them first, and the others don't change them."
         - when: { shared: every, place: one_folder }
           right: false
           text: "All three write into `routes/web.php` at the same time."
@@ -99,7 +101,7 @@ lab:
       outcomes:
         - when: { place: one_folder }
           right: false
-          text: "Three unfinished features are mixed in one folder. You can't test or merge one by itself."
+          text: "Code that was written over is gone, so a feature fails. And you can't test one feature by itself."
         - when: { place: worktrees, landing: alone }
           right: false
           text: "Each branch passes alone. But one branch renames `price()`, and another one calls the old name. No test saw both."

@@ -16,8 +16,8 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Many agents stopped in the same way, so look for what they share. It is one file,
-  config/menu.php. Two other answers settle today's conflicts, but the question asks what removes
-  the cause before 40 more pages.
+  config/menu.php. Two other answers only change when a conflict shows up, but the question asks
+  what removes the cause before 40 more pages.
 prompt_markdown: >-
   20 agents build pages for a travel guide, one page each. Each agent works in its own worktree.
   By noon, 6 pages are merged, and 14 agents have stopped. All 14 report a conflict after they
@@ -30,7 +30,7 @@ options:
   - option_id: opt_a9p3z7vn
     label: "Let one agent write the menu file, and give the pages to the others"
   - option_id: opt_e6t2y5gs
-    label: "Let each agent settle its own conflict, and then run its tests again"
+    label: "Let each agent bring in the new `main` after every merge"
   - option_id: opt_l3h7m9bq
     label: "Run five agents at the same time, and start the next five later"
 server_only:
@@ -39,7 +39,7 @@ server_only:
   per_option_rationales:
     opt_u5w8c4kd: "The setup has no gap: the agents start, write their pages and stop at the merge. What they share is a file that all of them change."
     opt_a9p3z7vn: "Each page then has its own files, and one agent changes the menu. The same file doesn't clash 40 times tomorrow."
-    opt_e6t2y5gs: "That helps today's 14 branches. But tomorrow's 40 agents add lines at the same place, and the conflicts come back."
+    opt_e6t2y5gs: "Each agent then sees a conflict sooner. But all of them still add a line at the same place, so the conflicts come back with every merge."
     opt_l3h7m9bq: "Fewer branches wait, but even five agents add their lines at the same place in one file."
   explanation_summary: >-
     When many agents stop in the same way, look for the one thing that they share. Here it is a

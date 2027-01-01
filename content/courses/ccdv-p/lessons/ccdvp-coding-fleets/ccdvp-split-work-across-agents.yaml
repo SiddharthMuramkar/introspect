@@ -91,7 +91,7 @@ teaching_beats:
       explain: |
         Many agents can work on one big change at the same time. This is a **parallel fan-out**. First you cut the job into pieces (**task decomposition**).
 
-        A good piece stands alone. One agent can finish and test it, and nobody has to wait. So it has its own files and its own test.
+        A good piece stands alone. One agent can finish and test it without waiting. So it has its own files and its own test.
 
         Before you start ten agents, ask in this order:
 
@@ -99,7 +99,7 @@ teaching_beats:
         2. Is the part that all pieces need already in `main`?
         3. Does one agent need what another one finds out?
 
-        Anthropic once let 16 agents write a compiler. All 16 met the same bug and overwrote each other's repairs. More agents didn't help.
+        Anthropic let 16 agents write a compiler. At one big task, all 16 met the same bug and overwrote each other's repairs. More agents didn't help.
       try_it: "Click the sentence that decides. Then change one fact in each round."
       opener: "Imagine that ten agents start on these screens right now. What does each one find in its branch, and what is missing?"
       starters:
@@ -130,7 +130,7 @@ teaching_beats:
     learner:
       title: "Give each agent its own folder"
       explain: |
-        Two agents in one folder can write over each other's changes. A **git worktree** is an extra folder for the same repository, with its own files and its own branch. One per agent gives you **isolated worktrees**. This command makes one and starts Claude there:
+        Two agents in one folder can overwrite each other's changes. A **git worktree** is an extra folder for the same repository, with its own files and its own branch. One per agent gives you **isolated worktrees**. This command makes one and starts Claude there:
 
         ```bash
         claude --worktree loyalty
@@ -139,7 +139,7 @@ teaching_beats:
         The new folder isn't a copy of yours:
 
         - It holds only files that git tracks. A file that git ignores, such as `.env`, is missing unless `.worktreeinclude` lists it. Packages aren't installed.
-        - It starts from the default branch on the server, usually `main`. With `worktree.baseRef: "head"` in your settings, it starts from your own last commit.
+        - It starts from the default branch on your Git server (the *remote*), usually `main`. With `worktree.baseRef: "head"` in your settings, it starts from your last commit.
 
         At the end, all branches must become one app again.
       try_it: "Pick a guess and click Run. Then change the settings until all four go right."
@@ -173,7 +173,7 @@ teaching_beats:
       explain: |
         When two branches change the same lines, git stops with a **conflict** and asks you what to keep. Your **merge and conflict strategy** says in which order you merge, and how you settle a clash.
 
-        Git compares lines. It doesn't know what a change is for. So bring the new `main` into the branch, and ask what each side was meant to do. Then run the tests again, because the code around the change is new.
+        Git compares lines. It doesn't know what a change is for. So bring the new `main` into the branch, and ask what each side was meant to do. Then test the joined code, because the code around each change is new.
 
         Sometimes git finds no conflict, and the app breaks anyway: one branch renames a method, and another one calls the old name.
 
@@ -181,7 +181,7 @@ teaching_beats:
       try_it: "Read what both agents did and what their tests check. Choose one way, then click Check answer."
       opener: "Think of a customer who gets the discount and pays the tax. What does each option do with this order?"
       starters:
-        - "What do --ours and --theirs do in git?"
+        - "How do I keep two agents out of the same file?"
         - "Can Claude settle a merge conflict for me?"
         - "How can an app break without a conflict?"
 
@@ -244,7 +244,7 @@ checked_facts:
       - beat_2_own_folder
   - id: same_stop_means_shared_gap
     wrong_belief: "When many agents stop, each run needs its own repair, and then all of them can start again at once."
-    fact: "When several parallel agents guess wrong or stop in the same way, the cause is usually one gap in the setup that they share, so fix that gap once and send one agent before you start the rest again."
+    fact: "Anthropic's page on Claude Code projects says that when several threads guess wrong or stop as blocked, the cause is usually one gap in the setup that they share, so fix that gap once and send one thread before the rest."
     sources:
       - "claude-code/claude-projects#threads-guessed-or-stalled-instead-of-asking"
     official_url: "https://code.claude.com/docs/en/claude-projects#threads-guessed-or-stalled-instead-of-asking"

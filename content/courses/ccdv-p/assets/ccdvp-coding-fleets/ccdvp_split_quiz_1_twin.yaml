@@ -16,9 +16,10 @@ source_refs:
     ref_value: "anthropic-articles/building-multi-agent-systems-when-and-how-to-use-them"
     scope_constraint: standard
 tutor_notes: >
-  One fact is different from the first question: this mobile app can read both formats, so old and
-  new code run side by side. Go through the three questions of the Step. Then compare the hours
-  with the deadline.
+  The fact that turns the answer: this mobile app can read both formats, so old and new code run
+  side by side. Other facts are different from the first question too: three controllers use the
+  class already, a controller takes an hour, and the deadline is tomorrow. Go through the three
+  questions of the Step. Then compare the hours with the deadline.
 prompt_markdown: >-
   A harbor's Laravel app has 50 controllers that should check their input with a new base class.
   This class is in `main`, and three other controllers use it without problems. It reports errors

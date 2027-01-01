@@ -16,9 +16,9 @@ source_refs:
     ref_value: "claude-code/best-practices"
     scope_constraint: standard
 tutor_notes: >
-  Two facts are different from the first question: the .env file is missing, and the last commit
-  must stay out. Ask what the setting "head" would bring into each new folder, and who can read a
-  file that is in git.
+  Three facts are different from the first question: the .env file is missing, the last commit must
+  stay out, and the agents install the packages themselves. Ask what the setting "head" would bring
+  into each new folder, and whether .env is part of any commit.
 prompt_markdown: >-
   Four agents build a shop for a brewery. Claude Code makes a new worktree for each one, and each
   agent installs the packages itself. After a minute, all four stop and write: "`APP_KEY` isn't
@@ -27,9 +27,9 @@ prompt_markdown: >-
   worktrees and start again. What do you do first?
 options:
   - option_id: opt_m7d3b6xw
-    label: "Run `git fetch` in your folder before they start"
+    label: "Tell each agent to run `composer install` at the start"
   - option_id: opt_q2k9v4hz
-    label: "Commit the `.env` file and push it to the server"
+    label: "Push your last commit to the server before they start"
   - option_id: opt_s8n5t7cy
     label: "Set `worktree.baseRef` to `\"head\"` in the settings"
   - option_id: opt_x4g6j2rp
@@ -38,8 +38,8 @@ server_only:
   correct_option_ids:
     - opt_x4g6j2rp
   per_option_rationales:
-    opt_m7d3b6xw: "Git ignores `.env`, so the file isn't on the server. Fetching doesn't bring it."
-    opt_q2k9v4hz: "The worktrees would have the file, and so would everybody who can read the repository. A secret key doesn't belong in git."
+    opt_m7d3b6xw: "Each agent installs the packages already. Your secret key isn't in a package."
+    opt_q2k9v4hz: "The worktrees would then start with the half-finished idea. And git ignores `.env`, so the file isn't in the commit."
     opt_s8n5t7cy: "The worktrees would start from your last commit, with the half-finished idea in it. And `.env` isn't part of any commit."
     opt_x4g6j2rp: "Claude Code then copies the `.env` file into each worktree that it makes. The file stays out of git."
   explanation_summary: >-
