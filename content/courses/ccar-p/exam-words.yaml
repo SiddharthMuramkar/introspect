@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -52,23 +52,23 @@ entries: []
   #move-to-a-new-model#   step_number: 1
   #move-to-a-new-model#   doc_url: https://platform.claude.com/docs/en/about-claude/model-deprecations
 
-  #find-the-real-cause# - id: ccarp-word-hallucination
-  #find-the-real-cause#   word: "hallucination"
-  #find-the-real-cause#   plain_sentence: "The answer says something that no source supports."
-  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
-  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
-  #find-the-real-cause#   beat_id: beat_2_first_wrong_step
-  #find-the-real-cause#   step_number: 2
-  #find-the-real-cause#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
+  - id: ccarp-word-hallucination
+    word: "hallucination"
+    plain_sentence: "The answer says something that no source supports."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_2_first_wrong_step
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations
 
-  #find-the-real-cause# - id: ccarp-word-model-mismatch
-  #find-the-real-cause#   word: "model mismatch"
-  #find-the-real-cause#   plain_sentence: "The task is too hard for the model or the effort in use."
-  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
-  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
-  #find-the-real-cause#   beat_id: beat_3_prove_model_mismatch
-  #find-the-real-cause#   step_number: 3
-  #find-the-real-cause#   doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
+  - id: ccarp-word-model-mismatch
+    word: "model mismatch"
+    plain_sentence: "The task is too hard for the model or the effort in use."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_3_prove_model_mismatch
+    step_number: 3
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
   #move-to-a-new-model# - id: ccarp-word-pin
   #move-to-a-new-model#   word: "pin"
@@ -115,23 +115,23 @@ entries: []
   #make-slow-answers-faster#   step_number: 3
   #make-slow-answers-faster#   doc_url: https://www.anthropic.com/research/contextual-retrieval
 
-  #find-the-real-cause# - id: ccarp-word-retrieval-failure
-  #find-the-real-cause#   word: "retrieval failure"
-  #find-the-real-cause#   plain_sentence: "The text with the answer never reached Claude."
-  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
-  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
-  #find-the-real-cause#   beat_id: beat_2_first_wrong_step
-  #find-the-real-cause#   step_number: 2
-  #find-the-real-cause#   doc_url: https://www.anthropic.com/research/contextual-retrieval
+  - id: ccarp-word-retrieval-failure
+    word: "retrieval failure"
+    plain_sentence: "The text with the answer never reached Claude."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_2_first_wrong_step
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/contextual-retrieval
 
-  #find-the-real-cause# - id: ccarp-word-root-cause
-  #find-the-real-cause#   word: "root cause"
-  #find-the-real-cause#   plain_sentence: "The first thing that went wrong, from which the rest follows."
-  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
-  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
-  #find-the-real-cause#   beat_id: beat_1_read_from_the_top
-  #find-the-real-cause#   step_number: 1
-  #find-the-real-cause#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+  - id: ccarp-word-root-cause
+    word: "root cause"
+    plain_sentence: "The first thing that went wrong, from which the rest follows."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_1_read_from_the_top
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
 
   #make-slow-answers-faster# - id: ccarp-word-time-to-first-token
   #make-slow-answers-faster#   word: "time to first token"

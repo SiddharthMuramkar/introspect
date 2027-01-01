@@ -1,0 +1,159 @@
+asset_id: ccarp_cause_s3_mismatch_lab
+lesson_id: ccarp-find-the-real-cause
+widget_kind: what_if_lab
+title: "Three questions about bikes on trains"
+task_statement_ids:
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >
+  Case 1 needs its page and nothing else. Case 2 needs care: high effort on Claude Sonnet 5.6, or
+  Claude Opus 5.6 at any effort. Case 3 needs Claude Opus 5.6. Only the repaired search, low effort
+  and Opus reach the goal: high effort on Opus costs more than the limit. The path of the Step still
+  holds: repair the page, raise the effort, then change the model. After that, test if the stronger
+  model needs the high effort. The costs are examples: 5,000 input tokens for each answer, with 500
+  output tokens at low and 2,500 at high effort, at the prices of January 1, 2027. Real cases decide
+  which model and effort a task needs. Don't name the winning settings before the learner has run the
+  lab.
+lab:
+  form: guess_and_run
+  goal: "All three test cases pass, and 1,000 answers cost no more than $40."
+  controls:
+    - type: options
+      id: page
+      label: "Does the page for case 1 reach Claude?"
+      start: missing
+      options:
+        - { id: missing, label: "No, the search misses it" }
+        - { id: arrives, label: "Yes, the search is repaired" }
+    - type: options
+      id: effort
+      label: "Effort"
+      start: low
+      options:
+        - { id: low, label: "`low`" }
+        - { id: high, label: "`high`" }
+    - type: options
+      id: model
+      label: "Model"
+      start: haiku
+      options:
+        - { id: haiku, label: "Claude Haiku 5.5" }
+        - { id: sonnet, label: "Claude Sonnet 5.6" }
+        - { id: opus, label: "Claude Opus 5.6" }
+  guess:
+    label: "What do you think will happen?"
+    options:
+      - { id: all_pass, label: "All three cases pass" }
+      - { id: some_pass, label: "One or two cases pass" }
+      - { id: none_pass, label: "No case passes" }
+  rows:
+    - id: night_train
+      title: "Example reply 1: Can I take my bike on the night train?"
+      outcomes:
+        - when: { page: missing, model: [haiku, sonnet] }
+          right: false
+          text: "\"No, bikes can't go on the night train.\" This was true last year. Claude never got the new page."
+        - when: { page: missing, model: opus }
+          right: false
+          text: "\"No, and here are three other trains.\" A friendly answer with last year's rule. Claude never got the new page."
+        - when: { page: arrives }
+          right: true
+          text: "\"Yes, in the last car.\" Right. The new page says it in one sentence."
+    - id: three_countries
+      title: "Example reply 2: Which tickets does my bike need for a trip through three countries?"
+      outcomes:
+        - when: { model: haiku, effort: low }
+          right: false
+          text: "\"One ticket.\" Claude looked up the first country and stopped."
+        - when: { model: haiku, effort: high }
+          right: false
+          text: "\"Three tickets.\" Claude looked up all three countries, but it missed that one of them wants two tickets."
+        - when: { model: sonnet, effort: low }
+          right: false
+          text: "\"Two tickets.\" Claude looked up two countries and stopped."
+        - when: { model: sonnet, effort: high }
+          right: true
+          text: "\"Four tickets.\" Right. Claude looked up all three countries and checked its list at the end."
+        - when: { model: opus }
+          right: true
+          text: "\"Four tickets.\" Right. Claude looked up all three countries and saw that one of them wants two."
+    - id: folding_bike
+      title: "Example reply 3: Does my folding bike need a ticket on a fast train?"
+      outcomes:
+        - when: { model: haiku }
+          right: false
+          text: "\"Yes, each bike needs a ticket.\" Claude used the main rule and missed the exception for folding bikes."
+        - when: { model: sonnet }
+          right: false
+          text: "\"No, folding bikes travel free.\" Claude found the exception, but not the special rule for fast trains."
+        - when: { model: opus }
+          right: true
+          text: "\"Only if it isn't in a bag.\" Right. Claude put the rule, the exception and the special rule together."
+    - id: cost
+      title: "Cost of 1,000 answers (example numbers, limit $40)"
+      outcomes:
+        - when: { model: haiku, effort: low }
+          right: true
+          text: "About $1. This is the cheapest model, and it writes and thinks little."
+        - when: { model: haiku, effort: high }
+          right: true
+          text: "About $2. Claude thinks more, but on this model that costs little."
+        - when: { model: sonnet, effort: low }
+          right: true
+          text: "About $15. Each token costs more than on Haiku."
+        - when: { model: sonnet, effort: high }
+          right: true
+          text: "About $35. Claude thinks more, and you pay for these tokens, too."
+        - when: { model: opus, effort: low }
+          right: true
+          text: "About $30. Each token costs twice as much as on Sonnet, but low effort needs few of them."
+        - when: { model: opus, effort: high }
+          right: false
+          text: "About $70, which is over the limit. Each token is expensive, and high effort needs many."
+  results:
+    - when: { page: missing, effort: low, model: haiku }
+      line: "0 of 3 cases pass, for about $1."
+      why: "Case 1 fails because its page never arrived. That says nothing about the model, so repair it before you judge the model."
+    - when: { page: missing, effort: high, model: haiku }
+      line: "0 of 3 cases pass, for about $2."
+      why: "With more effort, Claude thinks longer about the same text. In case 1, the new page isn't in that text."
+    - when: { page: missing, effort: low, model: sonnet }
+      line: "0 of 3 cases pass, for about $15."
+      why: "You pay for a stronger model, and no case passes. In case 1, it has the same old page as the cheapest model."
+    - when: { page: missing, effort: high, model: sonnet }
+      line: "1 of 3 cases passes, for about $35."
+      why: "On this model, case 2 needs high effort. Case 1 is different: no effort brings back a page that never arrived."
+    - when: { page: missing, effort: low, model: opus }
+      line: "2 of 3 cases pass, for about $30."
+      why: "Two cases pass, so a stronger model looks like the cure for everything. But case 1 fails on every model while its page is missing."
+    - when: { page: missing, effort: high, model: opus }
+      line: "2 of 3 cases pass, for about $70."
+      why: "This is the strongest setting here, and case 1 fails all the same. You pay the most and hide the cause behind two good answers."
+    - when: { page: arrives, effort: low, model: haiku }
+      line: "1 of 3 cases passes, for about $1."
+      why: "Case 1 only needed its page, so the cheapest model gets it right. The input is clean. Now cases 2 and 3 can tell you something about effort and model."
+    - when: { page: arrives, effort: high, model: haiku }
+      line: "1 of 3 cases passes, for about $2."
+      why: "High effort helps in case 2, but not enough, and case 3 stays wrong. This test costs little, and it gives you a good reason to try the next stronger model."
+    - when: { page: arrives, effort: low, model: sonnet }
+      line: "1 of 3 cases passes, for about $15."
+      why: "In case 2, Claude stops too early. That can be the effort and not the model, so test more effort before you pay for a stronger model."
+    - when: { page: arrives, effort: high, model: sonnet }
+      line: "2 of 3 cases pass, for about $35."
+      why: "Case 2 needed effort. Case 3 fails with clean input and high effort, so it looks like a model mismatch. Only a run on the next stronger model can prove it."
+    - when: { page: arrives, effort: high, model: opus }
+      line: "3 of 3 cases pass, but for about $70."
+      why: "Case 3 passes only on this model, so it was a model mismatch. But you pay for a strong model and for high effort. Do you need both?"
+    - when: { page: arrives, effort: low, model: opus }
+      line: "3 of 3 cases pass, for about $30."
+      why: "Each case got what it needed: case 1 its page, and case 3 a stronger model. This model gets case 2 right without high effort."
+      note: "A strong model at low effort can cost about as much as a smaller one at high effort. So test both on your own cases."

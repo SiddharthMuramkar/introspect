@@ -1,0 +1,52 @@
+asset_id: ccarp_cause_quiz_3_twin
+lesson_id: ccarp-find-the-real-cause
+widget_kind: concept_check
+title: "Twin 3: Knitting Patterns in Other Sizes"
+check_id: chk_ccarp_cause_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_prove_model_mismatch
+twin_of_asset_id: ccarp_cause_quiz_3
+task_statement_ids:
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/effort"
+    scope_constraint: standard
+tutor_notes: >
+  Twin of quiz 3 with the other answer. The input is clean again, but this time all runs used `low`
+  effort. So test more effort on the same model first. A stronger model comes after that, if the cases
+  still fail.
+prompt_markdown: >-
+  A wool shop's app changes knitting patterns to other sizes with Claude Haiku 5.5. In 9 of 20 test
+  cases, the number of stitches is wrong. You read the traces: the prompt is clear, and the whole
+  pattern reached Claude each time. All runs so far used `low` effort. What do you do next?
+options:
+  - option_id: opt_f2k8c4zh
+    label: "Run the same cases on Claude Sonnet 5.6 with the same prompt"
+  - option_id: opt_v6y3p9dm
+    label: "Run the same cases on the same model with more effort"
+  - option_id: opt_j1s7t5wb
+    label: "Run the same cases on Claude Sonnet 5.6 with a new prompt"
+  - option_id: opt_n9x4q6ga
+    label: "Run the same cases with a new prompt"
+server_only:
+  correct_option_ids:
+    - opt_v6y3p9dm
+  per_option_rationales:
+    opt_f2k8c4zh: "This may help, but each token costs more there. You don't know yet if more effort on Claude Haiku 5.5 is enough, so test that first."
+    opt_v6y3p9dm: "Only the lowest level was tested. At `low`, Claude thinks and checks less. Often, more effort works better than a change of model."
+    opt_j1s7t5wb: "If more cases pass, you don't know if the model or the new prompt helped. Change one thing at a time."
+    opt_n9x4q6ga: "You read the traces, and the prompt is clear. A new text for the same rules doesn't touch the cause."
+  explanation_summary: >
+    The input is clean, but all runs used the lowest effort. So first run the same cases at a higher
+    level, and change nothing else. If they still fail, go on to the next stronger model.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard

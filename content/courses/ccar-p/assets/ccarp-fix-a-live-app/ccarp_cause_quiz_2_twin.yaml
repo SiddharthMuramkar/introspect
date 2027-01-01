@@ -1,0 +1,54 @@
+asset_id: ccarp_cause_quiz_2_twin
+lesson_id: ccarp-find-the-real-cause
+widget_kind: concept_check
+title: "Twin 2: A New Zipper at the Tailor's"
+check_id: chk_ccarp_cause_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_first_wrong_step
+twin_of_asset_id: ccarp_cause_quiz_2
+task_statement_ids:
+  - ccarp-root-cause-isolation-from-logs-and-traces
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+tutor_notes: >
+  Twin of quiz 2 with the other answer. This time, the right page reached Claude, and no text in the
+  request says "tomorrow". So it is a hallucination. Exact words first make it rarer, but they can't
+  rule it out.
+prompt_markdown: >-
+  A tailor's chat tells a customer a date that is too early. This is the trace. The request holds no
+  other text about waiting times. What do you change?
+code_language: text
+code_snippet: |
+  System prompt  "Answer from the pages that the search finds."
+  Customer       "How long does a new zipper take?"
+  In the folder  last year's page: "New zipper: 2 days"
+                 this year's page: "New zipper: 5 days"
+  Search result  "New zipper: 5 days"
+  Claude         "Your new zipper is ready tomorrow."
+options:
+  - option_id: opt_u4c8x2md
+    label: "Say in the prompt that customers need the times of this year"
+  - option_id: opt_h9t5b1kw
+    label: "Make Claude copy the time word for word from its page first"
+  - option_id: opt_q2j7s6vn
+    label: "Repair the search until it returns the right page"
+  - option_id: opt_m6g3z9pr
+    label: "Let the search return more pages about each kind of repair"
+server_only:
+  correct_option_ids:
+    - opt_h9t5b1kw
+  per_option_rationales:
+    opt_u4c8x2md: "Claude already had the page of this year, and only this one. The rule wouldn't change what Claude has in front of it."
+    opt_h9t5b1kw: "The right page was there, but no text says \"tomorrow\". When Claude copies \"5 days\" first, its answer has a source that it can follow."
+    opt_q2j7s6vn: "The search did its job: this year's page reached Claude. A repair here changes nothing."
+    opt_m6g3z9pr: "Claude had the one sentence that it needed. More pages give it more to read and more times to mix up."
+  explanation_summary: >
+    Claude had "5 days" in front of it and wrote "tomorrow", which no text supports. This is a
+    hallucination. Let Claude copy the exact words first, and allow it to say "I don't know". Both make
+    invented answers rarer, but they can't rule them out. So still check answers that matter.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/reduce-hallucinations"
+      scope_constraint: standard

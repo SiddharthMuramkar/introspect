@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -40,20 +40,20 @@ differences: []
   #make-slow-answers-faster#   doc_slug: platform/choosing-a-model
   #make-slow-answers-faster#   checked_date: "2027-01-01"
 
-  #find-the-real-cause# - id: ccarp-diff-trace-content
-  #find-the-real-cause#   domain_id: ccarp-d4
-  #find-the-real-cause#   exam_objective: ccarp-root-cause-isolation-from-logs-and-traces
-  #find-the-real-cause#   situation: "Reading an exported trace"
-  #find-the-real-cause#   exam_guide_says: "Logs or traces show the root cause."
-  #find-the-real-cause#   today_says: "Exported traces leave out prompts and answers until you turn on full content."
-  #find-the-real-cause#   lesson_id: ccarp-find-the-real-cause
-  #find-the-real-cause#   lesson_title: "Find the step that went wrong first"
-  #find-the-real-cause#   beat_id: beat_1_read_from_the_top
-  #find-the-real-cause#   step_number: 1
-  #find-the-real-cause#   doc_title: "OpenTelemetry tracing for the Claude API"
-  #find-the-real-cause#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
-  #find-the-real-cause#   doc_slug: platform/opentelemetry
-  #find-the-real-cause#   checked_date: "2027-01-01"
+  - id: ccarp-diff-trace-content
+    domain_id: ccarp-d4
+    exam_objective: ccarp-root-cause-isolation-from-logs-and-traces
+    situation: "Reading an exported trace"
+    exam_guide_says: "Logs or traces show the root cause."
+    today_says: "Exported traces leave out prompts and answers until you turn on full content."
+    lesson_id: ccarp-find-the-real-cause
+    lesson_title: "Find the step that went wrong first"
+    beat_id: beat_1_read_from_the_top
+    step_number: 1
+    doc_title: "OpenTelemetry tracing for the Claude API"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+    doc_slug: platform/opentelemetry
+    checked_date: "2027-01-01"
 
   #move-to-a-new-model# - id: ccarp-diff-model-id-pinned
   #move-to-a-new-model#   domain_id: ccarp-d4
