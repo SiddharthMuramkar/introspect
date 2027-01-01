@@ -1,0 +1,53 @@
+asset_id: ccarp_record_quiz_3_twin
+lesson_id: ccarp-write-a-decision-record
+widget_kind: concept_check
+title: "Twin 3: Two boats at most"
+check_id: chk_ccarp_record_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_3_how_sure_you_are
+twin_of_asset_id: ccarp_record_quiz_3
+task_statement_ids:
+  - ccarp-architecture-decision-records
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: section_key
+    ref_value: "claude-code/best-practices#enforce-the-rules-that-cant-have-exceptions"
+    scope_constraint: standard
+tutor_notes: >
+  One fact is different from the cinema: the booking function counts the boats and refuses the third
+  one. So here the word "can't" is right, and the rate only tells how often Claude asked.
+prompt_markdown: >-
+  A rowing club's assistant books boats. Its system prompt says: "Book two boats at most for one
+  member." The booking function in the app also counts the boats and refuses a third one. In 500 test
+  chats, Claude asked for a third boat 4 times, and the function refused each time. Which sentence
+  belongs in the decision record?
+options:
+  - option_id: opt_h6k3z8t2
+    label: "In 4 of 500 test chats, a member got a third boat in spite of the rule."
+  - option_id: opt_c9f5w2m7
+    label: "No member can book a third boat, because the booking function refuses it."
+  - option_id: opt_p4v8j6x3
+    label: "Claude knows the rule from its system prompt, so it won't ask for a third boat."
+  - option_id: opt_y7d2r5b9
+    label: "A third boat is unlikely, because Claude keeps to the rule in most chats."
+server_only:
+  correct_option_ids:
+    - opt_c9f5w2m7
+  per_option_rationales:
+    opt_h6k3z8t2: >
+      Claude asked 4 times, but no member got a third boat: the function refused each time.
+    opt_c9f5w2m7: >
+      Here the limit is in code. The function counts, whatever Claude asks for. So "can't" is the
+      right word.
+    opt_p4v8j6x3: >
+      It did ask, 4 times in the test. A rule in the system prompt doesn't force Claude.
+    opt_y7d2r5b9: >
+      Too weak for this design. What Claude does is only likely, but the function stops each third
+      boat.
+  explanation_summary: >
+    Being careful doesn't mean that each sentence has to sound unsure. Where code sets the limit, say
+    it firmly and name the code. Keep the numbers for the parts where Claude decides.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/best-practices#enforce-the-rules-that-cant-have-exceptions"
+      scope_constraint: standard

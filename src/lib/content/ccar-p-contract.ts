@@ -694,6 +694,7 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         docSlug: 'anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents',
         taskStatements: [
           'ccarp-unsupportable-commitments-in-requirements-and-slas',
+          'ccarp-architecture-decision-records',
           'ccarp-operational-handoff-completeness',
         ],
         page: {
@@ -722,6 +723,27 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
           sourcePortal: 'anthropic_research',
           productArea: 'claude-code',
           kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/thinking-configuration',
+        taskStatements: [
+          'ccarp-unsupportable-commitments-in-requirements-and-slas',
+          'ccarp-architecture-decision-records',
+        ],
+      },
+      {
+        docSlug: 'platform/claude-in-amazon-bedrock',
+        taskStatements: ['ccarp-architecture-decision-records'],
+        page: {
+          docTitle: 'Claude API — Claude in Amazon Bedrock',
+          sourceUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock.md',
+          canonicalUrl:
+            'https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock',
+          sourcePortal: 'platform_docs',
+          productArea: 'cloud-platforms',
+          kind: 'markdown',
         },
       },
       {
@@ -916,6 +938,27 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         expectedDocSlugs: ['anthropic-research/claude-code-auto-mode'],
         expectedSectionKeys: ['anthropic-research/claude-code-auto-mode#results'],
         expectedTerm: 'false-negative rate',
+        taskStatements: ['ccarp-architecture-decision-records'],
+      },
+      {
+        id: 'ccarp_q11_sampling_values_by_model',
+        query: 'Which temperature values do Claude 4.7 and later models accept?',
+        category: 'ccarp_explain_and_hand_over',
+        expectedDocSlugs: ['platform/thinking-configuration'],
+        expectedSectionKeys: ['platform/thinking-configuration#sampling-parameters'],
+        expectedTerm: 'temperature',
+        taskStatements: [
+          'ccarp-unsupportable-commitments-in-requirements-and-slas',
+          'ccarp-architecture-decision-records',
+        ],
+      },
+      {
+        id: 'ccarp_q11_bedrock_regional_endpoint',
+        query: 'Which Amazon Bedrock endpoint type is meant for data residency, and what does it cost more?',
+        category: 'ccarp_explain_and_hand_over',
+        expectedDocSlugs: ['platform/claude-in-amazon-bedrock'],
+        expectedSectionKeys: ['platform/claude-in-amazon-bedrock#regions'],
+        expectedTerm: 'data-residency',
         taskStatements: ['ccarp-architecture-decision-records'],
       },
       {

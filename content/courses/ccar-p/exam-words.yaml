@@ -34,14 +34,14 @@ entries:
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)
-  #write-a-decision-record# - id: ccarp-word-architecture-decision-record
-  #write-a-decision-record#   word: "architecture decision record"
-  #write-a-decision-record#   plain_sentence: "A concise record of one design decision, its constraints, rejected options, and consequences."
-  #write-a-decision-record#   lesson_id: ccarp-write-a-decision-record
-  #write-a-decision-record#   lesson_title: "Write down why you chose a design"
-  #write-a-decision-record#   beat_id: beat_1_missing_constraint
-  #write-a-decision-record#   step_number: 1
-  #write-a-decision-record#   doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
+  - id: ccarp-word-architecture-decision-record
+    word: "architecture decision record"
+    plain_sentence: "A concise record of one design decision, its constraints, rejected options, and consequences."
+    lesson_id: ccarp-write-a-decision-record
+    lesson_title: "Write down why you chose a design"
+    beat_id: beat_1_missing_constraint
+    step_number: 1
+    doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
 
   - id: ccarp-word-availability
     word: "availability"
@@ -88,14 +88,14 @@ entries:
     step_number: 4
     doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
 
-  #write-a-decision-record# - id: ccarp-word-residual-risk
-  #write-a-decision-record#   word: "residual risk"
-  #write-a-decision-record#   plain_sentence: "What can still go wrong after all controls, paired with an owner and review trigger."
-  #write-a-decision-record#   lesson_id: ccarp-write-a-decision-record
-  #write-a-decision-record#   lesson_title: "Write down why you chose a design"
-  #write-a-decision-record#   beat_id: beat_2_four_sign_offs
-  #write-a-decision-record#   step_number: 2
-  #write-a-decision-record#   doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf#page=13
+  - id: ccarp-word-residual-risk
+    word: "residual risk"
+    plain_sentence: "What can still go wrong after all controls, paired with an owner and review trigger."
+    lesson_id: ccarp-write-a-decision-record
+    lesson_title: "Write down why you chose a design"
+    beat_id: beat_2_four_sign_offs
+    step_number: 2
+    doc_url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf#page=13
 
   #hand-over-a-live-app# - id: ccarp-word-runbook
   #hand-over-a-live-app#   word: "runbook"
@@ -115,12 +115,12 @@ entries:
     step_number: 2
     doc_url: https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1798161304/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf#page=9
 
-  #write-a-decision-record# - id: ccarp-word-stakeholder
-  #write-a-decision-record#   word: "stakeholder"
-  #write-a-decision-record#   plain_sentence: "A person or group who can block a design or must live with its trade-offs."
-  #write-a-decision-record#   lesson_id: ccarp-write-a-decision-record
-  #write-a-decision-record#   lesson_title: "Write down why you chose a design"
-  #write-a-decision-record#   beat_id: beat_1_missing_constraint
-  #write-a-decision-record#   step_number: 1
-  #write-a-decision-record#   doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-4-go-live
+  - id: ccarp-word-stakeholder
+    word: "stakeholder"
+    plain_sentence: "A person or group who can block a design or must live with its trade-offs."
+    lesson_id: ccarp-write-a-decision-record
+    lesson_title: "Write down why you chose a design"
+    beat_id: beat_1_missing_constraint
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents#phase-4-go-live
   # END Topic 11: ccarp-explain-and-hand-over

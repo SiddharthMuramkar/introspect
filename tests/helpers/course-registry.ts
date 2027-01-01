@@ -179,7 +179,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 1
   'ccarp-promise-what-holds',
   // Position 2
-  //#write-a-decision-record# 'ccarp-write-a-decision-record',
+  'ccarp-write-a-decision-record',
   // Position 3
   //#hand-over-a-live-app# 'ccarp-hand-over-a-live-app',
   // END Topic 11: ccarp-explain-and-hand-over

@@ -1,0 +1,58 @@
+asset_id: ccarp_record_quiz_2_twin
+lesson_id: ccarp-write-a-decision-record
+widget_kind: concept_check
+title: "Twin 2: Nine wrong fees"
+check_id: chk_ccarp_record_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_four_sign_offs
+twin_of_asset_id: ccarp_record_quiz_2
+task_statement_ids:
+  - ccarp-architecture-decision-records
+  - ccarp-unsupportable-commitments-in-requirements-and-slas
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    scope_constraint: standard
+  - ref_type: section_key
+    ref_value: "anthropic-research/claude-code-auto-mode#results"
+    scope_constraint: standard
+tutor_notes: >
+  The numbers are the same as in the moving company's test, but here the owner says no to the risk.
+  A record can't say that somebody accepts a risk when that person has refused it.
+prompt_markdown: >-
+  A ski rental lets Claude read photos of returned skis and propose a fee for damage. In a test with
+  300 photos, 9 fees were too high. Nobody has time to check the fees. The owner says: "Nine is too
+  many. I don't accept that." The team will try a stronger model in June, and the app stays off until
+  then. Which lines belong in the decision record?
+options:
+  - option_id: opt_r7h2k9v3
+    label: "Risk: 9 of 300 fees were too high. The owner accepts this until the new test in June."
+  - option_id: opt_d5m8t4w6
+    label: "Risk: AI can propose a wrong fee, so customers should check the bill before they pay."
+  - option_id: opt_s9b3x6n2
+    label: "Risk: 9 of 300 fees were too high. The app stays off, and we test a stronger model in June."
+  - option_id: opt_j4c7q2f8
+    label: "Risk: small. Only 3% of the fees were too high, so the app is good enough for a careful start in June."
+server_only:
+  correct_option_ids:
+    - opt_s9b3x6n2
+  per_option_rationales:
+    opt_r7h2k9v3: >
+      The owner has said the opposite. With this line, the record names somebody who never agreed.
+    opt_d5m8t4w6: >
+      It gives no number, and it moves the work to the customers. The owner's no isn't in it, either.
+    opt_s9b3x6n2: >
+      Nobody accepts this risk, so the app can't start. The record says that, and what happens next.
+    opt_j4c7q2f8: >
+      These are the same 9 wrong fees in nicer words. And "good enough" is the team's opinion. The
+      owner decides, and the owner said no.
+  explanation_summary: >
+    A remaining risk needs a person who accepts it. If this person says no, the risk can't just stay
+    in the record: the design has to change, or the app has to wait.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/claude-code-auto-mode#results"
+      scope_constraint: standard

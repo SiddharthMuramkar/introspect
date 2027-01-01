@@ -1,0 +1,62 @@
+asset_id: ccarp_record_quiz_1_twin
+lesson_id: ccarp-write-a-decision-record
+widget_kind: concept_check
+title: "Twin 1: The botanical garden's draft"
+check_id: chk_ccarp_record_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_missing_constraint
+twin_of_asset_id: ccarp_record_quiz_1
+task_statement_ids:
+  - ccarp-architecture-decision-records
+source_refs:
+  - ref_type: section_key
+    ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts are different from the theater: the refund now has its control, and the style of the
+  answers stands in a contract. So the wish of the theater question is a hard limit here.
+prompt_markdown: >-
+  A botanical garden wants Claude to answer visitors' emails. Three people have said what they need.
+  Read their sentences and the draft record. Which missing line could make
+  somebody stop this design?
+code_language: text
+code_snippet: |
+  Ticket desk:  No refund is promised until one of us has said yes.
+  Marketing:    Our sponsor's contract says: each text in our house style,
+                or the money stops.
+  Head of IT:   For one year, we must be able to look up each answer.
+
+  Decision:     One call to Claude writes each answer.
+  Turned down:  An agent, because the steps are always the same.
+  Controls:     The ticket desk approves each answer before it's sent.
+                Each answer stays in our database for a year.
+options:
+  - option_id: opt_w6j2s8f4
+    label: "How the app makes sure that a person agrees before a refund is promised"
+  - option_id: opt_h3y9k5c7
+    label: "How the team checks that all answers keep to the garden's house style"
+  - option_id: opt_t8q4v7b2
+    label: "How many months the database keeps an answer for IT"
+  - option_id: opt_p5n7d3x9
+    label: "Why the team decided against an agent, which could do more than one step"
+server_only:
+  correct_option_ids:
+    - opt_h3y9k5c7
+  per_option_rationales:
+    opt_w6j2s8f4: >
+      This line isn't missing: the ticket desk approves each answer before it's sent, with or without
+      a refund in it.
+    opt_h3y9k5c7: >
+      The style sounds like a question of taste. But here it stands in a contract, and the sponsor can
+      stop the money. That makes it a hard limit, and the draft says nothing about it.
+    opt_t8q4v7b2: >
+      This line isn't missing: each answer stays in the database for a year.
+    opt_p5n7d3x9: >
+      This line isn't missing: the steps are always the same.
+  explanation_summary: >
+    The topic of a sentence doesn't tell you if it's a wish. Ask what happens when you say no. If
+    somebody can then stop the design, it's a hard limit, and the record needs an answer.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "exam-guide/ccar-p-v1.1#page-9-architecture-decision-records"
+      scope_constraint: standard
