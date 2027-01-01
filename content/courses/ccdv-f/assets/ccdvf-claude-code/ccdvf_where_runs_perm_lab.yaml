@@ -174,4 +174,4 @@ lab:
       why: "The deny rule holds here too. But this mode also writes to protected files, so keep it for a container or virtual machine."
     - when: { mode: bypass, deny_force: false }
       line: "2 of 4 go right."
-      why: "The job is done, and so are the two things that must not happen. Only a deny rule could stop them here."
+      why: "The job is done, and so are the two things that must not happen. Deny rules would stop them, even in this mode."

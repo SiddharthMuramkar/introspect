@@ -102,7 +102,7 @@ shared_lessons:
         home_says: "**Other non-zero (`1`)**: non-blocking error; normal checks continue."
         this_exam_says: "**Other non-zero (`1`)**: by default a non-blocking error; normal checks continue."
       - fact: failed_hook_lets_the_call_go_on
-        this_exam_says: "By default, a PreToolUse hook that exits with code 1 or omits hookEventName in JSON fails non-blockingly and lets the call go on, while exit code 2 or JSON with hookEventName blocks it."
+        this_exam_says: "By default, a PreToolUse hook that exits with code 1 or omits hookEventName in JSON fails non-blockingly and lets the call go on, while exit code 2, or JSON with hookEventName and permissionDecision set to deny, blocks it."
   - lesson_id: topic-3-2-lesson-1
     topic_id: ccdvf-claude-code
     display_order: 5
