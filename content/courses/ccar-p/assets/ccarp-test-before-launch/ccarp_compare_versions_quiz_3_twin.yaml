@@ -1,0 +1,68 @@
+asset_id: ccarp_compare_versions_quiz_3_twin
+lesson_id: ccarp-compare-two-versions
+widget_kind: concept_check
+title: "Twin 3: The Ferry Company"
+check_id: chk_ccarp_compare_versions_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_say_what_it_shows
+twin_of_asset_id: ccarp_compare_versions_quiz_3
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+  - ccarp-model-tier-selection
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/choosing-a-model"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: on the 40 hardest questions, A gets 71% and B gets 92%, and the limit of 85%
+  counts for this group too.
+prompt_markdown: >-
+  A ferry company's app answers its passengers. At least 85% must be right, in total and for the 40
+  hardest questions. Version A is live. Version B has a bigger model and costs four times as much.
+  Both answered the same 300 questions three times: A got 93%, 94% and 92%, B 94%, 95% and 93%. On
+  the hardest questions, A got 71%, B 92%. With scores this high, the test can show a 3-point
+  lead. What should the company do?
+options:
+  - option_id: opt_f3x4w2rf
+    label: "Keep A, because it costs less and B has no clear lead"
+  - option_id: opt_t5x4j4dw
+    label: "Keep A, because its average of 93% is above the limit of 85%"
+  - option_id: opt_s9r7f6dz
+    label: "Move to B, because its average is 1 point higher than that of A"
+  - option_id: opt_v5v6c6pz
+    label: "Move to B, because A is too weak for the hardest questions"
+server_only:
+  correct_option_ids:
+    - opt_v5v6c6pz
+  per_option_rationales:
+    opt_f3x4w2rf: >-
+      B has no clear lead in total, but the limit counts for the hardest questions too. There, A gets
+      only 71% right, and the company wants 85%. A low price doesn't repair that.
+    opt_t5x4j4dw: >-
+      The average hides the hardest questions. There, A gets 71%, far below the limit.
+    opt_s9r7f6dz: >-
+      A moves by 2 points alone, so 1 point can be luck. That's no reason to pay four times as much.
+      The reason to move is in the numbers for the hardest questions.
+    opt_v5v6c6pz: >-
+      Only B reaches both limits. For the hardest questions, it leads by 21 points. That's about 8 of
+      the 40 questions, so it's hardly luck. Here the higher price buys something that the company
+      needs.
+  explanation_summary: >-
+    Look at the important groups, not only at the total. A more expensive version is worth its price
+    when the cheaper one misses a limit.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/statistical-approach-to-model-evals"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/choosing-a-model"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/optimizing-for-cost-and-intelligence"
+      scope_constraint: standard

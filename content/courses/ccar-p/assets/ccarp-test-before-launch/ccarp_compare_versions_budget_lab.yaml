@@ -1,0 +1,233 @@
+asset_id: ccarp_compare_versions_budget_lab
+lesson_id: ccarp-compare-two-versions
+widget_kind: what_if_lab
+title: "A test for 1,200 replies"
+task_statement_ids:
+  - ccarp-experimental-design-for-configuration-comparison
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/statistical-approach-to-model-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/batch-processing"
+    scope_constraint: standard
+tutor_notes: >
+  The smallest leads are worked-out example numbers for this company, not numbers from a page. They
+  assume that each version gets about 80% of the tickets right, and that a real lead of this size
+  shows up in about 8 of 10 tests. Only 200 tickets, 3 trials and the same tickets for both versions
+  keep all three rows right. Before the Learner finds it, don't name it. Ask which setting made the
+  smallest lead drop most, and what it cost. Three plans cost exactly 1,200 replies with the same
+  tickets: 50 x 12 shows 9 points, 100 x 6 shows 7 and 200 x 3 shows 6. The smallest lead is about a
+  real difference: if B is better by less, the test can easily miss it. If asked how many trials are
+  normal: no page gives one number for each test. Plugin evals and /eval-builder run each case three
+  times by default.
+lab:
+  form: guess_and_run
+  goal: "Find a test that the company can pay for and that can show a lead of 6 points. (All numbers are examples.)"
+  controls:
+    - type: options
+      id: tickets
+      label: "Tickets for each version"
+      one_row: true
+      start: t50
+      options:
+        - { id: t50, label: "50" }
+        - { id: t100, label: "100" }
+        - { id: t200, label: "200" }
+    - type: options
+      id: trials
+      label: "Trials for each ticket"
+      one_row: true
+      start: k1
+      options:
+        - { id: k1, label: "1" }
+        - { id: k3, label: "3" }
+        - { id: k6, label: "6" }
+        - { id: k12, label: "12" }
+    - type: options
+      id: pairing
+      label: "Which tickets?"
+      start: different
+      options:
+        - { id: different, label: "Different tickets for A and B" }
+        - { id: same, label: "The same tickets for A and B" }
+  guess:
+    label: "If B is really 6 points better, will this test show it?"
+    options:
+      - { id: can_miss_it, label: "No, it can easily miss it" }
+      - { id: will_show_it, label: "Yes, most likely" }
+      - { id: too_expensive, label: "It doesn't matter, the test costs too much" }
+  rows:
+    - id: price
+      title: "Price (at most 1,200 replies)"
+      outcomes:
+        - when: { tickets: t50, trials: k1 }
+          right: true
+          text: "100 replies: 50 tickets × 1 trial × 2 versions."
+        - when: { tickets: t50, trials: k3 }
+          right: true
+          text: "300 replies: 50 tickets × 3 trials × 2 versions."
+        - when: { tickets: t50, trials: k6 }
+          right: true
+          text: "600 replies: 50 tickets × 6 trials × 2 versions."
+        - when: { tickets: t50, trials: k12 }
+          right: true
+          text: "1,200 replies: 50 tickets × 12 trials × 2 versions."
+        - when: { tickets: t100, trials: k1 }
+          right: true
+          text: "200 replies: 100 tickets × 1 trial × 2 versions."
+        - when: { tickets: t100, trials: k3 }
+          right: true
+          text: "600 replies: 100 tickets × 3 trials × 2 versions."
+        - when: { tickets: t100, trials: k6 }
+          right: true
+          text: "1,200 replies: 100 tickets × 6 trials × 2 versions."
+        - when: { tickets: t100, trials: k12 }
+          right: false
+          text: "2,400 replies: 100 tickets × 12 trials × 2 versions."
+        - when: { tickets: t200, trials: k1 }
+          right: true
+          text: "400 replies: 200 tickets × 1 trial × 2 versions."
+        - when: { tickets: t200, trials: k3 }
+          right: true
+          text: "1,200 replies: 200 tickets × 3 trials × 2 versions."
+        - when: { tickets: t200, trials: k6 }
+          right: false
+          text: "2,400 replies: 200 tickets × 6 trials × 2 versions."
+        - when: { tickets: t200, trials: k12 }
+          right: false
+          text: "4,800 replies: 200 tickets × 12 trials × 2 versions."
+    - id: smallest_lead
+      title: "Smallest lead that the test can show (at most 6 points)"
+      outcomes:
+        - when: { pairing: different, tickets: t50, trials: k1 }
+          right: false
+          text: "About 22 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t50, trials: k3 }
+          right: false
+          text: "About 19 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t50, trials: k6 }
+          right: false
+          text: "About 18 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t50, trials: k12 }
+          right: false
+          text: "About 17 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t100, trials: k1 }
+          right: false
+          text: "About 16 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t100, trials: k3 }
+          right: false
+          text: "About 13 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t100, trials: k6 }
+          right: false
+          text: "About 13 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t100, trials: k12 }
+          right: false
+          text: "About 12 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t200, trials: k1 }
+          right: false
+          text: "About 11 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t200, trials: k3 }
+          right: false
+          text: "About 9 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t200, trials: k6 }
+          right: false
+          text: "About 9 points. A lead of 6 is too small to see."
+        - when: { pairing: different, tickets: t200, trials: k12 }
+          right: false
+          text: "About 9 points. A lead of 6 is too small to see."
+        - when: { pairing: same, tickets: t50, trials: k1 }
+          right: false
+          text: "About 17 points. A lead of 6 is too small to see."
+        - when: { pairing: same, tickets: t50, trials: k3 }
+          right: false
+          text: "About 11 points. A lead of 6 is too small to see."
+        - when: { pairing: same, tickets: t50, trials: k6 }
+          right: false
+          text: "About 10 points. A lead of 6 is too small to see."
+        - when: { pairing: same, tickets: t50, trials: k12 }
+          right: false
+          text: "About 9 points. A lead of 6 is too small to see."
+        - when: { pairing: same, tickets: t100, trials: k1 }
+          right: false
+          text: "About 12 points. A lead of 6 is too small to see."
+        - when: { pairing: same, tickets: t100, trials: k3 }
+          right: false
+          text: "About 8 points. A lead of 6 is too small to see."
+        - when: { pairing: same, tickets: t100, trials: k6 }
+          right: false
+          text: "About 7 points. A lead of 6 is too small to see."
+        - when: { pairing: same, tickets: t100, trials: k12 }
+          right: true
+          text: "About 6 points. A lead of 6 is big enough to see."
+        - when: { pairing: same, tickets: t200, trials: k1 }
+          right: false
+          text: "About 8 points. A lead of 6 is too small to see."
+        - when: { pairing: same, tickets: t200, trials: k3 }
+          right: true
+          text: "About 6 points. A lead of 6 is big enough to see."
+        - when: { pairing: same, tickets: t200, trials: k6 }
+          right: true
+          text: "About 5 points. A lead of 6 is big enough to see."
+        - when: { pairing: same, tickets: t200, trials: k12 }
+          right: true
+          text: "About 4 points. A lead of 6 is big enough to see."
+    - id: verdict
+      title: "If B is really 6 points better, what does the company learn?"
+      outcomes:
+        - when:
+            - { tickets: t100, trials: k12 }
+            - { tickets: t200, trials: [k6, k12] }
+          right: false
+          text: "Nothing. It can't pay for this test."
+        - when:
+            - { pairing: different, tickets: t50 }
+            - { pairing: different, tickets: t100, trials: [k1, k3, k6] }
+            - { pairing: different, tickets: t200, trials: [k1, k3] }
+          right: false
+          text: "Not enough. A can get the easier tickets, and that hides the lead."
+        - when: { pairing: same, trials: k1 }
+          right: false
+          text: "Not enough. Each ticket runs only once, so luck can hide the lead."
+        - when: { pairing: same, tickets: t50, trials: [k3, k6, k12] }
+          right: false
+          text: "Not enough. 50 tickets say too little about all the others."
+        - when: { pairing: same, tickets: t100, trials: [k3, k6] }
+          right: false
+          text: "Not enough. It's close, but the test can miss the lead."
+        - when: { pairing: same, tickets: t200, trials: k3 }
+          right: true
+          text: "Most likely, it sees the lead. And then it's hardly luck."
+  results:
+    - when:
+        - { pairing: different, tickets: t100, trials: k12 }
+        - { pairing: different, tickets: t200, trials: [k6, k12] }
+      line: "This test is too expensive and too weak."
+      why: "Each version answers its own tickets, and some tickets are easier than others. Even with this many replies, a lead of 6 points can come from easier tickets."
+    - when:
+        - { pairing: same, tickets: t100, trials: k12 }
+        - { pairing: same, tickets: t200, trials: [k6, k12] }
+      line: "This test is strong enough, but too expensive."
+      why: "From 6 to 12 trials, the price doubles, and the smallest lead drops by only 1 point. So look for replies that you don't need."
+    - when:
+        - { pairing: different, tickets: t50 }
+        - { pairing: different, tickets: t100, trials: [k1, k3, k6] }
+        - { pairing: different, tickets: t200, trials: [k1, k3] }
+      line: "This test can't show a lead of 6 points."
+      why: "Each version answers its own tickets, and some tickets are easier than others. So B can lead without a better prompt. More trials hardly help against that."
+    - when: { pairing: same, trials: k1 }
+      line: "This test can't show a lead of 6 points."
+      why: "Each ticket has only one trial. A version can be right once by luck and wrong the next time, and this test would never notice."
+    - when: { pairing: same, tickets: t50, trials: [k3, k6, k12] }
+      line: "This test can't show a lead of 6 points."
+      why: "There are only 50 different tickets. From 3 to 12 trials, the price is four times as high, but the smallest lead only drops from 11 to 9 points. Each extra trial asks the same tickets again."
+    - when: { pairing: same, tickets: t100, trials: [k3, k6] }
+      line: "This test can't show a lead of 6 points, but it's close."
+      why: "With 100 tickets, the company can pay for 6 trials at most, and then the smallest lead is 7 points. Could the same 1,200 replies do more?"
+    - when: { pairing: same, tickets: t200, trials: k3 }
+      line: "The company can pay for this test, and it can show a lead of 6 points."
+      why: "You have 200 different tickets, three trials of each, and you compare A and B ticket by ticket. 50 tickets with 12 trials cost the same 1,200 replies, but they only show a lead of 9 points. Many trials of one ticket answer another question: does Claude get it right each time?"
+      note: "The judge's calls cost money too, so add them to your price. If nobody waits for the results, send the requests as a batch, for half the price."

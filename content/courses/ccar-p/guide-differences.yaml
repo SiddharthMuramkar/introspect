@@ -113,6 +113,50 @@ differences:
   # END Topic 2: ccarp-stop-misuse
 
   # BEGIN Topic 3: ccarp-test-before-launch (Testing before launch, #259)
+  - id: ccarp-diff-test-dimensions
+    domain_id: ccarp-d4
+    exam_objective: ccarp-evaluation-coverage-gaps
+    situation: "Naming what a test measures"
+    exam_guide_says: "A test can miss accuracy, groundedness, latency, cost, safety or security."
+    today_says: "The docs list eight criteria, most of them with other names, such as task fidelity and privacy preservation."
+    lesson_id: ccarp-test-what-matters
+    lesson_title: "Test what a mistake really costs"
+    beat_id: beat_3_six_dimensions
+    step_number: 3
+    doc_title: "Define success criteria and build evaluations"
+    doc_url: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
+    doc_slug: platform/develop-tests
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-judge-drift
+    domain_id: ccarp-d4
+    exam_objective: ccarp-llm-as-judge-design-and-bias
+    situation: "A judge's marks that move"
+    exam_guide_says: "Judge drift is a bias to correct."
+    today_says: "A full model ID never moves to another model. So look for a changed model, alias or rubric first. Server updates can cause minor differences too."
+    lesson_id: ccarp-check-the-judge
+    lesson_title: "Catch a judge that plays favorites"
+    beat_id: beat_4_who_moved
+    step_number: 4
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
+
+  - id: ccarp-diff-trials-per-case
+    domain_id: ccarp-d4
+    exam_objective: ccarp-experimental-design-for-configuration-comparison
+    situation: "Runs for each test case"
+    exam_guide_says: "Choose the number of trials per case that the comparison needs."
+    today_says: "No page gives one number for every test. Plugin evals run each case three times by default."
+    lesson_id: ccarp-compare-two-versions
+    lesson_title: "Find out if the new version is really better"
+    beat_id: beat_3_test_you_can_pay
+    step_number: 3
+    doc_title: "Plugin evals"
+    doc_url: https://code.claude.com/docs/en/plugin-evals
+    doc_slug: claude-code/plugin-evals
+    checked_date: "2027-01-01"
   # END Topic 3: ccarp-test-before-launch
 
   # BEGIN Topic 4: ccarp-model-and-request (Models, prompts and long chats, #260)

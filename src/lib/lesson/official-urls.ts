@@ -244,6 +244,13 @@ export const CCAR_P_LINK_ONLY_SOURCES: readonly (ExternalSourceAttribution & {
   // END Topic 2: ccarp-stop-misuse
 
   // BEGIN Topic 3: ccarp-test-before-launch (#259)
+  {
+    url: 'https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html',
+    license: 'BSD 3-Clause License',
+    credit: 'scikit-learn developers',
+    licenseUrl: 'https://github.com/scikit-learn/scikit-learn/blob/main/COPYING',
+    linkOnly: true,
+  },
   // END Topic 3: ccarp-test-before-launch
 
   // BEGIN Topic 4: ccarp-model-and-request (#260)

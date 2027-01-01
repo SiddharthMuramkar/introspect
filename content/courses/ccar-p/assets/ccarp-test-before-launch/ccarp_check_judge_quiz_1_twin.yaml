@@ -1,0 +1,53 @@
+asset_id: ccarp_check_judge_quiz_1_twin
+lesson_id: ccarp-check-the-judge
+widget_kind: concept_check
+title: "Twin 1: The Camera Rental's Deposits"
+check_id: chk_ccarp_check_judge_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_blind_human_labels
+twin_of_asset_id: ccarp_check_judge_quiz_1
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding facts: the experts marked alone and before the judge, and they agree with each
+  other. So the labels are sound, and the gap is in the rubric, in one unclear word.
+prompt_markdown: >-
+  A camera rental checks its judge. Two experts marked 100 chat replies, each one alone and before
+  the judge did. They agree with each other on 96 replies. The judge agrees with them on 81.
+  Nearly all of the differences are in replies about deposits. For these, the rubric asks only,
+  "Is the answer fair?" What should the team do next?
+options:
+  - option_id: opt_r3c7j5wd
+    label: "Ask the judge three times about each reply, and take the majority"
+  - option_id: opt_y9x2g6kb
+    label: "Say in the rubric what counts in the replies where the marks differ"
+  - option_id: opt_h4n8t3qv
+    label: "Let both experts mark other replies with the judge's marks hidden from them"
+  - option_id: opt_z5f6m9ps
+    label: "Let a different model mark these replies too, and compare the two judges' marks"
+server_only:
+  correct_option_ids:
+    - opt_y9x2g6kb
+  per_option_rationales:
+    opt_r3c7j5wd: "Three votes on an unclear question give you the judge's most common guess. The guess gets steadier, but not better."
+    opt_y9x2g6kb: "People agree about deposits, so there is a clear standard. The judge can't see it in the word \"fair\". Write down what counts and what doesn't, and then compare on other labels."
+    opt_h4n8t3qv: "The experts did this already: they marked alone, before the judge. And they agree with each other, so more labels would show the same gap."
+    opt_z5f6m9ps: "The second model would read the same unclear question. It would guess too, perhaps in another way."
+  explanation_summary: >-
+    Two facts decide. The labels are blind, and the experts agree with each other. So the
+    standard is clear, and only the judge misses it. Then look at the rubric first, and replace
+    the unclear word with narrow yes-or-no rules.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-strong-safety-evaluations"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

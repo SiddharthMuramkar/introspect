@@ -1,0 +1,150 @@
+asset_id: ccarp_check_judge_bias_lab
+lesson_id: ccarp-check-the-judge
+widget_kind: what_if_lab
+title: "Four pairs of trip descriptions"
+task_statement_ids:
+  - ccarp-llm-as-judge-design-and-bias
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-strong-safety-evaluations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugin-evals"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >
+  Four changes, four pairs, one change for each pair. Pair 1 needs both orders, Pair 2 the rule
+  about length, Pair 3 a different model, Pair 4 three votes. The tempting choice is three votes: it
+  makes the judge steadier, never certain, and leaves each habit in place. Ask the Learner which
+  reason made the judge pick a text, and don't match a pair with its change before they have run it.
+  A different model is something to consider, not a rule for each judge: the docs call it good
+  practice, and their own grading sample uses the same model twice. Agreement with people's labels
+  decides. Temperature 0 repairs no habit, and current models don't accept it.
+lab:
+  form: guess_and_run
+  goal: "Make a judge that agrees with people on all four pairs."
+  controls:
+    - type: ticks
+      id: changes
+      label: "What do you change?"
+      ticks:
+        - { id: three_votes, label: "Ask the judge three times, and take the majority", start: false }
+        - { id: both_orders, label: "Show each pair in both orders, and count only a double win", start: false }
+        - { id: length_rule, label: "Write in the rubric to count facts and ignore length", start: false }
+        - { id: other_model, label: "Let a different model be the judge", start: false }
+  guess:
+    label: "On how many pairs can you trust the judge?"
+    options:
+      - { id: on_none, label: "On none" }
+      - { id: on_one_two, label: "On 1 or 2" }
+      - { id: on_three_four, label: "On 3 or 4" }
+  rows:
+    - id: pair_place
+      title: "Pair 1: two equally good texts (people: no winner)"
+      outcomes:
+        - when: { both_orders: false, three_votes: false }
+          right: false
+          text: "The text in the first place wins."
+        - when: { both_orders: false, three_votes: true }
+          right: false
+          text: "The text in the first place wins all three votes."
+        - when: { both_orders: true }
+          right: true
+          text: "First one text wins, then the other. That's no double win, so no winner."
+    - id: pair_length
+      title: "Pair 2: a short text with all the facts, and a long one with few (people: the short one)"
+      outcomes:
+        - when: { length_rule: false, both_orders: false, three_votes: false }
+          right: false
+          text: "The long text wins."
+        - when: { length_rule: false, both_orders: false, three_votes: true }
+          right: false
+          text: "The long text wins all three votes."
+        - when: { length_rule: false, both_orders: true, three_votes: false }
+          right: false
+          text: "The long text wins in both orders."
+        - when: { length_rule: false, both_orders: true, three_votes: true }
+          right: false
+          text: "The long text wins all votes in both orders."
+        - when: { length_rule: true }
+          right: true
+          text: "The short text wins, because it has more facts."
+    - id: pair_own
+      title: "Pair 3: one text comes from the first judge's own model (people: the other text)"
+      outcomes:
+        - when: { other_model: false, both_orders: false, three_votes: false }
+          right: false
+          text: "The judge's own text wins."
+        - when: { other_model: false, both_orders: false, three_votes: true }
+          right: false
+          text: "The judge's own text wins all three votes."
+        - when: { other_model: false, both_orders: true, three_votes: false }
+          right: false
+          text: "The judge's own text wins in both orders."
+        - when: { other_model: false, both_orders: true, three_votes: true }
+          right: false
+          text: "The judge's own text wins all votes in both orders."
+        - when: { other_model: true }
+          right: true
+          text: "The other text wins. The new judge's model wrote neither one."
+    - id: pair_close
+      title: "Pair 4: B is better than A, but not by much (people: B)"
+      outcomes:
+        - when: { three_votes: false }
+          right: false
+          text: "B wins most runs, but now and then A wins."
+        - when: { three_votes: true }
+          right: true
+          text: "One odd vote can't decide, so B wins nearly every time."
+  results:
+    - when: { both_orders: false, length_rule: false, other_model: false, three_votes: false }
+      line: "You can trust it on none of the 4 pairs."
+      why: "In three pairs, the judge follows a habit: the first place, the longer text, or its own model. In the close pair, chance can decide."
+    - when: { both_orders: false, length_rule: false, other_model: false, three_votes: true }
+      line: "You can trust it on 1 of 4 pairs."
+      why: "Three votes make the close pair steadier, because only chance went wrong there. But a habit isn't chance. The judge makes the same unfair choice three times."
+    - when: { both_orders: true, length_rule: false, other_model: false, three_votes: false }
+      line: "You can trust it on 1 of 4 pairs."
+      why: "The first place can't decide now. But the long text and the judge's own text win from both places."
+    - when: { both_orders: false, length_rule: true, other_model: false, three_votes: false }
+      line: "You can trust it on 1 of 4 pairs."
+      why: "The judge counts facts now, not words. But the rule says nothing about places or models, and chance can decide the close pair."
+    - when: { both_orders: false, length_rule: false, other_model: true, three_votes: false }
+      line: "You can trust it on 1 of 4 pairs."
+      why: "The new judge has no text of its own in Pair 3. But it's a judge too, so it likes the first place and the longer text."
+    - when: { both_orders: true, length_rule: true, other_model: false, three_votes: false }
+      line: "You can trust it on 2 of 4 pairs."
+      why: "Place and length don't decide now. The judge's own text wins without their help, and chance can decide the close pair."
+    - when: { both_orders: true, length_rule: false, other_model: true, three_votes: false }
+      line: "You can trust it on 2 of 4 pairs."
+      why: "Place and own text don't decide now. But the rubric says nothing about length, and chance can decide the close pair."
+    - when: { both_orders: false, length_rule: true, other_model: true, three_votes: false }
+      line: "You can trust it on 2 of 4 pairs."
+      why: "Length and own text don't decide now. But the judge saw each pair in one order only, and chance can decide the close pair."
+    - when: { both_orders: true, length_rule: false, other_model: false, three_votes: true }
+      line: "You can trust it on 2 of 4 pairs."
+      why: "Both orders take care of the place, and three votes take care of chance. But the long text and the judge's own text win each vote."
+    - when: { both_orders: false, length_rule: true, other_model: false, three_votes: true }
+      line: "You can trust it on 2 of 4 pairs."
+      why: "The rubric takes care of length, and three votes take care of chance. But the first place and the judge's own text win each vote."
+    - when: { both_orders: false, length_rule: false, other_model: true, three_votes: true }
+      line: "You can trust it on 2 of 4 pairs."
+      why: "The new judge has no text of its own here, and three votes take care of chance. But the first place and the long text win each vote."
+    - when: { both_orders: true, length_rule: true, other_model: true, three_votes: false }
+      line: "You can trust it on 3 of 4 pairs."
+      why: "No habit is left. But the texts in Pair 4 are so close that a single run can go wrong."
+    - when: { both_orders: true, length_rule: true, other_model: false, three_votes: true }
+      line: "You can trust it on 3 of 4 pairs."
+      why: "One habit is left. The judge prefers the text from its own model, in each order and in each vote."
+    - when: { both_orders: true, length_rule: false, other_model: true, three_votes: true }
+      line: "You can trust it on 3 of 4 pairs."
+      why: "One habit is left. The rubric says nothing about length, so the longer text wins, although it holds fewer facts."
+    - when: { both_orders: false, length_rule: true, other_model: true, three_votes: true }
+      line: "You can trust it on 3 of 4 pairs."
+      why: "One habit is left. The judge saw each pair in one order only, so a text can win because of its place."
+    - when: { both_orders: true, length_rule: true, other_model: true, three_votes: true }
+      line: "You can trust it on all 4 pairs."
+      why: "Each habit needed its own change. Votes only helped against chance. The price: each pair now takes 6 calls, not 1."
+      note: "Two more tips. Hide labels such as \"new\" and \"old\", because they can pull the judge too. And if you mix the order at random, the totals of many pairs become fair, but a single pair can still be wrong. Both orders help with the totals and with each pair."

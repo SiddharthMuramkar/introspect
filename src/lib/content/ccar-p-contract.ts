@@ -1281,17 +1281,284 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
   // BEGIN Topic 3: ccarp-test-before-launch (#259)
   {
     topicId: 'ccarp-test-before-launch',
-    // The golden query needs `anthropic-research/bloom` in `docs`. It is new, so give it a `page`:
-    // https://www.anthropic.com/research/bloom, an `html_article` of `anthropic_research`.
-    docs: [],
+    docs: [
+      // Shared Lesson ccdvf-measure-your-app. Most of these pages serve the new Lessons too.
+      {
+        docSlug: 'platform/develop-tests',
+        taskStatements: [
+          'ccarp-evaluation-coverage-gaps',
+          'ccarp-deriving-evaluations-from-business-processes',
+          'ccarp-llm-as-judge-design-and-bias',
+        ],
+      },
+      {
+        docSlug: 'anthropic-research/demystifying-evals-for-ai-agents',
+        taskStatements: [
+          'ccarp-evaluation-coverage-gaps',
+          'ccarp-deriving-evaluations-from-business-processes',
+          'ccarp-llm-as-judge-design-and-bias',
+          'ccarp-experimental-design-for-configuration-comparison',
+        ],
+      },
+      {
+        docSlug: 'claude-code/eval-builder',
+        taskStatements: [
+          'ccarp-evaluation-coverage-gaps',
+          'ccarp-deriving-evaluations-from-business-processes',
+          'ccarp-experimental-design-for-configuration-comparison',
+        ],
+      },
+      {
+        docSlug: 'anthropic-research/statistical-approach-to-model-evals',
+        taskStatements: [
+          'ccarp-deriving-evaluations-from-business-processes',
+          'ccarp-experimental-design-for-configuration-comparison',
+        ],
+      },
+      {
+        docSlug: 'claude-code/plugin-evals',
+        taskStatements: [
+          'ccarp-evaluation-coverage-gaps',
+          'ccarp-llm-as-judge-design-and-bias',
+          'ccarp-experimental-design-for-configuration-comparison',
+        ],
+      },
+      {
+        docSlug: 'anthropic-research/multi-agent-research-system',
+        taskStatements: ['ccarp-llm-as-judge-design-and-bias'],
+      },
+      // ccarp-test-what-matters
+      {
+        docSlug: 'platform/customer-support-chat',
+        taskStatements: ['ccarp-deriving-evaluations-from-business-processes'],
+      },
+      {
+        docSlug: 'platform/reduce-latency',
+        taskStatements: ['ccarp-evaluation-coverage-gaps'],
+      },
+      {
+        docSlug: 'platform/optimizing-for-cost-and-intelligence',
+        taskStatements: [
+          'ccarp-evaluation-coverage-gaps',
+          'ccarp-deriving-evaluations-from-business-processes',
+          'ccarp-experimental-design-for-configuration-comparison',
+          'ccarp-model-tier-selection',
+        ],
+      },
+      {
+        docSlug: 'anthropic-articles/the-anatomy-of-effective-commerce-agents',
+        taskStatements: [
+          'ccarp-evaluation-coverage-gaps',
+          'ccarp-deriving-evaluations-from-business-processes',
+          'ccarp-experimental-design-for-configuration-comparison',
+        ],
+        page: {
+          docTitle: 'Anthropic — The Anatomy of Effective Commerce Agents',
+          sourceUrl: 'https://claude.com/resources/articles/the-anatomy-of-effective-commerce-agents',
+          canonicalUrl: 'https://claude.com/resources/articles/the-anatomy-of-effective-commerce-agents',
+          sourcePortal: 'anthropic_articles',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/a-postmortem-of-three-recent-issues',
+        taskStatements: ['ccarp-evaluation-coverage-gaps'],
+        page: {
+          docTitle: 'Anthropic Research — A Postmortem of Three Recent Issues',
+          sourceUrl: 'https://www.anthropic.com/research/a-postmortem-of-three-recent-issues',
+          canonicalUrl: 'https://www.anthropic.com/research/a-postmortem-of-three-recent-issues',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'anthropic-research/april-23-postmortem',
+        taskStatements: ['ccarp-evaluation-coverage-gaps'],
+        page: {
+          docTitle: 'Anthropic Research — An Update on Claude Code Quality Reports',
+          sourceUrl: 'https://www.anthropic.com/research/april-23-postmortem',
+          canonicalUrl: 'https://www.anthropic.com/research/april-23-postmortem',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/ticket-routing',
+        taskStatements: ['ccarp-deriving-evaluations-from-business-processes'],
+        page: {
+          docTitle: 'Claude API — Ticket Routing',
+          sourceUrl: 'https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/about-claude/use-case-guides/ticket-routing',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      // ccarp-check-the-judge
+      {
+        docSlug: 'platform/model-ids-and-versions',
+        taskStatements: ['ccarp-llm-as-judge-design-and-bias'],
+      },
+      {
+        docSlug: 'anthropic-research/building-strong-safety-evaluations',
+        taskStatements: [
+          'ccarp-evaluation-coverage-gaps',
+          'ccarp-llm-as-judge-design-and-bias',
+          'ccarp-experimental-design-for-configuration-comparison',
+        ],
+        page: {
+          docTitle: 'Anthropic Research — Building Strong Safety Evaluations',
+          sourceUrl: 'https://www.anthropic.com/research/building-strong-safety-evaluations',
+          canonicalUrl: 'https://www.anthropic.com/research/building-strong-safety-evaluations',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      {
+        docSlug: 'platform/managed-agents-define-outcomes',
+        taskStatements: ['ccarp-llm-as-judge-design-and-bias'],
+        page: {
+          docTitle: 'Claude Managed Agents — Define Outcomes',
+          sourceUrl: 'https://platform.claude.com/docs/en/managed-agents/define-outcomes.md',
+          canonicalUrl: 'https://platform.claude.com/docs/en/managed-agents/define-outcomes',
+          sourcePortal: 'platform_docs',
+          productArea: 'anthropic-api',
+          kind: 'markdown',
+        },
+      },
+      {
+        docSlug: 'anthropic-alignment/bloom-auto-evals',
+        taskStatements: ['ccarp-llm-as-judge-design-and-bias'],
+        page: {
+          docTitle: 'Anthropic Alignment — Bloom: Automated Behavioral Evaluations',
+          sourceUrl: 'https://alignment.anthropic.com/2025/bloom-auto-evals/',
+          canonicalUrl: 'https://alignment.anthropic.com/2025/bloom-auto-evals/',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+      // ccarp-compare-two-versions
+      {
+        docSlug: 'platform/choosing-a-model',
+        taskStatements: [
+          'ccarp-experimental-design-for-configuration-comparison',
+          'ccarp-model-tier-selection',
+        ],
+      },
+      {
+        docSlug: 'platform/glossary',
+        taskStatements: ['ccarp-experimental-design-for-configuration-comparison'],
+      },
+      {
+        docSlug: 'platform/batch-processing',
+        taskStatements: ['ccarp-experimental-design-for-configuration-comparison'],
+      },
+      {
+        docSlug: 'anthropic-research/infrastructure-noise',
+        taskStatements: ['ccarp-experimental-design-for-configuration-comparison'],
+        page: {
+          docTitle: 'Anthropic Research — Infrastructure Noise in Agentic Coding Evals',
+          sourceUrl: 'https://www.anthropic.com/research/infrastructure-noise',
+          canonicalUrl: 'https://www.anthropic.com/research/infrastructure-noise',
+          sourcePortal: 'anthropic_research',
+          productArea: 'evals-observability',
+          kind: 'html_article',
+        },
+      },
+    ],
     goldenQueries: [
       {
         id: 'ccarp_q03_human_labels_check_judge',
         query: 'How do human labels check the quality of an automatic judge?',
         category: 'ccarp_test_before_launch',
-        expectedDocSlugs: ['anthropic-research/bloom'],
-        expectedSectionKeys: ['anthropic-research/bloom#validation-and-trust'],
+        expectedDocSlugs: ['anthropic-alignment/bloom-auto-evals'],
+        expectedSectionKeys: ['anthropic-alignment/bloom-auto-evals#judge-trust-and-calibration'],
         expectedTerm: 'human',
+        taskStatements: ['ccarp-llm-as-judge-design-and-bias'],
+      },
+      {
+        id: 'ccarp_t3_q01_suite_for_the_change',
+        query: 'Which eval cases run when a team changes a skill, a tool or the shared prompt?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['anthropic-articles/the-anatomy-of-effective-commerce-agents'],
+        expectedTerm: 'full eval suite',
+        taskStatements: ['ccarp-deriving-evaluations-from-business-processes'],
+      },
+      {
+        id: 'ccarp_t3_q02_sensitive_evaluations',
+        query: 'Which evaluations can differentiate between working and broken implementations?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['anthropic-research/a-postmortem-of-three-recent-issues'],
+        expectedTerm: 'more sensitive evaluations',
+        taskStatements: ['ccarp-evaluation-coverage-gaps'],
+      },
+      {
+        id: 'ccarp_t3_q03_missed_prompt_regression',
+        query: 'How did a system prompt change to reduce verbosity pass weeks of internal testing?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['anthropic-research/april-23-postmortem'],
+        expectedTerm: 'broader set of evaluations',
+        taskStatements: ['ccarp-evaluation-coverage-gaps'],
+      },
+      {
+        id: 'ccarp_t3_q04_routing_success_criteria',
+        query: 'Which success criteria fit ticket routing, such as routing accuracy and rerouting rate?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['platform/ticket-routing'],
+        expectedTerm: 'rerouting rate',
+        taskStatements: ['ccarp-deriving-evaluations-from-business-processes'],
+      },
+      {
+        id: 'ccarp_t3_q05_grader_favors_long_answers',
+        query: 'Do model graders favor longer responses, the first option and their own outputs?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['anthropic-research/building-strong-safety-evaluations'],
+        expectedTerm: 'longer responses',
+        taskStatements: ['ccarp-llm-as-judge-design-and-bias'],
+      },
+      {
+        id: 'ccarp_t3_q06_vague_criteria',
+        query: 'Why do vague rubric criteria produce noisy evaluations by the grader?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['platform/managed-agents-define-outcomes'],
+        expectedTerm: 'vague criteria',
+        taskStatements: ['ccarp-llm-as-judge-design-and-bias'],
+      },
+      {
+        id: 'ccarp_t3_q07_eval_hardware',
+        query: 'How much can the resource configuration alone move the score of an agentic coding eval?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['anthropic-research/infrastructure-noise'],
+        expectedTerm: 'resource configuration',
+        taskStatements: ['ccarp-experimental-design-for-configuration-comparison'],
+      },
+      {
+        id: 'ccarp_t3_q08_identical_runs',
+        query: 'How do I see how much scores vary between identical runs before I change a rule?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['claude-code/eval-builder'],
+        expectedTerm: 'identical runs',
+        taskStatements: ['ccarp-experimental-design-for-configuration-comparison'],
+      },
+      {
+        id: 'ccarp_t3_q09_paired_differences',
+        query: 'Why compare two models with a paired-differences test on the same questions?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['anthropic-research/statistical-approach-to-model-evals'],
+        expectedTerm: 'paired-differences',
+        taskStatements: ['ccarp-experimental-design-for-configuration-comparison'],
+      },
+      {
+        id: 'ccarp_t3_q10_fixed_model_id',
+        query: 'Does a model ID stay the same snapshot, and what does an alias point to?',
+        category: 'ccarp_test_before_launch',
+        expectedDocSlugs: ['platform/model-ids-and-versions'],
+        expectedTerm: 'snapshot',
         taskStatements: ['ccarp-llm-as-judge-design-and-bias'],
       },
     ],

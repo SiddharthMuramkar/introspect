@@ -160,6 +160,12 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
   // END Topic 2: ccarp-stop-misuse
 
   // BEGIN Topic 3: ccarp-test-before-launch (#259)
+  // Topic 3, position 2
+  'ccarp-test-what-matters',
+  // Topic 3, position 3
+  'ccarp-check-the-judge',
+  // Topic 3, position 4
+  'ccarp-compare-two-versions',
   // END Topic 3: ccarp-test-before-launch
 
   // BEGIN Topic 4: ccarp-model-and-request (#260)
@@ -199,6 +205,7 @@ export const CCAR_P_SHARED_LESSON_IDS: readonly string[] = [
   // END Topic 2: ccarp-stop-misuse
 
   // BEGIN Topic 3: ccarp-test-before-launch (#259)
+  'ccdvf-measure-your-app',
   // END Topic 3: ccarp-test-before-launch
 
   // BEGIN Topic 4: ccarp-model-and-request (#260)
