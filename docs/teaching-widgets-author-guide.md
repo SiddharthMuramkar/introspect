@@ -431,7 +431,7 @@ _Generated from `src/lib/content/exam-registry.ts` and `src/lib/content/exam-con
 
 - `ccdvp-long-runs`: *(none yet)*
 
-- `ccdvp-incidents`: *(none yet)*
+- `ccdvp-incidents`: `anthropic-research/demystifying-evals-for-ai-agents`, `platform/refusals-and-fallback`, `anthropic-research/multi-agent-research-system`, `platform/managed-agents-session-observability`, `platform/refusals-and-fallback-troubleshooting`, `platform/managed-agents-session-threads`, `anthropic-research/a-postmortem-of-three-recent-issues`, `platform/troubleshooting-tool-use`, `platform/opentelemetry`, `platform/refusals-and-fallback-responses`, `agent-sdk/observability`, `platform/errors`, `claude-code/model-config`, `anthropic-research/april-23-postmortem`, `platform/rate-limits`, `platform/server-side-fallback`, `platform/model-ids-and-versions`, `platform/model-deprecations`
 
 - `ccdvp-cost-and-speed`: *(none yet)*
 

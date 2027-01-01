@@ -22,6 +22,35 @@ differences: []
   # END Topic 6: ccdvp-long-runs
 
   # BEGIN Topic 7: ccdvp-incidents (Finding the cause and ending an incident, #286)
+  #find-the-first-wrong-step# - id: ccdvp-diff-incidents-reasoning-refusal
+  #find-the-first-wrong-step#   domain_id: ccdvp-d4
+  #find-the-first-wrong-step#   exam_objective: ccdvp-complex-failure-diagnosis
+  #find-the-first-wrong-step#   situation: "Recovering from a refusal"
+  #find-the-first-wrong-step#   exam_guide_says: "Model refusals are a failure class."
+  #find-the-first-wrong-step#   today_says: "Another model isn't the fix for a reasoning_extraction refusal. Change the wording that asks for Claude's reasoning."
+  #find-the-first-wrong-step#   lesson_id: ccdvp-find-the-first-wrong-step
+  #find-the-first-wrong-step#   lesson_title: "Find the first step that went wrong"
+  #find-the-first-wrong-step#   beat_id: beat_2_turn_it_began
+  #find-the-first-wrong-step#   step_number: 2
+  #find-the-first-wrong-step#   doc_title: "Refusal responses"
+  #find-the-first-wrong-step#   doc_url: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/responses
+  #find-the-first-wrong-step#   doc_slug: platform/refusals-and-fallback-responses
+  #find-the-first-wrong-step#   checked_date: "2027-01-01"
+
+  #contain-and-roll-back# - id: ccdvp-diff-incidents-same-model-id
+  #contain-and-roll-back#   domain_id: ccdvp-d4
+  #contain-and-roll-back#   exam_objective: ccdvp-incident-response-and-learning-loops
+  #contain-and-roll-back#   situation: "Rolling back after a quality drop"
+  #contain-and-roll-back#   exam_guide_says: "Rollback is one response option."
+  #contain-and-roll-back#   today_says: "Behavior can also shift under an unchanged model ID, when the systems that serve the model change. Then you have nothing to roll back."
+  #contain-and-roll-back#   lesson_id: ccdvp-contain-and-roll-back
+  #contain-and-roll-back#   lesson_title: "Cut the harm first, then roll back safely"
+  #contain-and-roll-back#   beat_id: beat_3_roll_back_right_part
+  #contain-and-roll-back#   step_number: 3
+  #contain-and-roll-back#   doc_title: "Model IDs and versioning"
+  #contain-and-roll-back#   doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+  #contain-and-roll-back#   doc_slug: platform/model-ids-and-versions
+  #contain-and-roll-back#   checked_date: "2027-01-01"
   # END Topic 7: ccdvp-incidents
 
   # BEGIN Topic 8: ccdvp-cost-and-speed (Cost and speed for many customers, #287)
