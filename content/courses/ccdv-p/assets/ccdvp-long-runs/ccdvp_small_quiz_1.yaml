@@ -15,21 +15,23 @@ source_refs:
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: standard
 tutor_notes: >
-  Ask what happens to the cached text behind a cleared place, and how often this app clears. Then
-  ask what Claude needs from this chat in the evening.
+  Ask what happens to the cached text behind a cleared place, and how often this app clears.
+  Then ask when Claude has finished with the papers of an order, and what it needs from this
+  chat in the evening.
 prompt_markdown: >-
-  A wine importer's agent checks delivery papers all day in one chat. Without clearing, old tool
-  results would fill the window by noon. So after each tool call, your app clears the oldest
-  result. Now the window has room, but the bill is higher. The `usage` numbers show that Claude
-  saves most of the chat to the cache again in almost every request. In the evening, Claude has
-  to quote the staff's messages from this chat word for word. Which change fits best?
+  A wine importer's agent checks one order after another, all day in one chat. One order takes
+  two hours, and its papers fill two thirds of the window. Claude needs them all until the order
+  is finished, but not after that. So during the next order, your app clears the oldest result
+  after each tool call. The window has room, but the bill is high. The `usage` numbers show that
+  Claude saves most of the chat to the cache again in almost every request. In the evening,
+  Claude has to quote the staff's messages from this chat word for word. Which change fits best?
 options:
   - option_id: opt_v3m8k5t2
     label: "Write each old result to memory before you clear it"
   - option_id: opt_n6c2w9x4
-    label: "Leave all old results in the chat until the day is over"
+    label: "Clear all results so far when the window is nearly full"
   - option_id: opt_j9r4f7b6
-    label: "Clear most old results when the window is nearly full"
+    label: "Clear all results so far at the end of each order"
   - option_id: opt_d5h7z3q8
     label: "Compact the whole chat when the window is nearly full"
 server_only:
@@ -37,20 +39,23 @@ server_only:
     - opt_j9r4f7b6
   per_option_rationales:
     opt_v3m8k5t2: >
-      That's right if a later session needs the results. But the app would still clear after each
-      tool call, so the bill stays high.
+      That's right if a later session needs the results. But the app would still clear after
+      each tool call, so the bill stays high.
     opt_n6c2w9x4: >
-      Then the cache works, but the window is full by noon, and the agent can't finish its day.
+      This is seldom enough, and it's right if Claude needs each paper just once. Here, the
+      window gets nearly full in the middle of the second order. Claude would lose papers
+      that it still needs.
     opt_j9r4f7b6: >
-      Each clearing costs one new cache write, however much you clear. With a few large
-      clearings, the window gets its room, and most requests read the chat from the cache. The
-      staff's messages stay word for word.
+      Each clearing costs a new cache write, however much you clear. Now it happens once in
+      two hours, and it takes out all the papers that Claude has finished with. The staff's
+      messages stay word for word.
     opt_d5h7z3q8: >
-      This makes room, and it happens seldom. But a summary replaces the staff's messages, too, so
-      Claude can't quote them word for word in the evening.
+      This makes room, and it happens seldom. But a summary replaces the staff's messages,
+      too, so Claude can't quote them word for word in the evening.
   explanation_summary: >
-    Clearing makes room, but the text after the first cleared place has to be saved again. If a
-    run needs clearing, do it seldom and take out a lot each time.
+    Clearing makes room, but the text after the first cleared place has to be saved again. If
+    a run needs clearing, do it seldom, take out a lot each time, and choose a moment when
+    Claude has finished with the results.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/context-editing"
