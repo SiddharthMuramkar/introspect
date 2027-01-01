@@ -14,36 +14,39 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Here the requests are already clean, and the names are in the log. That turns the log answer,
-  wrong in the wedding question, into the right one.
+  wrong in the wedding question, into the right one. Ask in which order the app writes its log and
+  runs its swap.
 prompt_markdown: >-
   A ski school wants no child's name in its requests to Claude, and none in its own log. Its app
-  swaps the names right before each request leaves. A check finds only placeholders in the requests,
-  but 300 real names in the log. The app writes to its log each time that a tool answers. What should
-  the school change?
+  swaps all names right before each request leaves. A check finds only placeholders in the requests,
+  but 300 real names in the log. The app writes to its log each time that a tool answers. The school
+  has to read these answers there to find mistakes. The tools belong to the ski area, which can't
+  change them. What should the school change?
 options:
   - option_id: opt_j7r4m2y8
-    label: "Add an end date, so that each log entry is deleted after 30 days"
+    label: "Write the number of each record into the log, in place of the text"
   - option_id: opt_e9d5k8w3
-    label: "Add a second swap at the point where Claude's replies come back"
+    label: "Swap the names at the source, so that the tools return only numbers"
   - option_id: opt_x2q6t7f4
-    label: "Add a second swap at the point where the app writes its own log"
+    label: "Swap the names once more, at the point where the app writes its log"
   - option_id: opt_b4v3n9h6
-    label: "Move the swap to the point where a parent's message comes in"
+    label: "Swap the names later, at the point where each request leaves the app"
 server_only:
   correct_option_ids:
     - opt_x2q6t7f4
   per_option_rationales:
     opt_j7r4m2y8: >
-      For 30 days, each name is in the log. The school wants no names there at all.
+      This log would hold no names. But the school couldn't read a tool's answer there any more, and
+      it needs that to find a mistake.
     opt_e9d5k8w3: >
-      Claude got only placeholders, so its replies hold no real names. The names in the log come
-      from another text: the tool result.
+      With tools of its own, the school could do this. But the ski area runs them, and it can't
+      change them.
     opt_x2q6t7f4: >
       The tool's answer gets into the log before the first swap runs, so the log needs its own. Then
-      both places hold only placeholders.
+      both places hold only placeholders, and the school can still read the answers.
     opt_b4v3n9h6: >
-      The names in the log come from the tools, not from what a parent types. And tool answers would
-      carry real names into the requests again.
+      The swap runs at this point already, and the requests are clean. But the app writes the tool's
+      answer to its log before that.
   explanation_summary: >
     Ask where the names were found. Here it is the app's own log, which is written before the swap.
     Clean the text before each place where it stays or leaves.

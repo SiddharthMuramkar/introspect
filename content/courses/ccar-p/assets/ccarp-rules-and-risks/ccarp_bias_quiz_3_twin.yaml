@@ -25,21 +25,21 @@ prompt_markdown: >-
   order is useful. What do Anthropic's rules ask for before the company gives out flats in this way?
 options:
   - option_id: opt_d8w3k6ty
-    label: "A qualified person who answers complaints, and a public report about the test"
+    label: "A qualified person who decides on each complaint, and a letter with the reasons"
   - option_id: opt_h5j9c2vp
-    label: "A qualified person who answers complaints, and a note to applicants about the AI"
+    label: "A qualified person from outside who confirms the test, and a public report on it"
   - option_id: opt_r4z7b8qm
-    label: "A qualified person who reviews the order, and a public report about the test"
+    label: "A qualified person who measures both groups each month, and a plan for a new gap"
   - option_id: opt_t6f2x9gn
-    label: "A qualified person who reviews the order, and a note to applicants about the AI"
+    label: "A qualified person who reviews the order, and a line about the AI in the form"
 server_only:
   correct_option_ids:
     - opt_t6f2x9gn
   per_option_rationales:
-    opt_d8w3k6ty: "The person must look at the order before a family gets a flat, or doesn't. And the applicants themselves must be told that AI was used."
-    opt_h5j9c2vp: "The note is right. But the person must come before the decision, and for each applicant, not only for those who complain."
-    opt_r4z7b8qm: "The review is right. But each applicant must be told that AI was used, and a public report about the test doesn't tell them."
-    opt_t6f2x9gn: "Who gets a home is a high-risk decision. A qualified person must review the recommendation and be able to change it, and the applicants must be told that AI was used."
+    opt_d8w3k6ty: "This person comes too late, and only for families who complain. Somebody must review the order before it counts. And each applicant must be told that AI was used."
+    opt_h5j9c2vp: "An outside look at the test can help. But it says nothing about the 300 families in this order, and a public report doesn't tell each of them that AI was used."
+    opt_r4z7b8qm: "It's good to keep measuring. But equal numbers don't replace a person who reviews the order before it counts. And nobody tells the applicants about the AI."
+    opt_t6f2x9gn: "Who gets a home is a high-risk decision. A qualified person must review the recommendation and be able to change it. And the applicants must be told that AI was used. A clear line in the form that they fill in does that."
   explanation_summary: >-
     For decisions about homes, jobs or loans, a closed gap isn't enough. Anthropic's Usage Policy
     asks for two things: a qualified person who reviews the recommendation before it counts, and a

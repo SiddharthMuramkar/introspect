@@ -44,7 +44,7 @@ server_only:
     opt_v5d9r2g6: >
       The questions and answers would have no names in them. They could be stored all the same.
   explanation_summary: >
-    The clause asks how long, not where. The US setting was the right answer to another question.
+    The clause asks how long, not where. The US setting answers another question.
     Here only the agreement says that nothing is stored after the reply.
   grading_source_refs:
     - ref_type: section_key

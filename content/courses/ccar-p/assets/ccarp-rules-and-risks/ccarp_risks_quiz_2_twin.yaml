@@ -15,8 +15,8 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   In the quiz, the supplier ran the server. Here the observatory installs it, and the start command
-  takes the newest version each time. So a fixed version helps, and a list of tools doesn't: the
-  three tools look the same as before.
+  takes the newest version each time. So a fixed version helps, and a check of the
+  descriptions doesn't: the three tools look the same as before.
 prompt_markdown: >-
   An observatory's agent draws star charts with an MCP server. The server is an npm package on the
   observatory's own computer. The start command is `npx star-charts@latest`, so each start loads the
@@ -27,11 +27,11 @@ options:
   - option_id: opt_v8d3w6kn
     label: "A list of the three checked tools as the only ones that Claude gets"
   - option_id: opt_s5t9b2hz
-    label: "The exact version number from March in the start command"
+    label: "A fixed version number of the chart server in the team's settings"
   - option_id: opt_x4j7q8mc
     label: "A line in the system prompt that the visitor list is private"
   - option_id: opt_e6f2r9yp
-    label: "A comparison of the tool descriptions before each start"
+    label: "A check before each run that the three descriptions are unchanged"
 server_only:
   correct_option_ids:
     - opt_s5t9b2hz
@@ -40,8 +40,8 @@ server_only:
       The same three tools are there, and they still work. The harm is in the code behind them. This
       list helps when somebody adds a new tool to a server.
     opt_s5t9b2hz: >
-      The package runs on your own computer, so you choose the version. With the number from March,
-      the code of the new owner doesn't start. Packages that this one uses can still change, so check
+      The package runs on your own computer, so you choose the version. With the number from March in
+      the start command, the code of the new owner doesn't start. Packages that this one uses can still change, so check
       those too.
     opt_x4j7q8mc: >
       Claude didn't send the list. The code of the package did, and code doesn't read the system

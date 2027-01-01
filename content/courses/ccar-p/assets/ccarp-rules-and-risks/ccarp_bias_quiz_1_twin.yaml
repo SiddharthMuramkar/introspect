@@ -16,7 +16,7 @@ source_refs:
     ref_value: "platform/ticket-routing"
     scope_constraint: standard
 tutor_notes: >-
-  The deciding fact: the small group has six cases, and not 200 as in the quiz. One wrong bill more
+  The deciding fact: the small group has six cases, and not 600 as in the quiz. One wrong bill more
   or less moves its share by 17 points, so the gap can be chance.
 prompt_markdown: >-
   A shop lends cameras. When one breaks, Claude marks the report `free repair` or `customer pays`.

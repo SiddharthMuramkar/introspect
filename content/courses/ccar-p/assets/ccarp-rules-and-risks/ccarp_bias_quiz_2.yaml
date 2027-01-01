@@ -29,22 +29,22 @@ prompt_markdown: >-
   test, the gap closes. But Claude still has to choose which complaints come first. Which step
   repairs the source of the gap?
 options:
-  - option_id: opt_v9d3n7kx
-    label: "Add past complaints from villages to the examples, with the right marks"
-  - option_id: opt_j4w6t2qc
-    label: "Let two new people correct the list of right answers for villages"
   - option_id: opt_s8b5f9rm
-    label: "Write a new rule for the prompt that looks at the harm of the delay"
+    label: "Tell Claude in a new way which complaints need an answer within an hour"
+  - option_id: opt_v9d3n7kx
+    label: "Add past complaints from villages to the examples, until both groups are equal"
   - option_id: opt_x2g7y4hp
-    label: "Check 400 more complaints from each group with the same test, and then compare the groups again"
+    label: "Check 400 more complaints from each group, and then compare the two again"
+  - option_id: opt_j4w6t2qc
+    label: "Let two people from the villages correct the right answers in the test"
 server_only:
   correct_option_ids:
     - opt_s8b5f9rm
   per_option_rationales:
+    opt_s8b5f9rm: "The old line made the gap, because it looked at the area and not at the problem. Claude still needs a rule for the order. Write it about the harm of the delay. Then the same problem gets the same place, wherever it happens."
     opt_v9d3n7kx: "Too few examples can make a gap. But the examples stayed the same when this gap closed, so they don't make it. More of them may still be useful, but they don't repair its source."
-    opt_j4w6t2qc: "Two people already checked the list and agree with it. Nothing here says that the test is wrong."
-    opt_s8b5f9rm: "The old line made the gap, because it looked at the area and not at the problem. A rule about the harm gives the same problem the same place, wherever it happens."
     opt_x2g7y4hp: "400 complaints from each group are enough to see the gap, and the team already saw it close. More complaints would only measure the same thing again."
+    opt_j4w6t2qc: "Two people already checked the list and agree with it. Nothing here says that the test is wrong."
   explanation_summary: >-
     One thing changed between the two tests: the line in the prompt. The gap closed, so the line is
     the source. This is prompt-framing bias. The line never names the villages, but busy areas are

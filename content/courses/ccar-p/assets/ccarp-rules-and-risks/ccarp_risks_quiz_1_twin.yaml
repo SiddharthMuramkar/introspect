@@ -23,17 +23,17 @@ prompt_markdown: >-
   A music school has two apps in one organization: a chat for parents, and a job that writes
   practice plans each day from 9 to 10. Both use the same model. In that hour, many chat requests
   get a 429. The message names the limit of requests per minute, and the header is
-  `retry-after: 20`. At 10, the chat works well. The school has used 30 percent of its monthly spend
-  cap. What keeps the chat working from 9 to 10?
+  `retry-after: 20`. The school has used 30 percent of its monthly spend cap. A parent waits ten
+  seconds at most. What keeps the chat working from 9 to 10?
 options:
   - option_id: opt_n6b4h9sk
     label: "Ask Anthropic for a higher monthly spend cap for the organization"
   - option_id: opt_z2v7c8fq
     label: "Move the plans job to a workspace of its own and give it a lower rate limit"
   - option_id: opt_m5x3t6jr
-    label: "Create a second API key that only the chat uses"
+    label: "Move the chat to a workspace of its own and give it a higher rate limit"
   - option_id: opt_w9g4d7pa
-    label: "Send each refused chat request again at once, up to five times"
+    label: "Let a refused chat request wait as long as the header says, and try again"
 server_only:
   correct_option_ids:
     - opt_z2v7c8fq
@@ -45,10 +45,11 @@ server_only:
       The job takes the requests per minute that both apps share. With a lower limit for the job's
       workspace, the rest stays free for the chat. The job then takes longer than an hour.
     opt_m5x3t6jr: >
-      Limits belong to the organization and its workspaces, not to a key. Two keys share the same
-      limit.
+      A workspace can't get more than the organization has. And the plans job could still use up the
+      limit that both apps share.
     opt_w9g4d7pa: >
-      The header says to wait 20 seconds. Five more requests at once meet the same full limit.
+      That's right for a job that has time. But a parent is gone after ten seconds, and the header
+      says 20. The plans job also keeps filling the limit.
   explanation_summary: >
     Find out which limit ran out. Here the message names it: the requests per minute. Give the big
     job a workspace with a lower limit, so that it can't take the chat's share.

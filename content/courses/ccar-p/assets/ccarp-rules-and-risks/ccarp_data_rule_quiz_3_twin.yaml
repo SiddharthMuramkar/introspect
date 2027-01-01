@@ -16,8 +16,8 @@ source_refs:
     ref_value: "platform/batch-processing"
     scope_constraint: standard
 tutor_notes: >
-  Here the contract allows 30 days, and a batch is stored for 29 at most. That turns keeping the batch,
-  wrong in the song question, into the right answer. Ask for the number in the contract first.
+  Here the contract allows 30 days, and a batch is stored for 29 at most. That turns keeping the batch
+  as it is, wrong in the song question, into the right answer. Ask for the number in the contract first.
 prompt_markdown: >-
   A radio station checks the texts of 700 ads each night in one Message Batch, at half the normal
   price. It has standard retention, no special agreement. The contract with its advertisers says

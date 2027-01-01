@@ -219,14 +219,18 @@ describe('The numbers in the tables, answers and reasons fit together (#269)', (
     ]);
   });
 
-  it('Quiz 1 and its twin: a big enough group shows a gap, and six cases do not', () => {
+  it('Quiz 1 and its twin: equal shares in big enough groups, and a group of six cases', () => {
     const quiz = readCheck('ccarp_bias_quiz_1');
     const [mainland, islands] = tableRows(quiz.code_snippet).map((row) => row.cells);
     expect(rightAnswer(quiz).why).toContain(percent(mainland[1], mainland[0]));
     expect(rightAnswer(quiz).why).toContain(percent(islands[1], islands[0]));
     const all = mainland[0] + islands[0];
     expect(quiz.prompt_markdown).toContain(percent(all - mainland[1] - islands[1], all, 1));
-    expect(rightAnswer(quiz).label).toMatch(/^No: .* three times as often$/);
+    // The plain numbers look like a gap, three to one. The shares are equal.
+    expect(mainland[1] / islands[1]).toBe(3);
+    expect(mainland[1] / mainland[0]).toBeCloseTo(islands[1] / islands[0], 5);
+    expect(quiz.options.some((o) => /^No: .* three times as often$/.test(o.label))).toBe(true);
+    expect(rightAnswer(quiz).label).toMatch(/^Yes: .* the same risk/);
 
     const twin = readCheck('ccarp_bias_quiz_1_twin');
     const [home, abroad] = tableRows(twin.code_snippet).map((row) => row.cells);

@@ -166,7 +166,7 @@ describe('ccarp-rank-the-risks Step 2 lab (8 combinations)', () => {
 describe('ccarp-rank-the-risks twins flip the deciding fact', () => {
   it.each([
     ['ccarp_risks_quiz_1', 'workspace of its own', 'higher monthly spend cap'],
-    ['ccarp_risks_quiz_2', 'version number', 'three checked tools'],
+    ['ccarp_risks_quiz_2', 'version number', 'three descriptions are unchanged'],
     ['ccarp_risks_quiz_3', 'weekly newsletter', 'season passes'],
   ])('%s: an answer that is wrong in the quiz is right in the twin', (quizId, twinRight, quizRight) => {
     expect(rightLabel(quizId)).toContain(quizRight);
