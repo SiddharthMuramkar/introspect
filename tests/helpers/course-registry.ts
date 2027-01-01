@@ -238,6 +238,12 @@ export const CCAR_P_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
 /** Every own Lesson of `ccdv-p` in study order. Each one has 4 Steps and 3 recall twins. */
 export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // BEGIN Topic 1: ccdvp-monitoring (#276)
+  // Position 1: ccdvp-record-a-run
+  //#record-a-run# 'ccdvp-record-a-run',
+  // Position 2: ccdvp-alert-on-what-users-feel
+  //#alert-on-what-users-feel# 'ccdvp-alert-on-what-users-feel',
+  // Position 3: ccdvp-find-the-pattern
+  //#find-the-pattern# 'ccdvp-find-the-pattern',
   // END Topic 1: ccdvp-monitoring
 
   // BEGIN Topic 2: ccdvp-evaluation (#277)

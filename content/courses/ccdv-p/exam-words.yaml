@@ -4,6 +4,149 @@ exam_guide_version: "1.0"
 entries: []
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
+  #find-the-pattern# - id: ccdvp-word-aggregation
+  #find-the-pattern#   word: "aggregation"
+  #find-the-pattern#   plain_sentence: "Adding up many runs to see what one run hides."
+  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
+  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
+  #find-the-pattern#   beat_id: beat_2_what_failures_share
+  #find-the-pattern#   step_number: 2
+  #find-the-pattern#   doc_url: https://www.anthropic.com/research/clio
+
+  #alert-on-what-users-feel# - id: ccdvp-word-anomalous-usage
+  #alert-on-what-users-feel#   word: "anomalous usage"
+  #alert-on-what-users-feel#   plain_sentence: "Use that is far from the usual level of this key or customer."
+  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
+  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
+  #alert-on-what-users-feel#   beat_id: beat_4_split_the_bill
+  #alert-on-what-users-feel#   step_number: 4
+  #alert-on-what-users-feel#   doc_url: https://code.claude.com/docs/en/monitoring-usage
+
+  #alert-on-what-users-feel# - id: ccdvp-word-burn-rate
+  #alert-on-what-users-feel#   word: "burn rate"
+  #alert-on-what-users-feel#   plain_sentence: "How fast the allowed misses are used up."
+  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
+  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
+  #alert-on-what-users-feel#   beat_id: beat_3_page_or_ticket
+  #alert-on-what-users-feel#   step_number: 3
+  #alert-on-what-users-feel#   doc_url: https://sre.google/workbook/alerting-on-slos/
+
+  #record-a-run# - id: ccdvp-word-cache-diagnostics
+  #record-a-run#   word: "cache diagnostics"
+  #record-a-run#   plain_sentence: "The API's answer to: what changed since my last request?"
+  #record-a-run#   lesson_id: ccdvp-record-a-run
+  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
+  #record-a-run#   beat_id: beat_3_count_tokens_once
+  #record-a-run#   step_number: 3
+  #record-a-run#   doc_url: https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics
+
+  #record-a-run# - id: ccdvp-word-content-capture
+  #record-a-run#   word: "content capture"
+  #record-a-run#   plain_sentence: "How much of the text your records keep."
+  #record-a-run#   lesson_id: ccdvp-record-a-run
+  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
+  #record-a-run#   beat_id: beat_4_keep_enough_text
+  #record-a-run#   step_number: 4
+  #record-a-run#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+
+  #record-a-run# - id: ccdvp-word-distributed-trace
+  #record-a-run#   word: "distributed trace"
+  #record-a-run#   plain_sentence: "All steps of one run under one ID, also those on other servers."
+  #record-a-run#   lesson_id: ccdvp-record-a-run
+  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
+  #record-a-run#   beat_id: beat_1_one_run_id
+  #record-a-run#   step_number: 1
+  #record-a-run#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry
+
+  #alert-on-what-users-feel# - id: ccdvp-word-error-budget
+  #alert-on-what-users-feel#   word: "error budget"
+  #alert-on-what-users-feel#   plain_sentence: "The misses that the goal allows."
+  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
+  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
+  #alert-on-what-users-feel#   beat_id: beat_2_goal_and_misses
+  #alert-on-what-users-feel#   step_number: 2
+  #alert-on-what-users-feel#   doc_url: https://sre.google/sre-book/service-level-objectives/
+
+  #find-the-pattern# - id: ccdvp-word-failure-cohort
+  #find-the-pattern#   word: "failure cohort"
+  #find-the-pattern#   plain_sentence: "A group of failed runs with something in common."
+  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
+  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
+  #find-the-pattern#   beat_id: beat_2_what_failures_share
+  #find-the-pattern#   step_number: 2
+  #find-the-pattern#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+
+  #record-a-run# - id: ccdvp-word-grounding-and-reasoning-traceability
+  #record-a-run#   word: "grounding and reasoning traceability"
+  #record-a-run#   plain_sentence: "You can follow an answer back to its passage and its steps."
+  #record-a-run#   lesson_id: ccdvp-record-a-run
+  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
+  #record-a-run#   beat_id: beat_4_keep_enough_text
+  #record-a-run#   step_number: 4
+  #record-a-run#   doc_url: https://platform.claude.com/docs/en/build-with-claude/citations
+
+  #find-the-pattern# - id: ccdvp-word-quality-drift
+  #find-the-pattern#   word: "quality drift"
+  #find-the-pattern#   plain_sentence: "Answers get worse while nothing fails."
+  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
+  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
+  #find-the-pattern#   beat_id: beat_3_quiet_decline
+  #find-the-pattern#   step_number: 3
+  #find-the-pattern#   doc_url: https://www.anthropic.com/research/april-23-postmortem
+
+  #find-the-pattern# - id: ccdvp-word-sampling-strategy
+  #find-the-pattern#   word: "sampling strategy"
+  #find-the-pattern#   plain_sentence: "The rule that says which runs you keep."
+  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
+  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
+  #find-the-pattern#   beat_id: beat_1_runs_to_keep
+  #find-the-pattern#   step_number: 1
+  #find-the-pattern#   doc_url: https://platform.claude.com/docs/en/manage-claude/opentelemetry/api
+
+  #alert-on-what-users-feel# - id: ccdvp-word-sli
+  #alert-on-what-users-feel#   word: "SLI (service level indicator)"
+  #alert-on-what-users-feel#   plain_sentence: "The number that shows if users got what they came for."
+  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
+  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
+  #alert-on-what-users-feel#   beat_id: beat_1_good_chat
+  #alert-on-what-users-feel#   step_number: 1
+  #alert-on-what-users-feel#   doc_url: https://sre.google/sre-book/service-level-objectives/
+
+  #alert-on-what-users-feel# - id: ccdvp-word-slo
+  #alert-on-what-users-feel#   word: "SLO (service level objective)"
+  #alert-on-what-users-feel#   plain_sentence: "The goal for that number, for named traffic and a period."
+  #alert-on-what-users-feel#   lesson_id: ccdvp-alert-on-what-users-feel
+  #alert-on-what-users-feel#   lesson_title: "Set an alert that rings for the right thing"
+  #alert-on-what-users-feel#   beat_id: beat_2_goal_and_misses
+  #alert-on-what-users-feel#   step_number: 2
+  #alert-on-what-users-feel#   doc_url: https://sre.google/sre-book/service-level-objectives/
+
+  #record-a-run# - id: ccdvp-word-structured-log-event
+  #record-a-run#   word: "structured log event"
+  #record-a-run#   plain_sentence: "One line with fixed fields that software can search."
+  #record-a-run#   lesson_id: ccdvp-record-a-run
+  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
+  #record-a-run#   beat_id: beat_2_searchable_log
+  #record-a-run#   step_number: 2
+  #record-a-run#   doc_url: https://code.claude.com/docs/en/agent-sdk/observability
+
+  #find-the-pattern# - id: ccdvp-word-systemic-issue
+  #find-the-pattern#   word: "systemic issue"
+  #find-the-pattern#   plain_sentence: "A fault that sits in many runs, not in one."
+  #find-the-pattern#   lesson_id: ccdvp-find-the-pattern
+  #find-the-pattern#   lesson_title: "Find the pattern behind many failed runs"
+  #find-the-pattern#   beat_id: beat_4_fix_worst_first
+  #find-the-pattern#   step_number: 4
+  #find-the-pattern#   doc_url: https://www.anthropic.com/research/a-postmortem-of-three-recent-issues
+
+  #record-a-run# - id: ccdvp-word-zero-data-retention
+  #record-a-run#   word: "zero data retention"
+  #record-a-run#   plain_sentence: "An agreement about what Anthropic stores, not about your own copies."
+  #record-a-run#   lesson_id: ccdvp-record-a-run
+  #record-a-run#   lesson_title: "Record a run so that you can explain it later"
+  #record-a-run#   beat_id: beat_4_keep_enough_text
+  #record-a-run#   step_number: 4
+  #record-a-run#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
   # END Topic 1: ccdvp-monitoring
 
   # BEGIN Topic 2: ccdvp-evaluation (Proving that answers are good, #277)
