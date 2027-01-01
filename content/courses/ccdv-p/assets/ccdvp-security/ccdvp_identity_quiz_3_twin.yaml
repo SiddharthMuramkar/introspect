@@ -17,39 +17,41 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The flipped fact: nobody has read the key. The agent used it through the proxy for something that
-  the job doesn't need. So the change that answered no wish in the quiz is right here. Ask what the
-  key may do.
+  the job doesn't need. So the change that answered no wish in the quiz is right here. Each option
+  limits something else about a key: who reads it, how long it works, what it can do and who uses
+  it. Ask which of these limits would have stopped yesterday's request.
 prompt_markdown: >-
-  At night, when nobody is there, a zoo's agent orders parcels from a delivery company. The zoo's
-  key opens its whole account at the company. A proxy adds this fixed key to each request, so the
-  agent never sees it. Yesterday, a planted text made the agent change the zoo's bank details at the
-  company through the proxy. Next time, such a request must fail, and the orders must still go out
-  at night. What should the zoo do?
+  At night, a zoo's agent orders parcels from a delivery company. A proxy adds the zoo's fixed key
+  to each request, so the agent never sees it. This key opens the zoo's whole account at the
+  company. Yesterday, a planted text made the agent change the zoo's bank details through the proxy.
+  Next time, the company has to refuse such a request, and the orders must still go out. The company
+  offers many kinds of keys. Which key should the proxy add?
 options:
-  - option_id: opt_e2t8w4h6
-    label: "Ask the company for a key that is made for orders"
-  - option_id: opt_a7n3c9k5
-    label: "Let a keeper approve each request before it goes out"
   - option_id: opt_u4y6b2v8
-    label: "Keep the key in a vault that the agent can't open"
+    label: "A key that the agent can't read or copy"
   - option_id: opt_z9q5m7r3
-    label: "Put a new key into the proxy each night and stop the old one"
+    label: "A key that stops working after one night"
+  - option_id: opt_e2t8w4h6
+    label: "A key that fails for everything but orders"
+  - option_id: opt_a7n3c9k5
+    label: "A key that no other program of the zoo uses"
 server_only:
   correct_option_ids:
     - opt_e2t8w4h6
   per_option_rationales:
-    opt_e2t8w4h6: >
-      This key can order parcels and nothing else. So the company's system refuses a change to the
-      bank details, whoever sends it. A proxy hides a key. But through the proxy, the agent can
-      still do all that the key may do.
-    opt_a7n3c9k5: >
-      Nobody is there at night, so the orders would wait until the morning.
     opt_u4y6b2v8: >
       This is right when the agent can read the key. Here it never saw the key. The next bad request
       would get the key on its way out, as before.
     opt_z9q5m7r3: >
-      Nobody has stolen the key. The new one would have the same rights, and the same request would
-      work again.
+      This is right when somebody has stolen a copy, because it ends soon. Here nobody has one, and
+      the next night's key would open the whole account again.
+    opt_e2t8w4h6: >
+      Now the company's system refuses a change to the bank details, whoever sends it, and orders
+      still work. A proxy hides a key. But through the proxy, the agent can still do all that the
+      key may do.
+    opt_a7n3c9k5: >
+      This is right when you want to see which program did it, or stop one program alone. But with
+      such a key, the agent could still change the bank details.
   explanation_summary: >
     A hidden key is as strong as before. Whoever controls the agent can do what the key may do. So
     limit the key to what the job needs.
