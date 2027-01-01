@@ -120,6 +120,21 @@ describe('Ticket #149 Slice 1 — Device state, immediate hydration, cross-devic
     });
   });
 
+  it('keeps the newest server time this device has seen, and reads state saved without one', () => {
+    vi.stubGlobal('window', { localStorage: createMemoryStorage() });
+    writeAttemptLocalState('lrn_1', 'att_1', { serverOffsetMs: 500 });
+    expect(readAttemptLocalState('lrn_1', 'att_1')?.serverNowMs).toBeNull();
+
+    writeAttemptLocalState('lrn_1', 'att_1', { serverOffsetMs: 600, serverNowMs: 2_000 });
+    // A late reply, then a move to another question
+    writeAttemptLocalState('lrn_1', 'att_1', { serverOffsetMs: 700, serverNowMs: 1_000 });
+    writeAttemptLocalState('lrn_1', 'att_1', { currentPosition: 3 });
+    expect(readAttemptLocalState('lrn_1', 'att_1')).toMatchObject({
+      serverOffsetMs: 700,
+      serverNowMs: 2_000,
+    });
+  });
+
   it('tracks single-use fresh-start markers in sessionStorage under introspect: prefix', () => {
     const localStorage = createMemoryStorage();
     const sessionStorage = createMemoryStorage();

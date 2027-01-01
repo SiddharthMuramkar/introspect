@@ -13,7 +13,7 @@ vi.mock('next/link', () => ({
     React.createElement('a', { href, ...rest }, children),
 }));
 
-import { adjustServerOffsetMs } from '@/components/assessments/runner-sync';
+import { adjustServerOffsetMs, resolveStartOffsetMs } from '@/components/assessments/runner-sync';
 import { TopicTestRunner } from '@/components/assessments/TopicTestRunner';
 import { MockExamRunner } from '@/components/mocks/MockExamRunner';
 import {
@@ -27,6 +27,12 @@ import type { ActiveAttemptDetailDTO, AttemptItemDTO } from '@/lib/assessments/t
 
 const ATTEMPT_ID = 'att_uncertain';
 const LEARNER_ID = 'learner_uncertain';
+
+const trueNowMs = Date.now.bind(Date);
+
+/** Changes the clock of this device only. `vi.restoreAllMocks()` puts it right again. */
+const setDeviceClock = (aheadMs: number) =>
+  void vi.spyOn(Date, 'now').mockImplementation(() => trueNowMs() + aheadMs);
 
 /** How the stub server treats the next answer saves. */
 type SaveMode = 'ok' | 'saved_reply_lost' | 'never_arrives' | 'attempt_expired';
@@ -55,7 +61,7 @@ class StubServer {
     private readonly multi: boolean,
     initialIds: string[]
   ) {
-    this.answer = { ids: initialIds, atMs: Date.now() - 60_000, rev: 1 };
+    this.answer = { ids: initialIds, atMs: trueNowMs() - 60_000, rev: 1 };
   }
 
   private response() {
@@ -102,10 +108,10 @@ class StubServer {
       returnUrl: '/course',
       resultsUrl: `/attempts/${ATTEMPT_ID}/results`,
       status: this.status,
-      startedAt: new Date(Date.now() - 120_000).toISOString(),
+      startedAt: new Date(trueNowMs() - 120_000).toISOString(),
       submittedAt: null,
       abandonedAt: null,
-      expiresAt: isMock ? new Date(Date.now() + 3_600_000).toISOString() : null,
+      expiresAt: isMock ? new Date(trueNowMs() + 3_600_000).toISOString() : null,
       serverNow: new Date().toISOString(),
       questionCount: 1,
       answeredCount: 1,
@@ -187,6 +193,40 @@ describe('adjustServerOffsetMs', () => {
   it('ignores a missing or malformed server time', () => {
     expect(adjustServerOffsetMs(7, undefined, 0, 1)).toBe(7);
     expect(adjustServerOffsetMs(7, 'soon', 0, 1)).toBe(7);
+  });
+});
+
+describe('resolveStartOffsetMs', () => {
+  const at = (ms: number) => new Date(ms).toISOString();
+
+  it('uses the clock of a fresh page, even if the saved one is higher', () => {
+    const saved = { serverOffsetMs: 600_000, serverNowMs: 1_000_000 };
+    expect(resolveStartOffsetMs(0, at(1_000_001), saved)).toBe(0);
+  });
+
+  it('uses the saved clock for a page restored from cache, unless the page proves it wrong', () => {
+    const page = at(1_000_000);
+    expect(
+      resolveStartOffsetMs(-60_000, page, { serverOffsetMs: 5_000, serverNowMs: 1_000_000 })
+    ).toBe(5_000);
+    expect(
+      resolveStartOffsetMs(-60_000, page, { serverOffsetMs: -600_000, serverNowMs: 1_000_000 })
+    ).toBe(-60_000);
+  });
+
+  it('takes the higher offset when the saved clock has no server time yet', () => {
+    const page = at(1_000_000);
+    expect(resolveStartOffsetMs(-60_000, page, { serverOffsetMs: 5_000, serverNowMs: null })).toBe(
+      5_000
+    );
+    expect(resolveStartOffsetMs(0, page, { serverOffsetMs: -600_000, serverNowMs: null })).toBe(0);
+  });
+
+  it('uses the only clock there is', () => {
+    expect(resolveStartOffsetMs(7, at(1_000_000), null)).toBe(7);
+    expect(
+      resolveStartOffsetMs(0, undefined, { serverOffsetMs: 5_000, serverNowMs: 1_000_000 })
+    ).toBe(5_000);
   });
 });
 
@@ -301,9 +341,27 @@ describe.each(CASES)(
         dom.win.dispatchEvent(new MiniEvent('popstate'));
       });
     const submitWarning = () => container.findByTestId('pre-submit-flush-guard')?.textContent;
+    const timeUpBar = () => container.findByTestId('mock-expiry-lock-banner')?.textContent;
+    const runOutOfTime = async () => {
+      setDeviceClock(7_200_000);
+      await vi.waitFor(async () => {
+        await settle();
+        expect(timeUpBar()).toBeTruthy();
+      });
+    };
+    const startBlank = async () => {
+      await unmount();
+      dom.win.localStorage.clear();
+      server.answer = { ids: null, atMs: null, rev: 0 };
+      await mount(server.attempt(formKind));
+    };
 
     const WAITING = "You're offline. 1 answer is waiting on this device.";
     const TRYING_AGAIN = 'Not saved yet. Trying again.';
+    const MAY_COUNT =
+      'Question 1 may not be saved yet. If you submit now, it may count as blank, or your earlier answer may count.';
+    const MAY_HAVE_BEEN_SAVED =
+      "Time's up. Question 1 may not have been saved in time. It may count as blank, or your earlier answer may count.";
 
     beforeEach(async () => {
       dom = createMiniDom(`/attempts/${ATTEMPT_ID}`);
@@ -319,6 +377,7 @@ describe.each(CASES)(
 
     afterEach(async () => {
       await unmount();
+      vi.restoreAllMocks();
       vi.unstubAllGlobals();
     });
 
@@ -347,11 +406,8 @@ describe.each(CASES)(
 
     it('warns instead of submitting while the restored answer cannot be saved', async () => {
       await loseReplyThenRestoreOffline();
-      await click(container.findByTestId('review-submit-button'));
-      await click(container.findByTestId('confirm-submit-button'));
-      expect(container.findByTestId('pre-submit-flush-guard')?.textContent).toContain(
-        'For question 1, your earlier answer counts.'
-      );
+      await openReviewAndSubmit();
+      expect(submitWarning()).toContain(MAY_COUNT);
       expect(server.submits).toBe(0);
     });
 
@@ -763,16 +819,71 @@ describe.each(CASES)(
       });
     });
 
-    describe('when the question was blank', () => {
-      const MAY_COUNT =
-        'Question 1 may not be saved yet. If you submit now, it may count as blank, or your earlier answer may count.';
-
+    describe('after a slow device clock was put right and the page reloaded', () => {
       beforeEach(async () => {
         await unmount();
         dom.win.localStorage.clear();
-        server.answer = { ids: null, atMs: null, rev: 0 };
+        setDeviceClock(-600_000);
+        await mount(server.attempt(formKind));
+        await unmount();
+        setDeviceClock(0);
+        // The check after the reload gets no reply, so only the page itself tells the time.
+        server.readsFail = true;
         await mount(server.attempt(formKind));
       });
+
+      it('does not stamp a click later than it was', async () => {
+        await choose(away);
+        expect(server.answer.ids).toEqual(changed);
+        await settle(20);
+        // Otherwise the server would ignore every later choice made on another device.
+        expect(server.answer.atMs).toBeLessThan(trueNowMs());
+      });
+
+      if (formKind === 'mock_exam') {
+        it('shows the right time left', () => {
+          expect(container.findByTestId('mock-timer-display')?.textContent).toMatch(
+            /0:59:5\d|1:00:00/
+          );
+        });
+      }
+    });
+
+    describe.each(['blank', 'answered'])(
+      'when the question was %s, and a save arrived but its reply was lost',
+      (before) => {
+        beforeEach(async () => {
+          if (before === 'blank') await startBlank();
+          server.saveMode = 'saved_reply_lost';
+          await choose('B');
+          expect(server.answer.ids).toEqual(before === 'blank' ? ['B'] : changed);
+          await goOffline();
+        });
+
+        it('does not claim to know what a submit would count', async () => {
+          await openReviewAndSubmit();
+          expect(submitWarning()).toContain(MAY_COUNT);
+          expect(submitWarning()).not.toMatch(/it counts as blank|your earlier answer counts/);
+        });
+
+        if (formKind === 'mock_exam') {
+          it('does not claim it at time-up, and names nothing once that answer is graded', async () => {
+            await runOutOfTime();
+            expect(timeUpBar()).toContain(MAY_HAVE_BEEN_SAVED);
+            expect(timeUpBar()).not.toMatch(/counts as blank|your earlier answer counts/);
+
+            server.status = 'expired';
+            await goOnline();
+            expect(timeUpBar()).toBeTruthy();
+            expect(timeUpBar()).not.toMatch(/question 1|earlier answer/i);
+            expect(resultsPageSentence()).toBeNull();
+          });
+        }
+      }
+    );
+
+    describe('when the question was blank', () => {
+      beforeEach(startBlank);
 
       const loseReplyThenFail = async () => {
         server.saveMode = 'saved_reply_lost';
@@ -823,15 +934,30 @@ describe.each(CASES)(
         );
       });
 
+      it('no longer says it counts as blank once a later try gets no reply', async () => {
+        await goOffline();
+        await choose('B');
+        await openReviewAndSubmit();
+        expect(submitWarning()).toContain('it counts as blank.');
+        server.saveMode = 'saved_reply_lost';
+        server.readsFail = true;
+        await goOnline();
+        expect(server.answer.ids).toEqual(['B']);
+        expect(submitWarning()).toContain(MAY_COUNT);
+      });
+
       if (formKind === 'mock_exam') {
-        it('says the same when time runs out', async () => {
+        it('says the same when time runs out, until the graded answer is known', async () => {
           await loseReplyThenFail();
           server.status = 'expired';
           server.saveMode = 'attempt_expired';
+          server.readsFail = true;
           await click(container.findByTestId('save-status'));
-          expect(container.findByTestId('mock-expiry-lock-banner')?.textContent).toContain(
-            "Time's up. Question 1 may not have been saved in time. It may count as blank, or your earlier answer may count."
-          );
+          expect(timeUpBar()).toContain(MAY_HAVE_BEEN_SAVED);
+
+          server.readsFail = false;
+          await goOnline();
+          expect(timeUpBar()).toContain("Time's up. For question 1, your earlier answer counts.");
           expect(resultsPageSentence()).toBe('For question 1, your earlier answer counts.');
         });
       }
@@ -855,6 +981,21 @@ describe.each(CASES)(
         server.status = 'expired';
         await goOnline();
         expect(recordedAsUnsaved()).toEqual([original]);
+        expect(resultsPageSentence()).toBe('For question 1, your earlier answer counts.');
+      });
+
+      it('keeps telling the learner after the cached exam page was opened again', async () => {
+        const cachedPage = cachedPageData();
+        await goOffline();
+        await choose(away);
+        server.status = 'expired';
+        server.saveMode = 'attempt_expired';
+        await goOnline();
+        expect(resultsPageSentence()).toBe('For question 1, your earlier answer counts.');
+
+        await unmount();
+        await mount(cachedPage);
+        expect(recordedAsUnsaved()).toEqual([changed]);
         expect(resultsPageSentence()).toBe('For question 1, your earlier answer counts.');
       });
 
@@ -887,3 +1028,104 @@ describe.each(CASES)(
     }
   }
 );
+
+describe('MockExamRunner: the mix of unsaved answers in two reference pictures', () => {
+  // `mock-submit-blocked` and `mock-time-up-offline` in tests/visual. See `keepPicturedMockText`.
+  let dom: ReturnType<typeof createMiniDom>;
+  let container: MiniElement;
+  let root: Root | null = null;
+
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
+  const click = async (testId: string) => {
+    const target = container.findByTestId(testId)!;
+    const input = target.findAll((el) => el.tagName === 'INPUT')[0];
+    await act(async () => {
+      (input ?? target).dispatchEvent(
+        new MiniEvent('click', { bubbles: true, button: 0, detail: 1 })
+      );
+    });
+    await settle();
+  };
+  const answer = async (questionNumber: number, letter: string) => {
+    await click(`nav-item-${questionNumber - 1}`);
+    await click(`option-${letter}`);
+  };
+  const unmount = async () => {
+    await act(async () => root?.unmount());
+    root = null;
+  };
+
+  /** From the first page on, no request gets a reply. Question 1 is saved as A, the rest is blank. */
+  const start = async ({ answersQuestion5 }: { answersQuestion5: boolean }) => {
+    await unmount();
+    dom = createMiniDom(`/attempts/${ATTEMPT_ID}`);
+    for (const [name, value] of Object.entries(dom.globals)) vi.stubGlobal(name, value);
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const attempt = new StubServer(false, ['A']).attempt('mock_exam');
+    const [first] = attempt.items;
+    const blank = { ...first.response, selectedOptionId: null, answerUpdatedAtMs: null };
+    attempt.items = [0, 1, 2, 3, 4].map((itemPosition) => ({
+      ...first,
+      itemPosition,
+      response: itemPosition === 0 ? first.response : blank,
+    }));
+    container = dom.doc.body.appendChild(dom.doc.createElement('div'));
+    root = createRoot(container as unknown as HTMLElement);
+    await act(async () =>
+      root!.render(React.createElement(MockExamRunner, { initialAttempt: attempt }))
+    );
+    await settle();
+
+    await answer(2, 'A');
+    (navigator as unknown as { onLine: boolean }).onLine = false;
+    await act(async () => void dom.win.dispatchEvent(new MiniEvent('offline')));
+    await answer(3, 'A');
+    await answer(4, 'B');
+    if (answersQuestion5) await answer(5, 'A');
+    await answer(1, 'B');
+  };
+
+  afterEach(async () => {
+    await unmount();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps its text in the Submit box, and no other mix gets that text', async () => {
+    const submitWarning = async () => {
+      await click('review-submit-button');
+      await click('confirm-submit-button');
+      return container.findByTestId('pre-submit-flush-guard')?.textContent;
+    };
+    await start({ answersQuestion5: false });
+    expect(await submitWarning()).toContain(
+      "Questions 2 to 4 aren't saved yet. If you submit now, they count as blank. For question 1, your earlier answer counts.Try again"
+    );
+    await start({ answersQuestion5: true });
+    expect(await submitWarning()).toContain(
+      "Questions 3 to 5 aren't saved yet. If you submit now, they count as blank. For question 1, your earlier answer counts. Question 2 may not be saved yet. If you submit now, it may count as blank, or your earlier answer may count.Try again"
+    );
+  });
+
+  it('keeps its text in the time-up bar, and no other mix gets that text', async () => {
+    const expectTimeUpBar = async (text: string) => {
+      setDeviceClock(7_200_000);
+      await vi.waitFor(async () => {
+        await settle();
+        expect(container.findByTestId('mock-expiry-lock-banner')?.textContent).toContain(text);
+      });
+      setDeviceClock(0);
+    };
+    await start({ answersQuestion5: false });
+    await expectTimeUpBar(
+      "Time's up. Questions 2 to 4 weren't saved in time and count as blank. For question 1, your earlier answer counts. Your results"
+    );
+    await start({ answersQuestion5: true });
+    await expectTimeUpBar(
+      "Time's up. Questions 3 to 5 weren't saved in time and count as blank. For question 1, your earlier answer counts. Question 2 may not have been saved in time. It may count as blank, or your earlier answer may count. Your results"
+    );
+  });
+});

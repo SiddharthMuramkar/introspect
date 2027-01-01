@@ -35,6 +35,8 @@ export interface ExpiredUnsavedAnswer {
   itemPosition: number;
   selectedOptionId: string | null;
   selectedOptionIds?: string[] | null;
+  /** Click time. Tells a later visit whether the server graded this answer or a newer one. */
+  answerUpdatedAtMs?: number | null;
 }
 
 export interface AttemptLocalState {
@@ -43,6 +45,8 @@ export interface AttemptLocalState {
   mode: 'question' | 'review';
   expiresAtMs: number | null;
   serverOffsetMs: number | null;
+  /** The newest server time this device has seen. A page sent later than this is fresh. */
+  serverNowMs: number | null;
   updatedAt: string;
 }
 
@@ -477,6 +481,10 @@ export function clearAttemptOfflineBuffer(learnerId: string, attemptId: string):
   }
 }
 
+function pickClickTime(value: unknown): { answerUpdatedAtMs?: number } {
+  return typeof value === 'number' && Number.isFinite(value) ? { answerUpdatedAtMs: value } : {};
+}
+
 export function writeAttemptExpiredUnsavedAnswers(
   learnerId: string,
   attemptId: string,
@@ -494,22 +502,26 @@ export function writeAttemptExpiredUnsavedAnswers(
     const byPos = new Map<number, ExpiredUnsavedAnswer>();
     for (const a of answers) {
       if (!Number.isInteger(a.itemPosition) || a.itemPosition < 0) continue;
+      const clickTime = pickClickTime(a.answerUpdatedAtMs);
       if (a.selectedOptionIds !== undefined) {
         const normalizedIds = normalizeSelectedOptionIds(a.selectedOptionIds, a.selectedOptionId);
         byPos.set(a.itemPosition, {
           itemPosition: a.itemPosition,
           selectedOptionId: normalizedIds?.[0] ?? null,
           selectedOptionIds: normalizedIds,
+          ...clickTime,
         });
       } else if (a.selectedOptionId === null) {
         byPos.set(a.itemPosition, {
           itemPosition: a.itemPosition,
           selectedOptionId: null,
+          ...clickTime,
         });
       } else if (typeof a.selectedOptionId === 'string' && a.selectedOptionId.length > 0) {
         byPos.set(a.itemPosition, {
           itemPosition: a.itemPosition,
           selectedOptionId: a.selectedOptionId,
+          ...clickTime,
         });
       }
     }
@@ -542,10 +554,12 @@ export function readAttemptExpiredUnsavedAnswers(
         itemPosition?: unknown;
         selectedOptionId?: unknown;
         selectedOptionIds?: unknown;
+        answerUpdatedAtMs?: unknown;
       };
       if (typeof rec.itemPosition !== 'number' || !Number.isInteger(rec.itemPosition) || rec.itemPosition < 0) {
         continue;
       }
+      const clickTime = pickClickTime(rec.answerUpdatedAtMs);
       const hasIdsProp = Object.prototype.hasOwnProperty.call(rec, 'selectedOptionIds');
       if (hasIdsProp) {
         if (rec.selectedOptionIds !== null && !Array.isArray(rec.selectedOptionIds)) continue;
@@ -557,16 +571,19 @@ export function readAttemptExpiredUnsavedAnswers(
           itemPosition: rec.itemPosition,
           selectedOptionId: normalizedIds?.[0] ?? null,
           selectedOptionIds: normalizedIds,
+          ...clickTime,
         });
       } else if (rec.selectedOptionId === null) {
         results.push({
           itemPosition: rec.itemPosition,
           selectedOptionId: null,
+          ...clickTime,
         });
       } else if (typeof rec.selectedOptionId === 'string' && rec.selectedOptionId.length > 0) {
         results.push({
           itemPosition: rec.itemPosition,
           selectedOptionId: rec.selectedOptionId,
+          ...clickTime,
         });
       }
     }
@@ -603,12 +620,17 @@ export function readAttemptLocalState(
       typeof rec.serverOffsetMs === 'number' && Number.isFinite(rec.serverOffsetMs)
         ? rec.serverOffsetMs
         : null;
+    const serverNowMs =
+      typeof rec.serverNowMs === 'number' && Number.isFinite(rec.serverNowMs)
+        ? rec.serverNowMs
+        : null;
     const updatedAt = typeof rec.updatedAt === 'string' ? rec.updatedAt : '';
     return {
       currentPosition,
       mode,
       expiresAtMs,
       serverOffsetMs,
+      serverNowMs,
       updatedAt,
     };
   } catch {
@@ -625,6 +647,8 @@ export function writeAttemptLocalState(
   const storage = getSafeStorage();
   if (!storage || !learnerId || !attemptId) return null;
   const existing = readAttemptLocalState(learnerId, attemptId);
+  // Replies can arrive out of order, and other tabs write here too.
+  const newestServerNowMs = Math.max(patch.serverNowMs ?? 0, existing?.serverNowMs ?? 0);
   const next: AttemptLocalState = {
     currentPosition:
       typeof patch.currentPosition === 'number' &&
@@ -639,6 +663,7 @@ export function writeAttemptLocalState(
       patch.serverOffsetMs !== undefined
         ? patch.serverOffsetMs
         : (existing?.serverOffsetMs ?? null),
+    serverNowMs: newestServerNowMs > 0 ? newestServerNowMs : null,
     updatedAt: new Date().toISOString(),
   };
   try {

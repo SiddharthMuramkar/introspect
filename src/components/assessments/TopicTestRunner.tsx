@@ -68,13 +68,14 @@ import {
   hasUncertainAnswerSave,
   hydrateResponsesFromDeviceBuffer,
   isReviewHistoryActive,
-  mayHoldEarlierAnswer,
   mergeServerItemsIntoResponses,
   mergeStorageBufferIntoResponses,
+  parseServerNowMs,
   pushReviewHistoryEntry,
   reconcileSavedResponse,
   resolveBaseResponseForMutation,
   resolveLastTouchedItemPosition,
+  resolveStartOffsetMs,
   trackSentAnswer,
   type LocalResponseMap,
   type ServerAnswerTimes,
@@ -249,6 +250,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   );
   const uncertainAnswerSavesRef = useRef<UncertainAnswerSaves>(new Map());
   const serverAnswerTimesRef = useRef<ServerAnswerTimes>(new Map());
+  const pageServerNowRef = useRef<string | undefined>(initialAttempt.serverNow);
   const serverOffsetMsRef = useRef<number>(
     initialAttempt.serverNow && Number.isFinite(Date.parse(initialAttempt.serverNow))
       ? Date.parse(initialAttempt.serverNow) - Date.now()
@@ -363,10 +365,11 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
   // Saved on this device too, so a page restored from cache starts from the best known clock.
   const syncServerClock = useCallback(
     (serverNow: string | undefined, sentAtMs: number) => {
+      const serverNowMs = parseServerNowMs(serverNow);
+      if (serverNowMs === null) return;
       const offsetMs = adjustServerOffsetMs(serverOffsetMsRef.current, serverNow, sentAtMs);
-      if (offsetMs === serverOffsetMsRef.current) return;
       serverOffsetMsRef.current = offsetMs;
-      writeAttemptLocalState(learnerId, attemptId, { serverOffsetMs: offsetMs });
+      writeAttemptLocalState(learnerId, attemptId, { serverOffsetMs: offsetMs, serverNowMs });
     },
     [attemptId, learnerId]
   );
@@ -1028,12 +1031,15 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
 
     const savedState = readAttemptLocalState(learnerId, attemptId);
     const reviewHashActive = isReviewHistoryActive();
-    // A page can only carry a clock reading that is too old, so the higher offset is better.
-    serverOffsetMsRef.current = Math.max(
+    serverOffsetMsRef.current = resolveStartOffsetMs(
       serverOffsetMsRef.current,
-      savedState?.serverOffsetMs ?? -Infinity
+      pageServerNowRef.current,
+      savedState
     );
-    writeAttemptLocalState(learnerId, attemptId, { serverOffsetMs: serverOffsetMsRef.current });
+    writeAttemptLocalState(learnerId, attemptId, {
+      serverOffsetMs: serverOffsetMsRef.current,
+      serverNowMs: parseServerNowMs(pageServerNowRef.current),
+    });
     if (savedState && savedState.currentPosition !== null) {
       hasLocalPositionRef.current = true;
       const clampedPos = Math.max(
@@ -2079,7 +2085,7 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
     }
   }, [abandonDialogOpen, endedElsewhere, sessionExpired, visualSaveStatus]);
 
-  const blockedSubmitCopy = useMemo(() => {
+  const buildBlockedSubmitCopy = () => {
     const blankNumbers: number[] = [];
     const earlierNumbers: number[] = [];
     const unsureNumbers: number[] = [];
@@ -2094,22 +2100,19 @@ export function TopicTestRunner({ initialAttempt }: TopicTestRunnerProps) {
         localSelection,
         serverConfirmedSelection: serverConfirmed,
         hasUncertainSave: hasUncertainAnswerSave(uncertainAnswerSavesRef.current, pos),
-        earlierAnswerMayBeSaved: mayHoldEarlierAnswer(
-          uncertainAnswerSavesRef.current,
-          pos,
-          resp?.answerUpdatedAtMs
-        ),
       });
       if (diffKind === 'blank') {
         blankNumbers.push(pos + 1);
       } else if (diffKind === 'earlier') {
         earlierNumbers.push(pos + 1);
-      } else if (diffKind === 'blank_or_earlier') {
+      } else if (diffKind === 'unsure') {
         unsureNumbers.push(pos + 1);
       }
     }
     return formatBlockedSubmitBody(blankNumbers, earlierNumbers, unsureNumbers);
-  }, [pendingAnswerPositions, responses]);
+  };
+  // Not memoized: refs hold whether a save got its reply.
+  const blockedSubmitCopy = showBlockedSubmitBox ? buildBlockedSubmitCopy() : '';
 
   const isEndedElsewhere = endedElsewhere !== null;
   const isInteractionDisabled = isVerifying || isEndedElsewhere;

@@ -19,6 +19,7 @@ import {
   getUnconfirmedAnswerOfflineEntries,
   getUnconfirmedFlagOfflineEntries,
   isEntryAnswerConfirmed,
+  readAttemptExpiredUnsavedAnswers,
   readAttemptLocalState,
   readAttemptOfflineBuffer,
   writeAttemptExpiredUnsavedAnswers,
@@ -34,12 +35,15 @@ import {
   SUBMIT_NO_REPLY_MESSAGE,
   TEST_REQUEST_TIMEOUT_MS,
   classifyUnsavedAnswerForPosition,
+  computeResultsExpiredUnsavedDiff,
   computeSaveRetryDelayMs,
   fetchWithTimeout,
   formatBlockedSubmitBody,
   formatOfflineWaitingStatus,
   formatTimeUpBannerText,
   isAbortError,
+  keepPicturedMockText,
+  listUngradedAnswers,
   resolveSaveAnnouncementTransition,
   type SaveAnnouncementBucket,
   type VisualSaveStatus,
@@ -85,14 +89,17 @@ import {
   getAnswersNewerThanServer,
   hasUncertainAnswerSave,
   hydrateResponsesFromDeviceBuffer,
+  isPageNewerThanSavedClock,
   isReviewHistoryActive,
   mayHoldEarlierAnswer,
   mergeServerItemsIntoResponses,
   mergeStorageBufferIntoResponses,
+  parseServerNowMs,
   pushReviewHistoryEntry,
   reconcileSavedResponse,
   resolveBaseResponseForMutation,
   resolveLastTouchedItemPosition,
+  resolveStartOffsetMs,
   trackSentAnswer,
   type LocalResponseMap,
   type ServerAnswerTimes,
@@ -512,6 +519,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   const expiresAtMsRef = useRef<number>(safeInitialExpiresMs);
   const uncertainAnswerSavesRef = useRef<UncertainAnswerSaves>(new Map());
   const serverAnswerTimesRef = useRef<ServerAnswerTimes>(new Map());
+  const pageServerNowRef = useRef<string | undefined>(initialAttempt.serverNow);
   const serverOffsetMsRef = useRef<number>(initialServerOffsetMs);
   const lastClickServerMsRef = useRef<number>(0);
 
@@ -704,10 +712,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
   // Saved on this device too, so a page restored from cache starts from the best known clock.
   const syncServerClock = useCallback(
     (serverNow: string | undefined, sentAtMs: number) => {
+      const serverNowMs = parseServerNowMs(serverNow);
+      if (serverNowMs === null) return;
       const offsetMs = adjustServerOffsetMs(serverOffsetMsRef.current, serverNow, sentAtMs);
-      if (offsetMs === serverOffsetMsRef.current) return;
       serverOffsetMsRef.current = offsetMs;
-      writeAttemptLocalState(learnerId, attemptId, { serverOffsetMs: offsetMs });
+      writeAttemptLocalState(learnerId, attemptId, { serverOffsetMs: offsetMs, serverNowMs });
     },
     [attemptId, learnerId]
   );
@@ -747,6 +756,14 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     stopSubmitNoReplyPolling();
   }, [stopSubmitNoReplyPolling]);
 
+  /** True when the server had no answer here and no answer older than this one was sent. */
+  const isOnlyAnswerSent = useCallback(
+    (pos: number, serverConfirmed: string[] | null, answerMs: number | null | undefined) =>
+      sameAnswer(serverConfirmed, null) &&
+      !mayHoldEarlierAnswer(uncertainAnswerSavesRef.current, pos, answerMs),
+    []
+  );
+
   // `gradedItems` holds the answers the server graded, once it has closed the exam.
   const captureExpiredUnsavedSnapshot = useCallback((gradedItems?: readonly AttemptItemDTO[]) => {
     if (expiredUnsavedCapturedRef.current && !gradedItems) return;
@@ -762,14 +779,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       pendingSet.add(pos);
     }
     const sortedPositions = Array.from(pendingSet).sort((a, b) => a - b);
-    const gradedAnswerMs = new Map(
-      gradedItems?.map((item) => [item.itemPosition, item.response.answerUpdatedAtMs ?? null])
-    );
 
     const snapshotEntries: ExpiredUnsavedAnswer[] = [];
     const blankNumbers: number[] = [];
     const earlierNumbers: number[] = [];
     const unsureNumbers: number[] = [];
+    const onlyAnswerSentNumbers: number[] = [];
 
     for (const pos of sortedPositions) {
       const item = itemByPositionRef.current.get(pos);
@@ -778,9 +793,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       const localResp = responsesRef.current[pos];
       const bufEntry = buffer[String(pos)];
       const localAnswerMs = (localResp ?? bufEntry)?.answerUpdatedAtMs ?? null;
-      const gradedMs = gradedAnswerMs.get(pos) ?? null;
-      // The server graded this answer, or a later one from another device.
-      if (gradedMs !== null && localAnswerMs !== null && gradedMs >= localAnswerMs) continue;
       const localSelection = localResp
         ? normalizeSelectedOptionIds(
             localResp.selectedOptionIds,
@@ -803,12 +815,7 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       const diffKind = classifyUnsavedAnswerForPosition({
         localSelection,
         serverConfirmedSelection: serverConfirmed,
-        hasUncertainSave: hasUncertainAnswerSave(uncertainAnswerSavesRef.current, pos),
-        earlierAnswerMayBeSaved: mayHoldEarlierAnswer(
-          uncertainAnswerSavesRef.current,
-          pos,
-          localAnswerMs
-        ),
+        hasUncertainSave: hasUncertainAnswerSave(uncertainAnswerSavesRef.current, pos, bufEntry),
       });
 
       // Recorded even when it matches the last answer the server reported: another device may
@@ -819,10 +826,12 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
               itemPosition: pos,
               selectedOptionId: localSelection?.[0] ?? null,
               selectedOptionIds: localSelection,
+              answerUpdatedAtMs: localAnswerMs,
             }
           : {
               itemPosition: pos,
               selectedOptionId: localSelection?.[0] ?? null,
+              answerUpdatedAtMs: localAnswerMs,
             }
       );
 
@@ -830,22 +839,49 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         blankNumbers.push(pos + 1);
       } else if (diffKind === 'earlier') {
         earlierNumbers.push(pos + 1);
-      } else if (diffKind === 'blank_or_earlier') {
+      } else if (diffKind === 'unsure') {
         unsureNumbers.push(pos + 1);
+        if (isOnlyAnswerSent(pos, serverConfirmed, localAnswerMs)) {
+          onlyAnswerSentNumbers.push(pos + 1);
+        }
       }
     }
 
-    // With the graded answers known the list is final: an empty one clears an earlier guess.
-    if (snapshotEntries.length > 0 || gradedItems) {
+    // With the graded answers known, the note and the bar are final and replace earlier guesses.
+    if (gradedItems) {
+      const ungraded = listUngradedAnswers(
+        readAttemptExpiredUnsavedAnswers(learnerId, attemptId),
+        snapshotEntries,
+        gradedItems
+      );
+      expiredUnsavedCapturedRef.current = true;
+      writeAttemptExpiredUnsavedAnswers(learnerId, attemptId, ungraded);
+      const named = computeResultsExpiredUnsavedDiff(
+        ungraded,
+        gradedItems.map((item) => ({ itemPosition: item.itemPosition, ...item.response }))
+      );
+      setExpiredUnsavedBannerText(
+        named.sentence === null
+          ? null
+          : formatTimeUpBannerText(named.blankNumbers, named.earlierNumbers)
+      );
+      return;
+    }
+
+    if (snapshotEntries.length > 0) {
       expiredUnsavedCapturedRef.current = true;
       writeAttemptExpiredUnsavedAnswers(learnerId, attemptId, snapshotEntries);
     }
     if (blankNumbers.length > 0 || earlierNumbers.length > 0 || unsureNumbers.length > 0) {
+      const named = keepPicturedMockText(
+        { blankNumbers, earlierNumbers, unsureNumbers },
+        onlyAnswerSentNumbers
+      );
       setExpiredUnsavedBannerText(
-        formatTimeUpBannerText(blankNumbers, earlierNumbers, unsureNumbers)
+        formatTimeUpBannerText(named.blankNumbers, named.earlierNumbers, named.unsureNumbers)
       );
     }
-  }, [attemptId, learnerId]);
+  }, [attemptId, isOnlyAnswerSent, learnerId]);
 
   const markEndedElsewhere = useCallback(
     (reason: 'submitted' | 'abandoned', href: string) => {
@@ -2269,26 +2305,36 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       setMode(restoredMode);
       modeRef.current = restoredMode;
 
-      if (savedState.expiresAtMs !== null && savedState.serverOffsetMs !== null) {
+      serverOffsetMsRef.current = resolveStartOffsetMs(
+        serverOffsetMsRef.current,
+        pageServerNowRef.current,
+        savedState
+      );
+      if (
+        savedState.expiresAtMs !== null &&
+        !isPageNewerThanSavedClock(pageServerNowRef.current, savedState)
+      ) {
         expiresAtMsRef.current = savedState.expiresAtMs;
-        serverOffsetMsRef.current = savedState.serverOffsetMs;
-        setTimerClock({
-          expiresAtMs: savedState.expiresAtMs,
-          serverOffsetMs: savedState.serverOffsetMs,
-        });
       }
-    } else {
-      if (reviewHashActive) {
-        setMode('review');
-        modeRef.current = 'review';
-      }
-      writeAttemptLocalState(learnerId, attemptId, {
-        currentPosition: currentPositionRef.current,
-        mode: reviewHashActive ? 'review' : 'question',
+      setTimerClock({
         expiresAtMs: expiresAtMsRef.current,
         serverOffsetMs: serverOffsetMsRef.current,
       });
+    } else if (reviewHashActive) {
+      setMode('review');
+      modeRef.current = 'review';
     }
+    writeAttemptLocalState(learnerId, attemptId, {
+      ...(savedState
+        ? {}
+        : {
+            currentPosition: currentPositionRef.current,
+            mode: reviewHashActive ? 'review' : 'question',
+          }),
+      expiresAtMs: expiresAtMsRef.current,
+      serverOffsetMs: serverOffsetMsRef.current,
+      serverNowMs: parseServerNowMs(pageServerNowRef.current),
+    });
 
     if (!expiredLockRef.current && !isFreshStartRef.current) {
       void syncAttemptRef.current(false, { blocking: true, redirectOnEnded: true });
@@ -3068,10 +3114,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     }
   }, [abandonDialogOpen, isTestEnded, sessionExpired, visualSaveStatus]);
 
-  const blockedSubmitCopy = useMemo(() => {
+  const buildBlockedSubmitCopy = () => {
     const blankNumbers: number[] = [];
     const earlierNumbers: number[] = [];
     const unsureNumbers: number[] = [];
+    const onlyAnswerSentNumbers: number[] = [];
     for (const pos of pendingAnswerPositions) {
       const resp = responses[pos];
       const localSelection = normalizeSelectedOptionIds(
@@ -3083,22 +3130,30 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         localSelection,
         serverConfirmedSelection: serverConfirmed,
         hasUncertainSave: hasUncertainAnswerSave(uncertainAnswerSavesRef.current, pos),
-        earlierAnswerMayBeSaved: mayHoldEarlierAnswer(
-          uncertainAnswerSavesRef.current,
-          pos,
-          resp?.answerUpdatedAtMs
-        ),
       });
       if (diffKind === 'blank') {
         blankNumbers.push(pos + 1);
       } else if (diffKind === 'earlier') {
         earlierNumbers.push(pos + 1);
-      } else if (diffKind === 'blank_or_earlier') {
+      } else if (diffKind === 'unsure') {
         unsureNumbers.push(pos + 1);
+        if (isOnlyAnswerSent(pos, serverConfirmed, resp?.answerUpdatedAtMs)) {
+          onlyAnswerSentNumbers.push(pos + 1);
+        }
       }
     }
-    return formatBlockedSubmitBody(blankNumbers, earlierNumbers, unsureNumbers);
-  }, [pendingAnswerPositions, responses]);
+    const named = keepPicturedMockText(
+      { blankNumbers, earlierNumbers, unsureNumbers },
+      onlyAnswerSentNumbers
+    );
+    return formatBlockedSubmitBody(
+      named.blankNumbers,
+      named.earlierNumbers,
+      named.unsureNumbers
+    );
+  };
+  // Not memoized: refs hold whether a save got its reply.
+  const blockedSubmitCopy = showBlockedSubmitBox ? buildBlockedSubmitCopy() : '';
 
   const showSaveIssueSubBar =
     !isTestEnded &&

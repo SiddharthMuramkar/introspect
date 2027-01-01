@@ -20,6 +20,7 @@ import {
   formatTimeUpBannerText,
   formatTimeUpUnsavedSentence,
   isNoReplyError,
+  listUngradedAnswers,
   resolveSaveAnnouncementTransition,
 } from '@/lib/assessments/offline-save';
 import { checkStartOutcomeOnce } from '@/components/assessments/briefing-recovery';
@@ -194,6 +195,36 @@ describe('Ticket #150 Slice 2 — Retry schedule, request timeouts, copy formatt
     expect(formatTimeUpUnsavedSentence([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [11])).toBe(
       "Questions 1 to 10 weren't saved in time and count as blank. For question 11, your earlier answer counts."
     );
+  });
+
+  it('keeps answers noted by an earlier visit until the server graded them or a later choice', () => {
+    const noted = (itemPosition: number, selectedOptionId: string, answerUpdatedAtMs?: number) => ({
+      itemPosition,
+      selectedOptionId,
+      ...(answerUpdatedAtMs === undefined ? {} : { answerUpdatedAtMs }),
+    });
+    const graded = (itemPosition: number, answerUpdatedAtMs: number | null) => ({
+      itemPosition,
+      response: { answerUpdatedAtMs },
+    });
+
+    // Nothing waits on this page, as when the exam page is reopened from cache after the results.
+    expect(
+      listUngradedAnswers(
+        [noted(0, 'b', 2_000), noted(1, 'b', 2_000), noted(2, 'b', 2_000), noted(3, 'b', 2_000)],
+        [],
+        [graded(0, 1_000), graded(1, null), graded(2, 2_000), graded(3, 3_000)]
+      )
+    ).toEqual([noted(0, 'b', 2_000), noted(1, 'b', 2_000)]);
+
+    // The newest answer per question counts, and a note without a click time stays.
+    expect(
+      listUngradedAnswers(
+        [noted(0, 'b', 2_000), noted(1, 'b', 4_000), noted(2, 'b')],
+        [noted(0, 'c', 3_000), noted(1, 'c', 3_000)],
+        [graded(0, 1_000), graded(1, 1_000), graded(2, 1_000)]
+      )
+    ).toEqual([noted(0, 'c', 3_000), noted(1, 'b', 4_000), noted(2, 'b')]);
   });
 
   it('names ONLY device-waiting answers that would have changed what was graded (omits lost-reply saved answers)', () => {

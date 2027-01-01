@@ -16,6 +16,7 @@ import {
   readAttemptOfflineBuffer,
   setAttemptOfflineUncertainAnswer,
   writeAttemptOfflineEntry,
+  type AttemptLocalState,
   type AttemptOfflineBuffer,
   type AttemptOfflineEntry,
 } from '@/lib/assessments/offline-buffer';
@@ -26,6 +27,45 @@ import type {
 } from '@/lib/assessments/types';
 
 export type LocalResponseMap = Record<number, AttemptResponseStateDTO>;
+
+/** Reads the `serverNow` of a page or reply, or `null` when it is missing or malformed. */
+export function parseServerNowMs(serverNow: string | null | undefined): number | null {
+  const serverNowMs = serverNow ? Date.parse(serverNow) : NaN;
+  return Number.isFinite(serverNowMs) ? serverNowMs : null;
+}
+
+type SavedServerClock = Pick<AttemptLocalState, 'serverOffsetMs' | 'serverNowMs'>;
+
+/**
+ * True when the server sent this page after everything else this device has seen from it. Its
+ * clock is then right even if the device clock was changed since. A page restored from cache is
+ * never newer, and state saved before `serverNowMs` existed cannot tell.
+ */
+export function isPageNewerThanSavedClock(
+  pageServerNow: string | null | undefined,
+  saved: SavedServerClock
+): boolean {
+  const pageServerNowMs = parseServerNowMs(pageServerNow);
+  return (
+    pageServerNowMs !== null && saved.serverNowMs !== null && pageServerNowMs > saved.serverNowMs
+  );
+}
+
+/**
+ * Picks the clock offset a page starts with: its own when the page is fresh, else the one saved
+ * on this device. A page's clock reading can only be too old, never too new, so a saved offset
+ * below the page's own is wrong.
+ */
+export function resolveStartOffsetMs(
+  pageOffsetMs: number,
+  pageServerNow: string | null | undefined,
+  saved: SavedServerClock | null
+): number {
+  if (!saved || saved.serverOffsetMs === null) return pageOffsetMs;
+  if (parseServerNowMs(pageServerNow) === null) return saved.serverOffsetMs;
+  if (isPageNewerThanSavedClock(pageServerNow, saved)) return pageOffsetMs;
+  return Math.max(pageOffsetMs, saved.serverOffsetMs);
+}
 
 /**
  * Corrects `offsetMs`, the estimated server clock minus the device clock, with one reply.
@@ -41,8 +81,8 @@ export function adjustServerOffsetMs(
   sentAtMs: number,
   receivedAtMs: number = Date.now()
 ): number {
-  const serverNowMs = serverNow ? Date.parse(serverNow) : NaN;
-  if (!Number.isFinite(serverNowMs)) return offsetMs;
+  const serverNowMs = parseServerNowMs(serverNow);
+  if (serverNowMs === null) return offsetMs;
   return Math.max(serverNowMs - receivedAtMs, Math.min(offsetMs, serverNowMs - sentAtMs));
 }
 
@@ -62,7 +102,10 @@ interface UncertainAnswerSave {
   lastAtMs: number;
 }
 
-/** Call right before sending an answer, so even a reload mid-request remembers it. */
+/**
+ * Call right before sending an answer, so even a reload mid-request remembers it. Nothing leaves
+ * an offline device, so the outcome of such a try is known: it was not saved.
+ */
 export function trackSentAnswer(
   uncertainSaves: UncertainAnswerSaves,
   learnerId: string,
@@ -70,6 +113,7 @@ export function trackSentAnswer(
   itemPosition: number,
   sentAtMs: number
 ): void {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   const buffered = readAttemptOfflineBuffer(learnerId, attemptId)[String(itemPosition)];
   const known = getUncertainAnswerSave(uncertainSaves, itemPosition, buffered);
   const sent = {
