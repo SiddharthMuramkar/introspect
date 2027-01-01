@@ -1,0 +1,53 @@
+asset_id: ccdvp_release_quiz_3_twin
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Twin 3: Open chats at an optician"
+check_id: chk_ccdvp_release_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_what_stays_changed
+twin_of_asset_id: ccdvp_release_quiz_3
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/preserved-thinking-prefix-checks"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact: here the app saves nothing and sends nothing, and 15 chats are still open. So the
+  tempting wrong answer of the parent, starting the chats again, is right. Letting them end on their
+  release is right only when that release gives good answers.
+prompt_markdown: >
+  An optician's app answers questions about glasses in a chat. It can't send or save anything else.
+  On Monday, a new release came with last year's prices. Today, the team went back to the release
+  before, and new chats get the right prices. But 15 customers are still in a chat that began on
+  Monday's release, and most of them have read a price there. What should happen with these 15 chats?
+options:
+  - option_id: opt_a7n4x2
+    label: "Let them end on the release that they began with, and keep it running until then."
+  - option_id: opt_l2v8g6
+    label: "Move them to the other release, and send each chat along just as it is."
+  - option_id: opt_i9d5s3
+    label: "Give them the other release's prompt, and keep the model that they began with."
+  - option_id: opt_o5z3h9
+    label: "Start them again on the other release, and take only checked facts along."
+server_only:
+  correct_option_ids:
+    - opt_o5z3h9
+  per_option_rationales:
+    opt_a7n4x2: "That's right when a chat began on a good release. This one has last year's prices, so each new answer can be wrong too."
+    opt_l2v8g6: "Then last year's price is still in the chat. The other release reads it there, and can repeat it."
+    opt_i9d5s3: "The wrong price stays in the chat. And on newer models, a new system prompt in an open chat can end with error 400."
+    opt_o5z3h9: "The wrong price isn't in the new chat, so no answer can build on it. The customers don't have to begin from zero."
+  explanation_summary: >
+    The deciding fact is if the release that a chat began with is good. If it is, let the chat end
+    there. If it's bad, start a new chat with checked facts.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/preserved-thinking-prefix-checks#what-must-stay-the-same-and-why"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/preserved-thinking-prefix-checks#if-your-code-changes-the-system-prompt-tools-or-history"
+      scope_constraint: standard

@@ -34,6 +34,12 @@ lessons:
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  # ccdvp-release-and-roll-back
+  - lessons/ccdvp-releases-and-search/ccdvp-release-and-roll-back.yaml
+  # ccdvp-find-the-lost-passage
+  - lessons/ccdvp-releases-and-search/ccdvp-find-the-lost-passage.yaml
+  # ccdvp-show-how-sure-you-are
+  - lessons/ccdvp-releases-and-search/ccdvp-show-how-sure-you-are.yaml
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)
@@ -157,6 +163,39 @@ widget_assets:
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  # ccdvp-release-and-roll-back
+  - assets/ccdvp-releases-and-search/ccdvp_release_mcp_server_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_one_version.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_small_share_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_what_stays.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_1.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_2.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_3.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_1_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_2_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_release_quiz_3_twin.yaml
+  # ccdvp-find-the-lost-passage
+  - assets/ccdvp-releases-and-search/ccdvp_passage_index_or_live_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_split_and_embed.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_combine_and_rerank.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_lost_passage_stages_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_1.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_2.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_3.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_1_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_2_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_passage_quiz_3_twin.yaml
+  # ccdvp-show-how-sure-you-are
+  - assets/ccdvp-releases-and-search/ccdvp_trust_source_bug.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_say_what_is_missing.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_signs_of_trust_lab.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_score_apart.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_1.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_2.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_3.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_1_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_2_twin.yaml
+  - assets/ccdvp-releases-and-search/ccdvp_trust_quiz_3_twin.yaml
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)

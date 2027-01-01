@@ -1,0 +1,62 @@
+asset_id: ccdvp_trust_quiz_3
+lesson_id: ccdvp-show-how-sure-you-are
+widget_kind: concept_check
+title: "Quiz 3: The Rules of a Board Game"
+check_id: chk_ccdvp_trust_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_score_apart
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+  - ccdvp-complex-failure-diagnosis
+  - ccdvp-evaluation-system-design
+  - ccdvp-online-quality-measurement
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+    scope_constraint: standard
+tutor_notes: >-
+  Let the learner say what each score counts. Recall and precision look at the search, and both
+  are high. Groundedness is low, so the mistake happens when Claude writes.
+prompt_markdown: >-
+  A game maker's app answers questions about the rules of its board games. In a test with 50
+  questions, 15 answers were wrong. Recall is 96%, retrieval precision is 81%, and groundedness
+  is 63%. What explains the wrong answers best?
+options:
+  - option_id: opt_w2r7c5kn
+    label: "Claude got passages that it didn't need"
+  - option_id: opt_q8d4t9xj
+    label: "Claude repeated a passage that is out of date"
+  - option_id: opt_m3z6h8vp
+    label: "Claude claimed things that no passage says"
+  - option_id: opt_g9b5y2fw
+    label: "A needed passage never reached Claude"
+server_only:
+  correct_option_ids:
+    - opt_m3z6h8vp
+  per_option_rationales:
+    opt_w2r7c5kn: >-
+      That happened with about one in five passages. But an extra passage doesn't make an
+      answer wrong by itself, and Claude can often pass over it.
+    opt_q8d4t9xj: >-
+      A claim from an old passage still has a passage behind it. So old passages can't
+      explain why groundedness is low.
+    opt_m3z6h8vp: >-
+      37 of 100 claims have no passage behind them, although the search found nearly all
+      that was needed. So look at the prompt: does it keep Claude to the passages?
+    opt_g9b5y2fw: >-
+      Recall is 96%, so only 4 of 100 needed passages were missed. Another score is much
+      lower, and it explains the wrong answers better.
+  explanation_summary: >-
+    Recall and precision are about the search, and here both are fine. Groundedness is about
+    what Claude did with the passages. It's low, so Claude added things of its own. Repair the
+    prompt, not the search.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-retrieval-augmented-generation-guide"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/demystifying-evals-for-ai-agents"
+      scope_constraint: standard

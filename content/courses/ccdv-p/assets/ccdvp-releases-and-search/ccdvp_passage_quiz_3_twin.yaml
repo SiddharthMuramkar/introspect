@@ -1,0 +1,66 @@
+asset_id: ccdvp_passage_quiz_3_twin
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: concept_check
+title: "Twin 3: Sunday at a hotel"
+check_id: chk_ccdvp_passage_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_trace_the_passage
+twin_of_asset_id: ccdvp_passage_quiz_3
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+  - ccdvp-complex-failure-diagnosis
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+tutor_notes: >-
+  Flipped fact from the parent quiz: the index is up to date, and the passage that reached Claude is
+  right. So the rule in the prompt, the tempting wrong answer of the parent, is the repair here. Ask
+  at which stage the right passage was last seen.
+prompt_markdown: >-
+  A hotel logs each question to its chat. A guest reads that she must leave by 11 am on Sunday. In
+  fact, she can stay until 2 pm. This is the log. Which repair fits best?
+code_language: text
+code_snippet: |
+  Question:       Until when can I stay in my room on Sunday?
+  Right passage:  "Hotel Seeblick: on Sundays, rooms are yours until 2 pm."
+  In the index:   yes, updated today
+  Found:          yes, in place 4 of 150
+  Sent:           yes, with 19 other passages
+  Prompt:         "Answer as well as you can."
+  Answer:         "Most hotels ask you to leave by 11 am."
+options:
+  - option_id: opt_z4p8c2r6
+    label: "Write the name of the hotel into each passage in the index"
+  - option_id: opt_m9g5t3k7
+    label: "Tell Claude to answer only from the passages that it gets"
+  - option_id: opt_h6x2w7n4
+    label: "Let a reranker sort the 150 passages before the best 20 go to Claude"
+  - option_id: opt_q3d7v9j5
+    label: "Build the index again each time the hotel changes a text"
+server_only:
+  correct_option_ids:
+    - opt_m9g5t3k7
+  per_option_rationales:
+    opt_z4p8c2r6: >-
+      The passage names the hotel already, and the search found it. The index isn't the stage that
+      failed.
+    opt_m9g5t3k7: >-
+      Claude had the right passage and answered with what it knows about other hotels. This rule keeps
+      that out, so the answer has to come from the passage.
+    opt_h6x2w7n4: >-
+      Place 4 is among the best 20, so Claude got the passage. A better place doesn't forbid an answer
+      from memory.
+    opt_q3d7v9j5: >-
+      The index was updated today, and its passage has the right time. A newer copy would say the same.
+  explanation_summary: >-
+    The passage was in the index, found and sent. It got lost at the last stage: Claude didn't use it.
+    There, a rule in the prompt is the right repair. If the passage hadn't reached Claude, the same
+    rule would just give an honest "not found".
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/reduce-hallucinations#advanced-techniques"
+      scope_constraint: standard

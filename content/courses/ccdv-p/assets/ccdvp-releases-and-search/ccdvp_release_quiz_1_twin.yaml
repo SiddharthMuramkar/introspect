@@ -1,0 +1,53 @@
+asset_id: ccdvp_release_quiz_1_twin
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Twin 1: The yoga studio in claude.ai"
+check_id: chk_ccdvp_release_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_version_mcp_server
+twin_of_asset_id: ccdvp_release_quiz_1
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/mcp-connector"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-docs/connectors-building-authentication"
+    scope_constraint: standard
+tutor_notes: >
+  Flipped fact: here the people use claude.ai and not an own app with the Messages API. So the
+  tempting wrong answer of the parent, that Claude gets the token, is right. The studio's web app is
+  there for its customers and has no part in these calls.
+prompt_markdown: >
+  The teachers of a yoga studio work in claude.ai. Each teacher has connected the studio's room
+  calendar there, an MCP server, and signed in to it once. An access token is good for one hour, and
+  the sign-in service can renew it. The studio also has a web app, where its customers book their
+  classes. Who gets the next token when a teacher's first one is too old?
+options:
+  - option_id: opt_m2x6k9
+    label: "The calendar server asks the sign-in service for it, and passes it on to Claude."
+  - option_id: opt_f8c3v4
+    label: "Claude asks the sign-in service for it, and sends it along with the next calls."
+  - option_id: opt_w5j9n3
+    label: "The teacher asks for it with a new sign-in, and Claude sends it along after that."
+  - option_id: opt_q7t2h8
+    label: "The studio's web app asks the sign-in service for it, and passes it on to Claude."
+server_only:
+  correct_option_ids:
+    - opt_f8c3v4
+  per_option_rationales:
+    opt_m2x6k9: "The calendar server only checks the token that comes with a call. If it's too old, the server answers 401 and waits for a better one."
+    opt_f8c3v4: "Claude's apps ask for the next token themselves, a little before the old one ends or after a 401. The teacher doesn't notice it."
+    opt_w5j9n3: "One sign-in is enough here, because the sign-in service can renew the token. A new sign-in is needed only when it refuses."
+    opt_q7t2h8: "That would be right if the web app called Claude through the Messages API. Here the teachers use claude.ai, and the web app isn't part of it."
+  explanation_summary: >
+    The deciding fact is who calls the server. In claude.ai and Claude Code, Claude gets the next
+    token. In your own app with the MCP connector, your app has to do it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/mcp-connector#api-support"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-docs/connectors-building-authentication#token-refresh"
+      scope_constraint: standard

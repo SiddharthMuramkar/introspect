@@ -1,0 +1,67 @@
+asset_id: ccdvp_release_one_version
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Three changes in one week"
+check_id: chk_ccdvp_release_one_version
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_2_one_release_version
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-agent-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/optimizing-for-cost-and-intelligence"
+    scope_constraint: standard
+tutor_notes: >
+  The story is invented. On Saturday, prompt 14 runs with the newer model and with tool version 7.
+  Nobody has ever tested this combination. The cause is the tool: for dental bills, neither prompt
+  says where `animal_id` comes from, so Claude guesses it. Before the learner answers, ask only:
+  "What exactly is live on Saturday?" Don't say that one shared number is the way out. The wrong
+  option about the newest model: a model ID from Claude 4.6 on never moves by itself, so the app's
+  own code would have to ask for the newest one, and then a new model goes live without a test.
+prompt_markdown: >-
+  A pet insurance company has a chat that explains what it pays. On Friday, its answers about dental
+  bills are wrong, so the team takes the old prompt back. On Saturday, they are still wrong. Which
+  two rules make sure that going back works next time?
+code_language: text
+code_snippet: |
+  Day     What changed                  Before               After
+  Mon     prompt                        14                   15
+  Wed     model ID                      claude-sonnet-5-5    claude-sonnet-5-6
+  Thu     tool get_claim                6                    7 (animal_id is required)
+  Fri     prompt                        15                   14
+options:
+  - option_id: opt_t4k8w2
+    label: "When answers get worse, take back the old prompt, and keep the newer model, because it did better in its own test."
+  - option_id: opt_g7m3q9
+    label: "Save the prompt, the exact model ID and the tools under one number, and go live or back only with that number."
+  - option_id: opt_z2v6d5
+    label: "Let the app ask for the newest model at each start, so that each update comes in without any work for the team."
+  - option_id: opt_n9c5h4
+    label: "When any one of the three changes, run the saved cases on all three together, and look at each kind of question."
+server_only:
+  correct_option_ids:
+    - opt_g7m3q9
+    - opt_n9c5h4
+  per_option_rationales:
+    opt_t4k8w2: "The team did this on Friday. Prompt 14 now runs with a model and a tool that it was never tested with."
+    opt_g7m3q9: "Then one number brings back all three, just as they were tested. Nobody has to remember what else changed that week."
+    opt_z2v6d5: "Then a new model goes live on a day when nobody tests it. A model ID from Claude 4.6 on never moves by itself, so this would be your own code's work."
+    opt_n9c5h4: "A test on Thursday would have shown the cause. It was the tool: for dental bills, neither prompt says where `animal_id` comes from, so Claude guessed it."
+  explanation_summary: >
+    A test result belongs to one combination, so give the number to the combination and not to its
+    parts. In your own app, that can be one file in Git with the prompt, the model ID and the tools.
+    In Managed Agents, each version of an agent already holds all three.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/model-ids-and-versions#dateless-ids-are-pinned-snapshots"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-agent-setup#overview"
+      scope_constraint: standard

@@ -1,0 +1,57 @@
+asset_id: ccdvp_passage_quiz_2
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: concept_check
+title: "Quiz 2: A chain for a bike"
+check_id: chk_ccdvp_passage_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_3_combine_and_rerank
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+tutor_notes: >-
+  Ask if the right text is in the list that the reranker gets. It isn't, and a longer list doesn't
+  help either. So nothing that comes after the search can help. The name in the question is the hint
+  for which search is missing.
+prompt_markdown: >-
+  A bike shop's app searches 60,000 product texts by meaning. A reranker sorts the best 150, and the
+  best 20 go to Claude. A customer asks, "Which chain fits a Zephyr?" That's a gear set, and one
+  product text says, "Fits Zephyr." In a test, this text isn't even among the best 1,000 of the
+  search. What do you change first?
+options:
+  - option_id: opt_k4w9z3c7
+    label: "Add a search for exact words, and merge the two lists before the reranker"
+  - option_id: opt_r2f6x8m5
+    label: "Switch to a stronger reranker that was trained on the words of bike shops and their parts"
+  - option_id: opt_d7q3j5v9
+    label: "Let the reranker sort the best 300 texts of the search instead of the best 150"
+  - option_id: opt_n5b8t2h4
+    label: "Send Claude the best 40 texts after the reranker instead of the best 20"
+server_only:
+  correct_option_ids:
+    - opt_k4w9z3c7
+  per_option_rationales:
+    opt_k4w9z3c7: >-
+      A search for exact words looks for "Zephyr" as it is written. It finds the product text and puts
+      it into the list. Only then can the reranker sort it.
+    opt_r2f6x8m5: >-
+      The reranker gets 150 texts, and the right one isn't among them. A stronger one sorts the same
+      150 better, but it can't add one.
+    opt_d7q3j5v9: >-
+      This helps when the right text is just below place 150. Here it isn't even among the best 1,000,
+      so the reranker still doesn't get it.
+    opt_n5b8t2h4: >-
+      These 40 come from the same 150. The right text isn't there, in any place.
+  explanation_summary: >-
+    Look at the list of the search first. If the right text isn't in it, repair the search. To a search
+    by meaning, one name or code can look like another. So for names, codes and part numbers, add a
+    search for exact words.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/contextual-retrieval#further-boosting-performance-with-reranking"
+      scope_constraint: standard

@@ -53,6 +53,20 @@ shared_lessons:
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  - lesson_id: topic-5-3-lesson-2
+    topic_id: ccdvp-releases-and-search
+    display_order: 3
+    skills:
+      - ccdvp-retrieval-and-knowledge-grounding-at-scale
+      - ccdvp-context-and-memory-architecture
+      - ccdvp-multi-agent-orchestration
+    sentences:
+      - step: beat_1_claim_level_attribution
+        home_says: "In the Claude API, turning on built-in citations (`citations.enabled`) attaches quoted source locations right next to each claim."
+        this_exam_says: "In the Claude API, turning on built-in citations (`citations.enabled`) attaches quoted source locations to the claims that Claude took from a document."
+      - step: beat_4_provenance_across_subagents
+        home_says: "pass structured records between agents, and send the source documents in the separate citations request."
+        this_exam_says: "pass structured records between agents, and when you want built-in citations, send the sources in a separate request."
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)

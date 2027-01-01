@@ -145,6 +145,65 @@ differences:
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
+  - id: ccdvp-diff-mcp-token-refresh
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-production-mcp-and-change-management
+    situation: "Refreshing access tokens for an MCP server"
+    exam_guide_says: "Apply remote MCP authentication."
+    today_says: "Claude's apps do it for you. With the Messages API's MCP connector, your app must do it."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_1_version_mcp_server
+    step_number: 1
+    doc_title: "MCP connector"
+    doc_url: https://platform.claude.com/docs/en/agents-and-tools/mcp-connector#authentication
+    doc_slug: platform/mcp-connector
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-fixed-model-id
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-production-mcp-and-change-management
+    situation: "Moving to a new model version"
+    exam_guide_says: "Apply model version migrations."
+    today_says: "From Claude 4.6 on, a model ID never moves to a newer model."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_2_one_release_version
+    step_number: 2
+    doc_title: "Model IDs and versioning"
+    doc_url: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions#dateless-ids-are-pinned-snapshots
+    doc_slug: platform/model-ids-and-versions
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-prompt-in-open-chat
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-production-mcp-and-change-management
+    situation: "Updating the prompt of an open chat"
+    exam_guide_says: "Apply progressive rollout."
+    today_says: "On newer models, changing the system prompt mid-chat can return a 400 error."
+    lesson_id: ccdvp-release-and-roll-back
+    lesson_title: "Release a new version and keep the way back"
+    beat_id: beat_3_start_small
+    step_number: 3
+    doc_title: "Prefix checks on thinking blocks"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks
+    doc_slug: platform/preserved-thinking-prefix-checks
+    checked_date: "2027-01-01"
+
+  - id: ccdvp-diff-no-embedding-model
+    domain_id: ccdvp-d2
+    exam_objective: ccdvp-retrieval-and-knowledge-grounding-at-scale
+    situation: "Choosing an embedding model"
+    exam_guide_says: "Evaluate the embedding strategy."
+    today_says: "Anthropic has none of its own. Its docs use Voyage AI."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_2_split_and_embed
+    step_number: 2
+    doc_title: "Embeddings"
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings#how-to-get-embeddings-with-anthropic
+    doc_slug: platform/embeddings
+    checked_date: "2027-01-01"
   # END Topic 4: ccdvp-releases-and-search
 
   # BEGIN Topic 5: ccdvp-agent-teams (Running a team of agents, #280)

@@ -1,0 +1,56 @@
+asset_id: ccdvp_release_quiz_3
+lesson_id: ccdvp-release-and-roll-back
+widget_kind: concept_check
+title: "Quiz 3: Old prices at a recording studio"
+check_id: chk_ccdvp_release_quiz_3
+check_kind: multi_select
+pick_count: 2
+covers_beat_id: beat_4_what_stays_changed
+task_statement_ids:
+  - ccdvp-production-mcp-and-change-management
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-agent-setup"
+    scope_constraint: standard
+tutor_notes: >
+  The bookings are the easy one. The notes are the surprise: release 30 is right, but it reads what
+  release 31 wrote. The option about the chats is tempting, because it was right in the last Step.
+  Here, no such chat is open any more. The emails sound like the letters of the last Step, but this
+  app sends none.
+prompt_markdown: >
+  A recording studio's app books rooms in a chat. Customers find their bookings in the app, and no
+  emails go out. After each chat, the app writes a short note about the customer, and the next chat
+  with this customer reads that note first. On Monday, release 31 came with last year's prices. On
+  Wednesday, the team went back to release 30. By then, release 31 had booked 15 rooms, and 60
+  customers had a new note. All chats that began on it are over. Which two jobs are left?
+options:
+  - option_id: opt_y8f3q5
+    label: "Find the bookings that release 31 made, and tell these customers the right price."
+  - option_id: opt_e4w9m7
+    label: "Find the chats that run on release 31, and start them again on release 30."
+  - option_id: opt_p6k2r8
+    label: "Find the emails that release 31 sent, and write to these customers once more."
+  - option_id: opt_u3c7t4
+    label: "Find the notes that release 31 wrote, and correct the prices that are in them."
+server_only:
+  correct_option_ids:
+    - opt_y8f3q5
+    - opt_u3c7t4
+  per_option_rationales:
+    opt_y8f3q5: "Going back changes only the next bookings. These 15 customers still plan with last year's price."
+    opt_e4w9m7: "That's the way while such chats are open. All of these are over, so there's nothing to start again."
+    opt_p6k2r8: "That's the way when a release has sent wrong emails. This app sends none, so there's nothing to write about once more."
+    opt_u3c7t4: "The next chat with these customers reads the note first. Then release 30 repeats a price that release 31 wrote down."
+  explanation_summary: >
+    Going back changes only what comes next. So look for what the bad release left behind: here,
+    bookings with a wrong price, and notes that later chats read.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-agent-setup#overview"
+      scope_constraint: standard

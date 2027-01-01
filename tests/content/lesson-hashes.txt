@@ -62,6 +62,9 @@ a5b9e4134d87ea727736e57b034fcfdacd76ba3865365845fe411019c560a70e  content/course
 10e9baeb22212f6201aeb61ac32cfef409d51df7e907b3f760c382293215c1be  content/courses/ccdv-p/lessons/ccdvp-monitoring/ccdvp-alert-on-what-users-feel.yaml
 f392ac4f967ec8093e87421398659f4e3eaad8f090b249abfa24956e72d49477  content/courses/ccdv-p/lessons/ccdvp-monitoring/ccdvp-find-the-pattern.yaml
 83a15892fd0d1313bf3de17bd8653fd1e596d78b34e6bbdf7b03bb4f48ad5992  content/courses/ccdv-p/lessons/ccdvp-monitoring/ccdvp-record-a-run.yaml
+54bd8ef8f344efd4aa8ac1f930acfb338d95bd023ce0b8acbf4bb70fdfeb2854  content/courses/ccdv-p/lessons/ccdvp-releases-and-search/ccdvp-find-the-lost-passage.yaml
+b006cfc027031c523b5df547d146e90bb8ec9253a7431161a70df747e963d48a  content/courses/ccdv-p/lessons/ccdvp-releases-and-search/ccdvp-release-and-roll-back.yaml
+30c768396aeffcaf9e21f579c983de5dcb92f2152877d574889b75f229f42668  content/courses/ccdv-p/lessons/ccdvp-releases-and-search/ccdvp-show-how-sure-you-are.yaml
 30d92477538f123505ae46a2d84b26ff90242eb4623642cba7215840358182c1  content/courses/ccdv-p/lessons/ccdvp-reliability/ccdvp-find-the-full-limit.yaml
 4837a938eb3fc439a61dd688c293e022cbe4abb96243aa767b5d5abc1fc3b88e  content/courses/ccdv-p/lessons/ccdvp-reliability/ccdvp-pick-a-fallback.yaml
 65407d25e8e01af35ab05753fb3297b228dfd9d93f648fbca069bf5972b08168  content/courses/ccdv-p/lessons/ccdvp-reliability/ccdvp-stop-calling-a-dead-service.yaml
