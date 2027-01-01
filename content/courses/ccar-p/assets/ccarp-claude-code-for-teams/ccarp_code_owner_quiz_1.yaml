@@ -22,8 +22,8 @@ prompt_markdown: >-
   no findings, and she opens the pull request in her own name. A colleague asks: "What happens when
   two people book the last place at the same moment?" Ines asks Claude, and Claude adds a test for
   this. It passes. The colleague asks: "And if one of the two payments fails?" Ines says: "I don't
-  know that either. Claude wrote this part." What does the change still need, so that it really has an
-  owner?
+  know that either. Claude wrote this part, and I haven't worked through it yet." What does the change
+  still need, so that it really has an owner?
 options:
   - option_id: opt_r6w2k9f4
     label: "A new test, so that a failed payment can't break a booking"
