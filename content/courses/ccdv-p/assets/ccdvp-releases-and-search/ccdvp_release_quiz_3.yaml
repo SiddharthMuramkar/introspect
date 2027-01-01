@@ -47,8 +47,8 @@ server_only:
     Going back changes only what comes next. So look for what the bad release left behind: here,
     bookings with a wrong price, and notes that later chats read.
   grading_source_refs:
-    - ref_type: section_key
-      ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback#overview"
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
       scope_constraint: standard
     - ref_type: section_key
       ref_value: "platform/managed-agents-agent-setup#overview"

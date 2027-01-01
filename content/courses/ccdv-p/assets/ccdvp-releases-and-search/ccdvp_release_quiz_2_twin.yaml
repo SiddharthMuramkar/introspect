@@ -49,6 +49,6 @@ server_only:
     - ref_type: section_key
       ref_value: "platform/optimizing-for-cost-and-intelligence#measure-on-your-own-workload"
       scope_constraint: standard
-    - ref_type: section_key
-      ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback#overview"
+    - ref_type: doc_slug
+      ref_value: "platform/cookbook-managed-agents-prompt-versioning-and-rollback"
       scope_constraint: standard

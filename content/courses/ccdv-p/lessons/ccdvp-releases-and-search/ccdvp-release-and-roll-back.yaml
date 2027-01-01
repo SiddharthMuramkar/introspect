@@ -149,7 +149,7 @@ teaching_beats:
 
         All three can change:
 
-        - **Prompt versioning:** your live app asks for one exact version of its prompt. You know this from Developer Foundations.
+        - **Prompt versioning:** your live app asks for one exact version of its prompt. You know this from Developer – Foundations.
         - **Model version migration:** a planned move to another model, tested first.
         - The tools change too: a new description, or a new required field.
 

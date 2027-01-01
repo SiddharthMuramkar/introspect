@@ -65,7 +65,7 @@ entries:
     lesson_title: "Find the stage that lost the right passage"
     beat_id: beat_3_combine_and_rerank
     step_number: 3
-    doc_url: https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide#contextual-bm25-hybrid-search
+    doc_url: https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide#contextual-bm-25-hybrid-search
 
   - id: ccdvp-word-model-version-migration
     word: "model version migration"
