@@ -31,13 +31,13 @@ code_snippet: |
   GET  /orders   Lists your orders. Status: pending, done or refused.
 options:
   - option_id: opt_w4z8g3n6
-    label: "Send the same request again with the saved `order_key`"
+    label: "Send the exact same `POST /orders` call with the saved key"
   - option_id: opt_y2k6r9c5
-    label: "Stop retrying and tell the guest the taxi order failed"
+    label: "Stop sending calls and tell the guest the order failed"
   - option_id: opt_q7b5v4t8
-    label: "Query `/orders` first to check the state of the first call"
+    label: "Call `GET /orders` first to check the first order's state"
   - option_id: opt_s3h9m2x7
-    label: "Wait for backoff and retry the POST call once more"
+    label: "Wait with a random pause and send the `POST /orders` call again"
 server_only:
   correct_option_ids:
     - opt_q7b5v4t8

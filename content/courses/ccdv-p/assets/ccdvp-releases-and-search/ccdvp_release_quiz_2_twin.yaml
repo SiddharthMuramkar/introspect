@@ -29,13 +29,13 @@ prompt_markdown: >
   it do first?
 options:
   - option_id: opt_x3h6p9
-    label: "Give it to 1 in 20 workers first, and let the boss review any flagged answers each evening."
+    label: "Give it to 1 in 20 workers first, and let the boss read through their answers each evening."
   - option_id: opt_j9v4c5
-    label: "Let it answer in the background first, and compare it against the old prompt each evening."
+    label: "Let it answer in the background first, and compare its replies against the old prompt's."
   - option_id: opt_g5t8k2
-    label: "Let it answer in the background first, and let the boss review its answers each evening."
+    label: "Let it answer in the background first, and let the boss read its answers each evening."
   - option_id: opt_n7b2d6
-    label: "Run the saved cases once more, and compare the pass rates against the old prompt first."
+    label: "Run the saved cases once more, and compare its answers against the old prompt's."
 server_only:
   correct_option_ids:
     - opt_g5t8k2

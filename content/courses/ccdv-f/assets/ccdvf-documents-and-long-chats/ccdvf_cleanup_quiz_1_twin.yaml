@@ -21,7 +21,7 @@ tutor_notes: >
 prompt_markdown: >-
   A travel agency's agent uses prompt caching. Its model holds 1,000,000 tokens. After each reply,
   the code writes `input_tokens` to a log, and the team sees plenty of room. Nobody changes the
-  earlier turns. The last `usage` is below. The customer's next message has 4,000 tokens, and the
+  earlier turns. The last `usage` is above. The customer's next message has 4,000 tokens, and the
   API answers with a 400. What went wrong?
 code_language: json
 code_snippet: |

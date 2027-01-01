@@ -31,9 +31,9 @@ options:
   - option_id: opt_y8f3q5
     label: "Update the saved bookings from release 31 with the current prices."
   - option_id: opt_e4w9m7
-    label: "Restart the open chats from release 31 with checked facts only."
+    label: "Restart any open chats from release 31 with checked price facts."
   - option_id: opt_p6k2r8
-    label: "Add the price checks from release 31 to the saved release tests."
+    label: "Add price cases for the release 31 mistake to the saved test suite."
   - option_id: opt_u3c7t4
     label: "Correct the customer notes from release 31 that later chats read."
 server_only:

@@ -20,7 +20,7 @@ tutor_notes: >-
   customers until somebody changes the number in the app.
 prompt_markdown: >-
   A tailor has a chat for customers on Managed Agents. The request for each new chat has the line
-  below. On Monday, a colleague improves the system prompt of the agent and saves it. This makes
+  above. On Monday, a colleague improves the system prompt of the agent and saves it. This makes
   version 9. Which version answers a customer who starts a chat on Tuesday?
 code_language: json
 code_snippet: |

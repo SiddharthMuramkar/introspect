@@ -24,7 +24,7 @@ tutor_notes: >
   a model comes out. Don't name the place before the learner answers.
 prompt_markdown: >-
   A new Opus and a new Sonnet come out. Then Claude Code is updated on the colleague's laptop and
-  in the CI job. Nobody changes the lines below. Where does Claude move to a newer model?
+  in the CI job. Nobody changes the lines above. Where does Claude move to a newer model?
 code_language: text
 code_snippet: |
   Live app

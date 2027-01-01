@@ -19,7 +19,7 @@ tutor_notes: >
   Ask the learner to look for a number in the request before they choose.
 prompt_markdown: >-
   A chess school has a homework helper on Managed Agents. The request for each new chat has the
-  line below. Version 5 of the agent passed all saved cases. On Monday, a colleague saves a new
+  line above. Version 5 of the agent passed all saved cases. On Monday, a colleague saves a new
   system prompt that she wants to test later. This makes version 6. Which version answers a pupil
   who starts a chat on Tuesday?
 code_language: json

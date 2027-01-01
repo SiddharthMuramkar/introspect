@@ -27,13 +27,13 @@ prompt_markdown: >-
   has to keep its whole job. Which key should the gateway add?
 options:
   - option_id: opt_s8gtmwsn
-    label: "A key that can read both lists and delete neither of them"
+    label: "A key that can read both lists and delete neither list's records"
   - option_id: opt_c6mvvxzm
-    label: "A key for both lists that expires after one hour on rotation"
+    label: "A key for objects and appointments that expires after one hour"
   - option_id: opt_k3tm266h
-    label: "A key that can read both lists and delete from appointments"
+    label: "A key that can read both lists and delete appointment records"
   - option_id: opt_y8t3y258
-    label: "A key for both lists that stays in the gateway out of sight"
+    label: "A key for objects and appointments kept inside the gateway"
 server_only:
   correct_option_ids:
     - opt_k3tm266h
