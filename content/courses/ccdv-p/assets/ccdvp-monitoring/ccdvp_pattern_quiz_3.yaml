@@ -1,0 +1,58 @@
+asset_id: ccdvp_pattern_quiz_3
+lesson_id: ccdvp-find-the-pattern
+widget_kind: concept_check
+title: "Quiz 3: Sick Plants After the Frost"
+check_id: chk_ccdvp_pattern_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_quiet_decline
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >-
+  The numbers are made up and add up: 75% × 4% + 25% × 24% = 9%, and 50% × 4% + 50% × 24% = 14%. Let
+  the Learner compare each kind of question with its own past first.
+prompt_markdown: >-
+  A garden shop put a new prompt live on Monday. On Tuesday, a hard frost came. No request fails,
+  but this week, staff corrected 14% of the answers by hand. Last week, it was 9%. What do the
+  numbers say about the new prompt?
+code_language: text
+code_snippet: |
+  | Questions about                  | Orders | Sick plants |
+  | -------------------------------- | ------ | ----------- |
+  | Corrected, last week             | 4%     | 24%         |
+  | Corrected, this week             | 4%     | 24%         |
+  | Part of all questions, last week | 75%    | 25%         |
+  | Part of all questions, this week | 50%    | 50%         |
+options:
+  - option_id: opt_f9k3v6ty
+    label: "Its answers are worse: the corrections went up right after the change"
+  - option_id: opt_s4x8d2hm
+    label: "Its answers are as good as before: more of the hard questions come in now"
+  - option_id: opt_j7c5w9rb
+    label: "Its answers about sick plants are worse: most of the corrections come from there"
+  - option_id: opt_e2q6n4zg
+    label: "It's too early to say anything: a week without failed requests has no useful numbers"
+server_only:
+  correct_option_ids:
+    - opt_s4x8d2hm
+  per_option_rationales:
+    opt_f9k3v6ty: "The total went up, but neither kind of question did. Going back to the old prompt would bring nothing."
+    opt_s4x8d2hm: "Each kind of question has the same value as last week. But questions about plants went from a quarter to half of all, and they needed more corrections before, too."
+    opt_j7c5w9rb: "24% is a lot, but it was 24% last week, too. The shop can work on that, but the new prompt didn't cause it."
+    opt_e2q6n4zg: "Answers can get worse without a failed request. The corrections are a useful number, and the table has them for both weeks."
+  explanation_summary: >-
+    Compare each kind of question with its own past. Here both stayed the same, and just the mix
+    changed. That moves the total, although no answer got worse.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/april-23-postmortem"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/model-ids-and-versions"
+      scope_constraint: standard

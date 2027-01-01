@@ -1,0 +1,58 @@
+asset_id: ccdvp_pattern_quiz_2_twin
+lesson_id: ccdvp-find-the-pattern
+widget_kind: concept_check
+title: "Twin 2: Three Swimming Pools"
+check_id: chk_ccdvp_pattern_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_what_failures_share
+twin_of_asset_id: ccdvp_pattern_quiz_2
+task_statement_ids:
+  - ccdvp-trace-analysis-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: here the biggest group also has the highest share, 2.2%. Forest has 0.4% and
+  Lake 0.5%. The habit that the smallest group is the suspicious one fails.
+prompt_markdown: >-
+  A town has three swimming pools with one booking agent. The table shows last week. A developer has
+  time to read ten traces. He is looking for a fault that isn't just the usual noise. Which traces
+  should he read first?
+code_language: text
+code_snippet: |
+  | Pool   | Runs   | Failed runs |
+  | ------ | ------ | ----------- |
+  | Harbor | 40,000 | 880         |
+  | Forest | 12,000 | 48          |
+  | Lake   | 3,000  | 15          |
+options:
+  - option_id: opt_r2m8q5xc
+    label: "Ten failed runs from Forest"
+  - option_id: opt_d7h4k9sv
+    label: "Ten failed runs from Lake"
+  - option_id: opt_z6f3t9bw
+    label: "Ten failed runs from Harbor"
+  - option_id: opt_p5y2j7ng
+    label: "Four failed runs from Harbor, and three each from Forest and Lake"
+server_only:
+  correct_option_ids:
+    - opt_z6f3t9bw
+  per_option_rationales:
+    opt_r2m8q5xc: "48 of 12,000 is 0.4%. That's the usual noise, about the same as at Lake."
+    opt_d7h4k9sv: "15 of 3,000 is 0.5%. It's the smallest group, but its runs hardly fail more often than those at Forest."
+    opt_z6f3t9bw: "880 of 40,000 is 2.2%, about five times as much as at Forest. This time, the biggest group really fails more often."
+    opt_p5y2j7ng: "Then six of the ten traces show the usual noise. More traces from Harbor would show its fault better."
+  explanation_summary: >-
+    The method is the same as in the quiz: how many of each group's runs failed? In the quiz, the
+    biggest group had the usual share. Here it has by far the highest one.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/april-23-postmortem"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+      scope_constraint: standard

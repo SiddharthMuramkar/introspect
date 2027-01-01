@@ -1,0 +1,95 @@
+asset_id: ccdvp_pattern_quiet_decline_walk
+lesson_id: ccdvp-find-the-pattern
+widget_kind: scenario_walkthrough
+title: "Walkthrough: The Rail Company's New Model"
+subtitle: "Two decisions, one in the first weeks and one in the winter."
+task_statement_ids:
+  - ccdvp-production-monitoring-and-alerting
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/april-23-postmortem"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/a-postmortem-of-three-recent-issues"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >
+  The numbers are made up, and they add up. Decision 1: refunds are a tenth of the chats. 10% of them
+  were corrected before and 40% after, the other topics stayed at about 6.7%, so the total went from
+  7% to 10%. Decision 2: simple questions 5%, broken journeys 30%; with 2 of 10 broken journeys the
+  total is 10%, with 4 of 10 it's 15%. Anthropic's postmortem of April 2026 has a real case: a bug
+  dropped Claude's earlier thinking in each turn, so answers got worse and requests missed the cache.
+  Marking samples of live answers comes in the next Topic. Let the Learner choose before you explain.
+stages:
+  - stage_id: stage_small_rise
+    beat_id: beat_3_quiet_decline
+    title: "Decision 1: Three points more"
+    prompt_markdown: >
+      Two weeks after the move, no more requests fail than before. Staff correct 10% of the answers
+      by hand. Before the move, they corrected 7%. What should the team do next?
+    choices:
+      - choice_id: wait_longer
+        label: "Wait two more weeks, because three points can be chance"
+        consequence_markdown: >
+          After two more weeks, it's still 10%. In the meantime, customers got hundreds of wrong
+          answers about refunds. Nobody noticed, because refunds are only a tenth of all chats.
+        tradeoff_note: "Waiting gives you more data, but customers pay for it."
+        risk_level: high
+        next_stage_id: stage_storms
+      - choice_id: each_topic
+        label: "Look at each topic on its own, before and after the move"
+        consequence_markdown: >
+          Most topics didn't change. But for refunds, staff now correct 40% of the answers, up from
+          10%. And since the hour of the move, refund chats read much less from the cache. Two numbers
+          that change together are hardly chance. The cause: since the move, the app cuts older
+          messages out of refund chats. So Claude doesn't see them, and the changed prompt no longer
+          matches the cache.
+        tradeoff_note: "You need a topic, a model ID and a prompt version on each run, and that is work."
+        risk_level: low
+        next_stage_id: stage_storms
+      - choice_id: read_fifty
+        label: "Read 50 chats, picked by chance, and look for mistakes"
+        consequence_markdown: >
+          About 5 of the 50 chats are about refunds, and staff corrected 2 of these. That looks like
+          bad luck, so the team closes the case.
+        tradeoff_note: "Reading shows details that no number shows. But 50 chats hold little of each topic."
+        risk_level: medium
+        next_stage_id: stage_storms
+
+  - stage_id: stage_storms
+    beat_id: beat_3_quiet_decline
+    title: "Decision 2: Winter storms"
+    prompt_markdown: >
+      The team has repaired the refund chats. A month later, it puts a new prompt live, and in the
+      same week storms stop many trains. Now customers ask again in 15% of the chats instead of 10%. For
+      simple questions it's 5%, as before. For broken journeys it's 30%, as before. What should the
+      team do?
+    choices:
+      - choice_id: old_prompt
+        label: "Go back to the earlier prompt version"
+        consequence_markdown: >
+          Customers ask again just as often as with the new prompt. No topic had got worse, so there
+          was nothing to repair. And what the new prompt did better is lost.
+        tradeoff_note: "Going back is quick and often right. Here the numbers don't point to the prompt."
+        risk_level: medium
+        next_stage_id: null
+      - choice_id: higher_limit
+        label: "Let the alert ring only above 17%, so that it stays quiet"
+        consequence_markdown: >
+          It's quiet now. In spring, the storms are over, and a real fault lifts the number from 10%
+          to 16%. No alert rings.
+        tradeoff_note: "Fewer alerts let people sleep, but this limit also hides the next fault."
+        risk_level: high
+        next_stage_id: null
+      - choice_id: more_staff
+        label: "Leave the app as it is, and put more staff in the chat on storm days"
+        consequence_markdown: >
+          The answers are as good as before. But broken journeys are now 4 of 10 chats, not 2 of 10,
+          and they were always harder. That alone lifts the total. One habit for later: after each move
+          to another model, measure your baselines anew. Good ones are the length of the answers, the
+          tool calls in each run, and the output tokens compared with the input tokens.
+        tradeoff_note: "It costs working hours, but it helps the people who are stuck."
+        risk_level: low
+        next_stage_id: null

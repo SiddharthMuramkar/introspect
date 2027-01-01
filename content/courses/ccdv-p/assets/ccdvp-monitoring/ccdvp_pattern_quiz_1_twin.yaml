@@ -1,0 +1,52 @@
+asset_id: ccdvp_pattern_quiz_1_twin
+lesson_id: ccdvp-find-the-pattern
+widget_kind: concept_check
+title: "Twin 1: The Museum Without a Counter"
+check_id: chk_ccdvp_pattern_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_runs_to_keep
+twin_of_asset_id: ccdvp_pattern_quiz_1
+task_statement_ids:
+  - ccdvp-trace-analysis-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/opentelemetry-api"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact: this store picks by chance at the start, so it treats failed and good runs
+  alike. Then the share in the store is a fair estimate. In the quiz, the store keeps each failed
+  run, so it isn't.
+prompt_markdown: >-
+  A museum's ticket agent stores 1 in 10 of its runs. Chance decides when a run starts, before
+  anybody knows how it will end. The app has no counter. For May, the store holds 4,000 runs, and 80
+  of them failed. How often did the agent fail in May?
+options:
+  - option_id: opt_y8d3g7kr
+    label: "In about 20% of its runs, because the store holds a tenth of them"
+  - option_id: opt_n2v6s9wf
+    label: "In about 2% of its runs, because 80 of the 4,000 stored runs failed"
+  - option_id: opt_c5z4h8qb
+    label: "In far more than 2% of its runs, because chance misses most of the failures"
+  - option_id: opt_m9t7e2jx
+    label: "Nobody can say, because most of the runs aren't in the store"
+server_only:
+  correct_option_ids:
+    - opt_n2v6s9wf
+  per_option_rationales:
+    opt_y8d3g7kr: "The store has a tenth of the failures, but also a tenth of all runs. 800 of 40,000 is 2%, too."
+    opt_n2v6s9wf: "Chance treats failed and good runs alike. With 4,000 runs in the store, the share is a good estimate."
+    opt_c5z4h8qb: "It misses 9 of 10 failures, but also 9 of 10 good runs. So the share stays about the same."
+    opt_m9t7e2jx: "The exact number is lost. But 4,000 runs picked by chance are enough for a good estimate."
+  explanation_summary: >-
+    One fact decides: how the store picks its runs. If chance picks them, the share in the store is
+    fair. If the store keeps each failed run and few good ones, you need a count of all runs.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/opentelemetry"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "platform/opentelemetry-api"
+      scope_constraint: standard

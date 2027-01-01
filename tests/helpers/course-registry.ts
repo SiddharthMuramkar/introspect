@@ -243,7 +243,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 2: ccdvp-alert-on-what-users-feel
   //#alert-on-what-users-feel# 'ccdvp-alert-on-what-users-feel',
   // Position 3: ccdvp-find-the-pattern
-  //#find-the-pattern# 'ccdvp-find-the-pattern',
+  'ccdvp-find-the-pattern',
   // END Topic 1: ccdvp-monitoring
 
   // BEGIN Topic 2: ccdvp-evaluation (#277)
