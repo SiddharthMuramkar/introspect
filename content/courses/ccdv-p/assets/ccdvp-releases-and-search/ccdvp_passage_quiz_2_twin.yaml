@@ -1,0 +1,59 @@
+asset_id: ccdvp_passage_quiz_2_twin
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: concept_check
+title: "Twin 2: A lemon tree with yellow leaves"
+check_id: chk_ccdvp_passage_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_combine_and_rerank
+twin_of_asset_id: ccdvp_passage_quiz_2
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+tutor_notes: >-
+  Flipped fact from the parent quiz: the search finds the right passage, but just below the part of
+  the list that the reranker gets. So a longer list for the reranker, a wrong answer in the parent, is
+  right here. Ask which passages the reranker gets, and which words the question and the passage share.
+prompt_markdown: >-
+  A garden center's app searches 30,000 passages by meaning. A reranker sorts the best 80, and the
+  best 20 go to Claude. A customer asks, "Why does my lemon tree have yellow leaves?" The right passage
+  says, "Citrus plants without enough iron lose their green color." The search finds it, in place 95.
+  What do you change first?
+options:
+  - option_id: opt_w3h7n9t2
+    label: "Send Claude the best 40 passages after the reranker instead of the best 20"
+  - option_id: opt_g8k4r6b5
+    label: "Add a search for exact words, and merge the two lists before the reranker"
+  - option_id: opt_j7v9d3z4
+    label: "Switch to a stronger reranker that was trained on the words of gardeners and their plants"
+  - option_id: opt_x5m2c8q7
+    label: "Let the reranker sort the best 160 passages of the search instead of the best 80"
+server_only:
+  correct_option_ids:
+    - opt_x5m2c8q7
+  per_option_rationales:
+    opt_w3h7n9t2: >-
+      These 40 come from the 80 that the reranker gets. The right passage is in place 95, so it isn't
+      among them.
+    opt_g8k4r6b5: >-
+      The customer's words, such as "lemon tree" and "yellow leaves", don't stand in the right passage.
+      So a search for exact words doesn't find it.
+    opt_x5m2c8q7: >-
+      Now place 95 is in the reranker's list. It reads the question with each passage and can move the
+      right one into the first 20. The price: a little more time and money for each question.
+    opt_j7v9d3z4: >-
+      A stronger reranker still gets only the best 80. The right passage is in place 95, so the
+      reranker never reads it.
+  explanation_summary: >-
+    A reranker can move a passage up only if it gets it. The search had found this one, but 15 places
+    too low. If it weren't in the list at all, a longer list wouldn't help, and you would repair the
+    search.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "anthropic-research/contextual-retrieval#further-boosting-performance-with-reranking"
+      scope_constraint: standard

@@ -250,7 +250,7 @@ export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
   // Position 1
   'ccdvp-release-and-roll-back',
   // Position 2
-  //#find-the-lost-passage# 'ccdvp-find-the-lost-passage',
+  'ccdvp-find-the-lost-passage',
   // Position 4
   //#show-how-sure-you-are# 'ccdvp-show-how-sure-you-are',
   // END Topic 4: ccdvp-releases-and-search

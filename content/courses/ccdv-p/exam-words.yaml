@@ -13,23 +13,23 @@ entries:
   # END Topic 3: ccdvp-reliability
 
   # BEGIN Topic 4: ccdvp-releases-and-search (New versions and answers from your documents, #279)
-  #find-the-lost-passage# - id: ccdvp-word-agentic-search
-  #find-the-lost-passage#   word: "agentic search"
-  #find-the-lost-passage#   plain_sentence: "Letting Claude call search tools itself step by step."
-  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
-  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
-  #find-the-lost-passage#   beat_id: beat_1_index_or_live
-  #find-the-lost-passage#   step_number: 1
-  #find-the-lost-passage#   doc_url: https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk
+  - id: ccdvp-word-agentic-search
+    word: "agentic search"
+    plain_sentence: "Letting Claude call search tools itself step by step."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_1_index_or_live
+    step_number: 1
+    doc_url: https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk
 
-  #find-the-lost-passage# - id: ccdvp-word-chunking
-  #find-the-lost-passage#   word: "chunking"
-  #find-the-lost-passage#   plain_sentence: "Splitting long documents into pieces that fit in a search index."
-  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
-  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
-  #find-the-lost-passage#   beat_id: beat_2_split_and_embed
-  #find-the-lost-passage#   step_number: 2
-  #find-the-lost-passage#   doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
+  - id: ccdvp-word-chunking
+    word: "chunking"
+    plain_sentence: "Splitting long documents into pieces that fit in a search index."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_2_split_and_embed
+    step_number: 2
+    doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
 
   #show-how-sure-you-are# - id: ccdvp-word-confidence-signal
   #show-how-sure-you-are#   word: "confidence signal"
@@ -40,14 +40,14 @@ entries:
   #show-how-sure-you-are#   step_number: 3
   #show-how-sure-you-are#   doc_url: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations#advanced-techniques
 
-  #find-the-lost-passage# - id: ccdvp-word-embedding
-  #find-the-lost-passage#   word: "embedding"
-  #find-the-lost-passage#   plain_sentence: "Turning a piece of text into numbers so a search can match by meaning."
-  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
-  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
-  #find-the-lost-passage#   beat_id: beat_2_split_and_embed
-  #find-the-lost-passage#   step_number: 2
-  #find-the-lost-passage#   doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings
+  - id: ccdvp-word-embedding
+    word: "embedding"
+    plain_sentence: "Turning a piece of text into numbers so a search can match by meaning."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_2_split_and_embed
+    step_number: 2
+    doc_url: https://platform.claude.com/docs/en/build-with-claude/embeddings
 
   #show-how-sure-you-are# - id: ccdvp-word-groundedness
   #show-how-sure-you-are#   word: "groundedness"
@@ -58,14 +58,14 @@ entries:
   #show-how-sure-you-are#   step_number: 4
   #show-how-sure-you-are#   doc_url: https://www.anthropic.com/research/demystifying-evals-for-ai-agents#evaluating-research-agents
 
-  #find-the-lost-passage# - id: ccdvp-word-hybrid-search
-  #find-the-lost-passage#   word: "hybrid search"
-  #find-the-lost-passage#   plain_sentence: "Running meaning search and exact-word search together and merging their ranks."
-  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
-  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
-  #find-the-lost-passage#   beat_id: beat_3_combine_and_rerank
-  #find-the-lost-passage#   step_number: 3
-  #find-the-lost-passage#   doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
+  - id: ccdvp-word-hybrid-search
+    word: "hybrid search"
+    plain_sentence: "Running meaning search and exact-word search together and merging their ranks."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_3_combine_and_rerank
+    step_number: 3
+    doc_url: https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide#contextual-bm25-hybrid-search
 
   - id: ccdvp-word-model-version-migration
     word: "model version migration"
@@ -103,23 +103,23 @@ entries:
     step_number: 2
     doc_url: https://platform.claude.com/cookbook/managed-agents-cma-prompt-versioning-and-rollback
 
-  #find-the-lost-passage# - id: ccdvp-word-rag
-  #find-the-lost-passage#   word: "RAG"
-  #find-the-lost-passage#   plain_sentence: "Searching a prepared index once before asking Claude."
-  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
-  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
-  #find-the-lost-passage#   beat_id: beat_1_index_or_live
-  #find-the-lost-passage#   step_number: 1
-  #find-the-lost-passage#   doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
+  - id: ccdvp-word-rag
+    word: "RAG"
+    plain_sentence: "Searching a prepared index once before asking Claude."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_1_index_or_live
+    step_number: 1
+    doc_url: https://www.anthropic.com/research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases
 
-  #find-the-lost-passage# - id: ccdvp-word-reranking
-  #find-the-lost-passage#   word: "reranking"
-  #find-the-lost-passage#   plain_sentence: "Fetching a wide candidate list and having a second model sort the best pieces to the top."
-  #find-the-lost-passage#   lesson_id: ccdvp-find-the-lost-passage
-  #find-the-lost-passage#   lesson_title: "Find the stage that lost the right passage"
-  #find-the-lost-passage#   beat_id: beat_3_combine_and_rerank
-  #find-the-lost-passage#   step_number: 3
-  #find-the-lost-passage#   doc_url: https://www.anthropic.com/research/contextual-retrieval#further-boosting-performance-with-reranking
+  - id: ccdvp-word-reranking
+    word: "reranking"
+    plain_sentence: "Fetching a wide candidate list and having a second model sort the best pieces to the top."
+    lesson_id: ccdvp-find-the-lost-passage
+    lesson_title: "Find the stage that lost the right passage"
+    beat_id: beat_3_combine_and_rerank
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/contextual-retrieval#further-boosting-performance-with-reranking
 
   #show-how-sure-you-are# - id: ccdvp-word-retrieval-precision
   #show-how-sure-you-are#   word: "retrieval precision"

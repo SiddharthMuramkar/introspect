@@ -1,0 +1,84 @@
+asset_id: ccdvp_passage_split_and_embed
+lesson_id: ccdvp-find-the-lost-passage
+widget_kind: concept_check
+title: "Quick check: The passage that never comes up"
+check_id: chk_ccdvp_passage_split_and_embed
+check_kind: single_choice
+covers_beat_id: beat_2_split_and_embed
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/embeddings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-contextual-embeddings-guide"
+    scope_constraint: standard
+tutor_notes: >
+  The passage was cut in the middle of a sentence, and it names no machine, no year and no bolts. So
+  there is nothing that the search could compare with the question. Ask the learner to read the
+  passage without the last two lines of the box. Don't say what is missing before they answer. After
+  the answer, three facts should have landed: the context has to be in the passage before the index
+  is built; Claude can write these lines once, and prompt caching keeps that cheap; Anthropic has no
+  embedding model. Voyage AI, the company in Anthropic's docs, also has models that take in the
+  context of the whole document themselves.
+prompt_markdown: >-
+  The supplier's code starts a new passage after every 20 words. A mechanic asks about a T15. The
+  right passage is in the index, but the search brings passages about other machines. What should the
+  team change?
+code_language: text
+code_snippet: |
+  Question:
+    How tight must the wheel bolts be on a T15 from 2021?
+
+  The right passage, as it is in the index:
+    "to 120 newton meters. Check again after 50 hours
+    of work. In winter, also check the air in the front"
+
+  The passage comes from:
+    Manual of the T15, built in 2021, chapter "Wheels"
+options:
+  - option_id: opt_v6k2r9t4
+    label: "Cut with an overlap, and switch to the embedding model of the Claude API"
+  - option_id: opt_c8w3n5h7
+    label: "Cut at the headings, and let Claude add the machine and the year to each passage that the search brings back"
+  - option_id: opt_p4x7d2m9
+    label: "Cut at the headings, and start each passage in the index with a line that names the machine and the year"
+  - option_id: opt_j9b5q3z6
+    label: "Keep each manual in one piece, so that the machine, the year and the bolts are all in the same passage"
+server_only:
+  correct_option_ids:
+    - opt_p4x7d2m9
+  per_option_rationales:
+    opt_v6k2r9t4: >
+      The Claude API has no embedding model. And an overlap may bring back the word "bolts", but not
+      the machine and the year. Cutting with an overlap is the second choice, for articles without
+      clear headings.
+    opt_c8w3n5h7: >
+      That's too late. The search compares the question with the passage as it is in the index. This
+      one never comes back, so Claude has nothing to add a line to.
+    opt_p4x7d2m9: >
+      Now the passage has the whole sentence about the bolts, and it says which machine and which year
+      it's about. Claude can write these lines once, when you build the index, and add what each
+      passage is about, here the wheel bolts. Prompt caching makes that cheap, because Claude reads
+      the same manual from the cache for each of its passages. Anthropic calls this *Contextual
+      Retrieval*.
+    opt_j9b5q3z6: >
+      Then one list of numbers has to stand for oil, lights, wheels and everything else in the manual.
+      It fits no question well. And Claude would have to read whole manuals to find one sentence.
+  explanation_summary: >
+    A passage is alone in the index, so it has to say what it's about before anyone searches. Anthropic
+    has no embedding model of its own, so compare models from several other companies with your own
+    questions. Does the model know the words of your field? How fast is it, and what does it cost? Can
+    you train it on your own texts? Some models take in the rest of the document by themselves. Test if
+    you need the extra line at all with such a model.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "anthropic-research/contextual-retrieval#introducing-contextual-retrieval"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "platform/embeddings#how-to-get-embeddings-with-anthropic"
+      scope_constraint: standard

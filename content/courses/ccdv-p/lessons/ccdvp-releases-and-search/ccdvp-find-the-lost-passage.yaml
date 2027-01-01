@@ -1,0 +1,240 @@
+lesson_id: ccdvp-find-the-lost-passage
+topic_id: ccdvp-releases-and-search
+title: "Retrieval at scale: index or live search, chunking, hybrid search, reranking and diagnosis by stage"
+learner_title: "Find the stage that lost the right passage"
+slug: ccdvp-find-the-lost-passage
+display_order: 2
+is_lab: false
+learning_goal: >
+  Choose between a prepared index, live search with tools, or both; cut documents into passages that
+  a search can find; combine two searches and a reranker; and follow a lost passage stage by stage,
+  so that only the stage that failed gets a repair.
+summary: >
+  A right passage can get lost in the index, in the search, in the ranking or in the answer. Find the
+  first stage where it's missing, and repair that one.
+task_statement_ids:
+  - ccdvp-retrieval-and-knowledge-grounding-at-scale
+  - ccdvp-complex-failure-diagnosis
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/effective-context-engineering"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-with-the-claude-agent-sdk"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/contextual-retrieval"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/embeddings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/cookbook-contextual-embeddings-guide"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/reduce-hallucinations"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_passage_index_or_live_lab
+  - ccdvp_passage_split_and_embed
+  - ccdvp_passage_combine_and_rerank
+  - ccdvp_lost_passage_stages_lab
+
+quiz_asset_ids:
+  - ccdvp_passage_quiz_1
+  - ccdvp_passage_quiz_2
+  - ccdvp_passage_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_index_or_live
+    title: "RAG, agentic search, or both"
+    target_concept: >
+      For documents that don't fit in one request, two facts decide how to search. If they change
+      faster than the index is rebuilt, let Claude search them live with tools (agentic search): it
+      takes more rounds, but it reads what is there now. If the index keeps up, one search in it is
+      the fastest way (RAG). If some answers need a second clue, search the index first and give
+      Claude a tool to search it again, which Anthropic's article calls a hybrid strategy. The
+      number of documents decides nothing once they don't fit in one request. Anthropic's advice for
+      agents is to start with agentic search and to add a prepared index only when you need faster
+      results or more variations.
+    exam_traps:
+      - "Answering from an index that is rebuilt at night although the documents change all day"
+      - "Sending more passages when the second clue is in a document that the question doesn't name"
+      - "Choosing the way to search by the number of documents, when none of the sets fits in one request"
+    check_goal: >
+      Learner finds the two facts that can change the best way to search, then switches one fact at a
+      time. Don't name the deciding facts before they click.
+    asset_ids:
+      - ccdvp_passage_index_or_live_lab
+    pinned_source_refs:
+      - "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
+    learner:
+      title: "Prepared index, live search, or both"
+      explain: |
+        A machinery supplier has 40,000 help articles. They don't fit in one request, so there are three ways to search:
+
+        - **RAG:** your code searches a prepared index once and sends the best passages with the question. You know this from Developer – Foundations.
+        - **Agentic search**, or live search: Claude gets search tools and looks through the articles itself, step by step. Each step is one more round, so the customer waits longer.
+        - **Both:** your code searches the index first. If something is missing, Claude searches the index again with a tool.
+
+        The index is a copy. It holds what the articles said when your code last built it. In agentic search, the tools read the articles themselves.
+      try_it: "Click a fact that could change the best way. Then change one fact at a time and watch which way is best."
+      opener: "Read the supplier's case. Which fact would make you search in another way if it were different?"
+      starters:
+        - "Why not update the index after every change?"
+        - "What kind of search tools can Claude get?"
+        - "Which way should I try first?"
+
+  - beat_id: beat_2_split_and_embed
+    title: "Chunking, context notes and the embedding model"
+    target_concept: >
+      Chunking cuts documents into passages, best at section boundaries, or at a fixed length with
+      overlap where the layout has no clear sections. A passage on its own often doesn't say which
+      product or year it's about, so no search finds it. Contextual Retrieval puts a short note with
+      that context in front of each passage before the index is built. Claude writes the notes once,
+      and prompt caching keeps the cost low. Anthropic has no embedding model of its own, so compare
+      several vendors on your own questions: fit with your field, speed, cost, and whether the model
+      can be trained on your own data. Some embedding models take in the context of the whole document
+      themselves.
+    exam_traps:
+      - "Looking for an embedding endpoint in the Claude API"
+      - "Adding the missing context after the search, when the passage is already lost"
+      - "Putting whole manuals into the index as single passages"
+    check_goal: >
+      Learner reads a passage that no search finds and picks the change to the index that helps. Ask
+      what the search can compare. Before they answer, don't say what the passage lacks, or that
+      Anthropic has no embedding model.
+    asset_ids:
+      - ccdvp_passage_split_and_embed
+    pinned_source_refs:
+      - "platform/embeddings#how-to-get-embeddings-with-anthropic"
+    learner:
+      title: "Make passages that a search can find"
+      explain: |
+        Your code builds the index in two moves.
+
+        **Chunking** cuts articles into short passages, which the docs call *chunks*. You can cut at the headings or after a fixed number of words. Sometimes, each passage also repeats the end of the one before. That is an *overlap*.
+
+        **Embedding** turns each passage into a list of numbers that stands for its meaning. An *embedding model* does this. Texts with a similar meaning get similar numbers, so a search for "engine too hot" also finds a passage about overheating.
+
+        The supplier's index is ready, but one passage never comes up. You see it below.
+      try_it: "Read the question and the lost passage. Pick the change that helps the search find it, and click **Check answer**."
+      opener: "Put yourself in the place of the search: you have the mechanic's question and this one passage. What can you compare?"
+      starters:
+        - "How do I cut articles that have no headings?"
+        - "How do I compare two embedding models?"
+        - "How long should a passage be?"
+
+  - beat_id: beat_3_combine_and_rerank
+    title: "Hybrid search and reranking"
+    target_concept: >
+      Search by meaning can miss exact codes and part numbers, so run a search for exact words (BM25)
+      as well and merge both lists with rank fusion. That is hybrid search. If the right passage is
+      found but stands too low, fetch a wider list (Anthropic used 150), let a reranker score each
+      passage against the question, and send the best 20. Each extra part has a price: measure the
+      added wait and cost per question. When the reranker is down or too slow, go on with the merged
+      order and log that it was skipped. Never fill the gap from general knowledge.
+    exam_traps:
+      - "Adding a reranker for a passage that no search has found"
+      - "Sending many more passages with every question to catch one that stands too low"
+      - "Waiting for a slow reranker, or going on without it and without a word in the log"
+    check_goal: >
+      Learner decides what to add for an exact code, for a passage in place 64 and for a reranker that
+      answers too late. Don't name the right helper before they choose.
+    asset_ids:
+      - ccdvp_passage_combine_and_rerank
+    pinned_source_refs:
+      - "anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases"
+      - "anthropic-research/contextual-retrieval#further-boosting-performance-with-reranking"
+    learner:
+      title: "Choose what goes into the best 20"
+      explain: |
+        A question comes in, and your code picks the best passages for Claude. The docs call their number *top K*. Here it's 20. Three helpers can do this:
+
+        - **Search by meaning** compares embeddings.
+        - **Search by exact words** looks for the words of the question as they are written. A widely used formula for it is *BM25*.
+        - **Reranking:** a second model, the *reranker*, reads the question with each passage that a search found. It gives points, and your code sorts by them.
+
+        **Hybrid search** means both searches together. Your code merges their lists by place, which is called *rank fusion*. A passage that stands high in either list gets a good place.
+
+        Each helper also costs something.
+      try_it: "Make three decisions for the supplier. After each one, read what the customer gets."
+      opener: "In the first case, the answer is in the index, but the customer doesn't get it. What would you look at first?"
+      starters:
+        - "How does my code merge the two lists?"
+        - "How much longer does a reranker take?"
+        - "How many passages should I send?"
+
+  - beat_id: beat_4_trace_the_passage
+    title: "Diagnose a wrong answer by stage"
+    target_concept: >
+      Check a wrong answer in the order of the stages: is the passage in the index, up to date and
+      clear on its own; does the search bring it back; is it among the passages that are sent; does
+      the answer come from it. Repair the first stage that fails, and measure the same questions
+      again before you touch anything else. A reranker sorts only what was found. A strict prompt
+      turns a guess into an honest "not found", but it can't bring back a passage that never reached
+      Claude.
+    exam_traps:
+      - "Changing the prompt or the model when the passage never reached Claude"
+      - "Adding a reranker when the search didn't find the passage"
+      - "Changing several stages at once, so that nobody knows what helped"
+    check_goal: >
+      Learner repairs a help assistant that lost four right passages at four stages. Ask at which
+      stage the passage was last seen. Don't name the winning settings before they have run the lab.
+    asset_ids:
+      - ccdvp_lost_passage_stages_lab
+    pinned_source_refs:
+      - "anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases"
+      - "anthropic-research/contextual-retrieval#further-boosting-performance-with-reranking"
+    learner:
+      title: "Follow the lost passage, stage by stage"
+      explain: |
+        Last week, four customers of the supplier got a wrong answer. Each time, the right passage got lost at another stage:
+
+        1. **In the index:** is the passage there, is it up to date, and does it say what it's about?
+        2. **Found:** does a search bring it back?
+        3. **Sent:** is it among the best 20 that go to Claude?
+        4. **Used:** does Claude's answer come from it?
+
+        Go through the stages in this order and stop at the first "no". Repair that stage and nothing else. Then ask the same questions again and compare.
+
+        The lab below starts with the supplier's old settings. All places and numbers in it are invented.
+      try_it: "Make the one change that you would try first. Guess how many answers will be right, and click **Run**. Go on until all four are right."
+      opener: "Pick one of the four questions. At which stage was the right passage last seen?"
+      starters:
+        - "How do I see which passages a search found?"
+        - "What should I log for each question?"
+        - "How many test questions do I need?"
+
+checked_facts:
+  - id: live_search_slower_but_current
+    wrong_belief: "A prepared index and live search with tools are equally up to date, so live search just costs more time."
+    fact: "Live search with tools is slower than reading prepared data, but it reads the files at that moment and so avoids an index that is out of date."
+    sources:
+      - "anthropic-articles/effective-context-engineering#context-retrieval-and-agentic-search"
+    official_url: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents"
+    steps:
+      - beat_1_index_or_live
+  - id: no_anthropic_embedding_model
+    wrong_belief: "The Claude API has its own endpoint that turns text into embeddings."
+    fact: "Anthropic offers no embedding model of its own, so you compare models from other companies and pick the one that fits your own use case best."
+    sources:
+      - "platform/embeddings#how-to-get-embeddings-with-anthropic"
+    official_url: "https://platform.claude.com/docs/en/build-with-claude/embeddings"
+    steps:
+      - beat_2_split_and_embed
+  - id: reranker_sorts_what_was_found
+    wrong_belief: "A reranker finds passages that the search has missed."
+    fact: "A reranker scores only the passages that the first search brought back, for example the best 150, so an exact code that a search by meaning misses needs a search for exact words as well."
+    sources:
+      - "anthropic-research/contextual-retrieval#a-primer-on-rag-scaling-to-larger-knowledge-bases"
+      - "anthropic-research/contextual-retrieval#further-boosting-performance-with-reranking"
+    official_url: "https://www.anthropic.com/research/contextual-retrieval"
+    steps:
+      - beat_3_combine_and_rerank
+      - beat_4_trace_the_passage
