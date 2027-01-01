@@ -88,7 +88,7 @@ entries:
   # required review
   - id: ccarp-word-required-review
     word: "required review"
-    plain_sentence: "Repository branch protection that blocks merge without a fresh non-author human approval."
+    plain_sentence: "Repository branch protection that blocks a merge without approval; a strict one asks for a fresh yes from a person who isn't an author."
     lesson_id: ccarp-keep-code-owned
     lesson_title: "Keep a person in charge of Claude's code"
     beat_id: beat_3_enforce_required_review

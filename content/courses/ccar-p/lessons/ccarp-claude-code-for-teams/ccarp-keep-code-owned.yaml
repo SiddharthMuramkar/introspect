@@ -81,7 +81,7 @@ teaching_beats:
       explain: |
         Claude Code can write a change, test it and open the pull request. So a change can look finished before a person has read one line of it.
 
-        Before the **merge** (the change goes into the main code), somebody has to answer for it: a named person who reads it, understands it and says yes. The exam calls this *human ownership*. To look for that person, follow the change from the request to the merge. At each stop, ask: who could explain this code to me?
+        Before the **merge** (the change goes into the main code), somebody has to answer for it: a named person who reads it, understands it and says yes. The exam calls this *human ownership*. So follow the change from the request to the merge. At each stop, ask: who could explain this code to me, and repair it later?
 
         By default, Claude Code ends its commits with a line like this:
 
@@ -89,7 +89,7 @@ teaching_beats:
 
         Such a line is a **commit trailer**: a note that Git keeps with the commit.
       try_it: "Read how one change went live. Make the three decisions below. After each choice, read what it means for the guests."
-      opener: "Let's go through that morning one time at a time. If a guest called at 9:10, 9:40, 9:50 or 10:00, what could the team say about the new code?"
+      opener: "Let's go through that morning one time at a time. At 9:10, 9:40, 9:50 and 10:00: what did the team know about the new code?"
       starters:
         - "What does it mean to answer for a change?"
         - "What can I find out with a commit trailer?"
@@ -119,9 +119,9 @@ teaching_beats:
         - **It keeps a record.** A commit trailer does this, and so does a log.
         - **It gives the change an owner.**
 
-        **Code ownership** means that a named developer understands the change, *vouches* for it (says "this is good" with their own name) and maintains it (repairs it later).
+        **Code ownership**, the *human ownership* from Step 1, means that a named developer understands the change, *vouches* for it (says "this is good" with their own name) and maintains it (repairs it later).
 
-        Some rules sound like the third job, but aren't. So test each rule: the change breaks on Sunday. What do you have then: a report, a list, or a person who knows the code?
+        Some rules sound like the third job, but aren't. So test each rule: the change breaks on Sunday. What does the team have then?
       try_it: "Read the four rules below. Try the Sunday test on each one. Choose one and click Check answer."
       opener: "Take the four rules one by one. The change breaks on Sunday: what does this rule give the team?"
       starters:
@@ -155,11 +155,11 @@ teaching_beats:
       explain: |
         "Wait for a colleague before you merge" in a prompt is a request. Claude can miss it, and a tired person can too. So put the rule where the merge happens: in the repository.
 
-        GitHub calls this a **branch rule**: what a change needs before it goes into a branch. **Required review** is such a rule: no yes, no merge. But it can have holes:
+        Such a rule is a **branch rule**: what a change needs before it goes into a branch. **Required review** is one: no yes, no merge. But it can have holes:
 
-        - **Whose yes counts?** In some setups, Claude's yes counts too.
         - **What happens after a push?** A yes for older code is a **stale approval**.
         - **Who may skip the rule?** These accounts are on its **bypass list**.
+        - **Whose yes counts?** Tools differ: Claude's yes can count, or even the author's.
 
         On a quiet day, nobody notices a hole. Below, it is Friday evening.
       try_it: "Pick your guess and click Run. Then change one setting at a time and run it again, until all four pull requests wait."
@@ -189,11 +189,11 @@ teaching_beats:
     learner:
       title: "Spend people's time where it counts"
       explain: |
-        Agents can write changes faster than people can read them. At Anthropic, some teams started to **stamp** changes: they quickly said yes for each other, so that the work could go on. Other teams kept to their reviews, and had weeks of changes waiting.
+        Agents can write changes faster than people can read them. At Anthropic, some teams quickly said yes for each other to keep the work going. Other teams kept to their reviews, and had weeks of changes waiting.
 
-        So look at the **risk** of a change first: how bad is it if this one is wrong? Then decide who reads what.
+        So look at the **risk** first: how bad is it if this change is wrong? Then decide who reads what. The strict rule from Step 3 can cover all the code or only a part.
 
-        A hotel's team gets 60 changes a week: 12 to the payment code and 48 to test data (made-up guests for the tests). In a week, colleagues can really read 20. Each change has an owner who opened it and has read it. The question is who else looks.
+        A hotel's team gets 60 changes a week: 12 to the payment code and 48 to test data (made-up guests for the tests). In a week, colleagues can really read 20. Each change has an owner who opened it and has read it. Who else looks?
       try_it: "Pick your guess and click Run. Then change one setting at a time and run it again, until all four rows have a check mark."
       opener: "Start with the numbers: 60 changes come in, and people can read 20. What happens to the other 40?"
       starters:
@@ -213,7 +213,7 @@ checked_facts:
       - beat_2_check_or_owner
   - id: one_approval_can_miss_a_second_person
     wrong_belief: "A branch rule that requires one approval makes sure that a second person has looked."
-    fact: "GitHub can count Claude's approving review as the one required approval, and in Claude Approvals the author can be the one person who approves, so require a person who isn't an author, ask for a new approval after a push, and keep Claude's GitHub app off the bypass list."
+    fact: "GitHub can count Claude's approving review as the one required approval, and in Claude Approvals the author can count as the one person without approving, so require a person who isn't an author, ask for a new approval after a push, and keep Claude's GitHub app off the bypass list."
     sources:
       - "claude-code/approvals-github-rules#merges-without-human-review"
       - "claude-code/approvals-github-rules#ask-for-a-person-who-isnt-an-author"
@@ -224,7 +224,7 @@ checked_facts:
       - beat_3_enforce_required_review
   - id: same_review_for_all_stays_slow
     wrong_belief: "The safest rule is that each change gets the same approval from a person."
-    fact: "When each change gets the same level of review, changes keep waiting, so Anthropic's advice is to add stronger safeguards and a review by AI first, and then to focus people on the changes with the most risk."
+    fact: "When each change gets the same level of review, changes keep waiting, so Anthropic's advice is to add stronger safeguards and a review by AI first, and then to focus people on the changes with the most risk; a person can still approve every change, and the risk then says how closely to look."
     sources:
       - "anthropic-articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start#set-your-risk-levels"
     official_url: "https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start"

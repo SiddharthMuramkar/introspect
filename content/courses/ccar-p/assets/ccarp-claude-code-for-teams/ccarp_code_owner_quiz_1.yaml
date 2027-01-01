@@ -1,7 +1,7 @@
 asset_id: ccarp_code_owner_quiz_1
 lesson_id: ccarp-keep-code-owned
 widget_kind: concept_check
-title: "Quiz 1: The tour that was sold twice"
+title: "Quiz 1: The last place on the tour"
 check_id: chk_ccarp_code_owner_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_2_check_or_owner
@@ -15,42 +15,43 @@ source_refs:
     ref_value: "claude-dev/champion-kit"
     scope_constraint: standard
 tutor_notes: >
-  The shift lead gave a yes, and the checks were green. What was missing is a person who
-  understands the code. Ask for each option: who could explain the change after it broke?
+  The checks are green, and the change has a name on it. What is missing is that this person
+  understands the code. Ask for each option: could Ines answer the next question about it?
 prompt_markdown: >-
-  At an observatory, a nightly job starts Claude Code, which changes the booking site. The job runs
-  the tests and opens a pull request with its own account. In the morning, the shift lead sees green
-  checks and says yes. Last week, one tour was sold twice, and nobody on the team could explain the
-  new code. Which change gives the team what it was missing?
+  At an observatory, Ines lets Claude Code change the booking site. The tests pass, Code Review has
+  no findings, and she opens the pull request in her own name. A colleague asks: "What happens when
+  two people book the last place at the same moment?" Ines says: "I don't know. Claude wrote that
+  part." What does the change still need before it merges?
 options:
   - option_id: opt_r6w2k9f4
-    label: "The job writes the model, the prompt and Claude's reasons into each pull request"
+    label: "Ines asks Claude, and puts its answer into the pull request for everybody to read"
   - option_id: opt_t3m8z5c7
-    label: "A second Claude with a fresh context reviews each pull request before the shift lead sees it"
+    label: "A second Claude looks for exactly this fault in the code, and it reports no findings"
   - option_id: opt_j7b4x2n9
-    label: "The shift lead adds a name and a time to each yes, and gets a message if the site breaks"
+    label: "Ines promises in the pull request to repair the booking site if her change breaks it"
   - option_id: opt_v9d5h3q6
-    label: "A developer reads and runs each draft, opens the pull request, and repairs it if it breaks"
+    label: "Ines works through the code until she can explain that part of it to her colleague"
 server_only:
   correct_option_ids:
     - opt_v9d5h3q6
   per_option_rationales:
     opt_r6w2k9f4: >
-      This is a better record. The team can read later what Claude was asked and why it chose this
-      way. But nobody has understood the code before it goes live.
+      This gives the colleague an answer, and the team can find it later. But Ines only passes it on.
+      She can't say if it is right, or answer the next question.
     opt_t3m8z5c7: >
-      A fresh review can find this bug, and it is worth adding. But it can miss the next one, and
-      then there is still nobody on the team who can explain the code.
+      A second look can find this fault, and it is worth having. But no findings doesn't mean no
+      errors, and there is still nobody on the team who can explain the code.
     opt_j7b4x2n9: >
-      Now the team knows whom to wake up. But the shift lead has looked at green checks and not at
-      the code, so this person can't explain it either.
+      An owner does repair the change later. But Ines doesn't know how this part works, so she would
+      start from zero while the site is down.
     opt_v9d5h3q6: >
-      Who has read and run the draft can explain it. Who opens it vouches for it. And who repairs it
-      later maintains it. That is an owner.
+      Who can explain the change has understood it, and only then is her name worth something.
+      Anthropic's advice is the same: if the author can't walk the team through a pull request, it
+      isn't ready to merge.
   explanation_summary: >
-    The team had checks, a record and a yes. It had no owner. Each of the other three changes makes
-    something better that was already there. Ask who understands the change, vouches for it and
-    repairs it later.
+    The change had green checks and a name. But an owner understands the change, vouches for it and
+    repairs it later, and the last two are worth little without the first. A record, one more review
+    or a promise doesn't close that gap.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-dev/champion-kit"

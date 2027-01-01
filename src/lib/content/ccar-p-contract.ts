@@ -838,11 +838,11 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: ['ccarp-accountability-for-ai-generated-code'],
         page: {
           docTitle: 'Claude.dev — Our PRs Doubled Every 45 Days',
-          sourceUrl: 'https://claude.dev/blog/our-prs-doubled-every-45-days/',
+          sourceUrl: 'https://claude.dev/blog/our-prs-doubled-every-45-days.md',
           canonicalUrl: 'https://claude.dev/blog/our-prs-doubled-every-45-days/',
           sourcePortal: 'anthropic_articles',
           productArea: 'claude-code',
-          kind: 'html_article',
+          kind: 'markdown',
         },
       },
       {
@@ -850,11 +850,11 @@ export const CCAR_P_TOPIC_SOURCE_BLOCKS: readonly TopicSourceBlock[] = [
         taskStatements: ['ccarp-accountability-for-ai-generated-code'],
         page: {
           docTitle: 'Claude.dev — Champion Kit',
-          sourceUrl: 'https://claude.dev/champion-kit/',
+          sourceUrl: 'https://claude.dev/champion-kit.md',
           canonicalUrl: 'https://claude.dev/champion-kit/',
           sourcePortal: 'anthropic_articles',
           productArea: 'claude-code',
-          kind: 'html_article',
+          kind: 'markdown',
         },
       },
       {

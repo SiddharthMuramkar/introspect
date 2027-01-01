@@ -15,14 +15,17 @@ source_refs:
   - ref_type: doc_slug
     ref_value: "claude-dev/our-prs-doubled-every-45-days"
     scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/approvals-github-rules"
+    scope_constraint: standard
 tutor_notes: >
   Here the changes are few and all of them are dangerous, and people have time left. That turns two
   yeses on each change, wrong in the music school question, into the right answer.
 prompt_markdown: >-
   A clinic's team gets 6 changes a week from Claude Code. All 6 touch the code that works out how
   much medicine a patient gets. Tests and Claude's review run first. Then one of two experts reads
-  the change carefully and says yes. Together, they have time for 20 a week. Last week, one of them
-  missed a wrong unit. What should the team change?
+  the change carefully and says yes. Together, they have time for 20 a week. Last week, a wrong
+  unit still went live. What should the team change?
 options:
   - option_id: opt_x3d7f9k5
     label: "Let the experts read the 2 longest changes, and let tests and Claude's review do the rest"
@@ -58,4 +61,7 @@ server_only:
       scope_constraint: standard
     - ref_type: doc_slug
       ref_value: "claude-dev/our-prs-doubled-every-45-days"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/approvals-github-rules#ask-for-a-person-who-isnt-an-author"
       scope_constraint: standard

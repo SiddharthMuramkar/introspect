@@ -39,9 +39,9 @@ server_only:
       There is a name, and the name belongs to a person who may never have seen the code. On Sunday,
       this person gets a message and starts to read from zero.
     opt_c8k3v6p2: >
-      This finds bugs, and it is worth having. But no findings doesn't mean no errors: Code Review
-      reads the code and doesn't run it. And when it has missed something, it gives you a report and
-      no person.
+      This finds bugs, and it is worth having. But by itself, Code Review doesn't approve or block a
+      change, and no findings doesn't mean no errors: it reads the code and doesn't run it. When it
+      has missed something, you have a report and no person.
     opt_x5r7b9d3: >
       Who can explain each part has understood it, and who opens it has vouched for it. On Sunday you
       know whom to call. Anthropic's advice is the same: if the author can't walk the team through a

@@ -1,7 +1,7 @@
 asset_id: ccarp_code_owner_quiz_1_twin
 lesson_id: ccarp-keep-code-owned
 widget_kind: concept_check
-title: "Twin 1: The question about last month"
+title: "Twin 1: The manager's question"
 check_id: chk_ccarp_code_owner_quiz_1_twin
 check_kind: single_choice
 covers_beat_id: beat_2_check_or_owner
@@ -20,16 +20,16 @@ tutor_notes: >
   wrong in the observatory question, into the right answer.
 prompt_markdown: >-
   At a concert hall, a developer reads, runs and opens each change that Claude Code writes, and
-  repairs it later. This works well. To keep the history short, the team has switched off the
-  trailer that Claude Code adds. Now the manager asks: "Do changes with Claude's help break more
-  often?" Nobody can say which changes those were. What should the team do from now on?
+  repairs it later. This works well. To keep the history short, each commit says only what it
+  changes. Now the manager asks: "Do changes with Claude's help break more often?" Nobody can say
+  which changes those were. What should the team do from now on?
 options:
   - option_id: opt_p5k7t2d8
     label: "Let two developers open each change together, and repair it together if it breaks"
   - option_id: opt_z4c9v6m3
-    label: "Let a second Claude with a fresh context review each change before a developer opens it"
+    label: "Let a second Claude review each change before a developer runs or opens it"
   - option_id: opt_f8n3w7j2
-    label: "Let each commit say that Claude helped, with the line that Claude Code adds by default"
+    label: "Let each commit say that Claude helped, with the line that Claude Code can add"
   - option_id: opt_b2q6r9x5
     label: "Let the manager say yes to each change, and get a message if one of them breaks"
 server_only:
@@ -40,7 +40,7 @@ server_only:
       Each change already has a developer who understands it and repairs it. A second one doesn't
       tell the manager which changes Claude helped with.
     opt_z4c9v6m3: >
-      A fresh review can find bugs before they go live. But the manager asks about the past, and a
+      A second review can find bugs before they go live. But the manager asks about the past, and a
       review doesn't mark the commits.
     opt_f8n3w7j2: >
       The manager needs a record, and the trailer is one. With it, the team can find these commits

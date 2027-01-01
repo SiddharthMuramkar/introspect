@@ -18,17 +18,18 @@ tutor_notes: >
   Let the learner count for each option: how many changes ask for a yes, how many can people read,
   and do the 8 salary changes reach somebody who knows that code?
 prompt_markdown: >-
-  A music school's team gets 90 changes a week from Claude Code. 8 of them touch the teachers'
-  salaries, and the others fix texts on the website. Each change needs a yes from one of four
-  colleagues, and gets it within seconds. Together, they can really read 25 a week. Two of them know
-  the salary code. Last week, a teacher was paid twice. What should the team change?
+  At a music school, Claude Code writes 90 changes a week, and a developer reads and opens each one.
+  8 changes touch the teachers' salaries, and the others fix texts on the website. Each change also
+  needs a yes from one of four colleagues, and gets it within seconds. Together, the four can really
+  read 25 a week. Two of them know the salary code. Last week, a teacher was paid twice. What should
+  the team change?
 options:
   - option_id: opt_n8c4r7v2
     label: "Ask two of the four for a yes on each change, so that one sees what the other missed"
   - option_id: opt_g5t9k3x6
     label: "Let the two read the 8 salary changes, and let tests and Claude's review look at the texts"
   - option_id: opt_h2w6p4d9
-    label: "Share the 90 changes out, so that each of the four knows which ones are theirs to read"
+    label: "Choose 25 changes by chance for the four to read, and let tests and Claude's review look at the rest"
   - option_id: opt_z7m3j8b5
     label: "Let Claude review all 90 changes and give the yes, because it has the time to read them"
 server_only:
@@ -42,8 +43,8 @@ server_only:
       8 changes fit into the week, and the two who read them know the code. A wrong text is easy to
       repair, so tests and Claude's review are enough there, and its owner still answers for it.
     opt_h2w6p4d9: >
-      This is clear and fair. But about 22 changes for each person are still too many to read, and
-      half of the salary changes go to somebody who doesn't know that code.
+      25 changes fit into the week, so each yes is a real one. But chance doesn't know what is
+      dangerous: only about 2 of the 8 salary changes are among the 25, and anybody can get them.
     opt_z7m3j8b5: >
       Claude can read all 90, and that is a good first look. But no findings doesn't mean no errors,
       and a mistake in the salary code costs real money.

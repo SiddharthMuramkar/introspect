@@ -22,7 +22,7 @@ tutor_notes: >
   name the winning settings before the learner has found them.
 lab:
   form: guess_and_run
-  goal: "People who know the payment code read each change to it. No change waits longer than a day, and nobody says yes without reading."
+  goal: "People who know the payment code read each change to it. No change waits longer than a day, nobody says yes without reading, and something stops broken test data."
   controls:
     - type: options
       id: payment_readers
@@ -61,7 +61,7 @@ lab:
       outcomes:
         - when: { payment_readers: pay_nobody }
           right: false
-          text: "None of them: only the owner has read each one."
+          text: "Not for sure: only the owner has read each one."
         - when: { payment_readers: pay_colleague, data_readers: data_colleague }
           right: false
           text: "Not for sure: people really read about 4 of the 12, and it can be anybody."
@@ -76,16 +76,16 @@ lab:
       outcomes:
         - when: { data_readers: data_colleague, payment_readers: [pay_colleague, pay_experts] }
           right: false
-          text: "Four days: 60 changes stand in line for people who can read 20."
+          text: "Up to a week: 60 changes ask for a yes, and the last ones get it on Friday."
         - when: { data_readers: data_colleague, payment_readers: pay_nobody }
           right: false
-          text: "Three days: 48 changes stand in line for people who can read 20."
+          text: "Up to a week: 48 changes ask for a yes, and the last ones get it on Friday."
         - when: { data_readers: data_nobody, payment_readers: pay_nobody }
           right: true
           text: "No time at all: no colleague has to say yes."
         - when: { data_readers: data_nobody, payment_readers: [pay_colleague, pay_experts], checks_first: no_checks }
           right: false
-          text: "Two days: people send many back for small faults that a test can find."
+          text: "Two days: people send many back for small faults that a test can find, and these wait twice."
         - when: { data_readers: data_nobody, payment_readers: [pay_colleague, pay_experts], checks_first: with_checks }
           right: true
           text: "A few hours: the small faults are gone before a person starts to read."
@@ -94,16 +94,19 @@ lab:
       outcomes:
         - when: { data_readers: data_colleague, payment_readers: pay_colleague }
           right: false
-          text: "40: people read 20 of the 60 and click through the others."
+          text: "40: people read 20 of the 60, and on Friday they click through the others."
         - when: { data_readers: data_colleague, payment_readers: pay_experts }
           right: false
-          text: "40: after the 12 payment changes, there is time for 8 of the 48 others."
+          text: "40: after the 12 payment changes, there is time for 8 of the 48 others. The rest get a click on Friday."
         - when: { data_readers: data_colleague, payment_readers: pay_nobody }
           right: false
-          text: "28: people read 20 of the 48 and click through the others."
-        - when: { data_readers: data_nobody, payment_readers: [pay_colleague, pay_experts] }
+          text: "28: people read 20 of the 48, and on Friday they click through the others."
+        - when: { data_readers: data_nobody, payment_readers: pay_colleague }
           right: true
           text: "None: 12 changes need a yes, and there is time for 20."
+        - when: { data_readers: data_nobody, payment_readers: pay_experts }
+          right: true
+          text: "None: the two experts get 12 changes, and they have time to read them."
         - when: { data_readers: data_nobody, payment_readers: pay_nobody }
           right: true
           text: "None: nobody is asked for a yes."
@@ -112,7 +115,7 @@ lab:
       outcomes:
         - when: { checks_first: with_checks }
           right: true
-          text: "Stopped: a test fails."
+          text: "Usually stopped: a test fails."
         - when: { checks_first: no_checks, data_readers: data_colleague }
           right: false
           text: "Can get in with a quick yes."
@@ -125,7 +128,7 @@ lab:
       why: "Each change gets a yes, so it looks safe. But nobody has read 40 of the 60, and about 8 of those are payment changes."
     - when: { payment_readers: pay_colleague, data_readers: data_colleague, checks_first: with_checks }
       line: "1 of 4 went right."
-      why: "The tests stop the broken data. But 60 changes ask for a yes, and there is time to read 20."
+      why: "The tests catch most broken data. But 60 changes ask for a yes, and there is time to read 20."
     - when: { payment_readers: pay_colleague, data_readers: data_nobody, checks_first: no_checks }
       line: "1 of 4 went right."
       why: "Each yes is a real one. But it can come from somebody who has never worked on payments, and it takes two days."
@@ -137,7 +140,7 @@ lab:
       why: "The two experts do their part. The others click through test data, and each change stands in the same long line."
     - when: { payment_readers: pay_experts, data_readers: data_colleague, checks_first: with_checks }
       line: "2 of 4 went right."
-      why: "The payment code and the test data are safe. But 40 clicks without reading add nothing except waiting time."
+      why: "The experts read the payment code, and the tests look at the test data. But 40 clicks without reading add nothing except waiting time."
     - when: { payment_readers: pay_experts, data_readers: data_nobody, checks_first: no_checks }
       line: "2 of 4 went right."
       why: "The right people read the right changes. But they lose time on small faults, and broken test data can get in."
@@ -155,5 +158,5 @@ lab:
       why: "It is fast, and the checks find many faults. But no findings doesn't mean no errors, and no expert looks at the payment code."
     - when: { payment_readers: pay_experts, data_readers: data_nobody, checks_first: with_checks }
       line: "4 of 4 went right."
-      why: "Two experts get 12 changes that are worth their time. Tests and Claude look at all 60 first, and each change has an owner."
-      note: "Anthropic has gone further. By early November 2026, about a third of the changes to its Claude apps and Claude Code went in with no review by a person, where its rules allow it. On the exam, look for the control that keeps a named person in charge."
+      why: "The strict rule from Step 3 covers the payment code, and sends 12 changes to the two experts. Tests and Claude look at all 60 first, and each change has an owner."
+      note: "For very dangerous code, a rule can ask for two people. In your setup, each owner has read the change. Anthropic has gone further: by early November 2026, about a third of the changes to its Claude apps and Claude Code went in with no review by any person, where its rules allow it. On the exam, look for the control that keeps a named person in charge."

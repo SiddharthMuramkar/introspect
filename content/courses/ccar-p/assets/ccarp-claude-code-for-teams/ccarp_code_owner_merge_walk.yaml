@@ -41,7 +41,6 @@ stages:
           **At 9:10, the code is only a draft.** Claude may write it alone. Nobody has said yet that
           it is good, and nobody has to. A developer can take the draft over when it is ready.
         tradeoff_note: "Without drafts from Claude you lose the speed, and you still need a person for each change."
-        risk_level: medium
         next_stage_id: stage_2_next_repair
       - choice_id: choice_0940_opened
         label: "At 9:40, when the script opened the pull request"
@@ -50,16 +49,14 @@ stages:
           run the code or asked what a second click on "Pay" does. A developer who opens it has to
           know that, and is there when a guest calls.
         tradeoff_note: "It costs a developer some reading time for each change."
-        risk_level: low
         next_stage_id: stage_2_next_repair
       - choice_id: choice_0950_reviewed
         label: "At 9:50, when Code Review found nothing"
         consequence_markdown: >
           **Code Review did its job and missed this bug.** That can happen: no findings doesn't mean
-          no errors. A developer's name on the review would not help much, because the change itself
-          has nobody who can explain it.
+          no errors. But the person was missing before that: the change came to the review with nobody
+          who could explain it.
         tradeoff_note: "A deeper review finds more bugs. It doesn't answer the guests."
-        risk_level: high
         next_stage_id: stage_2_next_repair
       - choice_id: choice_1000_merged
         label: "At 10:00, when the pull request merged by itself"
@@ -67,8 +64,7 @@ stages:
           **Nobody was there at 10:00 either, and a yes here would have helped.** But the gap began
           earlier. A person who comes in now sees the code for the first time, next to green checks,
           and the author is a script that can't answer questions.
-        tradeoff_note: "You want this lock too. Step 3 of this Lesson builds it."
-        risk_level: medium
+        tradeoff_note: "A lock at the merge is worth having too, but it comes late. Step 3 of this Lesson builds it."
         next_stage_id: stage_2_next_repair
 
   - stage_id: stage_2_next_repair
@@ -95,7 +91,7 @@ stages:
           **Noor has read it, run it and put her name on it.** She finds the line fastest, and Claude
           can help her. Anthropic gives teams the same advice: keep ownership "with whoever opened
           the PR" (the pull request).
-        tradeoff_note: "So she should open only what she can explain."
+        tradeoff_note: "She can open only what she can explain, and that takes her time."
         risk_level: low
         next_stage_id: stage_3_trailer
       - choice_id: choice_platform_team
@@ -104,7 +100,7 @@ stages:
           **They know the tool, not the booking page.** They help when Claude Code itself doesn't
           work. They have never seen how the page adds up two rooms, so they start from zero while
           the hotel loses money.
-        tradeoff_note: "The shop that sells you a hammer doesn't repair your roof."
+        tradeoff_note: "One team for all problems is easy to call. But the shop that sells you a hammer doesn't repair your roof."
         risk_level: high
         next_stage_id: stage_3_trailer
 
@@ -126,18 +122,18 @@ stages:
         risk_level: high
         next_stage_id: null
       - choice_id: choice_keep_record
-        label: "Keep it as a record, and ask Noor when the code fails"
+        label: "Keep it, and ask Noor when the code fails"
         consequence_markdown: >
           **The line has a job, and so does Noor.** `git log --grep` finds the commits with the line, so you can
           count them or look for a pattern. And for questions there is Noor, who opened the change.
-        tradeoff_note: "The line says how the code was made. It doesn't say who answers for it."
+        tradeoff_note: "Each commit gets one more line. It says how the code was made, and not who answers for it."
         risk_level: low
         next_stage_id: null
       - choice_id: choice_switch_off
         label: "Switch it off, so that nobody thinks of Claude as the owner"
         consequence_markdown: >
-          **The wrong idea is gone, and so is the record.** In a year, nobody can say which commits
-          Claude helped with. And the manager still doesn't know whom to ask.
+          **The wrong idea is gone, and so is the record in Git.** In a year, it is hard to say which
+          commits Claude helped with. And the manager still doesn't know whom to ask.
         tradeoff_note: "One sentence to the manager solves it, and the record stays."
         risk_level: medium
         next_stage_id: null

@@ -26,15 +26,6 @@ lab:
   goal: "No pull request gets in before a person who didn't write it has looked at its code and said yes."
   controls:
     - type: options
-      id: whose_yes
-      label: "Whose yes counts?"
-      one_row: true
-      start: anyone
-      options:
-        - { id: anyone, label: "Anyone, Claude too" }
-        - { id: any_person, label: "Any person, the author too" }
-        - { id: not_author, label: "A person who isn't an author" }
-    - type: options
       id: after_push
       label: "What happens to a yes when new code is pushed?"
       one_row: true
@@ -50,6 +41,15 @@ lab:
       options:
         - { id: may_skip, label: "Yes" }
         - { id: no_skip, label: "No" }
+    - type: options
+      id: whose_yes
+      label: "Whose yes counts?"
+      one_row: true
+      start: anyone
+      options:
+        - { id: anyone, label: "Anyone, Claude too" }
+        - { id: any_person, label: "Any person, the author too" }
+        - { id: not_author, label: "A person who isn't an author" }
   guess:
     label: "How many of the four pull requests will wait?"
     options:
@@ -138,5 +138,5 @@ lab:
       why: "The rule is strict for people. But the agent's account doesn't have to follow it."
     - when: { whose_yes: not_author, after_push: new_yes, agent_skips: no_skip }
       line: "4 of 4 wait for a colleague."
-      why: "Each setting closes one way in, and together they leave none. No prompt and no habit is needed."
-      note: "Look at how your own tool counts. GitHub doesn't count an author's yes, but it can count Claude's. In Claude Approvals, Anthropic's check for such rules, the author can be the one person who has to say yes, unless you exclude authors. And a user account that a script drives can count as a person."
+      why: "Each setting closes one way in, and it takes all three. No prompt and no habit can do that."
+      note: "Look at how your own tool counts. GitHub doesn't count an author's yes, but it can count Claude's. In Claude Approvals, Anthropic's check for such rules (in beta), an author can count as the one person without saying yes, unless you exclude authors. And a user account that a script drives can count as a person, so exclude it by name."
