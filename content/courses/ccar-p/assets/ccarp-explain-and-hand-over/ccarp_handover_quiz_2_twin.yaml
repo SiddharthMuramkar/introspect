@@ -1,0 +1,45 @@
+asset_id: ccarp_handover_quiz_2_twin
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: concept_check
+title: "Twin 2: The Driving School's Key"
+check_id: chk_ccarp_handover_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_dependency_and_owner
+twin_of_asset_id: ccarp_handover_quiz_2
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: this is Leo's personal key, so it stops when he leaves, long before
+  its last day. A new key before he leaves was the tempting wrong answer in the quiz. Here it is
+  right.
+prompt_markdown: >-
+  A driving school hands its booking assistant to a new team. The app uses the personal key of Leo,
+  one of the builders. The key ends on 30 April. Leo leaves the school on 31 January. The new team
+  has set its own reminder for 20 April. The app has to run without a break. What should the team
+  do?
+options:
+  - option_id: opt_x5g8w3tc
+    label: "Keep the key until 20 April, and then change to the key of a service account"
+  - option_id: opt_h9n4q7vz
+    label: "Keep the key until 30 April, and put it into the password store of the team"
+  - option_id: opt_k2d6m8rj
+    label: "Change to the key of a service account in January, while Leo is at the school"
+  - option_id: opt_b7y3f5xp
+    label: "Change the last day of the key to 31 December, and move the reminder to that month"
+server_only:
+  correct_option_ids:
+    - opt_k2d6m8rj
+  per_option_rationales:
+    opt_x5g8w3tc: "The new key is right, but it comes too late. Leo's key stops on 31 January, and the app stands still until 20 April."
+    opt_h9n4q7vz: "The key acts as Leo, wherever the team stores it. It stops on the day when he leaves, not on 30 April."
+    opt_k2d6m8rj: "A personal key stops when its owner leaves. With the key of a service account in January, the app never depends on Leo's last day."
+    opt_b7y3f5xp: "Nobody can change the last day of a key after it was created. And this key stops when Leo leaves, whatever day it shows."
+  explanation_summary: "Whose key is it? This one belongs to Leo, so it stops on his last day, and the reminder in April comes too late. In the quiz, the key belonged to a service account, so a reminder was enough."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/api-keys"
+      scope_constraint: standard

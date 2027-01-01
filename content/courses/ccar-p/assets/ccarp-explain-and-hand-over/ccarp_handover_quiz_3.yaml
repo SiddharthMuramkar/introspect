@@ -1,0 +1,58 @@
+asset_id: ccarp_handover_quiz_3
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: concept_check
+title: "Quiz 3: The Balloon Company's Card"
+check_id: chk_ccarp_handover_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_3_one_action_card
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >
+  Ask the learner to hold each line of the card against the story: what changed on Tuesday, and
+  which line would undo it? Don't name the line before the learner answers.
+prompt_markdown: >-
+  A company that sells balloon rides has an assistant. Until Tuesday, it ran with prompt 14 on
+  Sonnet 5.5, and it passed all saved test cases. On Tuesday, the team released prompt 15 together with
+  Sonnet 5.6. On Saturday night, the prices in the replies are wrong. The person on call has only
+  this card. Which line will let this person down?
+code_language: text
+code_snippet: |
+  Sign:      more than 5 complaints in one hour
+  Stop:      turn off the switch "assistant" on the admin page
+  Way back:  bring back prompt 14
+  Help:      call the next name on the duty list
+options:
+  - option_id: opt_r6k9v4ws
+    label: "Sign, because it counts complaints and not the replies with a wrong price"
+  - option_id: opt_t8h3c7yn
+    label: "Stop, because it turns off the assistant for guests with easy questions too"
+  - option_id: opt_z4b5p2mx
+    label: "Help, because it doesn't name the people who know the assistant best"
+  - option_id: opt_w9q6j8df
+    label: "Way back, because it leaves one of the two changes from Tuesday in place"
+server_only:
+  correct_option_ids:
+    - opt_w9q6j8df
+  per_option_rationales:
+    opt_r6k9v4ws: "Five complaints in an hour are easy to count, also at night. It isn't the earliest sign, but this line works."
+    opt_t8h3c7yn: "That is the price of a stop, and a small one. Guests without an answer are better off than guests with a wrong price."
+    opt_z4b5p2mx: "The duty list always has somebody who is awake. The people who know the assistant best may be asleep."
+    opt_w9q6j8df: "Prompt and model changed together. This line brings back prompt 14 and leaves Sonnet 5.6, a pair that nobody has tested. The card has to name both."
+  explanation_summary: >
+    A rollback goes back to the last version that worked, and a version is everything that changed
+    together. Here that is prompt 14 on Sonnet 5.5. After that, the person on call checks a few
+    prices before the assistant goes back on.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-p-v1.1"
+      scope_constraint: standard

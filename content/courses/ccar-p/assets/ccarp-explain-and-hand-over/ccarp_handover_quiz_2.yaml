@@ -1,0 +1,47 @@
+asset_id: ccarp_handover_quiz_2
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: concept_check
+title: "Quiz 2: The Archery Club's Key"
+check_id: chk_ccarp_handover_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_dependency_and_owner
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+tutor_notes: >
+  First question: whose key is it? A service account key doesn't stop when Ana leaves. Second
+  question: who hears that the key ends? The email goes to the person who created it. Don't name
+  the answer before the learner has both.
+prompt_markdown: >-
+  An archery club hands its booking assistant to a new team. The app uses the key of a service
+  account. Ana, an admin, created the key in November, and it ends on 14 February. Ana leaves the
+  club in January. The handover says: "Anthropic sends an email before the key ends." What should
+  the new team do?
+options:
+  - option_id: opt_v8c3t6mw
+    label: "Replace the key before Ana's last day, because it stops working when she leaves the club"
+  - option_id: opt_j4z9r5kq
+    label: "Look at the key once a week, because no email is sent for the key of a service account"
+  - option_id: opt_f7p2x8hd
+    label: "Set a reminder for the team, because the email about the last day of the key goes to Ana"
+  - option_id: opt_m3y6b9gn
+    label: "Move the last day of the key to summer, because the team needs time to learn the app first"
+server_only:
+  correct_option_ids:
+    - opt_f7p2x8hd
+  per_option_rationales:
+    opt_v8c3t6mw: "That is true for a personal key. The key of a service account doesn't depend on one person, so it works until 14 February."
+    opt_j4z9r5kq: "An email is sent for every key that lasts at least 3 days. The problem is who gets it."
+    opt_f7p2x8hd: "The email goes to the person who created the key. In February, Ana isn't at the club any more. So the team needs its own reminder, and a person who makes the next key."
+    opt_m3y6b9gn: "Nobody can change the last day of a key after it was created. A later day needs a new key."
+  explanation_summary: >
+    Ask two questions about a key: whose is it, and who hears when it ends? This key survives
+    Ana's last day, but the warning doesn't reach the team. After 14 February, every request would
+    come back with HTTP 401.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "platform/api-keys"
+      scope_constraint: standard

@@ -1,0 +1,63 @@
+asset_id: ccarp_handover_assumption_and_trigger
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: concept_check
+title: "Quick Check: Four Notes for the New Team"
+check_id: chk_ccarp_handover_assumption_and_trigger
+check_kind: single_choice
+covers_beat_id: beat_1_assumption_and_trigger
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >
+  All numbers are made up. Two questions solve this. Which condition broke in summer? And which
+  note would have made somebody look at that condition? The speed and error alert is the tempting
+  one: it has numbers and a next step, but every request worked. Don't name the note before the
+  learner answers.
+prompt_markdown: >-
+  A ferry company's assistant helps guests find lost things. On a normal day, it gets 2,000
+  messages, almost all in English. Two people check the doubtful replies every morning. In summer,
+  a new route to Norway opens, and many guests write in Norwegian. Their replies come fast, but
+  many are wrong. Which note in the handover would have warned the operations team in time?
+options:
+  - option_id: opt_m4t8w2kd
+    label: "Tested in March with 2,000 messages a day. Of 100 replies, 96 were right and 4 were wrong."
+  - option_id: opt_r7c3n9xb
+    label: "If more than 2 of 100 requests fail, or a reply takes over 8 seconds, call the person on duty."
+  - option_id: opt_h5y6p2vj
+    label: "Tested with up to 3,500 messages a day and 10 of 100 not in English. Above that, test again."
+  - option_id: opt_z9k4f7qs
+    label: "Two people check the doubtful replies each morning. If the replies get worse, call the builders."
+server_only:
+  correct_option_ids:
+    - opt_h5y6p2vj
+  per_option_rationales:
+    opt_m4t8w2kd: >
+      This note says how good the app was in March. It doesn't say that the tests were in English,
+      so nobody sees that Norwegian is new.
+    opt_r7c3n9xb: >
+      This alert is useful, but for another problem. Every request worked, and every reply was
+      fast, so it stays quiet all summer.
+    opt_h5y6p2vj: >
+      In the first busy week, more than 10 of 100 messages are in Norwegian. The app can count that
+      by itself, before anybody complains. Then the team tests with Norwegian messages, and until
+      that is done, a person can answer them.
+    opt_z9k4f7qs: >
+      Worse than what? Nobody has a number to compare with. And the two people see only the replies
+      that the app marks as doubtful. The wrong ones that look fine go straight to the guests.
+  explanation_summary: >
+    A break trigger watches the condition of the tests, not only the health of the app. It needs a
+    number that somebody or some code can count, and a next step. Keep the alerts for errors and slow
+    replies too. They see other problems.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-p-v1.1"
+      scope_constraint: standard

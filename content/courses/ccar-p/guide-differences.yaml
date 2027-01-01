@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -64,18 +64,18 @@ differences: []
   #promise-what-holds#   doc_slug: platform/service-tiers
   #promise-what-holds#   checked_date: "2027-01-01"
 
-  #hand-over-a-live-app# - id: ccarp-diff-key-of-a-leaver
-  #hand-over-a-live-app#   domain_id: ccarp-d6
-  #hand-over-a-live-app#   exam_objective: ccarp-operational-handoff-completeness
-  #hand-over-a-live-app#   situation: "Handing over an API key"
-  #hand-over-a-live-app#   exam_guide_says: "Find the missing dependency."
-  #hand-over-a-live-app#   today_says: "A personal key stops when its owner leaves. A service account key doesn't depend on one person."
-  #hand-over-a-live-app#   lesson_id: ccarp-hand-over-a-live-app
-  #hand-over-a-live-app#   lesson_title: "Hand a live app over so it runs without you"
-  #hand-over-a-live-app#   beat_id: beat_2_dependency_and_owner
-  #hand-over-a-live-app#   step_number: 2
-  #hand-over-a-live-app#   doc_title: "API keys"
-  #hand-over-a-live-app#   doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys#key-types
-  #hand-over-a-live-app#   doc_slug: platform/api-keys
-  #hand-over-a-live-app#   checked_date: "2027-01-01"
+  - id: ccarp-diff-key-of-a-leaver
+    domain_id: ccarp-d6
+    exam_objective: ccarp-operational-handoff-completeness
+    situation: "Handing over an API key"
+    exam_guide_says: "Find the missing dependency."
+    today_says: "A personal key stops when its owner leaves. A service account key doesn't depend on one person."
+    lesson_id: ccarp-hand-over-a-live-app
+    lesson_title: "Hand a live app over so it runs without you"
+    beat_id: beat_2_dependency_and_owner
+    step_number: 2
+    doc_title: "API keys"
+    doc_url: https://platform.claude.com/docs/en/manage-claude/api-keys#key-types
+    doc_slug: platform/api-keys
+    checked_date: "2027-01-01"
   # END Topic 11: ccarp-explain-and-hand-over

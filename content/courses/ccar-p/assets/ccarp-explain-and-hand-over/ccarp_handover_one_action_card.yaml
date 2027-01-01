@@ -1,0 +1,142 @@
+asset_id: ccarp_handover_one_action_card
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: what_if_lab
+title: "The Card for the Night"
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+tutor_notes: >
+  The story is made up. Each row depends on one line of the card. At the start, all four lines
+  sound sensible and all four fail at night. If the learner is stuck, take one failed row and ask
+  what has to be true at 3 a.m. for that line to work. Claude usually follows a line in the prompt,
+  but nothing guarantees it. Don't name the line that fixes a row before the learner has run it.
+  For Managed Agents, the stop works in another way: the app interrupts the session and pauses the
+  schedule.
+lab:
+  form: guess_and_run
+  goal: "It's 3 a.m. The ferry company's assistant tells guests that lost things are kept for 90 days, but the rule is 30. On Friday, the app got a new prompt and a new model. Jonas is on call. Change his card until all four rows are OK."
+  controls:
+    - type: options
+      id: stop_line
+      label: "To stop the wrong replies"
+      start: prompt_line
+      options:
+        - { id: code_switch, label: "Turn off the switch that the code checks" }
+        - { id: prompt_line, label: "Add a line to the prompt: stop answering" }
+    - type: options
+      id: back_line
+      label: "To go back to the version that worked"
+      start: prompt_only
+      options:
+        - { id: prompt_only, label: "Bring back the prompt from Thursday" }
+        - { id: prompt_and_model, label: "Bring back prompt and model from Thursday" }
+    - type: options
+      id: help_line
+      label: "If Jonas is stuck"
+      start: author
+      options:
+        - { id: duty_list, label: "Call the next name on the duty list" }
+        - { id: author, label: "Write to Tom, who knows the app best" }
+    - type: options
+      id: card_form
+      label: "Where Jonas finds all this"
+      start: full_document
+      options:
+        - { id: full_document, label: "In the complete design document" }
+        - { id: one_page, label: "On one page, from sign to action" }
+  guess:
+    label: "How many of the four rows will be OK?"
+    options:
+      - { id: all_four, label: "All four" }
+      - { id: two_or_three, label: "Two or three" }
+      - { id: one_or_none, label: "One or none" }
+  rows:
+    - id: replies_stop
+      title: "The wrong replies stop within minutes"
+      outcomes:
+        - when: { stop_line: prompt_line }
+          right: false
+          text: "Not sure. Claude usually follows such a line, but nothing guarantees it."
+        - when: { stop_line: code_switch }
+          right: true
+          text: "Yes. The code stops calling Claude, and guests see a contact form."
+    - id: old_version
+      title: "Guests get the version that worked"
+      outcomes:
+        - when: { back_line: prompt_only }
+          right: false
+          text: "No. The old prompt runs on the new model, and nobody has tested this pair."
+        - when: { back_line: prompt_and_model }
+          right: true
+          text: "Yes. This pair passed all saved test cases before Friday."
+    - id: help_comes
+      title: "Somebody helps Jonas tonight"
+      outcomes:
+        - when: { help_line: author }
+          right: false
+          text: "No. Tom is asleep and reads the message at 8 a.m."
+        - when: { help_line: duty_list }
+          right: true
+          text: "Yes. Sofia is on duty too, and her phone rings."
+    - id: step_found
+      title: "Jonas finds the next step at once"
+      outcomes:
+        - when: { card_form: full_document }
+          right: false
+          text: "No. He searches nine pages that explain why the app was built this way."
+        - when: { card_form: one_page }
+          right: true
+          text: "Yes. He finds the sign, and the steps are right below it."
+  results:
+    - when: { replies_stop: false, old_version: false, help_comes: false, step_found: false }
+      line: "None of the 4 rows is OK."
+      why: "By day, every line of this card sounds sensible. At 3 a.m., each one needs something that Jonas doesn't have."
+    - when: { replies_stop: true, old_version: false, help_comes: false, step_found: false }
+      line: "1 of 4 rows is OK."
+      why: "Guests get no more wrong replies, so Jonas has time. But he can't get the assistant back to a tested version, and nobody helps him."
+    - when: { replies_stop: false, old_version: true, help_comes: false, step_found: false }
+      line: "1 of 4 rows is OK."
+      why: "The way back is right. But until Jonas finds it in the document, guests can get more wrong replies."
+    - when: { replies_stop: false, old_version: false, help_comes: true, step_found: false }
+      line: "1 of 4 rows is OK."
+      why: "Sofia is on the phone. But she has the same card, and its other lines don't hold for her either."
+    - when: { replies_stop: false, old_version: false, help_comes: false, step_found: true }
+      line: "1 of 4 rows is OK."
+      why: "Jonas finds each step fast. But the steps themselves don't hold."
+    - when:
+        - { replies_stop: true, old_version: true, help_comes: false, step_found: false }
+        - { replies_stop: true, old_version: false, help_comes: true, step_found: false }
+        - { replies_stop: true, old_version: false, help_comes: false, step_found: true }
+      line: "2 of 4 rows are OK."
+      why: "Guests get no more wrong replies, so there is time. But two lines of the card let Jonas down."
+    - when:
+        - { replies_stop: false, old_version: true, help_comes: true, step_found: false }
+        - { replies_stop: false, old_version: true, help_comes: false, step_found: true }
+        - { replies_stop: false, old_version: false, help_comes: true, step_found: true }
+      line: "2 of 4 rows are OK."
+      why: "Two lines hold. But while Jonas works, guests can get more wrong replies."
+    - when: { replies_stop: false, old_version: true, help_comes: true, step_found: true }
+      line: "3 of 4 rows are OK."
+      why: "The way back works, and help comes. But a rollback takes time, and until it's done, guests can get more wrong replies."
+    - when: { replies_stop: true, old_version: false, help_comes: true, step_found: true }
+      line: "3 of 4 rows are OK."
+      why: "The night is calm. But when Jonas turns the assistant on, guests talk to a version that nobody has tested."
+    - when: { replies_stop: true, old_version: true, help_comes: false, step_found: true }
+      line: "3 of 4 rows are OK."
+      why: "This night ends well if every step works. If one step fails, Jonas is alone until 8 a.m."
+    - when: { replies_stop: true, old_version: true, help_comes: true, step_found: false }
+      line: "3 of 4 rows are OK."
+      why: "Every step is right. But a tired person has to find it first, and the document was written for another question."
+    - when: { replies_stop: true, old_version: true, help_comes: true, step_found: true }
+      line: "All 4 rows are OK."
+      why: "Each line works at night, without the builders, and without hoping that Claude follows it."
+      note: "Jonas isn't finished when the assistant is back. He tests a few questions about lost things and sees 30 days in each reply. And the way back works only until the old model retires, so the card needs a new look before that day."

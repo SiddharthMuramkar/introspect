@@ -1,0 +1,247 @@
+lesson_id: ccarp-hand-over-a-live-app
+topic_id: ccarp-explain-and-hand-over
+title: "Operational Handoff: Assumptions with Break Triggers, Owned Dependencies, a Runbook Card and a Silent Dry Run"
+learner_title: "Hand a live app over so it runs without you"
+slug: ccarp-hand-over-a-live-app
+display_order: 3
+is_lab: false
+learning_goal: >
+  Find the gap in a handover that would stop the new team, and write down what closes it: a
+  condition with its trigger, a dependency with its owner and date, or a line of the runbook.
+summary: >
+  How to say when your test results stop counting, how to give each outside part an owner and a
+  date, what belongs on a card for a bad night, and how to prove that the new team can manage
+  without you.
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "exam-guide/ccar-p-v1.1"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/api-keys"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-deprecations"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/model-ids-and-versions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/errors"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/best-practices"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccarp_handover_assumption_and_trigger
+  - ccarp_handover_dependency_and_owner
+  - ccarp_handover_one_action_card
+  - ccarp_handover_silent_dry_run
+
+quiz_asset_ids:
+  - ccarp_handover_quiz_1
+  - ccarp_handover_quiz_2
+  - ccarp_handover_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_assumption_and_trigger
+    title: "Operational Assumptions and Their Break Triggers"
+    target_concept: >
+      An operational assumption is a condition that the system was tested under: volume, language,
+      kind of user, people who check replies. While it holds, the test results say what to expect.
+      When it breaks, requests still succeed, so error and speed alerts stay quiet. A handover
+      therefore names the condition with a number, the break trigger that somebody or some code can
+      count, and the next step. "It was tested" and "call us if it gets worse" are half a
+      sentence each. Before the learner answers, don't say which kind of note would have warned the
+      team.
+    exam_traps:
+      - "Handing over a test result without the conditions it was measured under"
+      - "Trusting error and speed alerts to show that an assumption no longer holds"
+      - "Writing a trigger that nobody can count, such as 'if the replies get worse'"
+    check_goal: >
+      Learner picks the one note out of four that would have warned a ferry company's operations
+      team before guests complained.
+    asset_ids:
+      - ccarp_handover_assumption_and_trigger
+    pinned_source_refs:
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#12-plan-the-rollout"
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#13-maintain-the-agent"
+    learner:
+      title: "Say when your test results stop counting"
+      explain: |
+        You built an app with Claude, and next week another team runs it. Your test results say that 96 of 100 replies are right. But you tested under certain conditions: so many messages a day, in one language, with two people who check doubtful replies.
+
+        Each such condition is an **operational assumption**. While it holds, the new team can trust your test results. When it breaks, nothing turns red. Claude still answers, and your app still sends HTTP 200. But more replies can be wrong.
+
+        So a handover needs the condition and its **break trigger**: the sign that the condition no longer holds, and what the team does then.
+      try_it: "Read the four notes. Then pick the one that would have warned the new team in time."
+      opener: "Think of an app that you run today. What does it take for granted about its users?"
+      starters:
+        - "What else can an app take for granted?"
+        - "Why does nothing turn red when a condition breaks?"
+        - "Who should watch for a break trigger?"
+
+  - beat_id: beat_2_dependency_and_owner
+    title: "Dependencies Outside the Code: Value, Owner and Date"
+    target_concept: >
+      A dependency is something outside the code that the system needs to keep running: an API key,
+      a spending limit, a shared Skill, a model. It fails without a deploy. A personal key stops
+      when its owner leaves the organization, while a service account key doesn't depend on one
+      person. The email before a key expires goes to the key's creator. Once a spending limit is
+      reached, requests fail. A Skill loaded as the newest version changes when somebody else
+      uploads one. A retired model fails each request. In the handover, each dependency has an
+      exact value, a named owner and a date. Gaps that are only inconvenient can stay open. Before
+      the learner chooses, don't name the fix for a dependency.
+    exam_traps:
+      - "Storing a personal key safely and forgetting whose key it is"
+      - "Explaining how limits and versions work without naming an owner or a number"
+      - "Linking to the page with model dates although nobody has the job of reading it"
+      - "Spending time on a gap that stops nobody"
+    check_goal: >
+      Learner decides what the handover needs for a key, for a spending limit and a shared Skill,
+      and for a model that retires in May.
+    asset_ids:
+      - ccarp_handover_dependency_and_owner
+    pinned_source_refs:
+      - "platform/api-keys#key-types"
+      - "platform/api-keys#key-expiration"
+      - "platform/model-deprecations#migrating-to-replacements"
+    learner:
+      title: "Find what can stop your app from outside"
+      explain: |
+        Your app can stop although nobody changed its code. It needs things that live outside your repository:
+
+        - the **API key** that it sends with each request,
+        - the monthly **spending limit** for the Claude API,
+        - a shared **Skill**: a folder of instructions that Claude loads,
+        - the **model**, which retires one day.
+
+        Each one is a **dependency**: something outside that the app needs to keep running. No code review shows it, and it can fail on a day without a deploy.
+
+        For each dependency, the new team has three questions. Whose is it? When does it end or change? What do users see then? "Ask the builders" is not an answer, because soon they are gone.
+      try_it: "Make three decisions for the ferry company. Read what happens after each one."
+      opener: "Name one thing outside your own code that your live app needs every day. Who looks after it?"
+      starters:
+        - "Which other dependencies can an app have?"
+        - "Where do I see when an API key ends?"
+        - "Who should own a dependency?"
+
+  - beat_id: beat_3_one_action_card
+    title: "The Runbook Card: Sign, First Check, Action, Way Back, Next Person"
+    target_concept: >
+      A runbook tells the person on call what to check, what to do and whom to call. It has to work
+      at 3 a.m. for somebody who never saw the code. The stop is a switch that the code checks,
+      because Claude usually follows a line in the prompt but nothing guarantees it. The rollback
+      brings back everything that changed, prompt and exact model ID together, because only the old
+      pair was tested. Help is the duty list and not one person. And the card fits on one page.
+      Before the learner has run the lab, don't say which line of the card fails.
+    exam_traps:
+      - "Stopping the app with an instruction that Claude can miss"
+      - "Rolling back the prompt alone after prompt and model changed together"
+      - "Naming the author as the only person to call"
+      - "Handing over the full design document as the runbook"
+    check_goal: >
+      Learner changes the lines of a runbook card until it holds on a bad night.
+    asset_ids:
+      - ccarp_handover_one_action_card
+    pinned_source_refs:
+      - "claude-code/best-practices#deterministic-and-non-deterministic-instructions"
+    learner:
+      title: "Write one card for a bad night"
+      explain: |
+        It's 3 a.m., and the ferry company's assistant tells guests something wrong. The person **on call**, who has to react at night, is tired and has never seen your code.
+
+        This person needs a **runbook**: a short text that says what to check, what to do and whom to call. For an app with Claude, two actions matter most:
+
+        - **Stop:** guests get no more wrong replies while people look for the cause.
+        - **Rollback:** the app goes back to the last version that worked.
+
+        Many runbooks read well by day and fail at night. So test each line with one question: does it still work tonight, with this person and this problem?
+      try_it: "Guess how many rows will be OK, and click **Run**. Then change one line of the card and run again."
+      opener: "Imagine that you are on call tonight. Which line of the card would you try first?"
+      starters:
+        - "Should I stop the app first or roll back first?"
+        - "What do guests see while the app is stopped?"
+        - "Who keeps a runbook up to date?"
+
+  - beat_id: beat_4_silent_dry_run
+    title: "Proof by a Silent Dry Run"
+    target_concept: >
+      Builders can't see the gaps in their own handover pack, because they fill them from memory. A
+      presentation, a demonstration and a promise to help all leave the gaps hidden. In a silent dry
+      run, the new team handles a made-up incident on a copy of the app with the pack alone: it
+      finds the sign, stops the app, rolls back and checks that good replies are back. The builders
+      watch and say nothing. Each place where the team gets stuck is a gap to fix, and that part is
+      tried again. Before the learner answers, don't say who should act and who should stay quiet.
+    exam_traps:
+      - "Counting a presentation without open questions as proof"
+      - "Letting a builder carry out the rollback while the new team watches"
+      - "Closing the gaps with a promise to answer the phone"
+    check_goal: >
+      Learner picks the plan for the last afternoon that shows whether the pack is enough.
+    asset_ids:
+      - ccarp_handover_silent_dry_run
+    pinned_source_refs:
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#12-plan-the-rollout"
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#13-maintain-the-agent"
+    learner:
+      title: "Find the gaps before you leave"
+      explain: |
+        Your **handover pack** is ready. It holds the assumptions with their triggers, the dependencies and the runbook. You read it once more, and nothing is missing.
+
+        But you are the wrong reader. You know the app by heart, so you fill each gap without noticing it. "Turn off the switch" is clear to you. The new team asks: which switch, on which page, and who may open that page?
+
+        Today, such a gap costs one question. On a bad night, nobody is there to ask.
+
+        So a pack that everybody has read isn't finished yet. You need proof that the new team can run the app with it.
+      try_it: "Read the four plans for the last afternoon. Then pick the one that shows whether the pack is enough."
+      opener: "Think of the last document that you wrote for another team. How did you find out if it was good enough?"
+      starters:
+        - "What belongs in a handover pack?"
+        - "Why can't the builders check the pack alone?"
+        - "Which gaps can wait until later?"
+
+checked_facts:
+  - id: handover_is_more_than_reading
+    wrong_belief: "A handover is complete when everybody has read the documents and can call the builders if the replies get worse."
+    fact: "Anthropic recommends a rollback trigger that is specific enough for whoever is on call to act on without a meeting, and an owner who keeps the runbooks, tests, prompts and rollback procedure up to date, so that people who didn't build the agent can run and change it."
+    sources:
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#12-plan-the-rollout"
+      - "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents#13-maintain-the-agent"
+    official_url: "https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    steps:
+      - beat_1_assumption_and_trigger
+      - beat_4_silent_dry_run
+  - id: keys_and_models_end_without_a_deploy
+    wrong_belief: "An API key belongs to the app, so it keeps working when its owner leaves, and Anthropic will warn the new team before a key ends."
+    fact: "A personal API key stops working when its owner leaves the organization, the email before a key expires goes to the person who created the key, and every request to a retired model fails."
+    sources:
+      - "platform/api-keys#key-types"
+      - "platform/api-keys#key-expiration"
+      - "platform/model-deprecations#migrating-to-replacements"
+    official_url: "https://platform.claude.com/docs/en/manage-claude/api-keys#key-types"
+    steps:
+      - beat_2_dependency_and_owner
+  - id: prompt_line_is_no_off_switch
+    wrong_belief: "A line in the prompt such as 'stop answering' is a safe way to turn an assistant off."
+    fact: "Claude usually follows an instruction that it reads in a prompt, but nothing guarantees it, so a stop that has to work every time belongs in code or settings that run no matter what the model decides."
+    sources:
+      - "claude-code/best-practices#deterministic-and-non-deterministic-instructions"
+    official_url: "https://code.claude.com/docs/en/best-practices#deterministic-and-non-deterministic-instructions"
+    steps:
+      - beat_3_one_action_card

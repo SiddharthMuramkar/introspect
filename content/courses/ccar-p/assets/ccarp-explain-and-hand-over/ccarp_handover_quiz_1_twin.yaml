@@ -1,0 +1,51 @@
+asset_id: ccarp_handover_quiz_1_twin
+lesson_id: ccarp-hand-over-a-live-app
+widget_kind: concept_check
+title: "Twin 1: The Vineyard's Assistant"
+check_id: chk_ccarp_handover_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_assumption_and_trigger
+twin_of_asset_id: ccarp_handover_quiz_1
+task_statement_ids:
+  - ccarp-operational-handoff-completeness
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/develop-tests"
+    scope_constraint: standard
+tutor_notes: >-
+  The deciding fact is flipped: the users are the same as in the tests, and this time requests
+  really fail. So the error alert, which was the tempting wrong answer in the quiz, is right here.
+prompt_markdown: >-
+  A vineyard's assistant was tested with questions from wine shops, and wine shops are still its
+  only users. The handover names them and says when to test again. One evening, 20 of 100 requests
+  end with an error, for three hours. The replies that arrive are right. The error alert starts at
+  50 of 100, so nobody in the new team hears about it. Which change to the handover would warn the
+  team next time?
+options:
+  - option_id: opt_n5t9c4wk
+    label: "A longer list of the users in the tests, with an earlier point for the next test"
+  - option_id: opt_d2m7v8xr
+    label: "The name of a stronger model, and the day on which the team should change to it"
+  - option_id: opt_q9h3j6yb
+    label: "The reasons for this design, and a list of the other designs that were turned down"
+  - option_id: opt_s6k4z2fp
+    label: "A lower limit for the error alert, and the name of the person who gets the alert"
+server_only:
+  correct_option_ids:
+    - opt_s6k4z2fp
+  per_option_rationales:
+    opt_n5t9c4wk: "The users and their questions are the same as in the tests, so this assumption holds. It says nothing about requests that fail."
+    opt_d2m7v8xr: "The replies that arrive are right, so the model does its job. And a date for a new model warns nobody on an evening with errors."
+    opt_q9h3j6yb: "This helps people who want to change the design. On an evening with errors, it warns nobody."
+    opt_s6k4z2fp: "With a limit of 5 of 100, for example, the alert goes off in the first minutes. And because it names a person, somebody reacts."
+  explanation_summary: "Look at what broke. In this story, the condition of the tests holds, and the requests fail. An error alert can see that, if its limit is low enough. In the quiz, every request worked, so no error alert could help."
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-articles/how-anthropics-engineers-turn-ideas-into-ai-agents"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "exam-guide/ccar-p-v1.1"
+      scope_constraint: standard
