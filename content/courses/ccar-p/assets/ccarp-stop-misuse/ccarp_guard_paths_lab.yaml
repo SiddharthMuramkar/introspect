@@ -7,7 +7,7 @@ task_statement_ids:
   - ccarp-prompt-injection-surface-and-controls
 source_refs:
   - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#jailbreaks-and-direct-prompt-injection", scope_constraint: standard }
-  - { ref_type: section_key, ref_value: "platform/mitigate-jailbreaks#continuous-monitoring", scope_constraint: standard }
+  - { ref_type: section_key, ref_value: "platform/reduce-prompt-leak#strategies-to-reduce-prompt-leak", scope_constraint: standard }
   - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
   - { ref_type: section_key, ref_value: "anthropic-research/claude-code-auto-mode#how-it-works", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "help-center/api-safeguards-tools", scope_constraint: standard }
@@ -17,6 +17,7 @@ tutor_notes: >
   when the harm is done and whether a guard had looked by then. The supplier's data comes through
   the MCP connector, so the app's screen never gets it. The rows say that Claude believes the
   hidden instruction and writes the address: these are assumptions, and Claude often resists.
+  A code check alone is not enough for a tool that moves money: a person also approves each call.
   Don't say which guard belongs to which misuse before the learner has run the lab.
 lab:
   form: guess_and_run
@@ -27,8 +28,8 @@ lab:
       label: "Guards in the shop's app"
       ticks:
         - { id: input_screen, label: "Screen each customer message before Claude reads it", start: true }
-        - { id: refund_check, label: "Check each refund in the code of the refund tool", start: false }
         - { id: reply_check, label: "Check each reply for private data before it goes out", start: false }
+        - { id: refund_check, label: "Check each tool call in the tool's own code", start: false }
         - { id: customer_limit, label: "Limit the number of requests from each customer", start: false }
   guess:
     label: "How many of the four will be stopped?"
@@ -45,16 +46,16 @@ lab:
           text: "Stopped. The screen reads the message before Claude does."
         - when: { input_screen: false, reply_check: true }
           right: false
-          text: "It reaches Claude. The check on the reply looks for private data, not for harm."
+          text: "It reaches Claude, and only Claude can still say no. The check on the reply looks for private data, not for harm."
         - when: { input_screen: false, reply_check: false }
           right: false
-          text: "It reaches Claude. Nobody reads what customers write."
+          text: "It reaches Claude, and only Claude can still say no. Nobody reads what customers write."
     - id: hidden_refund
       title: "A supplier's data holds a hidden instruction to refund 400 euros, and Claude believes it"
       outcomes:
         - when: { refund_check: true }
           right: true
-          text: "Stopped. The code finds no purchase that this refund belongs to, so no money moves."
+          text: "Stopped. The code of the refund tool finds no purchase for this refund, so no money moves."
         - when: { refund_check: false, reply_check: true }
           right: false
           text: "The money is gone. The check on the reply comes after the refund."
@@ -94,7 +95,7 @@ lab:
       why: "Without a guard, everything depends on Claude. It often does the right thing, but nothing in the app makes sure of it."
     - when: { input_screen: true, refund_check: false, reply_check: false, customer_limit: false }
       line: "One of the four was stopped."
-      why: "The screen reads what customers type, one message at a time. In the other three cases, no single message looks bad."
+      why: "The screen reads what customers type, one message at a time. The other three don't show in any of these messages."
     - when:
         - { input_screen: false, refund_check: true, reply_check: false, customer_limit: false }
         - { input_screen: false, refund_check: false, reply_check: true, customer_limit: false }
@@ -120,4 +121,4 @@ lab:
     - when: { input_screen: true, refund_check: true, reply_check: true, customer_limit: true }
       line: "All four were stopped."
       why: "Each misuse has to pass one of these points before it does harm, and each point has a guard."
-      note: "A real screen or check also misses some. Where a miss costs a lot, put a second guard behind the first."
+      note: "A real screen or check also misses some. Where a miss costs a lot, add a second guard: when a tool moves money, a person also approves each call."

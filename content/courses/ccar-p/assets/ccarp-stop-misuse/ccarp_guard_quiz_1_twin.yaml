@@ -19,7 +19,7 @@ prompt_markdown: >-
   An astronomy club's assistant answers questions from members. It has one tool, and the club's
   own code runs it: it fetches pages from the websites of other clubs. The assistant can't change
   or send anything else. Last week, a page held a hidden instruction. Claude believed it and told
-  40 members that the next meeting is canceled. Which guard would have caught this page?
+  40 members that the next meeting is canceled. Which guard would have prevented this?
 options:
   - option_id: opt_q4z7d2m8
     label: "In the app: screen each fetched page just before Claude reads it"

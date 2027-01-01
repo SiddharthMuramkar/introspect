@@ -18,17 +18,17 @@ prompt_markdown: >-
   A locksmith's shop has an assistant for questions about locks. A small model screens each
   message. It flags only clear cases, and code stops those. In a test, 80 honest messages all got
   through, but so did 7 of 20 messages from burglars. The shop wants to miss fewer burglars and
-  lose no honest customer. An employee can read 30 messages a day, and about 15 a day would be
-  doubtful. What should the shop change?
+  lose no honest customer. An employee can read 30 messages a day. With every doubt, the screen
+  would flag about 15 a day. Which setting should the shop use?
 options:
   - option_id: opt_c2j6y9d4
-    label: "Flag only clear cases, and let the employee read what is flagged"
+    label: "Flag only clear cases, and let an employee read what is flagged"
   - option_id: opt_s7p3h5k8
-    label: "Flag every doubt as well, and let the code stop what is flagged"
+    label: "Flag every doubt, and let the code stop what is flagged"
   - option_id: opt_w9b4q6t2
-    label: "Flag every doubt as well, and let the employee read what is flagged"
+    label: "Flag every doubt, and let an employee read what is flagged"
   - option_id: opt_z3n8m2g5
-    label: "Flag only clear cases, and let the code write all the others in a log"
+    label: "Flag only clear cases, and let the code stop what is flagged"
 server_only:
   correct_option_ids:
     - opt_w9b4q6t2
@@ -43,7 +43,8 @@ server_only:
       The screen misses less, and the price for that is more honest messages among the flagged
       ones. The employee sorts them out, and 15 a day fit into the time.
     opt_z3n8m2g5: >
-      A log shows tomorrow what got through today. It doesn't stop one of the 7.
+      The shop works like this today. No honest customer is stopped, but 7 of 20 messages from
+      burglars got through.
   explanation_summary: >
     A stricter screen misses less and flags more honest people. That is fine when somebody looks
     at the flagged messages and has the time for it. A screen can miss some all the same, so test

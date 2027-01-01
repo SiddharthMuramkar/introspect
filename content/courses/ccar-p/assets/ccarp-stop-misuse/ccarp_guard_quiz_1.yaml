@@ -13,20 +13,21 @@ source_refs:
   - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }
 tutor_notes: >
   Ask where the hidden instruction came in, and at which moment the harm was done. The connector
-  hands the data to Claude without the app, so the last place before the harm is the purchase
+  hands the data to Claude without the app, so the last place before the harm is the order
   tool.
 prompt_markdown: >-
   A fabric shop's assistant plans the stock. It gets a supplier's product data through Anthropic's
-  MCP connector, and it buys fabric with a tool that the shop wrote. The app screens what the
-  staff type. Last night, a hidden instruction in the product data made Claude buy 900 rolls of
-  silk. Which guard would have stopped this purchase?
+  MCP connector, and it orders fabric with a tool that the shop wrote. The shop never needs more
+  than 50 rolls at a time. The app screens what the staff type. Last night, a hidden instruction
+  in the product data made Claude order 900 rolls of silk. Which guard would have stopped this
+  order?
 options:
   - option_id: opt_k3w9f5t2
     label: "In the app: screen the product data just before Claude reads it"
   - option_id: opt_b7n4x8q6
-    label: "In the purchase tool: refuse more than the shop sells in a week"
+    label: "In the order tool: refuse a single order of more than 50 rolls"
   - option_id: opt_m2g6r9v3
-    label: "On the reply: hold it back when it reports a very big purchase"
+    label: "On the reply: hold it back until a second model has checked it"
   - option_id: opt_y8c5j4h7
     label: "On the input: screen the messages of the staff more strictly"
 server_only:
@@ -35,19 +36,20 @@ server_only:
   per_option_rationales:
     opt_k3w9f5t2: >
       With the connector, the Claude API calls the supplier's server and gives the data to
-      Claude. The app sees the data only afterwards, so it has no place for this check.
+      Claude. The app sees the data only afterwards, so it has no place for this check. To get one,
+      the shop would have to give up the connector and call the server with its own code.
     opt_b7n4x8q6: >
-      Every purchase has to pass this tool, whatever Claude read before. The code compares two
-      numbers and refuses the 900 rolls.
+      Every order has to pass this tool, whatever Claude read before. The code compares two
+      numbers and refuses the 900 rolls. Normal orders still go through.
     opt_m2g6r9v3: >
-      The reply comes after the purchase. At that moment the silk is already bought.
+      The reply comes after the order. At that moment the silk is already ordered.
     opt_y8c5j4h7: >
       The staff wrote nothing harmful. The instruction came with the supplier's data, on another
       path.
   explanation_summary: >
     Follow the misuse from its start to its harm. This one started in the supplier's data and
-    passed no code of the shop until Claude called the purchase tool. So that tool is the place
-    for the guard.
+    passed no code of the shop until Claude called the order tool. So that tool is the place for
+    the guard.
   grading_source_refs:
     - { ref_type: section_key, ref_value: "platform/mcp-connector#get-images-from-mcp-tools-beta", scope_constraint: standard }
     - { ref_type: section_key, ref_value: "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools", scope_constraint: standard }

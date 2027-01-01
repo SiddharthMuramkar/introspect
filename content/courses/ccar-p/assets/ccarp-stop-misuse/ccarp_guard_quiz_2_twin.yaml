@@ -25,7 +25,7 @@ options:
   - option_id: opt_g6k2z7v4
     label: "The tool's code accepts five requests a month from all schools"
   - option_id: opt_h9x4f2b8
-    label: "The system prompt tells Claude to refuse schools that aren't real"
+    label: "The system prompt tells Claude to ask each school for its address"
   - option_id: opt_p5r7j3n6
     label: "An employee looks at each request and says yes before a map leaves"
 server_only:
@@ -38,8 +38,8 @@ server_only:
       One false request is enough, and it fits into the five. This limit can only turn real
       schools away.
     opt_h9x4f2b8: >
-      Claude reads what the sender wrote, and the sender invented it well. A guess is too weak for
-      a map that can't be replaced.
+      Somebody who invents a school can invent an address too. Claude reads only what the sender
+      wrote, and that is too weak for a map that can't be replaced.
     opt_p5r7j3n6: >
       A person can call the school before the map leaves. With four requests a month, nobody has
       to wait long, and nobody gets tired of reading.

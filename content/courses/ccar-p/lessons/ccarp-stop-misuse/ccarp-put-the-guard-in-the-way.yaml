@@ -21,6 +21,7 @@ core_source_refs:
   - { ref_type: doc_slug, ref_value: "exam-guide/ccar-p-v1.1", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "platform/mitigate-jailbreaks", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "anthropic-research/how-we-contain-claude", scope_constraint: standard }
+  - { ref_type: doc_slug, ref_value: "platform/reduce-prompt-leak", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "platform/mcp-connector", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "platform/managed-agents-secure-deployment", scope_constraint: standard }
   - { ref_type: doc_slug, ref_value: "anthropic-research/claude-code-auto-mode", scope_constraint: standard }
@@ -98,8 +99,6 @@ teaching_beats:
       - "platform/mcp-connector#key-features"
       - "platform/mcp-connector#get-images-from-mcp-tools-beta"
       - "platform/mitigate-jailbreaks#indirect-prompt-injection"
-      - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
-      - "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense"
     learner:
       title: "Find the point that the misuse can't avoid"
       explain: |
@@ -125,8 +124,9 @@ teaching_beats:
     target_concept: >
       A good guard is narrow: it hits the harmful action, amount or account and lets the honest
       request beside it through. Removing the feature or asking a person about everything stops
-      honest customers too. An exact rule goes into the tool's code. Where a model has to judge,
-      an exact limit behind it keeps one wrong answer small.
+      honest customers too. A person's yes for each call fits a tool that moves money, or a few
+      requests where a mistake can't be undone. An exact rule goes into the tool's code. Where a
+      model has to judge, an exact limit behind it keeps one wrong answer small.
     exam_traps:
       - "Removing the feature, so that the misuse and the honest use both end"
       - "Sending every request to a person because a few accounts cheat"
@@ -144,7 +144,7 @@ teaching_beats:
 
         So name the misuse first: which action, how much, how often, by whom? Then look at what honest customers do. Where do the two differ?
 
-        Two kinds of guards can use that difference. A limit in code gives the same answer to the same request every time (also called *deterministic*). A model that judges each request can answer differently tomorrow (also called *probabilistic*), and it can be wrong.
+        Two kinds of guards can use that difference. A limit in code follows the same rule every time (also called *deterministic*). A model that judges each request can answer differently tomorrow (also called *probabilistic*), and it can be wrong.
 
         Test each guard with both kinds of requests, the bad ones and the honest ones.
       try_it: "Read the shop's problem below and go through the four fixes one by one. Then choose one and click **Check answer**."
@@ -160,8 +160,9 @@ teaching_beats:
       When the misuse lies in what the words mean, a list of words can't judge it. A small model
       in its own call can, and the app's code acts on its answer. Each screen misses some misuse
       and blocks some honest requests (false positives), and its strictness trades one against
-      the other. What happens to a flagged message matters as much: stop it, or send the doubts
-      to a person if there are few enough. Anthropic also runs its own safeguards by default.
+      the other. How strict it should be depends on what each mistake costs. What happens to a
+      flagged message matters as much: stop it, or send the doubts to a person if there are few
+      enough. Anthropic also runs its own safeguards by default.
     exam_traps:
       - "Adding more words to a list that can't see what a message means"
       - "Setting the screen to its strictest and blocking honest customers without a second look"
@@ -177,11 +178,11 @@ teaching_beats:
       explain: |
         Sometimes no number shows the misuse. It lies in what the words mean. Then you need **screening**: a separate check of a message before Claude acts on it.
 
-        One kind of screen looks for forbidden words. Another kind asks a small, fast model in its own call. If a message looks bad, the screen *flags* it, and your code decides what happens.
+        One screen looks for forbidden words. Another asks a small, fast model in its own call. If a message looks bad, the screen *flags* it, and your code decides what happens.
 
-        Every screen makes two kinds of mistakes. It can miss a harmful message. Or it blocks an honest one, and that is a **false positive**. A stricter screen misses less, but it makes more of these.
+        Every screen makes two kinds of mistakes: it misses a harmful message, or an honest one is flagged and blocked (a **false positive**). A stricter screen (more words, or a model that flags each doubt) misses less but makes more of these. Which mistake costs you more?
 
-        By default, Anthropic also runs its own safety checks on API inputs and outputs. Your screen adds your own rules.
+        By default, Anthropic also runs its own safety checks on API inputs and outputs.
       try_it: "Read the three customer messages below. Pick a guess and click **Run**. Then change one setting at a time until all four rows go right."
       opener: "Which of the three customer messages below is the hardest to judge, and why?"
       starters:
@@ -202,14 +203,13 @@ checked_facts:
       - beat_1_trace_misuse_path
       - beat_2_guard_on_the_path
   - id: exact_limit_goes_into_the_tool
-    wrong_belief: "A firm line in the system prompt keeps an agent's refunds within an exact limit."
+    wrong_belief: "A firm line in the system prompt keeps an agent's tool calls within an exact limit."
     fact: "Put an exact rule, such as a number per account, into the code of a narrow tool that your app runs, because your app then checks each call whatever Claude believes, while system prompts and screening models shape only what Claude tends to do."
     sources:
       - "platform/managed-agents-secure-deployment#keep-untrusted-input-away-from-powerful-tools"
       - "anthropic-research/how-we-contain-claude#three-types-of-risk-three-components-of-defense"
     official_url: "https://platform.claude.com/docs/en/managed-agents/secure-deployment#keep-untrusted-input-away-from-powerful-tools"
     steps:
-      - beat_2_guard_on_the_path
       - beat_3_keep_honest_use
   - id: strict_screen_blocks_more_honest_requests
     wrong_belief: "A stricter screening model only makes an app safer and has no price for honest users."
