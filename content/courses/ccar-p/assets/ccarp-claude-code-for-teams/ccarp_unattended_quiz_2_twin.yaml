@@ -1,0 +1,70 @@
+asset_id: ccarp_unattended_quiz_2_twin
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: concept_check
+title: "Twin 2: The lighthouse helper that waited"
+check_id: chk_ccarp_unattended_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_3_limit_helper_tools
+twin_of_asset_id: ccarp_unattended_quiz_2
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+tutor_notes: >
+  Two facts changed since the quiz question: the main session runs in default, so the helper's own
+  mode counts, and the helper needs Bash for npm run spelling. The rule in the settings approves that
+  command in advance, so dontAsk lets it through and refuses the sed command.
+prompt_markdown: >-
+  A lighthouse museum's team leaves Claude Code open in the terminal overnight. The main session runs
+  in `default`. A helper reports the spelling mistakes on each page. For that, it runs
+  `npm run spelling`, and a rule in the settings allows this. But last night, it also wanted to change
+  a page with `sed -i`. The question waited until the morning. The helper must not change a page or
+  wait. This is the top of its file. What do you change?
+code_language: yaml
+code_snippet: |
+  ---
+  name: spelling-reporter
+  description: Reports the spelling mistakes on each page.
+  tools: Read, Grep, Bash
+  ---
+options:
+  - option_id: opt_j7t3w8c5
+    label: "Take `Bash` out of `tools`, so that it can't run a command at all"
+  - option_id: opt_n4k9d2m6
+    label: "Add `permissionMode: bypassPermissions`, so that it doesn't wait"
+  - option_id: opt_v8f5r3h9
+    label: "Add `permissionMode: dontAsk`, so that the change is refused"
+  - option_id: opt_z2p6x7b4
+    label: "Add the line \"Report it, but don't repair it\" to its text"
+server_only:
+  correct_option_ids:
+    - opt_v8f5r3h9
+  per_option_rationales:
+    opt_j7t3w8c5: >
+      Without `Bash`, the helper can't run `npm run spelling`, so it can't do its job.
+    opt_n4k9d2m6: >
+      Claude Code uses this mode for a helper only when the main session runs in it too. Here the
+      helper stays in `default` and waits again. And if the mode did count, `sed -i` would change the
+      page.
+    opt_v8f5r3h9: >
+      The main session runs in `default`, so the helper's own mode counts. Your rule lets
+      `npm run spelling` through, and `sed -i` is refused without a question.
+    opt_z2p6x7b4: >
+      This is advice. On the next night, the helper can want the same change again, and then the
+      question waits again.
+  explanation_summary: >
+    Under `default`, a helper's own `dontAsk` counts. It refuses what would need a yes, and what your
+    rules allow can still run. Under `bypassPermissions`, `acceptEdits` or `auto`, the same line would
+    be ignored.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#permission-modes"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/permission-modes#deny-tool-calls-that-need-approval-with-dontask-mode"
+      scope_constraint: standard

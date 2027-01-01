@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.1"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -32,35 +32,35 @@ differences: []
 
   # BEGIN Topic 10: ccarp-claude-code-for-teams (Sharing Claude Code and letting it run alone, #270)
   # start-mode
-  #run-with-nobody-watching# - id: ccarp-diff-start-mode
-  #run-with-nobody-watching#   domain_id: ccarp-d7
-  #run-with-nobody-watching#   exam_objective: ccarp-agent-sdk-and-claude-code-configuration
-  #run-with-nobody-watching#   situation: "Starting without a mode"
-  #run-with-nobody-watching#   exam_guide_says: "Lists default first."
-  #run-with-nobody-watching#   today_says: "Terminal and VS Code sessions start in auto. claude -p starts in default (Manual)."
-  #run-with-nobody-watching#   lesson_id: ccarp-run-with-nobody-watching
-  #run-with-nobody-watching#   lesson_title: "Let Claude Code work with nobody watching"
-  #run-with-nobody-watching#   beat_id: beat_1_six_permission_modes
-  #run-with-nobody-watching#   step_number: 1
-  #run-with-nobody-watching#   doc_title: "Choose a permission mode"
-  #run-with-nobody-watching#   doc_url: https://code.claude.com/docs/en/permission-modes
-  #run-with-nobody-watching#   doc_slug: claude-code/permission-modes
-  #run-with-nobody-watching#   checked_date: "2027-01-01"
+  - id: ccarp-diff-start-mode
+    domain_id: ccarp-d7
+    exam_objective: ccarp-agent-sdk-and-claude-code-configuration
+    situation: "Starting without a mode"
+    exam_guide_says: "Lists default first."
+    today_says: "Since version 2.1.283, terminal and VS Code sessions start in auto if it is available. claude -p starts in default (Manual)."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_1_six_permission_modes
+    step_number: 1
+    doc_title: "Choose a permission mode"
+    doc_url: https://code.claude.com/docs/en/permission-modes
+    doc_slug: claude-code/permission-modes
+    checked_date: "2027-01-01"
   # bare-skips-hooks
-  #run-with-nobody-watching# - id: ccarp-diff-bare-skips-hooks
-  #run-with-nobody-watching#   domain_id: ccarp-d7
-  #run-with-nobody-watching#   exam_objective: ccarp-agent-sdk-and-claude-code-configuration
-  #run-with-nobody-watching#   situation: "Trusting hooks in CI"
-  #run-with-nobody-watching#   exam_guide_says: "Configure hooks and headless runs."
-  #run-with-nobody-watching#   today_says: "--bare skips hooks and will become the default for claude -p."
-  #run-with-nobody-watching#   lesson_id: ccarp-run-with-nobody-watching
-  #run-with-nobody-watching#   lesson_title: "Let Claude Code work with nobody watching"
-  #run-with-nobody-watching#   beat_id: beat_4_guards_that_load
-  #run-with-nobody-watching#   step_number: 4
-  #run-with-nobody-watching#   doc_title: "Run Claude Code programmatically"
-  #run-with-nobody-watching#   doc_url: https://code.claude.com/docs/en/headless
-  #run-with-nobody-watching#   doc_slug: claude-code/headless
-  #run-with-nobody-watching#   checked_date: "2027-01-01"
+  - id: ccarp-diff-bare-skips-hooks
+    domain_id: ccarp-d7
+    exam_objective: ccarp-agent-sdk-and-claude-code-configuration
+    situation: "Trusting hooks in CI"
+    exam_guide_says: "Configure hooks and headless runs."
+    today_says: "--bare skips hooks. In a future release, it will become the default for claude -p."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_4_guards_that_load
+    step_number: 4
+    doc_title: "Run Claude Code programmatically"
+    doc_url: https://code.claude.com/docs/en/headless
+    doc_slug: claude-code/headless
+    checked_date: "2027-01-01"
   # commands-older-format
   #package-and-lock-claude-code# - id: ccarp-diff-commands-older-format
   #package-and-lock-claude-code#   domain_id: ccarp-d7

@@ -1,0 +1,76 @@
+asset_id: ccarp_unattended_mode_check
+lesson_id: ccarp-run-with-nobody-watching
+widget_kind: concept_check
+title: "Quick check: Four calls at night"
+check_id: chk_ccarp_unattended_mode_check
+check_kind: single_choice
+covers_beat_id: beat_1_six_permission_modes
+task_statement_ids:
+  - ccarp-agent-sdk-and-claude-code-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+tutor_notes: >
+  Follow each call through the five points: hooks, deny rules, ask rules, the mode, allow rules. No
+  hook and no ask rule exists here. The deny rule from --disallowedTools stops only the push. The
+  mode then says yes to the other three, before the list in --allowedTools is read. In this mode,
+  Claude could even change .claude/settings.json. The mode is meant for isolated containers and
+  VMs only. Don't name the point that stops call 4 before the learner has answered.
+prompt_markdown: |
+  A build server starts the command below. During the night, Claude makes four calls:
+
+  1. `Read` on `app/Report.php`
+  2. `Edit` on `app/Report.php`
+  3. `Bash` with `php artisan test`
+  4. `Bash` with `git push origin main`
+
+  `--disallowedTools` adds a deny rule here. Which calls run?
+code_language: bash
+code_snippet: |
+  claude -p "Repair the monthly report" \
+    --permission-mode bypassPermissions \
+    --allowedTools "Read,Grep" \
+    --disallowedTools "Bash(git push *)"
+options:
+  - option_id: opt_m4t8c2x7
+    label: "All four. In this mode, Claude Code doesn't look at the rules"
+  - option_id: opt_b7k3w9r5
+    label: "Call 1. The tools of the other three aren't in the list of `--allowedTools`"
+  - option_id: opt_v2n6h8q4
+    label: "Calls 1 and 2. A shell command needs a yes, and nobody is there"
+  - option_id: opt_f9j5p3d8
+    label: "Calls 1, 2 and 3. Call 4 is stopped before the mode is asked"
+server_only:
+  correct_option_ids:
+    - opt_f9j5p3d8
+  per_option_rationales:
+    opt_m4t8c2x7: >
+      The mode skips the questions, not the rules. A deny rule holds in each mode, and it is checked
+      before the mode.
+    opt_b7k3w9r5: >
+      `--allowedTools` says yes in advance. It takes no tool away. And here the mode says yes to
+      `Edit` and `Bash` before this list is read.
+    opt_v2n6h8q4: >
+      That is how `acceptEdits` works here: it refuses the test command, because nobody can say yes.
+      But `bypassPermissions` says yes to shell commands too, without a question.
+    opt_f9j5p3d8: >
+      No rule speaks about calls 1 to 3, so the mode decides, and it says yes. Call 4 meets the deny
+      rule first, and the mode is never asked.
+  explanation_summary: >
+    Deny rules come before the mode, and allow rules come after it. So in `bypassPermissions`, a deny
+    rule still holds, but `--allowedTools` limits nothing. This run could even change
+    `.claude/settings.json`. Use this mode only on a machine where you have nothing to lose.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#how-permissions-are-evaluated"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#allow-and-deny-rules"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/permission-modes#available-modes"
+      scope_constraint: standard

@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccar-p-v1.1
 exam_guide_version: "1.1"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccarp-who-does-what (Who does which part, #257)
   # END Topic 1: ccarp-who-does-what
@@ -41,14 +41,14 @@ entries: []
   #keep-code-owned#   step_number: 2
   #keep-code-owned#   doc_url: https://claude.dev/champion-kit/
   # headless
-  #run-with-nobody-watching# - id: ccarp-word-headless
-  #run-with-nobody-watching#   word: "headless"
-  #run-with-nobody-watching#   plain_sentence: "Running Claude Code as a single non-interactive command (-p) with nobody watching."
-  #run-with-nobody-watching#   lesson_id: ccarp-run-with-nobody-watching
-  #run-with-nobody-watching#   lesson_title: "Let Claude Code work with nobody watching"
-  #run-with-nobody-watching#   beat_id: beat_4_guards_that_load
-  #run-with-nobody-watching#   step_number: 4
-  #run-with-nobody-watching#   doc_url: https://code.claude.com/docs/en/headless
+  - id: ccarp-word-headless
+    word: "headless"
+    plain_sentence: "Running Claude Code as a single non-interactive command (-p) with nobody watching."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_4_guards_that_load
+    step_number: 4
+    doc_url: https://code.claude.com/docs/en/headless
   # managed settings
   #package-and-lock-claude-code# - id: ccarp-word-managed-settings
   #package-and-lock-claude-code#   word: "managed settings"
@@ -68,14 +68,14 @@ entries: []
   #package-and-lock-claude-code#   step_number: 1
   #package-and-lock-claude-code#   doc_url: https://code.claude.com/docs/en/plugins/host-marketplace
   # permission mode
-  #run-with-nobody-watching# - id: ccarp-word-permission-mode
-  #run-with-nobody-watching#   word: "permission mode"
-  #run-with-nobody-watching#   plain_sentence: "What Claude Code may run without asking (default, plan, acceptEdits, auto, dontAsk, bypassPermissions)."
-  #run-with-nobody-watching#   lesson_id: ccarp-run-with-nobody-watching
-  #run-with-nobody-watching#   lesson_title: "Let Claude Code work with nobody watching"
-  #run-with-nobody-watching#   beat_id: beat_1_six_permission_modes
-  #run-with-nobody-watching#   step_number: 1
-  #run-with-nobody-watching#   doc_url: https://code.claude.com/docs/en/permission-modes
+  - id: ccarp-word-permission-mode
+    word: "permission mode"
+    plain_sentence: "What Claude Code may run without asking (default, plan, acceptEdits, auto, dontAsk, bypassPermissions)."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_1_six_permission_modes
+    step_number: 1
+    doc_url: https://code.claude.com/docs/en/permission-modes
   # release channel
   #package-and-lock-claude-code# - id: ccarp-word-release-channel
   #package-and-lock-claude-code#   word: "release channel"
@@ -95,14 +95,14 @@ entries: []
   #keep-code-owned#   step_number: 3
   #keep-code-owned#   doc_url: https://code.claude.com/docs/en/approvals-github-rules
   # subagent definition
-  #run-with-nobody-watching# - id: ccarp-word-subagent-definition
-  #run-with-nobody-watching#   word: "subagent definition"
-  #run-with-nobody-watching#   plain_sentence: "The file or SDK object defining a helper's instructions and, if you set it, its tools list."
-  #run-with-nobody-watching#   lesson_id: ccarp-run-with-nobody-watching
-  #run-with-nobody-watching#   lesson_title: "Let Claude Code work with nobody watching"
-  #run-with-nobody-watching#   beat_id: beat_3_limit_helper_tools
-  #run-with-nobody-watching#   step_number: 3
-  #run-with-nobody-watching#   doc_url: https://code.claude.com/docs/en/sub-agents
+  - id: ccarp-word-subagent-definition
+    word: "subagent definition"
+    plain_sentence: "The file or SDK object defining a helper's instructions and, if you set it, its tools list."
+    lesson_id: ccarp-run-with-nobody-watching
+    lesson_title: "Let Claude Code work with nobody watching"
+    beat_id: beat_3_limit_helper_tools
+    step_number: 3
+    doc_url: https://code.claude.com/docs/en/sub-agents
   # END Topic 10: ccarp-claude-code-for-teams
 
   # BEGIN Topic 11: ccarp-explain-and-hand-over (Promises, decisions and handover, #271)

@@ -46,10 +46,10 @@ shared_lessons:
       - step: beat_1_pick_mechanism
         home_says: "**Rule file** (on the exam: Rules file): advice"
         this_exam_says: "**Rule file**: advice"
-      # ccarp-run-with-nobody-watching, in this same Topic, covers them.
+      # ccarp-run-with-nobody-watching, in this same Topic, covers them. --bare keeps permission rules.
       - step: beat_1_pick_mechanism
-        home_says: "A later Topic covers them."
-        this_exam_says: "A later Lesson covers them."
+        home_says: "skip your whole setup, hooks included. A later Topic covers them."
+        this_exam_says: "skip much of your setup, hooks included. A later Lesson covers them."
       # True here too: this guide also says "packaging".
       - step: beat_3_pack_plugin
         home_says: "The exam calls this **packaging**"

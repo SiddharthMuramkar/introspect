@@ -174,7 +174,7 @@ export const CCAR_P_OWN_LESSON_IDS: readonly string[] = [
 
   // BEGIN Topic 10: ccarp-claude-code-for-teams (#270)
   // Position 3
-  // #run-with-nobody-watching# 'ccarp-run-with-nobody-watching',
+  'ccarp-run-with-nobody-watching',
   // Position 4
   // #package-and-lock-claude-code# 'ccarp-package-and-lock-claude-code',
   // Position 5
