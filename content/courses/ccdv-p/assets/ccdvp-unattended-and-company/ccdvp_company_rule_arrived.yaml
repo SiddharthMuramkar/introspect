@@ -1,0 +1,70 @@
+asset_id: ccdvp_company_rule_arrived
+lesson_id: ccdvp-set-rules-for-the-company
+widget_kind: concept_check
+title: "Two sessions without the rules"
+check_id: chk_ccdvp_company_rule_arrived
+check_kind: multi_select
+pick_count: 2
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/server-managed-settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+tutor_notes: >
+  Two right answers, one for each session. Ask which of the three places each session can reach, and
+  what Claude Code did when the fetch failed. Don't say before the Learner answers that a Claude
+  Console key belongs to another organization, and don't name `forceRemoteSettingsRefresh`. For the
+  CI job, `CLAUDE_CODE_OAUTH_TOKEN` in place of the API key is a second way, which isn't offered
+  here. With a saved Team or Enterprise login, Claude Code usually doesn't start without the rules,
+  but a session that does start runs without them. A managed file that can't be parsed is another
+  case: Claude Code refuses to start and names the file.
+prompt_markdown: |-
+  A bank keeps its rules for Claude Code on the admin page on claude.ai. They should hold in every session, and no team may be able to switch them off. But two sessions ran without them:
+
+  - **A CI job.** It uses an API key from the Claude Console.
+  - **A new laptop.** On its first start, the fetch of the rules failed. The session started anyway.
+
+  Choose the **two** changes that fix this.
+options:
+  - option_id: opt_r7k2m9xd
+    label: "Copy the rules into `.claude/settings.json` in each repository"
+  - option_id: opt_h4w8t3qz
+    label: "Put a managed settings file into the image from which the CI job starts"
+  - option_id: opt_b6n5c2yj
+    label: "Add the owner of the CI job's API key to the bank's users on the admin page"
+  - option_id: opt_p9f3v7gs
+    label: "Set a managed key on the laptops that stops Claude Code if the fetch fails"
+server_only:
+  correct_option_ids:
+    - opt_h4w8t3qz
+    - opt_p9f3v7gs
+  per_option_rationales:
+    opt_r7k2m9xd: >
+      These are project settings. A team can change them with one commit, and a new repository starts
+      without them. They are a good place for a team's habits, not for the bank's rules.
+    opt_h4w8t3qz: >
+      The job's API key belongs to the Claude Console, which is a separate organization from the bank's
+      account on claude.ai. So the rules on the admin page don't reach the job. But it can read a file on
+      its own computer. If that file is broken, Claude Code refuses to start, so you notice.
+    opt_b6n5c2yj: >
+      That changes what this person gets on a laptop. The job doesn't log in as a person. It shows its
+      key, and a key from the Claude Console belongs to another organization than the admin page.
+    opt_p9f3v7gs: >
+      The key is `forceRemoteSettingsRefresh`, set to `true` in the laptop's file or by the MDM program,
+      so that it's there before the first fetch. It has a price: if Anthropic's server can't be reached,
+      nobody can start Claude Code.
+  explanation_summary: >
+    The rules follow the login, so a session with another kind of key needs them from another place. And
+    a failed fetch has to stop the session. After such a change, open a session on a laptop and type
+    `/status`: it names the place that counts.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/server-managed-settings"
+      scope_constraint: standard
+    - ref_type: doc_slug
+      ref_value: "claude-code/managed-settings"
+      scope_constraint: standard

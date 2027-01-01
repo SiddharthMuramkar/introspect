@@ -1,0 +1,56 @@
+asset_id: ccdvp_company_quiz_1_twin
+lesson_id: ccdvp-set-rules-for-the-company
+widget_kind: concept_check
+title: "Recall 1: The Print Shop's Build Server"
+check_id: chk_ccdvp_company_quiz_1_twin
+check_kind: single_choice
+covers_beat_id: beat_1_rule_arrived
+twin_of_asset_id: ccdvp_company_quiz_1
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/server-managed-settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+tutor_notes: >
+  Changed fact: there is one place with rules, not two, and the session uses a key from the Claude
+  Console, not the company's login. So the reason that was wrong in Quiz 1 is right here.
+prompt_markdown: >-
+  A print shop keeps its Claude Code rules on the admin page on claude.ai, and nowhere else. They hold
+  on every laptop. A job on the build server also runs Claude Code. It uses an API key from the Claude
+  Console, and there the rules don't hold. What is the reason?
+options:
+  - option_id: opt_w6b2n8ft
+    label: "Claude Code found rules in two places and used only one of them"
+  - option_id: opt_y9r5h3cm
+    label: "The repository has settings of its own, which come before the rules"
+  - option_id: opt_k4v7j2xq
+    label: "The key belongs to another organization than the one with the rules"
+  - option_id: opt_d8p3g6zs
+    label: "Claude Code couldn't read the rules and started without them"
+server_only:
+  correct_option_ids:
+    - opt_k4v7j2xq
+  per_option_rationales:
+    opt_w6b2n8ft: >
+      There is only one place with rules here, the admin page. So nothing was skipped.
+    opt_y9r5h3cm: >
+      Managed settings come before the settings in a repository. If the rules had arrived, they would
+      win.
+    opt_k4v7j2xq: >
+      A session gets the rules of the organization that owns its key. The Claude Console is a separate
+      organization from the company's claude.ai account. A managed settings file on the server brings the
+      rules there.
+    opt_d8p3g6zs: >
+      There is no file with rules on this server. And if a managed settings file can't be read, Claude Code
+      doesn't start.
+  explanation_summary: >
+    Rules from the admin page follow the company's login. A job with a key from the Claude Console needs
+    them from a file on its own computer.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/server-managed-settings"
+      scope_constraint: standard

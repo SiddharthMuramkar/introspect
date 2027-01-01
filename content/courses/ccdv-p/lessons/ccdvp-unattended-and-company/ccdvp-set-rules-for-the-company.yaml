@@ -1,0 +1,261 @@
+lesson_id: ccdvp-set-rules-for-the-company
+topic_id: ccdvp-unattended-and-company
+title: "Organization-wide configuration: managed settings, MCP allowlists, gateway routing, telemetry and shared Skills"
+learner_title: "Set rules for every developer in the company"
+slug: ccdvp-set-rules-for-the-company
+display_order: 2
+is_lab: false
+learning_goal: >
+  Check that a company's rules reach every session, close the ways around them, send all requests
+  through one gateway with useful numbers, and decide what a shared skill must pass before all teams
+  get it.
+summary: >
+  A company rule counts only if it reaches the session and the developer can't add to it or switch it
+  off. A shared tool counts only if somebody owns it. Covers managed settings, the list of allowed
+  MCP servers, a gateway for all teams, telemetry, and skills that are shared like a package.
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+  - ccdvp-architecture-selection-at-scale
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/server-managed-settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-mcp"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/admin-setup"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/gateways"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/claude-apps-gateway"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/monitoring-usage"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/agent-skills-enterprise"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-org"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/plugins-security"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "anthropic-articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_company_rule_arrived
+  - ccdvp_company_close_the_holes
+  - ccdvp_company_gateway_and_telemetry
+  - ccdvp_company_share_a_skill
+
+quiz_asset_ids:
+  - ccdvp_company_quiz_1
+  - ccdvp_company_quiz_2
+  - ccdvp_company_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_rule_arrived
+    title: "Find out if the rule arrived"
+    target_concept: >
+      Managed settings come from the admin page on claude.ai, from a program that manages the
+      company's devices (MDM), or from a managed settings file on the machine. By default only the
+      highest source that delivers a policy counts, and `/status` names it. Settings from the admin
+      page don't reach a session that uses an API key from the Claude Console, because that key
+      belongs to a separate organization. A CI job with such a key needs a managed settings file in
+      its image, or `CLAUDE_CODE_OAUTH_TOKEN`. A session that starts after a failed fetch without
+      usable saved settings runs without the admin page's rules, unless
+      `forceRemoteSettingsRefresh` is true. A managed file that can't be parsed is different: Claude
+      Code refuses to start.
+    exam_traps:
+      - "Believing that settings from the claude.ai admin page also reach a CI job with a Claude Console API key"
+      - "Believing that a session can't start without the rules when the fetch fails"
+      - "Copying a company rule into each repository's project settings and calling it a policy"
+    check_goal: "Learner finds the two sessions that the admin page's rules don't reach, and picks a fix that no developer can undo."
+    asset_ids:
+      - ccdvp_company_rule_arrived
+    pinned_source_refs:
+      - "claude-code/server-managed-settings#platform-availability"
+      - "claude-code/server-managed-settings#enforce-fail-closed-startup"
+      - "claude-code/managed-settings#how-claude-code-combines-managed-sources"
+    learner:
+      title: "Find out if the rule arrived"
+      explain: |
+        A company writes its Claude Code rules as **managed settings**: settings from the company that come before a developer's own settings files. They can come from three places:
+
+        1. **The admin page on claude.ai.** Claude Code fetches these rules from Anthropic's server when it starts.
+        2. **A program that manages the company's computers.** IT people call it MDM.
+        3. **A file** in a system folder of the computer that runs Claude Code.
+
+        If there are rules in several places, only the highest in this list counts, unless the company turns on merging. `/status` shows which one a session uses.
+
+        But a rule can miss a session. So ask for each session: which of these places does it reach?
+      try_it: "Read what happened in the two sessions. Pick the two changes that fix them. Then click Check answer."
+      opener: "Take the two sessions one at a time. Where should each of them have found the rules?"
+      starters:
+        - "Where is the managed settings file on Linux, macOS and Windows?"
+        - "Why does only one of the places count?"
+        - "Can different teams get different rules?"
+
+  - beat_id: beat_2_close_the_holes
+    title: "Close the holes in a company policy"
+    target_concept: >
+      A start value isn't a lock: a developer can change a managed `model`, `fallbackModel`,
+      `effortLevel` or `autoCompactWindow` unless another managed key limits it. In
+      `allowedMcpServers`, `serverName` is only a label that a user picks, so match `serverUrl` or
+      `serverCommand`. Entries from all settings files are added together unless
+      `allowManagedMcpServersOnly` is true. `allowManagedPermissionRulesOnly` is the lock for
+      permission rules and doesn't lock the MCP list, and
+      `permissions.disableBypassPermissionsMode` takes `bypassPermissions` away. Style and helpers
+      stay with the teams.
+    exam_traps:
+      - "Trusting `serverName` in `allowedMcpServers` as a security control"
+      - "Expecting `allowManagedPermissionRulesOnly` to close the MCP allowlist too"
+      - "Treating a managed default such as the model as a lock"
+    check_goal: "Learner finds the one setting that closes each of four ways around a policy, and sees that each lock closes only its own hole."
+    asset_ids:
+      - ccdvp_company_close_the_holes
+    pinned_source_refs:
+      - "claude-code/managed-mcp#how-servername-entries-match"
+      - "claude-code/managed-mcp#how-a-server-is-evaluated"
+      - "claude-code/managed-mcp#policy-based-control-with-allowlists-and-denylists"
+      - "claude-code/managed-settings#what-a-developer-can-change"
+    learner:
+      title: "Close the holes in a company policy"
+      explain: |
+        The rule arrived. Can a developer get around it? Some managed settings are only a start value. The company sets a model, for example, and a developer picks another one with `/model`.
+
+        A list can have a hole too. The **MCP allowlist**, `allowedMcpServers`, is the list of servers that may be used. An entry describes a server by its name (`serverName`), its address (`serverUrl`) or the command that starts it (`serverCommand`). And a developer's own settings files can hold the same kinds of lists.
+
+        So ask two questions about each rule. What does it compare? And who else can write to it?
+
+        Lock only what protects the company. Leave style and small helpers to the teams.
+      try_it: "Guess how many of Tom's tries are blocked at the start. Click Run. Then change the policy until all four are blocked."
+      opener: "Look at Tom's first try. What does the bank's list know about a server, and who decides it?"
+      starters:
+        - "What's the difference between an allowlist and a denylist?"
+        - "Which other managed settings are only a start value?"
+        - "How can a developer ask for a new server?"
+
+  - beat_id: beat_3_gateway_and_telemetry
+    title: "One gateway, and numbers from every session"
+    target_concept: >
+      With gateway routing, all requests leave through one address of the company. The gateway holds
+      the provider's credential, each developer holds a credential for the gateway, and budgets are
+      kept there, so a change of provider doesn't touch the laptops. A gateway address in a shell
+      variable is easy to go around: pin it in the managed `env`, limit `allowedProviders`, and close
+      the network's other ways out. OpenTelemetry metrics count sessions, tokens and cost (an
+      approximation), and events show refused tool calls, blocking hooks and failed requests. Prompt
+      text stays out unless `OTEL_LOG_USER_PROMPTS=1`. CI can't sign in to Claude apps gateway,
+      because that needs a browser.
+    exam_traps:
+      - "Believing that `ANTHROPIC_BASE_URL` in a developer's shell enforces the gateway"
+      - "Believing that telemetry has to record prompts to show blocked calls"
+      - "Giving each developer the provider's key although there is a gateway"
+    check_goal: "Learner chooses what sessions send, what keeps them on the gateway and which key a laptop holds, and says what each choice makes possible."
+    asset_ids:
+      - ccdvp_company_gateway_and_telemetry
+    pinned_source_refs:
+      - "claude-code/gateways#how-a-gateway-works"
+      - "claude-code/monitoring-usage#security-and-privacy"
+      - "claude-code/monitoring-usage#cost-monitoring"
+    learner:
+      title: "One gateway, and numbers from every session"
+      explain: |
+        You know a gateway: one address that passes your requests on. With **gateway routing**, all requests leave through one address of the company. It's a good place for keys and budgets. Claude Code finds it through the variable `ANTHROPIC_BASE_URL`.
+
+        The company also wants to see what happens. That's **telemetry**: numbers and events from every session, sent to one place. (Fleet telemetry compares agents. This covers each developer's own sessions too.)
+
+        - **A number** says how much: sessions, tokens, cost. The cost is only an estimate.
+        - **An event** says what happened: a hook blocked a call, or a request failed.
+
+        The text of the prompts stays out, unless somebody turns it on.
+      try_it: "Guess how many of the four wishes come true at the start. Click Run. Then change the plan until all four do."
+      opener: "The bank has a gateway and some numbers already. Which of the four wishes would you check first?"
+      starters:
+        - "How do I turn telemetry on for all developers?"
+        - "What does a gateway cost me in speed?"
+        - "How can I see the numbers of one team?"
+
+  - beat_id: beat_4_share_a_skill
+    title: "Share a Skill like a package"
+    target_concept: >
+      Before a prompt, Skill or MCP server goes to all teams, it passes a quality and safety bar:
+      somebody other than the author reads all files and runs the scripts in a sandbox, looks for
+      unknown addresses and keys, and its tests pass alone and next to the other Skills, because a
+      description that is too wide takes requests from another Skill. Then it gets an owner, a fixed
+      version and the previous version as a way back. One versioned plugin in the company's
+      marketplace beats copied text and one agent per team, which nobody owns as a whole.
+      `autoUpdate: false` on a managed marketplace keeps new versions from arriving by themselves.
+    exam_traps:
+      - "Letting the author of a Skill be its only reviewer"
+      - "Testing a new version alone and not next to the Skills that are already in use"
+      - "Building one agent per team to share one team's knowledge"
+    check_goal: "Learner refuses an unchecked Skill, ships one owned and versioned plugin, and goes back to the old version when an update harms another Skill."
+    asset_ids:
+      - ccdvp_company_share_a_skill
+    learner:
+      title: "Share a Skill like a package"
+      explain: |
+        One team wrote a good skill, and soon 40 teams want it. But its text tells Claude what to do, and its scripts can run with each developer's rights. So treat it like a package that you add with Composer.
+
+        First, it must meet the company's **quality and safety bar**: what a shared skill, prompt or server must pass. Ask:
+
+        - **Is it safe?** What do its files do, and who checked them?
+        - **Does it work?** And do the other skills work with it?
+        - **Who looks after it?** Who fixes it next year?
+        - **What if it goes wrong?** Which version do we have, and how do we get back?
+      try_it: "Make the three decisions for the bank. After each choice, read what happens to the 40 teams."
+      opener: "Imagine the refund skill is a Composer package from a stranger. What would you look at first?"
+      starters:
+        - "How many tests does a skill need?"
+        - "What should the company's list of skills say about each one?"
+        - "How do I check an MCP server before I share it?"
+
+checked_facts:
+  - id: admin_page_rules_miss_sessions
+    wrong_belief: "Rules from the admin page on claude.ai hold in every session of the company, also in a CI job with a Claude Console key and after a failed fetch."
+    fact: "Settings from the claude.ai admin page don't reach a session that uses an API key from the Claude Console, so a CI job with such a key needs a managed settings file on its machine or `CLAUDE_CODE_OAUTH_TOKEN`, and a session that does start after a failed fetch without usable saved settings runs without them unless `forceRemoteSettingsRefresh` is true."
+    sources:
+      - "claude-code/server-managed-settings#platform-availability"
+      - "claude-code/server-managed-settings#enforce-fail-closed-startup"
+      - "claude-code/managed-settings#how-claude-code-combines-managed-sources"
+    official_url: "https://code.claude.com/docs/en/server-managed-settings#platform-availability"
+    steps:
+      - beat_1_rule_arrived
+  - id: mcp_names_and_open_lists
+    wrong_belief: "A server name on the company's allowlist is safe, and `allowManagedPermissionRulesOnly` also closes the list of MCP servers."
+    fact: "A `serverName` entry isn't a security control because a user can give any server that name, allowlist entries from all settings files are added together unless `allowManagedMcpServersOnly` is true, and `allowManagedPermissionRulesOnly` closes the permission rules but not the MCP allowlist."
+    sources:
+      - "claude-code/managed-mcp#how-servername-entries-match"
+      - "claude-code/managed-mcp#how-a-server-is-evaluated"
+      - "claude-code/managed-mcp#policy-based-control-with-allowlists-and-denylists"
+      - "claude-code/managed-settings#what-a-developer-can-change"
+    official_url: "https://code.claude.com/docs/en/managed-mcp#how-servername-entries-match"
+    steps:
+      - beat_2_close_the_holes
+  - id: gateway_keys_and_prompt_text
+    wrong_belief: "Each developer needs the provider's key behind a gateway, and telemetry sends the text of every prompt and the exact bill."
+    fact: "Behind a gateway the provider's credential stays in the gateway and each developer has a credential for the gateway only, while Claude Code's telemetry records just the length of a prompt unless `OTEL_LOG_USER_PROMPTS=1` is set, and its cost metrics are approximations."
+    sources:
+      - "claude-code/gateways#how-a-gateway-works"
+      - "claude-code/monitoring-usage#security-and-privacy"
+      - "claude-code/monitoring-usage#cost-monitoring"
+    official_url: "https://code.claude.com/docs/en/gateways#how-a-gateway-works"
+    steps:
+      - beat_3_gateway_and_telemetry

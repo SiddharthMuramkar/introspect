@@ -1,0 +1,57 @@
+asset_id: ccdvp_company_quiz_1
+lesson_id: ccdvp-set-rules-for-the-company
+widget_kind: concept_check
+title: "Quiz 1: The Payroll Folder"
+check_id: chk_ccdvp_company_quiz_1
+check_kind: single_choice
+covers_beat_id: beat_1_rule_arrived
+task_statement_ids:
+  - ccdvp-organization-wide-coding-agent-configuration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/managed-settings"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/server-managed-settings"
+    scope_constraint: standard
+tutor_notes: >
+  Ask what `(remote)` in the line from `/status` means, and how many places hold rules for these
+  laptops. Don't say before the answer that the file is skipped.
+prompt_markdown: >-
+  A shipyard keeps its Claude Code rules on the admin page on claude.ai. IT wants one more rule for
+  the payroll team: Claude must not read the folder `salaries/`. So IT puts a managed settings file
+  with this rule on the team's laptops. All of them log in with the shipyard's claude.ai account. But
+  Claude reads the folder. `/status` says `Enterprise managed settings (remote)`. What is the reason?
+options:
+  - option_id: opt_t5x8k3wn
+    label: "The laptops belong to another organization than the one with the rules"
+  - option_id: opt_c2g7q9vb
+    label: "Claude Code found rules in two places and used only one of them"
+  - option_id: opt_m8d4y6hr
+    label: "The developers have settings of their own, which come before the file"
+  - option_id: opt_j3z9f5pk
+    label: "Claude Code couldn't read the file and started without it"
+server_only:
+  correct_option_ids:
+    - opt_c2g7q9vb
+  per_option_rationales:
+    opt_t5x8k3wn: >
+      They log in with the shipyard's account, and `(remote)` shows that the rules from the admin page
+      arrived. So it's the right organization.
+    opt_c2g7q9vb: >
+      `(remote)` means the rules from the admin page. By default, only the highest place counts, and the
+      admin page is above the file. IT can add the rule on the admin page for this team, or turn on
+      merging.
+    opt_m8d4y6hr: >
+      It's the other way round: managed settings come before the files of a developer. And a developer's
+      file can't remove a managed rule that forbids something.
+    opt_j3z9f5pk: >
+      If a managed settings file can't be read, Claude Code doesn't start. Here it started and named
+      another place.
+  explanation_summary: >
+    Rules in two places aren't added together by default. `/status` names the place that counts, so look
+    there before you change the rule itself.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "claude-code/managed-settings"
+      scope_constraint: standard
