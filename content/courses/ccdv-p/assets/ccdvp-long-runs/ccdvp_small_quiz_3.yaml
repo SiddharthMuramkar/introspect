@@ -19,32 +19,31 @@ tutor_notes: >
   does Claude see?
 prompt_markdown: >-
   A museum's agent plans the tours of the night guards. It has worked for five hours in one
-  chat, and each request reads this chat from the cache. At 1 am, Hall 4 closes. From now on, no
-  tour goes through it, whatever a guard writes. The model accepts `system` messages in the
-  chat. What should the app do?
+  chat and still needs every detail of it. To save money, each request reads this chat from the
+  cache. At 1 am, Hall 4 closes. From now on, no tour goes through it, whatever a guard writes. The
+  model accepts `system` messages in the chat. Which change fits best?
 options:
   - option_id: opt_c8n4t6w3
-    label: "Compact the chat and write the rule into the new summary"
+    label: "Start a new chat with the rule and a short summary"
   - option_id: opt_s5k9r2f7
-    label: "Write the rule into the system prompt and send it with the next request"
+    label: "Change the system prompt, and leave the messages as they are"
   - option_id: opt_y3b7h8m5
-    label: "Add a `user` message with the rule from the museum after the newest guard message"
+    label: "Put the rule in front of the text of each new guard message"
   - option_id: opt_q6v2j4x9
-    label: "Add a `system` message with the rule after the newest guard message"
+    label: "Add a `system` message after the newest guard message"
 server_only:
   correct_option_ids:
     - opt_q6v2j4x9
   per_option_rationales:
     opt_c8n4t6w3: >
-      A summary in the place of the chat costs an extra pass and a new cache write, just to add
-      one sentence. And a summary isn't the place for a rule that counts more than a guard's
-      wish.
+      That's good when the old chat only gets in the way. Here, a short summary loses details that
+      Claude still needs, and the new start has to be saved, too.
     opt_s5k9r2f7: >
       Claude would follow it. But the system prompt stands before the chat, so Claude would have
       to save five hours of chat again.
     opt_y3b7h8m5: >
-      The chat stays in the cache. But Claude takes a `user` message for the words of a guard,
-      so another guard can ask for something else.
+      The chat stays in the cache. But Claude takes all text in a `user` message for the words of
+      a guard, so the next guard can ask for something else.
     opt_q6v2j4x9: >
       Nothing before the message changes, so the chat still comes from the cache. And Claude
       takes it for the museum's words, which count more than a guard's wish.

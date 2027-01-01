@@ -88,7 +88,8 @@ teaching_beats:
       last three tool uses by default. On-demand compaction summarizes every message that is sent
       with the request. Recent turns stay word for word only if the app leaves them out and sends
       them after the summary. Compaction at a token threshold runs inside an ordinary request.
-      Don't name the best answer for the current facts before the Learner has clicked.
+      There, the app has to pause after the summary and put recent turns back. Don't name the best
+      answer for the current facts before the Learner has clicked.
     exam_traps:
       - "Clearing one old result before every request, which breaks the cached start each time"
       - "Believing that compaction keeps the newest turns word for word by itself"
@@ -104,16 +105,16 @@ teaching_beats:
     learner:
       title: "Take away what fills the window"
       explain: |
-        An agent works on one case for hours. Its context window fills with talk, old tool results and old thinking (what Claude worked out for itself before it answered).
+        When an agent works for hours, its context window fills with talk, old tool results and old thinking (what Claude worked out before answering).
 
         The API has two ways to make room, both in beta:
 
         - **Context editing** clears old tool results and old thinking. The talk stays word for word.
-        - **Compaction** puts one summary in the place of many messages.
+        - **Compaction** replaces many messages with one summary, when your code asks for it or at a size you set.
 
-        Neither is free: the cached text after the first change has to be saved again.
+        Neither is free: the cached text after the change is saved again.
 
-        **Memory** works outside the chat: Claude writes notes into files for a later session.
+        **Memory** works outside the chat: Claude writes notes into files for later sessions.
 
         Ask in this order: Does a later session need a fact that isn't saved yet? Is the window nearly full? What fills it?
       try_it: "Click the sentence that decides. Then follow the task above the facts and change one fact at a time."
@@ -129,12 +130,13 @@ teaching_beats:
       Persistent memory outlives the session, so a wrong note lives on, too. Steps of the current
       case stay in the session. Lasting wishes of one customer go into that customer's own folder.
       Reference notes that all customers share are read-only for the agent. With the memory tool,
-      the app carries out each file action, so its code can refuse a write without the fixed fields
-      (topic, value, source, date). Checked fields prove the shape of a note, not its truth. Delete
-      notes that are out of date. Notes that differ per customer go after the rules and tools, so
-      that the cached start stays the same for everybody. In Managed Agents, a memory store is
-      attached with `read_write` by default, and `read_only` makes the file system refuse writes.
-      Don't say which place, shape or position fits before the Learner has chosen.
+      the app carries out each file action, so its code can refuse a note if one of the fixed fields
+      (topic, value, source, date) is missing or has the wrong format. Checked fields prove the
+      shape of a note, not its truth. Delete notes that are out of date. Notes that differ per
+      customer go after the rules and tools, so that the cached start stays the same for everybody.
+      In Managed Agents, a session can have up to 8 memory stores. Each one is attached with
+      `read_write` by default, and `read_only` makes the file system refuse writes. Don't say which
+      place, shape or position fits before the Learner has chosen.
     exam_traps:
       - "One folder that every session may change, with the shared price table in it"
       - "Asking for clear notes in the prompt although code could refuse a bad one"
@@ -158,7 +160,7 @@ teaching_beats:
 
         With the memory tool, Claude asks for a file action, and your app carries it out or refuses it.
 
-        In Managed Agents, notes live in a memory store, a folder that you attach to a session. Its `access` is `read_write` or `read_only`.
+        In Managed Agents, notes live in memory stores, folders that you attach to a session. Each one has its own `access`: `read_write` or `read_only`.
       try_it: "Make three decisions for the phone company's agent. After each one, read what happens months later. Try the other choices, too."
       opener: "Start with the three facts of the first decision. How long does each one matter?"
       starters:
@@ -172,12 +174,15 @@ teaching_beats:
       A request is cached in the order tools, system prompt, messages. A changed system prompt makes
       the saved work on all later messages useless. On newer models, among them Opus 5, a message
       with role `system` at the end of `messages` adds a rule without touching the start, and it
-      takes precedence over the system prompt and over user messages. It can't be the first message
-      and has to follow a user turn. A `user` message keeps the cache too, but Claude reads it as
-      the customer's words. On models that check earlier thinking, such as Opus 5.6, an edited
-      system prompt or tool list can also end in a 400. With `defer_loading: true`, a tool
-      definition stays out of the window until Claude finds it with tool search. The request still
-      sends all definitions. Keep the 3 to 5 most used tools loaded. A tool that was found once
+      takes precedence over the system prompt and over user messages. It can't be the first message.
+      It follows a user turn, or an assistant turn that ends in a server tool result. A rule that
+      holds from the start of each chat belongs in the system prompt. A `user` message keeps the
+      cache too, but Claude reads it as the customer's words. On models that check earlier thinking,
+      such as Opus 5.6, an edited system prompt or tool list can also end in a 400. With
+      `defer_loading: true`, a tool definition stays out of the window until Claude finds it with
+      tool search. The request still sends all definitions, plus the tool search tool, which is
+      never deferred. An edited `tools` list breaks the whole cache, so choose the tool setting
+      before the first request. Keep the 3 to 5 most used tools loaded. A tool that was found once
       stays usable in that chat. The Messages API loads each tool unless `defer_loading` is set,
       also through the MCP connector, while Claude Code defers MCP tools by default. Don't name the
       winning settings before the Learner has sent a request.
@@ -196,11 +201,11 @@ teaching_beats:
     learner:
       title: "Add new things at the end"
       explain: |
-        In a long run, each request sends everything again: the tools, the system prompt and the talk. Claude reads the unchanged start from the cache, and that's cheap. What comes after a change is saved again, at a higher price.
+        Each request sends everything again: tools, system prompt and talk. Claude reads the unchanged start cheaply from the cache. What comes after a change is saved again, at a higher price.
 
-        Now a new rule arrives in the middle of a run. The exam asks for a **cache-safe instruction change**: the rule counts from now on, and the saved start stays useful. On newer models, a message in the chat can have the role `system`, too.
+        A rule for the whole chat belongs in the system prompt. But some arrive later. The exam asks for a **cache-safe instruction change**: the rule counts from now on, and the start stays saved. On newer models, a chat message can have the role `system`, too.
 
-        **Tool search** lets Claude look for a tool when it needs one. You mark a tool with `"defer_loading": true`, and its definition stays out of the window until Claude finds it.
+        **Tool search** lets Claude look for a tool when it needs one. Add a search tool and mark others with `"defer_loading": true`. They stay out of the window until Claude finds them. A later change to the tool list breaks the whole cache.
       try_it: "A phone company's agent runs on Claude Opus 5, and the box shows its next request. Click **Send to Claude**. Then change the settings until you reach the goal."
       opener: "Send the request with the starting settings. Which parts of the goal does it miss?"
       starters:
@@ -211,18 +216,19 @@ teaching_beats:
   - beat_id: beat_4_check_the_summary
     title: "What a summary leaves out, and the right tool for the right bloat"
     target_concept: >
-      On-demand compaction summarizes every message that is sent with the request, `system`
-      messages too, so their instructions stop applying. Send each rule that still holds again as a
-      `system` message, right after the next new user turn. Images and documents in the summarized
-      part are gone, and exact numbers can get lost, so keep exact facts outside the chat.
-      `defer_loading` makes a large tool catalog smaller and needs clear tool descriptions. It does
-      nothing for results. Programmatic tool calling runs many tool calls in one script, so large
-      intermediate results stay outside the window. Prompt caching lowers the price of a text and
-      not its size. Don't say which changes fix the two failures before the Learner has answered.
+      On-demand compaction summarizes every message that is sent with the request, `system` messages
+      too, so their instructions stop applying. Send each rule that still holds again as a `system`
+      message, right after the next new user turn. Images and documents in the summarized part are
+      gone, and exact numbers can get lost, so keep exact facts outside the chat. `defer_loading`
+      makes a large tool catalog smaller and needs clear tool descriptions. It does nothing for
+      results. Programmatic tool calling runs many tool calls in one script, so large intermediate
+      results stay outside the window. Prompt caching lowers the price of a text. It doesn't make it
+      shorter, and it doesn't keep it through compaction. Don't say which changes fix the two
+      failures before the Learner has answered.
     exam_traps:
       - "Expecting a rule from a mid-conversation system message to hold after compaction"
       - "Using `defer_loading` against large results, although it keeps only definitions out"
-      - "Expecting prompt caching to make the window emptier"
+      - "Expecting a cache mark to keep a rule through compaction or to make the window emptier"
     check_goal: >
       Learner picks the two changes that fix two different failures: a rule that stopped holding
       after a summary, and a window that fills up with the rows of a database.

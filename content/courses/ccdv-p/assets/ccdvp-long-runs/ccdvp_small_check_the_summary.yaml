@@ -20,9 +20,9 @@ source_refs:
 tutor_notes: >
   Each problem needs its own fix, and each fix solves just one problem. Problem 1: the rule was in a
   `system` message in the chat, and compaction summarized this message like all the others, so the
-  rule stopped applying. Problem 2: the results fill the window, not the five tool definitions. Ask
-  for each option: what does it take out of the window, or what does it bring back? Don't name the
-  two fixes before the Learner has answered. All numbers are invented.
+  rule stopped applying. Problem 2: the results fill the window, not the five tool definitions. For
+  each option, ask: which problem is it about, and what would Claude have in its window then? Don't
+  name the two fixes before the Learner has answered. All numbers are invented.
 prompt_markdown: |
   The phone company now uses Claude for two jobs, and each has a problem:
 
@@ -36,7 +36,7 @@ options:
   - option_id: opt_c4t9x2m6
     label: "Send the rules that still hold as a `system` message again after compaction"
   - option_id: opt_r8b5j3v7
-    label: "Put a cache mark after the rows so that they take less room in the next request"
+    label: "Put a cache mark on the rule so that it stays in the chat after compaction"
   - option_id: opt_h2q6f9z4
     label: "Let Claude write a script that runs the queries and returns the totals"
 server_only:
@@ -52,15 +52,15 @@ server_only:
       its rule stopped applying. Send the rule again after the next user message, and leave it in
       the chat.
     opt_r8b5j3v7: >
-      A cached text is cheaper to read, but it's as long as before. The rows would still fill the
-      window.
+      A cache mark makes a text cheaper to read. Compaction still puts the summary in its place. And
+      a cached text is as long as before, so a mark doesn't help with the rows, either.
     opt_h2q6f9z4: >
       This solves problem 2. The script gets the 50,000 rows and adds them up outside the chat, so
       Claude reads just the total. This is programmatic tool calling.
   explanation_summary: >
     After compaction, send each rule again that still holds. Then choose the tool that fits what
-    fills the window: tool search for many definitions, a script for large results. Caching lowers
-    the price, not the size.
+    fills the window: tool search for many definitions, a script for large results. A cache mark
+    lowers the price of a text. It doesn't keep the text, and it doesn't make it shorter.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/compaction-on-demand"

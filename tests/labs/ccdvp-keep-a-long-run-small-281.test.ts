@@ -220,14 +220,14 @@ describe('ccdvp_small_add_at_the_end: 3 × 3 = 9 combinations', () => {
   it('shows the right size, parts and reply for every combination, and one reaches the goal', () => {
     const SIZES: Record<string, [number, number]> = {
       'edit_prompt load_all': [138_100, 138_100],
-      'edit_prompt defer_all': [96_600, 100_300],
-      'edit_prompt load_four': [99_400, 99_400],
+      'edit_prompt defer_all': [96_700, 100_400],
+      'edit_prompt load_four': [99_500, 99_500],
       'user_message load_all': [138_200, 138_200],
-      'user_message defer_all': [96_700, 100_400],
-      'user_message load_four': [99_500, 99_500],
+      'user_message defer_all': [96_800, 100_500],
+      'user_message load_four': [99_600, 99_600],
       'system_message load_all': [138_200, 138_200],
-      'system_message defer_all': [96_700, 100_400],
-      'system_message load_four': [99_500, 99_500],
+      'system_message defer_all': [96_800, 100_500],
+      'system_message load_four': [99_600, 99_600],
     };
     const goals: string[] = [];
     for (const newRule of RULES) {
@@ -242,6 +242,11 @@ describe('ccdvp_small_add_at_the_end: 3 × 3 = 9 combinations', () => {
           newRule === 'edit_prompt' ? ['prompt_new', 'talk_saved_again'] : []
         );
         expect(wins.talkFromCache, label).toBe(newRule !== 'edit_prompt');
+
+        // Claude Opus 5 saves nothing under 512 tokens, and after an edit only the tools still match.
+        const tools = before.parts.find((part) => part.name.startsWith('Tools'))!;
+        expect(tools.name, label).toBe('Tools, from the cache');
+        expect(tools.tokens, label).toBeGreaterThanOrEqual(512);
 
         // The rule is in the request once. At the end, it has the role that the Learner chose.
         const rule = before.parts.filter((part) => part.code.includes('No more discounts today.'));

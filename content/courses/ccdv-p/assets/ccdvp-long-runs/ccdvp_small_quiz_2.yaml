@@ -17,31 +17,31 @@ tutor_notes: >
 prompt_markdown: >-
   A gym chain's agent runs in Managed Agents. One memory store holds each member's wishes and
   the timetable of all gyms. The team attached it without setting `access`. The agent has to
-  save new wishes. The office updates the timetable. Yesterday, a member said that yoga is at 7
-  now, and the agent changed the timetable. Since then, all members have got the wrong time.
+  save new wishes. The office updates the timetable. Yesterday, a member asked for yoga at 7, and
+  the agent wrote this into the timetable. Since then, all members have got the wrong time.
   Which change fits best?
 options:
   - option_id: opt_g4w9k2s7
-    label: "Move the timetable into a separate store with `read_only` access"
+    label: "Give the timetable its own store, and set that to `read_only`"
   - option_id: opt_t8c5n3h6
-    label: "Set `read_only` access on the store that holds both"
+    label: "Keep both in one store, and set its access to `read_only`"
   - option_id: opt_x2v7f9m4
-    label: "Write in the system prompt that members can't change the timetable"
+    label: "Give the wishes their own store, and set that to `read_only`"
   - option_id: opt_b6j3q8r5
-    label: "Give each member a store with a timetable copy"
+    label: "Give each member a store for both, and leave it on `read_write`"
 server_only:
   correct_option_ids:
     - opt_g4w9k2s7
   per_option_rationales:
     opt_g4w9k2s7: >
-      Now the file system refuses a change to the timetable, whatever a member says. The agent
-      can go on saving wishes in the other store.
+      Now the file system refuses each change that the agent tries to make to the timetable. The
+      agent can go on saving wishes in the other store.
     opt_t8c5n3h6: >
       This protects the timetable. But the agent can't save a new wish any more, and that's part
       of its job.
     opt_x2v7f9m4: >
-      This lowers the risk. But one clever or confusing message can be enough, and the store
-      would accept the change.
+      Then the agent can't save a new wish, and that's part of its job. The timetable stays in a
+      store that the agent can change.
     opt_b6j3q8r5: >
       Then a wrong time reaches just one member. But the agent can change each copy, and the
       office has to update thousands of them.

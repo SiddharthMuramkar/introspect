@@ -22,7 +22,8 @@ tutor_notes: >
   The phone company uses the memory tool on the Messages API, so its own app carries out each file
   action and can refuse one. Decision 1: steps of today's case stay in the session, a customer's
   lasting wish goes into that customer's folder, and the shared price table is read-only. Decision
-  2: code refuses a note without fixed fields. This checks the shape and not the truth. Decision 3:
+  2: code refuses a note if a fixed field is missing or has the wrong format. This checks the shape
+  and not the truth. Decision 3:
   delete notes after their end date, and put notes after the rules and tools, because text that
   differs per customer breaks the cached start for all that follows. Fixed fields and end dates are
   good engineering practice. The docs say, more generally, to use structured formats for state data
@@ -57,7 +58,7 @@ stages:
         consequence_markdown: >
           The steps end with the case, and the wish is still there next year. When a caller names a
           wrong price, the app refuses the change. The company's own code updates the table.
-        tradeoff_note: "In Managed Agents, `read_only` does this for a whole memory store."
+        tradeoff_note: "In Managed Agents, `read_only` does this for a whole memory store. Without it, the agent can write."
         risk_level: low
         next_stage_id: stage_shape
       - choice_id: all_in_session
@@ -86,11 +87,11 @@ stages:
         risk_level: medium
         next_stage_id: stage_age
       - choice_id: fixed_fields
-        label: "Let the app refuse a note without the fields `topic`, `value`, `source` and `date`"
+        label: "Let the app check the fields `topic`, `value`, `source` and `date`, and refuse a bad note"
         consequence_markdown: >
-          Claude tries to save "new number??", and the app returns an error that names the missing
-          fields. Claude asks the customer and saves a complete note. Later, the agent sees which
-          number is newer.
+          Claude tries to save "new number??", and the app returns an error: `value` isn't a phone
+          number, and `source` and `date` are missing. Claude asks the customer and saves a complete
+          note. Later, the agent sees which number is newer.
         tradeoff_note: "Code checks the shape of a note, not its truth. The field `source` shows who said it."
         risk_level: low
         next_stage_id: stage_age
@@ -108,12 +109,12 @@ stages:
     title: "Decision 3: An old offer and a lost cache"
     prompt_markdown: >
       A note from last year says, "Offer the summer deal: 30% off." In January, the agent still
-      offers it. Also, the app puts each customer's notes at the top of the system prompt, before
-      the rules, and each new case has to save all the rules to the cache again. What should the
-      team do?
+      offers it. Also, the app now copies each customer's notes to the top of the system prompt, so
+      that Claude doesn't have to open them. The rules are the same for everybody, but each new case
+      saves them to the cache again. What should the team do?
     choices:
       - choice_id: expire_keep_top
-        label: "Give notes an end date, and leave them at the top"
+        label: "Give offers an end date, and leave the notes at the top"
         consequence_markdown: >
           The old deal is gone. But the notes differ for each customer, and the rules come after
           them. So Claude has to save the same rules again for each new case.
@@ -121,18 +122,18 @@ stages:
         risk_level: medium
         next_stage_id: null
       - choice_id: expire_move_down
-        label: "Give notes an end date, and put them after the rules"
+        label: "Give offers an end date, and put the notes after the rules"
         consequence_markdown: >
           The app deletes the old deal. Tools and rules are the same for all customers, so each new
           case reads them from the cache. Claude saves just the few notes that follow.
-        tradeoff_note: "If Claude reads notes with the memory tool, they come as tool results and stand after the rules anyway."
+        tradeoff_note: "If Claude opens the notes with the memory tool, they come as tool results and stand after the rules anyway."
         risk_level: low
         next_stage_id: null
-      - choice_id: keep_move_down
-        label: "Keep all notes, and put them after the rules"
+      - choice_id: skip_move_down
+        label: "Tell Claude to skip old offers, and put the notes after the rules"
         consequence_markdown: >
-          Now each new case reads the rules from the cache. But the summer deal is still in the
-          notes, and the agent offers it in February, too.
-        tradeoff_note: "A cheap request with a wrong note gives a wrong answer."
+          Each new case reads the rules from the cache, and Claude skips most old offers. But the
+          note doesn't say when the summer deal ends, so in February, a caller still gets 30% off.
+        tradeoff_note: "A prompt asks Claude to judge each note. With an end date, code deletes it on the right day."
         risk_level: medium
         next_stage_id: null

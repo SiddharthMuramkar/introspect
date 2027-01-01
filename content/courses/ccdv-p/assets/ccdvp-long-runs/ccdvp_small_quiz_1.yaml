@@ -15,38 +15,39 @@ source_refs:
     ref_value: "platform/prompt-caching-overview"
     scope_constraint: standard
 tutor_notes: >
-  Ask what happens to the cached text behind a cleared place. Then ask how often this app
-  clears, and what would happen to the window without clearing.
+  Ask what happens to the cached text behind a cleared place, and how often this app clears. Then
+  ask what Claude needs from this chat in the evening.
 prompt_markdown: >-
   A wine importer's agent checks delivery papers all day in one chat. Without clearing, old tool
   results would fill the window by noon. So after each tool call, your app clears the oldest
   result. Now the window has room, but the bill is higher. The `usage` numbers show that Claude
-  saves most of the chat to the cache again in almost every request. What should the team
-  change?
+  saves most of the chat to the cache again in almost every request. In the evening, Claude has
+  to quote the staff's messages from this chat word for word. Which change fits best?
 options:
   - option_id: opt_v3m8k5t2
-    label: "Set one more cache mark right after the newest tool result"
+    label: "Write each old result to memory before you clear it"
   - option_id: opt_n6c2w9x4
-    label: "Stop clearing and leave the old results in the chat"
+    label: "Leave all old results in the chat until the day is over"
   - option_id: opt_j9r4f7b6
-    label: "Clear many old results at once and do it seldom"
+    label: "Clear most old results when the window is nearly full"
   - option_id: opt_d5h7z3q8
-    label: "Compact the chat after each tool call instead"
+    label: "Compact the whole chat when the window is nearly full"
 server_only:
   correct_option_ids:
     - opt_j9r4f7b6
   per_option_rationales:
     opt_v3m8k5t2: >
-      A mark can't save a start that changes. Each clearing changes an early place in the chat,
-      so the text after it has to be saved again, wherever the marks are.
+      That's right if a later session needs the results. But the app would still clear after each
+      tool call, so the bill stays high.
     opt_n6c2w9x4: >
       Then the cache works, but the window is full by noon, and the agent can't finish its day.
     opt_j9r4f7b6: >
       Each clearing costs one new cache write, however much you clear. With a few large
-      clearings, the window gets its room, and most requests read the chat from the cache.
+      clearings, the window gets its room, and most requests read the chat from the cache. The
+      staff's messages stay word for word.
     opt_d5h7z3q8: >
-      A new summary after each call changes the chat each time, too. And each summary costs an
-      extra pass over the chat.
+      This makes room, and it happens seldom. But a summary replaces the staff's messages, too, so
+      Claude can't quote them word for word in the evening.
   explanation_summary: >
     Clearing makes room, but the text after the first cleared place has to be saved again. If a
     run needs clearing, do it seldom and take out a lot each time.

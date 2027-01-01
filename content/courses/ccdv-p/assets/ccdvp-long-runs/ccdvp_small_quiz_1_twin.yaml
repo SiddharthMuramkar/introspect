@@ -22,22 +22,23 @@ prompt_markdown: >-
   A wine importer's agent checks the papers of one delivery. This takes ten minutes, and even
   with all tool results, the window would be 10% full at the end. After each tool call, your app
   clears the oldest result. The `usage` numbers show that Claude saves most of the chat to the
-  cache again in almost every request. What should the team change?
+  cache again in almost every request. Which change fits best?
 options:
   - option_id: opt_w8t3c6n5
-    label: "Compact the chat after each tool call instead"
+    label: "Compact the whole chat once, before the last paper"
   - option_id: opt_f2k9m4v7
-    label: "Stop clearing and leave the old results in the chat"
+    label: "Leave all old results in the chat until the run is over"
   - option_id: opt_q7x5b8d3
-    label: "Set one more cache mark right after the newest tool result"
+    label: "Move the cache mark so that it follows the newest result"
   - option_id: opt_z4h6r2j9
-    label: "Clear many old results at once and do it seldom"
+    label: "Clear all old results once, in the middle of the run"
 server_only:
   correct_option_ids:
     - opt_f2k9m4v7
   per_option_rationales:
     opt_w8t3c6n5: >
-      A new summary after each call changes the chat each time, too. And this chat is short.
+      A summary costs an extra pass over the chat and a new cache write. This chat is short, so
+      nothing needs the room.
     opt_f2k9m4v7: >
       The window has plenty of room for this short run. Without clearing, the start of the chat
       stays the same, and Claude reads it from the cache.
@@ -45,8 +46,8 @@ server_only:
       A mark can't save a start that changes. Each clearing changes an early place in the chat,
       so the text after it has to be saved again.
     opt_z4h6r2j9: >
-      That's right for a run that fills the window. Here, even one clearing costs a new cache
-      write, and nothing needs the room.
+      Seldom and a lot at once is right for a run that fills the window. Here, even one clearing
+      costs a new cache write, and nothing needs the room.
   explanation_summary: >
     Clearing costs something each time, so it has to be worth it. A short run with plenty of
     room needs no clean-up.

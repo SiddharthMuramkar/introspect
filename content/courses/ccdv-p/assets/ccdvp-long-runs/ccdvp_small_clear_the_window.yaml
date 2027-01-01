@@ -1,7 +1,7 @@
 asset_id: ccdvp_small_clear_the_window
 lesson_id: ccdvp-keep-a-long-run-small
 widget_kind: what_if_lab
-title: "Two hours on one line fault"
+title: "Two hours on one dead phone line"
 task_statement_ids:
   - ccdvp-context-and-memory-architecture
 source_refs:
@@ -31,7 +31,7 @@ lab:
   first_task: "Click the sentence that decides which answer is best."
   sentences:
     - id: story
-      text: "A phone company's agent has worked on one line fault for two hours."
+      text: "A phone company's agent has worked on a customer's dead phone line for two hours."
       reply: "True, but a long run doesn't always need a clean-up. Look at what the other facts say."
     - id: tomorrow
       text: "Nobody needs this chat after today."
@@ -78,7 +78,7 @@ lab:
       why: "Claude has used the old results. Clearing leaves the talk and the newest results as they are. Clear seldom and a lot at once: each time, the text after the first cleared place is saved to the cache again."
     - when: { tomorrow: start, window: start, filling: other }
       best: compact_chat
-      why: "There's little to clear, so a summary makes the talk shorter. It covers every message that your code sends with the request. Leave out the newest ones if Claude needs their exact words."
+      why: "There's little to clear, so a summary makes the talk shorter. It covers the newest messages, too. To keep their exact words, leave them out when your code asks for the summary, or add them again when the API starts it by itself."
   rounds:
     - type: switch
       task: "Change one fact so that B becomes the best answer."
@@ -86,7 +86,7 @@ lab:
       replies:
         tomorrow: "Now a fact is missing for tomorrow's session, so C becomes the best answer."
         window: "Now the window has plenty of room, so D becomes the best answer."
-        filling: "Now there's little to clear, and the talk fills the window, so a summary (B) is best. It covers every message that your code sends with the request. Leave out the newest ones if Claude needs their exact words."
+        filling: "Now there's little to clear, and the talk fills the window, so a summary (B) is best. It covers the newest messages, too. To keep their exact words, leave them out when your code asks for the summary, or add them again when the API starts it by itself."
         delivery: "The old tool results still fill the window, so A stays the best answer."
     - type: trick
       task: "The app now streams each answer, word by word. Which answer is best now?"

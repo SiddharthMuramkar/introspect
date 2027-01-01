@@ -23,28 +23,29 @@ prompt_markdown: >-
   fits best?
 options:
   - option_id: opt_r5d8w3k6
-    label: "Write in the system prompt that members can't change the timetable"
+    label: "Give the timetable its own store, and set that to `read_only`"
   - option_id: opt_m9f2t7c4
-    label: "Give each member a store with a timetable copy"
+    label: "Give each gym a store for both, and leave it on `read_write`"
   - option_id: opt_h3z6x5n8
-    label: "Set `read_only` access on the store that holds both"
+    label: "Keep both in one store, and set its access to `read_only`"
   - option_id: opt_k7q4b9v2
-    label: "Move the timetable into a separate store with `read_only` access"
+    label: "Give the opening hours their own store, and set that to `read_only`"
 server_only:
   correct_option_ids:
     - opt_h3z6x5n8
   per_option_rationales:
     opt_r5d8w3k6: >
-      This lowers the risk. But one confusing message can be enough, and the store would accept
-      the change.
+      The timetable would be safe. But the agent could change the opening hours, because their
+      store is open for writing.
     opt_m9f2t7c4: >
-      The agent could change each copy, and the office would have to update thousands of them.
+      Then a wrong time reaches the members of just one gym. But the agent can still change each
+      store, although it has nothing to write.
     opt_h3z6x5n8: >
       The agent needs to read both and to write neither. Now the file system refuses each
       change, and the office can go on updating the store.
     opt_k7q4b9v2: >
-      The timetable would be safe. But the agent could change the opening hours, because their
-      store is open for writing.
+      The opening hours would be safe. But the timetable stays in a store that the agent can
+      change, so the same mistake can happen again.
   explanation_summary: >
     Give an agent the access that its job needs. This agent writes nothing, so one store with
     `read_only` protects all shared facts.

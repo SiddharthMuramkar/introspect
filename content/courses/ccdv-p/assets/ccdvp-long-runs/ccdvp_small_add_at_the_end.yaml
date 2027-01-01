@@ -26,11 +26,13 @@ tutor_notes: >
   been the same since the first request, so it doesn't break the cache here. All 60 tools loaded
   take about 42,000 tokens. With all of them deferred, Claude has to search once in each new chat
   before it can call an everyday tool, and the API loads up to 5 matches. Opus 5 doesn't check
-  earlier thinking, but Opus 5.6 does, so there an edited system prompt can end in a 400. Sizes are
-  invented. Don't name the winning settings before the Learner has sent a request.
+  earlier thinking, but Opus 5.6 does, so there an edited system prompt can end in a 400. The
+  model's window is larger, but this app allows 200,000 tokens per request. A cache mark stands
+  after the tools, too. Sizes are invented. Don't name the winning settings before the Learner has
+  sent a request.
 lab:
   form: size
-  goal: "Claude gives no discount and calls `get_contract` without a search first. It reads the two hours of talk from the cache, and the window stays under 110,000 tokens."
+  goal: "Claude gives no discount and calls `get_contract` without a search first. It reads the two hours of talk from the cache. The request stays under 110,000 of the app's 200,000 tokens, so that two more hours of talk fit."
   limit_tokens: 200000
   controls:
     - type: options
@@ -59,12 +61,12 @@ lab:
       name: "Tools, from the cache"
       when: { tool_setting: defer_all }
       pieces:
-        - { text: '"tools": [ tool search, …60 tools with "defer_loading": true… ]', tokens: 500 }
+        - { text: '"tools": [ tool search, …60 tools with "defer_loading": true… ]', tokens: 600 }
     - id: tools_mixed
       name: "Tools, from the cache"
       when: { tool_setting: load_four }
       pieces:
-        - { text: '"tools": [ tool search, 4 tools, …56 with "defer_loading": true… ]', tokens: 3300 }
+        - { text: '"tools": [ tool search, 4 tools, …56 with "defer_loading": true… ]', tokens: 3400 }
     - id: prompt_old
       name: "System prompt, from the cache"
       when: { new_rule: [user_message, system_message] }
@@ -117,7 +119,7 @@ lab:
         - { id: search_edit, name: "Claude searches for a tool", code: &search_code '{ "type": "server_tool_use", … "query": "contract price" }', tokens: 100 }
         - { id: found_edit, name: "The API loads up to 5 tools", code: &found_code '{ "type": "tool_search_tool_result", … "get_contract", … }', tokens: 3600 }
       code: *no_discount
-      why: "Claude follows the rule, and the window stays small. But `get_contract` wasn't loaded, so Claude had to search first. Also, the talk stands after the edited prompt, so Claude saves it again, for more than 12 times the price of reading it."
+      why: "Claude follows the rule, and the window stays small. But Claude needed `get_contract` for the first time in this chat, so it had to search first. Also, the talk stands after the edited prompt, so Claude saves it again, for more than 12 times the price of reading it. Newer models, such as Opus 5.6, answer with a 400 if such a request also holds Claude's earlier thinking."
     - id: edit_load_four
       when: { new_rule: edit_prompt, tool_setting: load_four }
       code: *no_discount
@@ -139,7 +141,7 @@ lab:
         - { id: search_user, name: "Claude searches for a tool", code: *search_code, tokens: 100 }
         - { id: found_user, name: "The API loads up to 5 tools", code: *found_code, tokens: 3600 }
       code: *discount
-      why: "The talk comes from the cache, and the window stays small. But `get_contract` wasn't loaded, so Claude had to search first. Also, Claude takes a `user` message for the customer's words, and your system prompt, which counts more, still offers 10% off."
+      why: "The talk comes from the cache, and the window stays small. But Claude needed `get_contract` for the first time in this chat, so it had to search first. Also, Claude takes a `user` message for the customer's words, and your system prompt, which counts more, still offers 10% off."
     - id: user_load_four
       when: { new_rule: user_message, tool_setting: load_four }
       code: *discount
@@ -154,7 +156,7 @@ lab:
         - { id: search_system, name: "Claude searches for a tool", code: *search_code, tokens: 100 }
         - { id: found_system, name: "The API loads up to 5 tools", code: *found_code, tokens: 3600 }
       code: *no_discount
-      why: "Claude follows the rule, the talk comes from the cache, and the window stays small. But `get_contract` wasn't loaded, so Claude had to search first. Almost every case needs this tool, so almost every new chat would start with a search."
+      why: "Claude follows the rule, the talk comes from the cache, and the window stays small. But Claude needed `get_contract` for the first time in this chat, so it had to search first. Almost every case needs this tool, so almost every new chat would start with a search."
     - id: system_load_four
       when: { new_rule: system_message, tool_setting: load_four }
       code: *no_discount

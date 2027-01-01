@@ -39,7 +39,7 @@ differences:
     exam_objective: ccdvp-context-and-memory-architecture
     situation: "Making room in a long run"
     exam_guide_says: "Names compaction and editing side by side."
-    today_says: "Compaction is the main strategy. Context editing is in beta and gives finer control."
+    today_says: "Compaction is the main strategy, and context editing gives finer control. Both are in beta."
     lesson_id: ccdvp-keep-a-long-run-small
     lesson_title: "Keep a long run small without paying twice"
     beat_id: beat_1_clear_the_window
