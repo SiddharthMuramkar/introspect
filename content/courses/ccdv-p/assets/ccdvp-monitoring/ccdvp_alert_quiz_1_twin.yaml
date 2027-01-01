@@ -16,34 +16,38 @@ source_refs:
     ref_value: "platform/handling-stop-reasons"
     scope_constraint: standard
 tutor_notes: >
-  Flipped fact from the parent quiz: the customer doesn't come for information but for a booking. So
-  the booking, the tempting wrong answer of the parent, is right here, and a complete text isn't
-  enough. Ask how the customers of last week could read a good answer and still have no appointment.
+  Flipped fact from the parent quiz: the customer doesn't come for information but for a repair on a
+  fixed day. So a complete text isn't enough, and the booking has to reach the people who do the work.
+  The calendar is the tempting wrong answer: it showed the 12 appointments too, but the mechanics work
+  with their list. Ask how the customers of last week could read a good answer and still go home
+  without a repair.
 prompt_markdown: >
-  A bike workshop has a chat that makes appointments. The customer picks a free time, and Claude
-  calls the tool `book_repair`. Last week, 12 customers read, "Your appointment is on Monday at 9."
-  But the tool had failed, and the workshop knew nothing about them. Customers can give stars at the
-  end of the chat. The team wants to count the good chats. When is a chat good?
+  A bike workshop's chat makes appointments. When a customer picks a free time, the tool
+  `book_repair` fills in the calendar and the mechanics' list for that day. The mechanics repair just
+  the bikes on their list. Last week, 12 bikes were in the calendar but not on the list. Their owners
+  had read the right day and time. They came on time, but the mechanics sent them away. The team
+  wants to count the good chats. When is a chat good?
 options:
   - option_id: opt_f8k3v6
-    label: "The appointment is in the workshop's calendar."
+    label: "The bike is on the mechanics' list for the right day."
   - option_id: opt_z5d9q4
-    label: "The customer reads the day and the time of the appointment."
+    label: "The customer reads the right day and time in the chat."
   - option_id: opt_h2w7n5
-    label: "Claude calls the tool `book_repair` with the right time."
+    label: "The calendar shows the appointment at the right time."
   - option_id: opt_c3m6x8
-    label: "The customer leaves four or five stars."
+    label: "The customer comes to the workshop at the right time."
 server_only:
   correct_option_ids:
     - opt_f8k3v6
   per_option_rationales:
-    opt_f8k3v6: "The customer came for an appointment, and this counts who has one. The 12 chats of last week are misses, as they should be."
-    opt_z5d9q4: "The 12 customers read exactly that, and nobody expected them on Monday. A nice text isn't the result here."
-    opt_h2w7n5: "Claude called the tool for the 12 customers too. But the tool failed, so a call doesn't mean that the customer has an appointment."
-    opt_c3m6x8: "The customers give stars right after the chat. At that moment, the 12 customers thought that everything was fine."
+    opt_f8k3v6: "The customer wants a repair on that day, and the mechanics repair just the bikes on this list. The 12 chats of last week are misses, as they should be."
+    opt_z5d9q4: "The owners of the 12 bikes read exactly that, and the mechanics sent them away. A nice text isn't the result here."
+    opt_h2w7n5: "The calendar showed the 12 appointments too. But the mechanics work with their list, so these bikes weren't repaired."
+    opt_c3m6x8: "The owners of the 12 bikes came on time too, and you would count 12 good chats. But nobody repaired their bikes."
   explanation_summary: >
     The deciding fact is what the user came for. If it's information, a complete answer is the
-    result. If Claude should do something, look for the result in your own data, not in the text.
+    result. If Claude should do something, look for the result in your own data, not in the text. And
+    look in the place that people really work with.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/develop-tests#define-your-success-criteria"

@@ -15,36 +15,39 @@ source_refs:
     ref_value: "claude-code/monitoring-usage"
     scope_constraint: standard
 tutor_notes: >
-  All three jobs share one key and one model, so Anthropic's report has one line for all of them.
-  Just the app's own log knows the jobs, because each job has its own prompt. The split by API key
-  is the tempting wrong answer, because it won in the lab. Ask how many lines each choice would
-  show.
+  All three jobs share one key, one model and one prompt, so a split by any of these has one line for
+  all of them. Just the server tells the jobs apart, and just the app's own log knows it. The split by
+  name of the prompt is the tempting wrong answer: it's right in an app where each job has its own
+  prompt. The split by API key is tempting too, because it won in the lab. Ask how many lines each
+  choice would show.
 prompt_markdown: >
   A newspaper uses Claude for three jobs: it writes headlines, shortens articles and answers
-  readers. Each job has its own prompt, but all three use the same API key and the same model. The
-  app's own log has one line for each request, with the name of the prompt, the time, the HTTP
-  status and the tokens. This week, the bill is 40% higher. The team wants to know which job caused
-  it. Where should they look?
+  readers. Each job runs on its own server. All three use the same API key and the same model. They
+  also use the same prompt with the newspaper's style rules, and just the task at the end is different.
+  The app's own log has one line for each request, with the name of the prompt, the name of the
+  server, the time and the tokens. This week, the bill is 40% higher. The team wants to know which job
+  caused it. Where should they look?
 options:
   - option_id: opt_w6k9c2
     label: "Anthropic's usage report, split by API key and by day"
   - option_id: opt_s3h7v5
     label: "Anthropic's usage report, split by kind of token and by day"
   - option_id: opt_m8d4x6
-    label: "The app's own log, split by HTTP status and by day"
-  - option_id: opt_r5j2n8
     label: "The app's own log, split by name of the prompt and by day"
+  - option_id: opt_r5j2n8
+    label: "The app's own log, split by name of the server and by day"
 server_only:
   correct_option_ids:
     - opt_r5j2n8
   per_option_rationales:
     opt_w6k9c2: "The three jobs share one key, so this report shows one line for all of them. It would help if each job had its own key."
     opt_s3h7v5: "This shows if the rise is input, output or cache. But it mixes the three jobs, so it can't name one."
-    opt_m8d4x6: "The status shows which requests failed, not which job sent them. The line for 200 mixes all three jobs."
-    opt_r5j2n8: "Each job has its own prompt, so this view has one line for each job. Compare each one with last week, in tokens and in requests."
+    opt_m8d4x6: "All three jobs use the same prompt, so this view has one line for all of them. It would help if each job had its own prompt."
+    opt_r5j2n8: "Each job runs on its own server, so this view has one line for each job. Compare each one with last week, in tokens and in requests."
   explanation_summary: >
-    Split by the thing that you want to find. Anthropic's report knows keys, models and kinds of
-    tokens. Just your own log knows your jobs, unless each job has its own key.
+    Split by something that is different for each job. Anthropic's report knows keys, models and kinds
+    of tokens, but not your servers. So just your own log can tell these jobs apart, unless each job
+    gets its own key.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/usage-cost-analytics-api#overview"
