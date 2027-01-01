@@ -1,7 +1,7 @@
 # Add each Topic's guide differences between its own comments.
 schema_version: 1
 exam_guide_version: "1.0"
-differences: []
+differences:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -46,20 +46,20 @@ differences: []
   #choose-a-team-shape#   doc_slug: claude-code/agent-teams
   #choose-a-team-shape#   checked_date: "2027-01-01"
 
-  #hold-a-workers-call# - id: ccdvp-diff-stricter-worker-mode
-  #hold-a-workers-call#   domain_id: ccdvp-d1
-  #hold-a-workers-call#   exam_objective: ccdvp-multi-agent-orchestration
-  #hold-a-workers-call#   situation: "Giving one worker a stricter mode"
-  #hold-a-workers-call#   exam_guide_says: "Approval flows hold risky calls."
-  #hold-a-workers-call#   today_says: "In a bypassPermissions, acceptEdits or auto session, Claude Code ignores the worker's own mode."
-  #hold-a-workers-call#   lesson_id: ccdvp-hold-a-workers-call
-  #hold-a-workers-call#   lesson_title: "Hold a worker's risky call for a person"
-  #hold-a-workers-call#   beat_id: beat_2_block_self_approval
-  #hold-a-workers-call#   step_number: 2
-  #hold-a-workers-call#   doc_title: "Create custom subagents"
-  #hold-a-workers-call#   doc_url: https://code.claude.com/docs/en/sub-agents
-  #hold-a-workers-call#   doc_slug: claude-code/sub-agents
-  #hold-a-workers-call#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-stricter-worker-mode
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-multi-agent-orchestration
+    situation: "Giving one worker a stricter mode"
+    exam_guide_says: "Approval flows hold risky calls."
+    today_says: "In a bypassPermissions, acceptEdits or auto session, Claude Code ignores the worker's own mode."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_2_block_self_approval
+    step_number: 2
+    doc_title: "Create custom subagents"
+    doc_url: https://code.claude.com/docs/en/sub-agents
+    doc_slug: claude-code/sub-agents
+    checked_date: "2027-01-01"
 
   #let-the-numbers-decide# - id: ccdvp-diff-parts-for-old-models
   #let-the-numbers-decide#   domain_id: ccdvp-d1

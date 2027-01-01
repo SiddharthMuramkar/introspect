@@ -1,0 +1,145 @@
+asset_id: ccdvp_worker_call_wait_lab
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: what_if_lab
+title: "Three refunds that wait for a yes"
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-threads"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+tutor_notes: >
+  12 combinations, one winner. The opening fails all four rows. Three days, so that the settings don't
+  mix: on Monday the yes comes after five hours with a restart in between, on Tuesday the right amount
+  changes while the call waits, on Friday nobody answers. On Tuesday the server doesn't restart. The
+  tempting plan leaves the refund undone and stops there: the money is safe, but nobody knows about
+  the request. In the Agent SDK, `defer` ends the turn of the whole session, so a worker that may wait
+  long needs its own session; the docs don't describe a deferred call inside a subagent. Saved
+  sessions are deleted after 30 days by default. In Managed Agents, a worker's request appears in the
+  primary thread with `session_thread_id`, and your app answers with `user.tool_confirmation`. Don't
+  name the winning settings before the learner has found them.
+lab:
+  form: guess_and_run
+  goal: "Make one plan for three days on which a refund has to wait. All four checks should pass."
+  controls:
+    - type: options
+      id: pause_mode
+      label: "While a call waits for Ines"
+      one_row: true
+      start: whole_team
+      options:
+        - { id: one_call, label: "Only this call waits. The request is saved in the database" }
+        - { id: whole_team, label: "The whole team waits. The request is in the server's memory" }
+    - type: options
+      id: on_yes
+      label: "When her yes arrives"
+      one_row: true
+      start: run_saved
+      options:
+        - { id: run_saved, label: "Run the saved call at once, as she approved it" }
+        - { id: check_again, label: "Check the amount first. If it has changed, ask her again" }
+    - type: options
+      id: no_answer
+      label: "If nobody has answered by 18:00"
+      one_row: true
+      start: pay_anyway
+      options:
+        - { id: leave_silent, label: "Don't pay. The request stays open" }
+        - { id: leave_backup, label: "Don't pay, and ask a second person" }
+        - { id: pay_anyway, label: "Pay, so that the customer isn't left waiting" }
+  guess:
+    label: "How many of the four checks will pass?"
+    options:
+      - { id: all_four, label: "All 4" }
+      - { id: two_three, label: "2 or 3" }
+      - { id: one_none, label: "0 or 1" }
+  rows:
+    - id: restart_day
+      title: "Monday: the other workers finish their bookings, and a restart loses nothing"
+      outcomes:
+        - when: { pause_mode: whole_team }
+          right: false
+          text: "They stand still. At 11:00, the server restarts, and the request is gone. At 14:00, Ines finds nothing to approve."
+        - when: { pause_mode: one_call }
+          right: true
+          text: "They finish. At 11:00, the server restarts, and the request is still in the database. At 14:00, Ines says yes."
+    - id: changed_day
+      title: "Tuesday: an old yes doesn't pay out a wrong amount"
+      outcomes:
+        - when: { on_yes: run_saved }
+          right: false
+          text: "At 10:00, the airline pays $520 itself, so only $730 is left. At 14:00, Ines's yes still pays $1,250."
+        - when: { on_yes: check_again }
+          right: true
+          text: "At 10:00, the airline pays $520 itself. At 14:00, your code sees that only $730 is left, and asks Ines again."
+    - id: silent_day
+      title: "Friday: nobody answers, and no money goes out without a yes"
+      outcomes:
+        - when: { no_answer: pay_anyway }
+          right: false
+          text: "At 18:00, the refund is paid. No person has said yes."
+        - when: { no_answer: [leave_silent, leave_backup] }
+          right: true
+          text: "Without a yes, nothing is paid."
+    - id: open_request
+      title: "Friday: a person looks at the request in the end"
+      outcomes:
+        - when: { no_answer: pay_anyway }
+          right: false
+          text: "At 18:00, the request is closed. No person has looked at it."
+        - when: { no_answer: leave_silent }
+          right: false
+          text: "It's open, but nobody knows. A week later, the customer calls and asks for her money."
+        - when: { no_answer: leave_backup }
+          right: true
+          text: "At 18:00, Ines's colleague gets it and decides."
+  results:
+    # Silence counts as a yes.
+    - when: { pause_mode: whole_team, on_yes: run_saved, no_answer: pay_anyway }
+      line: "0 of 4 checks passed."
+      why: "One question stops the whole team, an old yes pays a wrong amount, and silence counts as a yes."
+    - when: { pause_mode: whole_team, on_yes: check_again, no_answer: pay_anyway }
+      line: "1 of 4 checks passed."
+      why: "Tuesday goes well. But on Monday, one question stops the whole team, and on Friday, silence counts as a yes."
+    - when: { pause_mode: one_call, on_yes: run_saved, no_answer: pay_anyway }
+      line: "1 of 4 checks passed."
+      why: "Monday goes well. But on Tuesday, an old yes pays a wrong amount, and on Friday, silence counts as a yes."
+    - when: { pause_mode: one_call, on_yes: check_again, no_answer: pay_anyway }
+      line: "2 of 4 checks passed."
+      why: "Monday and Tuesday go well. But on Friday, silence counts as a yes, so the pause only makes the same mistake later."
+    # The money is safe, and nobody knows about the request.
+    - when: { pause_mode: whole_team, on_yes: run_saved, no_answer: leave_silent }
+      line: "1 of 4 checks passed."
+      why: "On Friday, no money goes out. But one question stops the whole team, an old yes pays a wrong amount, and an open request is forgotten."
+    - when: { pause_mode: whole_team, on_yes: check_again, no_answer: leave_silent }
+      line: "2 of 4 checks passed."
+      why: "No wrong payment goes out. But one question stops the whole team, and two requests are never decided."
+    - when: { pause_mode: one_call, on_yes: run_saved, no_answer: leave_silent }
+      line: "2 of 4 checks passed."
+      why: "A restart loses nothing. But on Tuesday, an old yes pays a wrong amount, and on Friday, the request is forgotten."
+    - when: { pause_mode: one_call, on_yes: check_again, no_answer: leave_silent }
+      line: "3 of 4 checks passed."
+      why: "No wrong payment goes out, and a restart loses nothing. But on Friday, the request just lies there."
+    # A second person gets the request.
+    - when: { pause_mode: whole_team, on_yes: run_saved, no_answer: leave_backup }
+      line: "2 of 4 checks passed."
+      why: "Friday goes well. But on Monday, one question stops the whole team, and on Tuesday, an old yes pays a wrong amount."
+    - when: { pause_mode: whole_team, on_yes: check_again, no_answer: leave_backup }
+      line: "3 of 4 checks passed."
+      why: "Tuesday and Friday go well. But on Monday, one question stops the whole team, and the restart wipes it out."
+    - when: { pause_mode: one_call, on_yes: run_saved, no_answer: leave_backup }
+      line: "3 of 4 checks passed."
+      why: "Monday and Friday go well. But Ines said yes to what she saw at 9:00, and by 14:00 that was no longer right."
+    - when: { pause_mode: one_call, on_yes: check_again, no_answer: leave_backup }
+      line: "All 4 checks passed."
+      why: "One call waits and the others go on. A yes counts for what Ines saw, and silence never counts as a yes."
+      note: "In the Agent SDK, `defer` ends the turn. So run such a worker in its own session, and save the session ID with the request. In Managed Agents, each worker has its own thread, and its request names that thread."

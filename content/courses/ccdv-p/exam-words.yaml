@@ -1,7 +1,7 @@
 # Add each Topic's exam words between its own comments. The Course shows one alphabetical list.
 course_id: ccdv-p-v1.0
 exam_guide_version: "1.0"
-entries: []
+entries:
 
   # BEGIN Topic 1: ccdvp-monitoring (Watching a live app, #276)
   # END Topic 1: ccdvp-monitoring
@@ -25,23 +25,23 @@ entries: []
   #let-the-numbers-decide#   step_number: 4
   #let-the-numbers-decide#   doc_url: https://platform.claude.com/docs/en/managed-agents/overview
 
-  #hold-a-workers-call# - id: ccdvp-word-approval-flow
-  #hold-a-workers-call#   word: "approval flow"
-  #hold-a-workers-call#   plain_sentence: "How a risky tool call is held, shown to a person with its real values, and resumed or rejected."
-  #hold-a-workers-call#   lesson_id: ccdvp-hold-a-workers-call
-  #hold-a-workers-call#   lesson_title: "Hold a worker's risky call for a person"
-  #hold-a-workers-call#   beat_id: beat_2_block_self_approval
-  #hold-a-workers-call#   step_number: 2
-  #hold-a-workers-call#   doc_url: https://code.claude.com/docs/en/agent-sdk/user-input
+  - id: ccdvp-word-approval-flow
+    word: "approval flow"
+    plain_sentence: "How a risky tool call is held, shown to a person with its real values, and resumed or rejected."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_2_block_self_approval
+    step_number: 2
+    doc_url: https://code.claude.com/docs/en/agent-sdk/user-input
 
-  #hold-a-workers-call# - id: ccdvp-word-checkpoint
-  #hold-a-workers-call#   word: "checkpoint"
-  #hold-a-workers-call#   plain_sentence: "The point where work pauses for a person and records what they need to decide."
-  #hold-a-workers-call#   lesson_id: ccdvp-hold-a-workers-call
-  #hold-a-workers-call#   lesson_title: "Hold a worker's risky call for a person"
-  #hold-a-workers-call#   beat_id: beat_3_review_packet
-  #hold-a-workers-call#   step_number: 3
-  #hold-a-workers-call#   doc_url: https://www.anthropic.com/research/building-effective-agents
+  - id: ccdvp-word-checkpoint
+    word: "checkpoint"
+    plain_sentence: "The point where work pauses for a person and records what they need to decide."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_3_review_packet
+    step_number: 3
+    doc_url: https://www.anthropic.com/research/building-effective-agents
 
   #choose-a-team-shape# - id: ccdvp-word-context-isolation
   #choose-a-team-shape#   word: "context isolation"
@@ -79,14 +79,14 @@ entries: []
   #let-the-numbers-decide#   step_number: 4
   #let-the-numbers-decide#   doc_url: https://www.anthropic.com/research/building-effective-agents
 
-  #hold-a-workers-call# - id: ccdvp-word-human-in-the-loop
-  #hold-a-workers-call#   word: "human-in-the-loop"
-  #hold-a-workers-call#   plain_sentence: "Stopping for a person to say yes before an agent takes a high-stakes step."
-  #hold-a-workers-call#   lesson_id: ccdvp-hold-a-workers-call
-  #hold-a-workers-call#   lesson_title: "Hold a worker's risky call for a person"
-  #hold-a-workers-call#   beat_id: beat_1_approval_on_action
-  #hold-a-workers-call#   step_number: 1
-  #hold-a-workers-call#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+  - id: ccdvp-word-human-in-the-loop
+    word: "human-in-the-loop"
+    plain_sentence: "Stopping for a person to say yes before an agent takes a high-stakes step."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_1_approval_on_action
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
 
   #choose-a-team-shape# - id: ccdvp-word-inter-agent-communication
   #choose-a-team-shape#   word: "inter-agent communication"
@@ -97,14 +97,14 @@ entries: []
   #choose-a-team-shape#   step_number: 4
   #choose-a-team-shape#   doc_url: https://code.claude.com/docs/en/agent-teams
 
-  #hold-a-workers-call# - id: ccdvp-word-irreversible
-  #hold-a-workers-call#   word: "irreversible"
-  #hold-a-workers-call#   plain_sentence: "An action that cannot be undone once it runs."
-  #hold-a-workers-call#   lesson_id: ccdvp-hold-a-workers-call
-  #hold-a-workers-call#   lesson_title: "Hold a worker's risky call for a person"
-  #hold-a-workers-call#   beat_id: beat_1_approval_on_action
-  #hold-a-workers-call#   step_number: 1
-  #hold-a-workers-call#   doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
+  - id: ccdvp-word-irreversible
+    word: "irreversible"
+    plain_sentence: "An action that cannot be undone once it runs."
+    lesson_id: ccdvp-hold-a-workers-call
+    lesson_title: "Hold a worker's risky call for a person"
+    beat_id: beat_1_approval_on_action
+    step_number: 1
+    doc_url: https://platform.claude.com/docs/en/managed-agents/secure-deployment
 
   #choose-a-team-shape# - id: ccdvp-word-orchestration-pattern
   #choose-a-team-shape#   word: "orchestration pattern"

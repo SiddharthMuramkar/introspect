@@ -1,0 +1,75 @@
+asset_id: ccdvp_worker_call_quiz_2
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: concept_check
+title: "Quiz 2: Nobody asked the harbor office"
+check_id: chk_ccdvp_worker_call_quiz_2
+check_kind: single_choice
+covers_beat_id: beat_2_block_self_approval
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+tutor_notes: >
+  Two lines set a mode. Ask which one counts for the worker. Then check if the tool that canceled
+  the sailing is on allowedTools. canUseTool also gets the calls of workers, if nothing has
+  approved them before.
+prompt_markdown: >-
+  A ferry company's agents change the timetable. The harbor office has to say yes before a sailing
+  is canceled, and the function `askHarborOffice` asks it. In the first storm, the worker
+  `planner` called `mcp__ferry__cancel`. The sailing was canceled, and nobody was asked.
+  These are the options of the supervisor's session. Why did nobody ask?
+code_language: typescript
+code_snippet: |
+  const options = {
+    permissionMode: "bypassPermissions",
+    allowedTools: ["mcp__ferry__weather"],
+    canUseTool: askHarborOffice,
+    agents: {
+      planner: {
+        description: "Changes the timetable", prompt: plannerPrompt,
+        permissionMode: "default"
+      }
+    }
+  };
+options:
+  - option_id: opt_w5p8k3t7
+    label: "`allowedTools` approved the tool in advance, so nothing had to ask"
+  - option_id: opt_f2z6n9c4
+    label: "`canUseTool` gets the supervisor's calls, but not the calls of a worker"
+  - option_id: opt_m8j4v7h5
+    label: "`planner` ran in the session's mode, so its own mode was ignored"
+  - option_id: opt_c9q3x6r2
+    label: "`default` asks about files and commands, but not about your own tools"
+server_only:
+  correct_option_ids:
+    - opt_m8j4v7h5
+  per_option_rationales:
+    opt_w5p8k3t7: >
+      Only `mcp__ferry__weather` is on that list. The tool that canceled the sailing
+      isn't.
+    opt_f2z6n9c4: >
+      It gets the calls of workers, too, if nothing has approved them before. Here the mode
+      approved the call first.
+    opt_m8j4v7h5: >
+      In a `bypassPermissions` session, each worker runs in that mode, too. The line
+      `permissionMode: "default"` in `planner` has no effect, so the call was approved before
+      `askHarborOffice` could run.
+    opt_c9q3x6r2: >
+      `default` also asks about your own tools, if no rule approves them in advance. But the
+      worker didn't run in `default`.
+  explanation_summary: >
+    Look at the session first: `bypassPermissions`, `acceptEdits` and `auto` also apply to each
+    worker. For a call like this one, put the check in the code that runs the tool. Then no mode
+    can skip it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#permission-modes"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#allow-and-deny-rules"
+      scope_constraint: standard

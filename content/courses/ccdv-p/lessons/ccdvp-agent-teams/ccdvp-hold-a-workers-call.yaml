@@ -1,0 +1,241 @@
+lesson_id: ccdvp-hold-a-workers-call
+topic_id: ccdvp-agent-teams
+title: "Hold a worker's risky call for a person"
+learner_title: "Hold a worker's risky call for a person"
+slug: ccdvp-hold-a-workers-call
+display_order: 4
+is_lab: false
+learning_goal: >
+  Hold the one call that can't be undone until a real person says yes, whichever worker makes it,
+  and keep that request alive until the answer comes.
+summary: >
+  Puts the approval of a team of agents on the tool call that acts, closes the ways around it that
+  a permission mode or an agent's own yes can open, gives the person what she needs to decide, and
+  plans for an answer that takes hours or days.
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+v1_2_flags: []
+
+core_source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-secure-deployment"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-permission-policies"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-session-threads"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/permission-modes"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+
+out_of_scope_guardrails: []
+
+widget_asset_ids:
+  - ccdvp_worker_call_gate_place
+  - ccdvp_worker_call_gate_lab
+  - ccdvp_worker_call_packet_walkthrough
+  - ccdvp_worker_call_wait_lab
+
+quiz_asset_ids:
+  - ccdvp_worker_call_quiz_1
+  - ccdvp_worker_call_quiz_2
+  - ccdvp_worker_call_quiz_3
+
+teaching_beats:
+  - beat_id: beat_1_approval_on_action
+    title: "Trigger approval on the worker's exact action tool"
+    target_concept: >
+      In a team, the approval belongs in the code that runs the irreversible tool, so that it holds
+      the call of each worker. Its trigger is a written rule that code can check: an amount, a
+      company policy or a number of failed tries. A yes to the plan, a separate tool that asks a
+      person, and a line in a prompt don't hold the call.
+    exam_traps:
+      - "Taking a yes to the supervisor's plan for a yes to the worker's call"
+      - "Adding a tool that asks a person and leaving the tool that acts open"
+      - "Letting Claude's stated confidence decide when a person is asked"
+      - "Listing the risky tool in `allowedTools` and relying on a prompt line"
+    check_goal: >
+      Learner finds the one design that holds a refund which nobody planned and which the worker
+      is sure about.
+    asset_ids:
+      - ccdvp_worker_call_gate_place
+    pinned_source_refs:
+      - "platform/managed-agents-async-tools-safety#put-an-approval-on-the-action-itself"
+      - "platform/managed-agents-secure-deployment#approve-risky-actions"
+    learner:
+      title: "Find the design that really stops a worker"
+      explain: |
+        A travel company's refund team has a supervisor agent and four workers. The workers check bookings, draft notes and pay customers back with the tool `issue_refund`. A paid refund is **irreversible**: once the money is out, nobody can undo the call.
+
+        So the company has a rule. Above $500, it wants a **human-in-the-loop**: a person has to say yes before the agents take this step.
+
+        With one agent, that sounds simple. A team makes its plan in one place and acts in another. In between, a worker can find a new bill, try a second time, or pass the job on.
+
+        All four designs below sound careful. Which one still holds on such a day?
+      try_it: "Read the four designs. Follow the $1,250 through each one, as if nobody had answered yet. Then choose one and click Check answer."
+      opener: "Pick one design and follow the $1,250 through it. Who could stop it, and when?"
+      starters:
+        - "Which actions in my own app can't be undone?"
+        - "What can change between the plan and the call?"
+        - "Why not ask a person about every call?"
+
+  - beat_id: beat_2_block_self_approval
+    title: "Block inherited modes and supervisor self-approval"
+    target_concept: >
+      A worker runs in the mode of a `bypassPermissions`, `acceptEdits` or `auto` session, and its
+      own mode is ignored. An `allowedTools` entry approves a call before any prompt. So a check in
+      the code that runs the tool holds the call, the mode of the whole session guards the other
+      ways, and only a person's yes counts, not the supervisor's or a second model's.
+    exam_traps:
+      - "Setting a stricter mode for one worker in a `bypassPermissions` session"
+      - "Relying on a prompt that an entry in `allowedTools` can remove"
+      - "Counting the supervisor's or a second model's yes as a person's yes"
+      - "Guarding one tool and leaving a script free to reach the same goal"
+    check_goal: >
+      Learner finds the three settings with which the call waits today and next week, an agent's yes
+      doesn't count, and a script can't go around the check.
+    asset_ids:
+      - ccdvp_worker_call_gate_lab
+    pinned_source_refs:
+      - "platform/managed-agents-async-tools-safety#put-an-approval-on-the-action-itself"
+      - "platform/managed-agents-secure-deployment#approve-risky-actions"
+      - "claude-code/sub-agents#permission-modes"
+      - "agent-sdk/permissions#allow-and-deny-rules"
+    learner:
+      title: "Close the ways around your approval"
+      explain: |
+        The refund team runs on the Agent SDK. Small refunds go through without a question, because `issue_refund` is on `allowedTools`. But now a worker wants to pay $1,250, and the rule says that a person decides above $500.
+
+        Holding a risky call, showing it to a person with its real values, and then running or refusing it is called an **approval flow**.
+
+        Look at two things. First, the permission mode. In `default`, the SDK asks about a risky call that nothing has approved yet. In `bypassPermissions`, it hardly ever asks. A worker can inherit the mode of its session, which is the run that started it.
+
+        Second, who says yes? An agent can write "approved", too. The case is invented.
+      try_it: "Pick your guess and click Run. Then change one setting at a time, until all four checks pass."
+      opener: "Follow the worker's call for $1,250 from one setting to the next. Where does it stop, and who can let it go on?"
+      starters:
+        - "What does a worker inherit from its session?"
+        - "What exactly does `allowedTools` do?"
+        - "How can my code know who said yes?"
+
+  - beat_id: beat_3_review_packet
+    title: "Hand a reviewer the exact packet and handle rejection"
+    target_concept: >
+      A reviewer needs six things: the request ID, the rule that stopped the call, the amount, what
+      is already done, a recommendation, and the choice to approve, reject or edit. A no goes back
+      to the worker as a decision with a reason, not as a fault, so that it doesn't try again. Steps
+      that change nothing or can be undone go on without her, limited and recorded by code.
+    exam_traps:
+      - "Giving the reviewer the whole transcript instead of a short packet"
+      - "Returning a rejection as a technical error, so that the worker tries again"
+      - "Pausing harmless calls until the reviewer clicks yes without reading"
+    check_goal: >
+      Learner chooses what the reviewer sees, what the worker hears after a no, and which calls
+      don't need her.
+    asset_ids:
+      - ccdvp_worker_call_packet_walkthrough
+    pinned_source_refs:
+      - "agent-sdk/user-input#respond-to-tool-requests"
+      - "agent-sdk/user-input#detect-when-claude-needs-input"
+      - "claude-code/hooks#defer-a-tool-call-for-later"
+    learner:
+      title: "Ask a question that a person can answer"
+      explain: |
+        The worker's $1,250 is on hold. This is a **checkpoint**: the work pauses, and your app writes down what a person needs to decide. (You also know this word for a saved list of progress.)
+
+        Ines, the finance manager, gets the request. She hasn't seen what the agents wrote to each other, and she has about a minute. She can say yes, say no, or change the amount.
+
+        Then her answer has to reach the worker that asked. In the Agent SDK, `canUseTool` returns `allow`, with the original or a changed input, or `deny` with a message for Claude.
+
+        So a good checkpoint has two sides: what the person sees, and what the worker hears.
+      try_it: "Make the three decisions below. After each choice, read what happens to Ines and to the customer."
+      opener: "Imagine that you are Ines, with one minute between two meetings. What do you need to see before you click?"
+      starters:
+        - "What can `canUseTool` send back to a worker?"
+        - "What does a worker do after a no?"
+        - "How many questions a day are too many?"
+
+  - beat_id: beat_4_survive_the_wait
+    title: "Survive a wait of hours or days across restarts"
+    target_concept: >
+      Hold only the call that waits, and keep its request and session ID outside the server's
+      memory. Compare the values again before you run an approved call, and ask again if they
+      changed. If nobody answers, leave the action undone and ask a second person.
+    exam_traps:
+      - "Stopping the whole team for one open request"
+      - "Keeping an open request only in memory, where a restart wipes it out"
+      - "Running the saved call although its values have changed"
+      - "Counting silence as a yes, or leaving the request where nobody sees it"
+    check_goal: >
+      Learner finds the plan with which a restart, a changed amount and a missing answer do no harm.
+    asset_ids:
+      - ccdvp_worker_call_wait_lab
+    pinned_source_refs:
+      - "agent-sdk/user-input#respond-to-tool-requests"
+      - "agent-sdk/user-input#detect-when-claude-needs-input"
+      - "claude-code/hooks#defer-a-tool-call-for-later"
+    learner:
+      title: "Plan for an answer that takes days"
+      explain: |
+        It's 9:00. The payout worker wants to pay $1,250, and Ines is on a plane until 14:00.
+
+        Can an agent wait that long? In the Agent SDK, a call waits until `canUseTool` returns, as long as your program runs. For a longer wait, a `PreToolUse` hook can return `defer`: the turn ends, and your app resumes the session later with its ID. In Managed Agents (Anthropic runs the agents for you), an open request waits without a time limit.
+
+        So waiting is easy. But the world doesn't wait with you. Other workers have jobs, servers get updates, and prices change. And sometimes nobody answers at all.
+
+        Plan for that now. All times and amounts are invented.
+      try_it: "Pick your guess and click Run. Then change one setting at a time, until all four checks pass."
+      opener: "It's 9:00, and the question to Ines is out. What could be different at 14:00?"
+      starters:
+        - "What does `defer` do to a run?"
+        - "How does my app continue after a restart?"
+        - "What should happen when nobody answers?"
+
+checked_facts:
+  - id: approval_belongs_on_the_action
+    wrong_belief: "A tool that asks a person for approval holds the risky action back, and a message from the supervisor can count as the approval."
+    fact: "A person should approve each call to a tool that can move money, and this approval belongs on that tool (`always_ask` in Managed Agents) or in your code that performs the action, comes from the approver and not from anything that an agent sends, and can't be replaced by a custom tool that only asks a person, because that doesn't stop the agent's other work."
+    sources:
+      - "platform/managed-agents-async-tools-safety#put-an-approval-on-the-action-itself"
+      - "platform/managed-agents-secure-deployment#approve-risky-actions"
+    official_url: "https://platform.claude.com/docs/en/managed-agents/async-tools-safety#put-an-approval-on-the-action-itself"
+    steps:
+      - beat_1_approval_on_action
+      - beat_2_block_self_approval
+  - id: session_mode_beats_worker_mode
+    wrong_belief: "A stricter `permissionMode` on one worker protects its calls, whatever mode the main session runs in."
+    fact: "When the main session runs in `bypassPermissions`, `acceptEdits` or `auto`, a subagent runs in that same mode and its own `permissionMode` is ignored, and a call that a mode or an `allowedTools` entry approves never reaches `canUseTool`, apart from a few exceptions such as tools that are marked to need a person."
+    sources:
+      - "claude-code/sub-agents#permission-modes"
+      - "agent-sdk/permissions#allow-and-deny-rules"
+    official_url: "https://code.claude.com/docs/en/sub-agents#permission-modes"
+    steps:
+      - beat_2_block_self_approval
+  - id: answer_now_or_much_later
+    wrong_belief: "A worker's call can wait for a person only while the program runs, and a no reaches the worker as a failed tool."
+    fact: "In the Agent SDK, a person's answer goes back as `allow`, with the original or a changed input, or as `deny` with a message that Claude reads, and if the answer takes longer than your program can keep running, a `PreToolUse` hook returns `defer`, the turn ends with the stop reason `tool_deferred`, and your app resumes the saved session later with its session ID and no new prompt."
+    sources:
+      - "agent-sdk/user-input#respond-to-tool-requests"
+      - "agent-sdk/user-input#detect-when-claude-needs-input"
+      - "claude-code/hooks#defer-a-tool-call-for-later"
+    official_url: "https://code.claude.com/docs/en/agent-sdk/user-input#detect-when-claude-needs-input"
+    steps:
+      - beat_3_review_packet
+      - beat_4_survive_the_wait

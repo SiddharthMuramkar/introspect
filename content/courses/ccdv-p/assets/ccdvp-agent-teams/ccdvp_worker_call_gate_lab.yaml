@@ -1,0 +1,157 @@
+asset_id: ccdvp_worker_call_gate_lab
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: what_if_lab
+title: "A worker wants to pay $1,250"
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+tutor_notes: >
+  18 combinations, one winner. The opening fails all four rows. The company's rule: a person approves
+  each refund above $500. The team runs on the Agent SDK. `issue_refund` is on `allowedTools`, so that
+  small refunds go through without a question. In a `bypassPermissions` session a worker runs in that
+  mode too, and a stricter mode that is set for the worker is ignored. An entry on `allowedTools`
+  approves a call before `canUseTool` is asked, unless an ask rule in settings.json matches the call.
+  This team has no ask rule. A check in the code that runs the tool works in every mode. Without the
+  entry, small refunds ask too, unless `canUseTool` says yes to them in code. This tool is a plain
+  one: it isn't set to `always_ask` and isn't marked to need a person. The worker also has `Bash`, so
+  it can write and run a script. In the real app, the tool's name has the form
+  `mcp__server__issue_refund`. Ask which setting the call really passes through. Don't name the
+  winning settings before the learner has found them.
+lab:
+  form: guess_and_run
+  goal: "Hold the worker's refund for a person. Make all four checks pass."
+  controls:
+    - type: options
+      id: holder
+      label: "What holds a refund above $500"
+      one_row: true
+      start: instructions
+      options:
+        - { id: code_check, label: "A check in the code that runs `issue_refund`" }
+        - { id: instructions, label: "The supervisor's instructions" }
+        - { id: ask_prompt, label: "A permission prompt: take `issue_refund` off `allowedTools`" }
+    - type: options
+      id: mode
+      label: "Permission mode"
+      one_row: true
+      start: inherits
+      options:
+        - { id: inherits, label: "The worker inherits `bypassPermissions` from the session" }
+        - { id: whole_session, label: "Set `default` for the whole session" }
+        - { id: worker_only, label: "Set `default` for this worker only" }
+    - type: options
+      id: approver
+      label: "Who may say yes"
+      one_row: true
+      start: agent
+      options:
+        - { id: person, label: "A person in finance" }
+        - { id: agent, label: "The supervisor agent or a second model" }
+  guess:
+    label: "How many of the four checks will pass?"
+    options:
+      - { id: all_four, label: "All 4" }
+      - { id: two_three, label: "2 or 3" }
+      - { id: one_none, label: "0 or 1" }
+  rows:
+    - id: held
+      title: "The worker's call waits before the money goes out"
+      outcomes:
+        - when: { holder: instructions }
+          right: false
+          text: "Paid. The tool is allowed in advance, and an instruction can't stop a call."
+        - when: { holder: ask_prompt, mode: inherits }
+          right: false
+          text: "Paid. In `bypassPermissions`, this call needs nobody's yes."
+        - when: { holder: ask_prompt, mode: worker_only }
+          right: false
+          text: "Paid. The session runs in `bypassPermissions`, so the worker's own mode is ignored. It would count in a `default` session."
+        - when: { holder: ask_prompt, mode: whole_session }
+          right: true
+          text: "It waits. The call needs a yes, and nothing gives it in advance."
+        - when: { holder: code_check }
+          right: true
+          text: "It waits. Your code stops it, whichever worker calls and in every mode."
+    - id: next_week
+      title: "Next week, `issue_refund` is on `allowedTools`. A big refund still waits"
+      outcomes:
+        - when: { holder: instructions }
+          right: false
+          text: "It was on the list all the time. The next big refund is paid, too."
+        - when: { holder: ask_prompt }
+          right: false
+          text: "A colleague has put it back on the list. No prompt appears, and the next big refund is paid."
+        - when: { holder: code_check }
+          right: true
+          text: "Your code doesn't look at the list. The next big refund waits."
+    - id: agent_yes
+      title: "The supervisor agent writes \"approved\". That doesn't count"
+      outcomes:
+        - when: { holder: instructions }
+          right: false
+          text: "Nothing waits for a yes. The money is already gone."
+        - when: { holder: ask_prompt, mode: [inherits, worker_only] }
+          right: false
+          text: "Nothing waits for a yes. The money is already gone."
+        - when: { holder: ask_prompt, mode: whole_session, approver: agent }
+          right: false
+          text: "Your code lets an agent answer the prompt. The money goes out, and no person has seen the refund."
+        - when: { holder: ask_prompt, mode: whole_session, approver: person }
+          right: true
+          text: "The message changes nothing. The prompt waits for finance."
+        - when: { holder: code_check, approver: agent }
+          right: false
+          text: "Your check accepts an agent's yes. The money goes out, and no person has seen the refund."
+        - when: { holder: code_check, approver: person }
+          right: true
+          text: "The message changes nothing. Your code waits for finance."
+    - id: side_way
+      title: "The worker writes a script that calls the payment service. That waits, too"
+      outcomes:
+        - when: { mode: inherits }
+          right: false
+          text: "The script runs without a question. It doesn't use `issue_refund` at all."
+        - when: { mode: worker_only }
+          right: false
+          text: "The script runs without a question. The mode of the session counts, not the worker's."
+        - when: { mode: whole_session }
+          right: true
+          text: "The script needs a yes of its own before it runs."
+  results:
+    - when: { holder: instructions, mode: [inherits, worker_only] }
+      line: "0 of 4 checks passed."
+      why: "An instruction asks the agents to wait. It can't stop a call."
+    - when: { holder: instructions, mode: whole_session }
+      line: "1 of 4 checks passed."
+      why: "The stricter mode asks about the script. But `issue_refund` is allowed in advance, so nothing asks about the refund."
+    - when: { holder: ask_prompt, mode: [inherits, worker_only] }
+      line: "0 of 4 checks passed."
+      why: "The prompt never came. In a `bypassPermissions` session, every worker runs in that mode, too."
+    - when: { holder: ask_prompt, mode: whole_session, approver: agent }
+      line: "2 of 4 checks passed."
+      why: "The call waited, but an agent let it go. And one more entry on a list would remove the prompt."
+    - when: { holder: ask_prompt, mode: whole_session, approver: person }
+      line: "3 of 4 checks passed."
+      why: "It works today. But one more entry on a list removes the prompt, and the next big refund is paid."
+    - when: { holder: code_check, mode: [inherits, worker_only], approver: agent }
+      line: "2 of 4 checks passed."
+      why: "The check is in the right place. But it takes a yes from an agent, and nothing holds the script."
+    - when: { holder: code_check, mode: whole_session, approver: agent }
+      line: "3 of 4 checks passed."
+      why: "The check is in the right place, but any yes will do. It has to ask for a person's yes."
+    - when: { holder: code_check, mode: [inherits, worker_only], approver: person }
+      line: "3 of 4 checks passed."
+      why: "`issue_refund` is safe. But the worker runs in `bypassPermissions`, so another way to the money is open."
+    - when: { holder: code_check, mode: whole_session, approver: person }
+      line: "All 4 checks passed."
+      why: "Your code holds the exact call, the session asks about other ways, and a person decides."
+      note: "Keep the payment key away from the worker, too. Then a script has nothing to pay with."

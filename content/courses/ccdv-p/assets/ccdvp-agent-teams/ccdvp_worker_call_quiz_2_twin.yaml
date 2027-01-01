@@ -1,0 +1,74 @@
+asset_id: ccdvp_worker_call_quiz_2_twin
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: concept_check
+title: "Twin 2: The next storm"
+check_id: chk_ccdvp_worker_call_quiz_2_twin
+check_kind: single_choice
+covers_beat_id: beat_2_block_self_approval
+twin_of_asset_id: ccdvp_worker_call_quiz_2
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/permissions"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/sub-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Two lines changed since the first storm: the mode of the session and the list allowedTools. The
+  mode is fine now. Ask what happens to a call whose tool is on that list, before canUseTool gets
+  a chance.
+prompt_markdown: >-
+  The ferry company has changed its options. In the next storm, the worker `planner` called
+  `mcp__ferry__cancel`. Again, the sailing was canceled, and `askHarborOffice` never ran.
+  Why did nobody ask this time?
+code_language: typescript
+code_snippet: |
+  const options = {
+    permissionMode: "default",
+    allowedTools: ["mcp__ferry__weather", "mcp__ferry__cancel"],
+    canUseTool: askHarborOffice,
+    agents: {
+      planner: {
+        description: "Changes the timetable", prompt: plannerPrompt,
+        permissionMode: "default"
+      }
+    }
+  };
+options:
+  - option_id: opt_h6t2b8w9
+    label: "`planner` ran in `bypassPermissions`, because its own mode was ignored"
+  - option_id: opt_v4x7g5k3
+    label: "`allowedTools` approved the tool in advance, so nothing had to ask"
+  - option_id: opt_j9n3m6z8
+    label: "`canUseTool` isn't called for a worker that has a mode of its own"
+  - option_id: opt_p2c8r4f7
+    label: "`default` doesn't ask about a tool whose name begins with `mcp__`"
+server_only:
+  correct_option_ids:
+    - opt_v4x7g5k3
+  per_option_rationales:
+    opt_h6t2b8w9: >
+      That was the cause in the first storm. Now the session itself runs in `default`, and so
+      does the worker.
+    opt_v4x7g5k3: >
+      `mcp__ferry__cancel` is on the list now. An entry there approves each call of
+      the tool, so the call never reaches `askHarborOffice`.
+    opt_j9n3m6z8: >
+      A mode of its own doesn't change that. In `default`, a worker's call reaches
+      `canUseTool` if nothing has approved it before.
+    opt_p2c8r4f7: >
+      `default` asks about these tools, too. With a line for it in `allowedTools`, there is
+      nothing left to ask.
+  explanation_summary: >
+    `allowedTools` isn't a list of the tools that Claude has. It approves their calls in
+    advance. Take a risky tool off this list. Even better, put the check in the code that runs
+    the tool: an entry on a list can't remove it.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "agent-sdk/permissions#allow-and-deny-rules"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/sub-agents#permission-modes"
+      scope_constraint: standard

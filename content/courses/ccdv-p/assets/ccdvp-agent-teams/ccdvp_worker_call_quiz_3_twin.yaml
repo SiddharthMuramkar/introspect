@@ -1,0 +1,67 @@
+asset_id: ccdvp_worker_call_quiz_3_twin
+lesson_id: ccdvp-hold-a-workers-call
+widget_kind: concept_check
+title: "Twin 3: A truck for a seal"
+check_id: chk_ccdvp_worker_call_quiz_3_twin
+check_kind: single_choice
+covers_beat_id: beat_4_survive_the_wait
+twin_of_asset_id: ccdvp_worker_call_quiz_3
+task_statement_ids:
+  - ccdvp-multi-agent-orchestration
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "platform/managed-agents-async-tools-safety"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "claude-code/hooks"
+    scope_constraint: standard
+  - ref_type: doc_slug
+    ref_value: "agent-sdk/user-input"
+    scope_constraint: standard
+tutor_notes: >
+  The zoo fixed the two holes of the first plan, but one line is different now: what happens after
+  two days without an answer. Go through the plan line by line again and ask who finds out that
+  the request is still open.
+prompt_markdown: >-
+  The zoo also moves a seal, with a new plan. The request and its session ID are saved in the
+  database. Papers and food go on while the director thinks about the price. Right before
+  `book_truck` runs, your code checks if the price is still the one that she saw. If not, she's
+  asked again. If she hasn't answered after two days, nothing is booked, and the request stays
+  where it is. Which change does this plan still need?
+options:
+  - option_id: opt_u5k2x8g4
+    label: "Let the other workers go on while this call waits"
+  - option_id: opt_z8r6f3w7
+    label: "Compare the price with the one that she saw before you book"
+  - option_id: opt_i2p9j5t3
+    label: "Ask a second person when the first one doesn't answer"
+  - option_id: opt_o7c4n6b2
+    label: "Save the open request and its session ID in the database"
+server_only:
+  correct_option_ids:
+    - opt_i2p9j5t3
+  per_option_rationales:
+    opt_u5k2x8g4: >
+      They already go on. Papers and food don't wait for the truck.
+    opt_z8r6f3w7: >
+      The plan already does that, right before the booking, and it asks her again if the price is
+      different.
+    opt_i2p9j5t3: >
+      Nothing is booked without a yes, and that's right. But nobody finds out that the request is
+      open, and the seal waits. A second person can decide.
+    opt_o7c4n6b2: >
+      It's already there, with the session ID, so a restart doesn't wipe it out.
+  explanation_summary: >
+    The plan is safe: it books nothing on an old yes, and nothing without an answer. But a request
+    that nobody sees is never decided. Say in the plan who gets it when the first person doesn't
+    answer.
+  grading_source_refs:
+    - ref_type: section_key
+      ref_value: "platform/managed-agents-async-tools-safety#approvals-hold-one-call"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "claude-code/hooks#defer-a-tool-call-for-later"
+      scope_constraint: standard
+    - ref_type: section_key
+      ref_value: "agent-sdk/user-input#detect-when-claude-needs-input"
+      scope_constraint: standard
