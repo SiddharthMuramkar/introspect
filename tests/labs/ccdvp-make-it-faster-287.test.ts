@@ -329,14 +329,16 @@ describe('the seconds in the texts add up', () => {
   });
 
   it('Quiz 1: one best pair of changes, and streaming is half of it', () => {
-    const parts = [1, 4, 9, 6];
-    const saved = { cache: 1, effort: 4 - 1, parallel: 9 - 3, stream: 6 };
+    const parts = [1, 8, 3 * 4, 6];
+    // Each lookup needs the result of the one before, so side by side saves nothing.
+    const saved = { cache: 1, effort: 8 - 2, parallel: 0, stream: 6 };
     const total = parts.reduce((a, b) => a + b, 0);
     const values = Object.values(saved);
     const pairs = values.flatMap((a, i) => values.slice(i + 1).map((b) => total - a - b));
-    expect(total).toBe(20);
-    expect(pairs.filter((wait) => wait <= 8)).toEqual([total - saved.parallel - saved.stream]);
-    expect(text('ccdvp_faster_quiz_1')).toContain('= 8 seconds');
+    expect(total).toBe(27);
+    expect(pairs.filter((wait) => wait <= 15)).toEqual([total - saved.effort - saved.stream]);
+    expect(text('ccdvp_faster_quiz_1')).toContain('nothing for 27 seconds');
+    expect(text('ccdvp_faster_quiz_1')).toContain('= 15 seconds');
   });
 
   it('Twin 1: a program waits and reading is the longest part, so the cache wins', () => {
@@ -350,5 +352,19 @@ describe('the seconds in the texts add up', () => {
     const twin = text('ccdvp_faster_quiz_1_twin');
     expect(twin).toContain(`= ${total} seconds`);
     expect(twin).toContain(`${reading} of the ${total} seconds`);
+  });
+
+  it('Quiz 2: only one saved book is ready and still there at 9:20', () => {
+    const at = (hours: number, minutes: number) => hours * 60 + minutes;
+    // Minutes since midnight of the day before, and how long the saved book lives.
+    const plans = {
+      evening: [at(18, 5), 60],
+      early: [at(24 + 7, 50), 60],
+      opening: [at(24 + 8, 58), 5],
+      right: [at(24 + 9, 18), 5],
+    };
+    const letters = at(24 + 9, 20);
+    const there = Object.entries(plans).filter(([, [saved, life]]) => saved < letters && letters < saved + life);
+    expect(there.map(([plan]) => plan)).toEqual(['right']);
   });
 });

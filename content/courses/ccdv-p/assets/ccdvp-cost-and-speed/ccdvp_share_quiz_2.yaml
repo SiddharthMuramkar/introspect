@@ -16,29 +16,32 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Four big teams, and code that the bank can't change. That fits a workspace limit, because
-  Anthropic checks it. The count in the code is the tempting wrong answer, because it was right for
-  5,000 small customers. Ask how many teams there are and where a count could live.
+  Anthropic checks it. Two wrong answers are tempting. A share in the code was right for 5,000
+  small customers. An equal part for each app sounds fair, but the card payments need more than
+  half. Ask which app takes the room, how much the payments need, and where a limit works without
+  new code.
 prompt_markdown: >
   A bank has four departments, and each one has its own app on the Claude API. Four different
-  companies made these apps, and the bank can't change their code. All four apps use the same
-  workspace. Each evening, the marketing app sends as fast as it can, and the app for card payments
-  gets one 429 after the other. What should the bank do?
+  companies made these apps. The bank can give them new API keys, but it can't change their code.
+  All four apps use the same workspace. Each evening, the app for card payments needs more than half
+  of the tokens per minute. At the same time, the marketing app sends as fast as it can, and the
+  payments get one 429 after the other. What should the bank do?
 options:
   - option_id: opt_d5t9q2
-    label: "Let the code count the tokens, and check before each call."
+    label: "Give each app a share, and check it in the code before each call."
   - option_id: opt_x8h3m6
-    label: "Keep one workspace, and give each part of the work its own API key."
+    label: "Give each app a workspace, with an equal part of the limits."
   - option_id: opt_j7v4c8
-    label: "Use more than one workspace, and set the limits for each of them."
+    label: "Move one app to a second workspace, and keep its limits low."
   - option_id: opt_r2p6n5
-    label: "Keep the setup as it is, and ask Anthropic for higher limits."
+    label: "Leave the apps where they are, and ask for much higher limits."
 server_only:
   correct_option_ids:
     - opt_j7v4c8
   per_option_rationales:
-    opt_d5t9q2: "The bank can't change the code of these apps. A count fits when one app of your own sends the requests of all your customers."
-    opt_x8h3m6: "Keys in the same workspace bring no limits of their own. The marketing app would use the same room as before. The keys only show who used how much."
-    opt_j7v4c8: "Each app gets a workspace, and the one for marketing gets a lower limit. Anthropic then holds the marketing app below this limit, whatever its code does. Each app just needs the key of its new workspace."
+    opt_d5t9q2: "The bank can't change the code of these apps. A share in the code fits when one app of your own sends the requests of all your customers."
+    opt_x8h3m6: "An equal part is a quarter for each app. The card payments need more than half in the evening, so they would still get 429s."
+    opt_j7v4c8: "The bank moves the marketing app, which just needs the key of the new workspace. Anthropic then holds it below the low limit, whatever its code does. The rest of the room stays free for the other three apps."
     opt_r2p6n5: "The marketing app sends as fast as it can, so it fills the higher limits too. The payments wait as before."
   explanation_summary: >
     A few big teams with their own apps fit into workspaces, and a workspace can be held below the

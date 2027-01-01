@@ -17,7 +17,7 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   Flipped facts from the parent quiz: nobody has to be stopped, and the numbers are needed days
-  later. So the report, a tempting wrong answer of the parent, is right here. The apps can't be
+  later. So the report, which comes too late in the parent, is right here. The apps can't be
   changed, which rules out a total in their code. Ask what the numbers are for and when they are
   needed.
 prompt_markdown: >

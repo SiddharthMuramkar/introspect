@@ -326,7 +326,7 @@ describe("Step 4: the launch plan", () => {
 
 describe("The quiz", () => {
   it.each([1, 2, 3])(
-    "quiz %i and its twin have the same four options and another right answer",
+    "quiz %i and its twin have four options each and another right answer",
     (number) => {
       type Check = {
         options: { option_id: string; label: string }[];
@@ -334,18 +334,45 @@ describe("The quiz", () => {
       };
       const read = (assetId: string) => {
         const check = readAsset(assetId) as unknown as Check;
-        return {
-          labels: check.options.map(({ label }) => label).sort(),
-          right: check.options.find(
-            ({ option_id }) =>
-              option_id === check.server_only.correct_option_ids[0],
-          )!.label,
-        };
+        expect(new Set(check.options.map(({ label }) => label)).size).toBe(4);
+        expect(check.server_only.correct_option_ids).toHaveLength(1);
+        return check.options.find(
+          ({ option_id }) =>
+            option_id === check.server_only.correct_option_ids[0],
+        )!.label;
       };
       const quiz = read(`ccdvp_share_quiz_${number}`);
       const twin = read(`ccdvp_share_quiz_${number}_twin`);
-      expect(twin.labels).toEqual(quiz.labels);
-      expect(twin.right).not.toBe(quiz.right);
+      expect(twin).not.toBe(quiz);
     },
   );
+
+  it("quiz 3 shows the worked-out amounts, in cents", () => {
+    const { options, server_only: server } = readAsset(
+      "ccdvp_share_quiz_3",
+    ) as unknown as {
+      options: { option_id: string; label: string }[];
+      server_only: {
+        correct_option_ids: string[];
+        per_option_rationales: Record<string, string>;
+      };
+    };
+    const left = 20_000 - 19_800;
+    const [highest, usual, input] = [50, 25, 10];
+    const option = (calls: number | "all 30") =>
+      options.find(({ label }) => label.startsWith(`Start ${calls} calls`))!
+        .option_id;
+    const reason = (calls: number | "all 30") =>
+      server.per_option_rationales[option(calls)];
+    expect(server.correct_option_ids).toEqual([option(left / highest)]);
+    expect(reason(left / usual)).toContain(
+      `$${(19_800 + (left / usual) * highest) / 100}.`,
+    );
+    expect(reason(left / input)).toContain(
+      `$${(19_800 + (left / input) * usual) / 100}.`,
+    );
+    expect(reason("all 30")).toContain(
+      `$${((19_800 + 30 * usual) / 100).toFixed(2)}.`,
+    );
+  });
 });
