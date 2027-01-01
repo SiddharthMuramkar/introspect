@@ -12,7 +12,8 @@ import { computeChunkSha256 } from '@/lib/lesson/citations';
  *
  * - Pins Architect Foundations (`ccar-f`) to exact 38 Lessons, 152 Steps, and 114 recall twins.
  * - Registers hidden Developer Foundations (`ccdv-f`), whose expected counts grow with each Topic (#232).
- * - Registers hidden Architect Professional (`ccar-p`). Each Topic lists its Lessons in its own spot (#256).
+ * - Registers hidden Architect Professional (`ccar-p`) and Developer Professional (`ccdv-p`). Each Topic
+ *   lists its Lessons in its own spot (#256, #275).
  * - Registers test-only `demo-f` (`tests/fixtures/demo-f`, outside `content/`) ONLY when the
  *   non-production test-adapter gate (`NODE_ENV === 'test' || INTROSPECT_TEST_ADAPTERS === '1'`,
  *   always off in `NODE_ENV === 'production'` or `VERCEL_ENV` `'production'`/`'preview'`) is on.
@@ -234,6 +235,98 @@ export const CCAR_P_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   e2eNamespacePrefix: 'ns-e2e-ccar-p',
 } as const;
 
+/** Every own Lesson of `ccdv-p` in study order. Each one has 4 Steps and 3 recall twins. */
+export const CCDV_P_OWN_LESSON_IDS: readonly string[] = [
+  // BEGIN Topic 1: ccdvp-monitoring (#276)
+  // END Topic 1: ccdvp-monitoring
+
+  // BEGIN Topic 2: ccdvp-evaluation (#277)
+  // END Topic 2: ccdvp-evaluation
+
+  // BEGIN Topic 3: ccdvp-reliability (#278)
+  // END Topic 3: ccdvp-reliability
+
+  // BEGIN Topic 4: ccdvp-releases-and-search (#279)
+  // END Topic 4: ccdvp-releases-and-search
+
+  // BEGIN Topic 5: ccdvp-agent-teams (#280)
+  // END Topic 5: ccdvp-agent-teams
+
+  // BEGIN Topic 6: ccdvp-long-runs (#281)
+  // END Topic 6: ccdvp-long-runs
+
+  // BEGIN Topic 7: ccdvp-incidents (#286)
+  // END Topic 7: ccdvp-incidents
+
+  // BEGIN Topic 8: ccdvp-cost-and-speed (#287)
+  // END Topic 8: ccdvp-cost-and-speed
+
+  // BEGIN Topic 9: ccdvp-security (#288)
+  // END Topic 9: ccdvp-security
+
+  // BEGIN Topic 10: ccdvp-coding-fleets (#289)
+  // END Topic 10: ccdvp-coding-fleets
+
+  // BEGIN Topic 11: ccdvp-unattended-and-company (#290)
+  // END Topic 11: ccdvp-unattended-and-company
+];
+
+/** Every Shared Lesson that `ccdv-p/shared-lessons.yaml` lists, in study order. */
+export const CCDV_P_SHARED_LESSON_IDS: readonly string[] = [
+  // BEGIN Topic 1: ccdvp-monitoring (#276)
+  // END Topic 1: ccdvp-monitoring
+
+  // BEGIN Topic 2: ccdvp-evaluation (#277)
+  // END Topic 2: ccdvp-evaluation
+
+  // BEGIN Topic 3: ccdvp-reliability (#278)
+  // END Topic 3: ccdvp-reliability
+
+  // BEGIN Topic 4: ccdvp-releases-and-search (#279)
+  // END Topic 4: ccdvp-releases-and-search
+
+  // BEGIN Topic 5: ccdvp-agent-teams (#280)
+  // END Topic 5: ccdvp-agent-teams
+
+  // BEGIN Topic 6: ccdvp-long-runs (#281)
+  // END Topic 6: ccdvp-long-runs
+
+  // BEGIN Topic 7: ccdvp-incidents (#286)
+  // END Topic 7: ccdvp-incidents
+
+  // BEGIN Topic 8: ccdvp-cost-and-speed (#287)
+  // END Topic 8: ccdvp-cost-and-speed
+
+  // BEGIN Topic 9: ccdvp-security (#288)
+  // END Topic 9: ccdvp-security
+
+  // BEGIN Topic 10: ccdvp-coding-fleets (#289)
+  // END Topic 10: ccdvp-coding-fleets
+
+  // BEGIN Topic 11: ccdvp-unattended-and-company (#290)
+  // END Topic 11: ccdvp-unattended-and-company
+];
+
+export const CCDV_P_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
+  examCode: 'ccdv-p',
+  aliases: ['CCDV-P', 'ccdv-p-v1.0'],
+  label: 'Developer – Professional',
+  contentDirRel: 'content/courses/ccdv-p',
+  manifestRelPath: 'content/courses/ccdv-p/release-manifest.yaml',
+  syllabusRelPath: 'content/courses/ccdv-p/syllabus.yaml',
+  lessonsDirRel: 'content/courses/ccdv-p/lessons',
+  assetsDirRel: 'content/courses/ccdv-p/assets',
+  expectedLessonCount: CCDV_P_OWN_LESSON_IDS.length,
+  expectedStepCount: 4 * CCDV_P_OWN_LESSON_IDS.length,
+  expectedTwinCount: 3 * CCDV_P_OWN_LESSON_IDS.length,
+  expectedSharedLessonCount: CCDV_P_SHARED_LESSON_IDS.length,
+  expectsRealPrivateFiles: false,
+  isHidden: true,
+  isTestOnly: false,
+  e2eReleasePrefix: 'rel-e2e-ccdv-p',
+  e2eNamespacePrefix: 'ns-e2e-ccdv-p',
+} as const;
+
 export const DEMO_F_COURSE_SWEEP_ENTRY: CourseSweepEntry = {
   examCode: 'demo-f',
   aliases: ['DEMO-F'],
@@ -258,6 +351,7 @@ const ALL_SWEEP_COURSE_ENTRIES: readonly CourseSweepEntry[] = [
   CCAR_F_COURSE_SWEEP_ENTRY,
   CCDV_F_COURSE_SWEEP_ENTRY,
   CCAR_P_COURSE_SWEEP_ENTRY,
+  CCDV_P_COURSE_SWEEP_ENTRY,
   DEMO_F_COURSE_SWEEP_ENTRY,
 ] as const;
 
