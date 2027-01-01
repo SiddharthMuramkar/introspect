@@ -1,7 +1,7 @@
 asset_id: ccarp_run_quiz_1
 lesson_id: ccarp-keep-a-long-run-sharp
 widget_kind: concept_check
-title: "Quiz 1: A hard plan among easy questions"
+title: "Quiz 1: A storm at the port"
 check_id: chk_ccarp_run_quiz_1
 check_kind: single_choice
 covers_beat_id: beat_1_effort_per_job
@@ -15,32 +15,34 @@ source_refs:
     ref_value: "platform/effort-per-message"
     scope_constraint: standard
 tutor_notes: >-
-  Ask two things: which work needs which level, and what happens to the 180,000 cached tokens
-  when the level changes? If the learner picks the change at the top, ask which part of the
-  request that level counts for. Then ask how long a level from a message counts.
+  Ask two things: which work needs which level, and what happens to the 180,000 cached tokens when
+  the level changes? If the learner picks the change at the top, ask which part of the request
+  that level counts for. If the learner sends `low` after the planning, ask which questions come
+  next. Then ask how long a level from a message counts.
 prompt_markdown: >-
-  The staff of a port have asked easy questions about ship routes all morning, in one chat
-  with Claude Opus 5.6 and `effort: "low"`. 180,000 tokens of that chat are cached. Now a
-  storm closes the port for a day, and in the same chat Claude has to plan 12 routes anew.
-  After that, the easy questions go on. What should the app do?
+  The staff of a port have asked easy questions about ship routes all morning, in one chat with
+  Claude Opus 5.6 and `effort: "low"`. 180,000 tokens of that chat are cached. Now a storm closes
+  the port for a day, and in the same chat Claude has to plan 12 routes anew. After that, the
+  staff ask only hard questions about the plan, until the chat ends in the evening. What should
+  the app do?
 options:
   - option_id: opt_k9z5k5z6
-    label: "Add a message with `high` before the planning, and one with `low` after it"
+    label: "Add a message with `high` before the planning, and change nothing after it"
   - option_id: opt_r7y6w4h8
     label: "Set `high` at the top of the request for the planning, and `low` again after it"
   - option_id: opt_j7c6y7f2
-    label: "Keep the level, and write in the prompt that this plan needs great care"
+    label: "Set `high` at the top of the request for the planning, and change nothing after it"
   - option_id: opt_m9v6q8b4
-    label: "Add a message with `high` before the planning; after that answer, the level falls back to `low`"
+    label: "Add a message with `high` before the planning, and one with `low` after it"
 server_only:
   correct_option_ids:
     - opt_k9z5k5z6
   per_option_rationales:
-    opt_k9z5k5z6: "The plan gets the thought that it needs, and the easy questions get `low` again. Both messages stand at the end of the chat, so the saved start still matches."
-    opt_r7y6w4h8: "The levels are right, but the place isn't. A level at the top counts for the whole request, so Claude may have to read the long chat again, and after the planning once more."
-    opt_j7c6y7f2: "A careful prompt doesn't raise the level. At `low`, Claude puts little work into a plan where a mistake is expensive."
-    opt_m9v6q8b4: "The level doesn't fall back by itself. It stays at `high` for the easy questions too, until another message changes it."
-  explanation_summary: "In a long cached chat, change the effort with a message at the end. Everything before it stays the same, so the saved start still matches. The new level stays until another message changes it. A new level at the top of the request can make all or part of the cache useless."
+    opt_k9z5k5z6: "The level stays at `high` until another message changes it, so the plan and the hard questions both get it. The message stands at the end of the chat, so the saved start still matches."
+    opt_r7y6w4h8: "The hard questions about the plan get `low` here. And a level at the top counts for the whole request, so Claude may have to read the long chat again, and after the planning once more."
+    opt_j7c6y7f2: "The plan and the questions get the right level, but the place is wrong. A level at the top counts for the whole request, so Claude may have to read all 180,000 tokens again."
+    opt_m9v6q8b4: "The first message is right. But after the planning, the hard questions come, and the second message gives them `low`."
+  explanation_summary: "In a long cached chat, change the effort with a message at the end. Everything before it stays the same, so the saved start still matches. The new level stays until another message changes it, so send a second one only when the work changes. A new level at the top of the request can make all or part of the cache useless."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/effort"

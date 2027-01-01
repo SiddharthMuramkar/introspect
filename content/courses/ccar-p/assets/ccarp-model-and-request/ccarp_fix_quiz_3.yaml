@@ -1,7 +1,7 @@
 asset_id: ccarp_fix_quiz_3
 lesson_id: ccarp-fix-what-fails
 widget_kind: concept_check
-title: "Quiz 3: A Toy That Lights Up"
+title: "Quiz 3: Three Containers"
 check_id: chk_ccarp_fix_quiz_3
 check_kind: single_choice
 covers_beat_id: beat_3_match_fix_to_mistake
@@ -15,43 +15,45 @@ source_refs:
     ref_value: "platform/thinking"
     scope_constraint: standard
 tutor_notes: >-
-  The mistakes have one thing in common: batteries, and the prompt doesn't mention them. The test
-  with more effort shows that thinking doesn't help when a fact is missing.
+  Most of the mistakes have one thing in common: glass that isn't a bottle or a jar, and the
+  prompt doesn't mention it. The test with more effort shows that thinking doesn't help when a
+  fact is missing. Batteries are the trap: they cause a few mistakes, but the prompt has a rule
+  for them.
 prompt_markdown: >-
   At a recycling center, visitors type what they want to throw away, and Claude names one of three
-  containers. In 200 tests, 38 answers are wrong. Nearly everything with a battery, such as a toy
-  that lights up, gets the wrong container, and there are few other mistakes. The prompt says what
-  belongs in each container, but it doesn't mention batteries. The team raised the effort from
-  `medium` to `high`, and 37 answers are still wrong. What should it do next?
+  containers. In 200 tests, 38 answers are wrong: 33 about mirrors and wine glasses, and 5 about
+  lamps and toys with a battery. The prompt says where bottles, jars and batteries belong. It says
+  nothing about other things made of glass. The team raised the effort from `medium` to `high`,
+  and 37 answers are still wrong. What should it do next?
 options:
   - option_id: opt_e0w91jqc
-    label: "Add a rule to the prompt that says where things with a battery belong"
+    label: "Add a rule that says where mirrors and wine glasses belong"
   - option_id: opt_11syut1z
-    label: "Raise the effort to `max` for the things that have a battery"
+    label: "Raise the effort to `max` for mirrors and wine glasses"
   - option_id: opt_ec6yayx9
-    label: "Put the three containers into a schema, so that Claude can't name others"
+    label: "Add a rule that says where lamps and toys with a battery belong"
   - option_id: opt_154oss86
-    label: "Add three examples, and pick them from the answers that are right"
+    label: "Add three examples of lamps and toys with a battery"
 server_only:
   correct_option_ids:
     - opt_e0w91jqc
   per_option_rationales:
     opt_e0w91jqc: >-
-      Nearly all the mistakes come from one open case. The prompt doesn't say where batteries
-      belong, so Claude has to guess. Write the rule down, and run the tests again.
+      Most of the mistakes come from one open case. The prompt doesn't say where a mirror or a
+      wine glass belongs, so Claude has to guess. Write the rule down, and run the tests again.
     opt_11syut1z: >-
-      The last step from `medium` to `high` repaired one answer out of 38. Thinking adds no
-      facts, and a fact is missing here.
+      The step from `medium` to `high` repaired one answer out of 38. Thinking adds no facts, and
+      a fact is missing here.
     opt_ec6yayx9: >-
-      Claude already names one of the three. A schema sets the form of the answer. It doesn't
-      know which container is right for a battery.
+      The prompt says that already. And just 5 of the 38 mistakes are about batteries, so most of
+      the answers would stay wrong.
     opt_154oss86: >-
-      The right answers show what Claude can do already. Nearly all the things with a battery
-      are among the wrong ones, so the examples don't help with them.
+      They can help with the 5 mistakes about batteries. But the other 33 stay, because the
+      examples don't show where a mirror belongs.
   explanation_summary: >-
-    Look for what the mistakes have in common. Here, it's a case that the prompt leaves open. So
-    a rule comes first. More thinking, a schema or other examples cost money on each request and
-    don't say where a battery belongs.
+    Look for what most of the mistakes have in common. Here, it's a case that the prompt leaves
+    open, so a rule comes first. More thinking costs money on each request, and it doesn't tell
+    Claude where a mirror belongs.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/claude-prompting-best-practices"
