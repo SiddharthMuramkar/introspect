@@ -17,13 +17,14 @@ source_refs:
     scope_constraint: standard
 tutor_notes: >
   The deciding fact has changed: tonight's chat hasn't started, and the rule holds for all new
-  chats. Ask what a change at the start costs now.
+  chats. Ask what a change at the start costs now. Then ask which nights each option covers, and
+  how many changes it takes.
 prompt_markdown: >-
   A museum's agent plans the tours of the night guards. Each evening, it starts a new chat with
   the same system prompt. It's 6 pm, and tonight's chat starts in an hour. The museum has just
   closed Hall 4 for three months. In all chats from tonight on, no tour goes through it,
-  whatever a guard writes. The model accepts `system` messages in the chat. Which change fits
-  best?
+  whatever a guard writes. The developer has time for just one change before her holiday. The
+  model accepts `system` messages in the chat. Which change fits best?
 options:
   - option_id: opt_p4w7c9k2
     label: "Change the system prompt for tonight, and keep it for the next nights"
@@ -38,16 +39,16 @@ server_only:
     - opt_p4w7c9k2
   per_option_rationales:
     opt_p4w7c9k2: >
-      The rule counts from the start of each new chat. No chat is running, so there's no
-      cached talk to lose. The first request of a chat saves the new start, and the next
-      ones read it.
+      One change is enough: the rule counts from the start of each new chat. No chat is
+      running, so there's no cached talk to lose. The first request of a chat saves the new
+      start, and the next ones read it.
     opt_d8m3x6t5: >
       Claude takes all text in a `user` message for the words of a guard, so tonight, a
-      guard can ask for something else.
+      guard can ask for something else. Also, this takes a second change after tonight.
     opt_n2f9v5r7: >
-      That's right if a long chat is running already. But tonight's chat hasn't started, and
-      a `system` message can't be the first message in it. The system prompt can hold the
-      rule from the start, tonight, too.
+      That's right if a long chat is running already. But tonight's chat hasn't started, so
+      there's no cached talk to protect. This takes two changes, and one change to the system
+      prompt covers tonight, too.
     opt_j7h4b3z8: >
       That's right for a rule that arrives in a long chat and holds for one night. But Hall
       4 is closed for three months, and the next chats would start without the rule.
