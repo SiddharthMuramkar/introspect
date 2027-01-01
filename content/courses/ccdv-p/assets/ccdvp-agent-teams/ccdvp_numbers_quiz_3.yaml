@@ -1,0 +1,60 @@
+asset_id: ccdvp_numbers_quiz_3
+lesson_id: ccdvp-let-the-numbers-decide
+widget_kind: concept_check
+title: "Quiz 3: The Wrong Balloon"
+check_id: chk_ccdvp_numbers_quiz_3
+check_kind: single_choice
+covers_beat_id: beat_4_sdk_or_framework
+task_statement_ids:
+  - ccdvp-architecture-selection-at-scale
+source_refs:
+  - ref_type: doc_slug
+    ref_value: "anthropic-research/building-effective-agents"
+    scope_constraint: standard
+tutor_notes: >
+  Ask which harnesses can show all three things, now or after one setting. Then look at the time. Many
+  Learners reject the ready-made framework because its log looks empty today.
+prompt_markdown: >-
+  A company will sell balloon flights with an agent. For each wrong ticket, the team must be able to find
+  the cause. It runs the same job in four harnesses and opens each log. In the table, *off now* means that
+  one setting switches it on, and *no* means that it stays hidden. The agent has to start in two weeks. All
+  results are invented. Which harness should the team choose?
+code_language: text
+code_snippet: |
+  What the log shows                    Prompt   Tools    Retries  Ready in
+  A framework with ready-made agents    off now  off now  off now    2 days
+  A loop on the Messages API            yes      yes      yes       30 days
+  A framework with a visual editor      yes      yes      no         5 days
+  A cloud service from another company  no       yes      yes         1 day
+options:
+  - option_id: opt_d5q7z3b8
+    label: "A framework with ready-made agents"
+  - option_id: opt_c7j4t9n2
+    label: "A loop on the Messages API"
+  - option_id: opt_r3m8w5x6
+    label: "A framework with a visual editor"
+  - option_id: opt_h9v2k6p4
+    label: "A cloud service from another company"
+server_only:
+  correct_option_ids:
+    - opt_d5q7z3b8
+  per_option_rationales:
+    opt_d5q7z3b8: >
+      Its log looks empty today. But one setting shows the prompt, the tools and the retries, and the agent
+      can start in time. So here, a framework is fine.
+    opt_c7j4t9n2: >
+      It shows everything, because the team writes the log itself. But it needs 30 days, and the agent has to
+      start in 14. The framework with ready-made agents shows the same after one setting.
+    opt_r3m8w5x6: >
+      The team can read the prompt and the tools. But if the agent tries something twice after an error, the
+      log doesn't say so. Then nobody can explain why a guest has two tickets.
+    opt_h9v2k6p4: >
+      It's ready first. But the prompt stays hidden. If a wrong line in the prompt sends guests to the wrong
+      flight, nobody can find it.
+  explanation_summary: >
+    A framework is a problem when it hides the prompt, the tools or the retries. If it can show all three, it
+    saves work. So open the log and look for that setting before you build your own loop.
+  grading_source_refs:
+    - ref_type: doc_slug
+      ref_value: "anthropic-research/building-effective-agents"
+      scope_constraint: standard

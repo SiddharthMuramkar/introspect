@@ -61,20 +61,20 @@ differences:
     doc_slug: claude-code/sub-agents
     checked_date: "2027-01-01"
 
-  #let-the-numbers-decide# - id: ccdvp-diff-parts-for-old-models
-  #let-the-numbers-decide#   domain_id: ccdvp-d1
-  #let-the-numbers-decide#   exam_objective: ccdvp-architecture-selection-at-scale
-  #let-the-numbers-decide#   situation: "Keeping a planner or a reviewer"
-  #let-the-numbers-decide#   exam_guide_says: "Production data decides how a design changes."
-  #let-the-numbers-decide#   today_says: "A new model can make a part unnecessary. Take out one part at a time and compare."
-  #let-the-numbers-decide#   lesson_id: ccdvp-let-the-numbers-decide
-  #let-the-numbers-decide#   lesson_title: "Let your numbers decide the next design"
-  #let-the-numbers-decide#   beat_id: beat_3_take_out_parts
-  #let-the-numbers-decide#   step_number: 3
-  #let-the-numbers-decide#   doc_title: "Harness design for long-running application development"
-  #let-the-numbers-decide#   doc_url: https://www.anthropic.com/research/harness-design-long-running-apps
-  #let-the-numbers-decide#   doc_slug: anthropic-research/harness-design-long-running-apps
-  #let-the-numbers-decide#   checked_date: "2027-01-01"
+  - id: ccdvp-diff-parts-for-old-models
+    domain_id: ccdvp-d1
+    exam_objective: ccdvp-architecture-selection-at-scale
+    situation: "Keeping a planner or a reviewer"
+    exam_guide_says: "Production data decides how a design changes."
+    today_says: "A new model can make a part unnecessary. Take out one part at a time and compare."
+    lesson_id: ccdvp-let-the-numbers-decide
+    lesson_title: "Let your numbers decide the next design"
+    beat_id: beat_3_take_out_parts
+    step_number: 3
+    doc_title: "Harness design for long-running application development"
+    doc_url: https://www.anthropic.com/research/harness-design-long-running-apps
+    doc_slug: anthropic-research/harness-design-long-running-apps
+    checked_date: "2027-01-01"
   # END Topic 5: ccdvp-agent-teams
 
   # BEGIN Topic 6: ccdvp-long-runs (Agents that run for days, #281)
