@@ -165,17 +165,31 @@ function buildCourseFixtureForSweepEntry(course: CourseSweepEntry): {
     list.sort((a, b) => a.displayOrder - b.displayOrder || a.lessonId.localeCompare(b.lessonId));
   }
 
-  // Parse topic test paths from release-manifest.yaml (e.g. private:topic-tests/domain-1/tt-1-2-mid.yaml)
+  // Parse topic test paths from release-manifest.yaml:
+  // - ccar-f: private:topic-tests/domain-1/tt-1-2-mid.yaml
+  // - newer courses (ccdv-f, ccar-p, ccdv-p): private:topic-tests/<exam>/<prefix>-tt-<slug>.yaml
+  const knownTopicIds = new Set(syllabus.topics.map((t) => t.topic_id));
   const rawTestsByTopic = new Map<
     string,
     Array<{ formId: string; formRole: 'mid_topic' | 'end_of_topic'; displayOrder: number }>
   >();
   for (const rawEntry of manifest.topic_tests ?? []) {
-    const fileName = path.basename(rawEntry, '.yaml'); // e.g. tt-1-2-mid
-    const m = /^tt-(\d+)-(\d+)-(mid|end)$/.exec(fileName);
-    if (!m) throw new Error(`Unexpected topic test manifest entry: ${rawEntry}`);
-    const topicId = `topic-${m[1]}-${m[2]}`;
-    const formRole: 'mid_topic' | 'end_of_topic' = m[3] === 'mid' ? 'mid_topic' : 'end_of_topic';
+    const fileName = path.basename(rawEntry, '.yaml'); // e.g. tt-1-2-mid or ccdvf-tt-requests
+    const legacyMatch = /^tt-(\d+)-(\d+)-(mid|end)$/.exec(fileName);
+    let topicId: string;
+    let formRole: 'mid_topic' | 'end_of_topic';
+    if (legacyMatch) {
+      topicId = `topic-${legacyMatch[1]}-${legacyMatch[2]}`;
+      formRole = legacyMatch[3] === 'mid' ? 'mid_topic' : 'end_of_topic';
+    } else {
+      const courseMatch = /^([a-z]+)-tt-(.+)$/.exec(fileName);
+      const candidateTopicId = courseMatch ? `${courseMatch[1]}-${courseMatch[2]}` : '';
+      if (!courseMatch || !knownTopicIds.has(candidateTopicId)) {
+        throw new Error(`Unexpected topic test manifest entry: ${rawEntry}`);
+      }
+      topicId = candidateTopicId;
+      formRole = 'end_of_topic';
+    }
     const list = rawTestsByTopic.get(topicId) ?? [];
     list.push({
       formId: fileName,

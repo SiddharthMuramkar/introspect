@@ -17,6 +17,7 @@ describe('the Developer Foundations Tutor and Architect Foundations Lesson numbe
     const release = await loadContentRelease({
       dir: 'content/courses/ccdv-f',
       requireApprovals: false,
+      publicOnly: true,
     });
     const shared = release.lessons.filter((bundle) => bundle.sharedCopy);
     expect(shared.length).toBeGreaterThan(0);
