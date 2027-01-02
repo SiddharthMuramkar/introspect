@@ -25,25 +25,26 @@ prompt_markdown: >-
   alert work the next time?
 options:
   - option_id: opt_e7w3t9kh
-    label: "Alert on each tool's error rate instead of one total"
+    label: "Alert per tool when error rates leave each tool's weekly range"
   - option_id: opt_n4x6d2bv
-    label: "Return an error result when a lookup call fails"
+    label: "Write failed lookup errors to each tool's application log file"
   - option_id: opt_q5z9j7mc
-    label: "Retry each failed lookup three times before stopping"
+    label: "Return cached garage data with its age on a tool lookup outage"
   - option_id: opt_u8f2r6gy
-    label: "Lower the all-tools alert threshold from 5% to 2% overall"
+    label: "Return an error result from the tool during a lookup failure"
 server_only:
   correct_option_ids:
     - opt_e7w3t9kh
   per_option_rationales:
-    opt_e7w3t9kh: "Counted apart, this tool had 100% failed calls. In the total of 40 tools, that was 1%, far below the limit of 5%."
-    opt_n4x6d2bv: "The tool already did that: each of its spans had the status ERROR. The failure was visible, but too small in the total."
-    opt_q5z9j7mc: "Each call failed for two days, so three tries fail as well. And the total stays far below 5%."
-    opt_u8f2r6gy: "Even at 2% overall, a tool that makes up 1% of traffic stays silent while failing 100% of its calls."
+    opt_e7w3t9kh: "Each `find_garage` call already produced a span with status ERROR, so counted on its own it had a 100% error rate, far outside its normal weekly range. In the combined total of 40 tools, that was 1%, far below the 5% limit."
+    opt_n4x6d2bv: "Writing failures to an application log file records them for later reading, yet the on-duty alert counts span errors across all 40 tools. `find_garage` still stays at 1% of the combined total, so no alert goes out."
+    opt_q5z9j7mc: "Returning cached garage data with its age warns drivers about stale data, but hides the failing lookup behind a normal tool result. No alert fires to tell the person on duty that `find_garage` is broken."
+    opt_u8f2r6gy: "Each `find_garage` call already returns an error result and marks its span ERROR. Changing how the tool reports the failure doesn't fix a combined 40-tool alert where 1% sits below the 5% threshold."
   explanation_summary: >-
-    One fact decides: the spans said ERROR, so the failure was visible, but one small tool got lost in
-    the total. Count each tool apart and compare it with its own normal week. If the spans had said
-    OK, you would first let the tool report its errors.
+    One fact decides: the spans already said ERROR, yet one small tool got lost in the combined
+    total. Alert per tool when its error rate leaves its normal weekly range. Writing logs,
+    returning cached data, or changing error reporting won't fix a combined 5% limit. If the spans
+    had said OK, you would return an error result first.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/opentelemetry-spans#anthropictooluse-anthropicmcptooluse-and-anthropiccustomtooluse"

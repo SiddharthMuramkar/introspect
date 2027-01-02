@@ -18,32 +18,36 @@ tutor_notes: >-
   Each part already writes down its calls. Ask how the team could know which of these lines belong
   to one move, while 30 moves run at the same time.
 prompt_markdown: >-
-  A moving company's app plans about 30 moves at the same time. For each move, an orchestrator
+  A moving company's app plans about 30 moves at the same time, all in one planning batch. For each move, an orchestrator
   starts three workers, and each worker calls several tools. Each part writes its own log: the name
   of the call, the start and the length. One plan took six minutes instead of one. The team wanted
   to follow this move through all parts, but it couldn't. What should it change so that it can follow
   a move like this next time?
 options:
   - option_id: opt_w5n3k8tb
-    label: "Record the full prompt and the tool results of each call"
+    label: "Record prompt texts and tool outputs in each part's log line"
   - option_id: opt_c2j9v6mr
-    label: "Record the number of the move next to the name of each call"
+    label: "Record trace IDs and parent span IDs in each part's log line"
   - option_id: opt_x7f4q3hd
-    label: "Record each call that fails, even when the next try works"
+    label: "Record release tags and host servers in each part's log line"
   - option_id: opt_g8p6z2yk
-    label: "Record the total time of each move, and send an alert when it's high"
+    label: "Record retry counts and token totals in each part's log line"
 server_only:
   correct_option_ids:
     - opt_c2j9v6mr
   per_option_rationales:
-    opt_w5n3k8tb: "More text helps you understand a call after you have found it. But a call such as `check_trucks` doesn't say for which of the 30 moves it runs."
-    opt_c2j9v6mr: "All the calls are recorded, but nothing says which ones belong together. With the same number in each line, the calls of one move become one trace, and a slow call stands out. For this, each part has to pass the number on to the next part."
-    opt_x7f4q3hd: "Failed calls cost time, so this can help later. But a failed call doesn't say for which of the 30 moves it ran, either."
-    opt_g8p6z2yk: "With an alert, the team hears about a slow plan sooner. But it still can't follow the move through the parts, so it doesn't see which worker or which tool took the time."
+    opt_w5n3k8tb: "Full prompt text and tool outputs show what a call said, not which of the 30 concurrent move plans it belonged to. Separate part logs still carry nothing linking one move's calls together."
+    opt_c2j9v6mr: "All the calls are recorded, but nothing says which ones belong together. Saving one shared move trace ID and the parent span on each part's log line across the orchestrator, workers and tools joins that move's calls into one trace so the slow step stands out."
+    opt_x7f4q3hd: "Release tags and host servers identify which deployment and machine handled a call. Even if calls run on different releases or hosts, neither field links the orchestrator, worker and tool calls of one move plan together."
+    opt_g8p6z2yk: "Retry attempts and token counts help track failed calls and reply size, not follow a slow move plan. A slow plan need not hit retries, and neither field links the calls of one of the 30 concurrent moves across parts."
   explanation_summary: >-
-    The steps are recorded, but they aren't joined. That decides. One number for the whole move, passed
-    on from part to part, joins them. In a trace, this is the trace ID. If the steps were joined already
-    and you wanted to know what they said, you would need the text instead.
+    The steps are recorded, but they aren't joined. That decides. Saving one shared move trace ID
+    and the parent span in each part's log line links the orchestrator, worker and tool calls into
+    a trace — in OpenTelemetry, this shared ID is the trace ID. Full prompts and tool outputs add
+    text without joining lines, release tags and host servers don't connect one run's steps across
+    parts, and retry attempts and token counts don't join concurrent moves. If the steps were
+    joined already and you needed to see what they said, you would log full prompts and tool outputs
+    instead.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/opentelemetry"

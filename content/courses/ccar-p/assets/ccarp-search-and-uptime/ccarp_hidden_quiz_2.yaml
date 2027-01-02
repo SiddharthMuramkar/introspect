@@ -24,25 +24,26 @@ prompt_markdown: >-
   was on time, and no alert came. What makes this alert go out the next time this happens?
 options:
   - option_id: opt_k3y8c5wd
-    label: "Count each tool's errors on its own instead of in one total"
+    label: "Split the error-rate alert per tool against its weekly baseline"
   - option_id: opt_v9m2g7xj
-    label: "Test the alert each month with a deliberate ERROR span"
+    label: "Write each failed lookup to the tool server's error log file"
   - option_id: opt_p6h4b8zt
-    label: "Return the last saved timetable delays with their timestamp"
+    label: "Return cached timetable data with its age on lookup errors"
   - option_id: opt_s2q7n3rf
-    label: "Return an error result when the timetable server is down"
+    label: "Return an error result from the tool during lookup failures"
 server_only:
   correct_option_ids:
     - opt_s2q7n3rf
   per_option_rationales:
-    opt_k3y8c5wd: "A small number can get lost in a total. But this tool had no errors at all in these two days: each of its spans said OK."
-    opt_v9m2g7xj: "This test goes well: a call whose span says ERROR sets off the alert. But the tool still hides its real errors, so there is nothing to count."
-    opt_p6h4b8zt: "Customers then see that the delays are old. But the tool still returns a normal result, so its span says OK. No alert goes out, and nobody repairs the server."
-    opt_s2q7n3rf: "An alert can count only what the tool reports. When the tool raises the error or returns it as an error result, the span says ERROR, and the alert has something to count. Claude can then also say that it doesn't know."
+    opt_k3y8c5wd: "A small tool's errors can get lost in a combined total. But `get_delays` had no recorded errors at all in these two days: each of its spans said OK."
+    opt_v9m2g7xj: "An application log line records the failure, but the alert counts spans with the status ERROR. `get_delays` still returns a normal result, so its span says OK, and the alert has nothing to count."
+    opt_p6h4b8zt: "Customers then see how old the timetable data is. But the tool still returns a normal result, so its span says OK. No alert goes out, and nobody repairs the server."
+    opt_s2q7n3rf: "An alert can count only what the tool reports. When `get_delays` raises the error or returns it as an error result, its span says ERROR and the alert has failed calls to count. Claude can then also tell customers that live delays aren't available."
   explanation_summary: >-
-    A failure that looks like a normal result counts as a success. Then no number moves, however you
-    count and however often you test the alert. First make the failure visible. If the spans had said ERROR
-    and no alert had come, you would look at how the alert counts.
+    A failure that looks like a normal result counts as a success. Then no error count moves,
+    however you split the alert per tool, write error logs, or return cached timetable data with
+    its age. First make the failure visible as an error result. If the spans had already said
+    ERROR and no alert had come, you would split the alert per tool instead.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/opentelemetry-spans#anthropictooluse-anthropicmcptooluse-and-anthropiccustomtooluse"
