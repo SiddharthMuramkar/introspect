@@ -25,21 +25,21 @@ prompt_markdown: >-
   alert work the next time?
 options:
   - option_id: opt_e7w3t9kh
-    label: "Monitor each tool's error rate under its own alert rule"
+    label: "Compare each tool's error rate with its own normal week in a separate alert rule per tool"
   - option_id: opt_n4x6d2bv
-    label: "Return an error result from a tool when a lookup fails"
+    label: "Return an error result from a tool when a lookup fails and count it in the all-tools error rate"
   - option_id: opt_q5z9j7mc
-    label: "Return saved tool data with a timestamp when a lookup fails"
+    label: "Widen the all-tools error-rate alert window from one hour to twenty-four hours"
   - option_id: opt_u8f2r6gy
-    label: "Deliver tool error alerts directly to the person on duty"
+    label: "Add an escalation page to the person on duty when the all-tools alert is not acknowledged"
 server_only:
   correct_option_ids:
     - opt_e7w3t9kh
   per_option_rationales:
     opt_e7w3t9kh: "Counted on its own, `find_garage` had 100% failed calls. In the combined total of 40 tools, that was 1%, far below the 5% limit."
-    opt_n4x6d2bv: "The tool already did that: each `find_garage` call came back as an error result and its span had the status ERROR. The failure was visible, just drowned out in the 40-tool total."
-    opt_q5z9j7mc: "Returning saved data turns the outage into a normal OK result, so the error count drops to 0% and the alert still never fires."
-    opt_u8f2r6gy: "The alert already goes to the person on duty. Routing doesn't help while a 1% tool stays hidden below the 5% all-tools threshold."
+    opt_n4x6d2bv: "The tool already did that: each `find_garage` call came back as an error result and its span had the status ERROR. Counting it in the all-tools rate changes nothing, because it is drowned out in the 40-tool total."
+    opt_q5z9j7mc: "A longer window changes how long calls are collected, not the share. `find_garage` is still 1% of all tool calls, below the 5% limit, so the alert still never fires."
+    opt_u8f2r6gy: "An escalation page only follows an alert that fired. The all-tools rate stayed at 1%, below the 5% limit, so there was nothing to escalate."
   explanation_summary: >-
     One fact decides: the spans said ERROR, so the failure was visible, but one small tool got lost in
     the combined total. Monitor each tool's error rate on its own and compare it with its normal week.

@@ -24,20 +24,20 @@ prompt_markdown: >-
   last Friday. The team must find out at which step these orders stop. What should it do for that?
 options:
   - option_id: opt_d9g4x7nk
-    label: "Inspect stored per-order trace records for this morning's failed orders"
+    label: "Inspect stored per-order trace records (orchestrator, worker and tool steps with their status) for this morning's failed orders"
   - option_id: opt_a5r8w2hj
-    label: "Inspect stored per-order customer-facing response records for this morning's failed orders"
+    label: "Inspect stored per-order reply-quality grading records (rubric scores for the final reply) for this morning's failed orders"
   - option_id: opt_t6b3m9qv
-    label: "Inspect stored per-order pre-release test-run records for the workers that handled this morning's failed orders"
+    label: "Inspect stored per-order model-call usage records (token counts and total time) for this morning's failed orders"
   - option_id: opt_f2z7k4py
-    label: "Inspect stored per-order API error and stop-reason records for this morning's failed orders"
+    label: "Inspect stored per-order API response records (error type and stop reason) for this morning's failed orders"
 server_only:
   correct_option_ids:
     - opt_d9g4x7nk
   per_option_rationales:
     opt_d9g4x7nk: "The alert has already said how many orders fail. Each order's trace lists its orchestrator, worker and tool steps, so inspecting stored trace records from this morning's failed orders shows the last step that worked and the first one that stopped."
-    opt_a5r8w2hj: "Customers only read, \"Please try again.\" So the stored response of each failed order is the same generic text, and it doesn't name the step where the order stopped."
-    opt_t6b3m9qv: "Each worker passed its own test last Friday, and the failures began this morning. Old test-run records show what worked then, not which step in this morning's runs stopped."
+    opt_a5r8w2hj: "Customers only read, \"Please try again.\" So every failed order gets the same generic reply and the same grade, and a grade of the final reply doesn't name the step where the order stopped."
+    opt_t6b3m9qv: "Token counts and total time are one number per order. They can show that an order was short or slow, but not which orchestrator, worker or tool step stopped it, and the alert already said how many orders fail."
     opt_f2z7k4py: "Stored per-order API error and stop-reason records show failed model requests, cut-offs or refusals. They don't pinpoint which orchestrator, worker or tool step stopped an order, and a tool failure can still end with a normal reply."
   explanation_summary: >-
     The team knows that orders fail, and how often. The open question is which step stopped, and
