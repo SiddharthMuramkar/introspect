@@ -106,7 +106,7 @@ teaching_beats:
     check_goal: >
       Learner diagnoses two failures in a photo-tagging team: a subagent whose own tools
       list lacks the tool its job needs, and a brief that leaves out a fact the isolated
-      subagent can't see. Quiz 2 practises the Task wiring from Exam Guide v1.2.
+      subagent can't see. Quiz 2 practises limiting a subagent through its own tools list.
     asset_ids:
       - asset_d1_t2_l2_isolation_check
     pinned_source_refs:

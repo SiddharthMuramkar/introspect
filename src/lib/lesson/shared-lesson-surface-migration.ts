@@ -23,7 +23,7 @@ const NEUTRAL_SHARED_ASSET_REVISIONS: Readonly<
   },
   asset_d1_t2_l2_quiz_2: {
     previous: "b935ea70454ed6dd1b15f412345e8c13714fa50bcfa0d400be6a199fa96933fb",
-    neutral: "566a4d7279dbad798c9236cb5e9feda94130cdf4bebf0301fafc5120ef4235f2",
+    neutral: "33fcd4fed739dedaead5bbb6d1817af48b5b2adc92bec315aa5d26ef53af3777",
   },
   asset_d1_t2_l2_quiz_2_twin: {
     previous: "73984dfca964b5a5ec154fbd495bb897c55c06b06d561b90f34b4db9273c0d13",
@@ -39,7 +39,7 @@ const NEUTRAL_SHARED_ASSET_REVISIONS: Readonly<
   },
   asset_d4_t1_l2_quiz_1: {
     previous: "03e0675e20d0b6f4d9586910db841cfd09bd89e45c66aa39246bb312d759ed71",
-    neutral: "830632d17fed4bb74f00f8a1dc8faf9594288dfaca90c5d70b51da478fa1a7a1",
+    neutral: "5262f9932321e3a734eded89212955a5f0966636acec9dc908682aec11652c56",
   },
   asset_d4_t1_l2_quiz_1_twin: {
     previous: "f712fbad83375a11901c1488923f946093a74a35168e99521811623daa356b8d",

@@ -17,20 +17,20 @@ source_refs:
 tutor_notes: >
   Verify the learner separates enforcing a subagent's tool boundary (its own `tools` list or
   `disallowedTools`) from the coordinator's `allowedTools` (which only auto-approves tools),
-  the subagent's `description` (routing only), and `prompt` guidance (not enforced).
+  a run-wide deny rule, and a tool restriction on the other subagent.
 prompt_markdown: >-
-  A publishing team sets up a coordinator with a `fact_checker` subagent. The `fact_checker`
-  subagent must not be able to use the `Edit` tool, while the coordinator still needs `Edit`
-  for its own work. Which setup enforces that limit?
+  A publishing team runs two subagents, `fact_checker` and `source_checker`. Both need
+  `Read` and `Grep`. The coordinator needs `Edit` to fix the draft, and `source_checker`
+  needs it to fix citations. `fact_checker` must be read-only. What should the team change?
 options:
   - option_id: opt_t6h2n8v3
-    label: "List only read-only tools in the `tools` field of `fact_checker`, leaving out `Edit`"
+    label: "Set `fact_checker`'s `tools` to `Read` and `Grep`"
   - option_id: opt_r3g7k4m9
-    label: "Leave `Edit` out of the coordinator's `allowedTools` list so subagents cannot inherit it"
+    label: "Leave `Edit` out of the coordinator's `allowedTools` list"
   - option_id: opt_v9j4p3w7
-    label: "Tell `fact_checker` in its `prompt` field never to call `Edit` during a review"
+    label: "Put `Edit` in `disallowedTools` for the coordinator's run"
   - option_id: opt_w5k8q6x2
-    label: "Mark `fact_checker` as read-only in its `description` field under `agents`"
+    label: "Set `source_checker`'s `tools` to `Read` and `Grep`"
 server_only:
   correct_option_ids:
     - opt_t6h2n8v3
@@ -38,17 +38,17 @@ server_only:
     opt_t6h2n8v3: >
       A subagent can use only what its own `tools` list gives it. Leaving `Edit` out of that
       list blocks `fact_checker` from editing files while keeping `Edit` available to the
-      coordinator.
+      coordinator and `source_checker`.
     opt_r3g7k4m9: >
       The coordinator's `allowedTools` list approves tools in advance; it does not take tools
       away from a subagent or stop a subagent without its own `tools` list from inheriting
       `Edit`.
     opt_v9j4p3w7: >
-      A line in `prompt` is guidance, not a boundary. Because `Edit` is still available to
-      `fact_checker`, the model can still call it.
+      A run-wide deny rule would block `Edit` for the coordinator too. The coordinator still needs
+      that tool, so restrict the subagent's own list.
     opt_w5k8q6x2: >
-      A subagent's `description` helps the coordinator decide when to delegate; it does not
-      restrict which tools the subagent can call.
+      That restricts the wrong subagent. `source_checker` needs to edit citations, and this change
+      does not limit `fact_checker`.
   explanation_summary: >
     Limit a subagent with its own `tools` list (or `disallowedTools`). The coordinator's
     `allowedTools` only approves tools in advance and does not restrict a subagent,

@@ -415,10 +415,6 @@ shared_lessons:
         home_says: "multiple Task tool calls"
         this_exam_says: "multiple Agent tool calls"
       - step: beat_2_agent_definition_contract
-        field: check_goal
-        home_says: "Quiz 2 practises the Task wiring from Exam Guide v1.2."
-        this_exam_says: "Quiz 2 practises limiting a subagent through its own tools list."
-      - step: beat_2_agent_definition_contract
         field: exam_traps
         home_says: "Omitting 'Task' from the coordinator's allowedTools when tested on Exam Guide v1.2 coordinator wiring (or conflating allowedTools auto-approval with tool availability in live SDK releases)"
         this_exam_says: "Conflating allowedTools auto-approval with tool availability (allowedTools only skips approval prompts; tools or disallowedTools limits which tools a subagent or coordinator can use)"
