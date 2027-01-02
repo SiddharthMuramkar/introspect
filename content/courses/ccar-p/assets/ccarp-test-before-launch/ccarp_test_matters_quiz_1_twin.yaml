@@ -25,18 +25,18 @@ prompt_markdown: >-
   and takes two hours. Which cases should run right after this change?
 options:
   - option_id: opt_z7f3r8wk
-    label: "The cases for tours, because their replies are long"
+    label: "Run the long-answer cases for tours and group bookings"
   - option_id: opt_d2p6v9hm
-    label: "The full suite of 500 cases, with the cases of all six skills"
+    label: "Run all 500 existing cases across the six skills"
   - option_id: opt_k4c8t5xg
-    label: "The core set of the most common requests, and each of the safety cases"
+    label: "Run the common requests and safety cases across the six skills"
   - option_id: opt_q9j5b3ny
-    label: "New cases that count the sentences in each reply, for all six skills"
+    label: "Run new sentence-count checks across the six skills"
 server_only:
   correct_option_ids:
     - opt_d2p6v9hm
   per_option_rationales:
-    opt_z7f3r8wk: "Tours are the likely place for damage, but not the only one. A short reply about a lost passport can leave out the one step that matters."
+    opt_z7f3r8wk: "Long answers are likely to change in tours or group bookings, but other skills use the same instruction. A short reply about a lost passport can leave out the one step that matters."
     opt_d2p6v9hm: "Each skill works with this system prompt, so the line can change each reply. Two hours is a fair price. Such a line looked harmless at Anthropic too, in April 2026. Later, one test in a broader set showed a 3% drop."
     opt_k4c8t5xg: "The core set is a good start for each change. But the line also reaches rare requests, for example about groups, and this set doesn't hold them."
     opt_q9j5b3ny: "This shows that the replies are short. It doesn't show what the short replies leave out, and that is the risk here."
