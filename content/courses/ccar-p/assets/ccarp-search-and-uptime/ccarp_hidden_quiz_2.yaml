@@ -24,11 +24,11 @@ prompt_markdown: >-
   was on time, and no alert came. What makes this alert go out the next time this happens?
 options:
   - option_id: opt_k3y8c5wd
-    label: "Alert on each tool's failed calls in its own monitoring rule"
+    label: "Count each tool's failed calls against its own normal weekly range in a separate rule"
   - option_id: opt_v9m2g7xj
-    label: "Alert when reply stop reasons pass a normal weekly range"
+    label: "Write each failed timetable request to the tool's application log during a server outage"
   - option_id: opt_p6h4b8zt
-    label: "Return saved tool data with a timestamp during a server outage"
+    label: "Return the last saved timetable data with its age during a server outage"
   - option_id: opt_s2q7n3rf
     label: "Return an error result from the tool during a server outage"
 server_only:
@@ -36,12 +36,12 @@ server_only:
     - opt_s2q7n3rf
   per_option_rationales:
     opt_k3y8c5wd: "A small tool's errors can get lost in a combined total. But `get_delays` had no recorded errors at all in these two days: each of its spans said OK."
-    opt_v9m2g7xj: "Stop reasons catch cut-off replies and refusals that return HTTP 200. Here each reply finished normally because `get_delays` returned \"No delays\", so stop reasons stayed normal and this alert still wouldn't fire."
-    opt_p6h4b8zt: "Customers then see that the timetable data is old. But the tool still returns a normal result, so its span says OK. No alert goes out, and nobody repairs the server."
+    opt_v9m2g7xj: "An application log line records the failure, but the alert counts spans with the status ERROR. `get_delays` still returns a normal result, so its span says OK, and the alert has nothing to count."
+    opt_p6h4b8zt: "Customers then see how old the timetable data is. But the tool still returns a normal result, so its span says OK. No alert goes out, and nobody repairs the server."
     opt_s2q7n3rf: "An alert can count only what the tool reports. When `get_delays` raises the error or returns it as an error result, its span says ERROR and the alert has failed calls to count. Claude can then also tell customers that live delays aren't available."
   explanation_summary: >-
     A failure that looks like a normal result counts as a success. Then no error count moves,
-    however you split the alerts or track stop reasons. First make the failure visible as an error
+    however you split the alerts or log the failures. First make the failure visible as an error
     result. If the spans had already said ERROR and no alert had come, you would look at how the
     alert splits or counts them.
   grading_source_refs:
