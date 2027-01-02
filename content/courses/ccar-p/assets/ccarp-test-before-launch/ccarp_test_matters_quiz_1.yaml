@@ -22,20 +22,20 @@ prompt_markdown: >-
   night. Which cases should also run right after this change?
 options:
   - option_id: opt_m3x7c5rd
-    label: "The past chats where this tool failed, and the core set"
+    label: "The cases with the old location error, plus the core set"
   - option_id: opt_h8w4k2pj
-    label: "All 800 cases in the full suite, up to booking"
+    label: "The cases for booking and pickup, plus the core set"
   - option_id: opt_b6n9f3tz
-    label: "A fresh random sample of 100 chats, and the core set"
+    label: "A fixed sample of 100 rental chats, plus the core set"
   - option_id: opt_y5q2g7vs
-    label: "Each case that calls this tool, and the core set"
+    label: "The cases that use the changed tool, plus the core set"
 server_only:
   correct_option_ids:
     - opt_y5q2g7vs
   per_option_rationales:
     opt_m3x7c5rd: "These show if the old mistake is gone. They don't show if the tool now fails for customers who got the right city before."
-    opt_h8w4k2pj: "This would find each problem too, but it takes four hours for one tool description. The full suite runs tonight anyway, and it should run again before a release."
-    opt_b6n9f3tz: "Chance decides what runs. Perhaps only five of the 100 cases call this tool. And when the sample changes each time, you can't compare the score with the last one."
+    opt_h8w4k2pj: "This checks two common tasks. Other cases, such as finding a station to return a bike, can call the same tool and would go untested."
+    opt_b6n9f3tz: "A fixed sample makes scores comparable across runs. But it may include only a few cases that call the changed tool and miss other ways the tool is used."
     opt_y5q2g7vs: "The change can reach the cases that call the tool, so all of them run. The core set is small, and it also shows if Claude now picks this tool for a common request that needs another one. The rest can wait for tonight."
   explanation_summary: >-
     Ask what the change can reach. For one tool, run each case that calls it. Add the core set:

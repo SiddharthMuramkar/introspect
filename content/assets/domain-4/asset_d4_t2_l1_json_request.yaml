@@ -21,9 +21,8 @@ tutor_notes: >
   no effect on prose or structured outputs. Only six of the twenty combinations reach the
   goal: "Two tools, any" with `strict` ticked (for both messages) and "Structured outputs"
   (for both messages, ticked or not). When discussing `any` or structured outputs after the
-  learner tries them, note the exam guide vs. current docs: the exam guide calls a tool with
-  a JSON Schema the most reliable way and says `any` guarantees a call, whereas today
-  structured outputs need no tool and several newer models refuse `any` and forced tools.
+  learner tries them, note that structured outputs need no tool and several newer models
+  refuse both `any` and a forced tool.
 lab:
   form: size
   goal: "Get both messages as the right record."
@@ -157,7 +156,7 @@ lab:
         }
       reply_headers:
         - { line: 5, name: "Your data" }
-      why: "With `any`, Claude picked `log_bug`, yet without `strict` it sent `failures` as text (`\"3\"`). The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+      why: "With `any`, Claude picked `log_bug`, yet without `strict` it sent `failures` as text (`\"3\"`). Structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
     - id: any_bug_strict
       when: { ask: any, message: bug, strict_tools: true }
       code: |
@@ -170,7 +169,7 @@ lab:
         }
       reply_headers:
         - { line: 5, name: "Your data" }
-      why: "Goal reached: `any` with `strict` returns the right bug record with a real number, and the other message works too. The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+      why: "Goal reached: `any` with `strict` returns the right bug record with a real number, and the other message works too. Structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
     - id: any_quote_loose
       when: { ask: any, message: quote, strict_tools: false }
       code: |
@@ -183,7 +182,7 @@ lab:
         }
       reply_headers:
         - { line: 5, name: "Your data" }
-      why: "With `any`, Claude picked `log_quote`, yet without `strict` it sent `pages` as text (`\"12\"`). The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+      why: "With `any`, Claude picked `log_quote`, yet without `strict` it sent `pages` as text (`\"12\"`). Structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
     - id: any_quote_strict
       when: { ask: any, message: quote, strict_tools: true }
       code: |
@@ -196,7 +195,7 @@ lab:
         }
       reply_headers:
         - { line: 5, name: "Your data" }
-      why: "Goal reached: `any` with `strict` returns the right quote record with a real number, and the other message works too. The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+      why: "Goal reached: `any` with `strict` returns the right quote record with a real number, and the other message works too. Structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
     - id: forced_bug_loose
       when: { ask: forced, message: bug, strict_tools: false }
       code: |
@@ -261,7 +260,7 @@ lab:
         }
       reply_headers:
         - { line: 5, name: "Your data" }
-      why: "Goal reached: one schema returns the right bug record, the other message works too, and `strict` on tools changes nothing here. The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+      why: "Goal reached: one schema returns the right bug record, the other message works too, and `strict` on tools changes nothing here. Structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
     - id: structured_quote
       when: { ask: structured, message: quote }
       code: |
@@ -274,4 +273,4 @@ lab:
         }
       reply_headers:
         - { line: 5, name: "Your data" }
-      why: "Goal reached: one schema returns the right quote record, the other message works too, and `strict` on tools changes nothing here. The exam guide says a tool with a JSON Schema is the most reliable way and `any` guarantees a call; today structured outputs need no tool, and several newer models refuse both `any` and a forced tool."
+      why: "Goal reached: one schema returns the right quote record, the other message works too, and `strict` on tools changes nothing here. Structured outputs need no tool, and several newer models refuse both `any` and a forced tool."

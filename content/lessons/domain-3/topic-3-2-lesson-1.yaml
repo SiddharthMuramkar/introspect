@@ -143,7 +143,7 @@ teaching_beats:
 
         A **forked session** copies the chat. A skill with `context: fork` in `SKILL.md` does the opposite: it starts **the skill's subagent** without your chat history. That worker handles the heavy reading in its own clean transcript and sends back only a short summary.
 
-        Because the skill's subagent never sees your earlier chat, keep `SKILL.md` instructions self-contained.
+        Because the skill's subagent never sees your earlier chat, keep `SKILL.md` instructions self-contained. The exam guide puts team commands in the commands folder and gives your own version another name. Today both folders work.
       try_it: "In Decision 2 of the Harborline Freight walkthrough below, pick how to fix the report that /port-check sends back, then click Choose. If you already finished Decision 2, click Start over."
       opener: "In Decision 2, what could `/port-check` see when it started, and what could it not see?"
       starters:

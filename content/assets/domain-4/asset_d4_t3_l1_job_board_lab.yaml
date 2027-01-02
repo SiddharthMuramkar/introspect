@@ -111,7 +111,7 @@ lab:
     - when: { hours: r4, trial: true }
       line: "On time on the slowest day: 28 hours, 2 hours to spare."
       why: "An ad that just missed a batch waits 4 hours plus up to 24 in the batch (28 total), leaving 2 hours to spare with as few batches as possible—and the 25-ad trial caught prompt issues before the batch ran."
-      note: "The exam guide has the same example. 20 to 50 rows is our advice, not the docs'."
+      note: "20 to 50 rows is our advice, not the docs'."
     - when: { hours: r5, trial: true }
       line: "On time on the slowest day (29 hours), only 1 hour to spare."
       why: "Waiting 5 hours plus 24 in the batch leaves just 1 hour to spare—less than the 2-hour buffer you need for loading results or retries."

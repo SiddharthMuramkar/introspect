@@ -42,8 +42,8 @@ server_only:
   explanation_summary: >-
     Spend limited few-shot slots on borderline cases currently failing in production rather
     than duplicating gray areas that already work. Each targeted example should pick one
-    definitive label and state briefly why the competing label loses—two to four examples
-    (three to five in today's docs) outperform bloated sets.
+    definitive label and state briefly why the competing label loses—three to five
+    examples outperform bloated sets.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/multishot-prompting"

@@ -45,8 +45,8 @@ server_only:
     opt_pfwkztn4: "This would work, but it adds a second server to look after for a limit that the first one already offers as a setting."
   explanation_summary: >
     For a standard service, start with a maintained MCP server that you trust, and check its
-    settings before you write code. Build a custom server when your own rules must be enforced and
-    no setting covers them.
+    settings before you write code. In Claude Code, build a custom server when your own rules must
+    be enforced and no setting covers them.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "claude-code/mcp"

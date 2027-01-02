@@ -361,6 +361,62 @@ export async function deleteProductionSurfaceInTx(
 }
 
 /**
+ * Advances a compatible authored surface under the release migration's session lock.
+ * The old replay responses belong to the previous definitions and are invalidated atomically.
+ */
+export async function refreshAuthoredSurfaceInTx(
+  client: PoolClient,
+  previous: ProductionSurfaceRowInternal,
+  next: {
+    createSurfaceMessage: Record<string, unknown>;
+    state: Record<string, unknown>;
+    serverSecrets: Record<string, unknown> | null;
+    assetId: string;
+    authoredContentSha256: string;
+    now: Date;
+  }
+): Promise<void> {
+  const redaction = { allowGradedFeedbackSlice: previous.widgetKind === 'concept_check' };
+  assertZeroSecretsSerialized(
+    next.createSurfaceMessage,
+    'refreshAuthoredSurfaceInTx.snapshot',
+    redaction
+  );
+  assertZeroSecretsSerialized(next.state, 'refreshAuthoredSurfaceInTx.state', redaction);
+  validateA2uiMessages([next.createSurfaceMessage]);
+
+  const updated = await client.query(
+    `UPDATE surfaces
+        SET public_snapshot_json = $5,
+            state_json = $6,
+            server_secrets_json = $7,
+            asset_id = $8,
+            authored_content_sha256 = $9,
+            revision = revision + 1,
+            updated_at = $10
+      WHERE session_id = $1 AND surface_id = $2 AND revision = $3
+        AND authored_content_sha256 IS NOT DISTINCT FROM $4`,
+    [
+      previous.sessionId,
+      previous.surfaceId,
+      previous.revision,
+      previous.authoredContentSha256 ?? null,
+      JSON.stringify(next.createSurfaceMessage),
+      JSON.stringify(next.state),
+      next.serverSecrets ? JSON.stringify(next.serverSecrets) : null,
+      next.assetId,
+      next.authoredContentSha256,
+      next.now,
+    ]
+  );
+  if (updated.rowCount !== 1) throw new Error('Authored surface changed during release migration');
+  await client.query(
+    'DELETE FROM submissions WHERE session_id = $1 AND surface_id = $2',
+    [previous.sessionId, previous.surfaceId]
+  );
+}
+
+/**
  * Inserts a freshly compiled surface at `initialRevision` (default `1`) inside an active
  * migration/retake transaction, enforcing zero-secret serialization and A2UI v1.0 catalog validation.
  */

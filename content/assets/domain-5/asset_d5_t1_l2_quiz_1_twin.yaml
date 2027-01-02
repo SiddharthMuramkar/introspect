@@ -19,12 +19,11 @@ tutor_notes: >-
   Check which assistant handles standalone one-off questions versus long tool-heavy tasks
   anchored by turn-one rules. A bare sliding window fits only the stateless one-off case.
 prompt_markdown: >-
-  Under the exam guide's sliding-window pattern (no thinking blocks returned), four
-  assistants keep the latest six turns: `svc-alpha` gets a turn-one PostgreSQL 16 rule
-  before 18 schema lookups; `svc-beta` gets a turn-one email-redaction rule before 14 log
-  reads; `svc-gamma` gets five migration constraints on turn one before 12 file edits;
-  `svc-delta` answers standalone one-off cron syntax questions. Which assistant fits this
-  setup?
+  Four assistants keep only the latest six turns of a chat (no thinking blocks returned):
+  `svc-alpha` gets a turn-one PostgreSQL 16 rule before 18 schema lookups; `svc-beta` gets a
+  turn-one email-redaction rule before 14 log reads; `svc-gamma` gets five migration
+  constraints on turn one before 12 file edits; `svc-delta` answers standalone one-off cron
+  syntax questions. Which assistant fits this setup?
 options:
   - option_id: opt_t5121a_f8m4
     label: "`svc-alpha` fits the six-turn sliding window safely while the other three need proactive compaction"
@@ -42,7 +41,7 @@ server_only:
     opt_t5121b_z3w7: "`svc-beta` runs 14 log reads after its turn-one email-redaction rule, causing a six-turn sliding window to discard the redaction constraint mid-session."
     opt_t5121c_k5v2: "`svc-gamma` executes 12 file edits after receiving five turn-one migration constraints, so dropping old turns erases those constraints before edits finish."
     opt_t5121d_p9x6: "`svc-delta` handles standalone one-off cron queries that do not rely on earlier turns, whereas the other three depend on turn-one rules and require proactive compaction."
-  explanation_summary: "Under the exam guide's sliding-window model, keeping only recent turns suits standalone one-off queries like `svc-delta`. Long tool-heavy workflows carrying turn-one rules (`svc-alpha`, `svc-beta`, `svc-gamma`) lose early constraints under bare truncation and need proactive compaction instead."
+  explanation_summary: "Keeping only recent turns suits standalone one-off queries like `svc-delta`. Long tool-heavy workflows carrying turn-one rules (`svc-alpha`, `svc-beta`, `svc-gamma`) lose early constraints under bare truncation and need proactive compaction instead."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/compaction"

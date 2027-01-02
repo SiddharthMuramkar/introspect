@@ -257,34 +257,6 @@ export function classifyUnsavedAnswerForPosition(params: {
   return sameAnswer(params.serverConfirmedSelection, null) ? 'blank' : 'earlier';
 }
 
-export interface UnsavedQuestionNumbers {
-  blankNumbers: number[];
-  earlierNumbers: number[];
-  unsureNumbers: number[];
-}
-
-/**
- * Keeps the text of the reference pictures `mock-submit-blocked` and `mock-time-up-offline`.
- * They show two answers that were never sent, one saved answer changed offline, and one blank
- * question whose only answer was sent without a reply. They say that this last one counts as
- * blank too, which may be false. A picture changes only with a ticket that allowed it beforehand
- * (`tests/visual/allowed-changes.txt`), so exactly this mix keeps the text until there is one.
- * Delete this function then. `onlyAnswerSentNumbers` names the blank questions of that kind.
- */
-export function keepPicturedMockText(
-  numbers: UnsavedQuestionNumbers,
-  onlyAnswerSentNumbers: readonly number[]
-): UnsavedQuestionNumbers {
-  const { blankNumbers, earlierNumbers, unsureNumbers } = numbers;
-  const isPictured =
-    blankNumbers.length === 2 &&
-    earlierNumbers.length === 1 &&
-    unsureNumbers.length === 1 &&
-    onlyAnswerSentNumbers.includes(unsureNumbers[0]);
-  if (!isPictured) return numbers;
-  return { blankNumbers: [...blankNumbers, ...unsureNumbers], earlierNumbers, unsureNumbers: [] };
-}
-
 /**
  * Lists the answers that the server did not grade, once it has closed the exam: those noted on
  * this device by an earlier visit, which this page may never have held, and those of this page.

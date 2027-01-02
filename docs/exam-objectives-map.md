@@ -221,7 +221,7 @@ _None_
 | Lesson & Beat | `beat_id` | Beat Title | Learner Step Title | Beat Widget (`widget_kind`) |
 | --- | --- | --- | --- | --- |
 | **1.2.2 Step 1** (`topic-1-2-lesson-2`) | `beat_1_context_isolation` | Subagent Context Isolation & Complete Task Briefs | What a new subagent knows | `asset_d1_t2_l2_spawning_walkthrough` (`scenario_walkthrough`) *(shared: 1.3, 1.2)* |
-| **1.2.2 Step 2** (`topic-1-2-lesson-2`) | `beat_2_agent_definition_contract` | Authoring Programmatic AgentDefinition Contracts & Coordinator Wiring | Wire up AgentDefinition and the Task tool | `asset_d1_t2_l2_isolation_check` (`concept_check`) |
+| **1.2.2 Step 2** (`topic-1-2-lesson-2`) | `beat_2_agent_definition_contract` | Authoring Programmatic AgentDefinition Contracts & Coordinator Wiring | Wire up AgentDefinition and start subagents | `asset_d1_t2_l2_isolation_check` (`concept_check`) |
 | **1.2.2 Step 3** (`topic-1-2-lesson-2`) | `beat_3_parallel_task_fanout` | Parallel Subagent Invocation & Per-Worker Model Tiering | Run several workers | `asset_d1_t2_l2_spawning_walkthrough` (`scenario_walkthrough`) *(shared: 1.3, 1.2)* |
 | **1.2.2 Step 4** (`topic-1-2-lesson-2`) | `beat_4_coordinator_refinement` | Targeted Follow-Up Passes & Preventing Leaf-Worker Recursion | When a report comes back incomplete | `asset_d1_t2_l2_refinement_check` (`concept_check`) *(shared: 1.2, 1.3)* |
 | **1.2.3 Step 1** *(Lab)* (`topic-1-2-lesson-3`) | `beat_1_coordinator_contract` | Meridian Coordinator & Specialist Contracts | Set up a worker's tools and brief | `asset_d1_t2_l3_ex4_arch` (`config_inspector`) *(shared: 1.2, 1.3)* |

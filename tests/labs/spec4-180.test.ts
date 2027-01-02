@@ -387,9 +387,10 @@ describe('4.3.1 Step 4 — asset_d4_t3_l1_job_board_lab (all 48 combinations + i
         const usualRow = run.rows.usual_day;
         const slowestRow = run.rows.slowest_day;
 
-        // No unfilled placeholders remain anywhere
+        // No unfilled placeholders remain anywhere, and no text names the exam guide (#244)
         for (const text of [usualRow.text, slowestRow.text, run.line, run.why, run.note ?? '']) {
           expect(text, `${key} unfilled placeholder`).not.toMatch(/\{[^}]+\}/);
+          expect(text, key).not.toMatch(/exam guide/i);
         }
 
         if (trial) {
@@ -411,7 +412,6 @@ describe('4.3.1 Step 4 — asset_d4_t3_l1_job_board_lab (all 48 combinations + i
             expect(slowestRow.text, key).toContain('28 total, 2 left over');
             expect(run.goalReached, key).toBe(true);
             expect(player.completed, key).toBe(true);
-            expect(run.note, key).toContain('The exam guide has the same example.');
             goalCombos.push(key);
           } else if (hours === 5) {
             expect(slowestRow.right, key).toBe(false);

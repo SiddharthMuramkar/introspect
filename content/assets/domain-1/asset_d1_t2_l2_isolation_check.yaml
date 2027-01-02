@@ -20,7 +20,7 @@ tutor_notes: >
   Multi-select check (2 correct answers). Confirm the learner links each symptom to its
   cause: a subagent uses what its own tools list gives it, and it starts in an isolated
   context window, so finished work has to be named in the brief. Don't name the two before
-  the learner answers. The Task wiring from the exam guide comes back in Quiz 2.
+  the learner answers.
 prompt_markdown: >-
   A wildlife park is tagging its old photos. The coordinator starts two `photo_tagger`
   subagents. In `AgentDefinition`, `photo_tagger` has `Glob` and `Write` in its `tools`.
@@ -57,8 +57,8 @@ server_only:
   explanation_summary: >
     A subagent's own `tools` list sets what it can use, and its brief carries each fact that
     its job depends on, including what other workers have finished. The coordinator's
-    `allowedTools` is a separate list. On the exam it must include `Task`, so that the
-    coordinator can start subagents.
+    `allowedTools` is a separate list: it approves tools in advance and gives a subagent
+    nothing.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"
