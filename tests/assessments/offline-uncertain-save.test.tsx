@@ -1029,8 +1029,7 @@ describe.each(CASES)(
   }
 );
 
-describe('MockExamRunner: the mix of unsaved answers in two reference pictures', () => {
-  // `mock-submit-blocked` and `mock-time-up-offline` in tests/visual. See `keepPicturedMockText`.
+describe('MockExamRunner: mixed outcomes for unsaved answers', () => {
   let dom: ReturnType<typeof createMiniDom>;
   let container: MiniElement;
   let root: Root | null = null;
@@ -1094,7 +1093,7 @@ describe('MockExamRunner: the mix of unsaved answers in two reference pictures',
     vi.unstubAllGlobals();
   });
 
-  it('keeps its text in the Submit box, and no other mix gets that text', async () => {
+  it('distinguishes confirmed blanks from unconfirmed saves in the Submit box', async () => {
     const submitWarning = async () => {
       await click('review-submit-button');
       await click('confirm-submit-button');
@@ -1102,7 +1101,7 @@ describe('MockExamRunner: the mix of unsaved answers in two reference pictures',
     };
     await start({ answersQuestion5: false });
     expect(await submitWarning()).toContain(
-      "Questions 2 to 4 aren't saved yet. If you submit now, they count as blank. For question 1, your earlier answer counts.Try again"
+      "Questions 3 and 4 aren't saved yet. If you submit now, they count as blank. For question 1, your earlier answer counts. Question 2 may not be saved yet. If you submit now, it may count as blank, or your earlier answer may count.Try again"
     );
     await start({ answersQuestion5: true });
     expect(await submitWarning()).toContain(
@@ -1110,7 +1109,7 @@ describe('MockExamRunner: the mix of unsaved answers in two reference pictures',
     );
   });
 
-  it('keeps its text in the time-up bar, and no other mix gets that text', async () => {
+  it('distinguishes confirmed blanks from unconfirmed saves in the time-up bar', async () => {
     const expectTimeUpBar = async (text: string) => {
       setDeviceClock(7_200_000);
       await vi.waitFor(async () => {
@@ -1121,7 +1120,7 @@ describe('MockExamRunner: the mix of unsaved answers in two reference pictures',
     };
     await start({ answersQuestion5: false });
     await expectTimeUpBar(
-      "Time's up. Questions 2 to 4 weren't saved in time and count as blank. For question 1, your earlier answer counts. Your results"
+      "Time's up. Questions 3 and 4 weren't saved in time and count as blank. For question 1, your earlier answer counts. Question 2 may not have been saved in time. It may count as blank, or your earlier answer may count. Your results"
     );
     await start({ answersQuestion5: true });
     await expectTimeUpBar(

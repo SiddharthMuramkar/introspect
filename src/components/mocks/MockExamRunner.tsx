@@ -42,7 +42,6 @@ import {
   formatOfflineWaitingStatus,
   formatTimeUpBannerText,
   isAbortError,
-  keepPicturedMockText,
   listUngradedAnswers,
   resolveSaveAnnouncementTransition,
   type SaveAnnouncementBucket,
@@ -91,7 +90,6 @@ import {
   hydrateResponsesFromDeviceBuffer,
   isPageNewerThanSavedClock,
   isReviewHistoryActive,
-  mayHoldEarlierAnswer,
   mergeServerItemsIntoResponses,
   mergeStorageBufferIntoResponses,
   parseServerNowMs,
@@ -756,14 +754,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     stopSubmitNoReplyPolling();
   }, [stopSubmitNoReplyPolling]);
 
-  /** True when the server had no answer here and no answer older than this one was sent. */
-  const isOnlyAnswerSent = useCallback(
-    (pos: number, serverConfirmed: string[] | null, answerMs: number | null | undefined) =>
-      sameAnswer(serverConfirmed, null) &&
-      !mayHoldEarlierAnswer(uncertainAnswerSavesRef.current, pos, answerMs),
-    []
-  );
-
   // `gradedItems` holds the answers the server graded, once it has closed the exam.
   const captureExpiredUnsavedSnapshot = useCallback((gradedItems?: readonly AttemptItemDTO[]) => {
     if (expiredUnsavedCapturedRef.current && !gradedItems) return;
@@ -784,7 +774,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     const blankNumbers: number[] = [];
     const earlierNumbers: number[] = [];
     const unsureNumbers: number[] = [];
-    const onlyAnswerSentNumbers: number[] = [];
 
     for (const pos of sortedPositions) {
       const item = itemByPositionRef.current.get(pos);
@@ -841,9 +830,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         earlierNumbers.push(pos + 1);
       } else if (diffKind === 'unsure') {
         unsureNumbers.push(pos + 1);
-        if (isOnlyAnswerSent(pos, serverConfirmed, localAnswerMs)) {
-          onlyAnswerSentNumbers.push(pos + 1);
-        }
       }
     }
 
@@ -873,15 +859,11 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
       writeAttemptExpiredUnsavedAnswers(learnerId, attemptId, snapshotEntries);
     }
     if (blankNumbers.length > 0 || earlierNumbers.length > 0 || unsureNumbers.length > 0) {
-      const named = keepPicturedMockText(
-        { blankNumbers, earlierNumbers, unsureNumbers },
-        onlyAnswerSentNumbers
-      );
       setExpiredUnsavedBannerText(
-        formatTimeUpBannerText(named.blankNumbers, named.earlierNumbers, named.unsureNumbers)
+        formatTimeUpBannerText(blankNumbers, earlierNumbers, unsureNumbers)
       );
     }
-  }, [attemptId, isOnlyAnswerSent, learnerId]);
+  }, [attemptId, learnerId]);
 
   const markEndedElsewhere = useCallback(
     (reason: 'submitted' | 'abandoned', href: string) => {
@@ -3118,7 +3100,6 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
     const blankNumbers: number[] = [];
     const earlierNumbers: number[] = [];
     const unsureNumbers: number[] = [];
-    const onlyAnswerSentNumbers: number[] = [];
     for (const pos of pendingAnswerPositions) {
       const resp = responses[pos];
       const localSelection = normalizeSelectedOptionIds(
@@ -3137,20 +3118,9 @@ export function MockExamRunner({ initialAttempt }: MockExamRunnerProps) {
         earlierNumbers.push(pos + 1);
       } else if (diffKind === 'unsure') {
         unsureNumbers.push(pos + 1);
-        if (isOnlyAnswerSent(pos, serverConfirmed, resp?.answerUpdatedAtMs)) {
-          onlyAnswerSentNumbers.push(pos + 1);
-        }
       }
     }
-    const named = keepPicturedMockText(
-      { blankNumbers, earlierNumbers, unsureNumbers },
-      onlyAnswerSentNumbers
-    );
-    return formatBlockedSubmitBody(
-      named.blankNumbers,
-      named.earlierNumbers,
-      named.unsureNumbers
-    );
+    return formatBlockedSubmitBody(blankNumbers, earlierNumbers, unsureNumbers);
   };
   // Not memoized: refs hold whether a save got its reply.
   const blockedSubmitCopy = showBlockedSubmitBox ? buildBlockedSubmitCopy() : '';
