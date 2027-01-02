@@ -148,16 +148,6 @@ export function hasUncertainAnswerSave(
   return getUncertainAnswerSave(uncertainSaves, itemPosition, buffered) !== null;
 }
 
-/** True while the server may hold an answer clicked before the one from `answerMs`. */
-export function mayHoldEarlierAnswer(
-  uncertainSaves: UncertainAnswerSaves,
-  itemPosition: number,
-  answerMs: number | null | undefined
-): boolean {
-  const sent = uncertainSaves.get(itemPosition);
-  return sent !== undefined && typeof answerMs === 'number' && sent.firstAtMs < answerMs;
-}
-
 /**
  * Settles sent answers against the click time of the answer the server now holds.
  * Returns true when no outcome is left unknown for this question.

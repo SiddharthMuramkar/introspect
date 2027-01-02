@@ -1576,7 +1576,7 @@ test.describe('Look-lock visual capture suite', () => {
     await page.getByTestId('confirm-submit-button').click();
     await expect(page.getByTestId('pre-submit-flush-guard')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('pre-submit-flush-guard')).toContainText(
-      "Questions 2 to 4 aren't saved yet. If you submit now, they count as blank. For question 1, your earlier answer counts."
+      "Questions 3 and 4 aren't saved yet. If you submit now, they count as blank. For question 1, your earlier answer counts. Question 2 may not be saved yet. If you submit now, it may count as blank, or your earlier answer may count."
     );
     await page.evaluate(async () => {
       await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
@@ -1592,7 +1592,7 @@ test.describe('Look-lock visual capture suite', () => {
     await freezeBrowserClock(page, mockExpiredIso);
     await expect(page.getByTestId('mock-expiry-lock-banner')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('mock-expiry-lock-banner')).toContainText(
-      "Time's up. Questions 2 to 4 weren't saved in time and count as blank. For question 1, your earlier answer counts. Your results open when you're online."
+      "Time's up. Questions 3 and 4 weren't saved in time and count as blank. For question 1, your earlier answer counts. Question 2 may not have been saved in time. It may count as blank, or your earlier answer may count. Your results open when you're online."
     );
     await captureFullPage(page, captureDir, viewportId, 'mock-time-up-offline');
 
