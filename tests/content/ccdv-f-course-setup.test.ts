@@ -2246,7 +2246,7 @@ describe('Developer Foundations public Course folder (#232)', () => {
   });
 
   it('adapts every Shared Lesson and leaves no unlisted mention of the exam (#233)', async () => {
-    const loaded = await loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
+    const loaded = await loadContentRelease({ dir: COURSE_DIR, publicOnly: true, requireApprovals: false });
     const shared = loaded.lessons.filter((l) => l.sharedCopy);
     expect(shared.map((l) => [l.lesson.lesson_id, l.sharedCopy?.entry.display_order])).toEqual([
       ['topic-1-1-lesson-1', 1],
@@ -2304,7 +2304,7 @@ describe('Developer Foundations public Course folder (#232)', () => {
 const WHOLE_COURSE_TIMEOUT_MS = 120_000;
 
 describe('Release gates on Developer Foundations (#232)', () => {
-  const load = () => loadContentRelease({ dir: COURSE_DIR, requireApprovals: false });
+  const load = () => loadContentRelease({ dir: COURSE_DIR, publicOnly: true, requireApprovals: false });
 
   async function gateCodes(loaded: LoadedContentRelease, releaseProfile: ReleaseProfile) {
     const { chunks } = await buildCcdvFFixtureChunks();
