@@ -25,26 +25,29 @@ prompt_markdown: >-
   a move like this next time?
 options:
   - option_id: opt_w5n3k8tb
-    label: "Pass the worker's ID from the orchestrator to each worker and tool and record it in each part's call log"
+    label: "Record prompt texts and tool outputs in each part's log line"
   - option_id: opt_c2j9v6mr
-    label: "Pass the move's ID from the orchestrator to each worker and tool and record it in each part's call log"
+    label: "Record trace IDs and parent span IDs in each part's log line"
   - option_id: opt_x7f4q3hd
-    label: "Pass the planning batch ID from the orchestrator to each worker and tool and record it in each part's call log"
+    label: "Record release tags and host servers in each part's log line"
   - option_id: opt_g8p6z2yk
-    label: "Pass the app release ID from the orchestrator to each worker and tool and record it in each part's call log"
+    label: "Record retry counts and token totals in each part's log line"
 server_only:
   correct_option_ids:
     - opt_c2j9v6mr
   per_option_rationales:
-    opt_w5n3k8tb: "A worker ID links the calls of that one worker. But each move has three workers with three different IDs, so the calls of one move still split into three groups and nothing joins them across parts."
-    opt_c2j9v6mr: "All the calls are recorded, but nothing says which ones belong together. Passing one shared move ID (a trace ID) from part to part and recording it in each call log joins the move's calls into one trace so the slow step stands out."
-    opt_x7f4q3hd: "A batch ID passed to every part does join calls, but it joins the wrong ones. All 30 concurrent moves belong to the same planning batch, so the ID is identical for every move and doesn't link the calls of one move across parts."
-    opt_g8p6z2yk: "An app release ID is the same for every call of every move, because all 30 moves run on the same release. It is recorded everywhere, but it doesn't separate one move from another."
+    opt_w5n3k8tb: "Full prompt text and tool outputs show what a call said, not which of the 30 concurrent move plans it belonged to. Separate part logs still carry nothing linking one move's calls together."
+    opt_c2j9v6mr: "All the calls are recorded, but nothing says which ones belong together. Saving one shared move trace ID and the parent span on each part's log line across the orchestrator, workers and tools joins that move's calls into one trace so the slow step stands out."
+    opt_x7f4q3hd: "Release tags and host servers identify which deployment and machine handled a call. Even if calls run on different releases or hosts, neither field links the orchestrator, worker and tool calls of one move plan together."
+    opt_g8p6z2yk: "Retry attempts and token counts help track failed calls and reply size, not follow a slow move plan. A slow plan need not hit retries, and neither field links the calls of one of the 30 concurrent moves across parts."
   explanation_summary: >-
-    The steps are recorded, but they aren't joined. That decides. Passing one shared move ID from
-    part to part and recording it in each call log links the calls into a trace — in OpenTelemetry,
-    this shared ID is the trace ID. Worker IDs, batch IDs and release IDs identify workers, batches or releases, not moves. If the steps were joined already and you needed to see what they
-    said, you would log full prompts and tool results instead.
+    The steps are recorded, but they aren't joined. That decides. Saving one shared move trace ID
+    and the parent span in each part's log line links the orchestrator, worker and tool calls into
+    a trace — in OpenTelemetry, this shared ID is the trace ID. Full prompts and tool outputs add
+    text without joining lines, release tags and host servers don't connect one run's steps across
+    parts, and retry attempts and token counts don't join concurrent moves. If the steps were
+    joined already and you needed to see what they said, you would log full prompts and tool outputs
+    instead.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/opentelemetry"

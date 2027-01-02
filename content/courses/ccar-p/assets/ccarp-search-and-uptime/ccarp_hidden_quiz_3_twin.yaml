@@ -40,9 +40,9 @@ server_only:
     opt_k6p3j5qs: "A reply that explains the old damage rule still finishes cleanly with `end_turn`. API stop-reason metrics look normal whether the assistant gives the old rule or the new one."
   explanation_summary: >-
     One fact decides: nothing fails, and the question is about the reply content. No failure-rate
-    chart, stop-reason metric or text-free trace shows that, so staff must read sampled customer
-    replies. If bookings failed and the team had to find the broken step, it would inspect stored
-    traces.
+    chart, stop-reason metric or text-free trace shows that, so a person, code or a model must check
+    sampled customer replies. If bookings failed and the team had to find the broken step, it would
+    inspect stored traces.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understanding-of-agents"

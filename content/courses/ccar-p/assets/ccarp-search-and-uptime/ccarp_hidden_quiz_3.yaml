@@ -24,25 +24,27 @@ prompt_markdown: >-
   last Friday. The team must find out at which step these orders stop. What should it do for that?
 options:
   - option_id: opt_d9g4x7nk
-    label: "Inspect stored per-order trace records (orchestrator, worker and tool steps with their status) for this morning's failed orders"
+    label: "Check stored trace spans for this morning's affected orders"
   - option_id: opt_a5r8w2hj
-    label: "Inspect stored per-order reply-quality grading records (rubric scores for the final reply) for this morning's failed orders"
+    label: "Check sampled chat texts for this morning's affected orders"
   - option_id: opt_t6b3m9qv
-    label: "Inspect stored per-order model-call usage records (token counts and total time) for this morning's failed orders"
+    label: "Check failure-rate views for this morning's affected orders"
   - option_id: opt_f2z7k4py
-    label: "Inspect stored per-order API response records (error type and stop reason) for this morning's failed orders"
+    label: "Check stop-reason counts for this morning's affected orders"
 server_only:
   correct_option_ids:
     - opt_d9g4x7nk
   per_option_rationales:
-    opt_d9g4x7nk: "The alert has already said how many orders fail. Each order's trace lists its orchestrator, worker and tool steps, so inspecting stored trace records from this morning's failed orders shows the last step that worked and the first one that stopped."
-    opt_a5r8w2hj: "Customers only read, \"Please try again.\" So every failed order gets the same generic reply and the same grade, and a grade of the final reply doesn't name the step where the order stopped."
-    opt_t6b3m9qv: "Token counts and total time are one number per order. They can show that an order was short or slow, but not which orchestrator, worker or tool step stopped it, and the alert already said how many orders fail."
-    opt_f2z7k4py: "Stored per-order API error and stop-reason records show failed model requests, cut-offs or refusals. They don't pinpoint which orchestrator, worker or tool step stopped an order, and a tool failure can still end with a normal reply."
+    opt_d9g4x7nk: "The alert has already said how many orders fail. Each order's stored trace spans record its orchestrator, worker and tool steps in order, showing the last step that worked and the first one that stopped."
+    opt_a5r8w2hj: "Customers only read, \"Please try again.\" So checking sampled chat texts shows the same generic fallback message for every affected order without naming which step stopped."
+    opt_t6b3m9qv: "Failure-rate views confirm the spike from 0.5% to 6% that the alert already reported. They summarize counts without showing which orchestrator, worker or tool step stopped an order."
+    opt_f2z7k4py: "Stop-reason counts record how model calls ended (for example, `end_turn`, `max_tokens` or `refusal`), not which worker or tool step stopped an order. Even when a tool step fails, the model's final reply can still end with `end_turn`."
   explanation_summary: >-
     The team knows that orders fail, and how often. The open question is which step stopped, and
-    stored trace records answer that. If no order failed and the question was whether the reply
-    content was right, the team would need to grade sampled replies.
+    stored trace spans answer that. Sampled chat texts only show "Please try again.", failure-rate
+    views only repeat the rate, and stop-reason counts don't pinpoint which worker or tool stopped
+    an order. If no order failed and the question was whether reply content was right, the team
+    would check sampled chat texts.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understanding-of-agents"
