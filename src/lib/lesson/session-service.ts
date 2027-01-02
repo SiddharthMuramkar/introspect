@@ -4,6 +4,7 @@ import { getActiveFixRoundForLearner } from '@/lib/assessments/fix-rounds';
 import { loadSharedLessonIdsForExam } from '@/lib/assessments/grading';
 import type { ActiveFixRoundDTO } from '@/lib/assessments/types';
 import { redactSecretsDeep } from '@/lib/a2ui/redaction';
+import { extractSurfaceState } from '@/lib/a2ui/server-compiler';
 import {
   buildAddressExamCitationPolicy,
   filterAllowedCitationsForAddressExam,
@@ -20,6 +21,7 @@ import {
   insertFreshSurfaceInTx,
   listProductionSurfaces,
   listProductionSurfacesInternalInTx,
+  refreshAuthoredSurfaceInTx,
   type ProductionSurfaceRowInternal,
 } from '@/lib/a2ui/surface-store';
 import { listRegisteredExamContracts } from '@/lib/content/exam-contracts';
@@ -108,6 +110,10 @@ import {
   getServerClock,
 } from '@/lib/testing/adapters';
 import { makeSafeExcerpt } from './citations';
+import {
+  canRetainSharedLessonSurfaceState,
+  restoreSharedLessonSurfaceState,
+} from './shared-lesson-surface-migration';
 import {
   needsLessonOpenWorkStamp,
   stampLessonOpenWorkedForExam,
@@ -1077,6 +1083,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
         displayOrder: number;
         wasActiveStageTab: boolean;
         previousRevision: number;
+        retainedSurface?: ProductionSurfaceRowInternal;
       }> = [];
 
       for (const surface of existingSurfaces) {
@@ -1118,13 +1125,21 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
           continue;
         }
 
-        // Changed authored widget: remove stale surface (+ old submissions) and reopen fresh
-        await deleteProductionSurfaceInTx(client, txState.session.id, surface.surfaceId);
+        const retainState = canRetainSharedLessonSurfaceState(
+          surface,
+          oldAssetsById.get(authoredAssetId),
+          newAssetRow
+        );
+        // Unreviewed authored changes continue to reset the surface and its stale receipts.
+        if (!retainState) {
+          await deleteProductionSurfaceInTx(client, txState.session.id, surface.surfaceId);
+        }
         changedToReopen.push({
           assetRow: newAssetRow,
           displayOrder: surface.displayOrder,
           wasActiveStageTab: surface.isActiveStageTab,
           previousRevision: surface.revision,
+          ...(retainState ? { retainedSurface: surface } : {}),
         });
       }
 
@@ -1172,6 +1187,32 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
           if (insertedSurfaceIds.has(compiled.surfaceId)) continue;
           insertedSurfaceIds.add(compiled.surfaceId);
 
+          if (item.retainedSurface) {
+            if (item.retainedSurface.surfaceId !== compiled.surfaceId) {
+              throw new Error('Compatible authored migration changed the surface identity');
+            }
+            const snapshot = restoreSharedLessonSurfaceState(
+              item.retainedSurface,
+              {
+                ...item.retainedSurface,
+                publicSnapshot: compiled.createSurfaceMessage,
+                state: compiled.state,
+                serverSecrets: compiled.serverSecrets,
+              },
+              asset,
+              txState.now
+            );
+            await refreshAuthoredSurfaceInTx(client, item.retainedSurface, {
+              createSurfaceMessage: snapshot,
+              state: extractSurfaceState(snapshot),
+              serverSecrets: compiled.serverSecrets,
+              assetId: asset.asset_id,
+              authoredContentSha256: item.assetRow.content_sha256,
+              now: txState.now,
+            });
+            continue;
+          }
+
           await insertFreshSurfaceInTx(client, {
             sessionId: txState.session.id,
             surfaceId: compiled.surfaceId,
@@ -1189,7 +1230,7 @@ async function migrateAndLoadUnfinishedLessonContext(params: {
             now: txState.now,
           });
         } catch (err) {
-          if (isNeonOutageError(err)) {
+          if (item.retainedSurface || isNeonOutageError(err)) {
             throw err;
           }
           const errorClass = normalizeRedactedErrorClass(err) ?? 'widget_build_error';

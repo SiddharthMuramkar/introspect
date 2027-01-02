@@ -108,7 +108,6 @@ shared_lessons:
     display_order: 5
     skills:
       - ccdvf-claude-code-customization-and-extension
-    # When #244 moves its Architect-only sentence into Step 3, a `leave_out` entry for that sentence belongs here.
     sentences:
       - step: beat_1_commands_vs_skills
         home_says: "The exam guide says `argument-hint` prompts for missing arguments; today it is only an autocomplete hint."
@@ -119,6 +118,9 @@ shared_lessons:
         exam_answer: true
         home_says: "A skill or slash command can live in two places:"
         this_exam_says: "Most skills and slash commands live in one of two places:"
+      - step: beat_3_context_fork_isolation
+        home_says: "The exam guide puts team commands in the commands folder and gives your own version another name. Today both folders work."
+        leave_out: true
       - step: beat_4_allowed_tools_and_invocation
         home_says: "(built-in read-only search subagent, covered in Topic 3.3)"
         this_exam_says: "(built-in read-only search subagent)"
@@ -263,6 +265,9 @@ shared_lessons:
       - step: beat_2_nullable_and_unknown_fields
         home_says: 'The exam guide says "optional (nullable)"; today''s docs keep the field in `required`'
         this_exam_says: "Keep the field in `required`"
+      - step: beat_4_syntax_vs_semantics
+        home_says: "For a fixed shape, the exam guide says a tool with a JSON Schema is the most reliable way, and `any` guarantees a call. Today structured outputs need no tool."
+        leave_out: true
       - fact: forced_tool_call_support
         this_exam_says: "Some newer models, such as Opus 5.5, Opus 5.6, Sonnet 5.5, Sonnet 5.6, Fable 5.1, Fable 5.2, Mythos 5.1, and Mythos 5.2, return a 400 error when tool_choice forces a tool (any or a named tool); use structured outputs (output_config.format) to get JSON in a fixed shape without forcing a tool."
       - fact: json_without_a_tool
@@ -409,10 +414,6 @@ shared_lessons:
         field: target_concept
         home_says: "multiple Task tool calls"
         this_exam_says: "multiple Agent tool calls"
-      - step: beat_2_agent_definition_contract
-        field: check_goal
-        home_says: "Quiz 2 practises the Task wiring from Exam Guide v1.2."
-        this_exam_says: "Quiz 2 practises limiting a subagent through its own tools list."
       - step: beat_2_agent_definition_contract
         field: exam_traps
         home_says: "Omitting 'Task' from the coordinator's allowedTools when tested on Exam Guide v1.2 coordinator wiring (or conflating allowedTools auto-approval with tool availability in live SDK releases)"

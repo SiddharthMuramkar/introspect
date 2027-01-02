@@ -774,7 +774,7 @@ describe('Ticket #144 — Slice 7: 4.2.1 & 4.2.3 strict mode, nested closed obje
     expect(errs.some((d) => /nested object/i.test(d.message))).toBe(true);
   });
 
-  it('4.2.1 false-failure fixes: never reports covered_regions as having no type for enum, anyOf/oneOf, or typed list while parameters is not renamed yet', () => {
+  it('4.2.1 false-failure fixes: never reports covered_regions as having no type for enum, anyOf, or typed list while parameters is not renamed yet', () => {
     const asset = loadAsset('domain-4/asset_d4_t2_l1_schema_inspector.yaml');
     const baseRef = JSON.parse(referenceFiles(asset).vendor_contract_schema);
 
@@ -788,19 +788,24 @@ describe('Ticket #144 — Slice 7: 4.2.1 & 4.2.3 strict mode, nested closed obje
     );
     expect(resultTone(enumRes)).toBe('green');
 
-    // 2. Choice of types (`anyOf` and `oneOf`) on list items -> green!
-    for (const comb of ['anyOf', 'oneOf'] as const) {
+    // 2. Choice of types on list items: `anyOf` -> green, `oneOf` -> red, because strict schemas refuse it (#244)
+    const validateChoiceItems = (comb: 'anyOf' | 'oneOf') => {
       const choiceItems = structuredClone(baseRef);
       choiceItems.input_schema.properties.covered_regions.items = {
         [comb]: [{ type: 'string' }, { type: 'integer' }],
       };
-      const choiceRes = validateAsset(
+      return validateAsset(
         asset,
         { vendor_contract_schema: JSON.stringify(choiceItems, null, 2) },
         'beat_3_tool_schema_anatomy'
       );
-      expect(resultTone(choiceRes), comb).toBe('green');
-    }
+    };
+    expect(resultTone(validateChoiceItems('anyOf'))).toBe('green');
+    const oneOfRes = validateChoiceItems('oneOf');
+    expect(resultTone(oneOfRes)).toBe('red');
+    expect(oneOfRes.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message)).toEqual([
+      'The covered regions never say what kind of value they hold.',
+    ]);
 
     // 3. Typed list while top-level `parameters` has NOT been renamed to `input_schema` yet -> NEVER reports covered_regions as missing a type!
     const stillParameters = structuredClone(baseRef);

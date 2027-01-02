@@ -172,7 +172,7 @@ teaching_beats:
 
         Even valid JSON can still be incomplete, refused, or factually wrong, because the API has no built-in setting to verify business rules, cross-field math, or every JSON Schema keyword against your database.
 
-        Your own program code must decide what to check before a structured reply is saved.
+        Your own program code must decide what to check before a structured reply is saved. For a fixed shape, the exam guide says a tool with a JSON Schema is the most reliable way, and `any` guarantees a call. Today structured outputs need no tool.
       try_it: "Start with no checks ticked, pick how many quotes you expect to go right, and click Run. Then tick checks until only the right quote is saved."
       opener: "Five structured quotes are about to hit the database with no checks turned on. Make your guess and run it first—which failures stand out most?"
       starters:

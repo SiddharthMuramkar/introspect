@@ -51,7 +51,7 @@ server_only:
     opt_t1222b_d9p6: "In today's Claude Agent SDK, `allowedTools` only auto-approves tools without removing unlisted ones, and `schema_profiler` omits `tools`, so it inherits `Bash`. Setting a read-only `tools` list restricts it."
     opt_t1222c_c7m3: "`sql_auditor` already includes a `description` string, and adding one does not stop `schema_profiler` from inheriting `Bash`."
     opt_t1222d_f2w4: "`schema_profiler` already includes a `description` string; the bug is its omitted `tools` array allowing `Bash` inheritance."
-  explanation_summary: "In today's Claude Agent SDK, `allowedTools` skips approval prompts rather than disabling unlisted tools (and subagent spawning uses `Agent`, called `Task` in Exam Guide v1.2). Because `schema_profiler` omitted `tools`, it inherited `Bash`; setting a read-only `tools` list on `schema_profiler` enforces its boundary."
+  explanation_summary: "In today's Claude Agent SDK, `allowedTools` skips approval prompts rather than disabling unlisted tools (and subagent spawning uses `Agent`, called `Task` in older code). Because `schema_profiler` omitted `tools`, it inherited `Bash`; setting a read-only `tools` list on `schema_profiler` enforces its boundary."
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "agent-sdk/subagents"

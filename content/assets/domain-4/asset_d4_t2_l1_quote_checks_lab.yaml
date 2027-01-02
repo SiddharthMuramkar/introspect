@@ -19,11 +19,11 @@ tutor_notes: >
   refused (`refusal`), wrong total, and title too long for the database. Never tell the
   learner which tick boxes to pick before they run and see what happens. After a run,
   focus on the quotes that failed under their current ticks: reading `stop_reason` first
-  routes cut-off replies to a higher `max_tokens` retry and refusals to a person (read
-  data only at `tool_use` for a strict tool or `end_turn` for structured outputs); adding
-  up line items catches arithmetic errors that JSON Schema cannot check; and measuring
-  string length catches database limits that structured outputs skip. Only all three
-  checks ticked together reach the goal.
+  routes cut-off replies to a higher `max_tokens` retry and refusals to another model or to a
+  person (read data only at `tool_use` for a strict tool or `end_turn` for structured
+  outputs); adding up line items catches arithmetic errors that JSON Schema cannot check; and
+  measuring string length catches database limits that structured outputs skip. Only all
+  three checks ticked together reach the goal.
 lab:
   form: guess_and_run
   goal: "Save only what is right, and know why the rest stopped."
@@ -64,7 +64,7 @@ lab:
           text: "Program fails trying to parse a refusal."
         - when: { stop_reason: true }
           right: true
-          text: "Sent to a person instead of parsed."
+          text: "Not parsed. It goes to another model or to a person."
     - id: wrong_total
       title: "Example reply 4: wrong total"
       outcomes:
@@ -110,5 +110,5 @@ lab:
       why: "Your math and title checks work on complete JSON, yet without reading `stop_reason` first the program still fails on the cut-off and refused quotes."
     - when: { stop_reason: true, add_lines: true, measure_title: true }
       line: "All 5 went right."
-      why: "Only the right quote is saved, the cut-off quote is sent again with a higher `max_tokens`, the refusal goes to a person, and Claude gets the difference or title limit for the other two."
+      why: "Only the right quote is saved, the cut-off quote is sent again with a higher `max_tokens`, the refusal goes to another model or to a person, and Claude gets the difference or title limit for the other two."
       note: "Read data only at `tool_use` (strict tool) or `end_turn` (structured outputs)."

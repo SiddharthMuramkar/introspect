@@ -165,17 +165,14 @@ validation_rules:
       - input_schema.properties.covered_regions.items.type
       - input_schema.properties.covered_regions.items.enum
       - input_schema.properties.covered_regions.items.anyOf
-      - input_schema.properties.covered_regions.items.oneOf
       - input_schema.properties.covered_regions.items.const
       - parameters.properties.covered_regions.items.type
       - parameters.properties.covered_regions.items.enum
       - parameters.properties.covered_regions.items.anyOf
-      - parameters.properties.covered_regions.items.oneOf
       - parameters.properties.covered_regions.items.const
       - inputSchema.properties.covered_regions.items.type
       - inputSchema.properties.covered_regions.items.enum
       - inputSchema.properties.covered_regions.items.anyOf
-      - inputSchema.properties.covered_regions.items.oneOf
       - inputSchema.properties.covered_regions.items.const
     message: "The covered regions never say what kind of value they hold."
   - id: contract_billing_cadence_enum

@@ -88,7 +88,7 @@ describe('Spec 4 #179 — 4.2.1 Step 1: Bug reports and quote requests (20 combi
     expect(qa.ok, qa.errors.join('; ')).toBe(true);
   });
 
-  it('exhaustively verifies all 20 combinations, reply_headers, 6 goal combos, strict behavior, and exam-guide note scoping', () => {
+  it('exhaustively verifies all 20 combinations, reply_headers, 6 goal combos, strict behavior, and newer-models note scoping', () => {
     if (asset.widget_kind !== 'request_lab' || asset.lab.form !== 'size') {
       throw new Error('Expected request_lab size form');
     }
@@ -212,10 +212,12 @@ describe('Spec 4 #179 — 4.2.1 Step 1: Bug reports and quote requests (20 combi
             expect(lines[4]).toContain('"text":');
           }
 
-          // Exam guide vs. newer models note ONLY in `any` and `structured` results
-          const hasGuideVsNewerNote =
-            /exam guide/i.test(reply.why) && /newer models refuse both/i.test(reply.why);
-          expect(hasGuideVsNewerNote, key).toBe(ask === 'any' || ask === 'structured');
+          // No-tool and newer-models note ONLY in `any` and `structured` results, never the exam guide (#244)
+          const hasNewerModelsNote =
+            reply.why.includes('Structured outputs need no tool') &&
+            reply.why.includes('newer models refuse both');
+          expect(hasNewerModelsNote, key).toBe(ask === 'any' || ask === 'structured');
+          expect(reply.why, key).not.toMatch(/exam guide/i);
 
           // Goal-reaching check
           if (/^Goal reached:/i.test(reply.why)) {
