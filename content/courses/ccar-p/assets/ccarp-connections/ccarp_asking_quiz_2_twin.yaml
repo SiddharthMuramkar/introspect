@@ -26,19 +26,19 @@ prompt_markdown: >-
   read a stranger's invoice. What should the team change?
 options:
   - option_id: opt_ed4vd5xk
-    label: "Let the tool read the owner's number from sign-in, not the chat"
+    label: "Require the signed-in owner's number on each lookup request"
   - option_id: opt_yg4pv8bb
-    label: "Let the tool use a read-only account for invoices, not write access"
+    label: "Require a read-only billing account for the invoice lookup"
   - option_id: opt_zp64b4ks
-    label: "Let the tool check that the sign-in token hasn't expired yet"
+    label: "Require a current sign-in token for the invoice lookup"
   - option_id: opt_xq58mx9f
-    label: "Let the tool filter the invoice lookup by both numbers, not one"
+    label: "Require the invoice owner to match the signed-in owner"
 server_only:
   correct_option_ids:
     - opt_xq58mx9f
   per_option_rationales:
     opt_ed4vd5xk: >-
-      It does this already, and the number is right. But the tool only writes it into a log. Nothing
+      The request already has the number from a trusted source. The tool writes it into a log. Nothing
       compares it with the invoice.
     opt_yg4pv8bb: >-
       Nobody changed an invoice here. The stranger's invoice came out because somebody read it, and

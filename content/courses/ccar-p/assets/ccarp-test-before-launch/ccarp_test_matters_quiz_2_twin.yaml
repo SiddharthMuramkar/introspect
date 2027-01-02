@@ -22,9 +22,9 @@ prompt_markdown: >-
   release gate lets in each version that the dealer can afford, and keeps out the rest?
 options:
   - option_id: opt_w6k2f8vn
-    label: "At least 90% of the orders get the right part number"
+    label: "At least 98% of the orders get the right part number"
   - option_id: opt_c3t9x4jd
-    label: "At least 95% of the orders get the right part number"
+    label: "At least 99.5% of the orders get the right part number"
   - option_id: opt_r8m5b7zh
     label: "At least 99% of the orders get the right part number"
   - option_id: opt_g2q6p9ys
@@ -33,8 +33,8 @@ server_only:
   correct_option_ids:
     - opt_r8m5b7zh
   per_option_rationales:
-    opt_w6k2f8vn: "That allows 500 wrong parts. At $40 each, they cost $20,000 a month, ten times as much as the dealer can pay."
-    opt_c3t9x4jd: "That is a little better than today, but it allows 250 wrong parts. They cost $10,000 a month, and the dealer can pay $2,000."
+    opt_w6k2f8vn: "That allows 100 wrong parts. At $40 each, they cost $4,000 a month, twice the budget."
+    opt_c3t9x4jd: "That allows just 25 wrong parts. It would reject some versions the dealer can afford, such as one that sends 30 wrong parts and costs $1,200."
     opt_r8m5b7zh: "$2,000 pays for 50 mistakes at $40 each. 50 of 5,000 orders is 1%, so 99% must be right."
     opt_g2q6p9ys: "A number can exist and still be the wrong part. This gate doesn't see the mistake that sends a truck twice."
   explanation_summary: >-
