@@ -18,7 +18,7 @@ tutor_notes: >-
   Each part already writes down its calls. Ask how the team could know which of these lines belong
   to one move, while 30 moves run at the same time.
 prompt_markdown: >-
-  A moving company's app plans about 30 moves at the same time. For each move, an orchestrator
+  A moving company's app plans about 30 moves at the same time, all in one planning batch. For each move, an orchestrator
   starts three workers, and each worker calls several tools. Each part writes its own log: the name
   of the call, the start and the length. One plan took six minutes instead of one. The team wanted
   to follow this move through all parts, but it couldn't. What should it change so that it can follow
