@@ -20,6 +20,7 @@ import {
   isGuideSectionKey,
   normalizeSharedLessonEntry,
   normalizeSharedLessonExamAnswersMap,
+  pruneUnavailableSharedSimulators,
   stripHomeGuideFromCheckedFacts,
   validateSharedLessonExamAnswerCoverage,
   type AppliedSharedLessonResult,
@@ -1157,22 +1158,7 @@ export async function loadContentRelease(
   }
 
   // A Home Step can borrow a simulator from a Lesson that this Course doesn't have.
-  const courseSimulators = new Set<string>(
-    lessons.flatMap((bundle) =>
-      bundle.assets.flatMap(({ asset }) =>
-        asset.widget_kind === 'simulation_lab' ? [asset.archetype] : []
-      )
-    )
-  );
-  for (const { sharedCopy } of lessons) {
-    if (!sharedCopy) continue;
-    sharedCopy.effectiveLesson.teaching_beats = sharedCopy.effectiveLesson.teaching_beats.map(
-      ({ another_way_simulators, ...beat }) => {
-        const kept = another_way_simulators?.filter((name) => courseSimulators.has(name)) ?? [];
-        return kept.length > 0 ? { ...beat, another_way_simulators: kept } : beat;
-      }
-    );
-  }
+  pruneUnavailableSharedSimulators(lessons);
 
   const checkLessonRefId = (id: string, context: string) => {
     if (sharedLessonIdSet.has(id)) return;

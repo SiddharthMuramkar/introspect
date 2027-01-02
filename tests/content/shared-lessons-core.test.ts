@@ -14,6 +14,7 @@ import {
   buildCourseFitJson,
   computeSharedLessonApprovalSha256,
   normalizeSharedLessonExamAnswersMap,
+  pruneUnavailableSharedSimulators,
   reconstructSharedLessonEntryFromRow,
   scanCopiedLessonExamMentions,
   scanDependentSharedLessonsOnDisk,
@@ -839,5 +840,46 @@ describe('exam_answer coverage, home-guide fact stripping & disk sibling scanner
     expect(
       res.warnings.filter((w) => w.code === 'SHARED_LESSON_BROKEN_REPLACEMENT')
     ).toHaveLength(2);
+  });
+
+  it('prunes another_way_simulators missing from a borrowing course without mutating native lessons', () => {
+    const sharedEffective = makeHomeLesson({
+      teaching_beats: [
+        {
+          ...makeHomeLesson().teaching_beats[0],
+          beat_id: 'beat_1',
+          another_way_simulators: ['hook_lifecycle', 'agentic_loop'],
+        },
+        {
+          ...makeHomeLesson().teaching_beats[0],
+          beat_id: 'beat_2',
+          another_way_simulators: ['validation_retry'],
+        },
+      ],
+    });
+    const nativeLesson = makeHomeLesson({
+      lesson_id: 'demof-native-1',
+      teaching_beats: [
+        {
+          ...makeHomeLesson().teaching_beats[0],
+          beat_id: 'beat_native',
+          another_way_simulators: ['validation_retry'],
+        },
+      ],
+    });
+
+    pruneUnavailableSharedSimulators([
+      {
+        assets: [{ asset: { widget_kind: 'simulation_lab', archetype: 'agentic_loop' } }],
+        sharedCopy: { effectiveLesson: sharedEffective },
+      },
+      {
+        assets: [],
+      },
+    ]);
+
+    expect(sharedEffective.teaching_beats[0].another_way_simulators).toEqual(['agentic_loop']);
+    expect(sharedEffective.teaching_beats[1].another_way_simulators).toBeUndefined();
+    expect(nativeLesson.teaching_beats[0].another_way_simulators).toEqual(['validation_retry']);
   });
 });

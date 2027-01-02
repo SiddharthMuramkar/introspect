@@ -25,6 +25,7 @@ import {
   computeSharedLessonApprovalSha256,
   isGuideSectionKey,
   normalizeSharedLessonExamAnswersMap,
+  pruneUnavailableSharedSimulators,
   reconstructSharedLessonEntryFromRow,
   validateSharedLessonExamAnswerCoverage,
   type NormalizedSharedLessonEntry,
@@ -2953,6 +2954,7 @@ export async function loadPersistedReleaseForGates(
   reconstructedSharedLessons.sort((a, b) =>
     a.lesson_id < b.lesson_id ? -1 : a.lesson_id > b.lesson_id ? 1 : 0
   );
+  pruneUnavailableSharedSimulators(lessons);
 
   // Group options, keys, and source_refs
   const rawOptionsByItem = new Map<string, ChildBundleRow['item_options']>();

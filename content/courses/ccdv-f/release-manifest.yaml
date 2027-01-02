@@ -381,8 +381,33 @@ widget_assets:
   - assets/ccdvf-security/ccdvf_keys_quiz_2_twin.yaml
   - assets/ccdvf-security/ccdvf_keys_quiz_3_twin.yaml
 shared_lessons: shared-lessons.yaml
-topic_tests: []
-mock_exams: []
+shared_lesson_exam_answers: private:guide-differences/ccdv-f/shared-lesson-exam-answers.yaml
+topic_tests:
+  # Topic 1: ccdvf-requests (Talking to Claude from your code)
+  - private:topic-tests/ccdv-f/ccdvf-tt-requests.yaml
+  # Topic 2: ccdvf-claude-code (Working with Claude Code)
+  - private:topic-tests/ccdv-f/ccdvf-tt-claude-code.yaml
+  # Topic 3: ccdvf-tools-and-mcp (Tools and MCP servers)
+  - private:topic-tests/ccdv-f/ccdvf-tt-tools-and-mcp.yaml
+  # Topic 4: ccdvf-prompts-and-data (Clear prompts and data you can save)
+  - private:topic-tests/ccdv-f/ccdvf-tt-prompts-and-data.yaml
+  # Topic 5: ccdvf-documents-and-long-chats (Your own documents and long chats)
+  - private:topic-tests/ccdv-f/ccdvf-tt-documents-and-long-chats.yaml
+  # Topic 6: ccdvf-agent-design (Planning an agent)
+  - private:topic-tests/ccdv-f/ccdvf-tt-agent-design.yaml
+  # Topic 7: ccdvf-agent-rules (Keeping an agent on course)
+  - private:topic-tests/ccdv-f/ccdvf-tt-agent-rules.yaml
+  # Topic 8: ccdvf-test-and-debug (Testing and finding faults)
+  - private:topic-tests/ccdv-f/ccdvf-tt-test-and-debug.yaml
+  # Topic 9: ccdvf-production (Going live and staying live)
+  - private:topic-tests/ccdv-f/ccdvf-tt-production.yaml
+  # Topic 10: ccdvf-model-and-cost (Choosing a model and paying less)
+  - private:topic-tests/ccdv-f/ccdvf-tt-model-and-cost.yaml
+  # Topic 11: ccdvf-security (Keeping an app safe)
+  - private:topic-tests/ccdv-f/ccdvf-tt-security.yaml
+mock_exams:
+  - private:mock-exams/ccdv-f/ccdvf-mock-1.yaml
+  - private:mock-exams/ccdv-f/ccdvf-mock-2.yaml
 exam_words: exam-words.yaml
 guide_differences: guide-differences.yaml
 approvals: private:approvals/ccdv-f/approvals.yaml
