@@ -2,14 +2,14 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { stringify as stringifyYaml } from 'yaml';
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { POST as rpcPost } from '@/app/api/a2ui/rpc/route';
 import { PATCH as surfacePatch } from '@/app/api/a2ui/surfaces/[surfaceId]/state/route';
 import { POST as progressPost } from '@/app/api/lesson/progress/route';
 import { GET as sessionGet } from '@/app/api/lesson/session/route';
 import { loadContentRelease } from '@/lib/content/loader';
-import { activateRelease, publishRelease } from '@/lib/content/release-cli';
-import type { ConceptCheckAssetDocument } from '@/lib/content/schemas';
+import { activateRelease, publishRelease, rollbackRelease } from '@/lib/content/release-cli';
+import { WidgetAssetSchema, type ConceptCheckAssetDocument } from '@/lib/content/schemas';
 import type {
   ConceptCheckGradingResult,
   ConfigValidationResult,
@@ -38,8 +38,7 @@ const CONFIG_FILE = 'vendor_contract_schema';
 const CONFIG_BEAT = 'beat_3_tool_schema_anatomy';
 // Get JSON you can rely on links to the validation-retry simulator in this Lesson.
 const SIMULATOR_LESSON = 'topic-4-2-lesson-3';
-const OLD_PROMPT = 'Which setup restricts the fact checker and follows the exam guide for starting subagents?';
-const OLD_RATIONALE = 'The exam guide expects Task in the coordinator’s allowedTools.';
+const PRIOR_QUIZ_FILE = path.resolve('tests/fixtures/lesson-release-migration/feb-244-quiz-2-before.yaml');
 
 type FixtureVersion = 'before' | 'after';
 
@@ -83,25 +82,23 @@ async function writeReleaseFixture(
     await fs.writeFile(path.join(dir, `lessons/${lesson.lesson_id}.yaml`), stringifyYaml(lesson));
   }
   for (const { asset: authored } of assets) {
-    const asset = structuredClone(authored);
-    if (version === 'before' && asset.asset_id === QUIZ_ASSET && asset.widget_kind === 'concept_check') {
-      asset.prompt_markdown = OLD_PROMPT;
-      asset.options.find((option) => option.option_id === RIGHT_OPTION)!.label =
-        'Leave Edit off the fact checker’s tools and include Task in the coordinator’s allowedTools';
-      asset.server_only.explanation_summary = OLD_RATIONALE;
-      asset.server_only.per_option_rationales[RIGHT_OPTION] = OLD_RATIONALE;
-      asset.server_only.per_option_rationales[WRONG_OPTION] = 'This puts the tool restriction on the wrong agent.';
+    const assetFile = path.join(dir, 'assets', `${authored.asset_id}.yaml`);
+    if (version === 'before' && authored.asset_id === QUIZ_ASSET) {
+      await fs.copyFile(PRIOR_QUIZ_FILE, assetFile);
+      continue;
     }
+    const asset = structuredClone(authored);
     if (version === 'before' && asset.asset_id === CONFIG_ASSET && asset.widget_kind === 'config_inspector') {
       const rule = asset.validation_rules.find((item) => item.id === 'contract_array_items_defined');
       if (rule?.type !== 'value_present' || !rule.any_of_paths) {
         throw new Error('The ConfigInspector must contain its covered-region item rule.');
       }
-      rule.any_of_paths.push(...['input_schema', 'parameters', 'inputSchema'].map(
-        (prefix) => `${prefix}.properties.covered_regions.items.oneOf`
-      ));
+      // Restore the prior order so this fixture has the exact rollback asset hash.
+      rule.any_of_paths = rule.any_of_paths.flatMap((path) =>
+        path.endsWith('.anyOf') ? [path, path.replace(/\.anyOf$/, '.oneOf')] : [path]
+      );
     }
-    await fs.writeFile(path.join(dir, `assets/${asset.asset_id}.yaml`), stringifyYaml(asset));
+    await fs.writeFile(assetFile, stringifyYaml(asset));
   }
 
   await fs.writeFile(path.join(dir, 'release-manifest.yaml'), stringifyYaml({
@@ -178,9 +175,13 @@ function expectQuizPrompt(quiz: PersistedSurfaceDTO, prompt: string) {
   });
 }
 
-function expectSameProgress(before: SessionStateResponse, after: SessionStateResponse) {
+function expectSameProgress(
+  before: SessionStateResponse,
+  after: SessionStateResponse,
+  targetVersion: FixtureVersion = 'after'
+) {
   expect(after.sessionId).toBe(before.sessionId);
-  expect(after.pinnedContentReleaseId).toBe(release('after').releaseId);
+  expect(after.pinnedContentReleaseId).toBe(release(targetVersion).releaseId);
   expect(after.lessonView).toBe(before.lessonView);
   expect(after.progress).toMatchObject({
     status: before.progress?.status,
@@ -193,6 +194,7 @@ function expectSameProgress(before: SessionStateResponse, after: SessionStateRes
 describe('Ticket #244 saved widget state across real Postgres release activation', () => {
   let db: IsolatedTestDatabase;
   let fixtureRoot: string;
+  let previousQuiz: ConceptCheckAssetDocument;
   let newQuiz: ConceptCheckAssetDocument;
   let configReference: string;
 
@@ -200,6 +202,19 @@ describe('Ticket #244 saved widget state across real Postgres release activation
     const options = release(version);
     await activateRelease({ ...options, databaseUrl: db.connectionString });
     setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace: options.namespace }));
+  }
+
+  async function rollback() {
+    const { releaseId, namespace, actor } = release('before');
+    await rollbackRelease({
+      exam: 'ccar-f',
+      toReleaseId: releaseId,
+      namespace,
+      actor,
+      reason: 'Return to the reviewed release',
+      databaseUrl: db.connectionString,
+    });
+    setPineconeAdapter(createInMemoryPineconeAdapter([], { namespace }));
   }
 
   beforeAll(async () => {
@@ -210,6 +225,11 @@ describe('Ticket #244 saved widget state across real Postgres release activation
     if (quiz?.widget_kind !== 'concept_check' || config?.widget_kind !== 'config_inspector') {
       throw new Error('The Quiz 2 and ConfigInspector assets must be present in the public course.');
     }
+    const previous = WidgetAssetSchema.parse(parseYaml(await fs.readFile(PRIOR_QUIZ_FILE, 'utf8')));
+    if (previous.widget_kind !== 'concept_check') {
+      throw new Error('The previous Quiz 2 fixture must be a concept check.');
+    }
+    previousQuiz = previous;
     newQuiz = quiz;
     const reference = config.reference_solution?.[CONFIG_FILE];
     if (!reference) throw new Error('The ConfigInspector must have a reference solution.');
@@ -253,7 +273,7 @@ describe('Ticket #244 saved widget state across real Postgres release activation
       await progress(headers, started.sessionId, { action: 'go_to_beat', beatIndex: 3 });
       const opened = await progress(headers, started.sessionId, { action: 'start_quiz', questionIndex: 1 });
       const quiz = findSurface(opened, QUIZ_ASSET);
-      expectQuizPrompt(quiz, OLD_PROMPT);
+      expectQuizPrompt(quiz, previousQuiz.prompt_markdown);
       let grading: ConceptCheckGradingResult | null = null;
       if (outcome.option) {
         const response = await okJson<{ result: ConceptCheckGradingResult }>(await rpcPost(mutateRequest(
@@ -269,7 +289,7 @@ describe('Ticket #244 saved widget state across real Postgres release activation
         expect(grading).toMatchObject({
           selectedOptionId: outcome.option,
           isCorrect: outcome.isCorrect,
-          rationale: OLD_RATIONALE,
+          rationale: previousQuiz.server_only.explanation_summary,
         });
       }
       const before = await openLesson(QUIZ_LESSON, headers);
@@ -309,7 +329,7 @@ describe('Ticket #244 saved widget state across real Postgres release activation
           expectedContentReleaseId: before.pinnedContentReleaseId,
         }));
         expect(staleRetry.status).toBe(409);
-        expect(await staleRetry.text()).not.toContain(OLD_RATIONALE);
+        expect(await staleRetry.text()).not.toContain(previousQuiz.server_only.explanation_summary);
         const reopened = findSurface(await openLesson(QUIZ_LESSON, headers), QUIZ_ASSET);
         expect(reopened.revision).toBe(quiz.revision);
         expect(reopened.state?.grading).toEqual(quiz.state?.grading);
@@ -319,6 +339,56 @@ describe('Ticket #244 saved widget state across real Postgres release activation
         expect(JSON.stringify(quiz)).not.toContain(newQuiz.server_only.explanation_summary);
       }
     }
+  });
+
+  it('preserves an answer recorded after the release when an operator rolls back', async () => {
+    await activate('before');
+    const headers = learnerHeaders('rollback_quiz');
+    const started = await openLesson(QUIZ_LESSON, headers);
+    await progress(headers, started.sessionId, { action: 'go_to_beat', beatIndex: 3 });
+    await progress(headers, started.sessionId, { action: 'start_quiz', questionIndex: 1 });
+
+    await activate('after');
+    const after = await openLesson(QUIZ_LESSON, headers);
+    const quiz = findSurface(after, QUIZ_ASSET);
+    expectQuizPrompt(quiz, newQuiz.prompt_markdown);
+    const gradingRequest = {
+      sessionId: after.sessionId,
+      surfaceId: quiz.surfaceId,
+      submissionId: 'answered-after-feb-244-activation',
+      fn: 'checkConceptAnswer',
+      args: { selectedOptionId: WRONG_OPTION },
+      expectedAuthoredContentSha256: quiz.authoredContentSha256,
+      expectedContentReleaseId: after.pinnedContentReleaseId,
+    };
+    const response = await okJson<{ result: ConceptCheckGradingResult; revision: number }>(
+      await rpcPost(mutateRequest('/api/a2ui/rpc', headers, gradingRequest))
+    );
+    expect(response.result).toMatchObject({ isCorrect: false, selectedOptionId: WRONG_OPTION });
+
+    await rollback();
+    const rolledBack = await openLesson(QUIZ_LESSON, headers);
+    expectSameProgress(after, rolledBack, 'before');
+    expect(rolledBack.quizQuestionIndex).toBe(1);
+    const restored = findSurface(rolledBack, QUIZ_ASSET);
+    expectQuizPrompt(restored, previousQuiz.prompt_markdown);
+    expect(restored.revision).toBeGreaterThan(response.revision);
+    expect(restored.state).toMatchObject({
+      selectedOptionId: WRONG_OPTION,
+      grading: {
+        submissionId: gradingRequest.submissionId,
+        selectedOptionId: WRONG_OPTION,
+        isCorrect: false,
+        scoredAt: response.result.scoredAt,
+        rationale: previousQuiz.server_only.explanation_summary,
+      },
+    });
+    const staleRetry = await rpcPost(mutateRequest('/api/a2ui/rpc', headers, gradingRequest));
+    expect(staleRetry.status).toBe(409);
+    expect(await staleRetry.text()).not.toContain(newQuiz.server_only.explanation_summary);
+    const reopened = findSurface(await openLesson(QUIZ_LESSON, headers), QUIZ_ASSET);
+    expect(reopened.revision).toBe(restored.revision);
+    expect(reopened.state?.grading).toEqual(restored.state?.grading);
   });
 
   it('keeps schema drafts and notes, recomputes settled checks, and leaves an edited draft unchecked', async () => {
@@ -375,12 +445,14 @@ describe('Ticket #244 saved widget state across real Postgres release activation
     }
 
     await activate('after');
+    const migrated = [];
     for (const { headers, before, draftFiles, notes, testCase } of saved) {
       const after = await openLesson(CONFIG_LESSON, headers);
       expectSameProgress(before, after);
       const widget = findSurface(after, CONFIG_ASSET);
       expect(widget.revision).toBeGreaterThan(findSurface(before, CONFIG_ASSET).revision);
       expect(widget.state).toMatchObject({ draftFiles, notes });
+      migrated.push({ headers, after, draftFiles, notes, testCase });
       const result = widget.state?.lastValidation as ConfigValidationResult | null;
       if (testCase.editAfterValidation) {
         expect(result).toBeNull();
@@ -398,6 +470,21 @@ describe('Ticket #244 saved widget state across real Postgres release activation
           severity: 'error',
           message: expect.stringMatching(/covered regions|oneOf/i),
         })]);
+      }
+    }
+
+    await rollback();
+    for (const { headers, after, draftFiles, notes, testCase } of migrated) {
+      const rolledBack = await openLesson(CONFIG_LESSON, headers);
+      expectSameProgress(after, rolledBack, 'before');
+      const restored = findSurface(rolledBack, CONFIG_ASSET);
+      expect(restored.revision).toBeGreaterThan(findSurface(after, CONFIG_ASSET).revision);
+      expect(restored.state).toMatchObject({ draftFiles, notes });
+      const result = restored.state?.lastValidation as ConfigValidationResult | null;
+      if (testCase.editAfterValidation) {
+        expect(result).toBeNull();
+      } else {
+        expect(result).toMatchObject({ valid: true, passed: true, diagnostics: [] });
       }
     }
   });

@@ -13,20 +13,58 @@ import { evaluateRun } from '@/lib/labs/what-if-lab/guess-and-run/evaluate';
 import type { GuessAndRunScreen } from '@/lib/labs/what-if-lab/guess-and-run/types';
 import type { RawLessonAssetRow } from './step-widgets';
 
-// The reviewed #244 revisions opt in to migration. Later edits still use the default reset.
-const NEUTRAL_SHARED_ASSET_HASHES: Readonly<Record<string, string>> = {
-  asset_d1_t2_l2_isolation_check: '9af3a46176d7d435bd91f18f51c75c7d6e6bd3f2eec7605d513d2d1f9c4a1ab4',
-  asset_d1_t2_l2_quiz_2: '566a4d7279dbad798c9236cb5e9feda94130cdf4bebf0301fafc5120ef4235f2',
-  asset_d1_t2_l2_quiz_2_twin: '32795e1df1fa0c28880aa10a07e2beb5862829c1650674e8a64863e6db597542',
-  asset_d2_t3_l1_server_choice_check: '2f4b68bbfb15c98a6c3b17337575277e3e87d84a6fc578f366a7e8c72c08e3ad',
-  asset_d3_t2_l1_team_menu_lab: '566b69baa92e09355e92dc8f747b9a89d733c2d9bac287725c6553fd843008cc',
-  asset_d4_t1_l2_quiz_1: '830632d17fed4bb74f00f8a1dc8faf9594288dfaca90c5d70b51da478fa1a7a1',
-  asset_d4_t1_l2_quiz_1_twin: '5733ba7764c955326dc358c51aacd596f8b4caaaffdf60f7822eab8ea227e5ed',
-  asset_d4_t2_l1_json_request: '21a8a5172ce5241c0e48d0af465b43288b2b560a5662200089c2d8b3a9897a7a',
-  asset_d4_t2_l1_quote_checks_lab: 'f33c676810f28da88a3e857db4b493b64ef038c8b6acd2ee41adc146f7d4fe9a',
-  asset_d4_t2_l1_schema_inspector: '2ac962ece13a5dfad3c27d41b7f8c7b41f2af9d01ee1592c4e3aa077ee511c22',
-  asset_d4_t3_l1_job_board_lab: '093689856f3659045217a9c3519b1f9bf0cd948e087fbd5c3764d81e532fada0',
-  asset_d5_t1_l2_quiz_1_twin: '25476fde6a41b603e8c63f0dc22bc8f7caa848ecf5a36690ee6480b6a6635507',
+// Reviewed #244 asset revisions. An intentional rollback can return to the exact prior asset.
+const NEUTRAL_SHARED_ASSET_REVISIONS: Readonly<
+  Record<string, { previous: string; neutral: string }>
+> = {
+  asset_d1_t2_l2_isolation_check: {
+    previous: "b4060ad9d8881067033a8ed552d107bdf8577a925b65deeafebf9338c1e3c009",
+    neutral: "9af3a46176d7d435bd91f18f51c75c7d6e6bd3f2eec7605d513d2d1f9c4a1ab4",
+  },
+  asset_d1_t2_l2_quiz_2: {
+    previous: "b935ea70454ed6dd1b15f412345e8c13714fa50bcfa0d400be6a199fa96933fb",
+    neutral: "566a4d7279dbad798c9236cb5e9feda94130cdf4bebf0301fafc5120ef4235f2",
+  },
+  asset_d1_t2_l2_quiz_2_twin: {
+    previous: "73984dfca964b5a5ec154fbd495bb897c55c06b06d561b90f34b4db9273c0d13",
+    neutral: "32795e1df1fa0c28880aa10a07e2beb5862829c1650674e8a64863e6db597542",
+  },
+  asset_d2_t3_l1_server_choice_check: {
+    previous: "8d08e1c8ed25eec2aea7f1879c5351efdc0d298c1d9494dbdefd881e21e26867",
+    neutral: "2f4b68bbfb15c98a6c3b17337575277e3e87d84a6fc578f366a7e8c72c08e3ad",
+  },
+  asset_d3_t2_l1_team_menu_lab: {
+    previous: "6fb39c57c6c46efc8c0b5f5fe9d4956377e02390e611841d305fe098c1822023",
+    neutral: "566b69baa92e09355e92dc8f747b9a89d733c2d9bac287725c6553fd843008cc",
+  },
+  asset_d4_t1_l2_quiz_1: {
+    previous: "03e0675e20d0b6f4d9586910db841cfd09bd89e45c66aa39246bb312d759ed71",
+    neutral: "830632d17fed4bb74f00f8a1dc8faf9594288dfaca90c5d70b51da478fa1a7a1",
+  },
+  asset_d4_t1_l2_quiz_1_twin: {
+    previous: "f712fbad83375a11901c1488923f946093a74a35168e99521811623daa356b8d",
+    neutral: "5733ba7764c955326dc358c51aacd596f8b4caaaffdf60f7822eab8ea227e5ed",
+  },
+  asset_d4_t2_l1_json_request: {
+    previous: "8834b0b99bd22810b5bd2ac47fa57541bae3f9e6e4068bc81144263d37c5cc37",
+    neutral: "21a8a5172ce5241c0e48d0af465b43288b2b560a5662200089c2d8b3a9897a7a",
+  },
+  asset_d4_t2_l1_quote_checks_lab: {
+    previous: "f66be84fea1d6ef9493830f8edd44da75e48e47d861c0efe1677c34243716e3e",
+    neutral: "f33c676810f28da88a3e857db4b493b64ef038c8b6acd2ee41adc146f7d4fe9a",
+  },
+  asset_d4_t2_l1_schema_inspector: {
+    previous: "647990098fe717e7998655697c4e771bc47f30b105940be5c958089d2bdc85b7",
+    neutral: "2ac962ece13a5dfad3c27d41b7f8c7b41f2af9d01ee1592c4e3aa077ee511c22",
+  },
+  asset_d4_t3_l1_job_board_lab: {
+    previous: "24c4c94930acd70ea25d6e9edb152db6419bac93b6bf1248b73e69b98c0ea93d",
+    neutral: "093689856f3659045217a9c3519b1f9bf0cd948e087fbd5c3764d81e532fada0",
+  },
+  asset_d5_t1_l2_quiz_1_twin: {
+    previous: "45e883320336ecc273318ec9083e073c41020a045f15285ef2d90b95e79b4024",
+    neutral: "25476fde6a41b603e8c63f0dc22bc8f7caa848ecf5a36690ee6480b6a6635507",
+  },
 };
 
 const OBSOLETE_ITEM_TYPE_PATHS = new Set([
@@ -90,17 +128,21 @@ export function canRetainSharedLessonSurfaceState(
   previous: RawLessonAssetRow | undefined,
   next: RawLessonAssetRow
 ): boolean {
-  const reviewedHash = NEUTRAL_SHARED_ASSET_HASHES[next.asset_id];
+  const reviewed = NEUTRAL_SHARED_ASSET_REVISIONS[next.asset_id];
   if (
-    !reviewedHash ||
+    !reviewed ||
     !previous ||
-    next.content_sha256 !== reviewedHash ||
     (surface.authoredContentSha256 != null &&
       surface.authoredContentSha256 !== previous.content_sha256) ||
     surface.widgetKind !== next.widget_kind
   ) {
     return false;
   }
+  const movesToNeutral = next.content_sha256 === reviewed.neutral;
+  const returnsToPrevious =
+    previous.content_sha256 === reviewed.neutral && next.content_sha256 === reviewed.previous;
+  if (!movesToNeutral && !returnsToPrevious) return false;
+
   const oldAsset = WidgetAssetSchema.safeParse(previous.asset_json);
   const newAsset = WidgetAssetSchema.safeParse(next.asset_json);
   return (
