@@ -1707,3 +1707,36 @@ export async function scanDependentSharedLessonsOnDisk(
 
   return { scannedExams, warnings };
 }
+
+/**
+ * Strips `another_way_simulators` entries from copied Shared Lessons when the borrowed simulator
+ * archetype does not exist in the borrowing Course's release assets. Shared by both disk loading
+ * (`loadContentRelease`) and persisted Postgres readback (`loadPersistedReleaseForGates`).
+ */
+export function pruneUnavailableSharedSimulators(
+  lessons: ReadonlyArray<{
+    assets: ReadonlyArray<{ asset: { widget_kind: string; archetype?: string } }>;
+    sharedCopy?: {
+      effectiveLesson: LessonDocument;
+    };
+  }>
+): void {
+  const courseSimulators = new Set<string>(
+    lessons.flatMap((bundle) =>
+      bundle.assets.flatMap(({ asset }) =>
+        asset.widget_kind === 'simulation_lab' && typeof asset.archetype === 'string'
+          ? [asset.archetype]
+          : []
+      )
+    )
+  );
+  for (const { sharedCopy } of lessons) {
+    if (!sharedCopy) continue;
+    sharedCopy.effectiveLesson.teaching_beats = sharedCopy.effectiveLesson.teaching_beats.map(
+      ({ another_way_simulators, ...beat }) => {
+        const kept = another_way_simulators?.filter((name) => courseSimulators.has(name)) ?? [];
+        return kept.length > 0 ? { ...beat, another_way_simulators: kept } : beat;
+      }
+    );
+  }
+}
