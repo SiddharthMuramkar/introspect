@@ -25,25 +25,25 @@ prompt_markdown: >-
   alert work the next time?
 options:
   - option_id: opt_e7w3t9kh
-    label: "Alert on each tool's error rate instead of one total"
+    label: "Monitor each tool's error rate under its own alert rule"
   - option_id: opt_n4x6d2bv
-    label: "Return an error result when a lookup call fails"
+    label: "Return an error result from a tool when a lookup fails"
   - option_id: opt_q5z9j7mc
-    label: "Retry each failed lookup three times before stopping"
+    label: "Return saved tool data with a timestamp when a lookup fails"
   - option_id: opt_u8f2r6gy
-    label: "Lower the all-tools alert threshold from 5% to 2% overall"
+    label: "Deliver tool error alerts directly to the person on duty"
 server_only:
   correct_option_ids:
     - opt_e7w3t9kh
   per_option_rationales:
-    opt_e7w3t9kh: "Counted apart, this tool had 100% failed calls. In the total of 40 tools, that was 1%, far below the limit of 5%."
-    opt_n4x6d2bv: "The tool already did that: each of its spans had the status ERROR. The failure was visible, but too small in the total."
-    opt_q5z9j7mc: "Each call failed for two days, so three tries fail as well. And the total stays far below 5%."
-    opt_u8f2r6gy: "Even at 2% overall, a tool that makes up 1% of traffic stays silent while failing 100% of its calls."
+    opt_e7w3t9kh: "Counted on its own, `find_garage` had 100% failed calls. In the combined total of 40 tools, that was 1%, far below the 5% limit."
+    opt_n4x6d2bv: "The tool already did that: each `find_garage` call came back as an error result and its span had the status ERROR. The failure was visible, just drowned out in the 40-tool total."
+    opt_q5z9j7mc: "Returning saved data turns the outage into a normal OK result, so the error count drops to 0% and the alert still never fires."
+    opt_u8f2r6gy: "The alert already goes to the person on duty. Routing doesn't help while a 1% tool stays hidden below the 5% all-tools threshold."
   explanation_summary: >-
     One fact decides: the spans said ERROR, so the failure was visible, but one small tool got lost in
-    the total. Count each tool apart and compare it with its own normal week. If the spans had said
-    OK, you would first let the tool report its errors.
+    the combined total. Monitor each tool's error rate on its own and compare it with its normal week.
+    If the spans had said OK, you would first make the tool report its errors.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "platform/opentelemetry-spans#anthropictooluse-anthropicmcptooluse-and-anthropiccustomtooluse"

@@ -23,25 +23,26 @@ prompt_markdown: >-
   the team look first?
 options:
   - option_id: opt_h8c5v3rw
-    label: "In traces of customer bookings completed since Monday"
+    label: "In stored trace records for bike bookings completed since Monday"
   - option_id: opt_z4n9f6xd
-    label: "In error-rate charts for bookings over the last 30 days"
+    label: "In booking failure-rate charts for rentals completed since Monday"
   - option_id: opt_b7t2y8gm
-    label: "In a sample of today's live replies reviewed by staff"
+    label: "In sampled customer replies from bike bookings since Monday"
   - option_id: opt_k6p3j5qs
-    label: "In support tickets opened by rental customers this week"
+    label: "In API stop-reason metrics for bike bookings since Monday"
 server_only:
   correct_option_ids:
     - opt_b7t2y8gm
   per_option_rationales:
-    opt_h8c5v3rw: "These traces hold names, times and the status, but no text. Each step of a booking can have the status OK while the answer still gives the old rule."
-    opt_z4n9f6xd: "A wrong explanation doesn't stop a booking. So this chart looks the same with the old rule and with the new one."
-    opt_b7t2y8gm: "Only the content can be wrong here, so somebody has to read it. A sample of today's answers shows by tomorrow if the new rule is in them."
-    opt_k6p3j5qs: "A customer who reads the old rule can't tell that it's wrong, so a wrong answer brings few complaints or none."
+    opt_h8c5v3rw: "These traces hold names, times and the status, but no text. Each step of a booking can have the status OK while the reply still explains the old rule."
+    opt_z4n9f6xd: "A wrong explanation doesn't stop a booking from succeeding. So booking failure-rate charts since Monday look the same with the old rule and with the new one."
+    opt_b7t2y8gm: "Only the reply content can be wrong here, so someone has to read it. Checking sampled customer replies from bike bookings since Monday shows by tomorrow if the assistant now gives the new rule."
+    opt_k6p3j5qs: "A reply that explains the old damage rule still finishes cleanly with `end_turn`. API stop-reason metrics look normal whether the assistant gives the old rule or the new one."
   explanation_summary: >-
-    One fact decides: nothing fails, and the question is about the content. No number and no status
-    shows that, so a person reads a sample. If bookings failed and the team had to find the step, it
-    would open traces.
+    One fact decides: nothing fails, and the question is about the reply content. No failure-rate
+    chart, stop-reason metric or text-free trace shows that, so staff must read sampled customer
+    replies. If bookings failed and the team had to find the broken step, it would inspect stored
+    traces.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understanding-of-agents"

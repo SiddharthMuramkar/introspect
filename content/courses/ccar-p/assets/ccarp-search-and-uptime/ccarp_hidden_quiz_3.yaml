@@ -24,25 +24,25 @@ prompt_markdown: >-
   last Friday. The team must find out at which step these orders stop. What should it do for that?
 options:
   - option_id: opt_d9g4x7nk
-    label: "Follow three orders without a ticket from start to end"
+    label: "Inspect stored trace records for this morning's orders"
   - option_id: opt_a5r8w2hj
-    label: "Read the answers that 50 random customers got this morning"
+    label: "Grade sampled replies from this morning's orders"
   - option_id: opt_t6b3m9qv
-    label: "Group the orders without a ticket by hour and by theater"
+    label: "Compare failure rates by theater against last week's baseline"
   - option_id: opt_f2z7k4py
-    label: "Look up what changed in the app before the number went up"
+    label: "Review API error rates and stop reasons for this morning's orders"
 server_only:
   correct_option_ids:
     - opt_d9g4x7nk
   per_option_rationales:
-    opt_d9g4x7nk: "The alert has already said how many orders fail. The trace of an order shows each of its steps, so the team sees the last step that worked and the first one that didn't."
-    opt_a5r8w2hj: "Only about three of these 50 belong to such orders, and they just say, \"Please try again.\" The answer shows that the order failed, but not where."
-    opt_t6b3m9qv: "This shows if the problem is bigger at some hours or in some theaters. That can help later, but it doesn't name a step."
-    opt_f2z7k4py: "A change can be the cause, and the team should look for it later. But a list of changes doesn't show where an order stops. And the cause can also be outside the app."
+    opt_d9g4x7nk: "The alert has already said how many orders fail. Each order's trace lists its orchestrator, worker and tool steps, so inspecting stored trace records from this morning's failed orders shows the last step that worked and the first one that stopped."
+    opt_a5r8w2hj: "Customers whose orders ended without a ticket only read, \"Please try again.\" Grading those sampled replies confirms that orders failed, not which step in the run stopped."
+    opt_t6b3m9qv: "Comparing failure rates by theater against last week's baseline shows whether the 6% spike clusters at certain theaters. That pattern can help later, but it doesn't name which step in the run stopped."
+    opt_f2z7k4py: "API error rates and stop reasons show failed model requests, cut-offs or refusals. They don't pinpoint which orchestrator, worker or tool step stopped an order, and a tool failure can still end with a normal reply."
   explanation_summary: >-
-    The team knows that something fails, and how often. The open question is the step, and a trace
-    answers that. If no order failed and the question was whether the answers are right, a person would
-    have to read some of them.
+    The team knows that orders fail, and how often. The open question is which step stopped, and
+    stored trace records answer that. If no order failed and the question was whether the reply
+    content was right, the team would need to grade sampled replies.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "anthropic-research/demystifying-evals-for-ai-agents#how-evals-fit-with-other-methods-for-a-holistic-understanding-of-agents"

@@ -25,25 +25,26 @@ prompt_markdown: >-
   date. What should the team change?
 options:
   - option_id: opt_r6t2h9vx
-    label: "Attach one trace ID per poster and pass it to each worker and tool"
+    label: "Propagate one trace ID per poster through each worker and tool"
   - option_id: opt_m3k7w4cz
-    label: "Log a summary span with total duration and call count per poster"
+    label: "Tag each traced span with the agent version and model name"
   - option_id: opt_y9b5f8qn
-    label: "Log failed retry spans even when a later attempt succeeds"
+    label: "Record token usage and stop reasons on each traced span"
   - option_id: opt_j4d8p2gs
-    label: "Record the full prompts and tool results of each traced call"
+    label: "Record prompt inputs and tool results on each traced span"
 server_only:
   correct_option_ids:
     - opt_j4d8p2gs
   per_option_rationales:
-    opt_r6t2h9vx: "The calls already share one trace ID, so the team can follow this poster through all parts. It only can't read what the parts said."
-    opt_m3k7w4cz: "A wrong date doesn't take longer and doesn't need more calls. These two numbers would look normal."
-    opt_y9b5f8qn: "Each span in this trace already has the status OK, so logging failed retries adds nothing when a call succeeds with a wrong date."
-    opt_j4d8p2gs: "Traces leave out prompts and tool results until you switch them on. With the text, the team can see where the date changed first. It should check before that it may store this text."
+    opt_r6t2h9vx: "The calls already share one trace ID and are linked together, so the team can follow this poster through all parts. It only can't read what the parts said."
+    opt_m3k7w4cz: "The trace already lists each step of this poster with status OK. Tagging spans with the agent version and model name doesn't show which step first put the wrong date into the poster."
+    opt_y9b5f8qn: "Token usage and stop reasons measure reply length and how a model call ended without keeping any text. They can't show which step first passed or returned the wrong concert date."
+    opt_j4d8p2gs: "Traces leave out prompts and tool results until you switch them on. With that text recorded on each span, the team can see where the date changed first. It should check before turning this on that it may store this text."
   explanation_summary: >-
-    One fact decides: the steps are joined, but their text is missing. So an ID adds nothing, and the
-    text shows where the wrong date came in. If the steps weren't joined, you would need the shared
-    ID first.
+    One fact decides: the steps are joined, but their text is missing. So trace IDs, version tags
+    and token or stop-reason fields add nothing, while prompt inputs and tool results show where the
+    wrong date came in. If the steps weren't joined yet, you would propagate one trace ID per poster
+    first.
   grading_source_refs:
     - ref_type: section_key
       ref_value: "agent-sdk/observability#control-sensitive-data-in-exports"

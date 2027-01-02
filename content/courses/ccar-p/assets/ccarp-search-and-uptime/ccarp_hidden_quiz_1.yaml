@@ -25,25 +25,26 @@ prompt_markdown: >-
   a move like this next time?
 options:
   - option_id: opt_w5n3k8tb
-    label: "Record the full prompt and the tool results of each call"
+    label: "Log full prompts and tool results on each call"
   - option_id: opt_c2j9v6mr
-    label: "Record the number of the move next to the name of each call"
+    label: "Record one shared move ID in each part's call log"
   - option_id: opt_x7f4q3hd
-    label: "Record each call that fails, even when the next try works"
+    label: "Tag each call log with its agent version and tool server"
   - option_id: opt_g8p6z2yk
-    label: "Record the total time of each move, and send an alert when it's high"
+    label: "Send an alert when a move's duration exceeds its weekly baseline"
 server_only:
   correct_option_ids:
     - opt_c2j9v6mr
   per_option_rationales:
-    opt_w5n3k8tb: "More text helps you understand a call after you have found it. But a call such as `check_trucks` doesn't say for which of the 30 moves it runs."
-    opt_c2j9v6mr: "All the calls are recorded, but nothing says which ones belong together. With the same number in each line, the calls of one move become one trace, and a slow call stands out. For this, each part has to pass the number on to the next part."
-    opt_x7f4q3hd: "Failed calls cost time, so this can help later. But a failed call doesn't say for which of the 30 moves it ran, either."
-    opt_g8p6z2yk: "With an alert, the team hears about a slow plan sooner. But it still can't follow the move through the parts, so it doesn't see which worker or which tool took the time."
+    opt_w5n3k8tb: "More text helps you read what a call said after you have found it. But a call such as `check_trucks` still doesn't say for which of the 30 moves it ran."
+    opt_c2j9v6mr: "All the calls are recorded, but nothing says which ones belong together. Passing one shared move ID (a trace ID) from part to part and recording it in each call log joins the move's calls into one trace so the slow step stands out."
+    opt_x7f4q3hd: "Agent version and tool server tags show which deployment and server handled a call. But all 30 concurrent moves share the same workers, versions and tool servers, so neither tag links the calls of one move across parts."
+    opt_g8p6z2yk: "A baseline duration alert tells the team sooner that a move ran slowly. But it still gives no way to follow that move through the orchestrator, workers and tools to see which step took the time."
   explanation_summary: >-
-    The steps are recorded, but they aren't joined. That decides. One number for the whole move, passed
-    on from part to part, joins them. In a trace, this is the trace ID. If the steps were joined already
-    and you wanted to know what they said, you would need the text instead.
+    The steps are recorded, but they aren't joined. That decides. Passing one shared move ID from
+    part to part and recording it in each call log links the calls into a trace — in OpenTelemetry,
+    this shared ID is the trace ID. If the steps were joined already and you needed to see what they
+    said, you would log full prompts and tool results instead.
   grading_source_refs:
     - ref_type: doc_slug
       ref_value: "platform/opentelemetry"
